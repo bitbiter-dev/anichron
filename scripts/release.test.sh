@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# Tests for release.sh. Run: scripts/release.test.sh
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/test-lib.sh"
+script="$here/release.sh"
+work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/release-test.XXXXXXXX")" && pwd)
+trap 'rm -rf "$work"' EXIT
+
+bin="$work/bin"
+state="$work/state"
+mkdir -p "$bin"
+
+cat >"$bin/docker" <<'EOF'
+#!/usr/bin/env bash
+key() { printf '%s' "$1" | tr '/:@' '___'; }
+[ "$1 $2" = 'buildx imagetools' ] || exit 9
+case "$3" in
+  inspect)
+    file="$FAKE_STATE/images/$(key "$4")"
+    [ ! -e "$file.unreadable" ] || { echo 'ERROR: unauthorized: incorrect username or password' >&2; exit 1; }
+    [ -f "$file" ] || { echo "ERROR: $4: not found" >&2; exit 1; }
+    printf '{"mediaType":"application/vnd.oci.image.index.v1+json","digest":"%s","size":855}\n' "$(cat "$file")" ;;
+  create)
+    [ "$4" = -t ] || exit 9
+    echo "create $5 $6" >>"$FAKE_STATE/creates"
+    digest="${6#*@}"
+    [ ! -e "$FAKE_STATE/create-lands-elsewhere" ] || digest=sha256:elsewhere
+    echo "$digest" >"$FAKE_STATE/images/$(key "$5")" ;;
+  *) exit 9 ;;
+esac
+EOF
+
+cat >"$bin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$1 $2" in
+  'api repos/{owner}/{repo}/commits/'*) cat "$FAKE_STATE/commit" ;;
+  "api repos/{owner}/{repo}/compare/$(cat "$FAKE_STATE/commit")...master") cat "$FAKE_STATE/compare" ;;
+  'release view') [ -e "$FAKE_STATE/release" ] ;;
+  'release create') echo "gh $*" >>"$FAKE_STATE/releases"; touch "$FAKE_STATE/release" ;;
+  *) exit 9 ;;
+esac
+EOF
+chmod +x "$bin/docker" "$bin/gh"
+
+cat >"$work/ci.yml" <<'EOF'
+jobs:
+  e2e:
+    strategy:
+      matrix:
+        include:
+          - repo: not-a-published-image
+  docker-publish:
+    steps:
+      - uses: docker/metadata-action@v6
+        id: meta
+        env:
+          DOCKER_METADATA_SHORT_SHA_LENGTH: 7
+    strategy:
+      matrix:
+        include:
+          - name: API
+            repo: anichron-api
+            dockerfile: src/Anichron.API/Dockerfile
+          - name: Worker
+            repo: anichron-worker
+            dockerfile: src/Anichron.Worker/Dockerfile
+  report:
+    steps:
+      - repo: not-published-either
+EOF
+
+commit=0123456789abcdef0123456789abcdef01234567
+
+# fresh: master's run published both sha- images, and nothing else exists.
+fresh() {
+  rm -rf "$state"
+  mkdir -p "$state/images"
+  echo "$commit" >"$state/commit"
+  echo ahead >"$state/compare"
+  echo sha256:api >"$state/images/mira_anichron-api_sha-0123456"
+  echo sha256:worker >"$state/images/mira_anichron-worker_sha-0123456"
+}
+
+namespace=mira
+run() { DOCKERHUB_USERNAME="$namespace" FAKE_STATE="$state" PATH="$bin:$PATH" "$script" "$1" "${2:-$work/ci.yml}" 2>&1; }
+
+creates() { sort "$state/creates" 2>/dev/null; }
+releases() { cat "$state/releases" 2>/dev/null; }
+
+# promotes <label> <tag> <release-create-line> <expected-create-lines...>
+promotes() {
+  local label="$1" tag="$2" release="$3" out status want
+  shift 3
+  fresh
+  out=$(run "$tag"); status=$?
+  want=$(printf '%s\n' "$@" | sort)
+  assert_ran "$label: exits 0" 0 '' "$status" "$out"
+  assert_eq "$label: tags exactly these" "$want" "$(creates)"
+  assert_eq "$label: opens a draft release" "$release" "$(releases)"
+  assert_lacks "$label: never edge" ':edge ' "$(creates)"
+  assert_lacks "$label: never a sha- tag" ':sha-' "$(cut -d' ' -f2 <<<"$(creates)")"
+}
+
+echo 'release.sh'
+
+promotes 'an alpha pre-release' v1.0.0-alpha.1 \
+  'gh release create v1.0.0-alpha.1 --verify-tag --draft --generate-notes --prerelease' \
+  'create mira/anichron-api:1.0.0-alpha.1 mira/anichron-api@sha256:api' \
+  'create mira/anichron-worker:1.0.0-alpha.1 mira/anichron-worker@sha256:worker'
+
+promotes 'a beta pre-release' v1.0.0-beta.2 \
+  'gh release create v1.0.0-beta.2 --verify-tag --draft --generate-notes --prerelease' \
+  'create mira/anichron-api:1.0.0-beta.2 mira/anichron-api@sha256:api' \
+  'create mira/anichron-worker:1.0.0-beta.2 mira/anichron-worker@sha256:worker'
+
+promotes 'a stable release' v1.0.0 \
+  'gh release create v1.0.0 --verify-tag --draft --generate-notes' \
+  'create mira/anichron-api:1.0.0 mira/anichron-api@sha256:api' \
+  'create mira/anichron-api:1.0 mira/anichron-api@sha256:api' \
+  'create mira/anichron-api:1 mira/anichron-api@sha256:api' \
+  'create mira/anichron-api:latest mira/anichron-api@sha256:api' \
+  'create mira/anichron-worker:1.0.0 mira/anichron-worker@sha256:worker' \
+  'create mira/anichron-worker:1.0 mira/anichron-worker@sha256:worker' \
+  'create mira/anichron-worker:1 mira/anichron-worker@sha256:worker' \
+  'create mira/anichron-worker:latest mira/anichron-worker@sha256:worker'
+
+promotes 'a patch release' v1.0.1 \
+  'gh release create v1.0.1 --verify-tag --draft --generate-notes' \
+  'create mira/anichron-api:1.0.1 mira/anichron-api@sha256:api' \
+  'create mira/anichron-api:1.0 mira/anichron-api@sha256:api' \
+  'create mira/anichron-api:1 mira/anichron-api@sha256:api' \
+  'create mira/anichron-api:latest mira/anichron-api@sha256:api' \
+  'create mira/anichron-worker:1.0.1 mira/anichron-worker@sha256:worker' \
+  'create mira/anichron-worker:1.0 mira/anichron-worker@sha256:worker' \
+  'create mira/anichron-worker:1 mira/anichron-worker@sha256:worker' \
+  'create mira/anichron-worker:latest mira/anichron-worker@sha256:worker'
+
+fresh
+echo identical >"$state/compare"
+out=$(run v1.0.0-alpha.1); status=$?
+assert_ran 'master itself is on master' 0 '' "$status" "$out"
+
+# refuses <label> <tag> <needle> [workflow]: exit 1 with <needle>, nothing
+# tagged, no release. Leaves the output in $out.
+refuses() {
+  local status
+  out=$(run "$2" "${4:-}"); status=$?
+  assert_ran "$1" 1 "$3" "$status" "$out"
+  assert_eq "$1: tags nothing" '' "$(creates)"
+  assert_eq "$1: opens no release" '' "$(releases)"
+}
+
+for tag in v1.0 1.0.0 v1.0.0-beta v01.0.0 v1.0.0-beta.0 v1.0.0-Beta.1 v1.0.0.1; do
+  fresh
+  refuses "the tag $tag is refused" "$tag" 'not vX.Y.Z or vX.Y.Z-LABEL.N'
+done
+
+for compare in behind diverged; do
+  fresh
+  echo "$compare" >"$state/compare"
+  refuses "a commit $compare master is refused" v1.0.0 "$commit is not on master"
+done
+
+fresh
+rm "$state/images/mira_anichron-api_sha-0123456"
+refuses 'a missing first image is refused' v1.0.0 'mira/anichron-api:sha-0123456 is not published'
+assert_contains 'the message says to rerun once master has published' 'rerun this job once it has published' "$out"
+assert_contains 'the message says to tag another commit if the run failed' 'tag a master commit whose publish succeeded' "$out"
+assert_contains "docker's reason follows" 'not found' "$out"
+
+fresh
+rm "$state/images/mira_anichron-worker_sha-0123456"
+refuses 'a missing second image is refused before the first is tagged' v1.0.0 'mira/anichron-worker:sha-0123456 is not published'
+assert_contains 'its message says to rerun once master has published' 'rerun this job once it has published' "$out"
+assert_contains 'its message says to tag another commit if the run failed' 'tag a master commit whose publish succeeded' "$out"
+
+fresh
+touch "$state/images/mira_anichron-worker_1.0.0.unreadable"
+refuses 'an exact version that cannot be read is refused' v1.0.0 'cannot tell whether mira/anichron-worker:1.0.0 exists. docker: ERROR: unauthorized'
+
+fresh
+echo sha256:older >"$state/images/mira_anichron-worker_1.0.0-beta.1"
+refuses 'an exact version on another digest is refused' v1.0.0-beta.1 'mira/anichron-worker:1.0.0-beta.1 already points to sha256:older'
+
+fresh
+echo sha256:older >"$state/images/mira_anichron-api_latest"
+echo sha256:older >"$state/images/mira_anichron-api_1"
+out=$(run v1.0.0); status=$?
+assert_ran 'the floating tags move' 0 '' "$status" "$out"
+assert_contains 'latest moves to the new digest' 'create mira/anichron-api:latest mira/anichron-api@sha256:api' "$(creates)"
+
+fresh
+touch "$state/create-lands-elsewhere"
+out=$(run v1.0.0-alpha.1); status=$?
+assert_ran 'a tag that lands on another digest fails' 1 'mira/anichron-api:1.0.0-alpha.1 points to sha256:elsewhere, not sha256:api' "$status" "$out"
+assert_eq 'it opens no release' '' "$(releases)"
+
+fresh
+run v1.0.0-alpha.1 >/dev/null
+rm "$state/creates" "$state/releases"
+out=$(run v1.0.0-alpha.1); status=$?
+assert_ran 'a rerun after a full release passes' 0 'v1.0.0-alpha.1 already has a release' "$status" "$out"
+assert_eq 'the rerun opens no second release' '' "$(releases)"
+
+fresh
+grep -v 'repo:' "$work/ci.yml" >"$work/no-repos.yml"
+refuses 'a workflow with no published repositories is refused' v1.0.0 'no repo: entries' "$work/no-repos.yml"
+
+fresh
+grep -v 'SHORT_SHA_LENGTH' "$work/ci.yml" >"$work/no-length.yml"
+refuses 'a workflow with no sha- length is refused' v1.0.0 'no DOCKER_METADATA_SHORT_SHA_LENGTH' "$work/no-length.yml"
+
+fresh
+sed 's/SHORT_SHA_LENGTH: 7/SHORT_SHA_LENGTH: 9/' "$work/ci.yml" >"$work/nine.yml"
+echo sha256:api >"$state/images/mira_anichron-api_sha-012345678"
+echo sha256:worker >"$state/images/mira_anichron-worker_sha-012345678"
+rm "$state/images/mira_anichron-api_sha-0123456"
+out=$(run v1.0.0-alpha.1 "$work/nine.yml"); status=$?
+assert_ran 'the sha- length comes from the workflow' 0 'mira/anichron-api:1.0.0-alpha.1 is sha256:api' "$status" "$out"
+
+fresh
+namespace=''
+out=$(run v1.0.0); status=$?
+namespace=mira
+assert_ran 'no Docker Hub namespace is a usage error' 2 'DOCKERHUB_USERNAME' "$status" "$out"
+
+assert_exit 'no tag is a usage error' 2 'usage' "$script"
+assert_exit 'too many arguments is a usage error' 2 'usage' "$script" v1.0.0 a b
+
+finish_tests
