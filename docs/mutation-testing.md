@@ -72,7 +72,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards, which carry the file with the plan. No baseline, no hints.
   - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many of the hinted mutants it re-tested their hint alone killed.
-- **After a runner or Vitest upgrade, prove the gate both ways:** a known survivor must fail the run, and a test inside a `describe` must kill (stryker-js#6265). Recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
+- **CI drives the patched runner both ways** (`stryker/vitest-runner.test.ts`): a mutant no test fails survives, and a filtered test inside a `describe` kills (stryker-js#6265). After a runner upgrade, recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
 - Don't use `--logLevel debug`: it crashes the Vitest runner (stryker-js#6272).
 
 ## CI
