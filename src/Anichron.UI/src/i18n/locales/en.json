@@ -341,6 +341,9 @@
     "errors": {
       "mismatch": "The new passwords don't match.",
       "currentWrong": "The current password is wrong.",
+      "currentWrongTriesLeft_one": "The current password is wrong. {{count}} try left before you have to wait.",
+      "currentWrongTriesLeft_other": "The current password is wrong. {{count}} tries left before you have to wait.",
+      "signInCooldown": "Too many wrong current passwords. Wait for the countdown, then try again.",
       "tooShort": "This password is too short.",
       "tooLong": "This password is too long.",
       "pwned": "This password has appeared in a data breach. Choose another."
