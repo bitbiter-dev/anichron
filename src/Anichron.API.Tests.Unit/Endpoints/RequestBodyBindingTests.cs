@@ -95,25 +95,25 @@ public sealed class RequestBodyBindingTests
     private static readonly string TooLong = new('a', 1025);
     private static readonly string Longest = new('a', 1024);
 
-    public static TheoryData<string, string> BodiesWithAFieldTooLong => new()
+    public static TheoryData<string, string, string> BodiesWithAFieldTooLong => new()
     {
-        { "/api/v1/auth/login", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
-        { "/api/v1/auth/login", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
-        { "/api/v1/auth/login/mobile", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
-        { "/api/v1/auth/login/mobile", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
-        { "/api/v1/users/me/password", $$"""{"currentPassword":"{{TooLong}}","newPassword":"NewPass1!"}""" },
-        { "/api/v1/users/me/password", $$"""{"currentPassword":"OldPass1!","newPassword":"{{TooLong}}"}""" },
+        { "/api/v1/auth/login", "usernameOrEmail", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
+        { "/api/v1/auth/login", "password", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
+        { "/api/v1/auth/login/mobile", "usernameOrEmail", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
+        { "/api/v1/auth/login/mobile", "password", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
+        { "/api/v1/users/me/password", "currentPassword", $$"""{"currentPassword":"{{TooLong}}","newPassword":"NewPass1!"}""" },
+        { "/api/v1/users/me/password", "newPassword", $$"""{"currentPassword":"OldPass1!","newPassword":"{{TooLong}}"}""" },
     };
 
     [Theory]
     [MemberData(nameof(BodiesWithAFieldTooLong))]
-    public async Task Body_FieldLongerThanAnyCredential_IsABadRequestProblemAndReachesNoServiceAsync(string path, string json)
+    public async Task Body_FieldLongerThanAnyCredential_IsAFieldProblemAndReachesNoServiceAsync(string path, string field, string json)
     {
         await using var app = await StartAsync();
 
         using var response = await SendAsync(app, HttpMethod.Post, path, json);
 
-        await AssertStatusProblemAsync(response, 400);
+        await AssertFieldProblemAsync(response, 400, "credential_too_long", field, $"{field} must be no longer than 1024 characters.");
         auth.ReceivedCalls().Should().BeEmpty();
     }
 

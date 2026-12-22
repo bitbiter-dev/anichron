@@ -29,12 +29,12 @@ public sealed class PasswordResetService(
     ISignInFailures signInFailures) : IPasswordResetService
 {
     public Task<string?> ResetAsync(Guid userId, CancellationToken ct)
-        => ResetAsync(userId, static _ => { }, ct);
+        => ResetChangingAsync(userId, static _ => { }, ct);
 
     public Task<string?> RestoreAdminAsync(Guid userId, CancellationToken ct)
-        => ResetAsync(userId, static user => (user.IsAdmin, user.IsDisabled) = (true, false), ct);
+        => ResetChangingAsync(userId, static user => (user.IsAdmin, user.IsDisabled) = (true, false), ct);
 
-    private async Task<string?> ResetAsync(Guid userId, Action<User> change, CancellationToken ct)
+    private async Task<string?> ResetChangingAsync(Guid userId, Action<User> change, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId, ct);
         if (user is null)
