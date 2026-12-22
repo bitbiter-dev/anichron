@@ -15,6 +15,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
@@ -274,6 +276,26 @@ public sealed class ApiServiceRegistrationTests
 
         client.BaseAddress.Should().Be(new Uri("https://api.pwnedpasswords.com/"));
         client.DefaultRequestHeaders.GetValues("Add-Padding").Should().Equal("true");
+    }
+
+    private sealed class RangeHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("0000000000000000000000000000000000A:1") });
+    }
+
+    [Fact]
+    public async Task AddAuthServices_PwnedCheck_LogsNothingOfTheRangeItAskedForAsync()
+    {
+        var logs = new FakeLogCollector();
+        var services = AuthServices();
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(new FakeLoggerProvider(logs)));
+        services.AddHttpClient(nameof(IPwnedPasswordClient)).ConfigurePrimaryHttpMessageHandler(() => new RangeHandler());
+        await using var provider = services.BuildServiceProvider();
+
+        await provider.GetRequiredService<IPwnedPasswordClient>().IsPwnedAsync("correct horse battery", TestContext.Current.CancellationToken);
+
+        logs.GetSnapshot().Should().NotContain(record => record.Message.Contains("range/", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -205,7 +205,7 @@ public static class ServiceCollectionExtensions
             {
                 client.BaseAddress = new Uri(AppDefaults.Pwned.Url);
                 client.DefaultRequestHeaders.Add("Add-Padding", "true");
-            }).AddStandardResilienceHandler(options =>
+            }).RemoveAllLoggers().AddStandardResilienceHandler(options =>
             {
                 var timeout = TimeSpan.FromSeconds(AppDefaults.Pwned.TimeoutInSeconds);
                 options.TotalRequestTimeout.Timeout = timeout;
