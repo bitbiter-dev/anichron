@@ -26,6 +26,8 @@ docker compose -f src/docker-compose.yml up
 
 `anichron-migrate` runs once; it migrates the database and seeds the bootstrap admin `admin` with a temporary password, which it prints in its log (`docker compose -f src/docker-compose.yml logs anichron-migrate`). The API and Worker start after it completes. Open `http://localhost:8080`, sign in as `admin` with that password and choose your own.
 
+The compose file publishes the API on the host's loopback only, never in plain HTTP on the network. Until a reverse proxy fronts it, reach it from another device through an SSH tunnel: `ssh -L 8080:localhost:8080 <host>`, then open `http://localhost:8080` there.
+
 ## Multi-user
 
 **Users** — an admin creates each user under Admin → People → Add a person. A user must exist before a worker or storage config names them.
@@ -38,7 +40,9 @@ docker compose -f src/docker-compose.yml up
 
 Anichron needs HTTPS everywhere but on `localhost`: the refresh cookie is `Secure`, and Web Locks and the service worker exist only in a secure context. Reached over plain HTTP from another device, signing in fails. Put a reverse proxy with a certificate in front of the API.
 
-Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
+Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket, and the API logs one warning naming the proxy's address and the setting.
+
+The API sends `Strict-Transport-Security` with a `max-age` of one year on every HTTPS response, HTTPS being what the trusted proxy's `X-Forwarded-Proto` says. It leaves out `includeSubDomains` and `preload`, which would bind your other subdomains to HTTPS. The proxy adds no header of its own; the value is in `src/Anichron.API/Infrastructure/SecurityHeaders.cs`.
 
 - Trust only the proxy's own address, pinned with `ipv4_address` on the compose network, never a Docker bridge subnet: a client reaching a published port arrives from the bridge, and its forged `X-Forwarded-For` would be honoured.
 - Once a proxy fronts the API, remove the API's `ports` mapping, so the proxy is the only way in.

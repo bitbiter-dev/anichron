@@ -31,7 +31,7 @@ public sealed class ForwardedHeadersRateLimitTests
             context.Connection.RemoteIpAddress = IPAddress.Parse(context.Request.Headers[PeerHeader].ToString());
             return next(context);
         });
-        app.UseForwardedHeaders();
+        app.UseForwardedHeadersSupport();
         app.UseRateLimiter();
         app.MapGet("/probe", (HttpContext context) => context.Connection.RemoteIpAddress!.ToString())
             .RequireRateLimiting(AuthRateLimitPolicies.Sensitive);
