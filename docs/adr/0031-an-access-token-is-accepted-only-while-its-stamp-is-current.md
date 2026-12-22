@@ -14,7 +14,7 @@ Status: accepted (designed on #1185; sign-out's reach decided there)
 
 ## Why
 
-- A token's claims were authoritative until it expired: a disabled account renewed itself through a password change, and a demoted admin kept admin.
+- Without a per-request check, a token's claims hold until it expires: a disabled account keeps renewing itself through a password change, and a demoted admin keeps admin.
 - One stamp covers every change with one primary-key read per request, and needs no list of issued tokens.
 
 ## Rejected
@@ -28,4 +28,4 @@ Status: accepted (designed on #1185; sign-out's reach decided there)
 
 - Every authenticated request reads the user's row, the proxy route's included.
 - After any account change, the user's other devices refresh once.
-- Any tracked save of a `User` row fails when another request renewed the stamp since it was loaded.
+- Any tracked save of a `User` row loses to a renewal since its load; a settings change reapplies once, like the admin change.

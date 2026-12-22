@@ -17,7 +17,7 @@ public partial class UserSecurityStamp : Migration
             type: "uuid",
             nullable: false,
             defaultValueSql: "gen_random_uuid()",
-            comment: "An access token is accepted only while it carries this value. Renewed by every sign-out and every change to the password, admin or disabled state, which refuses every token issued before. A concurrency token, so two renewals cannot overwrite each other.");
+            comment: "An access token is accepted only while it carries this value; renewing it refuses every older token (ADR 0031). A concurrency token, so two renewals cannot overwrite each other.");
     }
 
     /// <inheritdoc />
