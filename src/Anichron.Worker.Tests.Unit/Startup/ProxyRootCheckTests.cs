@@ -26,12 +26,11 @@ public sealed class ProxyRootCheckTests
     [Fact]
     public async Task StartAsync_AWritableProxyRoot_WritesAFileThereAsync()
     {
-        var fileSystem = Substitute.For<IFileSystem>();
+        var fileSystem = Creating();
 
         await new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
-        await fileSystem.File.Received(1).WriteAllTextAsync(
-            Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        fileSystem.File.Received(1).Create(Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)));
         fileSystem.File.Received(1).Delete(Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)));
     }
 
@@ -39,8 +38,7 @@ public sealed class ProxyRootCheckTests
     public async Task StartAsync_TheProxyRootDeniesTheWrite_StopsTheStartNamingTheFolderAndTheChownAsync()
     {
         var fileSystem = Substitute.For<IFileSystem>();
-        fileSystem.File.WriteAllTextAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new UnauthorizedAccessException("Access to the path is denied.")));
+        fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new UnauthorizedAccessException("Access to the path is denied."));
 
         var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
@@ -61,11 +59,18 @@ public sealed class ProxyRootCheckTests
     [Fact]
     public async Task StartAsync_TheDeleteFails_StopsTheStartAsync()
     {
-        var fileSystem = Substitute.For<IFileSystem>();
+        var fileSystem = Creating();
         fileSystem.File.When(f => f.Delete(Arg.Any<string>())).Do(_ => throw new IOException("Read-only file system"));
 
         var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Read-only file system*");
+    }
+
+    private static IFileSystem Creating()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.File.Create(Arg.Any<string>()).Returns(_ => new MockFileSystem().File.Create("/probe"));
+        return fileSystem;
     }
 }

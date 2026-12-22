@@ -15,7 +15,7 @@ public sealed class ProxyRootCheck(IFileSystem fileSystem) : IHostedService
         var probe = $"{StoragePath.ProxiesRoot}/.write-check-{Guid.NewGuid():N}";
         try
         {
-            await fileSystem.File.WriteAllTextAsync(probe, string.Empty, cancellationToken);
+            await fileSystem.File.Create(probe).DisposeAsync();
             fileSystem.File.Delete(probe);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
