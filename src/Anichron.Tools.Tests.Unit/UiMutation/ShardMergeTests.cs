@@ -218,11 +218,23 @@ public sealed class ShardMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task AShardThatLoggedNoReTests_LeavesTheEstimateUncompared()
+    public async Task AShardThatLoggedNoReTests_WarnsThatTheLogWentUnread()
     {
         WriteShard(1, one);
         WriteShard(2, two);
         Shard(1).RecordReTests(600);
+
+        await MergeAsync(10);
+
+        log.ToString().Should().Be("::warning::shard 2 logged no reused count: StrykerLog no longer reads StrykerJS's log, and the estimate goes unchecked\n");
+    }
+
+    [Fact]
+    public async Task AFullPlan_LogsNoReusedCountAndIsNotCompared()
+    {
+        plan = new PlanFile(2, Config, [["src/b.ts"]], Full: true);
+        WriteShard(1, one);
+        WriteShard(2, two);
 
         await MergeAsync(10);
 

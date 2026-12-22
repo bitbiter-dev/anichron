@@ -69,7 +69,8 @@ internal static class ShardMerge
 
     /// <summary>
     /// Warns when the plan's estimate lands beyond <see cref="Estimates.Tolerance"/> of what the shards logged
-    /// re-testing, less the ignored mutants, which the estimate leaves out; silent when either is unknown.
+    /// re-testing, less the ignored mutants, which the estimate leaves out; or when a shard of an incremental plan
+    /// logged no count to compare. Silent for a plan without an estimate, or a full one, which reuses nothing.
     /// </summary>
     /// <param name="plan">The plan.</param>
     /// <param name="reports">Each shard's files.</param>
@@ -78,8 +79,15 @@ internal static class ShardMerge
     private static async Task CompareEstimateAsync(PlanFile plan, IReadOnlyList<BaselineFiles> reports, JsonObject merged, TextWriter output)
     {
         var logged = reports.Select(report => report.ReTests).ToList();
-        if (plan.Estimate is not { } estimate || logged.Contains(null))
+        if (plan.Estimate is not { } estimate || plan.Full)
             return;
+        if (logged.IndexOf(null) is var unread and >= 0)
+        {
+            await output.WriteLineAsync(
+                $"::warning::shard {Text(unread + 1)} logged no reused count: StrykerLog no longer reads StrykerJS's log, and the estimate goes unchecked");
+            return;
+        }
+
         var ignored = Files(merged).Sum(file => file.Value!["mutants"]!.AsArray().Count(mutant => mutant!["status"]?.GetValue<string>() == "Ignored"));
         var reTested = logged.Sum(count => count!.Value) - ignored;
         if (!Estimates.IsNear(estimate, reTested))
