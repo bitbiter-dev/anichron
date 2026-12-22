@@ -19,16 +19,21 @@ public sealed class PlanFileTests : IDisposable
     [Fact]
     public void APlan_IsWrittenAsTheMatrixAndItsEstimate()
         => Written(new PlanFile(3, ["src/**/*.ts"], [["src/b.ts"], ["src/c.ts", "src/d.ts"]], Full: false), new ShardSplit([["src/b.ts"], ["src/c.ts", "src/d.ts"]], 300, [100, 100, 100]))
-            .Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2},{"shard":3}],"mutate":["src/**/*.ts"],"split":[["src/b.ts"],["src/c.ts","src/d.ts"]],"estimate":{"total":300,"shards":[100,100,100]}}""");
+            .Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1},{"shard":2},{"shard":3}],"mutate":["src/**/*.ts"],"split":[["src/b.ts"],["src/c.ts","src/d.ts"]],"estimate":{"total":300,"shards":[100,100,100]},"carries":[]}""");
 
     [Fact]
     public void APlanWithoutEstimate_WritesNull()
         => Written(new PlanFile(0, ["src/**/*.ts"], [], Full: false), null)
-            .Should().Be(/*lang=json,strict*/ """{"shards":[],"mutate":["src/**/*.ts"],"split":[],"estimate":null}""");
+            .Should().Be(/*lang=json,strict*/ """{"shards":[],"mutate":["src/**/*.ts"],"split":[],"estimate":null,"carries":[]}""");
 
     [Fact]
     public void AFullPlan_IsMarked()
-        => Written(new PlanFile(1, [], [], Full: true), null).Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"mutate":[],"split":[],"estimate":null,"full":true}""");
+        => Written(new PlanFile(1, [], [], Full: true), null).Should().Be(/*lang=json,strict*/ """{"shards":[{"shard":1}],"mutate":[],"split":[],"estimate":null,"carries":[],"full":true}""");
+
+    [Fact]
+    public void ThePlansCarriedFiles_AreWrittenInOrder()
+        => Written(new PlanFile(0, [], [], Full: false) { Carries = ["reports/plan.json", "reports/hints.json"] }, null)
+            .Should().Be(/*lang=json,strict*/ """{"shards":[],"mutate":[],"split":[],"estimate":null,"carries":["reports/plan.json","reports/hints.json"]}""");
 
     [Fact]
     public void APlan_IsIndentedJsonEndingInANewline()

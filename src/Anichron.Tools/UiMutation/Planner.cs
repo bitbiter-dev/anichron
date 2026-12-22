@@ -37,7 +37,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         if ((await measurement.UiChangedSinceAsync(mergeBase)).Count == 0)
         {
             await output.WriteLineAsync($"nothing changed under {UiPaths.UiDirectory} since {reference}; nothing to mutate");
-            new PlanFile(0, Mutate(), [], Full: false).Write(plan, null);
+            new PlanFile(0, Mutate(), [], Full: false) { Carries = Carried(plan) }.Write(plan, null);
             return;
         }
 
@@ -45,7 +45,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         await measurement.NoteDriftAsync(commit, output);
         KillerHints.Write(measurement.Baseline, paths);
         var (written, estimate) = await IncrementalAsync();
-        written.Write(plan, estimate);
+        (written with { Carries = Carried(plan) }).Write(plan, estimate);
         await output.WriteLineAsync(written.Summary(estimate));
     }
 
@@ -54,9 +54,9 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         if (!measurement.Baseline.Exists)
             await seeder.FromMasterAsync();
         var (written, estimate) = measurement.Baseline.Exists ? await EveryMutantAsync() : (await ByLinesAsync(full: true), null);
-        written.Write(plan, estimate);
         KillerHints.Write(measurement.Baseline, paths);
         measurement.Baseline.Discard();
+        (written with { Carries = Carried(plan) }).Write(plan, estimate);
         await output.WriteLineAsync(written.Summary(estimate));
     }
 
@@ -134,6 +134,18 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         var measured = Path.Combine(scratch.Path, "source");
         await File.WriteAllTextAsync(measured, source);
         return [.. ChangedLines.Of(await repository.DiffFilesAsync(measured, current, ct))];
+    }
+
+    /// <summary>
+    /// What the plan's artifact carries to the shards: the plan, and the hints file the config names and the seed's
+    /// files when they exist.
+    /// </summary>
+    /// <param name="plan">The plan's path.</param>
+    private IReadOnlyList<string> Carried(string plan)
+    {
+        var hints = KillerHints.FileIn(paths);
+        return [.. new[] { plan }.Concat(File.Exists(hints) ? [hints] : []).Concat(measurement.Baseline.Present)
+            .Select(file => Path.GetRelativePath(paths.Root, file))];
     }
 
     private JsonObject Baseline() => JsonNode.Parse(File.ReadAllText(measurement.Baseline.Report))!.AsObject();
