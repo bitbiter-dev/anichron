@@ -48,6 +48,9 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
     public IResult Visit(AccountDisabled error)
         => ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.AccountDisabled, ProblemMessages.AccountDisabled);
 
+    public IResult Visit(AccessTokenStale error)
+        => Results.Unauthorized();
+
     public IResult Visit(SignInCooldown error)
         => new RetryAfter(error.RetryAfterSeconds, ApiProblems.Problem(
             StatusCodes.Status429TooManyRequests, ErrorCodes.SignInCooldown, ProblemMessages.SignInCooldown(error.RetryAfterSeconds)));

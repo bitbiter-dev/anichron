@@ -1,4 +1,5 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
@@ -139,7 +140,7 @@ public sealed class SessionResponseTests
     [Fact]
     public async Task ChangePassword_WithTheRefreshCookie_AnswersTheSession_AndSetsNewSessionCookiesAsync()
     {
-        auth.ChangePasswordAsync(Arg.Any<Guid>(), "OldPass1!", "NewPass1!", Arg.Any<CancellationToken>())
+        auth.ChangePasswordAsync(Arg.Any<AccessToken>(), "OldPass1!", "NewPass1!", Arg.Any<CancellationToken>())
             .Returns(Tokens);
         await using var app = await StartAsync();
         using var request = WithRefreshCookie(ChangePassword());
@@ -154,7 +155,7 @@ public sealed class SessionResponseTests
     [Fact]
     public async Task ChangePassword_WithoutTheRefreshCookie_AnswersTheSessionWithTheNewRefreshTokenAsync()
     {
-        auth.ChangePasswordAsync(Arg.Any<Guid>(), "OldPass1!", "NewPass1!", Arg.Any<CancellationToken>())
+        auth.ChangePasswordAsync(Arg.Any<AccessToken>(), "OldPass1!", "NewPass1!", Arg.Any<CancellationToken>())
             .Returns(Tokens);
         await using var app = await StartAsync();
         using var request = ChangePassword();

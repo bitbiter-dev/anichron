@@ -15,16 +15,6 @@ public sealed class ProxyEndpointsTests
     private static readonly Guid UserId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly Guid AssetId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
 
-    private sealed class FakeProxyStore : IProxyStore
-    {
-        public Dictionary<string, byte[]> Files { get; } = [];
-
-        public bool RootExists() => true;
-
-        public Stream? OpenRead(string proxyPath)
-            => Files.TryGetValue(proxyPath, out var bytes) ? new MemoryStream(bytes, writable: false) : null;
-    }
-
     private sealed class TestFixture
     {
         public FakeProxyStore Proxies { get; } = new();

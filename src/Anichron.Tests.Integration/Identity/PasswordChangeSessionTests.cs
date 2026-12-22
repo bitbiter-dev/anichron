@@ -31,7 +31,8 @@ public sealed class PasswordChangeSessionTests(PostgresServer server)
         string changed;
         await using (var db = PostgresServer.Context(connectionString))
         {
-            var result = await AuthService(db).ChangePasswordAsync(userId, OldPassphrase, NewPassphrase, ct);
+            var stamp = await new EfUserRepository(db).FindSecurityStampAsync(userId, ct);
+            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, stamp!.Value, Now), OldPassphrase, NewPassphrase, ct);
             changed = result.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
         }
 
@@ -85,7 +86,7 @@ public sealed class PasswordChangeSessionTests(PostgresServer server)
     }
 
     private static TokenService TokenService(AnichronDbContext db) => new(
-        new EfRefreshTokenRepository(db), db, Clock(), Guids(),
+        new EfRefreshTokenRepository(db), Clock(), Guids(),
         Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
         Substitute.For<IJwtFactory>());
 

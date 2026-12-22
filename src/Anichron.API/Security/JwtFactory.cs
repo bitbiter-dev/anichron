@@ -38,6 +38,7 @@ public sealed class JwtFactory : IJwtFactory
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.UniqueName, user.Username),
             new(JwtRegisteredClaimNames.Jti, guidFactory.NewGuid().ToString()),
+            new(AppClaimTypes.SecurityStamp, user.SecurityStamp.ToString()),
         };
 
         if (user.MustChangePassword)

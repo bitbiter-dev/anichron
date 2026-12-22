@@ -65,7 +65,7 @@ public sealed class BootstrapResetServiceTests
         {
             var clock = Substitute.For<IClock>();
             var reset = new PasswordResetService(
-                Users, UnitOfWork, clock, PasswordHasher, RefreshTokens, SignInFailures);
+                Users, UnitOfWork, clock, Substitute.For<IGuidFactory>(), PasswordHasher, RefreshTokens, SignInFailures);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(_settings).Build();
             return new BootstrapResetService(Users, reset, configuration, Logger);
         }
