@@ -24,7 +24,7 @@ internal static class RateLimiting
 
         var bytes = address.GetAddressBytes();
         bytes.AsSpan(ipv6PrefixBytes).Clear();
-        return $"{new IPAddress(bytes)}/64";
+        return $"{new IPAddress(bytes)}/{ipv6PrefixBytes * 8}";
     }
 
     internal static Task RejectAsync(HttpContext httpContext, TimeSpan retryAfter)

@@ -197,10 +197,10 @@ public sealed class PasswordHasherTests
 
         var refused = PendingAsync(hasher);
 
+        refused.IsFaulted.Should().BeTrue();
         Assert.Multiple(() =>
         {
-            refused.Exception?.InnerException.Should().BeOfType<PasswordHashingBusyException>();
-            refused.IsFaulted.Should().BeTrue();
+            refused.Exception!.InnerException.Should().BeOfType<PasswordHashingBusyException>();
             queued.Should().AllSatisfy(reservation => reservation.IsCompleted.Should().BeFalse());
         });
     }

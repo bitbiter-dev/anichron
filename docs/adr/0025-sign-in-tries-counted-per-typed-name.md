@@ -21,7 +21,7 @@ Status: accepted (decided and designed on #900; counting before the check, chang
 - **Counted before checked:** a count read before the check and written after it lets every try already in flight through.
 - **A stranger cannot stall a user's devices:** a lock on the account also refused its refreshes.
 - **A warning before the wait:** the user sees it coming instead of a refusal of the right passphrase, on either route.
-- **A stolen access token cannot guess the password freely:** a password change that counted nothing turned the token's lifetime into a takeover.
+- **A stolen access token cannot guess the password freely:** an uncounted password change would let it, and a right guess outlives the token.
 - **One table and one write path:** a real and an unknown name take the same query and timing. A hashed key has a fixed length whatever is typed, and never stores a mistyped passphrase in clear.
 - **The count is data in the answer:** changing the numbers needs no new error code or client.
 - **Each hash takes `AppDefaults.Argon2.MemoryKiB`:** unbounded, concurrent sign-ins of any names exhaust the API's memory.
@@ -38,7 +38,7 @@ Status: accepted (decided and designed on #900; counting before the check, chang
 - **A separate count per user for the password change:** a schema change and a second write path.
 - **Ending the user's sessions at the change's limit:** still needs a count, and the access token outlives it.
 - **The permit taken inside the hash:** sign-in counts before it hashes, so a busy answer would spend a try, and a flood of random names would push a real user into a cooldown.
-- **A concurrency policy on the routes:** holds its permit through the database calls and the failure floor, misses hashes off those routes, and answers `429` rather than `503`.
+- **A concurrency policy on the routes:** holds its permit through the failure floor's pad and the token's issue, misses hashes off those routes, and answers `429` rather than `503`.
 - **A semaphore with no queue:** two people signing in at once could be refused.
 - **A configurable IPv6 prefix:** a setting nobody has asked for.
 
