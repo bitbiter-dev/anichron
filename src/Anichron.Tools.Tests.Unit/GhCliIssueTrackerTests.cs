@@ -171,6 +171,8 @@ public sealed class GhCliIssueTrackerTests
     [InlineData("milestones", /*lang=json,strict*/ """{"title":"not a list"}""", "api --paginate")]
     [InlineData("pr list", /*lang=json,strict*/ """[{"number":401}]""", "pr list")]
     [InlineData("pr list", /*lang=json,strict*/ """[{"number":"401"}]""", "pr list")]
+    [InlineData("pr list", /*lang=json,strict*/ """[{"number":4.5,"title":"t","headRefName":"b","closingIssuesReferences":[]}]""", "pr list")]
+    [InlineData("pr list", /*lang=json,strict*/ """[{"number":99999999999,"title":"t","headRefName":"b","closingIssuesReferences":[]}]""", "pr list")]
     public async Task AnAnswerItCannotRead_StopsTheReportWithoutBlamingTheNetwork(string call, string answer, string command)
     {
         var read = () => ReadAsync(c => c.Line.Contains(call, StringComparison.Ordinal) ? Ok(answer) : null);

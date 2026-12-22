@@ -37,7 +37,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         if ((await measurement.UiChangedSinceAsync(mergeBase)).Count == 0)
         {
             await output.WriteLineAsync($"nothing changed under {UiPaths.UiDirectory} since {reference}; nothing to mutate");
-            new PlanFile(0, Mutate(), [], Full: false) { Carries = Carried(plan) }.Write(plan, null);
+            Write(new PlanFile(0, Mutate(), [], Full: false), plan, null);
             return;
         }
 
@@ -45,7 +45,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         await measurement.NoteDriftAsync(commit, output);
         KillerHints.Write(measurement.Baseline, paths);
         var (written, estimate) = await IncrementalAsync();
-        (written with { Carries = Carried(plan) }).Write(plan, estimate);
+        Write(written, plan, estimate);
         await output.WriteLineAsync(written.Summary(estimate));
     }
 
@@ -56,7 +56,7 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         var (written, estimate) = measurement.Baseline.Exists ? await EveryMutantAsync() : (await ByLinesAsync(full: true), null);
         KillerHints.Write(measurement.Baseline, paths);
         measurement.Baseline.Discard();
-        (written with { Carries = Carried(plan) }).Write(plan, estimate);
+        Write(written, plan, estimate);
         await output.WriteLineAsync(written.Summary(estimate));
     }
 
@@ -135,6 +135,8 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         await File.WriteAllTextAsync(measured, source);
         return [.. ChangedLines.Of(await repository.DiffFilesAsync(measured, current, ct))];
     }
+
+    private void Write(PlanFile file, string plan, ShardSplit? estimate) => (file with { Carries = Carried(plan) }).Write(plan, estimate);
 
     /// <summary>
     /// What the plan's artifact carries to the shards: the plan, and the hints file the config names and the seed's

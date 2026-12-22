@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { closeSocketHandles, keepSocketHandles } from './socket-handles.ts';
+import { closeSocketHandles, stopClosingSocketHandles } from './socket-handles.ts';
 
 const url = 'http://localhost/sockets';
 
@@ -34,6 +34,6 @@ void test('closes the TCP handle MSW leaves behind', async () => {
   try {
     assert.equal(await handlesLeftByOneRequest(), 0);
   } finally {
-    keepSocketHandles();
+    stopClosingSocketHandles();
   }
 });

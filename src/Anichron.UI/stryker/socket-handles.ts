@@ -16,6 +16,6 @@ export function closeSocketHandles() {
   subscribe('net.client.socket', closeItsHandle);
 }
 
-export function keepSocketHandles() {
+export function stopClosingSocketHandles() {
   unsubscribe('net.client.socket', closeItsHandle);
 }
