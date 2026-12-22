@@ -60,7 +60,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Mutant runs share a kept worker** (`GLOSSARY.md`): `vitest.configFile` (`stryker/vitest.config.ts`) runs them on the pool in `stryker/kept-threads.ts`, and the patched runner calls its policy.
   - A fresh worker serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test runs again on a fresh worker.
   - Bail runs inside the worker (`stryker/bail-runner.ts`); Vitest's own bail stops a run by stopping its worker.
-  - Test support removes what it adds to `window` and `document` (`src/test/listeners.ts`), since a kept worker never ends.
+  - A kept worker never ends, so nothing a test file opens may outlive it: `renderApp` removes the router's `window` and `document` listeners (`src/test/listeners.ts`), and `stryker/setup.ts` closes the TCP handle MSW leaves behind each socket it closes (`stryker/socket-handles.ts`).
   - The pool builds on Vitest's experimental pool API; its tests in `stryker/` run against the real Vitest, so a bump that breaks it fails them.
 - **Each test file reports only its own coverage.** In a shared worker the runner's coverage object outlives the file, so each file would resend all earlier coverage and the dry run aborts. `src/Anichron.UI/patches/` hands each file its maps and empties the object in place (instrumented modules keep it); a runner upgrade drops the patch once upstream does the same.
 - **The runner's patch** also puts the test filter on each test specification (a kept worker never rereads the config), calls the pool's policy, and closes the pool on dispose. Every decision about workers is the pool's.
