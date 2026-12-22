@@ -67,22 +67,28 @@ internal sealed class BaselineFiles(string directory)
 
     /// <summary>
     /// Moves <paramref name="source"/>'s report here, with <paramref name="commit"/> as its commit and no setup, and
-    /// drops its errored mutants (<see cref="Tally.IsErrored"/>) so the run re-tests them.
+    /// drops its errored mutants (<see cref="DropErrored"/>).
     /// </summary>
     /// <param name="source">Where the report was fetched to.</param>
     /// <param name="commit">The commit it was measured on, or <c>null</c> when unknown here.</param>
     public void Place(BaselineFiles source, string? commit)
     {
         PlaceReport(source);
-        var report = JsonNode.Parse(File.ReadAllText(Report))!;
-        foreach (var mutants in report["files"]?.AsObject().Select(file => file.Value!["mutants"]!.AsArray()) ?? [])
-            mutants.RemoveAll(mutant => Tally.IsErrored(StrykerReport.Status(mutant!)));
-        File.WriteAllText(Report, report.ToJsonString());
+        DropErrored();
         File.Delete(SetupFile);
         if (commit is null)
             File.Delete(CommitFile);
         else
             File.WriteAllText(CommitFile, $"{commit}\n");
+    }
+
+    /// <summary>Removes the report's errored mutants (<see cref="Tally.IsErrored"/>), so the next run re-tests them.</summary>
+    public void DropErrored()
+    {
+        var report = JsonNode.Parse(File.ReadAllText(Report))!;
+        foreach (var mutants in report["files"]?.AsObject().Select(file => file.Value!["mutants"]!.AsArray()) ?? [])
+            mutants.RemoveAll(mutant => Tally.IsErrored(StrykerReport.Status(mutant!)));
+        File.WriteAllText(Report, report.ToJsonString());
     }
 
     /// <summary>Moves <paramref name="source"/>'s report here, leaving the commit and setup as they are.</summary>

@@ -177,6 +177,20 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AKeptBaseline_DropsItsErroredMutants_SoTheRunReTestsThem()
+    {
+        checkout.Baseline(
+            UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "RuntimeError", 3), UiReports.Mutant("src/a.ts", "Survived", 4)).ToJsonString(),
+            commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        var statuses = Anichron.Tools.Reports.StrykerReport.Read(checkout.Reports.Report).Statuses;
+        statuses.Should().Equal(new Dictionary<string, string> { ["src/a.ts#4"] = "Survived" });
+    }
+
+    [Fact]
     public async Task TheDefaultBase_IsOriginMaster()
     {
         repository.MergeBases["origin/master"] = "base";
