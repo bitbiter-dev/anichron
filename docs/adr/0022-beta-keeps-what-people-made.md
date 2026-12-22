@@ -27,6 +27,7 @@ Before beta.1, a migration needs no backfill.
 ## Consequences
 
 - Every migration's review asks which side of the line its data falls on.
+- CI's `Upgrade` job migrates the newest release's database, filled with made data by that release's seed, and reads it back (`scripts/upgrade-check.sh`). It backs the review question up rather than replacing it, and the seed grows whenever the list of made data does.
 - An upgrade may leave the Worker busy rebuilding for a while; that is the accepted cost of not backfilling derived data.
 - Asset ids stay stable through a rebuild, so it reprocesses existing assets rather than crawling them in anew.
 - Releases that touch configuration carry release notes, which `edge` builds never had.

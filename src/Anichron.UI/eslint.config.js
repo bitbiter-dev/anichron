@@ -277,7 +277,7 @@ const listenModule = ['src/shared/listen.ts'];
 const testSupport = ['src/test/**'];
 const tests = ['src/**/*.test.{ts,tsx}'];
 const specs = ['e2e/**/*.spec.ts'];
-const e2e = ['e2e/**/*.ts'];
+const e2e = ['e2e/**/*.ts', 'upgrade/**/*.ts'];
 const e2eText = [
   'CallExpression[callee.property.name="getByRole"] > ObjectExpression > Property[key.name="name"] > Literal',
   'ObjectExpression:has(> Property[key.name="level"]) > Property[key.name="name"] > Literal',

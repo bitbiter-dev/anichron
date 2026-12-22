@@ -5,5 +5,5 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": ["node"]
   },
-  "include": ["e2e", "src/i18n/i18next.d.ts"]
+  "include": ["e2e", "upgrade", "src/i18n/i18next.d.ts"]
 }
