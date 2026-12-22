@@ -4,13 +4,15 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.UiMutation;
 
 /// <summary>
-/// A StrykerJS <c>Timeout</c> with no <c>statusReason</c> (<c>GLOSSARY.md</c>, "Wall-clock timeout"); a hit-limit
-/// timeout carries its reason.
+/// A StrykerJS <c>Timeout</c> whose <c>statusReason</c> is not the hit limit's (<c>GLOSSARY.md</c>, "Wall-clock
+/// timeout").
 /// </summary>
 /// <param name="File">The file, as the report names it.</param>
 /// <param name="Location">The mutant's location in the report: lines and columns from 1, the end column after it.</param>
 internal sealed record WallClockTimeout(string File, JsonNode Location)
 {
+    private const string hitLimit = "Hit limit reached (";
+
     /// <summary>The mutant as <c>file:line:column</c>.</summary>
     public string Name => $"{File}:{Position("start", 0)}";
 
@@ -36,7 +38,7 @@ internal sealed record WallClockTimeout(string File, JsonNode Location)
     public static string Names(IEnumerable<WallClockTimeout> timeouts) => string.Join(' ', timeouts.Select(timeout => timeout.Name));
 
     private static bool IsWallClock(JsonNode mutant)
-        => StrykerReport.Status(mutant) == "Timeout" && string.IsNullOrEmpty(mutant["statusReason"]?.GetValue<string>());
+        => StrykerReport.Status(mutant) == "Timeout" && mutant["statusReason"]?.GetValue<string>().StartsWith(hitLimit, StringComparison.Ordinal) != true;
 
     private string Position(string end, int shift) => $"{Location[end]!["line"]}:{Location[end]!["column"]!.GetValue<int>() - shift}";
 }
