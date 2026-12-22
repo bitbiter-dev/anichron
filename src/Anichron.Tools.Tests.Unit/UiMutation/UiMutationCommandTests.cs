@@ -177,6 +177,20 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AKeptBaseline_DropsItsErroredMutants_SoTheRunReTestsThem()
+    {
+        checkout.Baseline(
+            UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "RuntimeError", 3), UiReports.Mutant("src/a.ts", "Survived", 4)).ToJsonString(),
+            commit: "base");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        var statuses = Tools.Reports.StrykerReport.Read(checkout.Reports.Report).Statuses;
+        statuses.Should().Equal(new Dictionary<string, string> { ["src/a.ts#4"] = "Survived" });
+    }
+
+    [Fact]
     public async Task TheDefaultBase_IsOriginMaster()
     {
         repository.MergeBases["origin/master"] = "base";
@@ -954,6 +968,22 @@ public sealed class UiMutationCommandTests : IDisposable
         (await RunAsync("gate", report)).Should().Be(1);
 
         Log.Should().StartWith($"ui-mutation: {report} has 1 pending mutant(s)");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TheGate_RefusesAnErroredMutant_NamingIt()
+    {
+        var report = checkout.Write("reports/merged.json", UiReports.Of(
+            "src/**/*.ts",
+            UiReports.Mutant("src/a.ts", "Killed", 3),
+            UiReports.Mutant("src/a.ts", "RuntimeError", 4, reason: "Test runner crashed.\n    at String (<anonymous>)")).ToJsonString());
+
+        (await RunAsync("gate", report)).Should().Be(1);
+
+        Log.Should().Be(
+            $"ui-mutation: {report} has 1 errored mutant(s) — each ended in an error, not a test result, so no test is known to detect it:\n"
+            + "ui-mutation:   src/a.ts:4 BooleanLiteral: Test runner crashed.\n");
         Output.Should().BeEmpty();
     }
 

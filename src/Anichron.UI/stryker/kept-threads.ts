@@ -6,6 +6,7 @@ import {
   type PoolWorker,
   type WorkerRequest,
 } from 'vitest/node';
+import { unhandledErrors } from './unhandled-errors.ts';
 
 const heapLimit = 1536 * 1024 * 1024;
 
@@ -23,6 +24,7 @@ interface Kept {
 interface RunResult {
   status: string;
   tests?: readonly unknown[];
+  failedOnlyByUnhandledErrors?: boolean;
 }
 
 interface PolicyOptions {
@@ -175,6 +177,14 @@ class KeptWorker implements PoolWorker {
   }
 }
 
+function ranNothingFiltered(result: RunResult, options: PolicyOptions) {
+  return (
+    result.status === 'complete' &&
+    (result.tests?.length ?? 0) === 0 &&
+    (options.testFilter?.length ?? 0) > 0
+  );
+}
+
 export function keptThreads(
   limit = heapLimit,
   create: (options: PoolOptions) => PoolWorker = (options) => new ThreadsPoolWorker(options),
@@ -192,6 +202,7 @@ export function keptThreads(
     name,
     createPoolWorker: (options: PoolOptions) => new KeptWorker(name, workers, options),
     close: () => workers.close(),
+    unhandledErrors,
     dryRun: <T>(run: () => Promise<T>) => recycleAfter(run()),
     async mutantRun<T extends RunResult>(run: () => Promise<T>, options: PolicyOptions) {
       if (options.reloadEnvironment) {
@@ -199,8 +210,8 @@ export function keptThreads(
         return recycleAfter(run());
       }
       const result = await run();
-      if (result.status !== 'complete' || (result.tests?.length ?? 0) > 0) return result;
-      if ((options.testFilter?.length ?? 0) === 0) return result;
+      if (!ranNothingFiltered(result, options) && result.failedOnlyByUnhandledErrors !== true)
+        return result;
       await workers.close();
       return run();
     },

@@ -40,7 +40,11 @@ internal sealed class Measurement(IRepository repository, Seeder seeder, Measure
         if (Baseline.Exists)
         {
             if (await KnownCommitAsync() is { } known)
+            {
+                Baseline.DropErrored();
                 return known;
+            }
+
             await log.WriteLineAsync("discarding the local baseline; the commit it was measured on is unknown");
             Baseline.Discard();
         }

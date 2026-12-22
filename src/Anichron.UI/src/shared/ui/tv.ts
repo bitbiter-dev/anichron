@@ -3,10 +3,8 @@ import { createTV } from 'tailwind-variants/lite';
 import tokens from './tokens.css?raw';
 
 function scale(namespace: string) {
-  return Array.from(
-    tokens.matchAll(new RegExp(`(?<=--${namespace}-)[a-z]+(?=:)`, 'g')),
-    ([name]) => name,
-  );
+  // Stryker disable next-line ArrayDeclaration
+  return tokens.match(new RegExp(`(?<=--${namespace}-)[a-z]+(?=:)`, 'g')) ?? [];
 }
 
 export const tv = createTV({

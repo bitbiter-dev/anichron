@@ -5,7 +5,7 @@ namespace Anichron.Tools.Reports;
 
 /// <summary>
 /// A report's detected and detectable mutants. Untested mutants are left out, as in Stryker's own arithmetic; a
-/// timeout counts as detected. A detected count of 0 is a valid measurement of a bad suite.
+/// timeout counts as detected; an errored mutant is refused. A detected count of 0 is a valid measurement of a bad suite.
 /// </summary>
 /// <param name="Detected">Killed or timed out.</param>
 /// <param name="Total">Detected, survived or not covered.</param>
@@ -29,13 +29,18 @@ internal sealed record Tally(int Detected, int Total)
     /// <param name="status">A mutant's status.</param>
     public static bool IsPending(string status) => status == "Pending";
 
+    /// <summary>Whether <paramref name="status"/> is an errored mutant's: its run ended in an error, not a test result.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsErrored(string status) => status == "RuntimeError";
+
     /// <summary>Whether <paramref name="status"/> is a mutant no test ran against: ignored, or failing to compile.</summary>
     /// <param name="status">A mutant's status.</param>
     public static bool IsUntested(string status) => status is "Ignored" or "CompileError";
 
     /// <summary>
     /// The tally of <paramref name="report"/>, which every command goes through. It refuses a pending mutant (the run
-    /// did not finish) and a report with no detectable mutant (it measured nothing).
+    /// did not finish), an errored one, named (no test is known to detect it), and a report with no detectable mutant
+    /// (it measured nothing).
     /// </summary>
     /// <param name="report">The report.</param>
     /// <exception cref="ToolStopException">It refuses.</exception>
@@ -49,11 +54,24 @@ internal sealed record Tally(int Detected, int Total)
                 $"{report.Path} has {pending} pending mutant(s) — the run did not finish, so any score would read better than reality");
         }
 
+        var errored = report.Files
+            .SelectMany(file => StrykerReport.Mutants(file.Value)
+                .Where(mutant => IsErrored(StrykerReport.Status(mutant)))
+                .Select(mutant => $"  {file.Key}:{mutant["location"]!["start"]!["line"]} {mutant["mutatorName"]}: {FirstLine(mutant["statusReason"])}"))
+            .ToList();
+        if (errored.Count > 0)
+        {
+            throw new ToolStopException(
+                $"{report.Path} has {errored.Count} errored mutant(s) — each ended in an error, not a test result, so no test is known to detect it:\n{string.Join('\n', errored)}");
+        }
+
         var total = statuses.Count(IsValid);
         return total > 0
             ? new Tally(statuses.Count(IsDetected), total)
             : throw new ToolStopException($"no detectable mutants in {report.Path} — refusing to report a number");
     }
+
+    private static string FirstLine(JsonNode? reason) => reason?.GetValue<string>().Split('\n')[0] ?? "no reason given";
 
     /// <summary>The tally as one JSON object: <c>{"detected", "total", "score"}</c>.</summary>
     public string Json() => new JsonObject { ["detected"] = Detected, ["total"] = Total, ["score"] = Score }.ToJsonString();
