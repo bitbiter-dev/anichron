@@ -1,3 +1,4 @@
+using Anichron.Testing.Files;
 using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.UiMutation;
 
@@ -207,7 +208,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
 
     [Fact]
     public async Task TheRepositorysLockfile_ResolvesTheWholeToolchain()
-        => MeasurementSetup.Versions(await File.ReadAllTextAsync(RepositoryFiles.Path(MeasurementSetup.Lockfile), TestContext.Current.CancellationToken))
+        => MeasurementSetup.Versions(await File.ReadAllTextAsync(RepositoryFile.Find(MeasurementSetup.Lockfile), TestContext.Current.CancellationToken))
             .Should().NotBeEmpty();
 
     [Fact]
