@@ -1,3 +1,4 @@
+using Anichron.Testing.Files;
 using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit;
@@ -9,7 +10,7 @@ public sealed class OutsideTheCheckoutTests
     [Fact]
     public void TheTestProcess_WorksOutsideTheCheckout()
     {
-        var checkout = RepositoryFiles.Root() + Path.DirectorySeparatorChar;
+        var checkout = Path.GetDirectoryName(RepositoryFile.Find("CLAUDE.md")) + Path.DirectorySeparatorChar;
 
         (Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar).Should().NotStartWith(checkout);
     }

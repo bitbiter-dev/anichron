@@ -307,8 +307,9 @@ export function createAppRouter(
   updates: Updates,
   install: Install,
   sources: AppSources,
-  history: RouterHistory = createBrowserHistory(),
+  makeHistory: () => RouterHistory = createBrowserHistory,
 ) {
+  const history = makeHistory();
   const toasts = createToasts();
   const settings = createSettings(api, sources.tabs, toasts);
   const router = createRouter({

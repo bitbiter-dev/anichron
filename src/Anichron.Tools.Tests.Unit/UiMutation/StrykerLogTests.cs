@@ -10,6 +10,11 @@ public sealed class StrykerLogTests
             .Should().Be(382);
 
     [Fact]
+    public void TheLineTheInstalledStrykerJSLogs_IsRead()
+        => StrykerLog.ReTests(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiMutation", "reused-count.fixture.txt")))
+            .Should().Be(2);
+
+    [Fact]
     public void ACountInColour_IsReadWithoutIt()
         => StrykerLog.ReTests("\tResult:\t\t\u001b[93m7\u001b[39m of \u001b[1m10\u001b[22m mutant result(s) are reused.\n").Should().Be(3);
 

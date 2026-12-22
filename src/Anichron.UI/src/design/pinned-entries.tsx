@@ -7,7 +7,7 @@ import { InfoButton } from '../shared/ui/InfoButton';
 import { NumberField } from '../shared/ui/NumberField';
 import type { PinTarget } from '../shared/ui/pinned';
 import { SegmentedControl } from '../shared/ui/SegmentedControl';
-import { Select, SelectOptions } from '../shared/ui/Select';
+import { Select, SelectPanel } from '../shared/ui/Select';
 import { SelectRow } from '../shared/ui/SelectRow';
 import { Slider } from '../shared/ui/Slider';
 import { Switch } from '../shared/ui/Switch';
@@ -173,8 +173,8 @@ export function pinnedEntries() {
       part: { role: 'option', name: 'Burst detection' },
       keys: '{Tab}{ArrowDown}',
       render: () => (
-        <div className="flex w-full flex-col rounded-field bg-surface-raised p-1 shadow-(--shadow-glass)">
-          <SelectOptions
+        <div className="flex w-full flex-col">
+          <SelectPanel
             aria-label="Kind"
             items={kindItems}
             selectionMode="single"

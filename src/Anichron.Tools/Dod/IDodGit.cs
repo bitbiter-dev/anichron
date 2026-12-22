@@ -32,7 +32,7 @@ internal interface IDodGit
     Task<string> DiffAsync(string baseSha, string head, CancellationToken ct);
 
     /// <summary>
-    /// What is reviewed again after <paramref name="sha"/> (<see cref="GitCli"/>), oldest first:
+    /// What is reviewed again after <paramref name="sha"/> (<see cref="GitCli.ChangeSinceAsync"/>), oldest first:
     /// each commit with its diff, and each merge with its remerge-diff.
     /// </summary>
     /// <param name="sha">The reviewed commit.</param>

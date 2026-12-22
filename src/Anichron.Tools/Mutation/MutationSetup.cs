@@ -1,4 +1,3 @@
-using Anichron.Tools.Processes;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -24,24 +23,6 @@ internal sealed partial record MutationSetup(
             [.. ignored.Select(glob => $":(exclude,glob)src/{glob}")],
             [.. XDocument.Load(Path.Combine(src, "Anichron.slnx")).Descendants("Project")
                 .Select(project => FolderOf((string)project.Attribute("Path")!))]);
-    }
-
-    /// <summary>The csproj paths, relative to <paramref name="src"/>, of the mutation target projects.</summary>
-    /// <param name="runner">Runs <c>scripts/mutation-targets.sh</c>.</param>
-    /// <param name="scripts">The <c>scripts/</c> folder.</param>
-    /// <param name="src">The <c>src/</c> folder.</param>
-    /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">The script failed or listed none.</exception>
-    public static async Task<IReadOnlyList<string>> TargetsAsync(
-        IProcessRunner runner, string scripts, string src, CancellationToken ct)
-    {
-        var result = await runner.RunAsync(Path.Combine(scripts, "mutation-targets.sh"), [src], src, ct);
-        if (result.ExitCode != 0)
-            throw new ToolStopException(result.StandardError.TrimEnd('\n'), 2);
-        var targets = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        return targets.Length > 0
-            ? targets
-            : throw new ToolStopException("scripts/mutation-targets.sh listed no projects", 2);
     }
 
     public static string FolderOf(string path) => path.Split('/')[0];

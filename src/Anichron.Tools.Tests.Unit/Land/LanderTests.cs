@@ -43,9 +43,9 @@ public sealed class LanderTests : IAsyncDisposable
     private Task<int> StartLandingAsync()
         => Dispatched.RunAsync(
             "land",
-            ct => LandTool.RunAsync(
+            (seams, ct) => LandTool.RunAsync(
                 [],
-                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), log),
+                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), seams.Say, log),
                 ct),
             log,
             signal.Token);
@@ -229,6 +229,22 @@ public sealed class LanderTests : IAsyncDisposable
         events[^1].Should().NotBe("draft");
         Lines.Should().EndWith(
             "land: not merged, PR #7 stays ready: every check passed; run land.sh again. gh pr merge could not reach GitHub within 60s (gh's reason above).");
+    }
+
+    [Fact]
+    public async Task AMergeStillUnreachableWhenTheWindowEndsOnABehindPr_MergesMasterInAndRunsCiAgain()
+    {
+        Draft();
+        gitHub.MergeOutages = 2;
+        gitHub.MergeStep = TimeSpan.FromSeconds(30);
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["CLEAN", "BEHIND", "BEHIND", "CLEAN"]);
+        MasterMovesWhenBehind();
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(3);
+        Lines.Should().Contain("land: master moved while CI ran; merging it in and running CI again");
     }
 
     [Fact]
@@ -603,7 +619,7 @@ public sealed class LanderTests : IAsyncDisposable
 
         (await LandAsync()).Should().Be(Dispatched.SignalCode);
 
-        Lines.Should().Equal("land: merged origin/master into feature", "land: land.sh was stopped by a signal.");
+        Lines.Should().Equal("land: merged origin/master into feature", "land: stopped by a signal");
         events.Should().Equal("merged master");
     }
 
@@ -868,6 +884,16 @@ public sealed class LanderTests : IAsyncDisposable
 
         Output.Should().Contain(
             "scripts/merge-review.sh --resolved failed (above), so the merges after the reviewed commit are unchecked");
+    }
+
+    [Fact]
+    public async Task AChangeGitCannotList_StopsWithWhatGitSaid()
+    {
+        git.ChangeUnlisted = true;
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. git rev-list failed: fatal: bad revision");
     }
 
     [Fact]

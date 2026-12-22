@@ -14,7 +14,7 @@ public sealed class ShardMergeTests : IDisposable
 
     private static readonly string[] Config = ["src/**/*.ts", "!src/**/*.test.ts"];
 
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("shard-merge-");
+    private readonly ScratchDirectory root = new();
     private readonly StringWriter log = new();
     private readonly JsonObject one = JsonNode.Parse("""
         {"schemaVersion": "1.0",
@@ -75,14 +75,14 @@ public sealed class ShardMergeTests : IDisposable
     public void Dispose()
     {
         log.Dispose();
-        root.Delete(recursive: true);
+        root.Dispose();
     }
 
-    private string PlanPath => Path.Combine(root.FullName, "plan.json");
+    private string PlanPath => Path.Combine(root.Path, "plan.json");
 
-    private string Shards => Path.Combine(root.FullName, "shards");
+    private string Shards => Path.Combine(root.Path, "shards");
 
-    private string Output => Path.Combine(root.FullName, "out");
+    private string Output => Path.Combine(root.Path, "out");
 
     private BaselineFiles Shard(int shard) => new(Path.Combine(Shards, $"{shard}"));
 
@@ -218,11 +218,23 @@ public sealed class ShardMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task AShardThatLoggedNoReTests_LeavesTheEstimateUncompared()
+    public async Task AShardThatLoggedNoReTests_WarnsThatTheLogWentUnread()
     {
         WriteShard(1, one);
         WriteShard(2, two);
         Shard(1).RecordReTests(600);
+
+        await MergeAsync(10);
+
+        log.ToString().Should().Be("::warning::shard 2 logged no reused count: StrykerLog no longer reads StrykerJS's log, and the estimate goes unchecked\n");
+    }
+
+    [Fact]
+    public async Task AFullPlan_LogsNoReusedCountAndIsNotCompared()
+    {
+        plan = new PlanFile(2, Config, [["src/b.ts"]], Full: true);
+        WriteShard(1, one);
+        WriteShard(2, two);
 
         await MergeAsync(10);
 
@@ -250,6 +262,37 @@ public sealed class ShardMergeTests : IDisposable
         await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage(
             """merge refused: shard 1 mutated ["src/**/*.ts","!src/**/*.test.ts","!src/b.ts"], the plan gives it ["src/**/*.ts","!src/**/*.test.ts"]""");
         Directory.EnumerateFileSystemEntries(Output).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OneShardOfAnUnknownSchema_IsRefused()
+    {
+        plan = new PlanFile(1, Config, [], Full: false);
+        one["config"]!["mutate"] = new JsonArray([.. Config.Select(entry => JsonValue.Create(entry))]);
+        one["schemaVersion"] = "2";
+        WriteShard(1, one);
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
+            .WithMessage("merge refused: unknown schema version 2; merge knows version 1.0");
+        Directory.EnumerateFileSystemEntries(Output).Should().BeEmpty();
+    }
+
+    [Fact]
+    public Task ShardsThatAgreeOnAnUnknownSchema_AreRefused()
+    {
+        one["schemaVersion"] = "2";
+        two["schemaVersion"] = "2";
+
+        return RefusedJoinAsync("unknown schema version 2; merge knows version 1.0");
+    }
+
+    [Fact]
+    public Task ShardsWithDifferentThresholds_AreRefused()
+    {
+        one["thresholds"] = JsonNode.Parse("""{"high": 100, "low": 100, "break": 100}""");
+        two["thresholds"] = JsonNode.Parse("""{"high": 100, "low": 100, "break": 90}""");
+
+        return RefusedJoinAsync("thresholds differ between the reports");
     }
 
     [Fact]
@@ -324,7 +367,7 @@ public sealed class ShardMergeTests : IDisposable
     [Fact]
     public async Task AMissingPlan_IsRefused()
     {
-        var missing = Path.Combine(root.FullName, "none.json");
+        var missing = Path.Combine(root.Path, "none.json");
 
         await FluentActions.Awaiting(() => ShardMerge.MergeAsync(missing, Shards, Output, log))
             .Should().ThrowAsync<ToolStopException>().WithMessage($"merge refused: no plan at {missing}");
@@ -387,7 +430,7 @@ public sealed class ShardMergeTests : IDisposable
         three["schemaVersion"] = "2";
         WriteShard(3, three);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: the shards wrote schema versions 1.0 and 2");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: schema versions differ: 1.0, 2");
     }
 
     [Fact]
@@ -484,7 +527,7 @@ public sealed class ShardMergeTests : IDisposable
     {
         two["schemaVersion"] = "2";
 
-        return RefusedJoinAsync("the shards wrote schema versions 1.0 and 2");
+        return RefusedJoinAsync("schema versions differ: 1.0, 2");
     }
 
     [Fact]

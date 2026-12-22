@@ -21,7 +21,7 @@ internal static class Preflight
     /// <param name="git">The worktree.</param>
     /// <param name="branch">The branch to land.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">A refusal, exit code 2, or GitHub failed, 1.</exception>
+    /// <exception cref="ToolStopException">A refusal, exit code 2, or GitHub or git failed, 1.</exception>
     public static async Task PullRequestAsync(IGitHub gitHub, IGit git, string branch, CancellationToken ct)
     {
         if (await gitHub.OpenPullRequestsAsync(branch, ct) is not [var pr])

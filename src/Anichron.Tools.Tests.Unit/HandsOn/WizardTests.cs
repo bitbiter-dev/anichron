@@ -10,7 +10,7 @@ public sealed class WizardTests : IAsyncDisposable
     /// <summary>The device, the scope and the versions of a new run on the phone, all checks.</summary>
     private const string NewRun = "1\n2\niOS\nSafari\n";
 
-    private readonly DirectoryInfo work = Directory.CreateTempSubdirectory("hands-on-");
+    private readonly ScratchDirectory work = new(Path.GetTempPath(), "hands-on-");
     private readonly string root;
     private readonly FakeTestbed testbed = new();
     private readonly Timeline timeline = new();
@@ -20,7 +20,7 @@ public sealed class WizardTests : IAsyncDisposable
 
     public WizardTests()
     {
-        root = Path.GetFullPath(work.FullName);
+        root = Path.GetFullPath(work.Path);
         timeline.Clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
         timeline.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
         checks = Path.Combine(root, "checks.json");
@@ -30,7 +30,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await timeline.DisposeAsync();
-        work.Delete(recursive: true);
+        work.Dispose();
     }
 
     private string Reports(string name) => Path.Combine(root, name);
@@ -38,7 +38,7 @@ public sealed class WizardTests : IAsyncDisposable
     private Wizard Wizard(string reports, IKeys keys, TextWriter writer, string? tick = null)
     {
         var clock = timeline.Clock;
-        return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, writer, testbed, git, clock));
+        return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, clock));
     }
 
     private async Task<int> RunAsync(string reports, params object[] keys)

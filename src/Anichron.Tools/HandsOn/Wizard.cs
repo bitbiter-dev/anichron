@@ -16,7 +16,7 @@ internal sealed record HandsOnSettings(string Checks, string Reports, string? Ti
 /// <summary>The terminal and testbed a run talks to.</summary>
 /// <param name="Keys">The maintainer's keys and lines.</param>
 /// <param name="Output">What the maintainer reads.</param>
-/// <param name="Error">Where failures go.</param>
+/// <param name="Error">Where failures go, each after the tool's name.</param>
 /// <param name="Testbed">The running testbed.</param>
 /// <param name="Git">The checkout, to tell how far the build is behind master.</param>
 /// <param name="Clock">Every timestamp.</param>
@@ -604,7 +604,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         {
             if (!await TestbedRunAsync(command, ct))
             {
-                await ErrAsync($"hands-on: the reset {Listed(command)} failed");
+                await ErrAsync($"the reset {Listed(command)} failed");
                 resetFailed = true;
             }
         }

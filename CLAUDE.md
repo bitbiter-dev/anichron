@@ -143,7 +143,7 @@ Mutants that flip between runs:
 | `Anichron.API` | ASP.NET Core Minimal APIs under `/api/v1/`, the only web project (`libraries-are-not-web`). Owns identity, auth and admin writes; read-only for media. |
 | `Anichron.Worker` | `BackgroundService`s: crawling, metadata, transcoding, proxies, bursts, reconciliation, and the work queue's executor and scheduler. |
 | `Anichron.UI` | React + TypeScript SPA (Vite), served by the API image on the same origin (ADR 0012, `ui-serving.md`). |
-| `Anichron.Tools` | Helper tooling, one namespace per tool, under the mutation gate. Its scripts run it through `scripts/tools.sh`, which builds it outside the worktree (`scripts/tools-build.sh`); `scripts/land.sh` builds it once and runs it twice. Stands alone (`tools-stand-alone`). |
+| `Anichron.Tools` | Helper tooling, one namespace per tool, each reaching only the shared ones (`tools-keep-to-themselves`), under the mutation gate. Its scripts run it through `scripts/tools.sh`, which builds it outside the worktree (`scripts/tools-build.sh`); `scripts/land.sh` builds it once and runs it twice. Stands alone (`tools-stand-alone`). |
 
 **API surface.**
 

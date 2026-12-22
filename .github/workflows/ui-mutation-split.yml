@@ -72,15 +72,13 @@ jobs:
           set -o pipefail
           scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "shards=$(jq -c '.shards' "$PLAN")" >> "$GITHUB_OUTPUT"
+          { echo 'carries<<EOF'; jq -r '.carries[]' "$PLAN"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
 
       - name: Hand the plan and its seed to the shards
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.names.outputs.plan }}
-          path: |
-            src/Anichron.UI/reports/ui-mutation-plan.json
-            src/Anichron.UI/reports/ui-mutation-killers.json
-            src/Anichron.UI/reports/stryker-incremental.*
+          path: ${{ steps.plan.outputs.carries }}
           if-no-files-found: error
           overwrite: true
           retention-days: 1

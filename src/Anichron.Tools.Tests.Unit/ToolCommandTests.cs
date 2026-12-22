@@ -58,8 +58,24 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
         code.Should().Be(5);
         given.Should().Equal("a", "b");
-        seams.Should().Be(Seams);
+        seams.Should().Be(Seams with { Say = seams.Say });
         log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhatAToolSays_IsSaidWithItsName_OnEveryLine()
+    {
+        var code = await RunAsync(
+            async (_, seams, _) =>
+            {
+                await seams.Say.WriteLineAsync("first\nsecond".AsMemory(), TestContext.Current.CancellationToken);
+                await seams.Log.WriteLineAsync("shown".AsMemory(), TestContext.Current.CancellationToken);
+                return 0;
+            },
+            CancellationToken.None);
+
+        code.Should().Be(0);
+        log.ToString().Should().Be($"tool: first\ntool: second{Environment.NewLine}shown{Environment.NewLine}");
     }
 
     [Fact]
@@ -130,12 +146,12 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData("hands-on", "check")]
     public async Task EachTool_EndsACancelledRunWithTheSignalsCode_AndNoStackTrace(params string[] arguments)
     {
-        var parts = Directory.CreateTempSubdirectory("tool-command-");
+        var parts = new ScratchDirectory(Path.GetTempPath(), "tool-command-");
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(parts.FullName, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(parts.Path, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
             var run = arguments is [_, "merge-parts"]
-                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.FullName, Path.Combine(parts.FullName, "out")]
+                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.Path, Path.Combine(parts.Path, "out")]
                 : arguments;
 
             (await ToolCommand.RunAsync(run, Seams, () => Signal, new CancellationToken(canceled: true))).Should().Be(Signal);
@@ -145,7 +161,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         }
         finally
         {
-            parts.Delete(recursive: true);
+            parts.Dispose();
         }
     }
 }

@@ -96,12 +96,10 @@ internal sealed partial record DoneBlock(string? Reviewed, IReadOnlyList<DoneRow
     private static Table? Find(string[] lines)
     {
         List<int>? section = null;
-        var fenced = false;
+        var code = Markdown.InCode(lines);
         for (var i = 0; i < lines.Length; i++)
         {
-            var fence = Markdown.Fence.IsMatch(lines[i]);
-            fenced ^= fence;
-            if (fence || fenced)
+            if (code[i])
                 continue;
 
             if (!lines[i].StartsWith("## ", StringComparison.Ordinal))

@@ -7,7 +7,7 @@ namespace Anichron.Tools.UiMutation;
 /// <summary>
 /// A split run's plan: how many shards, the config's mutate list it was made under, the whole files each shard after
 /// the first takes, and whether it is a full run. Written as <c>shards</c> (a matrix's include), <c>mutate</c>, <c>split</c>,
-/// <c>estimate</c> and, for a full run, <c>full</c>.
+/// <c>estimate</c>, <c>carries</c> and, for a full run, <c>full</c>.
 /// </summary>
 /// <param name="Shards">The shards.</param>
 /// <param name="Mutate">The mutate list.</param>
@@ -17,6 +17,9 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
 {
     /// <summary>The estimated re-tests of a read plan, or <c>null</c> when it has none.</summary>
     public int? Estimate { get; init; }
+
+    /// <summary>The files the plan's artifact carries to the shards, from the checkout's top level.</summary>
+    public IReadOnlyList<string> Carries { get; init; } = [];
 
     private static JsonSerializerOptions Indented => new() { WriteIndented = true };
 
@@ -75,6 +78,7 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
                 ["total"] = estimate.Total,
                 ["shards"] = new JsonArray([.. estimate.Shards.Select(shard => JsonValue.Create(shard))]),
             },
+            ["carries"] = new JsonArray([.. Carries.Select(file => JsonValue.Create(file))]),
         };
         if (Full)
             plan["full"] = true;

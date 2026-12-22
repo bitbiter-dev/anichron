@@ -355,6 +355,71 @@ public sealed class PlannerTests : IDisposable
         Hinted.Should().Equal("src/shared/a.ts:2 src/shared/other.test.ts#t");
     }
 
+    private string[] Carried => [.. Plan["carries"]!.AsArray().Select(file => file!.GetValue<string>())];
+
+    [Fact]
+    public async Task AnIncrementalPlan_NamesThePlanTheHintsAndTheSeedAsWhatItsArtifactCarries()
+    {
+        Mutants("src/shared/a.ts", 1).Baseline();
+        Change("src/shared/a.ts");
+
+        await PlanAsync(7);
+
+        Carried.Should().Equal(
+            "scratch/plan.json",
+            "src/Anichron.UI/reports/hints.json",
+            "src/Anichron.UI/reports/stryker-incremental.json",
+            "src/Anichron.UI/reports/stryker-incremental.commit");
+    }
+
+    [Fact]
+    public async Task HintsTheConfigNamesElsewhere_AreCarriedFromThere()
+    {
+        var config = JsonNode.Parse(checkout.Read("stryker.config.json"))!;
+        config["killerFirst"]!["hints"] = "reports/moved/killers.json";
+        checkout.Write("stryker.config.json", config.ToJsonString());
+        Directory.CreateDirectory(Path.Combine(checkout.Paths.Reports, "moved"));
+        Mutants("src/shared/a.ts", 1).Baseline();
+        Change("src/shared/a.ts");
+
+        await PlanAsync(7);
+
+        Carried.Should().Contain("src/Anichron.UI/reports/moved/killers.json").And.NotContain("src/Anichron.UI/reports/hints.json");
+    }
+
+    [Fact]
+    public async Task APlanWithNoBaseline_CarriesOnlyItself()
+    {
+        Change("src/shared/a.ts");
+
+        await PlanAsync(7);
+
+        Carried.Should().Equal("scratch/plan.json");
+    }
+
+    [Fact]
+    public async Task AFullPlan_CarriesItselfAndTheHintsButNoSeed()
+    {
+        repository.Commit("seeded");
+        var report = Mutants("src/shared/a.ts", 1, from: 3).Baseline(commit: null);
+        File.Delete(checkout.Reports.Report);
+        actions.Master("seeded", report);
+
+        await PlanAsync(0);
+
+        Carried.Should().Equal("scratch/plan.json", "src/Anichron.UI/reports/hints.json");
+    }
+
+    [Fact]
+    public async Task APlanOfNoChange_CarriesOnlyItself()
+    {
+        repository.Changed["base"] = ["README.md"];
+
+        await PlanAsync();
+
+        Carried.Should().Equal("scratch/plan.json");
+    }
+
     [Fact]
     public async Task AFullPlanWithNoBaseline_HandsTheShardsNoHints()
     {

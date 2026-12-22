@@ -30,8 +30,7 @@
 #     they name;
 #   - workflows run StrykerJS only through `scripts/tools.sh ui-mutation`;
 #   - ui-mutation-split.yml plans with `scripts/tools.sh ui-mutation plan`
-#     --pr "$PR", so the mode is its caller's `pr`, and hands its shards the
-#     killerFirst.hints file with the plan. Among its callers'
+#     --pr "$PR", so the mode is its caller's `pr`. Among its callers'
 #     `with:`, a `pr` is only the pull request's number, a caller passing it
 #     does not `publish`, and the weekly full run passes none;
 #   - no workflow, script or C# of the tool but its ArtifactNames.cs spells a
@@ -156,9 +155,6 @@ split=.github/workflows/ui-mutation-split.yml
   || violations+=("$weekly: the weekly full run must call $(basename "$split")")
 [ ! -f "$root/$split" ] || grep -qF 'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR"' "$root/$split" \
   || violations+=("$split: must plan with scripts/tools.sh ui-mutation plan --pr \"\$PR\", its caller's pr")
-hints="$ui/$(jq -r '.killerFirst.hints // "unset"' "$config")"
-[ ! -f "$root/$split" ] || grep -qxE "[[:space:]]*$hints" "$root/$split" \
-  || violations+=("$split: the plan's artifact must carry $hints, the killers its shards run first")
 
 # Each `with:` input of a job calling the split, as <file> <TAB> <uses line> <TAB> <key> <TAB> <value>.
 split_inputs() {

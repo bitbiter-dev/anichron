@@ -145,23 +145,23 @@ public sealed class GitCliLandTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ResolvedMerges_AreTheMergesTheMainCheckoutsScriptPrints_ShowingItsErrors()
+    public async Task ChangeSince_MergesAreTheMergesTheMainCheckoutsScriptPrints_ShowingItsErrors()
     {
         var merge = (await MergeMasterAsync())[..7];
         await ResolvedReviewAsync(0, merge);
 
-        (await git.ResolvedMergesAsync(repositories.Head0, Ct)).Select(resolved => resolved.Short).Should().Equal(merge);
+        (await git.ChangeSinceAsync(repositories.Head0, Ct)).Merges.Select(resolved => resolved.Short).Should().Equal(merge);
         log.ToString().Should().Be("on stderr\n");
     }
 
     [Fact]
-    public async Task ResolvedMerges_AFailedScript_ThrowsAfterShowingWhy()
+    public async Task ChangeSince_AFailedScript_ThrowsAfterShowingWhy()
     {
         await ResolvedReviewAsync(2);
 
-        var act = () => git.ResolvedMergesAsync(repositories.Head0, Ct);
+        var act = () => git.ChangeSinceAsync(repositories.Head0, Ct);
 
-        (await act.Should().ThrowAsync<GitException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed: on stderr");
+        (await act.Should().ThrowAsync<MergeReviewException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed: on stderr");
         log.ToString().Should().Be("on stderr\n");
     }
 
@@ -231,26 +231,35 @@ public sealed class GitCliLandTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CommitsAfter_AreTheNonMergeCommitsNotOnMaster()
+    public async Task Show_OfACommitGitDoesNotHave_ThrowsNamingWhatGitSaid()
+        => (await FluentActions.Awaiting(() => git.ShowAsync("0000000000000000000000000000000000000001", "feature.txt", Ct))
+                .Should().ThrowAsync<GitException>())
+            .Which.Message.Should().StartWith("git ls-tree failed: fatal: ").And.NotEndWith("\n");
+
+    [Fact]
+    public async Task ChangeSince_CommitsAreTheNonMergeCommitsNotOnMaster()
     {
         await MergeMasterAsync();
         var fix = await repositories.CommitAsync(repositories.Worktree, "fix.txt", "fix\n", "fix after the review");
 
-        (await git.CommitsAfterAsync(repositories.Head0, Ct)).Should().Equal(new ListedCommit(fix, fix[..7], "fix after the review"));
+        await ResolvedReviewAsync(0);
+
+        (await git.ChangeSinceAsync(repositories.Head0, Ct)).Commits.Should().Equal(new ListedCommit(fix, fix[..7], "fix after the review"));
     }
 
     [Fact]
-    public async Task CommitsAfter_ThatGitCannotList_ThrowNamingTheCallAndWhatGitSaid()
-        => (await FluentActions.Awaiting(() => git.CommitsAfterAsync("0000000000000000000000000000000000000001", Ct))
-                .Should().ThrowAsync<GitException>())
+    public async Task ChangeSince_ThatGitCannotList_ThrowNamingTheCallAndWhatGitSaid()
+        => (await FluentActions.Awaiting(() => git.ChangeSinceAsync("0000000000000000000000000000000000000001", Ct))
+                .Should().ThrowExactlyAsync<GitException>())
             .Which.Message.Should().StartWith("git rev-list failed: fatal: ").And.NotEndWith("\n");
 
     [Fact]
-    public async Task CommitsAfter_OnlyAMergeOfMaster_IsEmpty()
+    public async Task ChangeSince_OnlyAMergeOfMaster_HasNoCommits()
     {
         await MergeMasterAsync();
+        await ResolvedReviewAsync(0);
 
-        (await git.CommitsAfterAsync(repositories.Head0, Ct)).Should().BeEmpty();
+        (await git.ChangeSinceAsync(repositories.Head0, Ct)).Commits.Should().BeEmpty();
     }
 
     [Fact]

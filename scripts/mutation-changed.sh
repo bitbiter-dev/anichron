@@ -11,7 +11,7 @@
 #
 # Exit 0: planned, printed, or every run passed. Exit 1: unmapped test changes,
 # failing unit tests, a failed git call, or the tool did not build. Exit 2: usage, an unknown base,
-# a missing explicit file, or no target projects. 130 Ctrl-C, 143 TERM, 129 HUP.
+# a missing explicit file, or no target projects. A signal's code: scripts/tools.sh.
 # Otherwise the worst Stryker run's status.
 set -euo pipefail
 

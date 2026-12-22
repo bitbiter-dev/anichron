@@ -42,6 +42,7 @@ internal static class ArchitectureRules
     public const string OnlyApiWritesLibraryVisits = "only-api-writes-library-visits";
     public const string ToolsStandAlone = "tools-stand-alone";
     public const string ToolsStartProcessesOnlyInRunner = "tools-start-processes-only-in-runner";
+    public const string ToolsKeepToThemselves = "tools-keep-to-themselves";
 
     private const string Domain = "Anichron.Core.Domain";
     private const string Mappings = "Anichron.Core.Data.Configuration";
@@ -191,7 +192,23 @@ internal static class ArchitectureRules
         new(ToolsStartProcessesOnlyInRunner,
             Types().That().ResideInAssembly(ToolsAssembly).And().DoNotHaveFullName(ProcessRunner)
                 .Should().NotDependOnAny(typeof(Process), typeof(ProcessStartInfo))),
+        new(ToolsKeepToThemselves, ToolsReachOnlyShared()),
     ];
+
+    private static IArchRule ToolsReachOnlyShared()
+        => ToolNamespaces()
+            .Select(tool => Types().That().ResideInNamespaceMatching($@"^Anichron\.Tools\.{tool}(\..*)?$")
+                .Should().NotDependOnAnyTypesThat()
+                .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|Processes|Done|Reports)(\.|$))"))
+            .Aggregate<IArchRule>((rules, rule) => rules.And(rule));
+
+    private static IEnumerable<string> ToolNamespaces()
+        => ToolsAssembly.GetTypes()
+            .Select(type => type.Namespace?.Split('.'))
+            .Where(parts => parts is { Length: > 2 } && parts[1] == "Tools")
+            .Select(parts => parts![2])
+            .Distinct()
+            .Order(StringComparer.Ordinal);
 
     private static string SettingSetters()
         => $@"^set_({string.Join('|', typeof(IUserSettings).GetProperties().Select(property => property.Name))})\(";
