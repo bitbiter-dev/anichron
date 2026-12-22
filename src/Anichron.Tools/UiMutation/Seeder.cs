@@ -86,7 +86,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     public async Task<FetchedArtifact?> FetchAsync(Artifact artifact)
     {
         var fetched = new FetchedArtifact();
-        if (await actions.DownloadAsync(artifact, fetched.Files.Directory, ct))
+        if (await actions.DownloadAsync(artifact, fetched.Files.Directory, ct) && fetched.Files.Exists)
             return fetched;
         fetched.Dispose();
         return null;

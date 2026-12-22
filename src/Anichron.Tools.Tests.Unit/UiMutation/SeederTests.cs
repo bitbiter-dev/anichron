@@ -106,6 +106,16 @@ public sealed class SeederTests : IDisposable
     }
 
     [Fact]
+    public async Task AnArtifactThatHoldsNoReport_SeedsNothing()
+    {
+        repository.Commit("first");
+        actions.Empty.Add(actions.Master("first", null).Id);
+
+        (await seeder.FromMasterAsync()).Should().BeNull();
+        checkout.Reports.Exists.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task WithAPullRequestAndNoRunOfIt_MasterSeeds()
     {
         actions.Master("base", /*lang=json,strict*/ "{\"from\":\"master\"}");

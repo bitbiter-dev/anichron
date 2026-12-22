@@ -24,7 +24,7 @@ internal interface IActions
     /// <param name="ct">A signal.</param>
     Task<IReadOnlyList<long>> WorkflowRunsAsync(string workflow, CancellationToken ct);
 
-    /// <summary>Downloads <paramref name="artifact"/> into <paramref name="directory"/>; whether it holds an incremental report. Never throws.</summary>
+    /// <summary>Downloads <paramref name="artifact"/> into <paramref name="directory"/>; whether gh downloaded it. Never throws.</summary>
     /// <param name="artifact">The artifact.</param>
     /// <param name="directory">An empty directory.</param>
     /// <param name="ct">A signal.</param>

@@ -131,11 +131,11 @@ public sealed class GhCliActionsTests : IDisposable
     }
 
     [Fact]
-    public async Task ADownloadWithoutAReport_HoldsNone()
+    public async Task ADownloadWithoutAReport_StillSucceeds()
     {
         Answers("");
 
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.Path, Ct)).Should().BeFalse();
+        (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.Path, Ct)).Should().BeTrue();
     }
 
     [Fact]

@@ -25,6 +25,9 @@ internal sealed class FakeActions : IActions
     /// <summary>What each artifact's zip holds: the report, its commit and its setup; absent when it cannot be fetched.</summary>
     public Dictionary<long, (string Report, string? Commit, string? Setup)> Contents { get; } = [];
 
+    /// <summary>Artifacts that download but hold no report.</summary>
+    public HashSet<long> Empty { get; } = [];
+
     public List<long> Downloads { get; } = [];
 
     public List<string> DownloadedInto { get; } = [];
@@ -79,6 +82,8 @@ internal sealed class FakeActions : IActions
         Downloads.Add(artifact.Id);
         DownloadedInto.Add(directory);
         Directory.EnumerateFileSystemEntries(directory).Should().BeEmpty();
+        if (Empty.Contains(artifact.Id))
+            return true;
         if (!Contents.TryGetValue(artifact.Id, out var contents))
             return false;
         var files = new BaselineFiles(directory);

@@ -126,7 +126,7 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         if (artifact.WorkflowRun is not { } run)
             return false;
         var result = await runner.RunAsync("gh", ["run", "download", Text(run.Id), "--name", artifact.Name, "--dir", directory], workingDirectory, ct);
-        return result.ExitCode == 0 && new BaselineFiles(directory).Exists;
+        return result.ExitCode == 0;
     }
 
     public Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
