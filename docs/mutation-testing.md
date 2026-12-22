@@ -36,14 +36,14 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - `scripts/ui-mutation-changed.sh` runs the whole scope in incremental mode (ADR 0014): a mutant whose code and covering tests are unchanged keeps its result from the baseline, `reports/stryker-incremental.json`.
 - **The tool** `src/Anichron.Tools/UiMutation` plans, seeds, runs StrykerJS, records, merges and promotes. Every caller goes through `scripts/tools.sh ui-mutation <command>`; `ui-mutation-changed.sh` is its `changed` command.
 - **Artifact names** come from `scripts/tools.sh ui-mutation artifacts` (the guard's header says where else one may appear).
-- **The baseline** is the `incremental` artifact, published by every master push and the weekly full run. Its commit is its run's head commit. A run without a local baseline seeds from the master one whose commit is the newest ancestor of `HEAD` (`Seeder.cs` in `src/Anichron.Tools/UiMutation`).
+- **The baseline** is the `incremental` artifact, published by every master push and the weekly full run. Its commit is its run's head commit. A run without a local baseline seeds from the master one whose commit is the newest ancestor of `HEAD` (`Seeder.cs` in `src/Anichron.Tools/UiMutation`). A seed drops its errored mutants (`BaselineFiles.Place`), so the run re-tests them.
 - **What a run measured** travels with a PR's artifacts: the commit and the setup fingerprint (`ui-mutation fingerprint`). A run seeded under another setup records the seed's.
 - **A pull request's run** seeds first from that PR's newest run, passed or failed (its `run` artifact, `--pr`), unless it started before the newest weekly baseline or its fingerprint is not `HEAD`'s. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
 - **A split run** is `.github/workflows/ui-mutation-split.yml`: a pull request's (`UI mutation`) or a full sweep. Its plan (`scripts/tools.sh ui-mutation plan`, by the caller's `pr`) seeds once and takes a shard per `Planner.ShardCap` estimated re-tests, or source lines without a baseline (`ShardSplit.cs`).
   - Shards take whole files, balanced by the test runs the baseline recorded plus a fixed cost per mutant run (`Estimates.MutantRunCost`); a file no shard has room for opens another.
   - Each shard after the first takes its files, shard 1 the `mutate` list without every other shard's (`PlanFile.MutateOf`, checked by `ShardPlan.cs`), so a file the plan missed still lands in shard 1.
   - The estimate (`Estimates`) applies StrykerJS's reuse rules to the baseline, running no test. Each shard records what StrykerJS logged re-testing (`StrykerLog.cs`), and the merge warns when the estimate lands beyond `Estimates.Tolerance` of their sum.
-- **The gate is the merged report.** A seeded shard's report carries the baseline's results for the other shards' files untested, so its own score never decides. The merge job (`ShardMerge.cs`, whose tests pin its refusals) keeps a PR's merged file as its run and requires 100% of its tally (`Tally.cs`), a wall-clock timeout counted as not detected.
+- **The gate is the merged report.** A seeded shard's report carries the baseline's results for other shards' files untested, so its own score never decides. The merge job (`ShardMerge.cs`, whose tests pin its refusals) keeps a PR's merged file as its run and requires 100% of its tally (`Tally.cs`, refusing errored mutants by name), wall-clock timeouts not detected.
 - **A full sweep** plans with `--pr 0`: every mutant of master's baseline under any setup, or each file's lines without one, and no seed for the shards, which run with `--force`.
 - **Narrowing is whole files,** except the re-run below: only a shard narrows (`StrykerArguments.cs`), its files checked against the scope at run time (`ShardPlan.cs`) (the guard's header says what it allows).
 - **A wall-clock timeout is re-run once** (`GLOSSARY.md`), at the end of each StrykerJS run the tool starts, a reused one included: its span alone, forced, one at a time on a larger budget (`StrykerArguments.Rerun`).
@@ -58,7 +58,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **`vitest.related` is off.** Per-test coverage already picks a mutant's tests; the related filter also drops a test file whose import of the mutated file Vitest cannot trace, such as a fresh-copy import with a query, and its mutants survive.
 - **Test files share a worker** (`isolate: false`), so a leak between tests would count as a kill. The suite runs in shuffled order everywhere and must pass in any order.
 - **Mutant runs share a kept worker** (`GLOSSARY.md`): `vitest.configFile` (`stryker/vitest.config.ts`) runs them on the pool in `stryker/kept-threads.ts`, and the patched runner calls its policy.
-  - A fresh worker serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test runs again on a fresh worker.
+  - A fresh worker serves a static mutant's run and the run after it, the run after the dry run, and the run after one whose reported heap passed `heapLimit`. A filtered run that completes no test, or whose tests failed only by an unhandled error (`stryker/unhandled-errors.ts`), runs again on a fresh worker.
   - Bail runs inside the worker (`stryker/bail-runner.ts`); Vitest's own bail stops a run by stopping its worker.
   - Test support removes what it adds to `window` and `document` (`src/test/listeners.ts`), since a kept worker never ends.
   - The pool builds on Vitest's experimental pool API; its tests in `stryker/` run against the real Vitest, so a bump that breaks it fails them.
@@ -138,7 +138,7 @@ Don't reach for these:
 
 ## Publishing
 
-- `scripts/tools.sh mutation-report` (`src/Anichron.Tools/Reports`, its usage lists the commands) refuses a bad measurement instead of returning a number: a missing or malformed report, partial thresholds, no detectable mutants, or pending mutants. Each project's artifact name and download layout live in `ProjectReports.cs`.
+- `scripts/tools.sh mutation-report` (`src/Anichron.Tools/Reports`, its usage lists the commands) refuses a bad measurement instead of returning a number: a missing or malformed report, partial thresholds, no detectable mutants, or pending or errored mutants. Each project's artifact name and download layout live in `ProjectReports.cs`.
 - `scripts/publish-badges.sh` adds the badges to the orphan `badges` branch, from the weekly full run on master. It keeps the last good badge when the payload is invalid, and refuses when origin is unreachable.
 - `scripts/assemble-pages.sh` builds the Pages site (`coverage/`, and `mutation/` with `scripts/mutation-viewer.html`). It deletes only a directory that carries its sentinel `.assembled-by-anichron`. Its tests fake every dangerous path, `$HOME` included.
 

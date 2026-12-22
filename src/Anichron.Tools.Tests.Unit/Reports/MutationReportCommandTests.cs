@@ -67,6 +67,31 @@ public sealed class MutationReportCommandTests : IDisposable
         }
         """)!.AsObject();
 
+    private static JsonObject Mutant(string id, string status, int line, string mutator, string? reason = null)
+    {
+        var mutant = new JsonObject
+        {
+            ["id"] = id,
+            ["status"] = status,
+            ["mutatorName"] = mutator,
+            ["location"] = new JsonObject
+            {
+                ["start"] = new JsonObject { ["line"] = line, ["column"] = 5 },
+                ["end"] = new JsonObject { ["line"] = line, ["column"] = 9 },
+            },
+        };
+        if (reason is not null)
+            mutant["statusReason"] = reason;
+        return mutant;
+    }
+
+    private static JsonObject WithMutants(params JsonObject[] mutants)
+    {
+        var report = Reports.Of();
+        report["files"] = new JsonObject { ["src/a.ts"] = new JsonObject { ["language"] = "typescript", ["mutants"] = new JsonArray(mutants) } };
+        return report;
+    }
+
     private string Write(string name, JsonNode report) => Write(name, report.ToJsonString());
 
     private string Write(string name, string text)
@@ -142,7 +167,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Tally_CountsTimeoutsAsDetected_AndLeavesOutWhatWasNotTested()
     {
-        var report = Write("r.json", Reports.Of("Timeout", "Killed", "NoCoverage", "Ignored", "CompileError", "RuntimeError"));
+        var report = Write("r.json", Reports.Of("Timeout", "Killed", "NoCoverage", "Ignored", "CompileError"));
 
         (await RunAsync("tally", report)).Should().Be(0);
 
@@ -176,6 +201,48 @@ public sealed class MutationReportCommandTests : IDisposable
         (await RunAsync("tally", report)).Should().Be(1);
 
         Log.Should().Be($"{report} has 2 pending mutant(s) — the run did not finish, so any score would read better than reality\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Tally_RefusesErroredMutants_NamingEach()
+    {
+        var report = Write("r.json", WithMutants(
+            Mutant("1", "Killed", 3, "BooleanLiteral"),
+            Mutant("2", "RuntimeError", 7, "StringLiteral", "Test runner crashed.\n    at String (<anonymous>)"),
+            Mutant("3", "RuntimeError", 9, "OptionalChaining")));
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().Be(
+            $"{report} has 2 errored mutant(s) — each ended in an error, not a test result, so no test is known to detect it:\n"
+            + "  src/a.ts:7 StringLiteral: Test runner crashed.\n"
+            + "  src/a.ts:9 OptionalChaining: no reason given\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Tally_NamesAnUnfinishedRunBeforeItsErroredMutants()
+    {
+        var report = Write("r.json", WithMutants(
+            Mutant("1", "Pending", 3, "BooleanLiteral"),
+            Mutant("2", "RuntimeError", 7, "StringLiteral")));
+
+        (await RunAsync("tally", report)).Should().Be(1);
+
+        Log.Should().StartWith($"{report} has 1 pending mutant(s)");
+    }
+
+    [Fact]
+    public async Task SummaryAllowingEmpty_RefusesErroredMutantsBesideIgnoredOnes()
+    {
+        var report = Write("r.json", WithMutants(
+            Mutant("1", "Ignored", 3, "BooleanLiteral"),
+            Mutant("2", "RuntimeError", 7, "StringLiteral")));
+
+        (await RunAsync("summary", report, "--allow-empty")).Should().Be(1);
+
+        Log.Should().StartWith($"{report} has 1 errored mutant(s)");
         Output.Should().BeEmpty();
     }
 
@@ -357,13 +424,13 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AMutantValidInOnlyOneRun_IsNamedAndLeftOut()
     {
-        var a = Write("a.json", Reports.Of(["RuntimeError", "Killed", .. EightOfTen[2..]]));
+        var a = Write("a.json", Reports.Of(["Ignored", "Killed", .. EightOfTen[2..]]));
         var b = Write("b.json", Reports.Of(["Timeout", "CompileError", .. EightOfTen[2..]]));
 
         (await RunAsync("compare", a, b)).Should().Be(0);
 
         Output.Should().Be(
-            "left out, valid in only one run: Example.cs#1 (RuntimeError vs Timeout)\n"
+            "left out, valid in only one run: Example.cs#1 (Ignored vs Timeout)\n"
             + "left out, valid in only one run: Example.cs#2 (Killed vs CompileError)\n"
             + "detected counts agree: 6\n");
     }
