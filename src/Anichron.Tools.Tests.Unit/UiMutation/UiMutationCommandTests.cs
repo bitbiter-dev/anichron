@@ -958,6 +958,22 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task TheGate_RefusesAnErroredMutant_NamingIt()
+    {
+        var report = checkout.Write("reports/merged.json", UiReports.Of(
+            "src/**/*.ts",
+            UiReports.Mutant("src/a.ts", "Killed", 3),
+            UiReports.Mutant("src/a.ts", "RuntimeError", 4, reason: "Test runner crashed.\n    at String (<anonymous>)")).ToJsonString());
+
+        (await RunAsync("gate", report)).Should().Be(1);
+
+        Log.Should().Be(
+            $"ui-mutation: {report} has 1 errored mutant(s) — each ended in an error, not a test result, so no test is known to detect it:\n"
+            + "ui-mutation:   src/a.ts:4 BooleanLiteral: Test runner crashed.\n");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task TheGate_RefusesAReportWithoutABreakThreshold()
     {
         var json = Reports.Reports.Of("Killed");

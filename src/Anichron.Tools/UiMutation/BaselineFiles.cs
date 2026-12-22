@@ -1,3 +1,6 @@
+using System.Text.Json.Nodes;
+using Anichron.Tools.Reports;
+
 namespace Anichron.Tools.UiMutation;
 
 /// <summary>
@@ -62,12 +65,19 @@ internal sealed class BaselineFiles(string directory)
         File.WriteAllText(SetupFile, $"{setup}\n");
     }
 
-    /// <summary>Moves <paramref name="source"/>'s report here, with <paramref name="commit"/> as its commit and no setup.</summary>
+    /// <summary>
+    /// Moves <paramref name="source"/>'s report here, with <paramref name="commit"/> as its commit and no setup, and
+    /// drops its errored mutants (<see cref="Tally.IsErrored"/>) so the run re-tests them.
+    /// </summary>
     /// <param name="source">Where the report was fetched to.</param>
     /// <param name="commit">The commit it was measured on, or <c>null</c> when unknown here.</param>
     public void Place(BaselineFiles source, string? commit)
     {
         PlaceReport(source);
+        var report = JsonNode.Parse(File.ReadAllText(Report))!;
+        foreach (var mutants in report["files"]?.AsObject().Select(file => file.Value!["mutants"]!.AsArray()) ?? [])
+            mutants.RemoveAll(mutant => Tally.IsErrored(StrykerReport.Status(mutant!)));
+        File.WriteAllText(Report, report.ToJsonString());
         File.Delete(SetupFile);
         if (commit is null)
             File.Delete(CommitFile);
