@@ -64,6 +64,7 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | `ProxyStore.OpenRead` and `TestbedCli`'s JSON read: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
 | `Frames.GetOrientation`: the `>= ExifOrientation.Upright` bound | `>` changes only tag 1, which falls back to `Upright`, also 1. |
 | `FileIngestionPipeline`: the `"*"` search pattern | .NET treats `""` as match-all too. |
+| `OriginalFile.Dispose`: `GC.SuppressFinalize` | No type that derives from it has a finalizer, so there is nothing to suppress. |
 | `ServiceCollectionExtensions.AddAuthServices`: `AddSingleton(TimeProvider.System)` | The resilience handler `TryAdd`s the same instance. |
 | `BurstDetectionHandler.Thumbnail`: `First` | Only candidates reach it, and a candidate always has a thumbnail. |
 | `CompactPreviewHandler.ConvertAsync`: `Single` | Its query loads only assets with a `FullPreview`, and the unique index allows one. |

@@ -105,9 +105,11 @@ internal sealed class FakeOriginalFiles(IFileSystem fileSystem) : IOriginalFiles
 
         protected override void Dispose(bool disposing)
         {
-            if (!disposed)
+            if (disposing && !disposed)
+            {
                 owner?.Release();
-            disposed = true;
+                disposed = true;
+            }
         }
     }
 }

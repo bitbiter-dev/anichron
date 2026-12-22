@@ -16,6 +16,7 @@ internal abstract class OriginalFile : IDisposable
     public void Dispose()
     {
         Dispose(disposing: true);
+        // Stryker disable once Statement
         GC.SuppressFinalize(this);
     }
 
