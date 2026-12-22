@@ -4,18 +4,18 @@ namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 public sealed class BaselineFilesTests : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("baseline-files-");
+    private readonly ScratchDirectory root = new();
 
-    public void Dispose() => root.Delete(recursive: true);
+    public void Dispose() => root.Dispose();
 
-    private BaselineFiles In(string name) => new(Path.Combine(root.FullName, name));
+    private BaselineFiles In(string name) => new(Path.Combine(root.Path, name));
 
     [Fact]
     public void TheFiles_AreNamedForStryker()
     {
         var files = In("reports");
 
-        files.Report.Should().Be(Path.Combine(root.FullName, "reports", "stryker-incremental.json"));
+        files.Report.Should().Be(Path.Combine(root.Path, "reports", "stryker-incremental.json"));
         files.CommitFile.Should().EndWith("/stryker-incremental.commit");
         files.SetupFile.Should().EndWith("/stryker-incremental.setup");
         files.ReTestsFile.Should().EndWith("/stryker-incremental.retests");

@@ -14,7 +14,7 @@ public sealed class ShardMergeTests : IDisposable
 
     private static readonly string[] Config = ["src/**/*.ts", "!src/**/*.test.ts"];
 
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("shard-merge-");
+    private readonly ScratchDirectory root = new();
     private readonly StringWriter log = new();
     private readonly JsonObject one = JsonNode.Parse("""
         {"schemaVersion": "1.0",
@@ -75,14 +75,14 @@ public sealed class ShardMergeTests : IDisposable
     public void Dispose()
     {
         log.Dispose();
-        root.Delete(recursive: true);
+        root.Dispose();
     }
 
-    private string PlanPath => Path.Combine(root.FullName, "plan.json");
+    private string PlanPath => Path.Combine(root.Path, "plan.json");
 
-    private string Shards => Path.Combine(root.FullName, "shards");
+    private string Shards => Path.Combine(root.Path, "shards");
 
-    private string Output => Path.Combine(root.FullName, "out");
+    private string Output => Path.Combine(root.Path, "out");
 
     private BaselineFiles Shard(int shard) => new(Path.Combine(Shards, $"{shard}"));
 
@@ -367,7 +367,7 @@ public sealed class ShardMergeTests : IDisposable
     [Fact]
     public async Task AMissingPlan_IsRefused()
     {
-        var missing = Path.Combine(root.FullName, "none.json");
+        var missing = Path.Combine(root.Path, "none.json");
 
         await FluentActions.Awaiting(() => ShardMerge.MergeAsync(missing, Shards, Output, log))
             .Should().ThrowAsync<ToolStopException>().WithMessage($"merge refused: no plan at {missing}");

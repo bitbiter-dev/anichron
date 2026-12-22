@@ -6,23 +6,23 @@ namespace Anichron.Tools.Tests.Unit.Reports;
 public sealed class MutationReportCommandTests : IDisposable
 {
     private const string Viewer = "<html>viewer</html>\n";
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("mutation-report-");
+    private readonly ScratchDirectory root = new();
     private readonly StringWriter output = new();
     private readonly StringWriter log = new();
     private Func<string> checkout;
 
     public MutationReportCommandTests()
     {
-        checkout = () => root.FullName;
-        Directory.CreateDirectory(Path.Combine(root.FullName, "scripts"));
-        File.WriteAllText(Path.Combine(root.FullName, "scripts", "mutation-viewer.html"), Viewer);
+        checkout = () => root.Path;
+        Directory.CreateDirectory(Path.Combine(root.Path, "scripts"));
+        File.WriteAllText(Path.Combine(root.Path, "scripts", "mutation-viewer.html"), Viewer);
     }
 
     public void Dispose()
     {
         output.Dispose();
         log.Dispose();
-        root.Delete(recursive: true);
+        root.Dispose();
     }
 
     private string Output => output.ToString().ReplaceLineEndings("\n");
@@ -71,7 +71,7 @@ public sealed class MutationReportCommandTests : IDisposable
 
     private string Write(string name, string text)
     {
-        var path = Path.Combine(root.FullName, name);
+        var path = Path.Combine(root.Path, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
         return path;
@@ -192,7 +192,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AMissingReport_IsNamed()
     {
-        var report = Path.Combine(root.FullName, "missing.json");
+        var report = Path.Combine(root.Path, "missing.json");
 
         (await RunAsync("tally", report)).Should().Be(1);
 
@@ -616,7 +616,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Merge_NamesAMissingReport_BeforeReadingAny()
     {
-        var missing = Path.Combine(root.FullName, "missing.json");
+        var missing = Path.Combine(root.Path, "missing.json");
 
         (await RunAsync("merge", Write("a.json", "not json"), missing)).Should().Be(1);
 
@@ -627,9 +627,9 @@ public sealed class MutationReportCommandTests : IDisposable
 
     private const string Plan = /*lang=json,strict*/ """[{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]""";
 
-    private string Parts => Path.Combine(root.FullName, "parts");
+    private string Parts => Path.Combine(root.Path, "parts");
 
-    private string Into => Path.Combine(root.FullName, "out");
+    private string Into => Path.Combine(root.Path, "out");
 
     private void Part(string name, JsonNode report) => Write(Path.Combine("parts", $"mutation-part-{name}", "mutation-report.json"), report);
 

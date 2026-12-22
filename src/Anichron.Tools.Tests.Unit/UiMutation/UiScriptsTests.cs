@@ -56,10 +56,10 @@ public sealed class UiScriptsTests
     [InlineData(/*lang=json,strict*/ """{"testRunner":"vitest"}""", ".stryker-tmp")]
     public async Task Stryker_ClearsTheSandboxesAndRunsUnderTheHeavyLock(string config, string sandboxes)
     {
-        var root = Directory.CreateTempSubdirectory("ui-scripts-");
+        var root = new ScratchDirectory();
         try
         {
-            var checkout = new UiPaths(root.FullName);
+            var checkout = new UiPaths(root.Path);
             Directory.CreateDirectory(checkout.Ui);
             await File.WriteAllTextAsync(checkout.Config, config, TestContext.Current.CancellationToken);
             IReadOnlyDictionary<string, string>? environment = null;
@@ -74,7 +74,7 @@ public sealed class UiScriptsTests
 
             (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], null, stop.Token)).Should().Be(3);
 
-            fileName.Should().Be(Path.Combine(root.FullName, "scripts", "with-lock.sh"));
+            fileName.Should().Be(Path.Combine(root.Path, "scripts", "with-lock.sh"));
             arguments.Should().Equal(
                 "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
             directory.Should().Be(checkout.Ui);
@@ -82,17 +82,17 @@ public sealed class UiScriptsTests
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Dispose();
         }
     }
 
     [Fact]
     public async Task StrykerWithAnOutput_StreamsItThereUnderTheHeavyLock()
     {
-        var root = Directory.CreateTempSubdirectory("ui-scripts-");
+        var root = new ScratchDirectory();
         try
         {
-            var checkout = new UiPaths(root.FullName);
+            var checkout = new UiPaths(root.Path);
             Directory.CreateDirectory(checkout.Ui);
             await File.WriteAllTextAsync(checkout.Config, "{}", TestContext.Current.CancellationToken);
             await using var output = new StringWriter();
@@ -108,7 +108,7 @@ public sealed class UiScriptsTests
 
             (await scripts.StrykerAsync(checkout, ["--force"], output, stop.Token)).Should().Be(4);
 
-            fileName.Should().Be(Path.Combine(root.FullName, "scripts", "with-lock.sh"));
+            fileName.Should().Be(Path.Combine(root.Path, "scripts", "with-lock.sh"));
             arguments.Should().Equal(
                 "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", ".stryker-tmp", "pnpm", "exec", "stryker", "run", "--force");
             directory.Should().Be(checkout.Ui);
@@ -117,7 +117,7 @@ public sealed class UiScriptsTests
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Dispose();
         }
     }
 }
