@@ -38,7 +38,7 @@ docker compose -f src/docker-compose.yml up
 
 Anichron needs HTTPS everywhere but on `localhost`: the refresh cookie is `Secure`, and Web Locks and the service worker exist only in a secure context. Reached over plain HTTP from another device, signing in fails. Put a reverse proxy with a certificate in front of the API.
 
-Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
+Rate limits partition by client IP (an IPv6 client by its /64), so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
 
 - Trust only the proxy's own address, pinned with `ipv4_address` on the compose network, never a Docker bridge subnet: a client reaching a published port arrives from the bridge, and its forged `X-Forwarded-For` would be honoured.
 - Once a proxy fronts the API, remove the API's `ports` mapping, so the proxy is the only way in.
@@ -49,7 +49,7 @@ When the UI is served from a different origin than the API, set `CORS__ALLOWEDOR
 
 ## Rate limits
 
-Login, refresh and other sensitive endpoints are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login, refresh and other sensitive endpoints are limited per IP, an IPv6 client per /64 prefix: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Password hashes run a few at a time, with a bounded queue (`AppDefaults.Argon2`); past it, the API answers `503` with `Retry-After`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
 
 ## Admin password reset
 
@@ -57,7 +57,7 @@ Login, refresh and other sensitive endpoints are limited per IP: the callers of 
 docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-It prints a new temporary password, ends every session of the admin and clears the wrong sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
+It prints a new temporary password, ends every session of the admin and clears the sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
 
 ## Back up
 
