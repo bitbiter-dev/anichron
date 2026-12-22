@@ -59,5 +59,9 @@ RUN dotnet publish "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/pu
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+RUN mkdir -p configuration /data/proxies && chown $APP_UID configuration /data/proxies
+
+# Use the non-privileged user provided by the base image
+USER $APP_UID
 
 ENTRYPOINT ["dotnet", "Anichron.Worker.dll"]

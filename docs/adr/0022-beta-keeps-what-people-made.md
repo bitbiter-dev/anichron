@@ -30,5 +30,5 @@ Before beta.1, a migration needs no backfill.
 - CI's `Upgrade` job migrates the newest release's database, filled with made data by that release's seed, and reads it back (`scripts/upgrade-check.sh`). It backs the review question up rather than replacing it, and the seed grows whenever the list of made data does.
 - An upgrade may leave the Worker busy rebuilding for a while; that is the accepted cost of not backfilling derived data.
 - Asset ids stay stable through a rebuild, so it reprocesses existing assets rather than crawling them in anew.
-- Releases that touch configuration carry release notes, which `edge` builds never had.
+- Releases that touch configuration carry release notes, which `edge` builds never had. A database whose hosts still connect as its owner upgrades as `docs/self-hosting.md`, "Upgrade", says.
 - An image refuses a database whose migration history holds a migration it does not know: a downgrade (`docs/self-hosting.md`, "Roll back"), or a database made before the baseline (`docs/development.md`, "The local database").

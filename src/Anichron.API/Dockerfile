@@ -52,7 +52,7 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 COPY --from=ui /ui/dist ./wwwroot
-RUN mkdir configuration && chown $APP_UID configuration
+RUN mkdir -p configuration /data/proxies && chown $APP_UID configuration /data/proxies
 
 # Use the non-privileged user provided by the base image
 USER $APP_UID

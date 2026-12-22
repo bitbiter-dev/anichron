@@ -17,6 +17,16 @@ public static class DatabaseConfiguration
                 .ValidateOnStart();
             return services.AddSingleton<IValidateOptions<DatabaseConnectionSettings>, DatabaseSettingsValidator>();
         }
+
+        /// <summary>Binds <c>POSTGRES_RUNTIME</c>, never validated at start: <c>anichron-migrate</c> refuses it on its own path
+        /// (<see cref="RuntimeRoleSettings.ThrowIfUnusable"/>).</summary>
+        /// <param name="configuration">The host's configuration.</param>
+        public IServiceCollection AddRuntimeRoleSettings(IConfiguration configuration)
+        {
+            services.AddOptions<RuntimeRoleSettings>()
+                .Configure(settings => BindRuntimeRole(configuration, new FileSystem(), settings));
+            return services;
+        }
     }
 
     internal static void Bind(IConfiguration configuration, IFileSystem fileSystem, DatabaseConnectionSettings settings)
@@ -26,6 +36,14 @@ public static class DatabaseConfiguration
         settings.Host = section["HOST"];
         settings.Database = section["DBNAME"];
         settings.Port = int.TryParse(section["PORT"], out var port) ? port : PostgresConstants.DefaultPort;
+        settings.Username = SecretOrConfig(section, "USER_FILE", "USER", fileSystem);
+        settings.Password = SecretOrConfig(section, "PASSWORD_FILE", "PASSWORD", fileSystem);
+    }
+
+    internal static void BindRuntimeRole(IConfiguration configuration, IFileSystem fileSystem, RuntimeRoleSettings settings)
+    {
+        var section = configuration.GetSection("POSTGRES_RUNTIME");
+
         settings.Username = SecretOrConfig(section, "USER_FILE", "USER", fileSystem);
         settings.Password = SecretOrConfig(section, "PASSWORD_FILE", "PASSWORD", fileSystem);
     }

@@ -227,14 +227,14 @@ public sealed class WorkerServiceCollectionExtensionsTests
     // ==========================================================================
 
     [Fact]
-    public void AddWorkerHostedServices_InitializesFirstThenBeatsThenRunsTheWorkQueue()
+    public void AddWorkerHostedServices_ChecksTheProxyRootThenInitializesThenBeatsThenRunsTheWorkQueue()
     {
         var services = new ServiceCollection();
 
         services.AddWorkerHostedServices();
 
         services.Where(d => d.ServiceType == typeof(IHostedService)).Select(d => d.ImplementationType).Should().Equal(
-            typeof(WorkerInitializer), typeof(WorkerPresenceBeat), typeof(WorkScheduler), typeof(WorkExecutor));
+            typeof(ProxyRootCheck), typeof(WorkerInitializer), typeof(WorkerPresenceBeat), typeof(WorkScheduler), typeof(WorkExecutor));
     }
 
     // ==========================================================================
@@ -309,7 +309,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
 
         var hosted = provider.GetServices<IHostedService>();
 
-        hosted.Should().HaveCount(4);
+        hosted.Should().HaveCount(5);
         provider.GetRequiredService<WorkHandlerRegistry>().Should().NotBeNull();
         using var scope = provider.CreateScope();
         provider.GetServices<WorkHandlerRegistration>().Select(r => r.Kind).Should().BeEquivalentTo(Enum.GetValues<WorkKind>());

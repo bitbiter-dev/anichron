@@ -82,7 +82,6 @@ services:
     ports: !override
       - "127.0.0.1:${DEVICE_PORT:-8090}:8080"
     environment:
-      - POSTGRES_CONNECTION__USER=anichron_device
       - RATELIMIT__SENSITIVEPERMITLIMIT=100
     env_file:
       - path: ../testbed/knobs.env
@@ -109,8 +108,8 @@ services:
     container_name: !reset null
     restart: !reset null
     devices: !reset []
+    group_add: !reset []
     environment:
-      - POSTGRES_CONNECTION__USER=anichron_device
       - WORKER__ROOTPATH=
     env_file:
       - path: ../testbed/knobs.env
@@ -123,6 +122,12 @@ services:
         bind:
           create_host_path: false
       - device${DEVICE_API_IMAGE:+_throwaway}_proxies:/data/proxies:rw
+
+secrets:
+  db_pw:
+    environment: DB_PW
+  db_runtime_pw:
+    environment: DB_RUNTIME_PW
 
 volumes:
   device_postgres:
