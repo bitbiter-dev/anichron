@@ -49,14 +49,15 @@ public static partial class DatabaseStartupExtensions
         private async Task MigrateAndSeedDatabaseAsync(CancellationToken ct)
         {
             var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartupExtensions));
-            host.Services.GetRequiredService<IOptions<RuntimeRoleSettings>>().Value.ThrowIfUnusable(
-                host.Services.GetRequiredService<IOptions<DatabaseConnectionSettings>>().Value.Username!);
+            var role = host.Services.GetRequiredService<IOptions<RuntimeRoleSettings>>().Value;
+            var connection = host.Services.GetRequiredService<IOptions<DatabaseConnectionSettings>>().Value;
+            role.ThrowIfUnusable(connection.Username!);
             await new DatabaseStartupRetry(
                     TimeProvider.System,
                     AppDefaults.Startup.MaxDbRetryAttempts,
                     TimeSpan.FromSeconds(AppDefaults.Startup.DbRetryDelaySeconds))
                 .RunAsync(
-                    host.MigrateOnceAsync,
+                    token => host.MigrateOnceAsync(role, token),
                     (ex, attempt) => Log.DatabaseNotReady(logger, ex, attempt,
                         AppDefaults.Startup.MaxDbRetryAttempts, AppDefaults.Startup.DbRetryDelaySeconds),
                     ex => Log.DatabaseUnavailable(logger, ex, AppDefaults.Startup.MaxDbRetryAttempts),
@@ -64,7 +65,7 @@ public static partial class DatabaseStartupExtensions
             await host.SeedAsync(ct);
         }
 
-        private async Task MigrateOnceAsync(CancellationToken ct)
+        private async Task MigrateOnceAsync(RuntimeRoleSettings role, CancellationToken ct)
         {
             await using var scope = host.Services.CreateAsyncScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<AnichronDbContext>();
@@ -73,7 +74,6 @@ public static partial class DatabaseStartupExtensions
             await MigrateDatabaseAsync(dbContext, ct);
             Log.MigrationApplied(logger);
 
-            var role = scope.ServiceProvider.GetRequiredService<IOptions<RuntimeRoleSettings>>().Value;
             await RuntimeRole.EnsureAsync(dbContext.Database, role, ct);
             Log.RuntimeRoleGranted(logger, role.Username!);
         }

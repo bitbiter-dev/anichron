@@ -26,7 +26,7 @@ The Worker runs as uid 1654, not as root, so the proxy folder (the host side of 
 sudo install -d -o 1654 -g 1654 /your/base/path/anichron/proxy_cache
 ```
 
-A Worker that cannot write there stops at start, naming the folder.
+A Worker that cannot write there stops at start, naming the folder. A folder an older, root Worker filled: "Upgrade".
 
 The Worker reaches an Intel GPU through its render node: set `RENDER_GID` in `src/.env` to that node's group (`stat -c %g /dev/dri/renderD128`). Without an Intel GPU, remove the Worker's `devices` and `group_add` blocks.
 
@@ -158,7 +158,7 @@ CI runs each command marked `upgrade-check` on this page: the back-up, both ways
 
 ### From a release before `anichron_app`
 
-A release whose hosts connected as `anichron_admin` ran the Worker as root. Before starting the new release once:
+A database whose API and Worker still connect as `anichron_admin`, and a proxy folder a root Worker filled, need two steps before the new release's first start:
 
 1. Take the new release's `src/docker-compose.yml`, with your mounts and settings carried over, and add `DB_RUNTIME_PW` and `RENDER_GID` to `src/.env` (`src/.env.example`).
 2. Give the proxy folder to the Worker's user, uid 1654:

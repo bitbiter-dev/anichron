@@ -8,7 +8,7 @@ namespace Anichron.Worker.Tests.Unit.Startup;
 public sealed class ProxyRootCheckTests
 {
     private const string Remedy = " The folder mounted there must belong to the Worker's user, uid 1654: "
-        + "run `chown -R 1654:1654` on it on the host (docs/self-hosting.md, \"Upgrade\").";
+        + "run `chown -R 1654:1654` on it on the host (docs/self-hosting.md, \"Storage\").";
 
     [Fact]
     public async Task StartAsync_AWritableProxyRoot_StartsAndLeavesNothingBehindAsync()
@@ -26,7 +26,7 @@ public sealed class ProxyRootCheckTests
     [Fact]
     public async Task StartAsync_AWritableProxyRoot_WritesAFileThereAsync()
     {
-        var fileSystem = Creating();
+        var fileSystem = WritableFileSystem();
 
         await new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
@@ -59,7 +59,7 @@ public sealed class ProxyRootCheckTests
     [Fact]
     public async Task StartAsync_TheDeleteFails_StopsTheStartAsync()
     {
-        var fileSystem = Creating();
+        var fileSystem = WritableFileSystem();
         fileSystem.File.When(f => f.Delete(Arg.Any<string>())).Do(_ => throw new IOException("Read-only file system"));
 
         var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
@@ -67,7 +67,7 @@ public sealed class ProxyRootCheckTests
         await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Read-only file system*");
     }
 
-    private static IFileSystem Creating()
+    private static IFileSystem WritableFileSystem()
     {
         var fileSystem = Substitute.For<IFileSystem>();
         fileSystem.File.Create(Arg.Any<string>()).Returns(_ => new MockFileSystem().File.Create("/probe"));

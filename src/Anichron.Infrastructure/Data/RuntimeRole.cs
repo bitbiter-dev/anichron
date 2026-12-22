@@ -7,8 +7,7 @@ namespace Anichron.Infrastructure.Data;
 
 /// <summary>
 /// Makes the role the API and Worker connect as: no attribute but <c>LOGIN</c>, DML on every table in <c>public</c> but
-/// the migration history, and usage of its sequences. Every run resets the attributes and the password and grants again,
-/// so a table added since gets its grants.
+/// the migration history, and usage of its sequences. Every run resets the attributes and the password and grants again.
 /// </summary>
 public static class RuntimeRole
 {

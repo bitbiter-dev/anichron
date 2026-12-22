@@ -18,8 +18,7 @@ public static class DatabaseConfiguration
             return services.AddSingleton<IValidateOptions<DatabaseConnectionSettings>, DatabaseSettingsValidator>();
         }
 
-        /// <summary>Binds <c>POSTGRES_RUNTIME</c>, never validated at start: <c>anichron-migrate</c> refuses it on its own path
-        /// (<see cref="RuntimeRoleSettings.ThrowIfUnusable"/>).</summary>
+        /// <summary>Binds <c>POSTGRES_RUNTIME</c>, unvalidated: <see cref="RuntimeRoleSettings.ThrowIfUnusable"/> checks it.</summary>
         /// <param name="configuration">The host's configuration.</param>
         public IServiceCollection AddRuntimeRoleSettings(IConfiguration configuration)
         {
