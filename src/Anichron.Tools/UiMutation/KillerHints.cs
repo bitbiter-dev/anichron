@@ -99,7 +99,10 @@ internal static class KillerHints
         return ran.Count == 0 ? null : $"killed by their hinted test alone: {killed} of {ran.Count} hinted mutants";
     }
 
-    private static string FileIn(UiPaths paths)
+    /// <summary>The hints file <paramref name="paths"/>' config names.</summary>
+    /// <param name="paths">The checkout.</param>
+    /// <exception cref="ToolStopException">The config names none.</exception>
+    public static string FileIn(UiPaths paths)
         => JsonNode.Parse(File.ReadAllText(paths.Config))?["killerFirst"]?["hints"]?.GetValue<string>() is { } hints
             ? Path.Combine(paths.Ui, hints)
             : throw new ToolStopException($"{UiPaths.UiDirectory}/stryker.config.json names no killerFirst.hints");

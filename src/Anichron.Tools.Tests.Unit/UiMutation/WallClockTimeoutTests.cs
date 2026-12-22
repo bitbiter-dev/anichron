@@ -24,6 +24,12 @@ public sealed class WallClockTimeoutTests
             .Should().BeEmpty();
 
     [Theory]
+    [InlineData("Timed out after 60000 ms")]
+    [InlineData("the run hit limit reached (302/300)")]
+    public void ATimeoutWithAnotherReason_IsAWallClockTimeout(string reason)
+        => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4, reason: reason)), _ => true).Should().ContainSingle();
+
+    [Theory]
     [InlineData("Killed")]
     [InlineData("Survived")]
     [InlineData("RuntimeError")]

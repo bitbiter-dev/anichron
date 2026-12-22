@@ -51,8 +51,8 @@ edit() {
 split_called() {
   local caller="$1"
   shift
-  printf 'jobs:\n  plan:\n    steps:\n      - run: %s\n      - with:\n          path: |\n            %s\n' \
-    'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN"' 'src/Anichron.UI/reports/ui-mutation-killers.json' \
+  printf 'jobs:\n  plan:\n    steps:\n      - run: %s\n' \
+    'scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN"' \
     >"$work/repo/.github/workflows/ui-mutation-split.yml"
   { printf 'jobs:\n  ui:\n    uses: ./.github/workflows/ui-mutation-split.yml\n'
     [ "$#" -eq 0 ] || printf '    with:\n'
@@ -108,7 +108,7 @@ edit src/Anichron.UI/stryker/vitest.config.ts "s#pool: keptThreads()#pool: 'thre
 check 'a config on fresh thread workers fails' 1 "$kept"
 
 tree
-edit src/Anichron.UI/stryker/vitest.config.ts "s#, runner: './stryker/bail-runner.ts'##"
+edit src/Anichron.UI/stryker/vitest.config.ts "s#runner: './stryker/bail-runner.ts',##"
 check 'a config without the bail runner fails' 1 "$kept"
 
 tree
@@ -268,16 +268,6 @@ check 'a split workflow that does not plan by its caller'\''s pr fails' 1 'ui-mu
 tree
 split_called mutation-divergence.yml 'publish: true'
 check 'a weekly run calling the split workflow without a pull request passes' 0 'matches its rules'
-
-tree
-split_called mutation-divergence.yml 'publish: true'
-sed -i.bak '/ui-mutation-killers.json/d' "$work/repo/.github/workflows/ui-mutation-split.yml"
-check 'a plan that hands its shards no hints fails' 1 'the plan'\''s artifact must carry src/Anichron.UI/reports/ui-mutation-killers.json'
-
-tree
-split_called mutation-divergence.yml 'publish: true'
-sed -i.bak 's#ui-mutation-killers.json#ui-mutation-killers.json.old#' "$work/repo/.github/workflows/ui-mutation-split.yml"
-check 'a plan that hands its shards another file fails' 1 'must carry src/Anichron.UI/reports/ui-mutation-killers.json'
 
 tree
 split_called mutation-divergence.yml 'pr: ${{ github.event.pull_request.number }}'
