@@ -87,6 +87,27 @@ public sealed class BaselineFilesTests : IDisposable
     }
 
     [Fact]
+    public void Placing_DropsErroredMutants_SoTheNextRunReTestsThem()
+    {
+        var fetched = In("fetched");
+        Directory.CreateDirectory(fetched.Directory);
+        File.WriteAllText(fetched.Report, /*lang=json,strict*/ """
+            {
+              "files": {
+                "src/a.ts": { "mutants": [ { "id": "1", "status": "Killed" }, { "id": "2", "status": "RuntimeError" } ] },
+                "src/b.ts": { "mutants": [ { "id": "3", "status": "RuntimeError" }, { "id": "4", "status": "Survived" } ] }
+              }
+            }
+            """);
+        var reports = In("reports");
+
+        reports.Place(fetched, "abc");
+
+        File.ReadAllText(reports.Report).Should().Be(
+            /*lang=json,strict*/ """{"files":{"src/a.ts":{"mutants":[{"id":"1","status":"Killed"}]},"src/b.ts":{"mutants":[{"id":"4","status":"Survived"}]}}}""");
+    }
+
+    [Fact]
     public void PlacingWithoutACommit_RemovesTheOldOne()
     {
         var fetched = In("fetched");

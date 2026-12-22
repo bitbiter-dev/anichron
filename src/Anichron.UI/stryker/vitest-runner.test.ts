@@ -14,8 +14,10 @@ const killer = 'guarded > fails under its mutant';
 interface Runner {
   ctx: Vitest;
   init(): Promise<void>;
-  dryRun(options: object): Promise<{ status: string }>;
-  mutantRun(options: object): Promise<{ status: string; killedBy?: string[] }>;
+  dryRun(options: object): Promise<{ status: string; errorMessage?: string }>;
+  mutantRun(
+    options: object,
+  ): Promise<{ status: string; killedBy?: string[]; failureMessage?: string }>;
   dispose(): Promise<void>;
 }
 
@@ -85,6 +87,7 @@ async function withRunner(body: (runner: Runner) => Promise<void>) {
     await body(runner);
   } finally {
     await runner.dispose();
+    process.exitCode = undefined;
   }
 }
 
@@ -135,7 +138,46 @@ void test('runs nothing for a filter that names no test file, and reports no tes
 
     assert.equal(result.status, 'survived');
     assert.deepEqual(ran(runner), []);
-    process.exitCode = undefined;
+  });
+});
+
+const rejects = fileURLToPath(new URL('./fixtures/rejects.fixture.ts', import.meta.url));
+
+void test('fails the tests of the file an unhandled rejection came from, so the mutant is killed', async () => {
+  await withRunner(async (runner) => {
+    const result = await runner.mutantRun({
+      activeMutant: { id: '0' },
+      mutantActivation: 'runtime',
+      reloadEnvironment: false,
+      sandboxFileName: rejects,
+      testFilter: ['rejects.fixture.ts#passes but leaves a rejection'],
+      timeout: 60_000,
+    });
+
+    assert.equal(result.status, 'killed');
+    assert.deepEqual(result.killedBy, [
+      'stryker/fixtures/rejects.fixture.ts#passes but leaves a rejection',
+    ]);
+    assert.match(
+      String(result.failureMessage),
+      /^Unhandled Rejection: TypeError: rejected on purpose/,
+    );
+  });
+});
+
+void test('reports an unhandled rejection in a dry run as an error that names it', async () => {
+  await withRunner(async (runner) => {
+    const result = await runner.dryRun({
+      files: [],
+      testFiles: [rejects],
+      coverageAnalysis: 'perTest',
+    });
+
+    assert.equal(result.status, 'error');
+    assert.match(
+      String(result.errorMessage),
+      /^An error occurred outside of a test run: Unhandled Rejection: TypeError: rejected on purpose/,
+    );
   });
 });
 

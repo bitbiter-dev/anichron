@@ -248,6 +248,10 @@ _Avoid_: Forced state, fake state, mock state
 A UI mutant StrykerJS recorded as `Timeout` for any reason but the hit limit's: its time budget ran out, which says nothing about whether a test would fail. It is re-run once at the end of its run; one that times out again is not detected.
 _Avoid_: Timeout kill, slow kill
 
+**Errored mutant**:
+A mutant whose run ended in an error rather than a test result (StrykerJS's `RuntimeError`). It may be a detection or a broken run, so the mutation gate refuses it, naming it; a later run re-tests it instead of reusing it.
+_Avoid_: Crashed kill, runtime kill
+
 **Hinted killer**:
 The test that first killed a UI mutant in the baseline a run starts from. The mutant runs it alone first, and its other covering tests only when it does not kill.
 _Avoid_: Recorded killer, killer hint

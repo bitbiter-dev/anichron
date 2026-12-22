@@ -133,6 +133,7 @@ void test('stops a worker whose heap passed the limit, and the next run complete
   const { pool, workers } = counted(0);
   await withVitest(pool, async (vitest) => {
     const ran = [await workerOf(vitest), await workerOf(vitest), await workerOf(vitest)];
+    await vitest.close();
 
     assert.equal(new Set(ran).size, 3);
     assert.deepEqual(workers, { started: 3, stopped: 3 });
@@ -277,4 +278,42 @@ void test('returns a filtered mutant run that did not complete as it is', async 
 
   assert.equal(runs, 1);
   assert.deepEqual(result, { status: 'error' });
+});
+
+void test('runs a mutant whose tests failed only by an unhandled error again on a fresh worker, and returns that run', async () => {
+  const pool = keptThreads();
+  await withVitest(pool, async (vitest) => {
+    const ran: string[] = [];
+
+    const result = await pool.mutantRun(
+      async () => {
+        ran.push(await workerOf(vitest));
+        return ran.length === 1
+          ? { status: 'complete', tests: ran, failedOnlyByUnhandledErrors: true }
+          : { status: 'complete', tests: ran };
+      },
+      { reloadEnvironment: false, testFilter: ['worker.fixture.ts#alpha'] },
+    );
+
+    assert.equal(ran.length, 2);
+    assert.notEqual(ran[0], ran[1]);
+    assert.deepEqual(result, { status: 'complete', tests: ran });
+  });
+});
+
+void test('returns a mutant run on a fresh worker whose tests failed only by an unhandled error as it is', async () => {
+  const pool = keptThreads();
+  let runs = 0;
+  const failed = { status: 'complete', tests: ['alpha'], failedOnlyByUnhandledErrors: true };
+
+  const result = await pool.mutantRun(
+    () => {
+      runs++;
+      return Promise.resolve(failed);
+    },
+    { reloadEnvironment: true },
+  );
+
+  assert.equal(runs, 1);
+  assert.equal(result, failed);
 });

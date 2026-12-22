@@ -149,13 +149,13 @@ Show the rule failing on a deliberate violation in the PR.
 
 ## Architecture review
 
-`scripts/arch-review-due.sh` opens an "Architecture review due" issue, labelled `high-priority`, once the merged PRs (bot PRs excluded) since the last `arch-review/YYYY-MM-DD` tag reach its threshold, set in `.github/workflows/arch-review-due.yml`.
+`scripts/arch-review-due.sh` opens an "Architecture review due" issue, labelled `high-priority`, once the merged PRs (bot PRs excluded) since the last `refs/arch-review/YYYY-MM-DD` ref reach its threshold, set in `.github/workflows/arch-review-due.yml`.
 
-1. **Scope:** the range from the last tag to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
+1. **Scope:** the range from the last such ref to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
 2. **Self-check:** re-verify every finding against current master.
 3. **File:** one issue per high-impact finding, and one grouped issue for the rest, each with the three parts.
 4. **Order:** link them as blockers of the work they affect, and put them next in the milestone orders.
-5. **Close:** tag the reviewed commit `arch-review/<date>`, push the tag, and close the review issue.
+5. **Close:** push the reviewed commit as `refs/arch-review/<date>` (`git push origin <sha>:refs/arch-review/<date>`; never a tag, which GitHub lists beside the releases) and close the review issue.
 
 ## Skill by skill
 
