@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 interface Location {
   start: { line: number; column: number };
@@ -78,5 +79,5 @@ void test('the installed StrykerJS logs the reused count as the fixture StrykerL
   );
 
   const fixture = readFileSync(new URL('./reused-count.fixture.txt', import.meta.url), 'utf8');
-  assert.equal(logged.join('\n').split('\n').at(-1), fixture.trimEnd());
+  assert.equal(stripVTControlCharacters(logged.join('\n')).split('\n').at(-1), fixture.trimEnd());
 });
