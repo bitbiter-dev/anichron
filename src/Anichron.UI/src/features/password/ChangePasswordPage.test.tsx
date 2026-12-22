@@ -261,6 +261,8 @@ describe('changing the password from settings', () => {
     await change('wrong', 'correct horse battery staple');
 
     await fieldSays('Current password', message);
+    for (const label of ['New password', 'Confirm new password'])
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'false');
     expect(screen.getByRole('alert')).toBeEmptyDOMElement();
     expect(submitButton()).toBeEnabled();
     expect(await axeResults(container)).toHaveNoViolations();
