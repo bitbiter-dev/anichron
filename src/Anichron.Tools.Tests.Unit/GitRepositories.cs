@@ -37,7 +37,7 @@ internal sealed class GitRepositories : IDisposable
     /// <summary>Whether <paramref name="path"/> lies in these repositories' temporary directory.</summary>
     /// <param name="path">A path a test or the code under test named.</param>
     public bool Within(string path)
-        => path.Length > 0 && Path.GetFullPath(path).Split(Path.DirectorySeparatorChar).Contains(System.IO.Path.GetFileName(root.Path), StringComparer.Ordinal);
+        => path.Length > 0 && Path.GetFullPath(path).Split(Path.DirectorySeparatorChar).Contains(Path.GetFileName(root.Path), StringComparer.Ordinal);
 
     public async Task<string> GitAsync(string directory, params string[] arguments)
     {
