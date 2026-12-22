@@ -18,22 +18,16 @@ internal static class ReportMerge
     /// <exception cref="ToolStopException">The merge is refused.</exception>
     public static JsonObject Merge(IReadOnlyList<StrykerReport> reports)
     {
-        var versions = reports.Select(report => report.Json["schemaVersion"]?.ToString() ?? "").Distinct().Order(StringComparer.Ordinal).ToList();
-        if (versions.Count > 1)
-            throw Refused($"schema versions differ: {string.Join(", ", versions)}");
-        if (versions[0] != SchemaVersion)
-            throw Refused($"unknown schema version {versions[0]}; merge knows version {SchemaVersion}");
-        if (reports.Any(report => !JsonNode.DeepEquals(report.Json["thresholds"], reports[0].Json["thresholds"])))
-            throw Refused("thresholds differ between the reports");
+        ReportJoin.Check([.. reports.Select(report => report.Json)], SchemaVersion);
 
         var groups = reports
-            .SelectMany((report, index) => report.Files.Select(file => (Path: file.Key, File: Numbered(file.Value!, index + 1))))
+            .SelectMany((report, index) => report.Files.Select(file => (Path: file.Key, File: ReportJoin.Renumbered(file.Value!, id => $"{index + 1}.{id}"))))
             .GroupBy(file => file.Path)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .ToList();
         var shared = groups.Where(group => group.Count(file => Tested(file.File)) > 1).Select(group => group.Key).ToList();
         if (shared.Count > 0)
-            throw Refused($"{string.Join(", ", shared)} is tested in more than one report");
+            throw ReportJoin.Refused($"{string.Join(", ", shared)} is tested in more than one report");
 
         var testFiles = reports.SelectMany(report => report.Json["testFiles"] as JsonObject ?? []).ToList();
         var renamed = testFiles.SelectMany(file => Tests(file.Value))
@@ -43,7 +37,7 @@ internal static class ReportMerge
             .Order(StringComparer.Ordinal)
             .ToList();
         if (renamed.Count > 0)
-            throw Refused($"test id {string.Join(", ", renamed)} has more than one name");
+            throw ReportJoin.Refused($"test id {string.Join(", ", renamed)} has more than one name");
 
         return new JsonObject
         {
@@ -57,14 +51,6 @@ internal static class ReportMerge
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
                 .Select(group => KeyValuePair.Create(group.Key, (JsonNode?)JoinedTests(group.Select(file => file.Value!).ToList())))),
         };
-    }
-
-    private static JsonNode Numbered(JsonNode file, int position)
-    {
-        var numbered = file.DeepClone();
-        foreach (var mutant in StrykerReport.Mutants(numbered))
-            mutant["id"] = $"{position}.{mutant["id"]}";
-        return numbered;
     }
 
     private static bool Tested(JsonNode file) => StrykerReport.Mutants(file).Any(mutant => !Tally.IsUntested(StrykerReport.Status(mutant)));
@@ -91,6 +77,4 @@ internal static class ReportMerge
             depth++;
         return string.Join('/', parts[0].Take(depth));
     }
-
-    private static ToolStopException Refused(string reason) => new($"merge refused: {reason}");
 }

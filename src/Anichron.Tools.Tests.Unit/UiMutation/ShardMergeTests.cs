@@ -253,6 +253,37 @@ public sealed class ShardMergeTests : IDisposable
     }
 
     [Fact]
+    public async Task OneShardOfAnUnknownSchema_IsRefused()
+    {
+        plan = new PlanFile(1, Config, [], Full: false);
+        one["config"]!["mutate"] = new JsonArray([.. Config.Select(entry => JsonValue.Create(entry))]);
+        one["schemaVersion"] = "2";
+        WriteShard(1, one);
+
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>()
+            .WithMessage("merge refused: unknown schema version 2; merge knows version 1.0");
+        Directory.EnumerateFileSystemEntries(Output).Should().BeEmpty();
+    }
+
+    [Fact]
+    public Task ShardsThatAgreeOnAnUnknownSchema_AreRefused()
+    {
+        one["schemaVersion"] = "2";
+        two["schemaVersion"] = "2";
+
+        return RefusedJoinAsync("unknown schema version 2; merge knows version 1.0");
+    }
+
+    [Fact]
+    public Task ShardsWithDifferentThresholds_AreRefused()
+    {
+        one["thresholds"] = JsonNode.Parse("""{"high": 100, "low": 100, "break": 100}""");
+        two["thresholds"] = JsonNode.Parse("""{"high": 100, "low": 100, "break": 90}""");
+
+        return RefusedJoinAsync("thresholds differ between the reports");
+    }
+
+    [Fact]
     public async Task OneShardWithoutAConfig_IsRefused()
     {
         plan = new PlanFile(1, Config, [], Full: false);
@@ -387,7 +418,7 @@ public sealed class ShardMergeTests : IDisposable
         three["schemaVersion"] = "2";
         WriteShard(3, three);
 
-        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: the shards wrote schema versions 1.0 and 2");
+        await FluentActions.Awaiting(MergeAsync).Should().ThrowAsync<ToolStopException>().WithMessage("merge refused: schema versions differ: 1.0, 2");
     }
 
     [Fact]
@@ -484,7 +515,7 @@ public sealed class ShardMergeTests : IDisposable
     {
         two["schemaVersion"] = "2";
 
-        return RefusedJoinAsync("the shards wrote schema versions 1.0 and 2");
+        return RefusedJoinAsync("schema versions differ: 1.0, 2");
     }
 
     [Fact]
