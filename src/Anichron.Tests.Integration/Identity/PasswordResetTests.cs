@@ -26,7 +26,7 @@ public sealed class PasswordResetTests(PostgresServer server)
             }
         }
 
-        var hasher = new Argon2PasswordHasher();
+        using var hasher = new Argon2PasswordHasher();
         var clock = Substitute.For<IClock>();
         clock.GetCurrentInstant().Returns(Now);
 
@@ -48,9 +48,12 @@ public sealed class PasswordResetTests(PostgresServer server)
             (await signInFailures.RecordAsync("mira@example.com", Now, ct)).Failures,
             (await signInFailures.RecordAsync("alice", Now, ct)).Failures,
         };
+        bool verifies;
+        using (var hashing = await hasher.ReserveAsync(ct))
+            verifies = hashing.Verify(temporaryPassword!, user.PasswordHash);
         Assert.Multiple(() =>
         {
-            hasher.Verify(temporaryPassword!, user.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
             user.MustChangePassword.Should().BeTrue();
             counts.Should().Equal(1, 1, 11);
             session.RevokedAt.Should().Be(Now);

@@ -11,13 +11,15 @@ using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
-public sealed class PasswordChangeSessionTests(PostgresServer server)
+public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposable
 {
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 9, 18, 0);
     private const string OldPassphrase = "old passphrase here";
     private const string NewPassphrase = "new passphrase here";
 
     private readonly Argon2PasswordHasher hasher = new();
+
+    public void Dispose() => hasher.Dispose();
 
     [Fact]
     public async Task ChangePasswordAsync_AnotherSessionRefreshesWithItsOldToken_IsRefusedAndTheNewSessionStillRenewsAsync()
@@ -53,13 +55,17 @@ public sealed class PasswordChangeSessionTests(PostgresServer server)
 
     private async Task<Guid> SeedUserAsync(string connectionString, CancellationToken ct)
     {
+        string passwordHash;
+        using (var hashing = await hasher.ReserveAsync(ct))
+            passwordHash = hashing.Hash(OldPassphrase);
+
         await using var db = PostgresServer.Context(connectionString);
         var user = new User
         {
             Id = Guid.NewGuid(),
             Username = "mira",
             Email = "mira@example.com",
-            PasswordHash = hasher.Hash(OldPassphrase),
+            PasswordHash = passwordHash,
         };
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);

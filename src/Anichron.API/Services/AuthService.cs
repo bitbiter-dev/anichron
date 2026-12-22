@@ -62,12 +62,16 @@ public sealed class AuthService(
         if (await users.AnyByEmailAsync(normalizedEmail, ct))
             return new EmailTaken();
 
+        string passwordHash;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            passwordHash = hashing.Hash(password);
+
         var user = new User
         {
             Id = guidFactory.NewGuid(),
             Username = normalizedUsername,
             Email = normalizedEmail,
-            PasswordHash = passwordHasher.Hash(password),
+            PasswordHash = passwordHash,
         };
 
         users.Add(user);
@@ -111,16 +115,22 @@ public sealed class AuthService(
     {
         var name = IdentityNormalizer.Normalize(usernameOrEmail);
         var now = clock.GetCurrentInstant();
-        var counted = await signInFailures.RecordAsync(name, now, ct);
-        if (!SignInPolicy.Checks(counted))
-            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
+        SignInFailureCount counted;
+        User? user;
+        bool passwordValid;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+        {
+            counted = await signInFailures.RecordAsync(name, now, ct);
+            if (!SignInPolicy.Checks(counted))
+                return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
 
-        var user = await users.FindByCredentialAsync(name, ct);
+            user = await users.FindByCredentialAsync(name, ct);
 
-        // A null hash means "no such account", and the hasher spends a full Argon2 pass on it
-        // rather than short-circuiting. That removes the hashing asymmetry; this call site's only
-        // job is not to defeat it by branching before the call.
-        var passwordValid = passwordHasher.Verify(password, user?.PasswordHash);
+            // A null hash means "no such account", and the hasher spends a full Argon2 pass on it
+            // rather than short-circuiting. That removes the hashing asymmetry; this call site's only
+            // job is not to defeat it by branching before the call.
+            passwordValid = hashing.Verify(password, user?.PasswordHash);
+        }
 
         if (user is null || !passwordValid)
             return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
@@ -147,14 +157,21 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(newPassword);
 
         var user = await users.FindByIdAsync(userId, ct);
-        if (user is null || !passwordHasher.Verify(currentPassword, user.PasswordHash))
+        if (user is null)
+            return new CurrentPasswordWrong();
+
+        bool currentValid;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            currentValid = hashing.Verify(currentPassword, user.PasswordHash);
+        if (!currentValid)
             return new CurrentPasswordWrong();
 
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)
             return rejected;
 
-        user.PasswordHash = passwordHasher.Hash(newPassword);
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            user.PasswordHash = hashing.Hash(newPassword);
         user.MustChangePassword = false;
         var tokens = await tokenService.IssueAsync(user, ct);
         await unitOfWork.ExecuteInTransactionAsync(async () =>
@@ -192,7 +209,9 @@ public sealed class AuthService(
             Email = normalizedEmail,
             IsAdmin = isAdmin,
         };
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
+        string temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Issue(user, hashing);
 
         users.Add(user);
 

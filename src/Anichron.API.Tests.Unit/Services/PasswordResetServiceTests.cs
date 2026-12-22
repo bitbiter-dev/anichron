@@ -70,7 +70,7 @@ public sealed class PasswordResetServiceTests
         var passphrase = (await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None))!;
 
         passphrase.ShouldBeThreeListedWords();
-        fixture.PasswordHasher.Verify(passphrase, user.PasswordHash).Should().BeTrue();
+        (await fixture.PasswordHasher.VerifiesAsync(passphrase, user.PasswordHash)).Should().BeTrue();
     }
 
     [Fact]

@@ -42,6 +42,14 @@ internal static class AppDefaults
         internal const int MemoryKiB = 65_536;
         internal const int SaltLength = 16;
         internal const int HashLength = 32;
+
+        /// <summary>The hashes that run at once, each taking <see cref="MemoryKiB"/>.</summary>
+        internal const int ConcurrentHashes = 4;
+
+        /// <summary>The reservations that wait for a hash beyond <see cref="ConcurrentHashes"/>; the next is answered busy.</summary>
+        internal const int QueuedHashes = 16;
+
+        internal const int BusyRetryAfterSeconds = 1;
     }
 
     internal static class RateLimit

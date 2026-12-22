@@ -27,7 +27,9 @@ public sealed class PasswordResetService(
         if (user is null)
             return null;
 
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
+        string temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Issue(user, hashing);
         var now = clock.GetCurrentInstant();
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>

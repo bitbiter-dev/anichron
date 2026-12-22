@@ -11,10 +11,18 @@ public sealed class PasswordHasherTests
     // Combined Base64(salt‖hash) = 48 bytes → 64 Base64 chars (no padding)
     private const string KnownPasswordHash = "AAAAAAAAAAAAAAAAAAAAAACx7tm+5twGQaUHcX23a2Ug7IduzmzRCSXkOHW1Q1de";
 
-    [Fact]
-    public void Hash_ValidPassword_ReturnsBase64StringOfExpectedLength()
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<IPasswordHashing> ReservedAsync(Func<byte[], byte[], byte[]>? argon2 = null)
     {
-        var testee = new Argon2PasswordHasher();
+        var hasher = argon2 is null ? new Argon2PasswordHasher() : new Argon2PasswordHasher(argon2);
+        return await hasher.ReserveAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Hash_ValidPassword_ReturnsBase64StringOfExpectedLength()
+    {
+        using var testee = await ReservedAsync();
 
         var result = testee.Hash("password");
 
@@ -22,9 +30,9 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Hash_ThenVerify_RoundTrips()
+    public async Task Hash_ThenVerify_RoundTrips()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var hash = testee.Hash("password");
 
@@ -33,17 +41,17 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Hash_SamePasswordTwice_UsesAFreshSaltEachTime()
+    public async Task Hash_SamePasswordTwice_UsesAFreshSaltEachTime()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         testee.Hash("password").Should().NotBe(testee.Hash("password"));
     }
 
     [Fact]
-    public void Verify_CorrectPassword_ReturnsTrue()
+    public async Task Verify_CorrectPassword_ReturnsTrue()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var result = testee.Verify("password", KnownPasswordHash);
 
@@ -53,9 +61,9 @@ public sealed class PasswordHasherTests
     [Theory]
     [InlineData("wrongpassword")]
     [InlineData("Password")]
-    public void Verify_WrongPassword_ReturnsFalse(string password)
+    public async Task Verify_WrongPassword_ReturnsFalse(string password)
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var result = testee.Verify(password, KnownPasswordHash);
 
@@ -63,9 +71,9 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Verify_InvalidBase64StoredHash_ThrowsFormatException()
+    public async Task Verify_InvalidBase64StoredHash_ThrowsFormatException()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var act = () => testee.Verify("password", "not-valid-base64!!!");
 
@@ -73,9 +81,9 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Verify_TruncatedStoredHash_ThrowsException()
+    public async Task Verify_TruncatedStoredHash_ThrowsException()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var act = () => testee.Verify("password", "AA==");
 
@@ -83,9 +91,9 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Hash_SamePassword_ProducesDifferentHashes()
+    public async Task Hash_SamePassword_ProducesDifferentHashes()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var hash1 = testee.Hash("password");
         var hash2 = testee.Hash("password");
@@ -94,9 +102,9 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Verify_TamperedStoredHash_ReturnsFalse()
+    public async Task Verify_TamperedStoredHash_ReturnsFalse()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var result = testee.Verify("password", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
 
@@ -121,9 +129,9 @@ public sealed class PasswordHasherTests
     // ==========================================================================
 
     [Fact]
-    public void Verify_NullStoredHash_ReturnsFalse()
+    public async Task Verify_NullStoredHash_ReturnsFalse()
     {
-        var testee = new Argon2PasswordHasher();
+        using var testee = await ReservedAsync();
 
         var result = testee.Verify("password", null);
 
@@ -131,10 +139,10 @@ public sealed class PasswordHasherTests
     }
 
     [Fact]
-    public void Verify_NullStoredHash_RunsOneArgon2PassOnTheGivenPasswordWithAFullSalt()
+    public async Task Verify_NullStoredHash_RunsOneArgon2PassOnTheGivenPasswordWithAFullSalt()
     {
         var passes = new List<(string Password, int SaltLength)>();
-        var testee = new Argon2PasswordHasher((password, salt) =>
+        using var testee = await ReservedAsync((password, salt) =>
         {
             passes.Add((Encoding.UTF8.GetString(password), salt.Length));
             return new byte[AppDefaults.Argon2.HashLength];
@@ -143,5 +151,75 @@ public sealed class PasswordHasherTests
         testee.Verify("password", null);
 
         passes.Should().Equal(("password", AppDefaults.Argon2.SaltLength));
+    }
+
+    // ==========================================================================
+    // The hashing bound: a few hashes at once, a bounded queue behind them, then busy
+    // ==========================================================================
+
+    private static Task<IPasswordHashing> PendingAsync(Argon2PasswordHasher hasher) => hasher.ReserveAsync(Ct).AsTask();
+
+    private static async Task<List<IPasswordHashing>> HoldEveryPermitAsync(Argon2PasswordHasher hasher)
+    {
+        var held = new List<IPasswordHashing>();
+        for (var i = 0; i < 4; i++)
+            held.Add(await hasher.ReserveAsync(Ct));
+        return held;
+    }
+
+    [Fact]
+    public void ReserveAsync_FourAtOnce_AreEachGranted()
+    {
+        using var hasher = new Argon2PasswordHasher();
+
+        var reserved = Enumerable.Range(0, 4).Select(_ => PendingAsync(hasher)).ToList();
+
+        reserved.Should().AllSatisfy(reservation => reservation.IsCompletedSuccessfully.Should().BeTrue());
+    }
+
+    [Fact]
+    public async Task ReserveAsync_PastThePermits_QueuesSixteenAsync()
+    {
+        using var hasher = new Argon2PasswordHasher();
+        await HoldEveryPermitAsync(hasher);
+
+        var queued = Enumerable.Range(0, 16).Select(_ => PendingAsync(hasher)).ToList();
+
+        queued.Should().AllSatisfy(reservation => reservation.IsCompleted.Should().BeFalse());
+    }
+
+    [Fact]
+    public async Task ReserveAsync_PastTheQueue_IsBusyAtOnceAndLeavesTheQueueWaitingAsync()
+    {
+        using var hasher = new Argon2PasswordHasher();
+        await HoldEveryPermitAsync(hasher);
+        var queued = Enumerable.Range(0, 16).Select(_ => PendingAsync(hasher)).ToList();
+
+        var refused = PendingAsync(hasher);
+
+        Assert.Multiple(() =>
+        {
+            refused.Exception?.InnerException.Should().BeOfType<PasswordHashingBusyException>();
+            refused.IsFaulted.Should().BeTrue();
+            queued.Should().AllSatisfy(reservation => reservation.IsCompleted.Should().BeFalse());
+        });
+    }
+
+    [Fact]
+    public async Task Dispose_AHeldReservation_MakesRoomInTheQueueAsync()
+    {
+        using var hasher = new Argon2PasswordHasher();
+        var held = await HoldEveryPermitAsync(hasher);
+        _ = Enumerable.Range(0, 16).Select(_ => PendingAsync(hasher)).ToList();
+
+        held[0].Dispose();
+        var queued = PendingAsync(hasher);
+        var refused = PendingAsync(hasher);
+
+        Assert.Multiple(() =>
+        {
+            queued.IsCompleted.Should().BeFalse();
+            refused.IsFaulted.Should().BeTrue();
+        });
     }
 }

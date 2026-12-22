@@ -21,7 +21,8 @@ public sealed class AuthServiceTests
         internal IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         private readonly IClock _clock = Substitute.For<IClock>();
         private readonly IGuidFactory _guidFactory = Substitute.For<IGuidFactory>();
-        internal readonly IPasswordHasher PasswordHasher = Substitute.For<IPasswordHasher>();
+        internal readonly IPasswordHashing Hashing = Substitute.For<IPasswordHashing>();
+        internal readonly FakePasswordHasher PasswordHasher;
         private readonly IRegistrationValidator _validator = Substitute.For<IRegistrationValidator>();
         internal ISignInFailures SignInFailures { get; private set; } = new FakeSignInFailures();
         private Instant now = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
@@ -32,8 +33,9 @@ public sealed class AuthServiceTests
 
         public TestFixture()
         {
+            PasswordHasher = new FakePasswordHasher(Hashing);
             _guidFactory.NewGuid().Returns(Guid.Empty);
-            PasswordHasher.Hash(Arg.Any<string>()).Returns("hashed_value");
+            Hashing.Hash(Arg.Any<string>()).Returns("hashed_value");
             _clock.GetCurrentInstant().Returns(_ => now);
             TokenService.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), new User()));
             UnitOfWork
@@ -63,7 +65,7 @@ public sealed class AuthServiceTests
 
         public TestFixture WithPasswordValid()
         {
-            PasswordHasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+            Hashing.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
             return this;
         }
 
@@ -200,6 +202,34 @@ public sealed class AuthServiceTests
         });
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ValidInput_HashesUnderOneReservationEndedBeforeIssuingTheToken()
+    {
+        var fixture = new TestFixture();
+
+        await fixture.CreateTestee().RegisterAsync("alice", "alice@example.com", "password123", "invite", CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.Hashing.Hash("password123");
+            fixture.Hashing.Dispose();
+            _ = fixture.TokenService.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        });
+        fixture.PasswordHasher.Reservations.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_HashingBusy_AddsNoUser()
+    {
+        var fixture = new TestFixture();
+        fixture.PasswordHasher.Busy = true;
+
+        var act = async () => await fixture.CreateTestee().RegisterAsync("alice", "alice@example.com", "password123", "invite", CancellationToken.None);
+
+        await act.Should().ThrowAsync<PasswordHashingBusyException>();
+        fixture.Users.DidNotReceiveWithAnyArgs().Add(default!);
     }
 
     [Fact]
@@ -493,8 +523,8 @@ public sealed class AuthServiceTests
 
         await fixture.CreateTestee().LoginAsync("ghost", "password", CancellationToken.None);
 
-        fixture.PasswordHasher.Received(1).Verify("password", null);
-        fixture.PasswordHasher.DidNotReceive().Hash(Arg.Any<string>());
+        fixture.Hashing.Received(1).Verify("password", null);
+        fixture.Hashing.DidNotReceive().Hash(Arg.Any<string>());
     }
 
     [Fact]
@@ -608,9 +638,67 @@ public sealed class AuthServiceTests
             fixture.ResponseFloor.Start();
             _ = signInFailures.RecordAsync("alice", Instant.FromUtc(2026, 1, 1, 12, 0, 0), Arg.Any<CancellationToken>());
             _ = fixture.Users.FindByCredentialAsync("alice", Arg.Any<CancellationToken>());
-            fixture.PasswordHasher.Verify("wrong", "hashed_value");
+            fixture.Hashing.Verify("wrong", "hashed_value");
             _ = fixture.ResponseFloor.PadAsync(42L, Arg.Any<CancellationToken>());
         });
+    }
+
+    [Fact]
+    public async Task LoginAsync_HashingBusy_RecordsNothingAndChecksNothing()
+    {
+        var signInFailures = Substitute.For<ISignInFailures>();
+        var fixture = new TestFixture().WithSignInFailures(signInFailures);
+        fixture.PasswordHasher.Busy = true;
+
+        var act = async () => await fixture.CreateTestee().LoginAsync("alice", "password", CancellationToken.None);
+
+        await act.Should().ThrowAsync<PasswordHashingBusyException>();
+        await signInFailures.DidNotReceive().RecordAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        await fixture.Users.DidNotReceive().FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_WrongPassword_EndsTheReservationBeforePadding()
+    {
+        var fixture = new TestFixture().WithUser(new User { PasswordHash = "hashed_value" });
+
+        await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.Hashing.Verify("wrong", "hashed_value");
+            fixture.Hashing.Dispose();
+            _ = fixture.ResponseFloor.PadAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task LoginAsync_ValidCredentials_EndsTheOneReservationBeforeIssuingTheToken()
+    {
+        var user = new User { PasswordHash = "hashed_value" };
+        var fixture = new TestFixture().WithPasswordValid().WithUser(user);
+
+        await fixture.CreateTestee().LoginAsync("alice", "password", CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.Hashing.Dispose();
+            _ = fixture.TokenService.IssueAsync(user, Arg.Any<CancellationToken>());
+        });
+        fixture.PasswordHasher.Reservations.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task LoginAsync_InACooldown_EndsTheReservationWithoutAHash()
+    {
+        var fixture = new SignInSequence().Fixture;
+        await TryWrongAsync(fixture, "mira", times: 10);
+        fixture.Hashing.ClearReceivedCalls();
+
+        await fixture.CreateTestee().LoginAsync("mira", RightPassphrase, CancellationToken.None);
+
+        fixture.Hashing.Received(1).Dispose();
+        fixture.Hashing.DidNotReceiveWithAnyArgs().Verify(default!, default);
     }
 
     [Fact]
@@ -644,7 +732,7 @@ public sealed class AuthServiceTests
             Fixture.Users.FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((User?)null);
             Fixture.Users.FindByCredentialAsync("mira", Arg.Any<CancellationToken>()).Returns(mira);
             Fixture.Users.FindByCredentialAsync("mira@example.com", Arg.Any<CancellationToken>()).Returns(mira);
-            Fixture.PasswordHasher.Verify(RightPassphrase, "mira hash").Returns(true);
+            Fixture.Hashing.Verify(RightPassphrase, "mira hash").Returns(true);
         }
     }
 
@@ -683,7 +771,7 @@ public sealed class AuthServiceTests
         await TryWrongAsync(fixture, name, times: 10);
         fixture.Advance(Duration.FromMilliseconds(60_500));
         fixture.Users.ClearReceivedCalls();
-        fixture.PasswordHasher.ClearReceivedCalls();
+        fixture.Hashing.ClearReceivedCalls();
 
         var result = await fixture.CreateTestee().LoginAsync(name, RightPassphrase, CancellationToken.None);
 
@@ -691,7 +779,7 @@ public sealed class AuthServiceTests
         {
             result.Error().Should().Be(new SignInCooldown(240));
             _ = fixture.Users.DidNotReceive().FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-            fixture.PasswordHasher.DidNotReceive().Verify(Arg.Any<string>(), Arg.Any<string?>());
+            fixture.Hashing.DidNotReceive().Verify(Arg.Any<string>(), Arg.Any<string?>());
         });
     }
 
@@ -1017,7 +1105,7 @@ public sealed class AuthServiceTests
 
         var temporaryPassword = result.Value().TemporaryPassword;
         temporaryPassword.ShouldBeThreeListedWords();
-        fixture.PasswordHasher.Received(1).Hash(temporaryPassword);
+        fixture.Hashing.Received(1).Hash(temporaryPassword);
     }
 
     [Fact]
@@ -1134,6 +1222,21 @@ public sealed class AuthServiceTests
         var act = async () => await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         await act.Should().ThrowAsync<UnreachableException>();
+    }
+
+    [Fact]
+    public async Task AdminCreateUserAsync_Success_EndsTheReservationBeforeSaving()
+    {
+        var fixture = new TestFixture();
+
+        await fixture.CreateTestee().AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.Hashing.Hash(Arg.Any<string>());
+            fixture.Hashing.Dispose();
+            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+        });
     }
 
     [Fact]
