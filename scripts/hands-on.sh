@@ -8,7 +8,7 @@
 #
 # `check` validates the checks file.
 #
-# Its HANDS_ON_* settings and their defaults are HandsOnCommand's.
+# Its HANDS_ON_* settings and their defaults are HandsOnTool's.
 #
 # Exit: 0 done or stopped; 1 an invalid checks file, a failed step or reset,
 # or the tool did not build; 2 usage; 130 Ctrl-C, 143 TERM, 129 HUP.
