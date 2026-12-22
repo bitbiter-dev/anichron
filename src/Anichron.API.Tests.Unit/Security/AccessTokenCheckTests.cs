@@ -1,10 +1,13 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.API.Tests.Unit.Endpoints;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Infrastructure.Storage;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -123,5 +126,24 @@ public sealed class AccessTokenCheckTests
 
         await ProblemAssertions.AssertProblemAsync(
             response, 503, "service_unavailable", "The service is temporarily unavailable. Try again shortly.");
+    }
+
+    [Fact]
+    public async Task FailUnlessCurrentAsync_ARenewedStamp_FailsSayingTheTokenIsNoLongerCurrentAsync()
+    {
+        var check = Substitute.For<IAccessTokenCheck>();
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddSingleton(check).BuildServiceProvider(),
+        };
+        var context = new TokenValidatedContext(
+            http, new AuthenticationScheme("Bearer", null, typeof(JwtBearerHandler)), new JwtBearerOptions())
+        {
+            Principal = SignedIn.As(UserId),
+        };
+
+        await AccessTokenCheck.FailUnlessCurrentAsync(context);
+
+        context.Result!.Failure!.Message.Should().Be("The access token is no longer current.");
     }
 }
