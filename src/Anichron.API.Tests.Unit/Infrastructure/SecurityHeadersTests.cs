@@ -15,9 +15,11 @@ public sealed class SecurityHeadersTests
     private const string AppPermissions =
         "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 
+    private const string StrictTransportSecurity = "max-age=31536000";
+
     private const string OwnCacheControlPath = "/api/v1/test-own-cache-control";
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path)
+    private static async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string scheme = "http")
     {
         var builder = ApiTestHost.CreateBuilder(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "TestWebRoot"));
         builder.WebHost.UseTestServer();
@@ -32,6 +34,7 @@ public sealed class SecurityHeadersTests
         });
         await app.StartAsync(TestContext.Current.CancellationToken);
         using var client = app.GetTestClient();
+        client.BaseAddress = new Uri($"{scheme}://localhost/");
         using var request = new HttpRequestMessage(method, path);
         var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         await response.Content.LoadIntoBufferAsync(TestContext.Current.CancellationToken);
@@ -57,6 +60,7 @@ public sealed class SecurityHeadersTests
         Header(response, "Referrer-Policy").Should().Be("same-origin");
         Header(response, "X-Content-Type-Options").Should().Be("nosniff");
         Header(response, "Permissions-Policy").Should().Be(AppPermissions);
+        response.Headers.Contains("Strict-Transport-Security").Should().BeFalse();
         response.Headers.Contains("Cross-Origin-Resource-Policy").Should().BeFalse();
     }
 
@@ -83,6 +87,19 @@ public sealed class SecurityHeadersTests
         Header(response, "X-Content-Type-Options").Should().Be("nosniff");
         response.Headers.Contains("Permissions-Policy").Should().BeFalse();
         response.Headers.Contains("Referrer-Policy").Should().BeFalse();
+        response.Headers.Contains("Strict-Transport-Security").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("GET", "/")]
+    [InlineData("GET", "/missing.js")]
+    [InlineData("GET", "/api/v1/healthz")]
+    [InlineData("GET", "/api/v1/nothing-here")]
+    public async Task HttpsResponse_CarriesStrictTransportSecurityAsync(string method, string path)
+    {
+        using var response = await SendAsync(new HttpMethod(method), path, "https");
+
+        Header(response, "Strict-Transport-Security").Should().Be(StrictTransportSecurity);
     }
 
     [Theory]

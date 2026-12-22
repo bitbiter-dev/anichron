@@ -61,6 +61,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 
 - `UseSecurityHeaders` runs first and sets the headers in `OnStarting`, so every response gets them, errors included.
 - Outside `/api`: a strict CSP (`script-src 'self'`, `style-src 'self'`, Trusted Types required), `Referrer-Policy`, `nosniff` and a deny-all `Permissions-Policy`. Under `/api`: `nosniff`, `frame-ancestors 'none'`, `Cross-Origin-Resource-Policy: same-site`, and `Cache-Control: no-store` unless the route sets its own (the proxies). The exact values are in `SecurityHeaders.cs`.
+- An HTTPS request gets `Strict-Transport-Security` on both. Behind a proxy, HTTPS is what the trusted proxy's `X-Forwarded-Proto` says: `OnStarting` reads the scheme after `UseForwardedHeadersSupport` has set it.
 - Logout answers `Clear-Site-Data: "cache"`, so the cached proxies leave with the session (`SessionResponseMapper.ClearSession`).
 - There is no `Development` relaxation.
 - React Aria injects an inline `<style>` unless an element with id `react-aria-pressable-style` exists. `index.html` carries an empty `<template>` with that id, and `src/app/base.css` ships the rule. The E2E CSP check catches a rename.

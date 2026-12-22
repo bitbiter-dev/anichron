@@ -72,8 +72,9 @@ services:
     image: ${DOCKERHUB_USERNAME}/anichron-api:${ANICHRON_VERSION}
     container_name: anichron-api
     restart: unless-stopped
+    # Loopback only: docs/self-hosting.md, "First start".
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - TZ=${TZ}
