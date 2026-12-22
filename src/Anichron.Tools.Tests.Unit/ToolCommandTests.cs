@@ -146,12 +146,12 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData("hands-on", "check")]
     public async Task EachTool_EndsACancelledRunWithTheSignalsCode_AndNoStackTrace(params string[] arguments)
     {
-        var parts = Directory.CreateTempSubdirectory("tool-command-");
+        var parts = new ScratchDirectory(Path.GetTempPath(), "tool-command-");
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(parts.FullName, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(parts.Path, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
             var run = arguments is [_, "merge-parts"]
-                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.FullName, Path.Combine(parts.FullName, "out")]
+                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.Path, Path.Combine(parts.Path, "out")]
                 : arguments;
 
             (await ToolCommand.RunAsync(run, Seams, () => Signal, new CancellationToken(canceled: true))).Should().Be(Signal);
@@ -161,7 +161,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         }
         finally
         {
-            parts.Delete(recursive: true);
+            parts.Dispose();
         }
     }
 }

@@ -8,20 +8,20 @@ namespace Anichron.Tools.Tests.Unit;
 /// </summary>
 internal sealed class GitRepositories : IDisposable
 {
-    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("git-cli-");
+    private readonly ScratchDirectory root = new(Path.GetTempPath(), "git-cli-");
     private readonly BoundedRunner runner = new();
 
     private GitRepositories()
     {
     }
 
-    public string Origin => Path.Combine(root.FullName, "origin.git");
+    public string Origin => Path.Combine(root.Path, "origin.git");
 
-    public string Main => Path.Combine(root.FullName, "main");
+    public string Main => Path.Combine(root.Path, "main");
 
-    public string Worktree => Path.Combine(root.FullName, "wt");
+    public string Worktree => Path.Combine(root.Path, "wt");
 
-    public string Other => Path.Combine(root.FullName, "other");
+    public string Other => Path.Combine(root.Path, "other");
 
     public string Head0 { get; private set; } = "";
 
@@ -32,12 +32,12 @@ internal sealed class GitRepositories : IDisposable
         return repositories;
     }
 
-    public void Dispose() => root.Delete(recursive: true);
+    public void Dispose() => root.Dispose();
 
     /// <summary>Whether <paramref name="path"/> lies in these repositories' temporary directory.</summary>
     /// <param name="path">A path a test or the code under test named.</param>
     public bool Within(string path)
-        => path.Length > 0 && Path.GetFullPath(path).Split(Path.DirectorySeparatorChar).Contains(root.Name, StringComparer.Ordinal);
+        => path.Length > 0 && Path.GetFullPath(path).Split(Path.DirectorySeparatorChar).Contains(System.IO.Path.GetFileName(root.Path), StringComparer.Ordinal);
 
     public async Task<string> GitAsync(string directory, params string[] arguments)
     {
@@ -72,7 +72,7 @@ internal sealed class GitRepositories : IDisposable
 
     private async Task SetUpAsync()
     {
-        await GitAsync(root.FullName, "init", "-q", "--bare", "-b", "master", Origin);
+        await GitAsync(root.Path, "init", "-q", "--bare", "-b", "master", Origin);
         await CloneAsync(Main);
         await File.WriteAllTextAsync(Path.Combine(Main, ".gitignore"), "bin/\n");
         await CommitAsync(Main, "shared.txt", "one\n", "base");
@@ -90,7 +90,7 @@ internal sealed class GitRepositories : IDisposable
 
     private async Task CloneAsync(string directory)
     {
-        await GitAsync(root.FullName, "clone", "-q", Origin, directory);
+        await GitAsync(root.Path, "clone", "-q", Origin, directory);
         await GitAsync(directory, "config", "user.name", "mira");
         await GitAsync(directory, "config", "user.email", "mira@example.org");
         await GitAsync(directory, "config", "commit.gpgsign", "false");

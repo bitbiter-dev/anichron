@@ -9,13 +9,13 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// </summary>
 internal sealed class MutationWorkspace : IMutationScripts, IDisposable
 {
-    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("mutation-changed-");
+    private readonly ScratchDirectory directory = new(Path.GetTempPath(), "mutation-changed-");
 
     private MutationWorkspace() => Git = new FakeMutationGit(Root);
 
     public FakeMutationGit Git { get; }
 
-    public string Root => directory.FullName;
+    public string Root => directory.Path;
 
     public string Src => Path.Combine(Root, "src");
 
@@ -47,7 +47,7 @@ internal sealed class MutationWorkspace : IMutationScripts, IDisposable
         return workspace;
     }
 
-    public void Dispose() => directory.Delete(recursive: true);
+    public void Dispose() => directory.Dispose();
 
     public async Task<Outcome> RunAsync(params string[] arguments)
     {
