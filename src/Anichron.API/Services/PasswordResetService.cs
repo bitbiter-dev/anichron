@@ -1,6 +1,7 @@
 using Anichron.API.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
+using Anichron.Core.Domain;
 
 namespace Anichron.API.Services;
 
@@ -11,6 +12,12 @@ public interface IPasswordResetService
     /// <param name="ct">Cancels the reset.</param>
     /// <returns>The temporary password, or <see langword="null"/> when no such user exists.</returns>
     Task<string?> ResetAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Resets the user as <see cref="ResetAsync"/> does, and makes them an enabled admin in the same save.</summary>
+    /// <param name="userId">The user to make the admin.</param>
+    /// <param name="ct">Cancels the reset.</param>
+    /// <returns>The temporary password, or <see langword="null"/> when no such user exists.</returns>
+    Task<string?> RestoreAdminAsync(Guid userId, CancellationToken ct);
 }
 
 public sealed class PasswordResetService(
@@ -21,11 +28,19 @@ public sealed class PasswordResetService(
     IRefreshTokenRepository refreshTokens,
     ISignInFailures signInFailures) : IPasswordResetService
 {
-    public async Task<string?> ResetAsync(Guid userId, CancellationToken ct)
+    public Task<string?> ResetAsync(Guid userId, CancellationToken ct)
+        => ResetAsync(userId, static _ => { }, ct);
+
+    public Task<string?> RestoreAdminAsync(Guid userId, CancellationToken ct)
+        => ResetAsync(userId, static user => (user.IsAdmin, user.IsDisabled) = (true, false), ct);
+
+    private async Task<string?> ResetAsync(Guid userId, Action<User> change, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(userId, ct);
         if (user is null)
             return null;
+
+        change(user);
 
         var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
         var now = clock.GetCurrentInstant();

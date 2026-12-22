@@ -24,10 +24,10 @@ public sealed partial class BootstrapResetService(
 
         if (!string.IsNullOrWhiteSpace(targetUsername))
         {
-            admin = await users.FindAdminByUsernameAsync(targetUsername, ct);
+            admin = await users.FindByUsernameAsync(targetUsername, ct);
             if (admin is null)
             {
-                Log.AdminNotFoundByUsername(logger, targetUsername);
+                Log.UserNotFoundByUsername(logger, targetUsername);
                 return;
             }
         }
@@ -48,7 +48,7 @@ public sealed partial class BootstrapResetService(
             }
         }
 
-        var temporaryPassword = await passwordReset.ResetAsync(admin.Id, ct);
+        var temporaryPassword = await passwordReset.RestoreAdminAsync(admin.Id, ct);
         if (temporaryPassword is null)
             Log.AdminRemovedBeforeReset(logger, admin.Username);
         else
@@ -57,8 +57,8 @@ public sealed partial class BootstrapResetService(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET is true but no admin with username '{Username}' was found.")]
-        public static partial void AdminNotFoundByUsername(ILogger logger, string username);
+        [LoggerMessage(Level = LogLevel.Error, Message = "ADMIN_RESET is true but no user with username '{Username}' was found.")]
+        public static partial void UserNotFoundByUsername(ILogger logger, string username);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "ADMIN_RESET is true but no admin user was found.")]
         public static partial void NoAdminFound(ILogger logger);
