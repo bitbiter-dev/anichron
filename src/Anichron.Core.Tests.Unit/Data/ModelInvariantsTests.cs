@@ -174,6 +174,24 @@ public sealed class ModelInvariantsTests
     }
 
     [Fact]
+    public void WorkItemIndexFilters_NameTheStatusesAsTheyAreStored()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+        var workItem = context.Model.FindEntityType(typeof(WorkItem))!;
+
+        workItem.GetIndexes()
+            .Where(index => index.GetFilter() is not null)
+            .Select(index => (index.GetDatabaseName(), index.GetFilter()))
+            .Should().BeEquivalentTo(new (string?, string?)[]
+            {
+                ("ix_workitems_claim", "\"Status\" = 'Queued'"),
+                (WorkItemIndexNames.QueuedDedupKeyUnique, "\"Status\" = 'Queued' AND \"DedupKey\" IS NOT NULL"),
+                (WorkItemIndexNames.RunningStorageConfigUnique, "\"Status\" = 'Running' AND \"StorageConfigId\" IS NOT NULL"),
+                ("ix_workitems_lease", "\"Status\" = 'Running'"),
+            });
+    }
+
+    [Fact]
     public void QueryFilters_AreSoftDeleteOnly()
     {
         using var context = AnichronDbContexts.NpgsqlModel();
