@@ -133,6 +133,7 @@ void test('stops a worker whose heap passed the limit, and the next run complete
   const { pool, workers } = counted(0);
   await withVitest(pool, async (vitest) => {
     const ran = [await workerOf(vitest), await workerOf(vitest), await workerOf(vitest)];
+    await vitest.close();
 
     assert.equal(new Set(ran).size, 3);
     assert.deepEqual(workers, { started: 3, stopped: 3 });
