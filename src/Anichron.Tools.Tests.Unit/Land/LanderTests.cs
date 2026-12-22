@@ -232,6 +232,22 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AMergeStillUnreachableWhenTheWindowEndsOnABehindPr_MergesMasterInAndRunsCiAgain()
+    {
+        Draft();
+        gitHub.MergeOutages = 2;
+        gitHub.MergeStep = TimeSpan.FromSeconds(30);
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["CLEAN", "BEHIND", "BEHIND", "CLEAN"]);
+        MasterMovesWhenBehind();
+
+        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
+
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(3);
+        Lines.Should().Contain("land: master moved while CI ran; merging it in and running CI again");
+    }
+
+    [Fact]
     public async Task OutagesAndRefusalsWhileBlocked_AreEachAnnouncedOnce()
     {
         gitHub.MergeOutages = 3;
@@ -603,7 +619,7 @@ public sealed class LanderTests : IAsyncDisposable
 
         (await LandAsync()).Should().Be(Dispatched.SignalCode);
 
-        Lines.Should().Equal("land: merged origin/master into feature", "land: land.sh was stopped by a signal.");
+        Lines.Should().Equal("land: merged origin/master into feature", "land: stopped by a signal");
         events.Should().Equal("merged master");
     }
 

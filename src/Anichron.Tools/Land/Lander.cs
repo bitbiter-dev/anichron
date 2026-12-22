@@ -69,9 +69,9 @@ internal sealed class Lander(
         {
             await MergeAsync(ct);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested && armed)
         {
-            throw armed ? await BackToDraftAsync(signalled) : new ToolStopException(signalled);
+            throw await BackToDraftAsync(signalled);
         }
         catch (GitException e)
         {
@@ -133,10 +133,10 @@ internal sealed class Lander(
                 if (refusal is not null)
                     throw await BackToDraftAsync($"{refusal} {definitionOfDone}");
                 var ended = await MergePullRequestAsync(ct);
-                if (ended is null)
+                if (ended.Ending == MergeEnding.Done)
                     return;
-                if (ended.Stop is { } stop)
-                    throw await BackToDraftAsync(stop);
+                if (ended.Ending == MergeEnding.Stopped)
+                    throw await BackToDraftAsync(ended.Reason!);
             }
 
             again = true;
@@ -334,33 +334,32 @@ internal sealed class Lander(
             () => Task.FromResult<string?>("required checks still pending at the timeout"),
             ct);
 
-    private async Task<MergeEnd?> MergePullRequestAsync(CancellationToken ct)
-    {
-        MergeEnd? end = null;
-        var tried = await RetryAsync(
+    private Task<MergeEnd> MergePullRequestAsync(CancellationToken ct)
+        => RetryAsync(
             async token =>
             {
                 var call = await MergeOnceAsync(token);
-                if (call == MergeCall.Merged)
-                    return Attempt.Done;
-                var view = await AskAsync(viewToken => gitHub.ViewAsync(number, viewToken), token);
-                if (view.State == "MERGED")
-                    return Attempt.Done;
-                end = new MergeEnd(view.MergeStateStatus switch
-                {
-                    "BEHIND" => null,
-                    _ when call == MergeCall.Unreachable => $"gh pr merge could not reach GitHub within {settings.MergeWindow}s (gh's reason above).",
-                    var state => $"GitHub refused the merge (merge state {state}, gh's reason above).",
-                });
-                if (call == MergeCall.Unreachable)
-                    return Attempt.Again("gh pr merge could not reach GitHub");
-                return view.MergeStateStatus is "BLOCKED" or "UNKNOWN"
-                    ? Attempt.Again($"GitHub refused the merge of a {view.MergeStateStatus} PR")
-                    : Attempt.Stop;
+                return MergeTry(call, call == MergeCall.Merged ? null : await AskAsync(viewToken => gitHub.ViewAsync(number, viewToken), token));
             },
             clock.GetUtcNow() + TimeSpan.FromSeconds(settings.MergeWindow),
             ct);
-        return tried == Tried.Done ? null : end;
+
+    /// <summary>How one merge try ends, and why it is tried again; giving up ends as the try did.</summary>
+    /// <param name="call">How the merge call ended.</param>
+    /// <param name="view">The PR after a merge call that did not merge.</param>
+    private Retried<MergeEnd> MergeTry(MergeCall call, PullRequestView? view)
+    {
+        const string unreachable = "gh pr merge could not reach GitHub";
+        var refused = $"GitHub refused the merge (merge state {view?.MergeStateStatus}, gh's reason above).";
+        return (call, view) switch
+        {
+            (MergeCall.Merged, _) or (_, { State: "MERGED" }) => new(MergeEnd.Done, null),
+            (MergeCall.Unreachable, { MergeStateStatus: "BEHIND" }) => new(MergeEnd.Behind, unreachable),
+            (MergeCall.Unreachable, _) => new(MergeEnd.Stopped($"{unreachable} within {settings.MergeWindow}s (gh's reason above)."), unreachable),
+            (_, { MergeStateStatus: "BEHIND" }) => new(MergeEnd.Behind, null),
+            (_, { MergeStateStatus: "BLOCKED" or "UNKNOWN" }) => new(MergeEnd.Stopped(refused), $"GitHub refused the merge of a {view.MergeStateStatus} PR"),
+            _ => new(MergeEnd.Stopped(refused), null),
+        };
     }
 
     private async Task<MergeCall> MergeOnceAsync(CancellationToken ct)
@@ -525,18 +524,19 @@ internal sealed class Lander(
 
     /// <summary>
     /// The one retry policy: tries <paramref name="attempt"/> again every poll while it says so, each reason said once,
-    /// until <paramref name="stopBy"/> (never, when <c>null</c>).
+    /// until <paramref name="stopBy"/> (never, when <c>null</c>), and returns how the last try ended.
     /// </summary>
+    /// <typeparam name="T">How a try ends.</typeparam>
     /// <param name="attempt">One try.</param>
     /// <param name="stopBy">When to give up.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<Tried> RetryAsync(Func<CancellationToken, Task<Attempt>> attempt, DateTimeOffset? stopBy, CancellationToken ct)
+    private async Task<T> RetryAsync<T>(Func<CancellationToken, Task<Retried<T>>> attempt, DateTimeOffset? stopBy, CancellationToken ct)
     {
         var announced = new HashSet<string>();
         while (true)
         {
             var outcome = await attempt(ct);
-            if (outcome.Reason is not { } reason || clock.GetUtcNow() >= stopBy)
+            if (outcome.Again is not { } reason || clock.GetUtcNow() >= stopBy)
                 return outcome.Ending;
             if (announced.Add(reason))
                 await SayAsync($"{reason}; trying again every {settings.Poll}s");
@@ -551,16 +551,19 @@ internal sealed class Lander(
         GaveUp = 2,
     }
 
-    /// <summary>How one try ended: <see cref="Reason"/> set when it is tried again, until it gives up.</summary>
+    /// <summary>How one try ended: <see cref="Again"/> set when it is tried again, until it gives up.</summary>
+    /// <typeparam name="T">How a try ends.</typeparam>
     /// <param name="Ending">How the retries end on this try's outcome.</param>
-    /// <param name="Reason">Why it is tried again.</param>
-    private readonly record struct Attempt(Tried Ending, string? Reason)
+    /// <param name="Again">Why it is tried again.</param>
+    private readonly record struct Retried<T>(T Ending, string? Again);
+
+    private static class Attempt
     {
-        public static Attempt Done => new(Tried.Done, null);
+        public static Retried<Tried> Done => new(Tried.Done, null);
 
-        public static Attempt Stop => new(Tried.Stopped, null);
+        public static Retried<Tried> Stop => new(Tried.Stopped, null);
 
-        public static Attempt Again(string reason) => new(Tried.GaveUp, reason);
+        public static Retried<Tried> Again(string reason) => new(Tried.GaveUp, reason);
     }
 
     private enum MergeCall
@@ -570,9 +573,24 @@ internal sealed class Lander(
         Unreachable = 2,
     }
 
-    /// <summary>A merge that did not happen.</summary>
-    /// <param name="Stop">Why landing stops; <c>null</c> when master moved and is merged in again.</param>
-    private sealed record MergeEnd(string? Stop);
+    private enum MergeEnding
+    {
+        Done = 0,
+        Behind = 1,
+        Stopped = 2,
+    }
+
+    /// <summary>How the merge ended.</summary>
+    /// <param name="Ending">Merged, behind master so merged in again, or stopped.</param>
+    /// <param name="Reason">Why landing stops.</param>
+    private sealed record MergeEnd(MergeEnding Ending, string? Reason)
+    {
+        public static MergeEnd Done => new(MergeEnding.Done, null);
+
+        public static MergeEnd Behind => new(MergeEnding.Behind, null);
+
+        public static MergeEnd Stopped(string reason) => new(MergeEnding.Stopped, reason);
+    }
 
     /// <summary>One look of a wait: <see cref="Value"/> once it has ended.</summary>
     /// <typeparam name="T">What the wait gives.</typeparam>
