@@ -5,7 +5,8 @@
 # machine, in the order callers arrive (the `land` lock, scripts/with-lock.sh).
 # What it checks, waits for and retries is Anichron.Tools.Land.Lander; its
 # LAND_* settings and their defaults are LandSettings (src/Anichron.Tools).
-# Every message starts with `land: `.
+# The tool's own lines start with `land: `; what git and gh print is shown as
+# they print it.
 #
 # Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
 # a draft again if it had been marked ready and is still open, or still ready

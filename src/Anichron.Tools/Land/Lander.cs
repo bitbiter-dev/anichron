@@ -32,9 +32,10 @@ namespace Anichron.Tools.Land;
 /// <param name="enterDirectory">Moves the process out of the worktree before removing it.</param>
 /// <param name="settings">The waits.</param>
 /// <param name="branch">The worktree's branch.</param>
-/// <param name="log">Where the <c>land: </c> lines go.</param>
+/// <param name="say">Where its own lines go.</param>
+/// <param name="log">Where what <c>gh</c> printed goes.</param>
 internal sealed class Lander(
-    IGitHub gitHub, IGit git, TimeProvider clock, Action<string> enterDirectory, LandSettings settings, string branch, TextWriter log)
+    IGitHub gitHub, IGit git, TimeProvider clock, Action<string> enterDirectory, LandSettings settings, string branch, TextWriter say, TextWriter log)
 {
 
     private const string definitionOfDone = "(.claude/docs/definition-of-done.md)";
@@ -82,7 +83,7 @@ internal sealed class Lander(
         return await CleanUpAsync();
     }
 
-    private Task SayAsync(string message) => log.WriteLineAsync($"land: {message}");
+    private Task SayAsync(string message) => say.WriteLineAsync(message);
 
     private Task ShowAsync(string text) => log.WriteLineAsync(text);
 

@@ -43,9 +43,9 @@ public sealed class LanderTests : IAsyncDisposable
     private Task<int> StartLandingAsync()
         => Dispatched.RunAsync(
             "land",
-            ct => LandTool.RunAsync(
+            (seams, ct) => LandTool.RunAsync(
                 [],
-                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), log),
+                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), seams.Say, log),
                 ct),
             log,
             signal.Token);

@@ -58,8 +58,24 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
         code.Should().Be(5);
         given.Should().Equal("a", "b");
-        seams.Should().Be(Seams);
+        seams.Should().Be(Seams with { Say = seams.Say });
         log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhatAToolSays_IsSaidWithItsName_OnEveryLine()
+    {
+        var code = await RunAsync(
+            async (_, seams, _) =>
+            {
+                await seams.Say.WriteLineAsync("first\nsecond".AsMemory(), TestContext.Current.CancellationToken);
+                await seams.Log.WriteLineAsync("shown".AsMemory(), TestContext.Current.CancellationToken);
+                return 0;
+            },
+            CancellationToken.None);
+
+        code.Should().Be(0);
+        log.ToString().Should().Be($"tool: first\ntool: second{Environment.NewLine}shown{Environment.NewLine}");
     }
 
     [Fact]

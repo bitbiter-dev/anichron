@@ -38,7 +38,7 @@ public sealed class WizardTests : IAsyncDisposable
     private Wizard Wizard(string reports, IKeys keys, TextWriter writer, string? tick = null)
     {
         var clock = timeline.Clock;
-        return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, writer, testbed, git, clock));
+        return new Wizard(new HandsOnSettings(checks, reports, tick), new WizardSeams(keys, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, clock));
     }
 
     private async Task<int> RunAsync(string reports, params object[] keys)

@@ -17,7 +17,7 @@ internal static class HandsOnCommand
             seams.Environment("HANDS_ON_REPORTS") ?? Path.Combine(root, "testbed", "reports"),
             seams.Environment("HANDS_ON_TICK"));
         var testbed = new TestbedCli(seams.Runner, seams.Environment("HANDS_ON_TESTBED") ?? Path.Combine(root, "scripts", "testbed.sh"), root);
-        Wizard Wizard(IKeys keys) => new(settings, new WizardSeams(keys, seams.Output, seams.Log, testbed, git, seams.Clock));
+        Wizard Wizard(IKeys keys) => new(settings, new WizardSeams(keys, seams.Output, seams.Say, testbed, git, seams.Clock));
         return arguments switch
         {
             [] => Wizard(Keys(console, seams.Clock)).RunAsync(ct),
