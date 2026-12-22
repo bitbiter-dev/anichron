@@ -26,10 +26,17 @@ old=true
 restored="$FAKE_STATE/restored-$project"
 case " $* " in
   *' logs '*anichron-migrate*)
-    if [ ! -e "$restored" ] || [ -e "$FAKE_STATE/restore-seeds" ]; then
+    [ ! -e "$restored" ] || [ ! -e "$FAKE_STATE/restore-logs-fail" ] || exit 1
+    if [ -e "$FAKE_STATE/refused" ]; then
+      [ ! -e "$FAKE_STATE/logs-fail" ] || exit 1
+      cat "$FAKE_STATE/refusal-log"
+    elif [ ! -e "$restored" ] || [ -e "$FAKE_STATE/restore-seeds" ]; then
       echo "Temporary password for admin 'admin': calm-river-stone (change it)"
     fi ;;
   *' logs '*) echo 'the stack log' ;;
+  *' ps '*)
+    echo anichron-db
+    [ -e "$FAKE_STATE/refused" ] && [ ! -e "$FAKE_STATE/refusal-starts" ] || printf 'anichron-api\nanichron-worker\n' ;;
   *' exec '*pg_dump*) echo 'the dump' ;;
   *' exec '*pg_restore*)
     [ ! -e "$FAKE_STATE/restore-fails" ] || { echo 'pg_restore: error: could not execute query' >&2; exit 1; }
@@ -39,11 +46,6 @@ case " $* " in
     if [ -e "$FAKE_STATE/ran" ]; then cat "$FAKE_STATE/history-after"; else cat "$FAKE_STATE/history"; fi
     [ ! -e "$FAKE_STATE/refused" ] || [ ! -e "$FAKE_STATE/refusal-writes" ] || echo 0_Downgraded ;;
   *' run '*anichron-migrate*)
-    if $old && [ -e "$FAKE_STATE/migrated" ] && [ ! -e "$FAKE_STATE/old-accepts" ]; then
-      touch "$FAKE_STATE/refused"
-      cat "$FAKE_STATE/refusal-log"
-      exit 1
-    fi
     touch "$FAKE_STATE/ran"
     cat "$FAKE_STATE/migrate-log"
     status=$(cat "$FAKE_STATE/migrate-status")
@@ -52,7 +54,12 @@ case " $* " in
   *' up '*anichron-db' ') ;;
   *' up '*)
     rm -f "$FAKE_STATE/refused"
-    $old || [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1 ;;
+    if ! $old; then
+      [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1
+    elif [ -e "$FAKE_STATE/migrated" ] && [ ! -e "$restored" ] && [ ! -e "$FAKE_STATE/old-accepts" ]; then
+      touch "$FAKE_STATE/refused"
+      exit 1
+    fi ;;
 esac
 exit 0
 EOF
@@ -160,7 +167,7 @@ assert_eq "the release's worktree is removed" 1 "$(git -C "$repo" worktree list 
 steps() {
   calls | sed -n \
     -e 's/^docker compose .* up -d --wait anichron-db \[api=\(.*\) worker=.* project=\(.*\)\]$/start the database \1 \2/p' \
-    -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start the rest \1 \2/p' \
+    -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start \1 \2/p' \
     -e 's/^docker compose .* up --detach .*\[api=\(.*\) worker=.* project=\(.*\)\]$/up \1 \2/p' \
     -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.* project=\(.*\)\]$/migrate \1 \2/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_dump.*\[api=.* project=\(.*\)\]$/dump \1/p' \
@@ -181,17 +188,19 @@ stop
 migrate new-api anichron-upgrade
 up new-api anichron-upgrade
 read-back anichron-upgrade
-migrate $old_api anichron-upgrade
+start $old_api anichron-upgrade
+start new-api anichron-upgrade
+up new-api anichron-upgrade
 down -v anichron-upgrade
 start the database $old_api anichron-upgrade
 load anichron-upgrade
-start the rest $old_api anichron-upgrade
+start $old_api anichron-upgrade
 up $old_api anichron-upgrade
 release read-back anichron-upgrade
 down anichron-upgrade
 start the database new-api anichron-upgrade-restored
 load anichron-upgrade-restored
-start the rest new-api anichron-upgrade-restored
+start new-api anichron-upgrade-restored
 up new-api anichron-upgrade-restored
 read-back anichron-upgrade-restored
 down --volumes --remove-orphans anichron-upgrade
@@ -293,16 +302,31 @@ assert_ran 'a restore into which migrate seeds an admin fails' 1 \
 assert_contains 'both restores are checked for an admin' 'restored for the new images' "$out"
 
 reset
+touch "$state/restore-logs-fail"
+assert_exit 'docker failing to read a restored migrate is not a pass' 2 \
+  'could not read the log of anichron-migrate restored for the release v1.0.0-alpha.1' check
+
+reset
 touch "$state/old-accepts"
 out=$(check 2>&1); status=$?
-assert_ran "a release whose anichron-migrate accepts the upgraded database fails" 1 \
-  "the release v1.0.0-alpha.1's anichron-migrate accepted the database the new images migrated" "$status" "$out"
+assert_ran 'a release that starts on the upgraded database fails' 1 \
+  'the release v1.0.0-alpha.1 started on the database the new images migrated' "$status" "$out"
 assert_lacks 'an accepted database is not called refused' 'refused' "$(summary)"
 
 reset
 echo 'The database is from another version.' >"$state/refusal-log"
 out=$(check 2>&1); status=$?
 assert_ran "a refusal that does not name the added id fails" 1 'without naming `2_Second` (roll-back.log)' "$status" "$out"
+
+reset
+touch "$state/refusal-starts"
+out=$(check 2>&1); status=$?
+assert_ran 'a refusal that still starts the API or Worker fails' 1 \
+  "the release v1.0.0-alpha.1's API or Worker started although anichron-migrate refused it" "$status" "$out"
+
+reset
+touch "$state/logs-fail"
+assert_exit 'docker failing to read the refusal is not a check failure' 2 'could not read the log of the refusing anichron-migrate' check
 
 reset
 touch "$state/refusal-writes"
