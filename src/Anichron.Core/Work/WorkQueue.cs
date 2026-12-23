@@ -1,6 +1,7 @@
 using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Anichron.Core.Work;
 
@@ -14,8 +15,8 @@ public interface IWorkQueue
     /// <summary>
     /// Adds a queued item, or returns the id of the queued item that already holds the payload's
     /// dedup key. Saves at once, so call it on a context with no other pending changes. Work for a
-    /// storage config is inserted in a transaction of its own, so never call it inside one, and is refused
-    /// when the config is disabled or gone; work without a config is never refused.
+    /// storage config or a requester is inserted in a transaction of its own, so never call it inside one.
+    /// Work for a config is refused when the config is disabled or gone; work without a config is never refused.
     /// </summary>
     /// <typeparam name="TPayload">The payload type, which names the kind.</typeparam>
     /// <param name="payload">What the handler receives.</param>
@@ -76,7 +77,7 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
     // Stryker disable all
     private async Task<Insert> TryInsertAsync(WorkItem item, CancellationToken ct)
     {
-        if (item.StorageConfigId is not { } configId)
+        if (item.StorageConfigId is null && item.RequestedBy is null)
             return await TrySaveAsync(item, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -87,12 +88,21 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
                 """, ct);
         }
 
+        if (item.StorageConfigId is not { } configId)
+            return await SaveAndCommitAsync(item, tx, ct);
+
         var enabled = await db.Database.SqlQuery<bool>($"""
             SELECT NOT "IsDisabled" AS "Value" FROM "StorageConfigs" WHERE "Id" = {configId} FOR SHARE
             """).ToListAsync(ct);
         if (enabled is not [true])
             return new Insert(Settled: true, Enqueued: null);
 
+        return await SaveAndCommitAsync(item, tx, ct);
+    }
+
+    // Stryker disable all
+    private async Task<Insert> SaveAndCommitAsync(WorkItem item, IDbContextTransaction tx, CancellationToken ct)
+    {
         var insert = await TrySaveAsync(item, ct);
         if (insert.Settled)
             await tx.CommitAsync(ct);
