@@ -93,6 +93,6 @@ public sealed class DodGitPortTests : IAsyncLifetime
         await repositories.ResolvedReviewAsync(1);
 
         await FluentActions.Awaiting(() => git.ChangesAfterAsync(repositories.Head0, Ct))
-            .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/merge-review.sh --resolved failed: on stderr");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/merge-review.sh --resolved failed (above)");
     }
 }

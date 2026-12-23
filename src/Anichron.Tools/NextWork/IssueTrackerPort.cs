@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using static Anichron.Tools.GhCli;
 
 namespace Anichron.Tools.NextWork;
 
@@ -15,70 +15,100 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         + "subIssues(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
         + "comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt } } } } } }";
 
-    private static (string Name, string Fields)[] Connections
-        => [("labels", "name"), ("assignees", "login"), ("subIssues", "number state"), ("comments", "body createdAt")];
-
-    public Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
-        => gh.PagesAsync<IReadOnlyList<OpenIssue>>(
-            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"],
-            async pages =>
-            {
-                var issues = new List<OpenIssue>();
-                foreach (var node in pages.SelectMany(page => page["data"]!["repository"]!["issues"]!["nodes"]!.AsArray()))
-                {
-                    foreach (var (name, fields) in Connections.Where(c => (bool)node![c.Name]!["pageInfo"]!["hasNextPage"]!))
-                        node![name]!["nodes"] = await ConnectionAsync((int)node["number"]!, name, fields, ct);
-                    issues.Add(ToIssue(node!));
-                }
-
-                return issues;
-            },
-            ct);
-
-    public Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct)
-        => gh.PagesAsync<IReadOnlyList<OpenMilestone>>(
-            ["api", "--paginate", "repos/{owner}/{repo}/milestones?state=open&per_page=100"],
-            pages => [.. pages
-                .SelectMany(page => page.AsArray())
-                .Select(m => new OpenMilestone((string)m!["title"]!, (string?)m["description"]))],
-            ct);
-
-    public Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
-        => gh.PagesAsync<IReadOnlyList<PullRequestRef>>(
-            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"],
-            pages => [.. pages
-                .SelectMany(page => page.AsArray())
-                .Select(pr => new PullRequestRef(
-                    (int)pr!["number"]!,
-                    (string)pr["title"]!,
-                    (string)pr["headRefName"]!,
-                    [.. pr["closingIssuesReferences"]!.AsArray().Select(i => (int)i!["number"]!)]))],
-            ct);
-
-    private Task<JsonArray> ConnectionAsync(int number, string name, string fields, CancellationToken ct)
+    public async Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
     {
-        var query = "query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
-            + $"issue(number: $number) {{ {name}(first: 100, after: $endCursor) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ {fields} }} }} }} }} }}";
-        return gh.PagesAsync<JsonArray>(
-            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-F", $"number={number}", "-f", $"query={query}"],
-            pages => [.. pages.SelectMany(page => page["data"]!["repository"]!["issue"]![name]!["nodes"]!.AsArray()).Select(n => n!.DeepClone())],
-            ct);
+        var pages = await gh.PagesAsync<IssuesAnswer>(
+            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"], CamelCase, ct);
+        var issues = new List<OpenIssue>();
+        foreach (var issue in pages.SelectMany(page => page.Data.Repository.Issues.Nodes))
+        {
+            var labels = await AllNodesAsync(issue.Number, "labels", "name", issue.Labels, ct);
+            var assignees = await AllNodesAsync(issue.Number, "assignees", "login", issue.Assignees, ct);
+            var subIssues = await AllNodesAsync(issue.Number, "subIssues", "number state", issue.SubIssues, ct);
+            issues.Add(new OpenIssue(
+                issue.Number,
+                issue.Title,
+                issue.Body,
+                issue.Author?.Login,
+                [.. labels.Select(label => label.Name)],
+                issue.Milestone?.Title,
+                [.. assignees.Select(assignee => assignee.Login)],
+                issue.IssueDependenciesSummary.BlockedBy,
+                issue.IssueDependenciesSummary.Blocking,
+                issue.Parent?.Number,
+                [.. subIssues.Where(subIssue => subIssue.State == "OPEN").Select(subIssue => subIssue.Number)],
+                await AllNodesAsync(issue.Number, "comments", "body createdAt", issue.Comments, ct)));
+        }
+
+        return issues;
     }
 
-    private static OpenIssue ToIssue(JsonNode node) => new(
-        (int)node["number"]!,
-        (string)node["title"]!,
-        (string)node["body"]!,
-        (string?)node["author"]?["login"],
-        [.. Nodes(node, "labels").Select(n => (string)n["name"]!)],
-        (string?)node["milestone"]?["title"],
-        [.. Nodes(node, "assignees").Select(n => (string)n["login"]!)],
-        (int)node["issueDependenciesSummary"]!["blockedBy"]!,
-        (int)node["issueDependenciesSummary"]!["blocking"]!,
-        (int?)node["parent"]?["number"],
-        [.. Nodes(node, "subIssues").Where(n => (string?)n["state"] == "OPEN").Select(n => (int)n["number"]!)],
-        [.. Nodes(node, "comments").Select(n => new IssueComment((string)n["body"]!, n["createdAt"]!.GetValue<DateTimeOffset>()))]);
+    public async Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct)
+        => [.. (await gh.PagesAsync<List<OpenMilestone>>(
+            ["api", "--paginate", "repos/{owner}/{repo}/milestones?state=open&per_page=100"], SnakeCase, ct)).SelectMany(page => page)];
 
-    private static IEnumerable<JsonNode> Nodes(JsonNode issue, string connection)
-        => issue[connection]!["nodes"]!.AsArray().Select(n => n!);
+    public async Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
+    {
+        var pullRequests = await gh.JsonAsync<List<PullRequestRefJson>>(
+            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"], CamelCase, ct);
+        return [.. pullRequests.Select(pr => new PullRequestRef(
+            pr.Number, pr.Title, pr.HeadRefName, [.. pr.ClosingIssuesReferences.Select(issue => issue.Number)]))];
+    }
+
+    private async Task<IReadOnlyList<T>> AllNodesAsync<T>(
+        int number, string name, string fields, Connection<T> firstPage, CancellationToken ct)
+    {
+        if (!firstPage.PageInfo.HasNextPage)
+            return firstPage.Nodes;
+        var query = "query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
+            + $"issue(number: $number) {{ {name}(first: 100, after: $endCursor) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ {fields} }} }} }} }} }}";
+        var pages = await gh.PagesAsync<IssueAnswer<T>>(
+            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-F", $"number={number}", "-f", $"query={query}"],
+            CamelCase,
+            ct);
+        return [.. pages.SelectMany(page => page.Data.Repository.Issue.Values).SelectMany(connection => connection.Nodes)];
+    }
+
+    private sealed record AuthorJson(string Login);
+
+    private sealed record IssueReference(int Number);
+
+    private sealed record PullRequestRefJson(int Number, string Title, string HeadRefName, List<IssueReference> ClosingIssuesReferences);
+
+    private sealed record IssuesAnswer(IssuesData Data);
+
+    private sealed record IssuesData(IssuesRepository Repository);
+
+    private sealed record IssuesRepository(Connection<IssueNode> Issues);
+
+    private sealed record IssueAnswer<T>(IssueData<T> Data);
+
+    private sealed record IssueData<T>(IssueRepository<T> Repository);
+
+    private sealed record IssueRepository<T>(Dictionary<string, Connection<T>> Issue);
+
+    private sealed record Connection<T>(PageInfo PageInfo, List<T> Nodes);
+
+    private sealed record PageInfo(bool HasNextPage);
+
+    private sealed record IssueNode(
+        int Number,
+        string Title,
+        string Body,
+        AuthorJson? Author,
+        MilestoneNode? Milestone,
+        Dependencies IssueDependenciesSummary,
+        IssueReference? Parent,
+        Connection<LabelNode> Labels,
+        Connection<AuthorJson> Assignees,
+        Connection<SubIssueNode> SubIssues,
+        Connection<IssueComment> Comments);
+
+    private sealed record MilestoneNode(string Title);
+
+    private sealed record Dependencies(int BlockedBy, int Blocking);
+
+    private sealed record LabelNode(string Name);
+
+    private sealed record SubIssueNode(int Number, string State);
 }
