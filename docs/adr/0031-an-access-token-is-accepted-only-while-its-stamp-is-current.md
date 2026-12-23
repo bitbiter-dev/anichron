@@ -1,6 +1,6 @@
 # An access token is accepted only while its user's stamp is current
 
-Status: accepted (designed on #1185; sign-out's reach decided there; the lock decided on #1202)
+Status: accepted (designed on #1185; sign-out's reach decided there)
 
 ## Decision
 

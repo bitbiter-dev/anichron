@@ -77,7 +77,7 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
             stale.State = EntityState.Detached;
         var user = await db.Users.Include(u => u.StorageConfigs).SingleOrDefaultAsync(u => u.Id == userId, ct);
 
-        var result = await change(user, stamp => db.Entry(user!).Property(u => u.SecurityStamp).CurrentValue = stamp);
+        var result = await change(user, stamp => db.Entry(user ?? throw new InvalidOperationException("No user to renew.")).Property(u => u.SecurityStamp).CurrentValue = stamp);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return result;
