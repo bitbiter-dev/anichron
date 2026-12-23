@@ -141,13 +141,15 @@ branch_run() {
     && [ -n "$(docker inspect --format '{{range .Mounts}}{{if eq .Type "tmpfs"}}tmpfs{{end}}{{end}}' "$db")" ]
 }
 
-# own_proxies: gives the proxies volume in use, once made, to the Worker's uid 1654, as
-# docs/self-hosting.md, "Upgrade", does to a folder a root Worker filled.
+# own_proxies: gives the proxies volume in use, once made, to the Worker image's user, as
+# docs/self-hosting.md, "Storage", does.
 own_proxies() {
   local volume
   volume="$(compose config --format json | jq -r --arg key "device${DEVICE_API_IMAGE:+_throwaway}_proxies" '.volumes[$key].name')"
   docker volume inspect "$volume" >/dev/null 2>&1 || return 0
-  docker run --rm --user 0 --entrypoint chown -v "$volume:/data/proxies" "$(image_of anichron-worker)" -R 1654:1654 /data/proxies
+  # shellcheck disable=SC2016 # APP_UID is the image's.
+  docker run --rm --user 0 --entrypoint sh -v "$volume:/data/proxies" "$(image_of anichron-worker)" \
+    -c 'chown -R "$APP_UID:$APP_UID" /data/proxies'
 }
 
 # start [service...]: compose up; a failed anichron-migrate stops the script with the end of its log.

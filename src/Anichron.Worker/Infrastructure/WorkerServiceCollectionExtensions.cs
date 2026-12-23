@@ -43,6 +43,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddSingleton<WorkerState>();
             services.AddSingleton<WorkerStop>();
             services.AddSingleton<ProcessExit>(Environment.Exit);
+            services.AddSingleton<ProcessUser>(LinuxUser.EffectiveId);
             return services;
         }
 

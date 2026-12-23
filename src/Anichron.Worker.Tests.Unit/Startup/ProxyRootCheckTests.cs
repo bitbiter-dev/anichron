@@ -7,8 +7,8 @@ namespace Anichron.Worker.Tests.Unit.Startup;
 
 public sealed class ProxyRootCheckTests
 {
-    private const string Remedy = " The folder mounted there must belong to the Worker's user, uid 1654: "
-        + "run `chown -R 1654:1654` on it on the host (docs/self-hosting.md, \"Storage\").";
+    private const string Remedy = " The folder mounted there must belong to the Worker's user, uid 4242: "
+        + "run `chown -R 4242:4242` on it on the host (docs/self-hosting.md, \"Storage\").";
 
     [Fact]
     public async Task StartAsync_AWritableProxyRoot_StartsAndLeavesNothingBehindAsync()
@@ -17,7 +17,7 @@ public sealed class ProxyRootCheckTests
         fileSystem.Directory.CreateDirectory(StoragePath.ProxiesRoot);
         fileSystem.AddFile($"{StoragePath.ProxiesRoot}/kept", new MockFileData("a proxy"));
 
-        await new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        await CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         fileSystem.Directory.EnumerateFileSystemEntries(StoragePath.ProxiesRoot, "*", SearchOption.AllDirectories)
             .Should().Equal($"{StoragePath.ProxiesRoot}/kept");
@@ -28,7 +28,7 @@ public sealed class ProxyRootCheckTests
     {
         var fileSystem = WritableFileSystem();
 
-        await new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        await CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         fileSystem.File.Received(1).Create(Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)));
         fileSystem.File.Received(1).Delete(Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)));
@@ -40,7 +40,7 @@ public sealed class ProxyRootCheckTests
         var fileSystem = Substitute.For<IFileSystem>();
         fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new UnauthorizedAccessException("Access to the path is denied."));
 
-        var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         (await start.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
             "The Worker cannot write to /data/proxies: Access to the path is denied." + Remedy);
@@ -49,7 +49,7 @@ public sealed class ProxyRootCheckTests
     [Fact]
     public async Task StartAsync_TheProxyRootIsMissing_StopsTheStartAsync()
     {
-        var start = () => new ProxyRootCheck(new MockFileSystem()).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => CheckOf(new MockFileSystem()).StartAsync(TestContext.Current.CancellationToken);
 
         (await start.Should().ThrowAsync<InvalidOperationException>())
             .WithMessage("The Worker cannot write to /data/proxies: *" + Remedy)
@@ -62,10 +62,12 @@ public sealed class ProxyRootCheckTests
         var fileSystem = WritableFileSystem();
         fileSystem.File.When(f => f.Delete(Arg.Any<string>())).Do(_ => throw new IOException("Read-only file system"));
 
-        var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Read-only file system*");
     }
+
+    private static ProxyRootCheck CheckOf(IFileSystem fileSystem) => new(fileSystem, () => 4242);
 
     private static IFileSystem WritableFileSystem()
     {

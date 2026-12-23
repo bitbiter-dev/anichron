@@ -14,7 +14,7 @@
 # starts, and global setup reads its temporary password from
 # the log; `--wait` accepts it exiting 0, as it does
 # anichron-next-build. The API and Worker connect as the role
-# anichron-migrate makes, and the Worker runs as uid 1654 on the
+# anichron-migrate makes, and the Worker runs as its image's user on the
 # proxies volume. The database resolves as it does in the newest
 # release's copy of this file, which scripts/upgrade-check.sh
 # runs on the same database. Its library mounts keep
