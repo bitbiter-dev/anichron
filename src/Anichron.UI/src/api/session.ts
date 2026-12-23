@@ -73,7 +73,7 @@ export function createSession(
   let accessToken = '';
   let user: User | undefined;
   let renewAt = Infinity;
-  let mediaRenewed = false;
+  let mediaRenewed: boolean;
   let restored: Promise<void> | undefined;
   let refreshing: ReturnType<typeof sendRefresh> | undefined;
   const backoff = createBackoff({ firstSeconds: 5, longestSeconds: 300 });
