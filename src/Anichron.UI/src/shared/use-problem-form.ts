@@ -44,10 +44,11 @@ export function useProblemForm<S extends z.ZodMiniObject>({
   });
 
   const { errors, isSubmitting } = formState;
+  const triesLeft = problem?.triesLeft;
   const countedKey = (code: string | undefined) =>
-    problem?.triesLeft === undefined ? undefined : counted.get(code as ErrorCode);
+    triesLeft === undefined ? undefined : counted.get(code as ErrorCode);
   const message = (code: string | undefined) => countedKey(code) ?? messageKey(code, messages);
-  const count = (code: string | undefined) => (countedKey(code) ? problem?.triesLeft : undefined);
+  const count = (code: string | undefined) => (countedKey(code) ? triesLeft : undefined);
   const fieldCode = (field: Field<S>) => errors[field]?.message as string | undefined;
   return {
     control,
