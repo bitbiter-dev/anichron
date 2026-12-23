@@ -37,9 +37,9 @@
       },
       "Roslynator.Analyzers": {
         "type": "Direct",
-        "requested": "[5.0.1, )",
-        "resolved": "5.0.1",
-        "contentHash": "sCZ0Di4B937wKa9pwKbdsE6Njr8A/FdCLw28+yDKyMaDZ/f8JWxcFn6NOCukzKhCG/eA6M2DbXlKkrPi0g0lIA=="
+        "requested": "[5.1.0, )",
+        "resolved": "5.1.0",
+        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
@@ -467,10 +467,10 @@
           "Microsoft.Extensions.Hosting": "[11.0.1, )",
           "Microsoft.Extensions.Options.DataAnnotations": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
-          "OpenCvSharp5": "[5.1.0.20261125, )",
-          "OpenCvSharp5.official.runtime.linux-arm64": "[5.1.0.20261125, )",
-          "OpenCvSharp5.official.runtime.linux-x64": "[5.1.0.20261125, )",
-          "OpenCvSharp5.runtime.osx.arm64": "[5.1.0.20261125, )",
+          "OpenCvSharp5": "[5.1.0.20261213, )",
+          "OpenCvSharp5.official.runtime.linux-arm64": "[5.1.0.20261213, )",
+          "OpenCvSharp5.official.runtime.linux-x64": "[5.1.0.20261213, )",
+          "OpenCvSharp5.runtime.osx.arm64": "[5.1.0.20261213, )",
           "System.IO.Abstractions": "[22.3.0, )",
           "System.IO.Hashing": "[11.0.1, )"
         }
@@ -652,27 +652,27 @@
       },
       "OpenCvSharp5": {
         "type": "CentralTransitive",
-        "requested": "[5.1.0.20261125, )",
-        "resolved": "5.1.0.20261125",
-        "contentHash": "UHwnmNFO0OdFHF0LgLnHwsufPljvMQlOul0d3LR9C8D9Ph5qrCO8mRwTQOqvzYl4ae3Sx09Y5H50Lr7SiIwK5Q=="
+        "requested": "[5.1.0.20261213, )",
+        "resolved": "5.1.0.20261213",
+        "contentHash": "XigpjKoHRHUPrl4A45xy7ywxY9N2BTQVpqBwree5oytktx1nMJJ0iJG7RUiHFCnQpz3l+4abGGwvcNOGOs5+Bw=="
       },
       "OpenCvSharp5.official.runtime.linux-arm64": {
         "type": "CentralTransitive",
-        "requested": "[5.1.0.20261125, )",
-        "resolved": "5.1.0.20261125",
-        "contentHash": "fxJkrDI+1Bn0XHveagqmqy/5UdSo+DnJLGgGL1+hE8jryfJ5GT7sxZCJ9eRcApRWvJrxF/6CY/AWMMX1GbQ3FA=="
+        "requested": "[5.1.0.20261213, )",
+        "resolved": "5.1.0.20261213",
+        "contentHash": "X2rR9X6g9Z6MrHs5rJ1AX0kvPnq1w2A0HWJ90JdJ5zF/mEkh7MrDPJK8oaKhmS6SVF4bm3X14FtCtFv3nYHv5w=="
       },
       "OpenCvSharp5.official.runtime.linux-x64": {
         "type": "CentralTransitive",
-        "requested": "[5.1.0.20261125, )",
-        "resolved": "5.1.0.20261125",
-        "contentHash": "OngAH8iUtQvxXaxfiSniPlf/9Zc2R4liovfJiA/i/sv/ipHy3sv5b4y6Ty7gkivaYZxdD5uGZI9Cv/bzf3YfKA=="
+        "requested": "[5.1.0.20261213, )",
+        "resolved": "5.1.0.20261213",
+        "contentHash": "/Qd0YW8WpIALIj51IYw0eSnLXH+ELmYfZIWO4T6csDSa2BEDa6Ufk59DLBFX6lAIWgvR4w+qia93Y9a/95SkTg=="
       },
       "OpenCvSharp5.runtime.osx.arm64": {
         "type": "CentralTransitive",
-        "requested": "[5.1.0.20261125, )",
-        "resolved": "5.1.0.20261125",
-        "contentHash": "UQGAC+1oKCiCWLYOn0p45ytmkMkniPduHyZ1XJC8kpz5/0OejqOWtv+1jIWZGY2w/D4azI1SH3yXbANKWQU5yw=="
+        "requested": "[5.1.0.20261213, )",
+        "resolved": "5.1.0.20261213",
+        "contentHash": "reeTMJkX3yhbGMrxutWUAZmBVkk25JaOgAyiAbxotqW/PM4VMZvDHJwAmnYtBoRpABQngYS21/ibTAYd5NBPNA=="
       },
       "System.IO.Abstractions": {
         "type": "CentralTransitive",
