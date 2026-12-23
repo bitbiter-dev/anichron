@@ -9,7 +9,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - One `Crawl` work item per storage config, due the stored crawl interval after the last one finished (`work-queue.md`, "Scheduling").
 - Walks folder by folder and never enters `CrawlExclusions` (dot-entries, NAS and OS system folders, app library packages) or the folder names in `Worker:ExcludedDirectories`.
 - **Never follows a link.** Every link under the root is skipped at listing and counted as `skippedLinks`. A root that is, or sits under, a link fails the item.
-- **Opens an original only through `IOriginalFiles`** (`Files/`): it holds a file only when it is a regular file whose real path is exactly the root joined with its path. Every reader of an original takes the held file (`scripts/graph.sh affected IOriginalFiles`).
+- **Opens an original only through `IOriginalFiles`** (`Files/`, `worker-opens-originals-only-through-original-files`): it holds a file only when it is a regular file whose real path is exactly the root joined with its path. Every reader of an original takes the held file (`scripts/graph.sh affected IOriginalFiles`).
 - The walk opens each media file once for its fingerprint; a refused one counts as a link. A file refused later fails with `RefusedOriginalException`.
 - FFmpeg reads a video with its format's demuxer and only the `file` protocol (`MediaFormats`, `VideoInput`).
 - An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item.
