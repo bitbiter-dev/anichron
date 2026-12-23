@@ -1,4 +1,5 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.API.Tests.Unit.Endpoints;
 using Anichron.Core.Data;
 using Microsoft.AspNetCore.Builder;
@@ -61,6 +62,30 @@ public sealed class ErrorPipelineTests
 
         await ProblemAssertions.AssertProblemAsync(response, 503, "service_unavailable", Unavailable);
         response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task BusyPasswordHashing_IsAServiceUnavailableProblemToRetryInASecondAsync()
+    {
+        await using var app = await StartThrowingAsync(new PasswordHashingBusyException());
+
+        using var response = await GetBoomAsync(app);
+
+        await ProblemAssertions.AssertProblemAsync(response, 503, "service_unavailable", Unavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task BusyPasswordHashing_LogsAWarningWithoutTheStackTraceAsync()
+    {
+        await using var app = await StartThrowingAsync(new PasswordHashingBusyException());
+
+        using var _ = await GetBoomAsync(app);
+
+        var record = logs.GetSnapshot().Should().ContainSingle(entry => entry.Level >= LogLevel.Warning).Which;
+        record.Level.Should().Be(LogLevel.Warning);
+        record.Exception.Should().BeNull();
+        record.Message.Should().Be("GET /api/v1/boom answered 503: every password hashing permit is taken.");
     }
 
     [Fact]

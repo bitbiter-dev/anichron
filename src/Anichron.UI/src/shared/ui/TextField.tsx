@@ -31,6 +31,7 @@ export interface TextFieldProps extends Omit<
   label: string;
   description?: string;
   error?: ParseKeys | undefined;
+  errorCount?: number | undefined;
   inputRef?: Ref<HTMLInputElement>;
   className?: string;
 }
@@ -39,6 +40,7 @@ export function TextField({
   label,
   description,
   error,
+  errorCount,
   inputRef,
   className,
   ...props
@@ -65,7 +67,7 @@ export function TextField({
         </Text>
       )}
       <FieldError key={error} className="animate-rise text-small text-danger">
-        {error && t(error)}
+        {error && t(error, { count: errorCount })}
       </FieldError>
     </AriaTextField>
   );

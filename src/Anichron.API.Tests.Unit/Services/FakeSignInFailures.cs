@@ -7,12 +7,6 @@ internal sealed class FakeSignInFailures : ISignInFailures
 {
     private readonly Dictionary<string, SignInFailureCount> counts = [with(StringComparer.Ordinal)];
 
-    public Task<Duration?> FindCooldownAsync(string name, Instant now, CancellationToken ct)
-        => Task.FromResult(
-            counts.TryGetValue(name, out var count) && count.Failures >= SignInTries.Allowed && count.ExpiresAt > now
-                ? count.ExpiresAt - now
-                : (Duration?)null);
-
     public Task<SignInFailureCount> RecordAsync(string name, Instant now, CancellationToken ct)
     {
         var next = counts.TryGetValue(name, out var count) && count.ExpiresAt > now
@@ -32,7 +26,7 @@ internal sealed class FakeSignInFailures : ISignInFailures
     private static SignInFailureCount Next(SignInFailureCount count, Instant now)
     {
         if (count.Failures >= SignInTries.Allowed)
-            return count;
+            return count with { Failures = count.Failures + 1 };
         var failures = count.Failures + 1;
         return new(failures, now + (failures >= SignInTries.Allowed ? SignInTries.Cooldown : SignInTries.IdleWindow));
     }

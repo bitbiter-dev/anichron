@@ -32,6 +32,19 @@ internal static class ApiProblems
     internal static IResult FieldProblem(int statusCode, string code, string field, string detail)
         => Results.ValidationProblem(FieldErrors(field, code), detail: detail, statusCode: statusCode, extensions: Extensions(code));
 
+    /// <summary>A failure of one request field that also says how many wrong sign-in tries its name has left.</summary>
+    /// <param name="statusCode">The response status.</param>
+    /// <param name="code">The failure's code.</param>
+    /// <param name="field">The request field, as the client names it in JSON.</param>
+    /// <param name="detail">The English text.</param>
+    /// <param name="triesLeft">The tries left.</param>
+    internal static IResult FieldProblem(int statusCode, string code, string field, string detail, int triesLeft)
+    {
+        var extensions = Extensions(code);
+        extensions[TriesLeftExtension] = triesLeft;
+        return Results.ValidationProblem(FieldErrors(field, code), detail: detail, statusCode: statusCode, extensions: extensions);
+    }
+
     /// <summary>A 400 for one request field, with <paramref name="code"/> also listed under that field in <c>errors</c>.</summary>
     /// <param name="code">The failure's code.</param>
     /// <param name="field">The request field, as the client names it.</param>

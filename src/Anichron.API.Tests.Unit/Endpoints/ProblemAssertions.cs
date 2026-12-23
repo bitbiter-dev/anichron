@@ -16,13 +16,14 @@ internal static class ProblemAssertions
         return problem;
     }
 
-    public static async Task AssertFieldProblemAsync(
+    public static async Task<JsonElement> AssertFieldProblemAsync(
         HttpResponseMessage response, int status, string code, string field, string detail)
     {
         var problem = await AssertProblemAsync(response, status, code, detail);
         var errors = problem.GetProperty("errors").EnumerateObject().ToList();
         errors.Should().ContainSingle().Which.Name.Should().Be(field);
         errors[0].Value.EnumerateArray().Select(e => e.GetString()).Should().Equal(code);
+        return problem;
     }
 
     public static async Task AssertStatusProblemAsync(HttpResponseMessage response, int status)
