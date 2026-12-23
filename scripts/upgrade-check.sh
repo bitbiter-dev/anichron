@@ -6,9 +6,10 @@
 # a local run builds them first, `docs/development.md`, "Build the images"):
 #   1. The previous version is the newest published GitHub release, drafts
 #      skipped, its images the ones its own src/docker-compose.yml names for
-#      $DOCKERHUB_USERNAME and that version, pulled. With --from, it is <ref>,
-#      every image it publishes (scripts/published-images.sh) built from it as
-#      <repo>:upgrade-from.
+#      $DOCKERHUB_USERNAME and that version (scripts/release-version.sh),
+#      pulled. With --from, it is <ref>, every image it publishes
+#      (scripts/published-images.sh) built from it as upgrade/<repo>:from, and
+#      its images the ones its compose file names for upgrade and from.
 #   2. The previous version's own E2E stack (its src/docker-compose.e2e.yml,
 #      with E2E_LIBRARY its own media), as the compose project
 #      anichron-upgrade on https://localhost:8444, starts with the previous
@@ -139,11 +140,13 @@ if [ -z "$from" ]; then
   fi
   rev=$(git -C "$root" rev-parse "refs/tags/$tag^{commit}")
   label="the release $tag"
+  namespace=$DOCKERHUB_USERNAME
+  version=$("$root/scripts/release-version.sh" "$tag" 2>&1) || broken "$version"
 else
   rev=$(git -C "$root" rev-parse -q --verify "$from^{commit}") || broken "no commit $from"
   label="$from (${rev:0:12})"
-  old_api=anichron-api:upgrade-from
-  old_worker=anichron-worker:upgrade-from
+  namespace=upgrade
+  version=from
 fi
 
 [ -n "$out" ] || out=$(mktemp -d "${TMPDIR:-/tmp}/upgrade-check.XXXXXXXX")
@@ -278,15 +281,18 @@ if [ -n "$from" ]; then
   images=$("$root/scripts/published-images.sh" "$previous/.github/workflows/ci.yml") \
     || broken "cannot tell which images $label publishes"
   while IFS=$'\t' read -r repo dockerfile; do
-    docker build --quiet -f "$previous/$dockerfile" -t "$repo:upgrade-from" "$previous/src" >&2 </dev/null \
+    docker build --quiet -f "$previous/$dockerfile" -t "$namespace/$repo:$version" "$previous/src" >&2 </dev/null \
       || broken "the image $repo of $label did not build"
   done <<<"$images"
 else
   (cd "$previous" && git lfs pull --include "$library") || broken "git lfs could not pull the library of $label"
-  services=$(ANICHRON_VERSION="${tag#v}" docker compose --env-file /dev/null -f "$previous/src/docker-compose.yml" config --format json) \
-    || broken "docker could not read the compose file of $label"
-  old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
-  old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
+fi
+services=$(DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$version" \
+  docker compose --env-file /dev/null -f "$previous/src/docker-compose.yml" config --format json) \
+  || broken "docker could not read the compose file of $label"
+old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
+old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
+if [ -z "$from" ]; then
   say "pulling the images of $label"
   docker pull --quiet "$old_api" >&2 || broken "docker could not pull $old_api"
   docker pull --quiet "$old_worker" >&2 || broken "docker could not pull $old_worker"

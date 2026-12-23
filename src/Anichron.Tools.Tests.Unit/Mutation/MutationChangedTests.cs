@@ -105,6 +105,128 @@ public sealed class MutationChangedTests : IAsyncLifetime
             "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
 
+    [Theory]
+    [InlineData("None")]
+    [InlineData("Content")]
+    [InlineData("EmbeddedResource")]
+    public async Task AFileItsUnitTestsInclude_RunsTheirProjectWhole(string item)
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            $"<Project>\n  <ItemGroup>\n    <{item} Include=\"../UI/stryker/a.fixture.json\" Link=\"a.json\" />\n  </ItemGroup>\n</Project>\n");
+        await EditAsync("UI/stryker/a.fixture.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().Equal(
+            $"running App whole: {unseen}: UI/stryker/a.fixture.json",
+            "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+    }
+
+    [Fact]
+    public async Task AFileItsUnitTestsInclude_RunsTheirProjectWhole_ThoughNoScopedRunReadsIt()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup><None Include=\"../UI/Fixtures/a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/Fixtures/a.json", "{}");
+        await EditAsync("UI/Fixtures/b.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/Fixtures/a.json");
+    }
+
+    [Fact]
+    public async Task AFileItsUnitTestsIncludeWithBackslashes_RunsTheirProjectWhole()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"..\\UI\\a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/a.json");
+    }
+
+    [Fact]
+    public async Task TheFilesUnitTestsInclude_AreAskedForOneByOne_AsLiteralPathsOrGlobs()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /><None Include=\"../UI/*.txt\" /></ItemGroup>\n</Project>\n");
+
+        await ws.PlanAsync();
+
+        ws.Git.Pathspecs.Skip(2).Should().SatisfyRespectively(
+            first => first.Should().Equal(":(literal)src/UI/a.json"),
+            second => second.Should().Equal(":(glob)src/UI/*.txt"));
+    }
+
+    [Theory]
+    [InlineData("Bursts\\Fixtures\\*.jpg", "App.Tests.Unit/Bursts/Fixtures/b.jpg")]
+    [InlineData("../UI/**/*.json", "UI/deep/er/b.json")]
+    public async Task AFileAGlobItsUnitTestsIncludeMatches_RunsTheirProjectWhole(string include, string changed)
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", $"<Project>\n  <ItemGroup><EmbeddedResource Include=\"{include}\" /></ItemGroup>\n</Project>\n");
+        await EditAsync(changed, "x");
+        await EditAsync("UI/b.png", "x");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: {changed}");
+    }
+
+    [Fact]
+    public async Task AFileTwoIncludesMatch_IsNamedOnce()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /><None Include=\"../UI/*.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/a.json");
+    }
+
+    [Fact]
+    public async Task AFileItsUnitTestsIncludeDeleted_RunsTheirProjectWhole()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/Fixtures/a.json\" /></ItemGroup>\n</Project>\n");
+        await ws.WriteAsync("src/UI/Fixtures/a.json", "{}");
+        ws.Delete("src/UI/Fixtures/a.json");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/Fixtures/a.json");
+    }
+
+    [Fact]
+    public async Task AFileItsUnitTestsIncludeTwice_IsNamedOnce()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup>\n    <None Include=\"../UI/a.json\" />\n    <Content Include=\"../UI/a.json\" />\n  </ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/a.json");
+    }
+
+    [Fact]
+    public async Task AFileOnlyAProjectThatIsNoTestIncludes_MeansNothingToMutate()
+    {
+        await ws.WriteAsync(
+            "src/App/App.csproj",
+            "<Project>\n  <PropertyGroup><IsMutationTarget>true</IsMutationTarget></PropertyGroup>\n  <ItemGroup><None Include=\"../UI/a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+    }
+
+    [Fact]
+    public async Task AFileTheUnitTestsOfNoTargetInclude_MeansNothingToMutate()
+    {
+        await ws.WriteAsync(
+            "src/Anichron.slnx",
+            "<Solution>\n  <Project Path=\"App/App.csproj\" />\n  <Project Path=\"Lib.Tests.Unit/Lib.Tests.Unit.csproj\" />\n</Solution>\n");
+        await ws.WriteAsync(
+            "src/Lib.Tests.Unit/Lib.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+    }
+
     [Fact]
     public async Task ChangesOutsideSrcAlone_MeanNothingToMutate()
     {

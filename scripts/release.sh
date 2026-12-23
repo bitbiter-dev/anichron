@@ -4,7 +4,8 @@
 # Promotes the images master's CI published for the commit <tag> points to,
 # then opens a draft GitHub release for it (docs/releasing.md, ADR 0030). The
 # release workflow (.github/workflows/release.yml) runs it with the pushed tag.
-#   1. <tag> is vX.Y.Z or vX.Y.Z-LABEL.N, and its commit is on master.
+#   1. <tag> is a release tag (scripts/release-version.sh), and its commit is on
+#      master.
 #   2. Every repository in <workflow>'s docker-publish matrix (default:
 #      .github/workflows/ci.yml) has $DOCKERHUB_USERNAME/<repo>:sha-<hash>,
 #      the hash cut to the meta step's DOCKER_METADATA_SHORT_SHA_LENGTH.
@@ -34,16 +35,14 @@ namespace="${DOCKERHUB_USERNAME:-}"
 say() { printf 'release: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 
-number='(0|[1-9][0-9]*)'
-[[ "$tag" =~ ^v$number\.$number\.$number(-[a-z]+\.[1-9][0-9]*)?$ ]] \
-  || die "$tag is not vX.Y.Z or vX.Y.Z-LABEL.N"
-version="${tag#v}"
-if [ -n "${BASH_REMATCH[4]}" ]; then
+version=$("$(dirname "${BASH_SOURCE[0]}")/release-version.sh" "$tag" 2>&1) || die "$version"
+if [[ "$version" == *-* ]]; then
   prerelease=true
   tags=("$version")
 else
   prerelease=false
-  tags=("$version" "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" "${BASH_REMATCH[1]}" latest)
+  IFS=. read -r major minor _ <<<"$version"
+  tags=("$version" "$major.$minor" "$major" latest)
 fi
 
 commit=$(gh api "repos/{owner}/{repo}/commits/$tag" --jq .sha) || die "cannot resolve the commit of $tag"

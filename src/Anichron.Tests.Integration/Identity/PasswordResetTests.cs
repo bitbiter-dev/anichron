@@ -66,6 +66,7 @@ public sealed class PasswordResetTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
         var user = new User
         {
+            SecurityStamp = Guid.Empty,
             Id = Guid.NewGuid(),
             Username = "mira",
             Email = "mira@example.com",

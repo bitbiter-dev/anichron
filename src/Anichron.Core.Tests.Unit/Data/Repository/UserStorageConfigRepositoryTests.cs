@@ -211,8 +211,8 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var userA = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
-        var userB = new User { Id = Guid.NewGuid(), Username = "bob", Email = "bob@host", PasswordHash = "x" };
+        var userA = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        var userB = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "bob", Email = "bob@host", PasswordHash = "x" };
         var active1 = MakeConfig(userA.Id, "/a/photos");
         var active2 = MakeConfig(userB.Id, "/b/photos");
         var active3 = MakeConfig(userA.Id, "/a/videos");
@@ -246,7 +246,7 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var user = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
         db.Users.Add(user);
         db.StorageConfigs.Add(MakeConfig(user.Id, "/a/archive", isDisabled: true));
         await db.SaveChangesAsync(ct);

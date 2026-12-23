@@ -14,7 +14,7 @@ public sealed class MediaAssetReadRepositoryTests
 
         public Library()
         {
-            var alice = new User { Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
+            var alice = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
             var miraConfig = Config(Mira, "/data/originals/mira");
             var miraArchive = Config(Mira, "/data/originals/mira-archive", isDisabled: true);
             var aliceConfig = Config(alice, "/data/originals/alice");
@@ -26,8 +26,8 @@ public sealed class MediaAssetReadRepositoryTests
             Users = [Mira, Admin, alice];
         }
 
-        public User Mira { get; } = new() { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
-        public User Admin { get; } = new() { Id = Guid.NewGuid(), Username = "admin", Email = "admin@example.com", IsAdmin = true };
+        public User Mira { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
+        public User Admin { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "admin", Email = "admin@example.com", IsAdmin = true };
         public MediaAsset MirasPhoto { get; }
         public MediaAsset MirasTrashedPhoto { get; }
         public MediaAsset MirasArchivedPhoto { get; }

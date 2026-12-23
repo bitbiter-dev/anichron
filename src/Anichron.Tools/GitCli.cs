@@ -15,7 +15,7 @@ internal sealed record ListedCommit(string Sha, string Short, string Subject);
 internal sealed record ReviewedChange(IReadOnlyList<ListedCommit> Commits, IReadOnlyList<ListedCommit> Merges);
 
 /// <summary>
-/// The git calls the tools share, each typed and naming no tool; each tool's adapter builds its port on them. Git runs
+/// Typed git calls that name no tool; each tool's adapter builds its port on them. Git runs
 /// at the top level of the checkout <paramref name="workingDirectory"/> is in, with <c>core.quotePath=false</c>, so
 /// paths are relative to it and never quoted. A call that should not fail throws <see cref="GitException"/>; what a
 /// change, a push or a script prints goes to <paramref name="log"/>.

@@ -37,7 +37,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
         };
 
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" });
         db.MediaAssets.AddRange(
             Photo(Moved, "2023/photo.jpg", "abc123"), Photo(AtPath, "2024/taken.jpg", "f00d"), Photo(Other, "2022/other.jpg", "beef"),
@@ -180,7 +180,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
         };
 
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" });
         db.MediaAssets.AddRange(
             Row(Video, "B.mov", "b1b1"), Row(livePhoto, "B.heic", "b0b0", Video), Row(stillPhoto, "A.heic", "a0a0"));

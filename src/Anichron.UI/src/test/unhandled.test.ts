@@ -28,6 +28,23 @@ it('fails on each unhandled request, naming its method and url', async () => {
   expect(printed).toHaveLength(2);
 });
 
+it('names the test a late request was made in', async () => {
+  const current = expect.getState().currentTestName;
+  expect.setState({ currentTestName: 'an earlier test' });
+  try {
+    await expect(client().GET('/api/v1/admin/workers')).rejects.toThrow();
+  } finally {
+    expect.setState({ currentTestName: current });
+  }
+  await expect(client().POST('/api/v1/admin/proxy-sweeps')).rejects.toThrow();
+
+  expect(forgetUnhandled()?.message).toBe(
+    'no handler answered these requests:\n' +
+      'GET http://localhost/api/v1/admin/workers, made in "an earlier test"\n' +
+      'POST http://localhost/api/v1/admin/proxy-sweeps',
+  );
+});
+
 it('forgets the requests it has reported', async () => {
   await expect(client().GET('/api/v1/admin/workers')).rejects.toThrow();
   forgetUnhandled();

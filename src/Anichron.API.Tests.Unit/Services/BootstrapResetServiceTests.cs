@@ -37,6 +37,7 @@ public sealed class BootstrapResetServiceTests
         {
             var admin = new User
             {
+                SecurityStamp = Guid.Empty,
                 Id = Guid.NewGuid(),
                 Username = username,
                 IsAdmin = true,
@@ -236,7 +237,7 @@ public sealed class BootstrapResetServiceTests
     public async Task ResetIfRequestedAsync_AdminGoneBeforeTheReset_SaysSoAndLogsNoPassphrase()
     {
         var fixture = new TestFixture().WithResetRequested();
-        fixture.WithAdmins([new User { Id = Guid.NewGuid(), Username = "admin", IsAdmin = true }]);
+        fixture.WithAdmins([new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "admin", IsAdmin = true }]);
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 

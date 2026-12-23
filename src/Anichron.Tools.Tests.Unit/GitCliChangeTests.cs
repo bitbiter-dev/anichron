@@ -24,7 +24,7 @@ public sealed class GitCliChangeTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        (first, second) = await repositories.CommitUiAsync();
+        (first, second) = await repositories.CommitTwiceAsync();
         repositories.Write("src/App/Foo.cs", "class Foo {}");
         repositories.Write("src/App/Bar.cs", "class Bar {}");
         repositories.Write("src/App/Gone.cs", "class Gone {}");
@@ -122,29 +122,29 @@ public sealed class GitCliChangeTests : IAsyncLifetime
     [Fact]
     public async Task Changed_AreCommittedStagedUnstagedDeletedAndUntrackedUnderThePaths_IgnoredLeftOut()
     {
-        repositories.Write("src/Anichron.UI/src/staged.ts", "staged\n");
-        await GitAsync("add", "src/Anichron.UI/src/staged.ts");
-        repositories.Write("src/Anichron.UI/package.json", /*lang=json,strict*/ "{\"name\":\"ui\"}\n");
+        repositories.Write("src/Tool/src/staged.ts", "staged\n");
+        await GitAsync("add", "src/Tool/src/staged.ts");
+        repositories.Write("src/Tool/package.json", /*lang=json,strict*/ "{\"name\":\"ui\"}\n");
         File.Delete(Path.Combine(repositories.Worktree, "README.md"));
-        repositories.Write("src/Anichron.UI/src/new.ts", "new\n");
-        repositories.Write("src/Anichron.UI/reports/ignored.json", "{}\n");
+        repositories.Write("src/Tool/src/new.ts", "new\n");
+        repositories.Write("src/Tool/reports/ignored.json", "{}\n");
 
-        (await git.ChangedAsync(first, ["src/Anichron.UI"], deleted: true, Ct)).Should().Equal(
-            "src/Anichron.UI/package.json",
-            "src/Anichron.UI/src/a.ts",
-            "src/Anichron.UI/src/new.ts",
-            "src/Anichron.UI/src/staged.ts");
-        (await git.ChangedAsync(second, ["README.md", "src/Anichron.UI/src/new.ts"], deleted: true, Ct)).Should().Equal(
-            "README.md", "src/Anichron.UI/src/new.ts");
-        (await git.ChangedAsync(second, ["src/Anichron.UI/stryker.config.json"], deleted: true, Ct)).Should().BeEmpty();
+        (await git.ChangedAsync(first, ["src/Tool"], deleted: true, Ct)).Should().Equal(
+            "src/Tool/package.json",
+            "src/Tool/src/a.ts",
+            "src/Tool/src/new.ts",
+            "src/Tool/src/staged.ts");
+        (await git.ChangedAsync(second, ["README.md", "src/Tool/src/new.ts"], deleted: true, Ct)).Should().Equal(
+            "README.md", "src/Tool/src/new.ts");
+        (await git.ChangedAsync(second, ["src/Tool/tool.json"], deleted: true, Ct)).Should().BeEmpty();
     }
 
     [Fact]
     public async Task AFileChangedAndUntrackedOnce_IsListedOnce()
     {
-        await GitAsync("rm", "-q", "--cached", "src/Anichron.UI/src/a.ts");
+        await GitAsync("rm", "-q", "--cached", "src/Tool/src/a.ts");
 
-        (await git.ChangedAsync(second, ["src/Anichron.UI"], deleted: true, Ct)).Should().Equal("src/Anichron.UI/src/a.ts");
+        (await git.ChangedAsync(second, ["src/Tool"], deleted: true, Ct)).Should().Equal("src/Tool/src/a.ts");
     }
 
     [Fact]
@@ -161,11 +161,11 @@ public sealed class GitCliChangeTests : IAsyncLifetime
     [Fact]
     public async Task IsDirty_LooksOnlyAtThePaths()
     {
-        string[] paths = ["src/Anichron.UI/vite.config.ts"];
+        string[] paths = ["src/Tool/vite.config.ts"];
         repositories.Write("new.txt", "new");
         (await git.IsDirtyAsync(paths, Ct)).Should().BeFalse();
 
-        repositories.Write("src/Anichron.UI/vite.config.ts", "export {};\n");
+        repositories.Write("src/Tool/vite.config.ts", "export {};\n");
 
         (await git.IsDirtyAsync(paths, Ct)).Should().BeTrue();
     }
@@ -173,9 +173,9 @@ public sealed class GitCliChangeTests : IAsyncLifetime
     [Fact]
     public async Task Differences_AreByPathAndAnErrorCountsAsOne()
     {
-        (await git.DiffersAsync(first, "HEAD", ["src/Anichron.UI"], Ct)).Should().BeTrue();
-        (await git.DiffersAsync(first, "HEAD", ["src/Anichron.UI/stryker.config.json"], Ct)).Should().BeFalse();
-        (await git.DiffersAsync("missing", "HEAD", ["src/Anichron.UI/stryker.config.json"], Ct)).Should().BeTrue();
+        (await git.DiffersAsync(first, "HEAD", ["src/Tool"], Ct)).Should().BeTrue();
+        (await git.DiffersAsync(first, "HEAD", ["src/Tool/tool.json"], Ct)).Should().BeFalse();
+        (await git.DiffersAsync("missing", "HEAD", ["src/Tool/tool.json"], Ct)).Should().BeTrue();
     }
 
     [Fact]

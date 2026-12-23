@@ -20,7 +20,7 @@ public sealed class MediaAssetRepositoryTests(PostgresServer server)
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         var (user, config, other) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.AddRange(
             new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" },
             new UserStorageConfig { Id = other, UserId = user, RootPath = "/data/originals/mira-phone" });
