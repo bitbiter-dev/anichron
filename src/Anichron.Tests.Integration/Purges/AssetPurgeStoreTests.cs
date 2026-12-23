@@ -1,13 +1,13 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Purges;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using System.IO.Abstractions;
 
 namespace Anichron.Tests.Integration.Purges;
 
@@ -175,7 +175,7 @@ public sealed class AssetPurgeStoreTests(PostgresServer server)
             ContentHash = asset.ContentHash,
             SecondaryHash = string.Empty,
         };
-        var classification = await new IngestionClassifier(new EfMediaAssetRepository(db), Substitute.For<IFileSystem>()).ClassifyAsync(context, Ct);
+        var classification = await new IngestionClassifier(new EfMediaAssetRepository(db), Substitute.For<IOriginalFiles>()).ClassifyAsync(context, Ct);
         return classification.Primary.Outcome;
     }
 

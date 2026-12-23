@@ -38,5 +38,6 @@ public static class StoragePath
            || IsSameOrDescendant(secondCanonicalPath, firstCanonicalPath);
 
     private static bool IsSameOrDescendant(string path, string ancestor)
-        => path.Equals(ancestor, StringComparison.Ordinal) || IsInside(ancestor, path);
+        => path.Equals(ancestor, StringComparison.OrdinalIgnoreCase)
+           || path.StartsWith(ancestor + "/", StringComparison.OrdinalIgnoreCase);
 }

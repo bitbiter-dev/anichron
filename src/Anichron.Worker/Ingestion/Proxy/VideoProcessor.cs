@@ -5,7 +5,7 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal interface IVideoProcessor
 {
-    Task TranscodeAsync(string sourcePath, string outputPath, CancellationToken ct);
+    Task TranscodeAsync(VideoInput source, string outputPath, CancellationToken ct);
 }
 
 internal sealed partial class FfmpegVideoProcessor(
@@ -17,7 +17,7 @@ internal sealed partial class FfmpegVideoProcessor(
     private readonly SemaphoreSlim encoderDetectionLock = new(1, 1);
     private string? detectedEncoder;
 
-    public async Task TranscodeAsync(string sourcePath, string outputPath, CancellationToken ct)
+    public async Task TranscodeAsync(VideoInput source, string outputPath, CancellationToken ct)
     {
         string encoder;
         await encoderDetectionLock.WaitAsync(ct);
@@ -31,8 +31,8 @@ internal sealed partial class FfmpegVideoProcessor(
             encoderDetectionLock.Release();
         }
 
-        var colour = await processLauncher.ProbeColourAsync(options.Value.FfprobePath, sourcePath, ct);
-        await RunFfmpegAsync(sourcePath, outputPath, encoder, colour, ct);
+        var colour = await processLauncher.ProbeColourAsync(options.Value.FfprobePath, source, ct);
+        await RunFfmpegAsync(source, outputPath, encoder, colour, ct);
     }
 
     private async Task<string> DetectEncoderAsync(CancellationToken ct)
@@ -68,14 +68,14 @@ internal sealed partial class FfmpegVideoProcessor(
         return result.ExitCode == 0;
     }
 
-    private async Task RunFfmpegAsync(string sourcePath, string outputPath, string encoder, VideoColour colour, CancellationToken ct)
+    private async Task RunFfmpegAsync(VideoInput source, string outputPath, string encoder, VideoColour colour, CancellationToken ct)
     {
         var shortEdge = options.Value.VideoShortEdge;
         var scale = $"scale='if(gt(iw,ih),-2,trunc(min({shortEdge},iw)/2)*2)':'if(gt(iw,ih),trunc(min({shortEdge},ih)/2)*2,-2)'";
         var bt709 = colour.Bt709Filter(codec.Bt709Output);
         string[] arguments =
         [
-            "-i", sourcePath,
+            .. source.Arguments,
             "-vf", bt709 is null ? scale : $"{scale},{bt709}",
             .. codec.EncodeArguments(encoder),
             "-b:v", $"{options.Value.VideoBitrateKbps}k",

@@ -5,7 +5,7 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal interface IVideoFrameExtractor
 {
-    Task<UprightImage> ExtractAsync(string sourcePath, CancellationToken ct);
+    Task<UprightImage> ExtractAsync(VideoInput source, CancellationToken ct);
 }
 
 internal sealed class FfmpegFrameExtractor(
@@ -15,15 +15,15 @@ internal sealed class FfmpegFrameExtractor(
 {
     private const string bt709Output = "zscale=t=bt709,format=gbrp";
 
-    public async Task<UprightImage> ExtractAsync(string sourcePath, CancellationToken ct)
+    public async Task<UprightImage> ExtractAsync(VideoInput source, CancellationToken ct)
     {
-        var colour = await processLauncher.ProbeColourAsync(options.Value.FfprobePath, sourcePath, ct);
+        var colour = await processLauncher.ProbeColourAsync(options.Value.FfprobePath, source, ct);
         string[] filter = colour.Bt709Filter(bt709Output) is { } bt709 ? ["-vf", bt709] : [];
-        var frame = await ReadFrameAsync(["-ss", "1", "-i", sourcePath, .. filter], ct);
+        var frame = await ReadFrameAsync(["-ss", "1", .. source.Arguments, .. filter], ct);
         if (frame.Length == 0)
-            frame = await ReadFrameAsync(["-i", sourcePath, .. filter], ct);
+            frame = await ReadFrameAsync([.. source.Arguments, .. filter], ct);
         if (frame.Length == 0)
-            throw new FfmpegException($"FFmpeg read no frame from {sourcePath}.");
+            throw new FfmpegException($"FFmpeg read no frame from {source.Path}.");
         return await decoder.DecodeAsync(frame, [], ct);
     }
 

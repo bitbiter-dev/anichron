@@ -5,6 +5,7 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -28,9 +29,12 @@ public sealed class StoredContentTests
         public MockFileSystem FileSystem { get; } = new();
         public List<ProxyFile> Added { get; } = [];
         public List<ProxyFile> Removed { get; } = [];
+        private static SingleFileItem A => new("/abs/a.jpg", "a.jpg", MediaType.Image);
+
         public IngestionContext Context { get; } = new()
         {
-            Item = new SingleFileItem("/abs/a.jpg", "a.jpg", MediaType.Image),
+            Item = A,
+            Original = FakeOriginalFiles.PrimaryOf(A),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
         };
@@ -361,7 +365,7 @@ public sealed class StoredContentTests
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa at a.mov with its photo, asset "
+            Message = "Soft-deleted asset aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa with its photo, asset "
                 + "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee: it is that Live Photo's video.",
         });
     }

@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -32,9 +33,12 @@ public sealed class KnownFileReconcilerTests
         public List<ProxyFile> Removed { get; } = [];
         public MockFileSystem FileSystem { get; } = new();
         public IVideoProxyGenerator MovGenerator { get; } = Substitute.For<IVideoProxyGenerator>();
+        private static SingleFileItem Taken => new("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image);
+
         public IngestionContext Context { get; set; } = new()
         {
-            Item = new SingleFileItem("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image),
+            Item = Taken,
+            Original = FakeOriginalFiles.PrimaryOf(Taken),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
         };
@@ -45,7 +49,7 @@ public sealed class KnownFileReconcilerTests
             Repository.When(r => r.RemoveProxyFile(Arg.Any<ProxyFile>())).Do(call => Removed.Add(call.Arg<ProxyFile>()));
             MovGenerator.FileName.Returns("video.mp4");
             MovGenerator.ProxyType.Returns(ProxyType.WebVideo);
-            MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01, 0x02]));
         }
 
@@ -84,9 +88,12 @@ public sealed class KnownFileReconcilerTests
     {
         var photo = withPhoto ? Row(PhotoId, "2024/live.heic", "abc123") : null;
         photo?.Captured = PhotoCaptured;
+        var item = new LivePhotoPairItem("/abs/2024/live.heic", "2024/live.heic", "/abs/2024/live.mov", "2024/live.mov");
         return new IngestionContext
         {
-            Item = new LivePhotoPairItem("/abs/2024/live.heic", "2024/live.heic", "/abs/2024/live.mov", "2024/live.mov"),
+            Item = item,
+            Original = FakeOriginalFiles.PrimaryOf(item),
+            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item),
             Config = new UserStorageConfig { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             ContentHash = "abc123",
@@ -165,7 +172,7 @@ public sealed class KnownFileReconcilerTests
         copied.Should().BeEquivalentTo(new { IsSoftDeleted = false, FilePath = "2023/photo.jpg", LastSeenInStorage = FirstSeen });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information).Which.Message.Should().Be(
-            "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at 2024/taken.jpg: the path now holds a copy of 2023/photo.jpg.");
+            "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee: its path now holds a copy of another file.");
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Debug).Which.Message.Should().Be(
             "Duplicate content abc123 in storage config 00000000-0000-0000-0000-000000000000: 2024/taken.jpg is a copy of 2023/photo.jpg.");
     }
@@ -358,8 +365,8 @@ public sealed class KnownFileReconcilerTests
         });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information).Which.Message.Should().Be(
-            "Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at 2024/taken.jpg took the content of asset "
-            + "dddddddd-dddd-dddd-dddd-dddddddddddd, moved there from 2023/photo.jpg; soft-deleted asset dddddddd-dddd-dddd-dddd-dddddddddddd.");
+            "Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee took the content of asset "
+            + "dddddddd-dddd-dddd-dddd-dddddddddddd, moved to its path; soft-deleted asset dddddddd-dddd-dddd-dddd-dddddddddddd.");
     }
 
     [Fact]
@@ -486,12 +493,12 @@ public sealed class KnownFileReconcilerTests
         oldProxy.ProxyPath.Should().Be($"ca/{fx.Context.Config.Id:N}-cafebabe/video.mp4");
         oldProxy.SizeBytes.Should().Be(2);
         fx.Added.Should().BeEmpty();
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/2024/live.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/2024/live.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         fx.FileSystem.File.Exists($"/data/proxies/ca/{fx.Context.Config.Id:N}-cafebabe/video.mp4").Should().BeTrue();
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((0, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information)
             .Which.Message.Should().Be(
-                "Video asset dddddddd-dddd-dddd-dddd-dddddddddddd at 2024/live.mov changed content from 0ldm0v to cafebabe, updating it in place.");
+                "Video asset dddddddd-dddd-dddd-dddd-dddddddddddd changed content from 0ldm0v to cafebabe, updating it in place.");
     }
 
     [Fact]
@@ -571,8 +578,8 @@ public sealed class KnownFileReconcilerTests
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
             r.Level == LogLevel.Information
-            && r.Message == "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at X.mov: the path now holds a copy of "
-                + "the video of a Live Photo, dddddddd-dddd-dddd-dddd-dddddddddddd at LP/A.mov.");
+            && r.Message == "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee: its path now holds a copy of "
+                + "the video of a Live Photo, asset dddddddd-dddd-dddd-dddd-dddddddddddd.");
     }
 
     [Theory]
@@ -621,7 +628,7 @@ public sealed class KnownFileReconcilerTests
 
         InformationLines(fx).Should().ContainSingle().Which.Message.Should().Be(
             "Asset cccccccc-cccc-cccc-cccc-cccccccccccc is a Live Photo again: "
-            + "its video, asset dddddddd-dddd-dddd-dddd-dddddddddddd at 2024/live.mov, was auto-restored.");
+            + "its video, asset dddddddd-dddd-dddd-dddd-dddddddddddd, was auto-restored.");
     }
 
     [Theory]

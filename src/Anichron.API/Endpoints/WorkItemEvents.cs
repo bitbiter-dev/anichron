@@ -1,3 +1,4 @@
+using Anichron.API.Security;
 using Anichron.API.Settings;
 using Anichron.Core.Work;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,8 @@ using System.Runtime.CompilerServices;
 
 namespace Anichron.API.Endpoints;
 
-public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IOptions<WorkItemEventsSettings> settings)
+public sealed class WorkItemEvents(
+    IWorkItemReader reader, IAccessTokenCheck check, TimeProvider time, IOptions<WorkItemEventsSettings> settings)
 {
     internal const string EventType = "work-item";
 
@@ -17,16 +19,18 @@ public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IO
     /// Every work item that changes from the cursor on, re-queried at the configured interval. Each
     /// event's id is the cursor after it, so a reconnect that sends it as Last-Event-ID resumes there.
     /// </summary>
+    /// <param name="token">The access token the stream was opened with; the stream ends once it expires or is refused.</param>
     /// <param name="lastEventId">The cursor to resume from; without a readable one, the latest change.</param>
     /// <param name="ct">Ends the stream.</param>
     /// <returns>One event per changed item; an item may arrive twice, never not at all.</returns>
     public async IAsyncEnumerable<SseItem<WorkItemDto>> StreamAsync(
-        string? lastEventId, [EnumeratorCancellation] CancellationToken ct)
+        AccessToken token, string? lastEventId, [EnumeratorCancellation] CancellationToken ct)
     {
         var cursor = ParseEventId(lastEventId) ?? await reader.LatestUpdateAsync(ct) ?? NodaConstants.UnixEpoch;
         var interval = TimeSpan.FromSeconds(settings.Value.IntervalSeconds);
+        var expiresAt = token.ExpiresAt.ToDateTimeOffset();
         var sent = new HashSet<(Guid, Instant)>();
-        while (!ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && time.GetUtcNow() < expiresAt && await check.IsCurrentAsync(token.UserId, token.Stamp, ct))
         {
             var changed = await reader.UpdatedSinceAsync(cursor - Lookback, ct);
             foreach (var item in changed.Where(item => !sent.Contains((item.Id, item.UpdatedAt))))
@@ -39,7 +43,8 @@ public sealed class WorkItemEvents(IWorkItemReader reader, TimeProvider time, IO
             }
 
             sent = [.. changed.Select(item => (item.Id, item.UpdatedAt))];
-            await Task.Delay(interval, time, ct);
+            var left = expiresAt - time.GetUtcNow();
+            await Task.Delay(TimeSpan.FromTicks(Math.Max(0, Math.Min(interval.Ticks, left.Ticks))), time, ct);
         }
     }
 

@@ -78,14 +78,17 @@ public sealed class StoragePathTests
     [InlineData("/data/originals", "/data/originals/mira")]
     [InlineData("/data/originals/mira", "/data/originals")]
     [InlineData("/data/originals/mira", "/data/originals/mira/2024")]
-    public void Overlaps_SameOrNested_ReturnsTrue(string first, string second)
+    [InlineData("/data/originals/Mira", "/data/originals/mira")]
+    [InlineData("/data/originals/MIRA", "/data/originals/mira/2024")]
+    [InlineData("/data/originals/mira/2024", "/data/originals/Mira")]
+    public void Overlaps_SameOrNestedInAnyCase_ReturnsTrue(string first, string second)
         => StoragePath.Overlaps(first, second).Should().BeTrue();
 
     [Theory]
     [InlineData("/data/originals/mira", "/data/originals/anna")]
     [InlineData("/data/originals/mira", "/data/originals/mira2")]
     [InlineData("/data/originals/mira2", "/data/originals/mira")]
-    [InlineData("/data/originals/Mira", "/data/originals/mira")]
+    [InlineData("/data/originals/Mira2", "/data/originals/mira")]
     public void Overlaps_Disjoint_ReturnsFalse(string first, string second)
         => StoragePath.Overlaps(first, second).Should().BeFalse();
 

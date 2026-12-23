@@ -11,7 +11,6 @@ using MetadataExtractor.Formats.Xmp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
-using System.IO.Abstractions.TestingHelpers;
 using System.Text;
 using XmpCore;
 
@@ -21,7 +20,7 @@ public sealed class ExtractionMappingTests
 {
     private readonly FakeLogger<MetadataExtractionMiddleware> logger = new();
 
-    private MetadataExtractionMiddleware Middleware => new(new MockFileSystem(), logger);
+    private MetadataExtractionMiddleware Middleware => new(logger);
 
     private static T With<T>(T directory, params (int Tag, object Value)[] tags) where T : MetadataExtractor.Directory
     {

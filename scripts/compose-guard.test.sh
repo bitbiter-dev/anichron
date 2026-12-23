@@ -37,6 +37,19 @@ expect_fails 'a device file whose extends names no service' 'docker-compose.devi
 fixture '' 's/^services:/services: [/'
 expect_fails 'a base file that does not parse' 'docker-compose.yml does not resolve'
 
+fixture '' 's/"127.0.0.1:8080:8080"/"8080:8080"/'
+expect_fails 'a base file publishing the API on every interface' "docker-compose.yml publishes anichron-api's port 8080 on every interface"
+
+fixture '' 's/"127.0.0.1:8080:8080"/"0.0.0.0:8080:8080"/'
+expect_fails 'a base file publishing the API on 0.0.0.0' "docker-compose.yml publishes anichron-api's port 8080 on 0.0.0.0"
+
+fixture '' 's/"127.0.0.1:8080:8080"/"[::1]:8080:8080"/'
+out=$("$script" "$work/src" 2>&1); status=$?
+if [ "$status" -eq 0 ]; then pass 'a base file publishing on IPv6 loopback passes'; else fail 'a base file publishing on IPv6 loopback passes' 'exit 0' "$status: $out"; fi
+
+fixture 's/"127.0.0.1:\${DEVICE_PORT:-8090}:8080"/"${DEVICE_PORT:-8090}:8080"/'
+expect_fails 'a device file publishing the API on every interface' "docker-compose.device.yml publishes anichron-api's port 8080 on every interface"
+
 fixture 's/\${DEVICE_API_IMAGE:+-throwaway}//'
 expect_fails 'a branch run on the database volume' 'a branch run mounts a volume on the database'
 expect_fails 'and with no tmpfs' 'a branch run has no tmpfs at /var/lib/postgresql/data on the database'

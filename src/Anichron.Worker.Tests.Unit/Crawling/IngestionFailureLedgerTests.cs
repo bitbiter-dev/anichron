@@ -9,7 +9,6 @@ using Anichron.Worker.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NodaTime;
-using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Crawling;
 
@@ -19,7 +18,6 @@ public sealed class IngestionFailureLedgerTests
     private static readonly DateTime Written = new(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private readonly string database = Guid.NewGuid().ToString();
-    private readonly MockFileSystem fileSystem = new();
     private readonly IClock clock = Substitute.For<IClock>();
     private readonly IWorkScheduleIntervalReader intervals = Substitute.For<IWorkScheduleIntervalReader>();
     private Duration crawlInterval = Duration.FromHours(4);
@@ -41,13 +39,10 @@ public sealed class IngestionFailureLedgerTests
 
     private static string FingerprintOf(int length) => $"{length}:{Written.Ticks}";
 
-    private void AddFile(string path, int length = 1)
-        => fileSystem.AddFile($"/data/originals/mira/{path}", new MockFileData(new byte[length]) { LastWriteTime = Written });
-
     private void Now(Instant now) => clock.GetCurrentInstant().Returns(now);
 
     private IngestionFailureLedger Ledger(AnichronDbContext db, WorkerSettings? settings = null)
-        => new(new EfIngestionFailureRepository(db), db, fileSystem, clock, intervals, Options.Create(settings ?? new WorkerSettings()));
+        => new(new EfIngestionFailureRepository(db), db, clock, intervals, Options.Create(settings ?? new WorkerSettings()));
 
     private static CrawlRun Run(
         IEnumerable<string>? reached = null,
@@ -160,7 +155,6 @@ public sealed class IngestionFailureLedgerTests
     [InlineData(4, 7)]
     public async Task LoadAsync_AfterTheNthFailure_SkipsThatManyCrawlsDueAnIntervalAfterTheLastFinishedAsync(int failures, int skipped)
     {
-        AddFile("a.jpg");
         for (var crawl = 1; crawl <= failures; crawl++)
         {
             Now(Start + Duration.FromDays(crawl));
@@ -172,7 +166,7 @@ public sealed class IngestionFailureLedgerTests
         for (var crawl = 1; crawl <= 10; crawl++)
         {
             Now(last + Duration.FromHours(4 * crawl));
-            if ((await LoadAsync()).Skipping(Item("a.jpg")) is null)
+            if ((await LoadAsync()).Skipping(Item("a.jpg"), FingerprintOf(1)) is null)
                 break;
             skips++;
         }
@@ -315,66 +309,49 @@ public sealed class IngestionFailureLedgerTests
     [Fact]
     public async Task Skipping_RowNotDueAndFilesUnchanged_ReturnsTheRowAsync()
     {
-        AddFile("a.jpg");
         await SeedAsync(Row("a.jpg"));
 
-        (await LoadAsync()).Skipping(Item("a.jpg")).Should().BeEquivalentTo(new { FilePath = "a.jpg", Failures = 1 });
+        (await LoadAsync()).Skipping(Item("a.jpg"), FingerprintOf(1)).Should().BeEquivalentTo(new { FilePath = "a.jpg", Failures = 1 });
     }
 
     [Fact]
     public async Task Skipping_RowDue_ReturnsNullAsync()
     {
-        AddFile("a.jpg");
         await SeedAsync(Row("a.jpg"));
         Now(Start + Duration.FromHours(2));
 
-        (await LoadAsync()).Skipping(Item("a.jpg")).Should().BeNull();
+        (await LoadAsync()).Skipping(Item("a.jpg"), FingerprintOf(1)).Should().BeNull();
     }
 
-    [Theory]
-    [InlineData(2, false)]
-    [InlineData(1, true)]
-    public async Task Skipping_FileChangedSinceItFailed_ReturnsNullAsync(int length, bool touched)
+    [Fact]
+    public async Task Skipping_FileChangedSinceItFailed_ReturnsNullAsync()
     {
-        fileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData(new byte[length])
-        {
-            LastWriteTime = touched ? Written.AddSeconds(1) : Written,
-        });
         await SeedAsync(Row("a.jpg"));
 
-        (await LoadAsync()).Skipping(Item("a.jpg")).Should().BeNull();
+        (await LoadAsync()).Skipping(Item("a.jpg"), FingerprintOf(2)).Should().BeNull();
     }
 
     [Fact]
     public async Task Skipping_OtherPathOrOtherConfig_ReturnsNullAsync()
     {
-        AddFile("a.jpg");
-        AddFile("b.jpg");
         await SeedAsync(Row("a.jpg", configId: Guid.NewGuid()));
         await SeedAsync(Row("c.jpg"));
 
         var failing = await LoadAsync();
 
-        (failing.Skipping(Item("a.jpg")), failing.Skipping(Item("b.jpg"))).Should().Be((null, null));
+        (failing.Skipping(Item("a.jpg"), FingerprintOf(1)), failing.Skipping(Item("b.jpg"), FingerprintOf(1))).Should().Be((null, null));
     }
 
     [Fact]
     public async Task Skipping_LivePhotoWhoseVideoChanged_ReturnsNullAsync()
     {
-        AddFile("live.heic");
-        AddFile("live.mov", length: 2);
         var pair = new LivePhotoPairItem("/data/originals/mira/live.heic", "live.heic", "/data/originals/mira/live.mov", "live.mov");
         await SeedAsync(Row("live.heic", fingerprint: $"{FingerprintOf(1)}|{FingerprintOf(2)}"));
-        var before = (await LoadAsync()).Skipping(pair);
-        AddFile("live.mov", length: 3);
+        var failing = await LoadAsync();
 
-        var after = (await LoadAsync()).Skipping(pair);
+        var before = failing.Skipping(pair, $"{FingerprintOf(1)}|{FingerprintOf(2)}");
+        var after = failing.Skipping(pair, $"{FingerprintOf(1)}|{FingerprintOf(3)}");
 
         (before is null, after is null).Should().Be((false, true));
     }
-
-    [Fact]
-    public void Fingerprint_MissingFile_IsADashThatNoStatMatches()
-        => new FailingFiles(new Dictionary<string, IngestionFailure>(), fileSystem, clock).Fingerprint(Item("gone.jpg"))
-            .Should().Be("-");
 }

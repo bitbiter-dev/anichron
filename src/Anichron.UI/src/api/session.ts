@@ -73,6 +73,7 @@ export function createSession(
   let accessToken = '';
   let user: User | undefined;
   let renewAt = Infinity;
+  let mediaRenewed: boolean;
   let restored: Promise<void> | undefined;
   let refreshing: ReturnType<typeof sendRefresh> | undefined;
   const backoff = createBackoff({ firstSeconds: 5, longestSeconds: 300 });
@@ -97,6 +98,7 @@ export function createSession(
     const renewIn = session.expiresIn * 1000 * renewAtShare;
     accessToken = session.accessToken;
     renewAt = Date.now() + renewIn;
+    mediaRenewed = false;
     backoff.reset();
     wakeIn(renewIn);
     hold(session.user);
@@ -180,6 +182,10 @@ export function createSession(
     },
     async renewMedia() {
       if (refreshing || dueToRenew()) await refresh();
+      else if (!mediaRenewed) {
+        await refresh();
+        mediaRenewed = true;
+      }
     },
     async login(body) {
       const answer = await tabs.exclusively(() =>

@@ -74,7 +74,7 @@ An admin disables, enables or removes a config through `admin/storage-configs` (
 - `found`: items the walk queued. `processed`: items handled without an error, unchanged ones included. `failed`: items whose ingestion failed, on the retry pass too unless the file was broken. Progress is `processed + failed` of `found`.
 - `skippedFailing`: items that keep failing and are not due again (`ingestion.md`, "Failing files"). The result carries counts only, never paths.
 - `ingested`: processed items whose content was read: classified `New`, `ContentChanged` or `AutoRestoredContentChanged`.
-- `skippedLinks` and `skippedUnsupported`: links, and files with no media type, that the walk reached. Excluded entries are never counted.
+- `skippedLinks` and `skippedUnsupported`: links and refused media files (`ingestion.md`, "Crawl"), and files with no media type, that the walk reached. Excluded entries are never counted.
 - `duplicates` and `reconciliation`: the duplicate report (null when it failed) and the rows soft-deleted or auto-restored, with why missing files were not looked for (`MissingFileSkip`, sent by name).
 
 ## Proxy sweeps

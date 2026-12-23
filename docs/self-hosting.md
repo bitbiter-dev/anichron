@@ -2,11 +2,13 @@
 
 ## Prerequisites
 
-Docker and Docker Compose. No release exists yet, so run the `edge` images, the latest build of `master`; from `v1.0.0-beta.1` on, Docker Hub gets one image per release. To build from source instead: `docs/development.md`, "Build the images".
+Docker and Docker Compose 2.24.4 or later. No release exists yet, so run the `edge` images, the latest build of `master`; from `v1.0.0-beta.1` on, Docker Hub gets one image per release. To build from source instead: `docs/development.md`, "Build the images".
 
 ## Configure
 
 Copy `src/.env.example` to `src/.env` and fill it in as its comments say. `ANICHRON_VERSION` picks the release you run.
+
+The compose file passes both database passwords as secrets, files under `/run/secrets/`, never as environment variables. `DB_PW` is the owner's, `anichron_admin`, which only the database and `anichron-migrate` get. `DB_RUNTIME_PW` is `anichron_app`'s: `anichron-migrate` makes that role on every start, with DML on the tables and no right to change the schema, and the API and Workers connect as it.
 
 ## Storage
 
@@ -18,6 +20,16 @@ Mount each user's originals folder at `/data/originals/<user>`:ro, **at the same
 
 Add one API mount line per user. See `src/docker-compose.yml` for the full template.
 
+The Worker runs as uid 1654, not as root, so the proxy folder (the host side of the `/data/proxies` mount) must belong to that uid. Create it so before the first start:
+
+```bash
+sudo install -d -o 1654 -g 1654 /your/base/path/anichron/proxy_cache
+```
+
+A Worker that cannot write there stops at start, naming the folder. A folder an older, root Worker filled: "Upgrade".
+
+The Worker reaches an Intel GPU through its render node: set `RENDER_GID` in `src/.env` to that node's group (`stat -c %g /dev/dri/renderD128`). Without an Intel GPU, remove the Worker's `devices` and `group_add` blocks.
+
 ## First start
 
 ```bash
@@ -25,6 +37,8 @@ docker compose -f src/docker-compose.yml up
 ```
 
 `anichron-migrate` runs once; it migrates the database and seeds the bootstrap admin `admin` with a temporary password, which it prints in its log (`docker compose -f src/docker-compose.yml logs anichron-migrate`). The API and Worker start after it completes. Open `http://localhost:8080`, sign in as `admin` with that password and choose your own.
+
+The compose file publishes the API on the host's loopback only, never in plain HTTP on the network. Until a reverse proxy fronts it, reach it from another device through an SSH tunnel: `ssh -L 8080:localhost:8080 <host>`, then open `http://localhost:8080` there.
 
 ## Multi-user
 
@@ -38,18 +52,30 @@ docker compose -f src/docker-compose.yml up
 
 Anichron needs HTTPS everywhere but on `localhost`: the refresh cookie is `Secure`, and Web Locks and the service worker exist only in a secure context. Reached over plain HTTP from another device, signing in fails. Put a reverse proxy with a certificate in front of the API.
 
-Rate limits partition by client IP (an IPv6 client by its /64), so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
+Rate limits partition by client IP (an IPv6 client by its /64), so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket, and the API logs one warning naming the proxy's address and the setting.
+
+The API sends `Strict-Transport-Security` with a `max-age` of one year on every HTTPS response, HTTPS being what the trusted proxy's `X-Forwarded-Proto` says. It leaves out `includeSubDomains` and `preload`, which would bind your other subdomains to HTTPS. The proxy adds no header of its own; the value is in `src/Anichron.API/Infrastructure/SecurityHeaders.cs`.
 
 - Trust only the proxy's own address, pinned with `ipv4_address` on the compose network, never a Docker bridge subnet: a client reaching a published port arrives from the bridge, and its forged `X-Forwarded-For` would be honoured.
 - Once a proxy fronts the API, remove the API's `ports` mapping, so the proxy is the only way in.
 
 ## Cross-origin access
 
-When the UI is served from a different origin than the API, set `CORS__ALLOWEDORIGINS` to a comma-separated list of allowed origins. The refresh cookie becomes `SameSite=None` when any origin is set.
+When the UI is served from a different origin than the API, set `CORS__ALLOWEDORIGINS` to a comma-separated list of allowed origins.
+
+- The origin must be on the same site as the API: `ui.example.com` with `api.example.com`, or another port of `localhost`. A UI on another registrable domain is not supported.
+- Why: the cookies are always `SameSite=Strict`, and `/api` answers `Cross-Origin-Resource-Policy: same-site`, so another site can neither send the cookies nor read a proxy to learn which assets a user owns.
 
 ## Rate limits
 
-Login, refresh and other sensitive endpoints are limited per IP, an IPv6 client per /64 prefix: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Password hashes run a few at a time, with a bounded queue (`AppDefaults.Argon2`); past it, the API answers `503` with `Retry-After`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login, refresh, other sensitive endpoints and purges are limited per IP, an IPv6 client per /64 prefix: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Password hashes run a few at a time, with a bounded queue (`AppDefaults.Argon2`); past it, the API answers `503` with `Retry-After`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the purge limit is fixed. The defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+
+## Breached passwords
+
+A new password is checked against the Pwned Passwords range API; only the first five hex digits of its SHA-1 leave the server, and nothing logs them.
+
+- When the service can't be reached within its timeout (`AppDefaults.Pwned`), the check passes and the API logs a warning (`PwnedPasswordClient`).
+- Accepted: a server without internet access would otherwise refuse every new password, and with it sign-up and password changes.
 
 ## Admin password reset
 
@@ -57,7 +83,12 @@ Login, refresh and other sensitive endpoints are limited per IP, an IPv6 client 
 docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-It prints a new temporary password, ends every session of the admin and clears the sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
+It prints a new temporary password, ends every session of the admin, enables them and clears the sign-in tries of their username and email.
+
+- Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist, or to make that user an admin, for example when no admin is left.
+- No admin left is possible: two admins can demote, disable or delete each other at the same moment. Only a change to yourself is refused, so this reset is the way back.
+
+Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
 
 ## Back up
 
@@ -111,8 +142,10 @@ Restore into a fresh stack, with the same `src/.env` and compose file. Get one e
    <!-- upgrade-check: load-dump -->
    ```bash
    docker compose -f src/docker-compose.yml exec -T anichron-db \
-     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < anichron.dump
+     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-privileges' < anichron.dump
    ```
+
+   `--no-privileges` leaves out the grants to `anichron_app`, a role the fresh cluster doesn't have yet; `anichron-migrate` makes it and grants again.
 
 4. Start the rest:
 
@@ -142,11 +175,28 @@ CI runs each command marked `upgrade-check` on this page: the back-up, both ways
 
 `anichron-migrate` migrates the database before the API and Worker start. To go back to the release you left: "Roll back".
 
+### From a release before `anichron_app`
+
+A database whose API and Worker still connect as `anichron_admin`, and a proxy folder a root Worker filled, need two steps before the new release's first start:
+
+1. Take the new release's `src/docker-compose.yml`, with your mounts and settings carried over, and add `DB_RUNTIME_PW` and `RENDER_GID` to `src/.env` (`src/.env.example`).
+2. Give the proxy folder to the Worker's user, uid 1654:
+
+   <!-- upgrade-check: own-proxies -->
+   ```bash
+   docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-add CHOWN \
+     --entrypoint chown anichron-worker -R 1654:1654 /data/proxies
+   ```
+
+Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting.
+
 ## Roll back
 
 `anichron-migrate` refuses a database that a newer release migrated, naming the migrations it does not know, and the API and Worker never start. The refusal changes nothing in the database. Get back either way:
 
 - **Run the newer release again:** set `ANICHRON_VERSION` in `src/.env` back to the release that migrated the database, then pull and start as in "Upgrade".
 - **Stay on the older release:** restore the dump taken before the upgrade into a fresh stack ("Restore"), with `ANICHRON_VERSION` set to the older release. What people made since the upgrade is lost: the dump predates it.
+
+Going back to a release before `anichron_app` also takes that release's `src/docker-compose.yml` and `src/.env`: its `anichron-migrate` makes no runtime role, so the newer file's API and Worker could not connect.
 
 A database made before the baseline migration has no dump an image can load: reset it (`docs/development.md`, "The local database").

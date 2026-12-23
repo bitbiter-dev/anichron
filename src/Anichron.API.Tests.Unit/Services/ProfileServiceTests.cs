@@ -2,6 +2,7 @@ using Anichron.API.Services;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.API.Tests.Unit.Services;
 
@@ -146,5 +147,29 @@ public sealed class ProfileServiceTests
 
         found.Should().BeFalse();
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetLanguageAsync_SaveLosesToAConcurrentRenewal_SetsItOnTheReloadedUser()
+    {
+        var userId = Guid.NewGuid();
+        var stale = new User { Id = userId };
+        var reloaded = new User { Id = userId };
+        users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(stale, reloaded);
+        unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => throw new DbUpdateConcurrencyException(), _ => 1);
+
+        var found = await CreateTestee().SetLanguageAsync(userId, "de-CH", CancellationToken.None);
+
+        found.Should().BeTrue();
+        reloaded.Language.Should().Be("de-CH");
+        Received.InOrder(() =>
+        {
+            _ = users.FindByIdAsync(userId, Arg.Any<CancellationToken>());
+            _ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            unitOfWork.DiscardTracked();
+            _ = users.FindByIdAsync(userId, Arg.Any<CancellationToken>());
+            _ = unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+        });
     }
 }

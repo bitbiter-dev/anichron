@@ -18,6 +18,61 @@ public sealed class UserRepositoryTests
         };
 
     // ==========================================================================
+    // FindSecurityStampAsync
+    // ==========================================================================
+
+    [Fact]
+    public async Task FindSecurityStampAsync_KnownUser_ReturnsTheStamp()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        var user = MakeUser();
+        user.RenewSecurityStamp(Guid.Parse("57a30000-0000-0000-0000-000000000001"));
+        db.Users.AddRange(MakeUser("bob", "bob@example.com"), user);
+        await db.SaveChangesAsync(ct);
+
+        var stamp = await new EfUserRepository(db).FindSecurityStampAsync(user.Id, ct);
+
+        stamp.Should().Be(Guid.Parse("57a30000-0000-0000-0000-000000000001"));
+    }
+
+    [Fact]
+    public async Task FindSecurityStampAsync_NoSuchUser_ReturnsNull()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        db.Users.Add(MakeUser());
+        await db.SaveChangesAsync(ct);
+
+        var stamp = await new EfUserRepository(db).FindSecurityStampAsync(Guid.NewGuid(), ct);
+
+        stamp.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task FindSecurityStampAsync_RenewedByAnotherContext_ReadsTheRenewalInsteadOfTheTrackedUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = Guid.NewGuid().ToString();
+        var user = MakeUser();
+        await using var db = AnichronDbContexts.InMemory(name);
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+        var repository = new EfUserRepository(db);
+        await repository.FindSecurityStampAsync(user.Id, ct);
+
+        await using (var other = AnichronDbContexts.InMemory(name))
+        {
+            (await other.Users.SingleAsync(u => u.Id == user.Id, ct)).RenewSecurityStamp(Guid.Parse("57a30000-0000-0000-0000-000000000002"));
+            await other.SaveChangesAsync(ct);
+        }
+
+        var stamp = await repository.FindSecurityStampAsync(user.Id, ct);
+
+        stamp.Should().Be(Guid.Parse("57a30000-0000-0000-0000-000000000002"));
+    }
+
+    // ==========================================================================
     // GetAllAsync
     // ==========================================================================
 
@@ -274,11 +329,11 @@ public sealed class UserRepositoryTests
     }
 
     // ==========================================================================
-    // FindAdminByUsernameAsync
+    // FindByUsernameAsync
     // ==========================================================================
 
     [Fact]
-    public async Task FindAdminByUsernameAsync_AdminExists_ReturnsUser()
+    public async Task FindByUsernameAsync_AdminExists_ReturnsUser()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
@@ -286,28 +341,41 @@ public sealed class UserRepositoryTests
         admin.IsAdmin = true;
         db.Users.Add(admin);
         await db.SaveChangesAsync(ct);
-        var result = await new EfUserRepository(db).FindAdminByUsernameAsync("admin", ct);
+        var result = await new EfUserRepository(db).FindByUsernameAsync("admin", ct);
         result.Should().NotBeNull();
         result.Id.Should().Be(admin.Id);
     }
 
     [Fact]
-    public async Task FindAdminByUsernameAsync_NonAdminWithUsername_ReturnsNull()
+    public async Task FindByUsernameAsync_NonAdminWithUsername_ReturnsUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = AnichronDbContexts.InMemory();
+        var alice = MakeUser("alice", "alice@example.com");
+        db.Users.Add(alice);
+        await db.SaveChangesAsync(ct);
+        var result = await new EfUserRepository(db).FindByUsernameAsync("alice", ct);
+        result.Should().NotBeNull();
+        result.Id.Should().Be(alice.Id);
+    }
+
+    [Fact]
+    public async Task FindByUsernameAsync_AnotherUsersEmail_ReturnsNull()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
         db.Users.Add(MakeUser("alice", "alice@example.com"));
         await db.SaveChangesAsync(ct);
-        var result = await new EfUserRepository(db).FindAdminByUsernameAsync("alice", ct);
+        var result = await new EfUserRepository(db).FindByUsernameAsync("alice@example.com", ct);
         result.Should().BeNull();
     }
 
     [Fact]
-    public async Task FindAdminByUsernameAsync_NoMatch_ReturnsNull()
+    public async Task FindByUsernameAsync_NoMatch_ReturnsNull()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var result = await new EfUserRepository(db).FindAdminByUsernameAsync("nobody", ct);
+        var result = await new EfUserRepository(db).FindByUsernameAsync("nobody", ct);
         result.Should().BeNull();
     }
 

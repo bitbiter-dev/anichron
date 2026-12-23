@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <UserSecretsId>dotnet-Anichorn.Worker-ab9bb9c5-f108-4a29-898c-618bb13eaec7</UserSecretsId>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

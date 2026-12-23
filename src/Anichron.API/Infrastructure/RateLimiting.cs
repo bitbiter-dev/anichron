@@ -42,6 +42,11 @@ internal static class AuthRateLimitPolicies
     internal const string Refresh = "auth-refresh";
 }
 
+internal static class MediaRateLimitPolicies
+{
+    internal const string Purges = "asset-purges";
+}
+
 /// <summary>A per-client sliding window whose rejection asks the client to wait one whole window.</summary>
 /// <param name="permitLimit">The requests one client may make per window.</param>
 /// <param name="window">The window.</param>

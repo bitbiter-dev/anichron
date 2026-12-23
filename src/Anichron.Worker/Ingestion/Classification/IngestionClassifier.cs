@@ -1,11 +1,11 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Pipeline;
-using System.IO.Abstractions;
 
 namespace Anichron.Worker.Ingestion.Classification;
 
-internal sealed class IngestionClassifier(IMediaAssetRepository repository, IFileSystem fileSystem)
+internal sealed class IngestionClassifier(IMediaAssetRepository repository, IOriginalFiles originals)
 {
     public async Task<IngestionClassification> ClassifyAsync(IngestionContext context, CancellationToken ct)
     {
@@ -66,7 +66,7 @@ internal sealed class IngestionClassifier(IMediaAssetRepository repository, IFil
             return ClassifyUnstoredContent(rows, contentHash, atPath);
         if (stored == atPath)
             return new(stored.FilePath == relativePath ? FileOutcome.Unchanged : FileOutcome.Moved, stored);
-        if (fileSystem.File.Exists(fileSystem.Path.Combine(rootPath, stored.FilePath)))
+        if (originals.Exists(rootPath, stored.FilePath))
         {
             return atPath is { IsSoftDeleted: false }
                 ? new(FileOutcome.OverwrittenByCopy, stored, Retired: atPath)

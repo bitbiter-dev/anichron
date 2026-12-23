@@ -77,6 +77,7 @@ internal static class ErrorCodes
     public const string EmailTaken = "email_taken";
     public const string PasswordTooShort = "password_too_short";
     public const string PasswordTooLong = "password_too_long";
+    public const string CredentialTooLong = "credential_too_long";
     public const string PasswordPwned = "password_pwned";
     public const string InviteTokenInvalid = "invite_token_invalid";
     public const string KindNotQueueable = "kind_not_queueable";

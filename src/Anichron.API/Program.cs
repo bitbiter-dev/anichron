@@ -20,7 +20,7 @@ app.UseSecurityHeaders();
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
-app.UseForwardedHeaders();
+app.UseForwardedHeadersSupport();
 app.UseApiProblems();
 app.UseCors();
 app.UseUi();

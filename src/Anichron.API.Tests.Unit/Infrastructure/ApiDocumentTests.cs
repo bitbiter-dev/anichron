@@ -58,7 +58,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/assets/hidden", Of(["200 application/json HiddenAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/undated", Of(["200 application/json UndatedAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/soft-deleted", Of(["200 application/json SoftDeletedAssetsPageDto", $"400 {Invalid}"], User) },
-        { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
+        { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User, RateLimited) },
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/flashbacks/days", Of(["200 application/json RecentDaysDto", $"400 {Invalid}"], User) },
         { "PUT /api/v1/flashbacks/days/{date}/seen", Of(["204", $"400 {Invalid}"], User) },
@@ -139,6 +139,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         errorCode.Enum!.Select(value => value.GetValue<string>()).Should().Equal(
             "account_disabled",
             "cannot_modify_self",
+            "credential_too_long",
             "email_taken",
             "invalid_asset_count",
             "invalid_credentials",

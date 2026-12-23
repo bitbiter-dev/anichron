@@ -5,6 +5,7 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -47,9 +48,12 @@ public sealed class PairedMovResolverTests
             clock.GetCurrentInstant().Returns(Now);
             var guids = Substitute.For<IGuidFactory>();
             guids.NewGuid().Returns(NewVideoId);
+            var item = new LivePhotoPairItem("/abs/A.heic", "A.heic", "/abs/A.mov", "A.mov");
             Context = new IngestionContext
             {
-                Item = new LivePhotoPairItem("/abs/A.heic", "A.heic", "/abs/A.mov", "A.mov"),
+                Item = item,
+                Original = FakeOriginalFiles.PrimaryOf(item, FileSystem),
+                SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item, FileSystem),
                 Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
                 ContentHash = "b0b0",
@@ -254,7 +258,7 @@ public sealed class PairedMovResolverTests
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset b3b3b3b3-0000-0000-0000-000000000000 at Z.mov: its photo, asset "
+            Message = "Soft-deleted asset b3b3b3b3-0000-0000-0000-000000000000: its photo, asset "
                 + $"a1a1a1a1-0000-0000-0000-000000000000, now has another video, asset {mov.Id}.",
         });
     }

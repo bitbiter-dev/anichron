@@ -21,7 +21,7 @@ internal sealed partial class ImageProxyMiddleware(
         // Ordering guarantees ContentHashingMiddleware ran first; suppression is safe.
         var proxyDirectoryName = proxyDirectoryStrategy.GetDirectory(context.Config.Id, context.ContentHash!);
         ProxyBound[] bounds = [.. generators.Select(g => g.Bound), blurhashEncoder.Bound];
-        using var image = await imageSource.LoadAsync(context.Item, bounds, ct);
+        using var image = await imageSource.LoadAsync(context.Item, context.Original, bounds, ct);
 
         var proxySteps = generators
             .Select(g => new Step(g.Bound, () => WriteProxyAsync(g)))
@@ -70,7 +70,7 @@ internal sealed partial class ImageProxyMiddleware(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Generated {Count} proxy files for {RelativePath}.")]
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Generated {Count} proxy files for {RelativePath}.")]
         public static partial void ProxiesGenerated(ILogger logger, int count, string relativePath);
     }
 }

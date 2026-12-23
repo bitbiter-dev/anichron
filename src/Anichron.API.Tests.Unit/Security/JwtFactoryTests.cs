@@ -95,6 +95,19 @@ public sealed class JwtFactoryTests
     }
 
     [Fact]
+    public void Create_ValidUser_SecurityStampClaimIsTheUsersStamp()
+    {
+        var user = new User { Id = Guid.NewGuid(), Username = "alice" };
+        user.RenewSecurityStamp(Guid.Parse("57a30000-0000-0000-0000-000000000001"));
+        var testee = new TestFixture().CreateTestee();
+
+        var jwt = Decode(testee.Create(user));
+
+        jwt.Claims.Should().ContainSingle(c => c.Type == "security_stamp")
+            .Which.Value.Should().Be("57a30000-0000-0000-0000-000000000001");
+    }
+
+    [Fact]
     public void Create_ValidUser_JtiClaimIsFromGuidFactory()
     {
         var user = new User { Id = Guid.NewGuid(), Username = "alice" };

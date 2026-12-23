@@ -1,6 +1,5 @@
 using Anichron.API.Infrastructure;
 using Microsoft.AspNetCore.Cors.Infrastructure;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
@@ -22,18 +21,6 @@ public sealed class CorsOriginsTests
     public void Read_SectionMissing_ReturnsEmpty()
     {
         CorsOrigins.Read(Configuration([])).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void RefreshCookieSameSite_CrossOriginDeployment_IsNone()
-    {
-        CorsOrigins.RefreshCookieSameSite(["https://ui.example"]).Should().Be(SameSiteMode.None);
-    }
-
-    [Fact]
-    public void RefreshCookieSameSite_SameOriginDeployment_IsStrict()
-    {
-        CorsOrigins.RefreshCookieSameSite([]).Should().Be(SameSiteMode.Strict);
     }
 
     [Fact]

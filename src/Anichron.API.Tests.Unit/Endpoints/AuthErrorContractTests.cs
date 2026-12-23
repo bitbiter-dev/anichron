@@ -1,9 +1,10 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 using static Anichron.API.Tests.Unit.Endpoints.ProblemAssertions;
 using static Anichron.API.Tests.Unit.Services.ServiceResults;
 
@@ -29,7 +30,7 @@ public sealed class AuthErrorContractTests
             services =>
             {
                 services.AddSingleton(auth);
-                services.AddSingleton(new AuthCookieSettings { SameSite = SameSiteMode.Strict, RefreshTokenDays = 7 });
+                services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
                 services.AddSingleton(Substitute.For<IClock>());
                 services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
             },
@@ -223,7 +224,7 @@ public sealed class AuthErrorContractTests
     }
 
     private void ChangePasswordFails(IChangePasswordError error)
-        => auth.ChangePasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        => auth.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ServiceResult.Fail<AuthTokens, IChangePasswordError>(error));
 
     [Fact]
@@ -277,5 +278,30 @@ public sealed class AuthErrorContractTests
         using var response = await ChangePasswordAsync(app);
 
         await AssertFieldProblemAsync(response, status, code, field, detail);
+    }
+
+    [Fact]
+    public async Task ChangePassword_DisabledAccount_Is401AccountDisabledAsync()
+    {
+        auth.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult.Fail<AuthTokens, IChangePasswordError>(new AccountDisabled()));
+        await using var app = await StartAsync();
+
+        using var response = await ChangePasswordAsync(app);
+
+        await AssertProblemAsync(response, 401, "account_disabled", "This account has been disabled. Please contact an administrator.");
+    }
+
+    [Fact]
+    public async Task ChangePassword_AccessTokenStale_Is401AsTheTokenCheckAnswersAsync()
+    {
+        auth.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ServiceResult.Fail<AuthTokens, IChangePasswordError>(new AccessTokenStale()));
+        await using var app = await StartAsync();
+
+        using var response = await ChangePasswordAsync(app);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
     }
 }

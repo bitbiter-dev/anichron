@@ -7,8 +7,10 @@ using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
+using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
@@ -55,7 +57,7 @@ internal sealed class ClassificationFixture
     {
         MovGenerator.FileName.Returns("video.mp4");
         MovGenerator.ProxyType.Returns(ProxyType.WebVideo);
-        MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
         Repository.When(r => r.AddProxyFiles(Arg.Any<IEnumerable<ProxyFile>>())).Do(call => AddedProxies.AddRange(call.Arg<IEnumerable<ProxyFile>>()));
 
@@ -66,7 +68,7 @@ internal sealed class ClassificationFixture
         var pairer = new LivePhotoPairer(
             new PairedMovResolver(Repository, StoredContent(), Seen(), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
         return new(
-            new IngestionClassifier(Repository, FileSystem),
+            new IngestionClassifier(Repository, new FakeOriginalFiles(FileSystem)),
             pairer,
             new KnownFileReconciler(
                 Seen(), Repository, StoredContent(), GuidFactory, movProxyWriter, Logger),
@@ -79,23 +81,26 @@ internal sealed class ClassificationFixture
     private SeenInStorage Seen() => new(Clock, FileSystem);
 
     public Task DidNotTranscodeAsync()
-        => MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        => MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
 
-    public static IngestionContext Single(string relativePath = "photo.jpg") => new()
+    public static IngestionContext Single(string relativePath = "photo.jpg", IFileSystem? files = null) => new()
     {
         Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = "abc123",
+        Original = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{relativePath}"),
     };
 
-    public static IngestionContext Pair(string heicPath = "photo.heic", string movPath = "photo.mov") => new()
+    public static IngestionContext Pair(string heicPath = "photo.heic", string movPath = "photo.mov", IFileSystem? files = null) => new()
     {
         Item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = "abc123",
         SecondaryHash = "cafebabe",
+        Original = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{heicPath}"),
+        SecondaryOriginal = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{movPath}"),
     };
 
     public static MediaAsset LivePhotoVideo(MediaAsset row)

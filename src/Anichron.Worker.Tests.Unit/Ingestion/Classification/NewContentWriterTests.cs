@@ -9,10 +9,12 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
 using NSubstitute.ExceptionExtensions;
+using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Classification;
@@ -54,7 +56,7 @@ public sealed class NewContentWriterTests
         {
             MovGenerator.FileName.Returns("video.mp4");
             MovGenerator.ProxyType.Returns(ProxyType.WebVideo);
-            MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
             var stagingWriter = new ProxyStagingWriter(
                 FileSystem,
@@ -93,7 +95,8 @@ public sealed class NewContentWriterTests
         IngestionItem? item = null,
         string? contentHash = "deadbeef",
         ExtractedMedia? extracted = null,
-        MediaAsset? storedMov = null)
+        MediaAsset? storedMov = null,
+        IFileSystem? files = null)
     {
         var resolvedItem = item ?? new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image);
         var isPair = resolvedItem.SecondaryFile is not null;
@@ -101,6 +104,8 @@ public sealed class NewContentWriterTests
         return new IngestionContext
         {
             Item = resolvedItem,
+            Original = FakeOriginalFiles.PrimaryOf(resolvedItem, files),
+            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(resolvedItem, files),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
@@ -311,7 +316,7 @@ public sealed class NewContentWriterTests
         var transcoded = fx.Now.Plus(Duration.FromMinutes(3));
         var context = MakeContext(item: LivePhoto);
         var writer = fx.Build();
-        fx.MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        fx.MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 fx.ClockReads = transcoded;
@@ -330,7 +335,7 @@ public sealed class NewContentWriterTests
         var fx = new TestFixture();
         fx.FileSystem.File.SetLastWriteTimeUtc("/abs/photo.jpg", ModifiedFiles.Photo);
 
-        var asset = await fx.WriteAsync(MakeContext());
+        var asset = await fx.WriteAsync(MakeContext(files: fx.FileSystem));
 
         asset!.FileModifiedAt.Should().Be(ModifiedFiles.PhotoStored);
     }
@@ -345,7 +350,7 @@ public sealed class NewContentWriterTests
         fx.Repository.When(r => r.Add(Arg.Is<MediaAsset>(a => a.MediaType == MediaType.Video)))
             .Do(call => movAsset = call.Arg<MediaAsset>());
 
-        var asset = await fx.WriteAsync(MakeContext(item: LivePhoto));
+        var asset = await fx.WriteAsync(MakeContext(item: LivePhoto, files: fx.FileSystem));
 
         (asset!.FileModifiedAt, movAsset!.FileModifiedAt).Should().Be((ModifiedFiles.PhotoStored, ModifiedFiles.VideoStored));
     }
@@ -356,7 +361,7 @@ public sealed class NewContentWriterTests
         var fx = new TestFixture();
         fx.FileSystem.File.SetLastWriteTimeUtc("/abs/photo.jpg", ModifiedFiles.Photo);
 
-        var asset = await fx.WriteAsync(MakeContext(extracted: DefaultExtracted with { Recorded = null }));
+        var asset = await fx.WriteAsync(MakeContext(extracted: DefaultExtracted with { Recorded = null }, files: fx.FileSystem));
 
         asset.Should().BeEquivalentTo(new { Captured = (CaptureDate?)null, FileModifiedAt = ModifiedFiles.PhotoStored });
     }
@@ -551,7 +556,7 @@ public sealed class NewContentWriterTests
         asset!.PairedAssetId.Should().Be(existingMov.Id);
         existingMov.DateCaptured.Should().Be(default);
         await fx.MovGenerator.DidNotReceive().TranscodeAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         fx.Repository.DidNotReceive().AddProxyFiles(Arg.Is<IEnumerable<ProxyFile>>(rows => rows.Any()));
     }
 
@@ -569,7 +574,7 @@ public sealed class NewContentWriterTests
 
         asset!.PairedAssetId.Should().BeNull();
         fx.Repository.Received(1).Add(Arg.Any<MediaAsset>());
-        await fx.MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -607,7 +612,7 @@ public sealed class NewContentWriterTests
 
         var asset = await fx.WriteAsync(context);
 
-        await fx.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         var row = added.Should().ContainSingle().Which;
         row.AssetId.Should().Be(movId);
         row.ProxyType.Should().Be(ProxyType.WebVideo);

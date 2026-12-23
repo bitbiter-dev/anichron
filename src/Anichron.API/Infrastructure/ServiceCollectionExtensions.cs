@@ -60,6 +60,7 @@ public static class ServiceCollectionExtensions
             var knownProxies = ConfigurationList.Parse(configuration["ForwardedHeaders:KnownProxies"], IPAddress.Parse);
             var knownNetworks = ConfigurationList.Parse(configuration["ForwardedHeaders:KnownNetworks"], System.Net.IPNetwork.Parse);
 
+            services.AddSingleton<UntrustedProxyWarning>();
             return services.Configure<ForwardedHeadersOptions>(options =>
             {
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -88,6 +89,11 @@ public static class ServiceCollectionExtensions
                     settings.Value.RefreshPermitLimit,
                     TimeSpan.FromMinutes(AppDefaults.RateLimit.Refresh.WindowMinutes),
                     AppDefaults.RateLimit.Refresh.Segments));
+
+                options.AddPolicy(MediaRateLimitPolicies.Purges, new SlidingWindowPolicy(
+                    AppDefaults.RateLimit.Purges.PermitLimit,
+                    TimeSpan.FromSeconds(AppDefaults.RateLimit.Purges.WindowSeconds),
+                    AppDefaults.RateLimit.Purges.Segments));
             });
 
             return services.AddRateLimiter(_ => { });
@@ -135,6 +141,7 @@ public static class ServiceCollectionExtensions
             services.AddUserWrites(configuration);
             services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
             services.AddSingleton<IJwtFactory, JwtFactory>();
+            services.AddScoped<IAccessTokenCheck, AccessTokenCheck>();
             services.AddScoped<IInviteRepository, EfInviteRepository>();
             services.AddScoped<IUserStorageConfigRepository, EfUserStorageConfigRepository>();
             services.AddScoped<IMediaAssetReadRepository, EfMediaAssetReadRepository>();
@@ -160,13 +167,11 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
             services.AddScoped<StorageConfigRowReader>();
 
-            var sameSite = CorsOrigins.RefreshCookieSameSite(CorsOrigins.Read(configuration));
             services.AddSingleton(provider =>
             {
                 var jwt = provider.GetRequiredService<IOptions<JwtSettings>>().Value;
                 return new AuthCookieSettings
                 {
-                    SameSite = sameSite,
                     AccessTokenMinutes = jwt.AccessTokenMinutes,
                     RefreshTokenDays = jwt.RefreshTokenDays,
                 };
@@ -188,8 +193,8 @@ public static class ServiceCollectionExtensions
 
         private void AddUserWrites(IConfiguration configuration)
         {
-            services.Configure<PasswordPolicy>(configuration.GetSection("PasswordPolicy"));
-            services.Configure<UsernamePolicy>(configuration.GetSection("UsernamePolicy"));
+            services.AddOptions<PasswordPolicy>().Bind(configuration.GetSection("PasswordPolicy")).ValidateDataAnnotations().ValidateOnStart();
+            services.AddOptions<UsernamePolicy>().Bind(configuration.GetSection("UsernamePolicy")).ValidateDataAnnotations().ValidateOnStart();
             services.AddSingleton<IGuidFactory, TimeOrderedGuidFactory>();
             services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
             services.AddScoped<IUserRepository, EfUserRepository>();
@@ -204,7 +209,7 @@ public static class ServiceCollectionExtensions
             {
                 client.BaseAddress = new Uri(AppDefaults.Pwned.Url);
                 client.DefaultRequestHeaders.Add("Add-Padding", "true");
-            }).AddStandardResilienceHandler(options =>
+            }).RemoveAllLoggers().AddStandardResilienceHandler(options =>
             {
                 var timeout = TimeSpan.FromSeconds(AppDefaults.Pwned.TimeoutInSeconds);
                 options.TotalRequestTimeout.Timeout = timeout;
@@ -216,6 +221,8 @@ public static class ServiceCollectionExtensions
         {
             services.AddOptions<JwtBearerOptions>(scheme)
                 .Configure<IOptions<JwtSettings>>((options, jwt) =>
+                {
+                    options.Events.OnTokenValidated = AccessTokenCheck.FailUnlessCurrentAsync;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuerSigningKey = true,
@@ -226,7 +233,8 @@ public static class ServiceCollectionExtensions
                         ValidAudience = jwt.Value.Audience,
                         ValidateLifetime = true,
                         ClockSkew = TimeSpan.Zero,
-                    });
+                    };
+                });
             return services;
         }
 

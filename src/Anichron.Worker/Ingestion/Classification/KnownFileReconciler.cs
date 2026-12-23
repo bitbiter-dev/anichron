@@ -45,7 +45,7 @@ internal sealed partial class KnownFileReconciler(
 
     private bool Move(IngestionContext context, MediaAsset stored, string relativePath)
     {
-        Log.Moved(logger, stored.Id, stored.FilePath, relativePath);
+        Log.Moved(logger, stored.Id);
         seen.Stamp(context, stored, relativePath);
         return true;
     }
@@ -61,7 +61,7 @@ internal sealed partial class KnownFileReconciler(
     {
         SkipDuplicate(copied, relativePath);
         await storedContent.RetireAsync(context, atPath, SoftDeleteReason.Overwritten, ct);
-        Log.OverwrittenByCopy(logger, atPath.Id, relativePath, copied.FilePath);
+        Log.OverwrittenByCopy(logger, atPath.Id);
         return true;
     }
 
@@ -75,7 +75,7 @@ internal sealed partial class KnownFileReconciler(
         }
 
         await storedContent.RetireAsync(context, atPath, SoftDeleteReason.Overwritten, ct);
-        Log.OverwrittenByLivePhotoVideo(logger, atPath.Id, relativePath, video.Id, video.FilePath);
+        Log.OverwrittenByLivePhotoVideo(logger, atPath.Id, video.Id);
         return true;
     }
 
@@ -89,14 +89,14 @@ internal sealed partial class KnownFileReconciler(
             PairedMovResolver.DateFromPhoto(atPath, photo.Row);
 
         await storedContent.RetireAsync(context, moved, SoftDeleteReason.Missing, ct);
-        Log.OverwrittenByMove(logger, atPath.Id, relativePath, moved.Id, moved.FilePath);
+        Log.OverwrittenByMove(logger, atPath.Id, moved.Id);
         return true;
     }
 
     private async Task<bool> TakeVideoContentAsync(
         IngestionContext context, MediaAsset video, string relativePath, CancellationToken ct)
     {
-        Log.VideoContentChanged(logger, video.Id, relativePath, video.ContentHash, context.SecondaryHash!);
+        Log.VideoContentChanged(logger, video.Id, video.ContentHash, context.SecondaryHash!);
         var proxies = await pairedMovProxyWriter.WriteForNewContentAsync(context, video, ct);
         await storedContent.TakeAsync(context, video, relativePath, new AssetContent(context.SecondaryHash!, null, MediaType.Video, MediaDescription.Unknown, null, proxies), ct);
         PairedMovResolver.DateFromPhoto(video, context.Classification!.Primary.Row);
@@ -111,7 +111,7 @@ internal sealed partial class KnownFileReconciler(
             && photo.PairedAssetId == trashed.Id
             && primary.Outcome is not (FileOutcome.AutoRestored or FileOutcome.AutoRestoredMoved or FileOutcome.AutoRestoredContentChanged))
         {
-            Log.LivePhotoAgain(logger, photo.Id, trashed.Id, relativePath);
+            Log.LivePhotoAgain(logger, photo.Id, trashed.Id);
         }
 
         return true;
@@ -138,32 +138,31 @@ internal sealed partial class KnownFileReconciler(
         public static partial void DuplicateCopy(
             ILogger logger, string contentHash, Guid storageConfigId, string relativePath, string storedPath);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Asset {AssetId} moved from {OldPath} to {NewPath}")]
-        public static partial void Moved(ILogger logger, Guid assetId, string oldPath, string newPath);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Asset {AssetId} moved to another path")]
+        public static partial void Moved(ILogger logger, Guid assetId);
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Video asset {AssetId} at {RelativePath} changed content from {OldHash} to {NewHash}, updating it in place.")]
-        public static partial void VideoContentChanged(ILogger logger, Guid assetId, string relativePath, string oldHash, string newHash);
+            Message = "Video asset {AssetId} changed content from {OldHash} to {NewHash}, updating it in place.")]
+        public static partial void VideoContentChanged(ILogger logger, Guid assetId, string oldHash, string newHash);
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset {AssetId} at {RelativePath}: the path now holds a copy of {CopiedPath}.")]
-        public static partial void OverwrittenByCopy(ILogger logger, Guid assetId, string relativePath, string copiedPath);
+            Message = "Soft-deleted asset {AssetId}: its path now holds a copy of another file.")]
+        public static partial void OverwrittenByCopy(ILogger logger, Guid assetId);
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Asset {AssetId} at {RelativePath} took the content of asset {MovedId}, moved there from {MovedPath}; "
-                + "soft-deleted asset {MovedId}.")]
-        public static partial void OverwrittenByMove(ILogger logger, Guid assetId, string relativePath, Guid movedId, string movedPath);
+            Message = "Asset {AssetId} took the content of asset {MovedId}, moved to its path; soft-deleted asset {MovedId}.")]
+        public static partial void OverwrittenByMove(ILogger logger, Guid assetId, Guid movedId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Auto-restored asset {AssetId} at {RelativePath}.")]
         public static partial void AutoRestored(ILogger logger, Guid assetId, string relativePath);
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Asset {PhotoId} is a Live Photo again: its video, asset {VideoId} at {RelativePath}, was auto-restored.")]
-        public static partial void LivePhotoAgain(ILogger logger, Guid photoId, Guid videoId, string relativePath);
+            Message = "Asset {PhotoId} is a Live Photo again: its video, asset {VideoId}, was auto-restored.")]
+        public static partial void LivePhotoAgain(ILogger logger, Guid photoId, Guid videoId);
 
         [LoggerMessage(
             Level = LogLevel.Debug,
@@ -172,9 +171,7 @@ internal sealed partial class KnownFileReconciler(
 
         [LoggerMessage(
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset {AssetId} at {RelativePath}: the path now holds a copy of the video of a Live Photo, "
-                + "{VideoId} at {VideoPath}.")]
-        public static partial void OverwrittenByLivePhotoVideo(
-            ILogger logger, Guid assetId, string relativePath, Guid videoId, string videoPath);
+            Message = "Soft-deleted asset {AssetId}: its path now holds a copy of the video of a Live Photo, asset {VideoId}.")]
+        public static partial void OverwrittenByLivePhotoVideo(ILogger logger, Guid assetId, Guid videoId);
     }
 }

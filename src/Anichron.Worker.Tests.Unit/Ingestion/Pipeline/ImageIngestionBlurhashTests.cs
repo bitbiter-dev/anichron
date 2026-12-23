@@ -9,6 +9,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
 using ImageMagick;
 using Microsoft.Extensions.Logging.Testing;
@@ -42,14 +43,14 @@ public sealed class ImageIngestionBlurhashTests
         var processor = new MagickImageProcessor(options);
         var stagingWriter = new ProxyStagingWriter(fileSystem, clock, guids, new FakeLogger<ProxyStagingWriter>());
         var videoProcessor = Substitute.For<IVideoProcessor>();
-        videoProcessor.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        videoProcessor.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => fileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01], CancellationToken.None));
         IIngestionMiddleware[] middlewares =
         [
             new ImageProxyMiddleware(
                 [new ThumbnailGenerator(processor, options), new FullPreviewGenerator(processor, options)],
                 new BlurhashEncoder(processor, options),
-                new UprightImageSource(new MagickImageDecoder(), frameExtractor, fileSystem),
+                new UprightImageSource(new MagickImageDecoder(), frameExtractor),
                 new TwoLevelHexShardStrategy(),
                 stagingWriter,
                 fileSystem,
@@ -78,6 +79,7 @@ public sealed class ImageIngestionBlurhashTests
         var context = new IngestionContext
         {
             Item = item,
+            Original = FakeOriginalFiles.AsFound(fileSystem, item.AbsolutePath),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),
@@ -117,7 +119,7 @@ public sealed class ImageIngestionBlurhashTests
     public async Task NewVideo_IsPersistedWithItsPosterBlurhashAndWebVideoAsync()
     {
         var frameExtractor = Substitute.For<IVideoFrameExtractor>();
-        frameExtractor.ExtractAsync("/data/originals/mira/clip.mov", Arg.Any<CancellationToken>())
+        frameExtractor.ExtractAsync(new VideoInput("/proc/held/data/originals/mira/clip.mov", "mov"), Arg.Any<CancellationToken>())
             .Returns(_ => new UprightImage(new MagickImage(MagickColors.CornflowerBlue, 64, 36)));
 
         var ingested = await IngestNewAsync(

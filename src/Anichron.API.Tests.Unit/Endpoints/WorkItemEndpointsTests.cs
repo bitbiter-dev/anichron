@@ -1,6 +1,8 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.API.Settings;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
@@ -318,9 +320,20 @@ public sealed class WorkItemEndpointsTests
     [Fact]
     public void StreamEvents_AnswersWithAServerSentEventStream()
     {
-        var events = new WorkItemEvents(reader, TimeProvider.System, Options.Create(new WorkItemEventsSettings()));
+        var events = new WorkItemEvents(
+            reader, Substitute.For<IAccessTokenCheck>(), TimeProvider.System, Options.Create(new WorkItemEventsSettings()));
 
-        WorkItemEndpoints.StreamEvents(null, events, Ct).Should().BeOfType<ServerSentEventsResult<WorkItemDto>>();
+        WorkItemEndpoints.StreamEvents(null, SignedIn.As(Guid.NewGuid()), events, Ct)
+            .Result.Should().BeOfType<ServerSentEventsResult<WorkItemDto>>();
+    }
+
+    [Fact]
+    public void StreamEvents_PrincipalWithoutAnAccessToken_IsUnauthorized()
+    {
+        var events = new WorkItemEvents(
+            reader, Substitute.For<IAccessTokenCheck>(), TimeProvider.System, Options.Create(new WorkItemEventsSettings()));
+
+        WorkItemEndpoints.StreamEvents(null, new ClaimsPrincipal(), events, Ct).Result.Should().BeOfType<UnauthorizedHttpResult>();
     }
 
     // ==========================================================================

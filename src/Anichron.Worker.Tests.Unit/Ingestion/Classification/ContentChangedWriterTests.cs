@@ -10,6 +10,7 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -89,7 +90,7 @@ public sealed class ContentChangedWriterTests
             clock.GetCurrentInstant().Returns(Now);
             MovGenerator.FileName.Returns("video.mp4");
             MovGenerator.ProxyType.Returns(ProxyType.WebVideo);
-            MovGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
             var stagingWriter = new ProxyStagingWriter(FileSystem, clock, GuidFactory, new FakeLogger<ProxyStagingWriter>());
             var storedContent = new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>());
@@ -109,6 +110,8 @@ public sealed class ContentChangedWriterTests
             return new IngestionContext
             {
                 Item = resolvedItem,
+                Original = FakeOriginalFiles.PrimaryOf(resolvedItem, FileSystem),
+                SecondaryOriginal = FakeOriginalFiles.SecondaryOf(resolvedItem, FileSystem),
                 Config = new UserStorageConfig { Id = Stored.StorageConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
                 AssetId = StoredId,
@@ -385,7 +388,7 @@ public sealed class ContentChangedWriterTests
         asset!.PairedAssetId.Should().Be(MovId);
         asset.MediaType.Should().Be(MediaType.LivePhoto);
         fx.Repository.DidNotReceive().Add(Arg.Any<MediaAsset>());
-        await fx.MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fx.MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

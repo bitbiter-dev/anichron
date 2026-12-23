@@ -1,5 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.Core;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ public sealed class PasswordResetTests(PostgresServer server)
         await using (var db = PostgresServer.Context(connectionString))
         {
             temporaryPassword = await new PasswordResetService(
-                new EfUserRepository(db), db, clock, hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db))
+                new EfUserRepository(db), db, clock, Substitute.For<IGuidFactory>(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db))
                 .ResetAsync(userId, ct);
         }
 
