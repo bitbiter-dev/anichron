@@ -1,10 +1,10 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
 
@@ -47,15 +47,12 @@ public static class ProxySweepEndpoints
     /// <param name="queue">Takes the request.</param>
     /// <param name="ct">Cancels the request.</param>
     /// <returns>202 with the sweep's work item, whose status and progress the work-item endpoints show.</returns>
-    internal static async Task<Results<Accepted<ProxySweepRequestedDto>, UnauthorizedHttpResult>> RequestSweepAsync(
-        ClaimsPrincipal caller,
+    internal static async Task<Accepted<ProxySweepRequestedDto>> RequestSweepAsync(
+        AccessToken caller,
         [FromServices] IWorkQueue queue,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return TypedResults.Unauthorized();
-
-        var enqueued = (await queue.EnqueueAsync(new ProxySweepPayload(), callerId, ct))!;
+        var enqueued = (await queue.EnqueueAsync(new ProxySweepPayload(), caller.UserId, ct))!;
         return TypedResults.Accepted(ApiPaths.WorkItems.ItemLocation(enqueued.Id), new ProxySweepRequestedDto(enqueued.Id));
     }
 
@@ -101,17 +98,15 @@ public static class ProxySweepEndpoints
     /// <param name="queue">Takes the deletions.</param>
     /// <param name="ct">Cancels the request.</param>
     /// <returns>202 with the deletions' work items.</returns>
-    internal static async Task<Results<Accepted<ProxyDeletionsRequestedDto>, ValidationProblem, NotFound, Conflict, UnauthorizedHttpResult>> RequestDeletionsAsync(
+    internal static async Task<Results<Accepted<ProxyDeletionsRequestedDto>, ValidationProblem, NotFound, Conflict>> RequestDeletionsAsync(
         Guid sweepId,
         ProxyDeletionRequest request,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         [FromServices] IWorkItemReader items,
         [FromServices] IProxyOrphanReader orphans,
         [FromServices] IWorkQueue queue,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return TypedResults.Unauthorized();
         if (request.All == (request.OrphanIds is not null))
             return ApiProblems.InvalidField(ErrorCodes.OrphanIdsOrAll, OrphanIdsField, "Give either orphanIds or all, not both.");
         var selected = request.OrphanIds?.Distinct().ToList();
@@ -137,7 +132,7 @@ public static class ProxySweepEndpoints
             plan = ProxyDeletionPlan.ForSelection(sweepId, found);
         }
 
-        var queued = await plan.QueueAsync(queue, callerId, ct);
+        var queued = await plan.QueueAsync(queue, caller.UserId, ct);
         return TypedResults.Accepted((string?)null, new ProxyDeletionsRequestedDto(queued));
     }
 
