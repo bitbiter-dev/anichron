@@ -179,4 +179,40 @@ public sealed class SessionResponseTests
         ((int)response.StatusCode).Should().Be(503);
         response.Headers.Contains("Set-Cookie").Should().BeFalse();
     }
+
+    [Fact]
+    public async Task SignOut_AfterAnAccountChangeElsewhere_EndsWithTheRefreshThatClearsTheSessionAsync()
+    {
+        var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        auth.RefreshAsync("the-old-refresh", Arg.Any<CancellationToken>())
+            .Returns(ServiceResult.Fail<AuthTokens, IRefreshError>(new RefreshTokenInvalid()));
+        await using var app = await JwtTestApp.StartAsync(
+            api => api.MapAuthEndpoints(),
+            services =>
+            {
+                services.AddSingleton(auth);
+                services.AddSingleton(Substitute.For<IClock>());
+                services.AddScoped<ISessionResponseMapper, SessionResponseMapper>();
+            });
+        var staleToken = JwtTestApp.TokenFor(userId, stamp: Guid.Parse("22222222-2222-2222-2222-222222222222"));
+        using var logoutRequest = WithRefreshCookie(
+            JwtTestApp.WithBearer(new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout"), staleToken));
+        using var refreshRequest = WithRefreshCookie(new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/refresh"));
+
+        using var logout = await app.Client.SendAsync(logoutRequest, TestContext.Current.CancellationToken);
+        using var refresh = await app.Client.SendAsync(refreshRequest, TestContext.Current.CancellationToken);
+
+        Assert.Multiple(() =>
+        {
+            ((int)logout.StatusCode).Should().Be(401);
+            logout.Headers.Contains("Clear-Site-Data").Should().BeFalse();
+            logout.Headers.Contains("Set-Cookie").Should().BeFalse();
+            ((int)refresh.StatusCode).Should().Be(401);
+            refresh.Headers.GetValues("Clear-Site-Data").Should().Equal("\"cache\"");
+            refresh.Headers.GetValues("Set-Cookie").Should().BeEquivalentTo(
+                "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+                "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly");
+        });
+        await auth.DidNotReceive().SignOutAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
 }

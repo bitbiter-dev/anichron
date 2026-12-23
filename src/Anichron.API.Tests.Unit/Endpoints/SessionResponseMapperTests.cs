@@ -167,6 +167,54 @@ public sealed class SessionResponseMapperTests
         });
     }
 
+    private static IRefreshError RefreshRefusal(string code)
+        => code == "account_disabled" ? new AccountDisabled() : new RefreshTokenInvalid();
+
+    [Theory]
+    [InlineData("refresh_token_invalid")]
+    [InlineData("account_disabled")]
+    public async Task GetRefreshResult_RefusedWithTheCookie_Returns401AndClearsTheSession(string code)
+    {
+        var http = NewHttp(withRefreshCookie: true);
+        var testee = new TestFixture().CreateTestee();
+
+        var result = await testee.GetRefreshResultAsync(ServiceResult.Fail<AuthTokens, IRefreshError>(RefreshRefusal(code)), http);
+        await result.ExecuteAsync(http);
+        var body = await ReadBodyAsync(http.Response);
+
+        Assert.Multiple(() =>
+        {
+            http.Response.StatusCode.Should().Be(401);
+            body.Should().Contain($"\"code\":\"{code}\"");
+            http.Response.Headers["Clear-Site-Data"].ToString().Should().Be("\"cache\"");
+            SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+                "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly");
+            SetCookiesNamed(http, "__Secure-media_token").Should().Equal(
+                "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly");
+        });
+    }
+
+    [Theory]
+    [InlineData("refresh_token_invalid")]
+    [InlineData("account_disabled")]
+    public async Task GetRefreshResult_RefusedWithoutTheCookie_Returns401AndClearsNothing(string code)
+    {
+        var http = NewHttp();
+        var testee = new TestFixture().CreateTestee();
+
+        var result = await testee.GetRefreshResultAsync(ServiceResult.Fail<AuthTokens, IRefreshError>(RefreshRefusal(code)), http);
+        await result.ExecuteAsync(http);
+        var body = await ReadBodyAsync(http.Response);
+
+        Assert.Multiple(() =>
+        {
+            http.Response.StatusCode.Should().Be(401);
+            body.Should().Contain($"\"code\":\"{code}\"");
+            http.Response.Headers.Should().NotContainKey("Clear-Site-Data");
+            http.Response.Headers.SetCookie.Should().BeEmpty();
+        });
+    }
+
     // ==========================================================================
     // The media cookie (ADR 0013)
     // ==========================================================================
