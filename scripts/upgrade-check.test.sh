@@ -14,7 +14,7 @@ mkdir -p "$bin"
 cat >"$bin/docker" <<'EOF'
 #!/usr/bin/env bash
 project=${COMPOSE_PROJECT_NAME:-}
-echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} library=${E2E_LIBRARY:-} project=$project]" >>"$FAKE_STATE/calls"
+echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} library=$(cat "${E2E_LIBRARY:-}/photo.jpg" 2>&1) project=$project]" >>"$FAKE_STATE/calls"
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pull-fails" ] || exit 1; exit 0 ;;
   build) exit 0 ;;
@@ -101,7 +101,11 @@ migration() {
   printf 'Up: %s\n' "$1" >"$repo/src/Anichron.Core/Migrations/$1.cs"
 }
 git init -q "$repo"
-mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/src/Anichron.UI" "$repo/docs"
+git -C "$repo" lfs install --local --skip-repo >/dev/null
+library=src/Anichron.UI/e2e/media/mira
+mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs"
+echo '*.jpg filter=lfs diff=lfs merge=lfs -text' >"$repo/.gitattributes"
+echo "the release's photo" >"$repo/$library/photo.jpg"
 cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
 echo 'services: {}' >"$repo/src/docker-compose.e2e.yml"
@@ -115,6 +119,7 @@ git_as_mira -C "$repo" commit -q -m 'no seed'
 git -C "$repo" tag v1.0.0-alpha.0
 git -C "$repo" reset -q --hard v1.0.0-alpha.1
 migration 2_Second
+echo "the checkout's photo" >"$repo/$library/photo.jpg"
 git -C "$repo" add -A
 git_as_mira -C "$repo" commit -q -m 'second migration'
 
@@ -220,8 +225,8 @@ assert_eq "the release's images run only on the release's own E2E stack" '' \
   "$(compose_calls | grep "api=$old_api " | grep -v -- "-f $work/tmp/upgrade-check-from\.[^/]*/previous/src/docker-compose.e2e.yml ")"
 assert_eq "the new images run only on the checkout's E2E stack" '' \
   "$(compose_calls | grep 'api=new-api ' | grep -v -- "-f $repo/src/docker-compose.e2e.yml ")"
-assert_eq "every stack mounts the checkout's library, not the release's LFS pointers" '' \
-  "$(compose_calls | grep -v -- "library=$repo/src/Anichron.UI/e2e/media/mira ")"
+assert_eq "every stack mounts the release's library, its LFS files in place" '' \
+  "$(compose_calls | grep -v -- "library=the release's photo ")"
 
 echo 'the checks'
 
@@ -408,6 +413,13 @@ assert_contains "the summary holds the seed's log" 'the seed timed out' "$(summa
 reset
 touch "$state/pull-fails"
 assert_exit 'a failed pull is not a check failure' 2 'could not pull mira/anichron-api:1.0.0-alpha.1' check
+
+reset
+mv "$repo/.git/lfs/objects" "$work/objects"
+assert_exit "a library git lfs cannot pull is not a check failure" 2 'could not pull the library of the release v1.0.0-alpha.1' check
+assert_lacks 'a missing library starts nothing' 'compose' "$(calls)"
+rm -rf "$repo/.git/lfs/objects"
+mv "$work/objects" "$repo/.git/lfs/objects"
 
 reset
 out=$(cd "$repo" && env -u DOCKERHUB_USERNAME -u GITHUB_STEP_SUMMARY FAKE_STATE="$state" PATH="$bin:$PATH" TMPDIR="$work/tmp" \
