@@ -147,7 +147,6 @@ own_proxies() {
   local volume
   volume="$(compose config --format json | jq -r --arg key "device${DEVICE_API_IMAGE:+_throwaway}_proxies" '.volumes[$key].name')"
   docker volume inspect "$volume" >/dev/null 2>&1 || return 0
-  # shellcheck disable=SC2016 # APP_UID is the image's.
   docker run --rm --user 0 --entrypoint sh -v "$volume:/data/proxies" "$(image_of anichron-worker)" \
     -c 'chown -R "$APP_UID:$APP_UID" /data/proxies'
 }
