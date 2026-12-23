@@ -27,7 +27,7 @@ public static partial class UserEndpoints
              .RequireUserAllowedWhileMustChangePassword()
              .RequireRateLimit(AuthRateLimitPolicies.Sensitive)
              .Produces<SessionResponse>()
-             .ProducesValidationProblem()
+             .Produces<SignInValidationProblemDetails>(StatusCodes.Status400BadRequest, EndpointResponses.ProblemContentType)
              .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
         group.MapPut(ApiPaths.Users.Language, SetLanguageAsync)
              .RequireUser()

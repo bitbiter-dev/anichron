@@ -2,10 +2,22 @@ using Anichron.API.Settings;
 using Konscious.Security.Cryptography;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 
 namespace Anichron.API.Security;
 
+/// <summary>Bounds how many password hashes run at once.</summary>
 public interface IPasswordHasher
+{
+    /// <summary>Reserves one hash, waiting in a bounded queue while every permit is taken.</summary>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <returns>The reservation; disposing it frees its permit.</returns>
+    /// <exception cref="PasswordHashingBusyException">The queue is full.</exception>
+    ValueTask<IPasswordHashing> ReserveAsync(CancellationToken ct);
+}
+
+/// <summary>A reserved permit to hash, held until disposed.</summary>
+public interface IPasswordHashing : IDisposable
 {
     string Hash(string password);
 
@@ -15,9 +27,33 @@ public interface IPasswordHasher
     bool Verify(string password, string? storedHash);
 }
 
-public sealed class Argon2PasswordHasher : IPasswordHasher
+/// <summary>Every hashing permit is taken and the queue for one is full.</summary>
+public sealed class PasswordHashingBusyException : Exception
+{
+    public PasswordHashingBusyException()
+    {
+    }
+
+    public PasswordHashingBusyException(string message)
+        : base(message)
+    {
+    }
+
+    public PasswordHashingBusyException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+public sealed class Argon2PasswordHasher : IPasswordHasher, IDisposable
 {
     private readonly Func<byte[], byte[], byte[]> argon2;
+    private readonly ConcurrencyLimiter permits = new(new ConcurrencyLimiterOptions
+    {
+        PermitLimit = AppDefaults.Argon2.ConcurrentHashes,
+        QueueLimit = AppDefaults.Argon2.QueuedHashes,
+        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+    });
 
     public Argon2PasswordHasher()
         : this(RunArgon2id)
@@ -26,7 +62,15 @@ public sealed class Argon2PasswordHasher : IPasswordHasher
 
     internal Argon2PasswordHasher(Func<byte[], byte[], byte[]> argon2) => this.argon2 = argon2;
 
-    public string Hash(string password)
+    public async ValueTask<IPasswordHashing> ReserveAsync(CancellationToken ct)
+    {
+        var lease = await permits.AcquireAsync(1, ct);
+        return lease.IsAcquired ? new Reservation(this, lease) : throw new PasswordHashingBusyException();
+    }
+
+    public void Dispose() => permits.Dispose();
+
+    private string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(AppDefaults.Argon2.SaltLength);
         var hash = RunArgon2idSecure(password, salt);
@@ -37,7 +81,7 @@ public sealed class Argon2PasswordHasher : IPasswordHasher
         return Convert.ToBase64String(combined);
     }
 
-    public bool Verify(string password, string? storedHash)
+    private bool Verify(string password, string? storedHash)
     {
         // ⛔ Equal work, not an early return. Verifying a missing account must cost the same
         // Argon2 pass as verifying a real one, so this method leaks nothing about account
@@ -91,5 +135,14 @@ public sealed class Argon2PasswordHasher : IPasswordHasher
             MemorySize = AppDefaults.Argon2.MemoryKiB,
         };
         return argon2.GetBytes(AppDefaults.Argon2.HashLength);
+    }
+
+    private sealed class Reservation(Argon2PasswordHasher hasher, RateLimitLease lease) : IPasswordHashing
+    {
+        public string Hash(string password) => hasher.Hash(password);
+
+        public bool Verify(string password, string? storedHash) => hasher.Verify(password, storedHash);
+
+        public void Dispose() => lease.Dispose();
     }
 }

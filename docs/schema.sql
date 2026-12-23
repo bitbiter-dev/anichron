@@ -4,10 +4,10 @@ CREATE TABLE "SignInFailures" (
     "ExpiresAt" timestamp with time zone NOT NULL,
     CONSTRAINT "PK_SignInFailures" PRIMARY KEY ("NameHash")
 );
-COMMENT ON TABLE "SignInFailures" IS 'Wrong sign-in tries per typed name, whether or not an account has that name. Written only by the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset.';
+COMMENT ON TABLE "SignInFailures" IS 'Sign-in tries per typed name, each counted before its check, whether or not an account has that name. Written only by the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset.';
 COMMENT ON COLUMN "SignInFailures"."NameHash" IS 'SHA-256 of the typed name, normalised as sign-in matches it: a fixed-length key whatever was typed, never the name in clear.';
-COMMENT ON COLUMN "SignInFailures"."Failures" IS 'Wrong tries since the count last started; at SignInTries.Allowed the name is in a cooldown.';
-COMMENT ON COLUMN "SignInFailures"."ExpiresAt" IS 'When the count starts again: the idle window after the last wrong try, or the cooldown''s end.';
+COMMENT ON COLUMN "SignInFailures"."Failures" IS 'Tries since the count last started; at SignInTries.Allowed the name is in a cooldown, and a later try is not checked.';
+COMMENT ON COLUMN "SignInFailures"."ExpiresAt" IS 'When the count starts again: the idle window after the last try, or the cooldown''s end.';
 
 
 CREATE TABLE "Users" (

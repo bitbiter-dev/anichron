@@ -341,6 +341,9 @@
     "errors": {
       "mismatch": "Die neuen Passwörter stimmen nicht überein.",
       "currentWrong": "Das aktuelle Passwort ist falsch.",
+      "currentWrongTriesLeft_one": "Das aktuelle Passwort ist falsch. Noch {{count}} Versuch, bevor du warten musst.",
+      "currentWrongTriesLeft_other": "Das aktuelle Passwort ist falsch. Noch {{count}} Versuche, bevor du warten musst.",
+      "signInCooldown": "Zu viele falsche aktuelle Passwörter. Warte den Countdown ab und versuche es dann erneut.",
       "tooShort": "Dieses Passwort ist zu kurz.",
       "tooLong": "Dieses Passwort ist zu lang.",
       "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes."
