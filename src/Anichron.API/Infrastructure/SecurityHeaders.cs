@@ -11,6 +11,8 @@ public static class SecurityHeaders
 
     private const string apiPolicy = "frame-ancestors 'none'";
 
+    private const string strictTransportSecurity = "max-age=31536000";
+
     private const string appPermissions =
         "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 
@@ -35,9 +37,13 @@ public static class SecurityHeaders
     {
         var headers = context.Response.Headers;
         headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        if (context.Request.IsHttps)
+            headers[HeaderNames.StrictTransportSecurity] = strictTransportSecurity;
         if (ApiPaths.IsApi(context.Request.Path))
         {
             headers[HeaderNames.ContentSecurityPolicy] = apiPolicy;
+            headers["Cross-Origin-Resource-Policy"] = "same-site";
+            headers.TryAdd(HeaderNames.CacheControl, "no-store");
             return;
         }
 

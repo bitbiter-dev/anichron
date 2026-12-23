@@ -38,6 +38,8 @@ docker compose -f src/docker-compose.yml up
 
 `anichron-migrate` runs once; it migrates the database and seeds the bootstrap admin `admin` with a temporary password, which it prints in its log (`docker compose -f src/docker-compose.yml logs anichron-migrate`). The API and Worker start after it completes. Open `http://localhost:8080`, sign in as `admin` with that password and choose your own.
 
+The compose file publishes the API on the host's loopback only, never in plain HTTP on the network. Until a reverse proxy fronts it, reach it from another device through an SSH tunnel: `ssh -L 8080:localhost:8080 <host>`, then open `http://localhost:8080` there.
+
 ## Multi-user
 
 **Users** — an admin creates each user under Admin → People → Add a person. A user must exist before a worker or storage config names them.
@@ -50,18 +52,30 @@ docker compose -f src/docker-compose.yml up
 
 Anichron needs HTTPS everywhere but on `localhost`: the refresh cookie is `Secure`, and Web Locks and the service worker exist only in a secure context. Reached over plain HTTP from another device, signing in fails. Put a reverse proxy with a certificate in front of the API.
 
-Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket.
+Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket, and the API logs one warning naming the proxy's address and the setting.
+
+The API sends `Strict-Transport-Security` with a `max-age` of one year on every HTTPS response, HTTPS being what the trusted proxy's `X-Forwarded-Proto` says. It leaves out `includeSubDomains` and `preload`, which would bind your other subdomains to HTTPS. The proxy adds no header of its own; the value is in `src/Anichron.API/Infrastructure/SecurityHeaders.cs`.
 
 - Trust only the proxy's own address, pinned with `ipv4_address` on the compose network, never a Docker bridge subnet: a client reaching a published port arrives from the bridge, and its forged `X-Forwarded-For` would be honoured.
 - Once a proxy fronts the API, remove the API's `ports` mapping, so the proxy is the only way in.
 
 ## Cross-origin access
 
-When the UI is served from a different origin than the API, set `CORS__ALLOWEDORIGINS` to a comma-separated list of allowed origins. The refresh cookie becomes `SameSite=None` when any origin is set.
+When the UI is served from a different origin than the API, set `CORS__ALLOWEDORIGINS` to a comma-separated list of allowed origins.
+
+- The origin must be on the same site as the API: `ui.example.com` with `api.example.com`, or another port of `localhost`. A UI on another registrable domain is not supported.
+- Why: the cookies are always `SameSite=Strict`, and `/api` answers `Cross-Origin-Resource-Policy: same-site`, so another site can neither send the cookies nor read a proxy to learn which assets a user owns.
 
 ## Rate limits
 
-Login, refresh and other sensitive endpoints are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login, refresh, other sensitive endpoints and purges are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the purge limit is fixed. The defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+
+## Breached passwords
+
+A new password is checked against the Pwned Passwords range API; only the first five hex digits of its SHA-1 leave the server, and nothing logs them.
+
+- When the service can't be reached within its timeout (`AppDefaults.Pwned`), the check passes and the API logs a warning (`PwnedPasswordClient`).
+- Accepted: a server without internet access would otherwise refuse every new password, and with it sign-up and password changes.
 
 ## Admin password reset
 
@@ -69,7 +83,12 @@ Login, refresh and other sensitive endpoints are limited per IP: the callers of 
 docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-It prints a new temporary password, ends every session of the admin and clears the wrong sign-in tries of their username and email. Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist. Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
+It prints a new temporary password, ends every session of the admin, enables them and clears the wrong sign-in tries of their username and email.
+
+- Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist, or to make that user an admin, for example when no admin is left.
+- No admin left is possible: two admins can demote, disable or delete each other at the same moment. Only a change to yourself is refused, so this reset is the way back.
+
+Never set `ADMIN_RESET` in the compose file: `anichron-migrate` runs on every start.
 
 ## Back up
 

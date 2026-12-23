@@ -12,7 +12,7 @@ namespace Anichron.API.Endpoints;
 /// <summary>The proxy route, the one route that accepts the media cookie as well as the bearer header (ADR 0013).</summary>
 public static class ProxyEndpoints
 {
-    internal const string MediaCookieName = "media_token";
+    internal const string MediaCookieName = "__Secure-media_token";
     internal const string MediaCookiePath = $"{ApiPaths.Base}/{ApiPaths.Proxies.Group}";
 
     private const string mediaCookieScheme = "MediaCookie";

@@ -23,14 +23,14 @@ internal sealed partial class PersistenceMiddleware(
         }
 
         context.Asset = asset;
-        Log.Persisted(logger, context.Item.RelativePath, asset.Id);
+        Log.Persisted(logger, asset.Id);
         await next(context, ct);
     }
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Persisted {RelativePath} as asset {AssetId}")]
-        public static partial void Persisted(ILogger logger, string relativePath, Guid assetId);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Persisted asset {AssetId}")]
+        public static partial void Persisted(ILogger logger, Guid assetId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Content of {RelativePath} was persisted concurrently by another consumer, skipping.")]
         public static partial void AlreadyPersisted(ILogger logger, string relativePath);

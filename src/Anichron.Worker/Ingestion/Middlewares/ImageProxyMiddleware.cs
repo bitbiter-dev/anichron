@@ -70,7 +70,7 @@ internal sealed partial class ImageProxyMiddleware(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Generated {Count} proxy files for {RelativePath}.")]
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Generated {Count} proxy files for {RelativePath}.")]
         public static partial void ProxiesGenerated(ILogger logger, int count, string relativePath);
     }
 }

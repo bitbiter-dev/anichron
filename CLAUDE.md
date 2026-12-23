@@ -231,11 +231,12 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
 - **Configuration** (env vars):
   - The PostgreSQL connection comes only from `POSTGRES_CONNECTION__*` or Docker secrets. The API and Worker connect as the runtime role, which `migrate` makes from `POSTGRES_RUNTIME__*` (`RuntimeRole`); only `migrate` connects as the owner.
-  - `CORS__ALLOWEDORIGINS`: empty for same-origin; when set, the refresh cookie becomes `SameSite=None`.
+  - `CORS__ALLOWEDORIGINS`: empty for same-origin. A listed origin must be same-site with the API (`docs/self-hosting.md`, "Cross-origin access").
   - `X-Forwarded-For` is trusted only from loopback, `FORWARDEDHEADERS__KNOWNPROXIES` or `KNOWNNETWORKS`. Rate limits partition on the resulting IP, so a reverse proxy must be listed. Never trust the Docker bridge for a published port.
   - Rate limits: `RATELIMIT__SENSITIVEPERMITLIMIT`, `RATELIMIT__REFRESHPERMITLIMIT`.
 - Registration requires an admin invite, except for the first user (bootstrap admin).
 - **Observability:** `GET /api/v1/healthz` (not in the OpenAPI document). Logging is the console logger with `LoggerMessage` source generation (`logging-is-source-generated`; `BeginScope` is allowed). No JSON logs or OpenTelemetry.
+  - A log at `Information` names media by asset id, never by a path under a storage root: the operator need not see a user's file names. A path goes in `Debug`, or in a `Warning` or `Error` the operator must act on.
 - License: AGPL-3.0.
 
 ## GitHub References

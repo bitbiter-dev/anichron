@@ -29,13 +29,13 @@ internal sealed partial class LivePhotoPairer(
         var heic = classification.Primary.Row!;
         heic.MediaType = context.Item.PrimaryMediaType;
         var mov = await pairedMovResolver.PairAsync(context, heic, ct);
-        Log.Paired(logger, context.Item.RelativePath, heic.Id);
+        Log.Paired(logger, heic.Id);
         return mov;
     }
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Paired already-ingested {RelativePath} (asset {AssetId}) with its Live Photo video")]
-        public static partial void Paired(ILogger logger, string relativePath, Guid assetId);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Paired already-ingested asset {AssetId} with its Live Photo video")]
+        public static partial void Paired(ILogger logger, Guid assetId);
     }
 }
