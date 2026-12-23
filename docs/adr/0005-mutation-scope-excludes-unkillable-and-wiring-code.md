@@ -89,7 +89,7 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfStorageConfigRemovals.CompleteAsync` | Raw SQL deleting, `FOR UPDATE SKIP LOCKED`, under a `NOT EXISTS` on running work |
 | `EfProxyOrphanStore.RecordAsync` | Raw SQL with `ON CONFLICT`; which files are orphans is `ProxySweepHandler`, in scope |
 | `EfAssetPurgeStore.DeleteSoftDeletedAsync` | A data-modifying CTE whose `SELECT` sees the rows the cascade removes; what the counts and files are is `AssetPurgeHandler`, in scope |
-| `EfWorkItemStore` and its `Running`/`Expired` filters | `SKIP LOCKED` row locks, a transaction per return to the queue locking requester and config, fenced `ExecuteUpdate`, raw SQL deletes |
+| `EfWorkItemStore` and its `Running`/`Expired` filters | `SKIP LOCKED` row locks, a transaction per return to the queue locking requester and config, fenced `ExecuteUpdate`, a raw SQL delete |
 | `EfWorkScheduleIntervalRepository.InsertMissingAsync` | Raw SQL with `ON CONFLICT DO NOTHING`; which rows it inserts is `WorkPayloads.DefaultIntervals`, in scope |
 | `EfWorkerPresenceStore.BeatAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; what a beat holds is `WorkerPresenceBeat`, in scope |
 | `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`, the stop's snapshot of a given-up item included; when they run, and which item, is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |

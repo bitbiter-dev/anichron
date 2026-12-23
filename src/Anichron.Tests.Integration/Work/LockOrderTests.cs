@@ -128,8 +128,8 @@ public sealed class LockOrderTests(PostgresServer server)
         claimed.Should().Equal(unscoped, scoped, null);
     }
 
-    private static readonly Guid Low = Guid.Parse("10000000-0000-0000-0000-000000000000");
-    private static readonly Guid High = Guid.Parse("20000000-0000-0000-0000-000000000000");
+    private static readonly Guid FirstById = Guid.Parse("10000000-0000-0000-0000-000000000000");
+    private static readonly Guid LastById = Guid.Parse("20000000-0000-0000-0000-000000000000");
 
     private const string Requeues =
         """BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Status" = 'Running' AND NEW."Status" = 'Queued')""";
@@ -144,7 +144,7 @@ public sealed class LockOrderTests(PostgresServer server)
         return id;
     }
 
-    private async Task<ClaimedWork> RunningAfterAFreedSlotAsync<TPayload>(WorkDatabase work, TPayload payload, Guid? requestedBy)
+    private async Task<ClaimedWork> RunningWithAFreeSlotBeforeItAsync<TPayload>(WorkDatabase work, TPayload payload, Guid? requestedBy)
         where TPayload : IWorkPayload
     {
         work.Clock.Now = At(1);
@@ -183,10 +183,10 @@ public sealed class LockOrderTests(PostgresServer server)
     public async Task CompleteAsync_WhileTheOwnersDeletionLocksTheirRemovingConfigs_BothSettleAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
-        var user = await work.UserWithConfigsInOrderAsync("mira", [High, Low], Ct);
-        await work.MarkRemovingAsync(High, Ct);
-        await work.MarkRemovingAsync(Low, Ct);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", High), Ct);
+        var user = await work.UserWithConfigsInOrderAsync("mira", [LastById, FirstById], Ct);
+        await work.MarkRemovingAsync(LastById, Ct);
+        await work.MarkRemovingAsync(FirstById, Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", LastById), Ct);
 
         var removing = work.CompleteRemovalsAsync(null, Ct);
         var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
@@ -196,24 +196,24 @@ public sealed class LockOrderTests(PostgresServer server)
         await Task.WhenAll(removing, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
         (await stopping).Should().Be(UserStopOutcome.Deleted);
-        (await work.FindConfigAsync(High, Ct), await work.FindConfigAsync(Low, Ct)).Should().Be((null, null));
+        (await work.FindConfigAsync(LastById, Ct), await work.FindConfigAsync(FirstById, Ct)).Should().Be((null, null));
     }
 
     [Fact]
     public async Task CompleteAsync_ConfigLockedByAStop_PassesOverItWithoutWaitingAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
-        await work.UserWithConfigsInOrderAsync("mira", [Low, High], Ct);
-        await work.MarkRemovingAsync(High, Ct);
-        await work.MarkRemovingAsync(Low, Ct);
+        await work.UserWithConfigsInOrderAsync("mira", [FirstById, LastById], Ct);
+        await work.MarkRemovingAsync(LastById, Ct);
+        await work.MarkRemovingAsync(FirstById, Ct);
         await using var stop = work.CreateDbContext();
         await using var transaction = await stop.Database.BeginTransactionAsync(Ct);
-        await stop.Database.ExecuteSqlAsync($"""SELECT 1 FROM "StorageConfigs" WHERE "Id" = {Low} FOR UPDATE""", Ct);
+        await stop.Database.ExecuteSqlAsync($"""SELECT 1 FROM "StorageConfigs" WHERE "Id" = {FirstById} FOR UPDATE""", Ct);
 
         var deleted = await work.CompleteRemovalsAsync(null, Ct).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
         deleted.Should().Be(1);
-        (await work.FindConfigAsync(High, Ct)).Should().BeNull();
+        (await work.FindConfigAsync(LastById, Ct)).Should().BeNull();
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class LockOrderTests(PostgresServer server)
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var config = await work.ConfigAsync("mira", Ct);
-        var running = await RunningAfterAFreedSlotAsync(work, new KeyedScopedPayload(config, "key"), null);
+        var running = await RunningWithAFreeSlotBeforeItAsync(work, new KeyedScopedPayload(config, "key"), null);
         await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
 
         var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
@@ -242,7 +242,7 @@ public sealed class LockOrderTests(PostgresServer server)
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
-        var running = await RunningAfterAFreedSlotAsync(work, new KeyedPayload("key"), admin);
+        var running = await RunningWithAFreeSlotBeforeItAsync(work, new KeyedPayload("key"), admin);
         await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
 
         var recovering = work.Store.RecoverExpiredLeasesAsync(At(62), 3, Ct);
@@ -289,14 +289,14 @@ public sealed class LockOrderTests(PostgresServer server)
     public async Task RecoverExpiredLeasesAsync_StalledItemsWhileTheirOwnersDeletionCancelsThem_BothSettleAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
-        var user = await work.UserWithConfigsInOrderAsync("mira", [Low, High], Ct);
-        var onHigh = await work.EnqueueAsync(new ScopedPayload(High), Ct);
+        var user = await work.UserWithConfigsInOrderAsync("mira", [FirstById, LastById], Ct);
+        var onLast = await work.EnqueueAsync(new ScopedPayload(LastById), Ct);
         work.Clock.Now = At(1);
-        var onLow = await work.EnqueueAsync(new ScopedPayload(Low), Ct);
+        var onLow = await work.EnqueueAsync(new ScopedPayload(FirstById), Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await using var gate = await WorkGate.HoldingAsync(server, work, $"""
-            BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Id" = '{onHigh}' AND NEW."Status" = 'Failed')
+            BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Id" = '{onLast}' AND NEW."Status" = 'Failed')
             """, Ct);
 
         var recovering = work.Store.RecoverExpiredLeasesAsync(At(62), 1, Ct);
@@ -307,7 +307,7 @@ public sealed class LockOrderTests(PostgresServer server)
         await Task.WhenAll(recovering, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
         (await stopping).Should().Be(UserStopOutcome.Stopping);
-        (await work.ItemAsync(onHigh, Ct)).Status.Should().Be(WorkItemStatus.Failed);
+        (await work.ItemAsync(onLast, Ct)).Status.Should().Be(WorkItemStatus.Failed);
         (await work.ItemAsync(onLow, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
     }
 
@@ -315,10 +315,10 @@ public sealed class LockOrderTests(PostgresServer server)
     public async Task DeleteFinishedBeforeAsync_WhileTheOwnersDeletionReachesTheItems_BothSettleAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
-        var user = await work.UserWithConfigsInOrderAsync("mira", [Low, High], Ct);
-        var onHigh = await FinishedAsync(work, High, null);
-        await FinishedAsync(work, Low, null);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("WorkItems", onHigh), Ct);
+        var user = await work.UserWithConfigsInOrderAsync("mira", [FirstById, LastById], Ct);
+        var onLast = await FinishedAsync(work, LastById, null);
+        await FinishedAsync(work, FirstById, null);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("WorkItems", onLast), Ct);
 
         var retaining = work.Store.DeleteFinishedBeforeAsync(At(10), [], Ct);
         var retainer = await gate.BlockedByAsync(gate.Backend, retaining, Ct);

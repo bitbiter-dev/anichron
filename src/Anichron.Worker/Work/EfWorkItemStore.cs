@@ -16,6 +16,8 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
 
     private sealed record Scope(Guid? RequestedBy, Guid? StorageConfigId);
 
+    private sealed record Recovery(Instant ExpiredBefore, int MaxStalls);
+
     // Stryker disable all
     public async Task<ClaimedWork?> ClaimAsync(
         string claimedBy, Guid? servedUserId, Instant now, Duration lease, CancellationToken ct)
@@ -127,7 +129,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     public async Task ReleaseAsync(WorkAttempt attempt, Instant now, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        await ReturnToQueueAsync(db, attempt, expiredBefore: null, maxStalls: null, now, ct);
+        await ReturnToQueueAsync(db, attempt, recovery: null, now, ct);
     }
 
     // Stryker disable all
@@ -139,20 +141,20 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
             .Select(w => new WorkAttempt(w.Id, w.Attempt))
             .ToListAsync(ct);
         foreach (var attempt in expired)
-            await ReturnToQueueAsync(db, attempt, expiredBefore: now, maxStalls, now, ct);
+            await ReturnToQueueAsync(db, attempt, new Recovery(now, maxStalls), now, ct);
     }
 
     // Stryker disable all
     private static async Task ReturnToQueueAsync(
-        AnichronDbContext db, WorkAttempt attempt, Instant? expiredBefore, int? maxStalls, Instant now, CancellationToken ct)
+        AnichronDbContext db, WorkAttempt attempt, Recovery? recovery, Instant now, CancellationToken ct)
     {
         var running = Running(db, attempt);
-        if (expiredBefore is { } before)
+        if (recovery is { ExpiredBefore: var before })
             running = running.Where(w => w.LeaseUntil < before);
 
         for (var tries = 0; tries < 3; tries++)
         {
-            if (await TryReturnToQueueOnceAsync(running, db, maxStalls, now, ct))
+            if (await TryReturnToQueueOnceAsync(running, db, recovery, now, ct))
                 return;
         }
 
@@ -162,17 +164,17 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
 
     // Stryker disable all
     private static async Task<bool> TryReturnToQueueOnceAsync(
-        IQueryable<WorkItem> running, AnichronDbContext db, int? maxStalls, Instant now, CancellationToken ct)
+        IQueryable<WorkItem> running, AnichronDbContext db, Recovery? recovery, Instant now, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await running.Select(w => new Scope(w.RequestedBy, w.StorageConfigId)).ToListAsync(ct) is not [var scope])
             return true;
 
         await LockScopeAsync(db, scope, ct);
-        var stall = maxStalls is null ? 0 : 1;
+        var stall = recovery is null ? 0 : 1;
         try
         {
-            if (maxStalls is { } max && await FailStalledAsync(running, max, now, ct) > 0)
+            if (recovery is { MaxStalls: var max } && await FailStalledAsync(running, max, now, ct) > 0)
             {
                 await tx.CommitAsync(ct);
                 return true;
