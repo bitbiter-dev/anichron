@@ -75,6 +75,36 @@
           "refs": []
         },
         {
+          "id": "session.other-user",
+          "text": "Signed in as mira, open a story, then sign out and sign in as alice: Home, Hidden, Back to the story's address and reopening show only alice's memories, never one of mira's.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android"],
+          "blocking": true,
+          "refs": []
+        },
+        {
+          "id": "session.disabled-elsewhere",
+          "text": "Signed in as alice here, disable alice as admin on another device, press t, return here: before the timer ends the sign-in screen shows, and signing in as alice says the account is disabled. Enable alice again.",
+          "wait": 60,
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": ["#1185"]
+        },
+        {
+          "id": "session.reset-elsewhere",
+          "text": "Signed in as alice here, reset her passphrase as admin on another device and at once sign out here: the sign-in screen shows, and neither Back nor reopening shows her memories. Sign in with the temporary passphrase and set her testbed one again.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": ["#1185", "#1211"]
+        },
+        {
+          "id": "session.demoted-elsewhere",
+          "text": "Make alice an admin on another device, sign in as alice here and open Work queue; make her a user again there, press t, return here: before the timer ends Admin's tab is gone, and Admin's screens no longer load for her.",
+          "wait": 60,
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": true,
+          "refs": ["#1185"]
+        },
+        {
           "id": "session.server-unreachable",
           "text": "Turn on airplane mode and reopen: the theme's glow background shows from the start, never a black screen, then the app says the server can't be reached. Turn it off and retry: Home shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
@@ -104,6 +134,13 @@
           "blocking": false,
           "refs": ["#999"],
           "command": ["unlock"]
+        },
+        {
+          "id": "session.password-manager",
+          "text": "Sign in as mira from the device's password manager (iCloud Keychain, Google Password Manager): it offers her name and passphrase, and filling them signs in. Change her passphrase: it offers to update the saved one. Set her testbed one again.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
+          "blocking": false,
+          "refs": []
         },
         {
           "id": "session.reopen-after-eviction",
@@ -235,6 +272,13 @@
           "devices": ["iphone-safari"],
           "blocking": false,
           "refs": ["#645", "#770"]
+        },
+        {
+          "id": "story.laptop",
+          "text": "On the laptop, open a story: a click on its right or left edge moves one memory, the arrow keys too, Shift with an arrow moves a year, Space pauses and plays on, M turns the sound on and off, and Escape closes. A video plays on its own, muted; a burst's pill opens its frames, which the arrow keys step through.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#523", "#756"]
         }
       ]
     },
@@ -275,7 +319,7 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Tap the middle of a photo and of a Live Photo: the story moves to the next memory. Tap a burst's middle: the story pauses, and another tap plays it on; no frames open. No pause circle shows.",
+          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#666", "#972"]
@@ -369,6 +413,13 @@
           "refs": ["#523", "#656"]
         },
         {
+          "id": "home.earlier-days",
+          "text": "Scroll the recent days to their end and tap Earlier days: earlier days join the row; keep going until it reads Nothing earlier.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": []
+        },
+        {
           "id": "home.today-card",
           "text": "Today's card fades through the earlier years' pictures, its date on the picture following each, readable over snow and sky, and stands still while a story from it is open.",
           "devices": ["iphone-safari"],
@@ -397,6 +448,13 @@
           "refs": ["#769", "#1006"]
         },
         {
+          "id": "home.not-found",
+          "text": "Open an address that doesn't exist, such as /nowhere: Page not found shows, and Go to On This Day goes Home.",
+          "devices": ["iphone-safari", "laptop"],
+          "blocking": false,
+          "refs": []
+        },
+        {
           "id": "home.new-day",
           "text": "Leave Home open past midnight: Today's card and the recent days move on by a day.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -410,7 +468,7 @@
       "id": "hidden-removed",
       "name": "Hidden, Removed & Undated",
       "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
-      "startIn": "Signed in as mira, with at least three memories hidden from a story",
+      "startIn": "Signed in as mira, with at least 20 memories hidden from stories, more than one screen of Hidden",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [
         ["delete"]
@@ -530,15 +588,8 @@
           "notCovered": "A hide moves into an older group only as days pass."
         },
         {
-          "id": "hidden-removed.hidden-undated",
-          "text": "A hidden memory of the undated case shows in Hidden as undated, captioned Undated in its viewer, and Unhide takes it out.",
-          "devices": ["iphone-safari", "android-chrome"],
-          "blocking": true,
-          "refs": ["#940"]
-        },
-        {
           "id": "hidden-removed.undated-list",
-          "text": "Settings shows Undated's stack after Removed's; Undated lists the files of the undated case in a grid, and one opens in the viewer captioned Modified with its file's date.",
+          "text": "Settings shows Undated's stack after Removed's; Undated lists the files of the `undated` case in a grid, and one opens in the viewer captioned Modified with its file's date.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#941"]
@@ -549,6 +600,13 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#941"]
+        },
+        {
+          "id": "hidden-removed.hidden-undated",
+          "text": "A hidden memory of the `undated` case shows in Hidden as undated, captioned Undated in its viewer, and Unhide takes it out.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#940"]
         },
         {
           "id": "hidden-removed.undated-hide-several",
@@ -644,6 +702,13 @@
           "refs": ["#774"]
         },
         {
+          "id": "settings.swiss-german",
+          "text": "Choose Deutsch (Schweiz) under Language: it reads as Deutsch, with ss wherever Deutsch has ß. With the browser's language set to German (Switzerland) and Language on System, the app is in Deutsch (Schweiz) too. Choose System again and set the browser back.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#774"]
+        },
+        {
           "id": "settings.settings-elsewhere",
           "text": "Choose Deutsch, turn Year change off under Animations and change Glass here, then open Settings as mira on another device: all three show there. Set them back.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
@@ -700,6 +765,13 @@
           "refs": []
         },
         {
+          "id": "settings.install-look",
+          "text": "The installed app's icon on the Home Screen is Anichron's, whole and uncropped in the launcher's shape, named Anichron; it opens without the browser's bars, and on Android its splash is the dark surface with the icon.",
+          "devices": ["iphone-app", "android-app"],
+          "blocking": false,
+          "refs": ["#587"]
+        },
+        {
           "id": "settings.animations",
           "text": "Settings shows Animations with On; open it: the Back button returns to Settings, and nothing plays on open. Turn Year change off: the preview cuts, and Settings says Some on. Turn it on: the preview pushes the next picture in. Turn Opening off: the preview fades the picture in. Turn Opening on: a small circle presses in and pops open into the preview. Turn Star, like and hide off: a sample pill turns its star and heart on with no particles; with all three off Settings says Off; turn it on: the sample stars, likes and hides with its flourishes. Each replay button plays its current effect again. Open a story: the year change, the opening and the flourishes follow their switches.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -730,11 +802,25 @@
           "refs": ["#1000"]
         },
         {
+          "id": "shell.update-flow",
+          "text": "With a new version deployed while a story is open, return to the app: no update notice shows until the story closes. Later puts it away until the app is shown again; then Reload brings the new version, still signed in and on the same screen.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#670"]
+        },
+        {
           "id": "shell.safe-areas",
           "text": "The bottom bar sits above the home indicator or Android's gesture bar, and the top bar clears the notch, Dynamic Island or status bar.",
           "devices": ["iphone-app", "android-app"],
           "blocking": true,
           "refs": ["#500"]
+        },
+        {
+          "id": "shell.landscape",
+          "text": "Turn the phone sideways on Home, Settings and in a story: the bars and content clear the notch or camera at the side and the home indicator, and nothing is cut off. Turning it mid-story keeps the memory shown and the story playing.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": false,
+          "refs": []
         },
         {
           "id": "shell.status-bar",
@@ -787,7 +873,7 @@
         },
         {
           "id": "shell.icon-tabs",
-          "text": "The bottom bar's tabs show icons only, each as wide as the others, in a centred pill that fits them, with VoiceOver or TalkBack reading each tab's name. On Hidden, the pill stays centred and the Back button sits at the right edge, and the knob is exactly one tab wide. As an admin on a phone, going from Admin to Users glides the three-tab pill to the left edge, and back glides it to the centre.",
+          "text": "The bottom bar's tabs show icons only, each as wide as the others, in a centred pill that fits them, with VoiceOver or TalkBack reading each tab's name. On Hidden, the pill stays centred and the Back button sits at the right edge, and the knob is exactly one tab wide. As an admin on a phone, going from Admin to a person's screen, New user or Work queue glides the three-tab pill to the left edge, and back glides it to the centre.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#988", "#1048"]
@@ -896,7 +982,7 @@
       "id": "admin",
       "name": "Admin",
       "summary": "The hub, a person's screen, a new user and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
-      "startIn": "Signed in as admin, on Admin, with a user named scratch that has a folder at /data/originals/scratch (add them from People and scratch's screen unless they exist)",
+      "startIn": "Signed in as admin, on Admin, with no user named scratch (delete one an earlier run left), and an empty folder at /data/originals/scratch",
       "tapAround": "Walk the hub, a person's screen, New user and Work queue; swipe a folder, fold and unfold a band, open a work item.",
       "setup": [
         ["fast"]
@@ -920,14 +1006,6 @@
           "refs": ["#1011", "#1076"]
         },
         {
-          "id": "admin.offline-keeps-loaded",
-          "text": "On the hub, turn the link off, switch to another tab and back, and wait for the timer: People stays, with no Try again. The same keeps Storage on scratch's screen and the picker in Work queue's Queue work. Turn the link on.",
-          "devices": ["laptop"],
-          "blocking": false,
-          "wait": 15,
-          "refs": ["#1075"]
-        },
-        {
           "id": "admin.create-user",
           "text": "Creating scratch from Add a person showed its temporary password once, Copy copied it, and People lists scratch.",
           "devices": ["laptop", "iphone-safari"],
@@ -935,11 +1013,41 @@
           "refs": ["#737"]
         },
         {
+          "id": "admin.no-photos",
+          "text": "Before scratch has a folder, sign in as scratch on another device and set a new passphrase: Today shows only \"No photos are set up for you yet.\" with the hint that an admin can add a folder.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "admin.first-run",
+          "text": "On a new install, the bootstrap admin signs in with the temporary passphrase scripts/migrate-passphrase.sh reads, and is asked for a new one first.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": [],
+          "notCovered": "Only a fresh database has a bootstrap admin, and the testbed's reset signs every device out."
+        },
+        {
           "id": "admin.add-config",
           "text": "On scratch's screen, Add folder with /data/originals/scratch: Storage shows it as / under that root, with no photos or videos.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": []
+        },
+        {
+          "id": "admin.empty-folder",
+          "text": "Sign in as scratch on another device: Today reads Nothing from this day in earlier years, and the recent days Nothing in recent days.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "admin.offline-keeps-loaded",
+          "text": "On the hub, set DevTools' Network to Offline, switch to another tab and back, and wait for the timer: People stays, with no Try again. The same keeps Storage on scratch's screen and the picker in Work queue's Queue work. Set it back to No throttling.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "wait": 15,
+          "refs": ["#1075"]
         },
         {
           "id": "admin.disable-config",
@@ -1074,7 +1182,7 @@
       "checks": [
         {
           "id": "accessibility.voiceover-folder-actions",
-          "text": "VoiceOver on a person's screen: each folder's Disable or Enable and Remove are read after it in order and act on a double tap, the row sliding open as one is focused; the five points hold.",
+          "text": "VoiceOver on scratch's screen, never mira's or alice's (if Admin deleted scratch, add scratch again from People and its folder from scratch's screen): each folder's Disable or Enable and Remove are read after it in order, the row sliding open as one is focused; a double tap on Remove opens its question, and Cancel keeps the folder; the five points hold.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#1011"]
@@ -1213,13 +1321,20 @@
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727"]
+        },
+        {
+          "id": "library.phone-cases",
+          "text": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases: each story shows as testbed/CHECKLIST.md says for its case.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": true,
+          "refs": ["#727", "#965"]
         }
       ]
     },
     {
       "id": "bad-network",
       "name": "Bad network",
-      "summary": "A slow link and no link: the slow link is Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), or Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android; no link is airplane mode, or Tailscale off.",
+      "summary": "A slow link and no link: the slow link is Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), or Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android; no link is airplane mode, or Tailscale off, or DevTools' Offline on the laptop.",
       "startIn": "Signed in as mira",
       "tapAround": "Use stories, Hidden and Settings on the slow link, then drop the link in the middle of things.",
       "checks": [
