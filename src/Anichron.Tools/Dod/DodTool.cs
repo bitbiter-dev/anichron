@@ -8,6 +8,6 @@ internal static class DodTool
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal.</param>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
-        => new DodCommand(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), new GhCli(seams.Runner, seams.WorkingDirectory), seams.Output)
+        => new DodCommand(new DodGitPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)), new DodGitHubPort(new GhCli(seams.Runner, seams.WorkingDirectory)), seams.Output)
             .RunAsync(arguments, ct);
 }

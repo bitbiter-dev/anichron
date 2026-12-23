@@ -9,6 +9,6 @@ internal static class MutationChangedTool
     /// <param name="ct">A signal.</param>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
         => new MutationChanged(
-            new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), new MutationScripts(seams.Runner), seams.Output, seams.Log, Path.GetTempPath())
+            new MutationGitPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)), new MutationScripts(seams.Runner), seams.Output, seams.Log, Path.GetTempPath())
             .RunAsync(arguments, ct);
 }

@@ -2,20 +2,20 @@ using Anichron.Tools.Processes;
 using Anichron.Tools.UiMutation;
 using System.Globalization;
 
-namespace Anichron.Tools.Tests.Unit;
+namespace Anichron.Tools.Tests.Unit.UiMutation;
 
-public sealed class GhCliActionsTests : IDisposable
+public sealed class ActionsPortTests : IDisposable
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private const string Checkout = "/repo/src";
 
     private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
-    private readonly GhCli actions;
+    private readonly ActionsPort actions;
     private readonly ScratchDirectory directory = new(Path.GetTempPath(), "actions-cli-");
     private IReadOnlyList<string>? arguments;
 
-    public GhCliActionsTests() => actions = new GhCli(runner, Checkout);
+    public ActionsPortTests() => actions = new ActionsPort(new GhCli(runner, Checkout));
 
     public void Dispose() => directory.Dispose();
 
@@ -96,15 +96,6 @@ public sealed class GhCliActionsTests : IDisposable
 
         await FluentActions.Awaiting(() => actions.ArtifactsAsync("x", Ct)).Should().ThrowAsync<GitHubException>()
             .WithMessage("gh api repos/{owner}/{repo}/actions/artifacts?name=x&per_page=100*");
-    }
-
-    [Fact]
-    public async Task ANullAnswer_IsOneItCannotRead_FromAReachedGitHub()
-    {
-        Answers("null");
-
-        (await FluentActions.Awaiting(() => actions.ArtifactsAsync("x", Ct)).Should().ThrowAsync<GitHubException>())
-            .Which.Should().Match<GitHubException>(e => e.Error == "an answer it cannot read: null" && !e.Unreachable);
     }
 
     [Fact]

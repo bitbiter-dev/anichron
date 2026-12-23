@@ -11,8 +11,8 @@ internal static class NextWorkTool
         => NextWorkCommand.RunAsync(
             arguments,
             new GitHubSnapshot(
-                new GhCli(seams.Runner, seams.WorkingDirectory),
-                new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log),
+                new IssueTrackerPort(new GhCli(seams.Runner, seams.WorkingDirectory)),
+                new WorktreesPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)),
                 new LabelScripts(seams.Runner, seams.WorkingDirectory)),
             seams.Output,
             ct);

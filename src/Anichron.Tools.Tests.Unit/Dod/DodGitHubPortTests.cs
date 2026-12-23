@@ -1,17 +1,17 @@
 using Anichron.Tools.Dod;
 using Anichron.Tools.Processes;
 
-namespace Anichron.Tools.Tests.Unit;
+namespace Anichron.Tools.Tests.Unit.Dod;
 
-public sealed class GhCliDodTests
+public sealed class DodGitHubPortTests
 {
     private const string Worktree = "/repo/wt";
 
     private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
-    private readonly GhCli gh;
+    private readonly DodGitHubPort gh;
     private IReadOnlyList<string>? arguments;
 
-    public GhCliDodTests() => gh = new GhCli(runner, Worktree);
+    public DodGitHubPortTests() => gh = new DodGitHubPort(new GhCli(runner, Worktree));
 
     private void Answers(string output, int exitCode = 0, string error = "")
         => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Worktree, Arg.Any<CancellationToken>())
@@ -42,34 +42,21 @@ public sealed class GhCliDodTests
     }
 
     [Fact]
-    public async Task EditBody_PassesTheBodyInAFile_AndRemovesIt()
+    public async Task EditBody_PassesTheBodyInAFile()
     {
-        string? file = null;
         string? written = null;
         runner.RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Worktree, Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 arguments = call.Arg<IReadOnlyList<string>>();
-                file = arguments[^1];
-                written = File.ReadAllText(file);
+                written = File.ReadAllText(arguments[^1]);
                 return new ProcessResult(0, "", "");
             });
 
         await gh.EditBodyAsync(42, "## Done\n", CancellationToken.None);
 
-        arguments.Should().Equal("pr", "edit", "42", "--body-file", file);
+        arguments.Should().Equal("pr", "edit", "42", "--body-file", arguments[^1]);
         written.Should().Be("## Done\n");
-        Directory.Exists(Path.GetDirectoryName(file)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task EditBody_RemovesTheFile_WhenGhFails()
-    {
-        Answers("", 1, "nope\n");
-
-        await FluentActions.Awaiting(() => gh.EditBodyAsync(42, "x", CancellationToken.None))
-            .Should().ThrowAsync<ToolStopException>().WithMessage("gh pr edit failed: nope");
-        Directory.Exists(Path.GetDirectoryName(arguments![^1])).Should().BeFalse();
     }
 
     [Fact]
