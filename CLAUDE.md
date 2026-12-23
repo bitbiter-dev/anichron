@@ -159,6 +159,7 @@ Mutants that flip between runs:
   - The API never touches `AnichronDbContext` outside DI wiring (`api-reaches-data-through-repositories`, `only-worker-writes-media`).
   - The one exception: `AssetInteraction`, written by the API through `IAssetInteractionWriter` (plain records in and out): one asset, or `hidden` on a batch. It checks only `VisibleTo`, never `NotHiddenFor`, so a hidden asset can be unhidden. A first write that loses the `(UserId, AssetId)` race reloads and reapplies once.
 - **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config (`IStorageConfigStopper`) or deleting a user (`IUserStopper`) runs its own, both in `EfStorageConfigStopper`, and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
+  - An account change runs its own transaction too, under a lock on the user's row (`EfUserRepository.ChangeAccountAsync`, ADR 0031).
   - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
   - A user's deletion deletes the user's configs only when none has running work (`StopUserAsync`, same section).
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.

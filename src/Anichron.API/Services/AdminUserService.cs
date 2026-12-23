@@ -1,4 +1,3 @@
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
@@ -18,7 +17,6 @@ public sealed record AdminUserDetail(User User, int AssetCount);
 
 public sealed class AdminUserService(
     IUserRepository users,
-    IUnitOfWork unitOfWork,
     IClock clock,
     IGuidFactory guidFactory,
     IRefreshTokenRepository refreshTokens,
@@ -36,11 +34,10 @@ public sealed class AdminUserService(
     public Task<ServiceResult<User, IUpdateUserError>> UpdateAsync(Guid callerId, Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct)
         => callerId == targetId
             ? Task.FromResult<ServiceResult<User, IUpdateUserError>>(new CannotModifySelf())
-            : Reapply.OnceAsync(unitOfWork, () => TryUpdateAsync(targetId, isAdmin, isDisabled, ct));
+            : users.ChangeAccountAsync(targetId, (user, renew) => UpdateLockedAsync(user, renew, isAdmin, isDisabled, ct), ct);
 
-    private async Task<ServiceResult<User, IUpdateUserError>> TryUpdateAsync(Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct)
+    private async Task<ServiceResult<User, IUpdateUserError>> UpdateLockedAsync(User? user, Action<Guid> renew, bool? isAdmin, bool? isDisabled, CancellationToken ct)
     {
-        var user = await users.FindByIdWithConfigsAsync(targetId, ct);
         if (user is null)
             return new UserNotFound();
 
@@ -51,15 +48,9 @@ public sealed class AdminUserService(
 
         user.IsAdmin = isAdmin ?? user.IsAdmin;
         user.IsDisabled = isDisabled ?? user.IsDisabled;
-        user.RenewSecurityStamp(guidFactory.NewGuid());
-
-        await unitOfWork.ExecuteInTransactionAsync(async () =>
-        {
-            if (disabledChanges && user.IsDisabled)
-                await refreshTokens.RevokeAllActiveByUserIdAsync(targetId, clock.GetCurrentInstant(), ct);
-
-            await unitOfWork.SaveChangesAsync(ct);
-        }, ct);
+        renew(guidFactory.NewGuid());
+        if (disabledChanges && user.IsDisabled)
+            await refreshTokens.RevokeAllActiveByUserIdAsync(user.Id, clock.GetCurrentInstant(), ct);
 
         return user;
     }
