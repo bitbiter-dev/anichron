@@ -148,7 +148,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
         string connectionString, CancellationToken ct, params (string Hash, Instant ExpiresAt)[] tokens)
     {
         await using var db = PostgresServer.Context(connectionString);
-        var user = new User { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
         db.Users.Add(user);
         foreach (var (hash, expiresAt) in tokens)
         {

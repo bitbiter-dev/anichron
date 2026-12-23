@@ -30,8 +30,8 @@ public sealed class WorkScopeTests(PostgresServer server)
         var (mira, miraConfig, alice, aliceConfig) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using var db = work.CreateDbContext();
         db.Users.AddRange(
-            new User { Id = mira, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" },
-            new User { Id = alice, Username = "alice", Email = "alice@example.com", PasswordHash = "hash" });
+            new User { SecurityStamp = Guid.Empty, Id = mira, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" },
+            new User { SecurityStamp = Guid.Empty, Id = alice, Username = "alice", Email = "alice@example.com", PasswordHash = "hash" });
         db.StorageConfigs.AddRange(
             new UserStorageConfig { Id = miraConfig, UserId = mira, RootPath = "/data/originals/mira" },
             new UserStorageConfig { Id = aliceConfig, UserId = alice, RootPath = "/data/originals/alice" });

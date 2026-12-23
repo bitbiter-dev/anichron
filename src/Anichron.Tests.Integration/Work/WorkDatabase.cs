@@ -93,7 +93,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<Guid> ConfigAsync(string name, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var user = new User { Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
         var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = $"/data/originals/{name}" };
         db.Users.Add(user);
         db.StorageConfigs.Add(config);
@@ -104,7 +104,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<(Guid User, Guid[] Configs)> UserWithConfigsAsync(string name, int configs, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var user = new User { Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
         var ids = Enumerable.Range(0, configs).Select(_ => Guid.NewGuid()).ToArray();
         db.Users.Add(user);
         db.StorageConfigs.AddRange(ids.Select((id, i) => new UserStorageConfig { Id = id, UserId = user.Id, RootPath = $"/data/originals/{name}/{i}" }));

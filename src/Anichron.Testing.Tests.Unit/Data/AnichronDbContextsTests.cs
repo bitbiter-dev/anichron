@@ -11,7 +11,7 @@ public sealed class AnichronDbContextsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static User NewUser() => new() { Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+    private static User NewUser() => new() { SecurityStamp = Guid.Empty, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
 
     [Fact]
     public async Task InMemory_WithoutAName_IsADatabaseOfItsOwnAsync()

@@ -42,6 +42,7 @@ public sealed class PasswordResetServiceTests
         {
             var user = new User
             {
+                SecurityStamp = Guid.Empty,
                 Id = Guid.NewGuid(),
                 Username = "mira",
                 Email = "mira@example.com",

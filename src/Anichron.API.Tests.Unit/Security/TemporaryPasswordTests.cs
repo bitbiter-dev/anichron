@@ -9,7 +9,7 @@ public sealed class TemporaryPasswordTests
     public async Task Issue_ReturnsAPassphraseTheUsersNewHashVerifies()
     {
         using var hasher = new Argon2PasswordHasher();
-        var user = new User { PasswordHash = "previous hash" };
+        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "previous hash" };
 
         string passphrase;
         using (var hashing = await hasher.ReserveAsync(TestContext.Current.CancellationToken))
@@ -26,7 +26,7 @@ public sealed class TemporaryPasswordTests
     [Fact]
     public void Issue_ForcesAPasswordChange()
     {
-        var user = new User { MustChangePassword = false };
+        var user = new User { SecurityStamp = Guid.Empty, MustChangePassword = false };
 
         TemporaryPassword.Issue(user, Substitute.For<IPasswordHashing>());
 

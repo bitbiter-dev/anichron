@@ -11,6 +11,7 @@ public sealed class UserRepositoryTests
     private static User MakeUser(string username = "alice", string email = "alice@example.com")
         => new()
         {
+            SecurityStamp = Guid.Empty,
             Id = Guid.NewGuid(),
             Username = username,
             Email = email,

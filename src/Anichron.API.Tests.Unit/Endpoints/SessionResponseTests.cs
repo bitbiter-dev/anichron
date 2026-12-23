@@ -23,6 +23,7 @@ public sealed class SessionResponseTests
         TimeSpan.FromMinutes(15),
         new User
         {
+            SecurityStamp = Guid.Empty,
             Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
             Username = "alice",
             Email = "alice@example.com",
@@ -107,7 +108,7 @@ public sealed class SessionResponseTests
             TestContext.Current.CancellationToken);
 
         (await BodyAsync(response)).Should().Be(Session + "}");
-        CookieNames(response).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
+        CookieNames(response).Should().BeEquivalentTo(AuthEndpoints.RefreshTokenCookieName, "__Secure-media_token");
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class SessionResponseTests
         using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         (await BodyAsync(response)).Should().Be(Session + "}");
-        CookieNames(response).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
+        CookieNames(response).Should().BeEquivalentTo(AuthEndpoints.RefreshTokenCookieName, "__Secure-media_token");
     }
 
     [Fact]
@@ -148,7 +149,7 @@ public sealed class SessionResponseTests
 
         ((int)response.StatusCode).Should().Be(200);
         (await BodyAsync(response)).Should().Be(Session + "}");
-        CookieNames(response).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
+        CookieNames(response).Should().BeEquivalentTo(AuthEndpoints.RefreshTokenCookieName, "__Secure-media_token");
     }
 
     [Fact]
@@ -209,7 +210,7 @@ public sealed class SessionResponseTests
             logout.Headers.Contains("Set-Cookie").Should().BeFalse();
             ((int)refresh.StatusCode).Should().Be(401);
             refresh.Headers.GetValues("Clear-Site-Data").Should().Equal("\"cache\"");
-            CookieNames(refresh).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
+            CookieNames(refresh).Should().BeEquivalentTo(AuthEndpoints.RefreshTokenCookieName, "__Secure-media_token");
         });
         await auth.DidNotReceive().SignOutAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }

@@ -11,7 +11,7 @@ public sealed class RefreshTokenRepositoryTests
     private static readonly Instant Epoch = Instant.FromUtc(2024, 1, 1, 0, 0);
 
     private static User MakeUser(string username = "alice")
-        => new() { Id = Guid.NewGuid(), Username = username, Email = $"{username}@example.com", PasswordHash = "hash" };
+        => new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = username, Email = $"{username}@example.com", PasswordHash = "hash" };
 
     private static RefreshToken MakeToken(Guid userId, string hash = "abc", Instant? revokedAt = null)
         => new()

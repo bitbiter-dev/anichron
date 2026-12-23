@@ -15,7 +15,7 @@ public sealed class SessionResponseMapperTests
     private static readonly Instant FixedNow = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
 
     private const string ExpiredRefreshCookie =
-        "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly";
+        $"{AuthEndpoints.RefreshTokenCookieName}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly";
 
     private const string ExpiredMediaCookie =
         "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly";
@@ -49,7 +49,7 @@ public sealed class SessionResponseMapperTests
             RequestServices = services.BuildServiceProvider(),
         };
         if (withRefreshCookie)
-            http.Request.Headers.Cookie = "__Host-refresh_token=old_token";
+            http.Request.Headers.Cookie = $"{AuthEndpoints.RefreshTokenCookieName}=old_token";
         http.Response.Body = new MemoryStream();
         return http;
     }
@@ -74,7 +74,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetRegistrationResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User()),
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }),
             http);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
@@ -82,7 +82,7 @@ public sealed class SessionResponseMapperTests
         Assert.Multiple(() =>
         {
             http.Response.StatusCode.Should().Be(200);
-            SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+            SetCookiesNamed(http, AuthEndpoints.RefreshTokenCookieName).Should().Equal(
                 "__Host-refresh_token=ref_token; expires=Thu, 08 Jan 2026 12:00:00 GMT; path=/; secure; samesite=strict; httponly");
             body.Should().Contain("acc_token");
             body.Should().NotContain("ref_token");
@@ -100,7 +100,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetLoginResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User()), http, setCookie: true);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http, setCookie: true);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
         var setCookie = http.Response.Headers.SetCookie.ToString();
@@ -108,7 +108,7 @@ public sealed class SessionResponseMapperTests
         Assert.Multiple(() =>
         {
             http.Response.StatusCode.Should().Be(200);
-            setCookie.Should().Contain("__Host-refresh_token=ref_token");
+            setCookie.Should().Contain($"{AuthEndpoints.RefreshTokenCookieName}=ref_token");
             body.Should().Contain("acc_token");
             body.Should().NotContain("ref_token");
         });
@@ -121,7 +121,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetLoginResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User()), http, setCookie: false);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http, setCookie: false);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
 
@@ -145,13 +145,13 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetRefreshResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User()), http);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http);
         await result.ExecuteAsync(http);
 
         Assert.Multiple(() =>
         {
             http.Response.StatusCode.Should().Be(200);
-            http.Response.Headers.SetCookie.ToString().Should().Contain("__Host-refresh_token=ref_token");
+            http.Response.Headers.SetCookie.ToString().Should().Contain($"{AuthEndpoints.RefreshTokenCookieName}=ref_token");
         });
     }
 
@@ -162,7 +162,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetRefreshResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User()), http);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
 
@@ -198,7 +198,7 @@ public sealed class SessionResponseMapperTests
             http.Response.StatusCode.Should().Be(401);
             body.Should().Contain($"\"code\":\"{code}\"");
             http.Response.Headers["Clear-Site-Data"].ToString().Should().Be("\"cache\"");
-            SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+            SetCookiesNamed(http, AuthEndpoints.RefreshTokenCookieName).Should().Equal(
                 ExpiredRefreshCookie);
             SetCookiesNamed(http, "__Secure-media_token").Should().Equal(
                 ExpiredMediaCookie);
@@ -232,7 +232,7 @@ public sealed class SessionResponseMapperTests
 
     private static async Task<HttpContext> SignInAsync(SessionResponseMapper testee, string kind, bool setCookie, User? user = null)
     {
-        var tokens = new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), user ?? new User());
+        var tokens = new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), user ?? new User { SecurityStamp = Guid.Empty });
         var http = NewHttp(withRefreshCookie: setCookie);
         var result = kind switch
         {
@@ -293,7 +293,7 @@ public sealed class SessionResponseMapperTests
     [MemberData(nameof(SignInsWithAndWithoutAStorageConfig))]
     public async Task SignIn_SaysInTheUserProfileWhetherTheUserHasAStorageConfig(string kind, bool hasStorageConfig)
     {
-        var user = new User { Id = Guid.Parse("33333333-3333-3333-3333-333333333333") };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("33333333-3333-3333-3333-333333333333") };
         var fixture = new TestFixture();
         fixture.StorageConfigs.AnyEnabledByUserIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
 
@@ -310,7 +310,7 @@ public sealed class SessionResponseMapperTests
     [InlineData("refresh", null, "\"language\":null")]
     public async Task SignIn_CarriesTheUsersLanguageInTheProfile(string kind, string? language, string expected)
     {
-        var user = new User { Id = Guid.Parse("33333333-3333-3333-3333-333333333333"), Language = language };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("33333333-3333-3333-3333-333333333333"), Language = language };
 
         var http = await SignInAsync(new TestFixture().CreateTestee(), kind, setCookie: true, user);
 
@@ -339,7 +339,7 @@ public sealed class SessionResponseMapperTests
 
         testee.ClearSession(http);
 
-        SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+        SetCookiesNamed(http, AuthEndpoints.RefreshTokenCookieName).Should().Equal(
             ExpiredRefreshCookie);
     }
 

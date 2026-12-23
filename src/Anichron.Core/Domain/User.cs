@@ -14,7 +14,7 @@ public class User : IUserSettings
     public bool IsAdmin { get; set; }
     public bool IsDisabled { get; set; }
     public bool MustChangePassword { get; set; }
-    public Guid SecurityStamp { get; init; }
+    public required Guid SecurityStamp { get; init; }
     public bool StoryOpeningEnabled { get; set; } = true;
     public bool StoryReactionsEnabled { get; set; } = true;
     public bool StoryYearChangeEnabled { get; set; } = true;

@@ -23,7 +23,7 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         await using (var db = work.CreateDbContext())
         {
-            var user = new User { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+            var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
             db.Users.Add(user);
             db.RefreshTokens.AddRange(
                 new RefreshToken { Id = Guid.NewGuid(), UserId = user.Id, TokenHash = "expired", ExpiresAt = WorkDatabase.Start - Duration.FromDays(1) },

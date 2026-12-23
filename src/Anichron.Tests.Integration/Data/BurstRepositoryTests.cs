@@ -31,7 +31,7 @@ public sealed class BurstRepositoryTests(PostgresServer server)
         };
 
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
         db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" });
         db.Bursts.AddRange(
             new Burst { Id = kept, CreatedAt = Now },
