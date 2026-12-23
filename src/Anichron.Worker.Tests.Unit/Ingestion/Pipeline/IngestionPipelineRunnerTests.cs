@@ -4,6 +4,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,7 @@ public sealed class IngestionPipelineRunnerTests
         Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.Parse("abababab-abab-abab-abab-abababababab"),
+        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
         ContentHash = "0123456789abcdef",
     };
 

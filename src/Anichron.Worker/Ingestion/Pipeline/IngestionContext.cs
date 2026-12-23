@@ -19,10 +19,10 @@ internal sealed class IngestionContext
     public required Guid AttemptId { get; init; }
 
     /// <summary>The item's primary file, held for the whole item.</summary>
-    public OriginalFile Original { get; init; } = null!;
+    public required OriginalFile Original { get; init; }
 
     /// <summary>The item's Live Photo video, held for the whole item.</summary>
-    public OriginalFile? SecondaryOriginal { get; init; }
+    public HeldSecondaryFile? Secondary { get; init; }
 
     public Guid AssetId { get; set; }
 
@@ -48,7 +48,7 @@ internal sealed class IngestionContext
     /// <summary>The held file at a path of the item.</summary>
     /// <param name="relativePath">The primary file's path or its video's.</param>
     public OriginalFile OriginalAt(string relativePath)
-        => relativePath == Item.SecondaryFile?.RelativePath ? SecondaryOriginal! : Original;
+        => Secondary is { } secondary && relativePath == secondary.File.RelativePath ? secondary.Original : Original;
 
     public void StageSoftDeleted() => StagedSoftDeleted++;
 

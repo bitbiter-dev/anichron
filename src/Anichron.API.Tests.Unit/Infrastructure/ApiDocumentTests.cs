@@ -113,6 +113,20 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         }
     }
 
+    [Fact]
+    public void OnlyProblemSchemas_CarryTheErrorCode()
+        => composed.Value.Components!.Schemas!
+            .Where(schema => schema.Value.Properties?.ContainsKey("code") == true)
+            .Select(schema => schema.Key)
+            .Should().BeEquivalentTo("ProblemDetails", "HttpValidationProblemDetails", "SignInProblemDetails", "SignInValidationProblemDetails");
+
+    [Fact]
+    public void OnlyValidationProblemSchemas_ListFieldErrors()
+        => composed.Value.Components!.Schemas!
+            .Where(schema => schema.Value.Properties?.ContainsKey("errors") == true)
+            .Select(schema => schema.Key)
+            .Should().BeEquivalentTo("HttpValidationProblemDetails", "SignInValidationProblemDetails");
+
     [Theory]
     [InlineData("SignInProblemDetails")]
     [InlineData("SignInValidationProblemDetails")]

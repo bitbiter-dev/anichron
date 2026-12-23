@@ -646,7 +646,7 @@ public sealed class FileIngestionPipelineTests
     }
 
     [Fact]
-    public async Task RunAsync_FileRefusedAtListing_IsSkippedAsALinkAndNotFoundAsync()
+    public async Task RunAsync_FileRefusedAtListing_IsCountedAsALinkWarnedAsRefusedAndNotFoundAsync()
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/data/originals/mira/2024/real.jpg", new MockFileData([]));
@@ -659,7 +659,7 @@ public sealed class FileIngestionPipelineTests
         result.Result.Should().Be(new CrawlResult(Found: 1, Processed: 1, Failed: 0) { SkippedLinks = 1 });
         result.FoundPaths.Should().BeEquivalentTo("2024/real.jpg");
         fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning)
-            .Which.Message.Should().Be("Skipping link 2024/swapped.jpg: a crawl never follows links.");
+            .Which.Message.Should().Be("Skipping 2024/swapped.jpg: it is a link, sits behind one, or is not a regular file.");
     }
 
     [Theory]
@@ -756,7 +756,7 @@ public sealed class FileIngestionPipelineTests
             .Returns(call =>
             {
                 var context = call.Arg<IngestionContext>();
-                held.Add((context.Original.Length, context.SecondaryOriginal!.Length, fixture.Originals.HeldCount));
+                held.Add((context.Original.Length, context.Secondary!.Original.Length, fixture.Originals.HeldCount));
                 return Task.CompletedTask;
             });
 

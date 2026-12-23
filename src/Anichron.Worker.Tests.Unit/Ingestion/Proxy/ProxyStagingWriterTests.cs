@@ -3,6 +3,7 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using NodaTime;
@@ -43,6 +44,7 @@ public sealed class ProxyStagingWriterTests
         Item = new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
         AttemptId = AttemptId,
+        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/data/originals/mira/photo.jpg"),
         ContentHash = "0123456789abcdef",
     };
 

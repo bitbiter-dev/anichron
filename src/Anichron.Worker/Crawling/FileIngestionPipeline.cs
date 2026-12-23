@@ -165,7 +165,7 @@ internal sealed partial class FileIngestionPipeline(
             return FileFingerprint.Unread;
         }
 
-        Log.LinkSkipped(logger, relativePath);
+        Log.FileRefused(logger, relativePath);
         tally.LinkSkipped();
         return null;
     }
@@ -237,8 +237,8 @@ internal sealed partial class FileIngestionPipeline(
             try
             {
                 using var original = originals.OpenOrRefuse(config.RootPath, item.RelativePath);
-                using var secondaryOriginal = item.SecondaryFile is { } secondary
-                    ? originals.OpenOrRefuse(config.RootPath, secondary.RelativePath)
+                using var secondary = item.SecondaryFile is { } file
+                    ? new HeldSecondaryFile(file, originals.OpenOrRefuse(config.RootPath, file.RelativePath))
                     : null;
                 var context = new IngestionContext
                 {
@@ -246,7 +246,7 @@ internal sealed partial class FileIngestionPipeline(
                     Config = config,
                     AttemptId = guidFactory.NewGuid(),
                     Original = original,
-                    SecondaryOriginal = secondaryOriginal,
+                    Secondary = secondary,
                 };
                 await runner.RunAsync(context, ct);
                 tally.Processed(context);
@@ -297,6 +297,9 @@ internal sealed partial class FileIngestionPipeline(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping link {Path}: a crawl never follows links.")]
         public static partial void LinkSkipped(ILogger logger, string path);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping {Path}: it is a link, sits behind one, or is not a regular file.")]
+        public static partial void FileRefused(ILogger logger, string path);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping unreadable folder {Path}.")]
         public static partial void DirectoryUnreadable(ILogger logger, string path, Exception ex);

@@ -29,7 +29,7 @@ export function ForcedPasswordPage() {
 
 function PasswordFormFields({ form }: { form: PasswordForm }) {
   const { t } = useTranslation();
-  const { control, onSubmit, formError, fieldError, currentTriesLeft, retryIn, blocked } = form;
+  const { control, onSubmit, formError, fieldError, fieldCount, retryIn, blocked } = form;
   return (
     <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormStatus error={formError} retryIn={retryIn} />
@@ -40,7 +40,7 @@ function PasswordFormFields({ form }: { form: PasswordForm }) {
         type="password"
         autoComplete="current-password"
         error={fieldError('currentPassword')}
-        errorCount={currentTriesLeft}
+        errorCount={fieldCount('currentPassword')}
       />
       <FormField
         control={control}

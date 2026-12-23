@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using System.Text.Json.Nodes;
@@ -15,14 +14,27 @@ internal sealed class ProblemCodeDocumentTransformer : IOpenApiDocumentTransform
     {
         var schemas = document.Components!.Schemas!;
         document.AddComponent(errorCodeSchema, ErrorCode());
-        foreach (var name in new[] { nameof(ProblemDetails), nameof(HttpValidationProblemDetails), nameof(SignInProblemDetails), nameof(SignInValidationProblemDetails) })
-            schemas[name].Properties![ApiProblems.CodeExtension] = new OpenApiSchemaReference(errorCodeSchema, document);
-
-        foreach (var name in new[] { nameof(HttpValidationProblemDetails), nameof(SignInValidationProblemDetails) })
-            schemas[name].Properties![errorsProperty] = FieldErrors(document);
+        foreach (var name in ProblemSchemas(document))
+        {
+            var properties = schemas[name].Properties!;
+            properties[ApiProblems.CodeExtension] = new OpenApiSchemaReference(errorCodeSchema, document);
+            if (properties.ContainsKey(errorsProperty))
+                properties[errorsProperty] = FieldErrors(document);
+        }
 
         return Task.CompletedTask;
     }
+
+    private static HashSet<string> ProblemSchemas(OpenApiDocument document)
+        => [.. document.Paths
+            .SelectMany(path => path.Value.Operations!.Values)
+            .SelectMany(operation => operation.Responses!.Values)
+            .SelectMany(response => response.Content ?? new Dictionary<string, IOpenApiMediaType>())
+            .Where(media => media.Key == EndpointResponses.ProblemContentType)
+            .Select(media => media.Value.Schema)
+            .OfType<OpenApiSchemaReference>()
+            .Select(schema => schema.Reference.Id)
+            .OfType<string>()];
 
     private static OpenApiSchema FieldErrors(OpenApiDocument document)
         => new()

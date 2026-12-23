@@ -93,7 +93,7 @@ public sealed class KnownFileReconcilerTests
         {
             Item = item,
             Original = FakeOriginalFiles.PrimaryOf(item),
-            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item),
+            Secondary = FakeOriginalFiles.SecondaryOf(item),
             Config = new UserStorageConfig { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             ContentHash = "abc123",

@@ -533,7 +533,7 @@ public sealed class ClassificationMiddlewareTests
     {
         Item = item,
         Original = FakeOriginalFiles.PrimaryOf(item),
-        SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item),
+        Secondary = FakeOriginalFiles.SecondaryOf(item),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = "b0b0",

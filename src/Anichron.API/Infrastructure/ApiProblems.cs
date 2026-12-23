@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using System.Reflection;
+using static System.Globalization.CultureInfo;
 
 namespace Anichron.API.Infrastructure;
 
@@ -9,41 +10,35 @@ internal static class ApiProblems
     internal const string CodeExtension = "code";
     internal const string TriesLeftExtension = "triesLeft";
 
-    internal static IResult Problem(int statusCode, string code, string detail)
-        => Results.Problem(detail: detail, statusCode: statusCode, extensions: Extensions(code));
-
-    /// <summary>A failure that also says how many wrong sign-in tries its name has left.</summary>
+    /// <summary>A failure, which may also say how many wrong sign-in tries its name has left.</summary>
     /// <param name="statusCode">The response status.</param>
     /// <param name="code">The failure's code.</param>
     /// <param name="detail">The English text.</param>
-    /// <param name="triesLeft">The tries left.</param>
-    internal static IResult Problem(int statusCode, string code, string detail, int triesLeft)
-    {
-        var extensions = Extensions(code);
-        extensions[TriesLeftExtension] = triesLeft;
-        return Results.Problem(detail: detail, statusCode: statusCode, extensions: extensions);
-    }
+    /// <param name="triesLeft">The tries left, or null when the failure does not count them.</param>
+    internal static IResult Problem(int statusCode, string code, string detail, int? triesLeft = null)
+        => Results.Problem(detail: detail, statusCode: statusCode, extensions: Extensions(code, triesLeft));
 
     /// <summary>A failure of one request field, with <paramref name="code"/> also listed under that field in <c>errors</c>.</summary>
     /// <param name="statusCode">The response status.</param>
     /// <param name="code">The failure's code.</param>
     /// <param name="field">The request field, as the client names it in JSON.</param>
     /// <param name="detail">The English text.</param>
-    internal static IResult FieldProblem(int statusCode, string code, string field, string detail)
-        => Results.ValidationProblem(FieldErrors(field, code), detail: detail, statusCode: statusCode, extensions: Extensions(code));
+    /// <param name="triesLeft">The wrong sign-in tries its name has left, or null when the failure does not count them.</param>
+    internal static IResult FieldProblem(int statusCode, string code, string field, string detail, int? triesLeft = null)
+        => Results.ValidationProblem(
+            FieldErrors(field, code), detail: detail, statusCode: statusCode, extensions: Extensions(code, triesLeft));
 
-    /// <summary>A failure of one request field that also says how many wrong sign-in tries its name has left.</summary>
-    /// <param name="statusCode">The response status.</param>
-    /// <param name="code">The failure's code.</param>
-    /// <param name="field">The request field, as the client names it in JSON.</param>
-    /// <param name="detail">The English text.</param>
-    /// <param name="triesLeft">The tries left.</param>
-    internal static IResult FieldProblem(int statusCode, string code, string field, string detail, int triesLeft)
-    {
-        var extensions = Extensions(code);
-        extensions[TriesLeftExtension] = triesLeft;
-        return Results.ValidationProblem(FieldErrors(field, code), detail: detail, statusCode: statusCode, extensions: extensions);
-    }
+    /// <summary>The 503 a client retries after <paramref name="retryAfterSeconds"/>.</summary>
+    /// <param name="retryAfterSeconds">The wait the response asks for.</param>
+    internal static IResult ServiceUnavailable(int retryAfterSeconds)
+        => RetryAfter(
+            retryAfterSeconds,
+            Problem(StatusCodes.Status503ServiceUnavailable, ErrorCodes.ServiceUnavailable, ProblemMessages.ServiceUnavailable));
+
+    /// <summary><paramref name="problem"/> with a <c>Retry-After</c> header.</summary>
+    /// <param name="seconds">The wait the header asks for.</param>
+    /// <param name="problem">The response.</param>
+    internal static IResult RetryAfter(int seconds, IResult problem) => new RetryAfterResult(seconds, problem);
 
     /// <summary>A 400 for one request field, with <paramref name="code"/> also listed under that field in <c>errors</c>.</summary>
     /// <param name="code">The failure's code.</param>
@@ -54,7 +49,22 @@ internal static class ApiProblems
 
     private static Dictionary<string, string[]> FieldErrors(string field, string code) => new() { [field] = [code] };
 
-    private static Dictionary<string, object?> Extensions(string code) => new() { [CodeExtension] = code };
+    private static Dictionary<string, object?> Extensions(string code, int? triesLeft = null)
+    {
+        var extensions = new Dictionary<string, object?> { [CodeExtension] = code };
+        if (triesLeft is { } count)
+            extensions[TriesLeftExtension] = count;
+        return extensions;
+    }
+
+    private sealed class RetryAfterResult(int seconds, IResult problem) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.RetryAfter = seconds.ToString(InvariantCulture);
+            return problem.ExecuteAsync(httpContext);
+        }
+    }
 }
 
 internal static class ErrorCodes
