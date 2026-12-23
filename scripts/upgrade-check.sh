@@ -185,11 +185,11 @@ remove_stacks() {
   done
 }
 
-# volume_kept: whether the volume the release's database started in is there.
+# volume_kept <volume>: whether that volume is there.
 volume_kept() {
   local volumes
   volumes=$(docker volume ls --quiet) || broken 'docker could not list the volumes'
-  grep -qxF -- "$volume" <<<"$volumes"
+  grep -qxF -- "$1" <<<"$volumes"
 }
 
 started=false
@@ -380,13 +380,13 @@ say "restoring the back-up for $label into the removed database"
 stack_log
 previous_version
 doc_step remove-database
-! volume_kept || failures+=("the doc's \`remove-database\` left the database's volume $volume")
+! volume_kept "$volume" || failures+=("the doc's \`remove-database\` left the database's volume $volume")
 restore "$label" "$previous/src/Anichron.UI" read-back-release
 
 say 'restoring the back-up for the new images into a new project'
 stack_log
 doc_step keep-database
-volume_kept || failures+=("the doc's \`keep-database\` removed the database's volume $volume")
+volume_kept "$volume" || failures+=("the doc's \`keep-database\` removed the database's volume $volume")
 export COMPOSE_PROJECT_NAME=anichron-upgrade-restored
 new_version
 restore 'the new images' "$root/src/Anichron.UI" read-back-restored
