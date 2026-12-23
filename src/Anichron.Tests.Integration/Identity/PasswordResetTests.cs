@@ -35,7 +35,7 @@ public sealed class PasswordResetTests(PostgresServer server)
         await using (var db = PostgresServer.Context(connectionString))
         {
             temporaryPassword = await new PasswordResetService(
-                new EfUserRepository(db), db, clock, Substitute.For<IGuidFactory>(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db))
+                new EfUserRepository(db), clock, Substitute.For<IGuidFactory>(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db))
                 .ResetAsync(userId, ct);
         }
 

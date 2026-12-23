@@ -1,5 +1,4 @@
 using Anichron.API.Security;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 
@@ -22,7 +21,6 @@ public interface IPasswordResetService
 
 public sealed class PasswordResetService(
     IUserRepository users,
-    IUnitOfWork unitOfWork,
     IClock clock,
     IGuidFactory guidFactory,
     IPasswordHasher passwordHasher,
@@ -36,27 +34,19 @@ public sealed class PasswordResetService(
         => ResetChangingAsync(userId, static user => (user.IsAdmin, user.IsDisabled) = (true, false), ct);
 
     private Task<string?> ResetChangingAsync(Guid userId, Action<User> change, CancellationToken ct)
-        => Reapply.OnceAsync(unitOfWork, () => TryResetAsync(userId, change, ct));
-
-    private async Task<string?> TryResetAsync(Guid userId, Action<User> change, CancellationToken ct)
     {
-        var user = await users.FindByIdAsync(userId, ct);
-        if (user is null)
-            return null;
-
-        change(user);
-
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
-        user.RenewSecurityStamp(guidFactory.NewGuid());
-        var now = clock.GetCurrentInstant();
-
-        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        var temporaryPassword = TemporaryPassword.Generate(passwordHasher);
+        return users.ChangeAccountAsync(userId, async (user, renew) =>
         {
-            await refreshTokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
-            await signInFailures.ClearAsync([user.Username, user.Email], ct);
-            await unitOfWork.SaveChangesAsync(ct);
-        }, ct);
+            if (user is null)
+                return null;
 
-        return temporaryPassword;
+            change(user);
+            var passphrase = temporaryPassword.GiveTo(user);
+            renew(guidFactory.NewGuid());
+            await refreshTokens.RevokeAllActiveByUserIdAsync(userId, clock.GetCurrentInstant(), ct);
+            await signInFailures.ClearAsync([user.Username, user.Email], ct);
+            return passphrase;
+        }, ct);
     }
 }

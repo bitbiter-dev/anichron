@@ -79,8 +79,8 @@ public sealed class AuthService(
             Username = normalizedUsername,
             Email = normalizedEmail,
             PasswordHash = passwordHasher.Hash(password),
+            SecurityStamp = guidFactory.NewGuid(),
         };
-        user.RenewSecurityStamp(guidFactory.NewGuid());
 
         users.Add(user);
         invite.UsedAt = now;
@@ -153,14 +153,14 @@ public sealed class AuthService(
         => tokenService.RefreshAsync(rawToken, ct);
 
     public Task SignOutAsync(Guid userId, string? rawToken, CancellationToken ct)
-        => Reapply.OnceAsync(unitOfWork, async () =>
+        => users.ChangeAccountAsync(userId, async (user, renew) =>
         {
-            if (await users.FindByIdAsync(userId, ct) is { } user)
-                user.RenewSecurityStamp(guidFactory.NewGuid());
+            if (user is not null)
+                renew(guidFactory.NewGuid());
             if (rawToken is not null)
                 await tokenService.RevokeAsync(rawToken, ct);
-            return await unitOfWork.SaveChangesAsync(ct);
-        });
+            return user;
+        }, ct);
 
     public async Task<ServiceResult<AuthTokens, IChangePasswordError>> ChangePasswordAsync(AccessToken token, string currentPassword, string newPassword, CancellationToken ct)
     {
@@ -168,39 +168,32 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(currentPassword);
         ArgumentNullException.ThrowIfNull(newPassword);
 
-        var user = await users.FindByIdAsync(token.UserId, ct);
-        if (user is null || !passwordHasher.Verify(currentPassword, user.PasswordHash))
+        var loaded = await users.FindByIdAsync(token.UserId, ct);
+        if (loaded is null || !passwordHasher.Verify(currentPassword, loaded.PasswordHash))
             return new CurrentPasswordWrong();
 
-        if (user.IsDisabled)
+        if (loaded.IsDisabled)
             return new AccountDisabled();
 
-        if (user.SecurityStamp != token.Stamp)
+        if (loaded.SecurityStamp != token.Stamp)
             return new AccessTokenStale();
 
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)
             return rejected;
 
-        user.PasswordHash = passwordHasher.Hash(newPassword);
-        user.MustChangePassword = false;
-        user.RenewSecurityStamp(guidFactory.NewGuid());
-        var tokens = await tokenService.IssueAsync(user, ct);
-        try
+        var newHash = passwordHasher.Hash(newPassword);
+        return await users.ChangeAccountAsync<ServiceResult<AuthTokens, IChangePasswordError>>(token.UserId, async (user, renew) =>
         {
-            await unitOfWork.ExecuteInTransactionAsync(async () =>
-            {
-                var now = clock.GetCurrentInstant();
-                await refreshTokens.RevokeAllActiveByUserIdAsync(user.Id, now, ct);
-                await unitOfWork.SaveChangesAsync(ct);
-            }, ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return new AccessTokenStale();
-        }
+            if (user is null || user.SecurityStamp != token.Stamp)
+                return new AccessTokenStale();
 
-        return tokens;
+            user.PasswordHash = newHash;
+            user.MustChangePassword = false;
+            renew(guidFactory.NewGuid());
+            await refreshTokens.RevokeAllActiveByUserIdAsync(user.Id, clock.GetCurrentInstant(), ct);
+            return await tokenService.IssueAsync(user, ct);
+        }, ct);
     }
 
     public async Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, bool isAdmin, CancellationToken ct)
