@@ -202,11 +202,11 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             }
             else if (path.Contains('/', StringComparison.Ordinal))
             {
-                await RunReadersAsync(path, ct);
                 await ClassifyAsync(path, beyond, ct);
             }
         }
 
+        await RunReadersAsync(ct);
         if (roots.Count > 0)
             reasons.Add($"a shared build input changed: {Joined(roots)}");
         if (beyond.Count > 0)
@@ -245,16 +245,23 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         }
     }
 
-    /// <summary>Runs whole the target project whose unit tests include the changed non-C# file at <paramref name="path"/>.</summary>
-    /// <param name="path">Relative to <c>src/</c>.</param>
+    /// <summary>
+    /// Runs whole each target project whose unit tests include a changed file, <c>since.ignore-changes-in</c> or not.
+    /// </summary>
     /// <param name="ct">A signal.</param>
-    private async Task RunReadersAsync(string path, CancellationToken ct)
+    private async Task RunReadersAsync(CancellationToken ct)
     {
-        foreach (var tests in setup.TestInputs.GetValueOrDefault(path, []))
+        if (setup.TestInputs.Count == 0)
+            return;
+        var changed = await git.ChangedAsync(mergeBase, [.. setup.TestInputs.Keys.Select(path => src + path)], deleted: true, ct);
+        foreach (var path in changed.Select(path => path[src.Length..]))
         {
-            var project = TestSubjects.ProjectOf($"{tests}/")!;
-            if (await IsTargetAsync(project, ct))
-                RunWhole(project, path);
+            foreach (var tests in setup.TestInputs[path])
+            {
+                var project = TestSubjects.ProjectOf($"{tests}/")!;
+                if (await IsTargetAsync(project, ct))
+                    RunWhole(project, path);
+            }
         }
     }
 

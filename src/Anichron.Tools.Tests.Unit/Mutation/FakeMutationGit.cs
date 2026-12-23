@@ -1,15 +1,19 @@
+using System.Text.RegularExpressions;
 using Anichron.Tools.Mutation;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
 /// <summary>
 /// A repository at <paramref name="root"/> whose merge-base with <c>base</c> is <see cref="MergeBase"/>. Its changes
-/// are set by hand; of the pathspecs it reads only the first, <c>src</c> or <c>src/*.cs</c>, and records them all.
+/// are set by hand. It reads the first pathspec, <c>src</c>, <c>src/*.cs</c> or else every one as a path, and the
+/// <c>:(exclude,glob)</c> ones, and records them all.
 /// </summary>
 /// <param name="root">Its top level.</param>
 internal sealed class FakeMutationGit(string root) : IMutationGit
 {
     public const string MergeBase = "0123456789abcdef0123456789abcdef01234567";
+
+    private const string excludeGlob = ":(exclude,glob)";
 
     /// <summary>Each changed path, and whether it was deleted.</summary>
     public Dictionary<string, bool> Changes { get; } = [];
@@ -33,10 +37,16 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
         {
             "src" => path => path.StartsWith("src/", StringComparison.Ordinal),
             "src/*.cs" => path => path.StartsWith("src/", StringComparison.Ordinal) && path.EndsWith(".cs", StringComparison.Ordinal),
-            var other => throw new InvalidOperationException($"unexpected pathspec {other}"),
+            _ => pathspecs.Contains,
         };
+        var excluded = pathspecs
+            .Where(pathspec => pathspec.StartsWith(excludeGlob, StringComparison.Ordinal))
+            .Select(pathspec => new Regex(
+                "^" + Regex.Escape(pathspec[excludeGlob.Length..]).Replace(@"\*\*/", "(.*/)?", StringComparison.Ordinal)
+                    .Replace(@"\*\*", ".*", StringComparison.Ordinal).Replace(@"\*", "[^/]*", StringComparison.Ordinal) + "$"))
+            .ToList();
         IReadOnlyList<string> changed = [.. Changes
-            .Where(change => matches(change.Key) && (deleted || !change.Value))
+            .Where(change => matches(change.Key) && !excluded.Exists(glob => glob.IsMatch(change.Key)) && (deleted || !change.Value))
             .Select(change => change.Key)
             .Order(StringComparer.Ordinal)];
         return Task.FromResult(changed);
