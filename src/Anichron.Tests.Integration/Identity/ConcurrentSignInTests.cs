@@ -55,7 +55,7 @@ public sealed class ConcurrentSignInTests(PostgresServer server)
         var guids = Substitute.For<IGuidFactory>();
         guids.NewGuid().Returns(_ => Guid.NewGuid());
         var tokens = new TokenService(
-            new EfRefreshTokenRepository(db), db, clock, guids,
+            new EfRefreshTokenRepository(db), clock, guids,
             Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
             Substitute.For<IJwtFactory>());
         return new AuthService(

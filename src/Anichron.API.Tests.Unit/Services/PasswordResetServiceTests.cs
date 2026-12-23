@@ -146,9 +146,10 @@ public sealed class PasswordResetServiceTests
 
         var passphrase = (await fixture.CreateTestee().ResetAsync(stale.Id, CancellationToken.None))!;
 
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(passphrase, reloaded.PasswordHash);
         Assert.Multiple(() =>
         {
-            fixture.PasswordHasher.Verify(passphrase, reloaded.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
             reloaded.MustChangePassword.Should().BeTrue();
             reloaded.SecurityStamp.Should().Be(NewStamp);
         });

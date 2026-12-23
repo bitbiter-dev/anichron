@@ -166,11 +166,12 @@ public sealed class BootstrapResetServiceTests
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(fixture.LoggedPassphraseFor("mira"), mira.PasswordHash);
         Assert.Multiple(() =>
         {
             mira.IsAdmin.Should().BeTrue();
             adminWhenSaved.Should().BeTrue();
-            fixture.PasswordHasher.Verify(fixture.LoggedPassphraseFor("mira"), mira.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
         });
     }
 
