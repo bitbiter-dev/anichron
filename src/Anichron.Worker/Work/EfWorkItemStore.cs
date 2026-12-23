@@ -14,6 +14,8 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
 
     private sealed record ClaimRow(Guid Id, string Kind, string Payload, int Attempt);
 
+    private sealed record Scope(Guid? RequestedBy, Guid? StorageConfigId);
+
     // Stryker disable all
     public async Task<ClaimedWork?> ClaimAsync(
         string claimedBy, Guid? servedUserId, Instant now, Duration lease, CancellationToken ct)
@@ -125,27 +127,24 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     public async Task ReleaseAsync(WorkAttempt attempt, Instant now, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        await ReturnToQueueAsync(db, attempt, expiredBefore: null, stall: 0, now, ct);
+        await ReturnToQueueAsync(db, attempt, expiredBefore: null, maxStalls: null, now, ct);
     }
 
     // Stryker disable all
     public async Task RecoverExpiredLeasesAsync(Instant now, int maxStalls, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        await Expired(db, now).Where(w => w.Stalls + 1 >= maxStalls && w.CancelRequestedAt == null).ExecuteUpdateAsync(s => s
-            .SetProperty(w => w.Status, WorkItemStatus.Failed)
-            .SetProperty(w => w.Stalls, w => w.Stalls + 1)
-            .SetProperty(w => w.Error, StalledError)
-            .SetProperty(w => w.FinishedAt, now)
-            .SetProperty(w => w.UpdatedAt, now), ct);
-        var expired = await Expired(db, now).Select(w => new WorkAttempt(w.Id, w.Attempt)).ToListAsync(ct);
+        var expired = await Expired(db, now)
+            .OrderBy(w => w.Id)
+            .Select(w => new WorkAttempt(w.Id, w.Attempt))
+            .ToListAsync(ct);
         foreach (var attempt in expired)
-            await ReturnToQueueAsync(db, attempt, expiredBefore: now, stall: 1, now, ct);
+            await ReturnToQueueAsync(db, attempt, expiredBefore: now, maxStalls, now, ct);
     }
 
     // Stryker disable all
     private static async Task ReturnToQueueAsync(
-        AnichronDbContext db, WorkAttempt attempt, Instant? expiredBefore, int stall, Instant now, CancellationToken ct)
+        AnichronDbContext db, WorkAttempt attempt, Instant? expiredBefore, int? maxStalls, Instant now, CancellationToken ct)
     {
         var running = Running(db, attempt);
         if (expiredBefore is { } before)
@@ -153,7 +152,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
 
         for (var tries = 0; tries < 3; tries++)
         {
-            if (await TryReturnToQueueOnceAsync(running, db, stall, now, ct))
+            if (await TryReturnToQueueOnceAsync(running, db, maxStalls, now, ct))
                 return;
         }
 
@@ -163,10 +162,22 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
 
     // Stryker disable all
     private static async Task<bool> TryReturnToQueueOnceAsync(
-        IQueryable<WorkItem> running, AnichronDbContext db, int stall, Instant now, CancellationToken ct)
+        IQueryable<WorkItem> running, AnichronDbContext db, int? maxStalls, Instant now, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (await running.Select(w => new Scope(w.RequestedBy, w.StorageConfigId)).ToListAsync(ct) is not [var scope])
+            return true;
+
+        await LockScopeAsync(db, scope, ct);
+        var stall = maxStalls is null ? 0 : 1;
         try
         {
+            if (maxStalls is { } max && await FailStalledAsync(running, max, now, ct) > 0)
+            {
+                await tx.CommitAsync(ct);
+                return true;
+            }
+
             var requeued = await running
                 .Where(w => w.CancelRequestedAt == null && !db.WorkItems.Any(q =>
                     q.Status == WorkItemStatus.Queued && q.DedupKey != null && q.DedupKey == w.DedupKey))
@@ -187,6 +198,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
                     .SetProperty(w => w.UpdatedAt, now), ct);
             }
 
+            await tx.CommitAsync(ct);
             return true;
         }
         catch (Exception ex) when (IsViolationOf(ex, WorkItemIndexNames.QueuedDedupKeyUnique))
@@ -194,6 +206,33 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
             return false;
         }
     }
+
+    // Stryker disable all
+    private static async Task LockScopeAsync(AnichronDbContext db, Scope scope, CancellationToken ct)
+    {
+        if (scope.RequestedBy is { } userId)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR KEY SHARE
+                """, ct);
+        }
+
+        if (scope.StorageConfigId is { } configId)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                SELECT 1 FROM "StorageConfigs" WHERE "Id" = {configId} FOR SHARE
+                """, ct);
+        }
+    }
+
+    // Stryker disable all
+    private static Task<int> FailStalledAsync(IQueryable<WorkItem> running, int maxStalls, Instant now, CancellationToken ct)
+        => running.Where(w => w.Stalls + 1 >= maxStalls && w.CancelRequestedAt == null).ExecuteUpdateAsync(s => s
+            .SetProperty(w => w.Status, WorkItemStatus.Failed)
+            .SetProperty(w => w.Stalls, w => w.Stalls + 1)
+            .SetProperty(w => w.Error, StalledError)
+            .SetProperty(w => w.FinishedAt, now)
+            .SetProperty(w => w.UpdatedAt, now), ct);
 
     // Stryker disable all
     private static bool IsViolationOf(Exception ex, string index)
@@ -206,12 +245,19 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     public async Task<int> DeleteFinishedBeforeAsync(Instant cutoff, IReadOnlyCollection<WorkKind> periodicKinds, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        return await db.WorkItems
-            .Where(w => w.FinishedAt < cutoff &&
-                (w.DedupKey == null ||
-                 !periodicKinds.Contains(w.Kind) ||
-                 db.WorkItems.Any(x => x.DedupKey == w.DedupKey && x.FinishedAt > w.FinishedAt)))
-            .ExecuteDeleteAsync(ct);
+        var periodic = periodicKinds.Select(kind => kind.ToString()).ToArray();
+        return await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM "WorkItems"
+            WHERE "Id" IN (
+                SELECT w."Id" FROM "WorkItems" AS w
+                WHERE w."FinishedAt" < {cutoff}
+                  AND (w."DedupKey" IS NULL
+                    OR NOT (w."Kind" = ANY({periodic}))
+                    OR EXISTS (
+                        SELECT 1 FROM "WorkItems" AS x
+                        WHERE x."DedupKey" = w."DedupKey" AND x."FinishedAt" > w."FinishedAt"))
+                FOR UPDATE OF w SKIP LOCKED)
+            """, ct);
     }
 
     // Stryker disable all

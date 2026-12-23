@@ -1,5 +1,4 @@
 using Anichron.Core.Data;
-using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Work;
@@ -178,14 +177,10 @@ public sealed class EfStorageConfigStopper(
         if (found.Count == 0)
             return UserStopOutcome.NotFound;
 
-        const string queued = nameof(WorkItemStatus.Queued);
-        const string running = nameof(WorkItemStatus.Running);
         var configs = await db.Database.SqlQuery<AffectedConfig>($"""
             SELECT "Id", "UserId" = {userId} AS "Owned" FROM "StorageConfigs"
             WHERE "UserId" = {userId}
-               OR "Id" IN (
-                    SELECT "StorageConfigId" FROM "WorkItems"
-                    WHERE "RequestedBy" = {userId} AND "Status" IN ({queued}, {running}))
+               OR "Id" IN (SELECT "StorageConfigId" FROM "WorkItems" WHERE "RequestedBy" = {userId})
             ORDER BY "Id" FOR UPDATE
             """).ToListAsync(ct);
         await db.Database.ExecuteSqlAsync($"""

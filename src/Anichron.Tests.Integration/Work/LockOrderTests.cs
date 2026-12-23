@@ -127,4 +127,224 @@ public sealed class LockOrderTests(PostgresServer server)
 
         claimed.Should().Equal(unscoped, scoped, null);
     }
+
+    private static readonly Guid Low = Guid.Parse("10000000-0000-0000-0000-000000000000");
+    private static readonly Guid High = Guid.Parse("20000000-0000-0000-0000-000000000000");
+
+    private const string Requeues =
+        """BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Status" = 'Running' AND NEW."Status" = 'Queued')""";
+
+    private static string Deleting(string table, Guid id)
+        => $"""BEFORE DELETE ON "{table}" FOR EACH ROW WHEN (OLD."Id" = '{id}')""";
+
+    private static async Task<Guid> FinishedAsync(WorkDatabase work, Guid config, Guid? requestedBy)
+    {
+        var id = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
+        await work.CancelAsync(id, Ct);
+        return id;
+    }
+
+    private async Task<ClaimedWork> RunningAfterAFreedSlotAsync<TPayload>(WorkDatabase work, TPayload payload, Guid? requestedBy)
+        where TPayload : IWorkPayload
+    {
+        work.Clock.Now = At(1);
+        var filler = await work.EnqueueAsync(new UnkeyedPayload(0), Ct);
+        work.Clock.Now = At(0);
+        await work.TryEnqueueAsync(payload, Ct, requestedBy);
+        var running = (await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct))!;
+        await work.DeleteItemAndVacuumAsync(server, filler, Ct);
+        return running;
+    }
+
+    [Fact]
+    public async Task StopUserAsync_TwoUsersEachWithFinishedWorkOnTheOthersConfig_BothDeletedAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (mira, miras) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        var (alice, alices) = await work.UserWithConfigsAsync("alice", 1, Ct);
+        var onAlices = await FinishedAsync(work, alices[0], mira);
+        await FinishedAsync(work, miras[0], alice);
+        await using var gate = await WorkGate.HoldingAsync(server, work, $"""
+            BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Id" = '{onAlices}' AND NEW."RequestedBy" IS NULL)
+            """, Ct);
+
+        var first = work.StopUserAsync(mira, Ct);
+        var firstStopper = await gate.BlockedByAsync(gate.Backend, first, Ct);
+        var second = work.StopUserAsync(alice, Ct);
+        await gate.BlockedByAsync(firstStopper, second, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(first, second).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await first, await second).Should().Be((UserStopOutcome.Deleted, UserStopOutcome.Deleted));
+        (await work.ItemsAsync(Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhileTheOwnersDeletionLocksTheirRemovingConfigs_BothSettleAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var user = await work.UserWithConfigsInOrderAsync("mira", [High, Low], Ct);
+        await work.MarkRemovingAsync(High, Ct);
+        await work.MarkRemovingAsync(Low, Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", High), Ct);
+
+        var removing = work.CompleteRemovalsAsync(null, Ct);
+        var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
+        var stopping = work.StopUserAsync(user, Ct);
+        await gate.BlockedByAsync(remover, stopping, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(removing, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping).Should().Be(UserStopOutcome.Deleted);
+        (await work.FindConfigAsync(High, Ct), await work.FindConfigAsync(Low, Ct)).Should().Be((null, null));
+    }
+
+    [Fact]
+    public async Task CompleteAsync_ConfigLockedByAStop_PassesOverItWithoutWaitingAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        await work.UserWithConfigsInOrderAsync("mira", [Low, High], Ct);
+        await work.MarkRemovingAsync(High, Ct);
+        await work.MarkRemovingAsync(Low, Ct);
+        await using var stop = work.CreateDbContext();
+        await using var transaction = await stop.Database.BeginTransactionAsync(Ct);
+        await stop.Database.ExecuteSqlAsync($"""SELECT 1 FROM "StorageConfigs" WHERE "Id" = {Low} FOR UPDATE""", Ct);
+
+        var deleted = await work.CompleteRemovalsAsync(null, Ct).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        deleted.Should().Be(1);
+        (await work.FindConfigAsync(High, Ct)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReleaseAsync_WhileAStopCancelsASameKeyItemQueuedMeanwhile_CancelsTheReleasedItemAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var config = await work.ConfigAsync("mira", Ct);
+        var running = await RunningAfterAFreedSlotAsync(work, new KeyedScopedPayload(config, "key"), null);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
+
+        var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
+        var releaser = await gate.BlockedByAsync(gate.Backend, releasing, Ct);
+        var queued = (await work.TryEnqueueAsync(new KeyedScopedPayload(config, "key"), Ct))!.Id;
+        var stopping = work.StopAsync(config, StopAction.Disable, Ct);
+        await gate.BlockedByAsync(releaser, stopping, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(releasing, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping).Should().Be(StopOutcome.Stopping);
+        (await work.ItemAsync(running.Attempt.Id, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
+        (await work.ItemAsync(queued, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task RecoverExpiredLeasesAsync_WhileTheRequestersDeletionClearsASameKeyItemQueuedMeanwhile_SupersedesTheRecoveredItemAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
+        var running = await RunningAfterAFreedSlotAsync(work, new KeyedPayload("key"), admin);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
+
+        var recovering = work.Store.RecoverExpiredLeasesAsync(At(62), 3, Ct);
+        var recoverer = await gate.BlockedByAsync(gate.Backend, recovering, Ct);
+        var queued = (await work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin))!.Id;
+        var stopping = work.StopUserAsync(admin, Ct);
+        await gate.BlockedByAsync(recoverer, stopping, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(recovering, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping).Should().Be(UserStopOutcome.Deleted);
+        var recovered = await work.ItemAsync(running.Attempt.Id, Ct);
+        (recovered.Status, recovered.Error).Should().Be((WorkItemStatus.Cancelled, EfWorkItemStore.SupersededError));
+        var waiting = await work.ItemAsync(queued, Ct);
+        (waiting.Status, waiting.RequestedBy).Should().Be((WorkItemStatus.Queued, null));
+    }
+
+    [Fact]
+    public async Task EnqueueAsync_UnscopedWhileTheRequestersDeletionWaitsForARelease_NoDeadlockAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
+        await work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin);
+        var running = (await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct))!;
+        await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
+
+        var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
+        var releaser = await gate.BlockedByAsync(gate.Backend, releasing, Ct);
+        var stopping = work.StopUserAsync(admin, Ct);
+        var stopper = await gate.BlockedByAsync(releaser, stopping, Ct);
+        var enqueuing = work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin);
+        await gate.BlockedOrDoneAsync(stopper, enqueuing, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(releasing, stopping, enqueuing).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping).Should().Be(UserStopOutcome.Deleted);
+        var released = await work.ItemAsync(running.Attempt.Id, Ct);
+        (released.Status, released.Error).Should().Be((WorkItemStatus.Cancelled, EfWorkItemStore.SupersededError));
+        var waiting = await work.ItemAsync((await enqueuing)!.Id, Ct);
+        (waiting.Status, waiting.RequestedBy).Should().Be((WorkItemStatus.Queued, null));
+    }
+
+    [Fact]
+    public async Task RecoverExpiredLeasesAsync_StalledItemsWhileTheirOwnersDeletionCancelsThem_BothSettleAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var user = await work.UserWithConfigsInOrderAsync("mira", [Low, High], Ct);
+        var onHigh = await work.EnqueueAsync(new ScopedPayload(High), Ct);
+        work.Clock.Now = At(1);
+        var onLow = await work.EnqueueAsync(new ScopedPayload(Low), Ct);
+        await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
+        await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, $"""
+            BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Id" = '{onHigh}' AND NEW."Status" = 'Failed')
+            """, Ct);
+
+        var recovering = work.Store.RecoverExpiredLeasesAsync(At(62), 1, Ct);
+        var recoverer = await gate.BlockedByAsync(gate.Backend, recovering, Ct);
+        var stopping = work.StopUserAsync(user, Ct);
+        await gate.BlockedByAsync(recoverer, stopping, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(recovering, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping).Should().Be(UserStopOutcome.Stopping);
+        (await work.ItemAsync(onHigh, Ct)).Status.Should().Be(WorkItemStatus.Failed);
+        (await work.ItemAsync(onLow, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task DeleteFinishedBeforeAsync_WhileTheOwnersDeletionReachesTheItems_BothSettleAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var user = await work.UserWithConfigsInOrderAsync("mira", [Low, High], Ct);
+        var onHigh = await FinishedAsync(work, High, null);
+        await FinishedAsync(work, Low, null);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("WorkItems", onHigh), Ct);
+
+        var retaining = work.Store.DeleteFinishedBeforeAsync(At(10), [], Ct);
+        var retainer = await gate.BlockedByAsync(gate.Backend, retaining, Ct);
+        var stopping = work.StopUserAsync(user, Ct);
+        await gate.BlockedByAsync(retainer, stopping, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(retaining, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await retaining, await stopping).Should().Be((2, UserStopOutcome.Deleted));
+        (await work.ItemsAsync(Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteFinishedBeforeAsync_ItemLockedByAnotherWrite_PassesOverItWithoutWaitingAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var config = await work.ConfigAsync("mira", Ct);
+        var locked = await FinishedAsync(work, config, null);
+        await FinishedAsync(work, config, null);
+        await using var other = work.CreateDbContext();
+        await using var transaction = await other.Database.BeginTransactionAsync(Ct);
+        await other.Database.ExecuteSqlAsync($"""SELECT 1 FROM "WorkItems" WHERE "Id" = {locked} FOR UPDATE""", Ct);
+
+        var deleted = await work.Store.DeleteFinishedBeforeAsync(At(10), [], Ct).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        deleted.Should().Be(1);
+        (await work.ItemsAsync(Ct)).Should().ContainSingle().Which.Id.Should().Be(locked);
+    }
 }
