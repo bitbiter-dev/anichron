@@ -2,25 +2,24 @@ import type { QueryCache } from '@tanstack/react-query';
 import type { Memory } from '../../api/memories';
 import type { Downloads, Wanted } from '../../api/media';
 import { kindOf } from '../../shared/memory-kinds';
+import type { ShownMemory } from './shown-memory';
 import { kindInStory, type Place, type StoryState } from './story';
 
 type MemoryAt = (place: Place) => Memory;
-type PreviewAt = (place: Place) => string | null;
-type FramesAt = (place: Place) => readonly Memory[];
+type ShownAt = (place: Place) => ShownMemory;
 
-export function wantedOf(
-  state: StoryState,
-  previewAt: PreviewAt,
-  memoryAt: MemoryAt,
-  framesAt: FramesAt,
-): Wanted {
+function previewOf({ cover }: ShownMemory) {
+  return cover.proxies.preview;
+}
+
+export function wantedOf(state: StoryState, shownAt: ShownAt): Wanted {
   const picturesOf = (urls: readonly (string | null)[]) =>
     urls.flatMap((url) => (url ? [{ url, kind: 'picture' as const }] : []));
-  const pictures = (places: readonly Place[]) => picturesOf(places.map(previewAt));
-  const frames = state.details ? framesAt(state).map(({ proxies }) => proxies.preview) : [];
+  const pictures = (places: readonly Place[]) => picturesOf(places.map(shownAt).map(previewOf));
+  const frames = state.details ? shownAt(state).frames.map(({ proxies }) => proxies.preview) : [];
   const videoOf = (place: Place) => {
-    const memory = memoryAt(place);
-    return kindInStory(kindOf(memory)).downloadsVideo ? memory.livePhotoVideoUrl : null;
+    const { cover } = shownAt(place);
+    return kindInStory(kindOf(cover)).downloadsVideo ? cover.livePhotoVideoUrl : null;
   };
   const videos = (urls: readonly (string | null)[]) =>
     urls.flatMap((url) => (url ? [{ url, kind: 'video' as const }] : []));
@@ -38,13 +37,13 @@ export function wantedOf(
 
 export function createPreviews(
   downloads: Pick<Downloads, 'sourceOf' | 'failed' | 'retry'>,
-  previewAt: PreviewAt,
+  shownAt: ShownAt,
 ) {
   let visit = 0;
   return {
-    downloaded: (place: Place) => downloads.sourceOf(previewAt(place)) !== null,
+    downloaded: (place: Place) => downloads.sourceOf(previewOf(shownAt(place))) !== null,
     sync(state: StoryState, failed: (visit: number) => void) {
-      const url = previewAt(state);
+      const url = previewOf(shownAt(state));
       if (state.visit !== visit) downloads.retry(url);
       visit = state.visit;
       if (kindInStory(state.kind).loadsPreview && downloads.failed(url)) failed(state.visit);
