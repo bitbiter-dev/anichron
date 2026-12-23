@@ -1,4 +1,4 @@
-using Anichron.Tools.Tests.Unit.Reports;
+using Anichron.Tools.Tests.Unit.Stryker;
 using Anichron.Tools.UiMutation;
 using System.Text.Json.Nodes;
 
@@ -186,7 +186,7 @@ public sealed class UiMutationCommandTests : IDisposable
 
         (await RunAsync("changed", "--base", "base")).Should().Be(0);
 
-        var statuses = Tools.Reports.StrykerReport.Read(checkout.Reports.Report).Statuses;
+        var statuses = Tools.Stryker.StrykerReport.Read(checkout.Reports.Report).Statuses;
         statuses.Should().Equal(new Dictionary<string, string> { ["src/a.ts#4"] = "Survived" });
     }
 
@@ -935,7 +935,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [InlineData(4, 5, 80.5, 1, "80", "below the break threshold, 80.5%\n")]
     public async Task TheGate_HoldsTheScoreToTheReportsBreakThreshold(int detected, int total, double floor, int exitCode, string score, string said)
     {
-        var json = Reports.Reports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]);
+        var json = StrykerReports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]);
         json["thresholds"]!["break"] = floor;
         var report = checkout.Write("reports/merged.json", json.ToJsonString());
 
@@ -963,7 +963,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task TheGate_RefusesWhatTheTallyRefuses()
     {
-        var report = checkout.Write("reports/merged.json", Reports.Reports.Of("Killed", "Pending").ToJsonString());
+        var report = checkout.Write("reports/merged.json", StrykerReports.Of("Killed", "Pending").ToJsonString());
 
         (await RunAsync("gate", report)).Should().Be(1);
 
@@ -990,7 +990,7 @@ public sealed class UiMutationCommandTests : IDisposable
     [Fact]
     public async Task TheGate_RefusesAReportWithoutABreakThreshold()
     {
-        var json = Reports.Reports.Of("Killed");
+        var json = StrykerReports.Of("Killed");
         json["thresholds"] = new JsonObject();
         var report = checkout.Write("reports/merged.json", json.ToJsonString());
 

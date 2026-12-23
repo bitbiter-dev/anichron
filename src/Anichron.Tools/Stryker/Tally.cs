@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace Anichron.Tools.Reports;
+namespace Anichron.Tools.Stryker;
 
 /// <summary>
 /// A report's detected and detectable mutants. Untested mutants are left out, as in Stryker's own arithmetic; a

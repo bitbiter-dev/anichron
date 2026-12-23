@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Anichron.Tools.Reports;
+namespace Anichron.Tools.Stryker;
 
 /// <summary>
 /// Joins the reports of the per-project Stryker runs (ADR 0010) into one report of the same schema. Each mutant id is

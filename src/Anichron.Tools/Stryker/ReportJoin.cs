@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Anichron.Tools.Reports;
+namespace Anichron.Tools.Stryker;
 
 /// <summary>
 /// What joining Stryker reports into one checks and renumbers, whichever runs wrote them: the backend's per-project

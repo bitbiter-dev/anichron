@@ -199,7 +199,7 @@ internal static class ArchitectureRules
         => ToolNamespaces()
             .Select(tool => Types().That().ResideInNamespaceMatching($@"^Anichron\.Tools\.{tool}(\..*)?$")
                 .Should().NotDependOnAnyTypesThat()
-                .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|Processes|Done|Reports)(\.|$))"))
+                .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|Processes|Done|Stryker)(\.|$))"))
             .Aggregate<IArchRule>((rules, rule) => rules.And(rule));
 
     private static IEnumerable<string> ToolNamespaces()

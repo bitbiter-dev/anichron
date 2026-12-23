@@ -1,4 +1,4 @@
-namespace Anichron.Tools.Reports;
+namespace Anichron.Tools.Stryker;
 
 /// <summary>
 /// The per-project reports of a backend mutation run in CI: the artifact each project job uploads, the one place its

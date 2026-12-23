@@ -138,7 +138,7 @@ Don't reach for these:
 
 ## Publishing
 
-- `scripts/tools.sh mutation-report` (`src/Anichron.Tools/Reports`, its usage lists the commands) refuses a bad measurement instead of returning a number: a missing or malformed report, partial thresholds, no detectable mutants, or pending or errored mutants. Each project's artifact name and download layout live in `ProjectReports.cs`.
+- `scripts/tools.sh mutation-report` (`src/Anichron.Tools/Reports`, its usage lists the commands) refuses a bad measurement instead of returning a number: a missing or malformed report, partial thresholds, no detectable mutants, or pending or errored mutants. Each project's artifact name and download layout live in `src/Anichron.Tools/Stryker/ProjectReports.cs`.
 - `scripts/publish-badges.sh` adds the badges to the orphan `badges` branch, from the weekly full run on master. It keeps the last good badge when the payload is invalid, and refuses when origin is unreachable.
 - `scripts/assemble-pages.sh` builds the Pages site (`coverage/`, and `mutation/` with `scripts/mutation-viewer.html`). It deletes only a directory that carries its sentinel `.assembled-by-anichron`. Its tests fake every dangerous path, `$HOME` included.
 

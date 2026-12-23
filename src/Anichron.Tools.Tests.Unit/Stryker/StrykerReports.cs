@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
 
-namespace Anichron.Tools.Tests.Unit.Reports;
+namespace Anichron.Tools.Tests.Unit.Stryker;
 
 /// <summary>Stryker reports for the tests, built in code.</summary>
-internal static class Reports
+internal static class StrykerReports
 {
     /// <summary>A report of one file, <c>Example.cs</c>, whose mutants have <paramref name="statuses"/>, ids from 1.</summary>
     /// <param name="statuses">Each mutant's status.</param>

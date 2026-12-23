@@ -1,6 +1,7 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
+using Anichron.Tools.Tests.Unit.Stryker;
 
 namespace Anichron.Tools.Tests.Unit;
 
@@ -149,7 +150,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         var parts = new ScratchDirectory(Path.GetTempPath(), "tool-command-");
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(parts.Path, "mutation-report.json"), Reports.Reports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(parts.Path, "mutation-report.json"), StrykerReports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
             var run = arguments is [_, "merge-parts"]
                 ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.Path, Path.Combine(parts.Path, "out")]
                 : arguments;
