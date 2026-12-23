@@ -100,11 +100,12 @@ public sealed class BootstrapSeederTests
         var record = fixture.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Warning
             && r.Message.StartsWith("Temporary password for admin 'admin': ", StringComparison.Ordinal)).Which;
         var passphrase = record.GetStructuredStateValue("TemporaryPassword")!;
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(passphrase, captured!.PasswordHash);
         Assert.Multiple(() =>
         {
-            captured!.Username.Should().Be("admin");
+            captured.Username.Should().Be("admin");
             passphrase.ShouldBeThreeListedWords();
-            fixture.PasswordHasher.Verify(passphrase, captured.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
             record.Message.Should().Contain(passphrase).And.Contain("changed at first sign-in");
         });
     }

@@ -60,7 +60,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 - Integration (`Anichron.Tests.Integration`) only for behaviour that needs real PostgreSQL: `ExecuteUpdate`/`ExecuteDelete`, transactions, advisory locks, row locking, constraint and partial-index enforcement.
 - Two other integration checks: real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster; and Linux real-filesystem behaviour (`Originals/`, `LinuxFact`), how the Worker opens originals.
 - Everything else is unit, a query's SQL shape included (`ToQueryString()` on `AnichronDbContexts.NpgsqlModel()`).
-- Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated) or `CreateDatabaseAsync` (empty).
+- Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated, connected as the hosts' runtime role) or `CreateDatabaseAsync` (empty, as the owner). Only a test of the migration or the role takes `CreateMigratedDatabaseAsOwnerAsync`.
 - Members covered only there keep their `// Stryker disable all` and ADR 0005 row.
 
 **Shared test infrastructure** is `Anichron.Testing` (tested by its own project, excluded from mutation). Use it instead of a private copy:
@@ -150,6 +150,7 @@ Mutants that flip between runs:
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
 - `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
 - Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`.
+- An endpoint takes its caller as an `AccessToken` parameter, never from the principal (`only-security-reads-the-principal`).
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 
 **Write ownership is split by domain.**
@@ -163,7 +164,7 @@ Mutants that flip between runs:
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
   - Library visits are written only by the API, through `ILibraryVisitWriter`'s upsert (`only-api-writes-library-visits`).
   - Per-user settings, the members of `IUserSettings`, are written only through `ProfileService` (`only-profile-service-sets-settings`), one `PUT` per setting under `/users/me/`.
-  - Wrong sign-in tries are written only by the API, through `ISignInFailures` and never `SaveChangesAsync`: its upsert, its expired-row delete, and its clear on success and in a password reset (`only-api-writes-sign-in-failures`, ADR 0025).
+  - Sign-in tries are written only by the API, through `ISignInFailures` and never `SaveChangesAsync`: its upsert, its expired-row delete, and its clear on success (a right current password included) and in a password reset (`only-api-writes-sign-in-failures`, ADR 0025).
 - **Work items** are inserted only through `IWorkQueue`. The API's only other writes to them are an admin's cancel and a storage config's stop (`IWorkItemCanceller`), and the cascade of a config's removal. Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
 - **Proxy orphans** and **Worker presence** are written only by the Worker (`only-worker-writes-proxy-orphans`, `only-worker-writes-worker-presence`).
 - **Schedule intervals** are written only by the API; Workers read them at every tick (`only-api-writes-schedule-intervals`, ADR 0023).

@@ -12,13 +12,15 @@ using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
-public sealed class AccessTokenRevocationTests(PostgresServer server)
+public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposable
 {
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 22, 18, 0);
     private const string OldPassphrase = "old passphrase here";
     private const string NewPassphrase = "new passphrase here";
 
     private readonly Argon2PasswordHasher hasher = new();
+
+    public void Dispose() => hasher.Dispose();
 
     public enum Change
     {
@@ -93,13 +95,16 @@ public sealed class AccessTokenRevocationTests(PostgresServer server)
 
         await using var check = PostgresServer.Context(connectionString);
         var user = await check.Users.SingleAsync(u => u.Id == userId, Ct);
+        bool oldStillVerifies;
+        using (var hashing = await hasher.ReserveAsync(Ct))
+            oldStillVerifies = hashing.Verify(OldPassphrase, user.PasswordHash);
         Assert.Multiple(() =>
         {
             refused.Should().Be(new AccessTokenStale());
             user.SecurityStamp.Should().Be(adminStamp!.Value);
             user.IsAdmin.Should().Be(change != Change.Demote);
             user.IsDisabled.Should().Be(change == Change.Disable);
-            hasher.Verify(OldPassphrase, user.PasswordHash).Should().BeTrue();
+            oldStillVerifies.Should().BeTrue();
         });
     }
 
@@ -223,13 +228,17 @@ public sealed class AccessTokenRevocationTests(PostgresServer server)
 
     private async Task<(Guid UserId, Guid Stamp)> SeedUserAsync(string connectionString, bool isAdmin = false, bool isDisabled = false)
     {
+        string passwordHash;
+        using (var hashing = await hasher.ReserveAsync(Ct))
+            passwordHash = hashing.Hash(OldPassphrase);
+
         await using var db = PostgresServer.Context(connectionString);
         var user = new User
         {
             Id = Guid.NewGuid(),
             Username = "mira",
             Email = "mira@example.com",
-            PasswordHash = hasher.Hash(OldPassphrase),
+            PasswordHash = passwordHash,
             IsAdmin = isAdmin,
             IsDisabled = isDisabled,
         };

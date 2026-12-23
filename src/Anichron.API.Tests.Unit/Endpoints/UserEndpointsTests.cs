@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 using System.Net;
-using System.Security.Claims;
 using System.Text.Json;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
@@ -17,43 +16,6 @@ namespace Anichron.API.Tests.Unit.Endpoints;
 public sealed class UserEndpointsTests
 {
     private static readonly ChangePasswordRequest ValidRequest = new("OldPass123!", "NewPass456!");
-
-    private static ClaimsPrincipal PrincipalWithGuid(Guid userId)
-        => SignedIn.As(userId);
-
-    private static ClaimsPrincipal PrincipalWithClaim(string value)
-        => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, value)]));
-
-    private static ClaimsPrincipal PrincipalWithoutNameIdentifier()
-        => new(new ClaimsIdentity([]));
-
-    // ==========================================================================
-    // GetMeAsync — claims parsing
-    // ==========================================================================
-
-    [Fact]
-    public async Task GetMeAsync_MissingNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var repository = Substitute.For<IUserRepository>();
-
-        var result = await UserEndpoints.GetMeAsync(
-            PrincipalWithoutNameIdentifier(), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await repository.DidNotReceive().FindByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task GetMeAsync_NonGuidNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var repository = Substitute.For<IUserRepository>();
-
-        var result = await UserEndpoints.GetMeAsync(
-            PrincipalWithClaim("not-a-guid"), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await repository.DidNotReceive().FindByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
 
     // ==========================================================================
     // GetMeAsync — happy path
@@ -84,7 +46,7 @@ public sealed class UserEndpointsTests
         storageConfigs.AnyEnabledByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
 
         var result = await UserEndpoints.GetMeAsync(
-            PrincipalWithGuid(userId), repository, new UserProfiles(storageConfigs), CancellationToken.None);
+            SignedIn.Token(userId), repository, new UserProfiles(storageConfigs), CancellationToken.None);
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
@@ -100,7 +62,7 @@ public sealed class UserEndpointsTests
         repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
 
         var result = await UserEndpoints.GetMeAsync(
-            PrincipalWithGuid(userId), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
+            SignedIn.Token(userId), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>()
             .Which.Value!.Glass.Should().BeNull();
@@ -118,47 +80,13 @@ public sealed class UserEndpointsTests
         repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((User?)null);
 
         var result = await UserEndpoints.GetMeAsync(
-            PrincipalWithGuid(userId), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
+            SignedIn.Token(userId), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
 
     // ==========================================================================
-    // ChangePasswordAsync — claims parsing
-    // ==========================================================================
-
-    [Fact]
-    public async Task ChangePasswordAsync_MissingNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var authService = Substitute.For<IAuthService>();
-        var mapper = Substitute.For<ISessionResponseMapper>();
-
-        var result = await UserEndpoints.ChangePasswordAsync(
-            ValidRequest, PrincipalWithoutNameIdentifier(), new DefaultHttpContext(), authService, mapper,
-            CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await authService.DidNotReceive().ChangePasswordAsync(
-            Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ChangePasswordAsync_NonGuidNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var authService = Substitute.For<IAuthService>();
-        var mapper = Substitute.For<ISessionResponseMapper>();
-
-        var result = await UserEndpoints.ChangePasswordAsync(
-            ValidRequest, PrincipalWithClaim("not-a-guid"), new DefaultHttpContext(), authService, mapper,
-            CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await authService.DidNotReceive().ChangePasswordAsync(
-            Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    // ==========================================================================
-    // Happy path
+    // ChangePasswordAsync — happy path
     // ==========================================================================
 
     [Fact]
@@ -173,7 +101,7 @@ public sealed class UserEndpointsTests
             .Returns(Results.NoContent());
 
         await UserEndpoints.ChangePasswordAsync(
-            ValidRequest, PrincipalWithGuid(userId), new DefaultHttpContext(), authService, mapper,
+            ValidRequest, SignedIn.Token(userId), new DefaultHttpContext(), authService, mapper,
             CancellationToken.None);
 
         await authService.Received(1).ChangePasswordAsync(
@@ -193,7 +121,7 @@ public sealed class UserEndpointsTests
             .Returns(expectedResult);
 
         var result = await UserEndpoints.ChangePasswordAsync(
-            ValidRequest, PrincipalWithGuid(userId), new DefaultHttpContext(), authService, mapper,
+            ValidRequest, SignedIn.Token(userId), new DefaultHttpContext(), authService, mapper,
             CancellationToken.None);
 
         result.Should().BeSameAs(expectedResult);
@@ -202,18 +130,6 @@ public sealed class UserEndpointsTests
     // ==========================================================================
     // SetLanguageAsync
     // ==========================================================================
-
-    [Fact]
-    public async Task SetLanguageAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetLanguageAsync(
-            new SetLanguageRequest("de"), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await profiles.DidNotReceive().SetLanguageAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
-    }
 
     [Theory]
     [InlineData("de")]
@@ -231,7 +147,7 @@ public sealed class UserEndpointsTests
         profiles.SetLanguageAsync(userId, language, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await UserEndpoints.SetLanguageAsync(
-            new SetLanguageRequest(language), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+            new SetLanguageRequest(language), SignedIn.Token(userId), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
         await profiles.Received(1).SetLanguageAsync(userId, language, Arg.Any<CancellationToken>());
@@ -258,7 +174,7 @@ public sealed class UserEndpointsTests
         var profiles = Substitute.For<IProfileService>();
 
         var result = await UserEndpoints.SetLanguageAsync(
-            new SetLanguageRequest(language), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+            new SetLanguageRequest(language), SignedIn.Token(Guid.NewGuid()), profiles, CancellationToken.None);
 
         ProblemAssertions.AssertInvalidField(result, "language", "invalid_language", "language must be a language tag, such as de-CH, or null.");
         await profiles.DidNotReceive().SetLanguageAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -270,7 +186,7 @@ public sealed class UserEndpointsTests
         var profiles = Substitute.For<IProfileService>();
 
         var result = await UserEndpoints.SetLanguageAsync(
-            new SetLanguageRequest("de"), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+            new SetLanguageRequest("de"), SignedIn.Token(Guid.NewGuid()), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
@@ -286,18 +202,6 @@ public sealed class UserEndpointsTests
             return Task.FromResult(found);
         };
 
-    [Fact]
-    public async Task SetEnabled_MissingNameIdentifier_ReturnsUnauthorizedAndSetsNothing()
-    {
-        List<(IProfileService, Guid, bool, CancellationToken)> calls = [];
-
-        var result = await UserEndpoints.SetEnabledHandlerFor(Recording(calls, found: true))(
-            new SetEnabledRequest(false), PrincipalWithoutNameIdentifier(), Substitute.For<IProfileService>(), CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        calls.Should().BeEmpty();
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -309,7 +213,7 @@ public sealed class UserEndpointsTests
         List<(IProfileService, Guid, bool, CancellationToken)> calls = [];
 
         var result = await UserEndpoints.SetEnabledHandlerFor(Recording(calls, found: true))(
-            new SetEnabledRequest(enabled), PrincipalWithGuid(userId), profiles, cts.Token);
+            new SetEnabledRequest(enabled), SignedIn.Token(userId), profiles, cts.Token);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
         calls.Should().Equal((profiles, userId, enabled, cts.Token));
@@ -319,7 +223,7 @@ public sealed class UserEndpointsTests
     public async Task SetEnabled_UserGone_ReturnsNotFound()
     {
         var result = await UserEndpoints.SetEnabledHandlerFor(Recording([], found: false))(
-            new SetEnabledRequest(true), PrincipalWithGuid(Guid.NewGuid()), Substitute.For<IProfileService>(), CancellationToken.None);
+            new SetEnabledRequest(true), SignedIn.Token(Guid.NewGuid()), Substitute.For<IProfileService>(), CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
@@ -366,18 +270,6 @@ public sealed class UserEndpointsTests
     private static SetGlassRequest GlassRequest(string json)
         => JsonSerializer.Deserialize<SetGlassRequest>(json, JsonSerializerOptions.Web)!;
 
-    [Fact]
-    public async Task SetGlassAsync_MissingNameIdentifier_ReturnsUnauthorized()
-    {
-        var profiles = Substitute.For<IProfileService>();
-
-        var result = await UserEndpoints.SetGlassAsync(
-            GlassRequest(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}"""), PrincipalWithoutNameIdentifier(), profiles, CancellationToken.None);
-
-        result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-        await profiles.DidNotReceive().SetGlassAsync(Arg.Any<Guid>(), Arg.Any<Glass?>(), Arg.Any<CancellationToken>());
-    }
-
     [Theory]
     [InlineData(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}""", 10, "0.3")]
     [InlineData(/*lang=json,strict*/ """{"glass":{"blur":0,"opacity":0.2}}""", 0, "0.2")]
@@ -390,7 +282,7 @@ public sealed class UserEndpointsTests
         var profiles = Substitute.For<IProfileService>();
         profiles.SetGlassAsync(userId, expected, Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await UserEndpoints.SetGlassAsync(GlassRequest(json), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+        var result = await UserEndpoints.SetGlassAsync(GlassRequest(json), SignedIn.Token(userId), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
         await profiles.Received(1).SetGlassAsync(userId, expected, Arg.Any<CancellationToken>());
@@ -404,7 +296,7 @@ public sealed class UserEndpointsTests
         profiles.SetGlassAsync(userId, null, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await UserEndpoints.SetGlassAsync(
-            GlassRequest(/*lang=json,strict*/ """{"glass":null}"""), PrincipalWithGuid(userId), profiles, CancellationToken.None);
+            GlassRequest(/*lang=json,strict*/ """{"glass":null}"""), SignedIn.Token(userId), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NoContent>();
         await profiles.Received(1).SetGlassAsync(userId, null, Arg.Any<CancellationToken>());
@@ -420,7 +312,7 @@ public sealed class UserEndpointsTests
     {
         var profiles = Substitute.For<IProfileService>();
 
-        var result = await UserEndpoints.SetGlassAsync(GlassRequest(json), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+        var result = await UserEndpoints.SetGlassAsync(GlassRequest(json), SignedIn.Token(Guid.NewGuid()), profiles, CancellationToken.None);
 
         ProblemAssertions.AssertInvalidField(result, "glass", "invalid_glass",
             "glass must be null, or a blur and an opacity within their limits and on their steps.");
@@ -433,7 +325,7 @@ public sealed class UserEndpointsTests
         var profiles = Substitute.For<IProfileService>();
 
         var result = await UserEndpoints.SetGlassAsync(
-            GlassRequest(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}"""), PrincipalWithGuid(Guid.NewGuid()), profiles, CancellationToken.None);
+            GlassRequest(/*lang=json,strict*/ """{"glass":{"blur":10,"opacity":0.3}}"""), SignedIn.Token(Guid.NewGuid()), profiles, CancellationToken.None);
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.NotFound>();
     }
@@ -466,7 +358,7 @@ public sealed class UserEndpointsTests
             .Returns(expectedResult);
 
         var result = await UserEndpoints.ChangePasswordAsync(
-            ValidRequest, PrincipalWithGuid(userId), new DefaultHttpContext(), authService, mapper,
+            ValidRequest, SignedIn.Token(userId), new DefaultHttpContext(), authService, mapper,
             CancellationToken.None);
 
         result.Should().BeSameAs(expectedResult);

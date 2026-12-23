@@ -38,7 +38,9 @@ public sealed partial class BootstrapSeeder(
             Email = AppDefaults.Startup.AdminDefaultMail,
             IsAdmin = true,
         };
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
+        string temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Issue(user, hashing);
 
         users.Add(user);
         try

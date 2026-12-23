@@ -5,7 +5,7 @@ using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Security;
 
-/// <summary>Principals as the API's access-token validation hands them to an endpoint.</summary>
+/// <summary>A signed-in caller: the token an endpoint takes, and the validated principal behind it.</summary>
 internal static class SignedIn
 {
     internal static readonly Guid Stamp = Guid.Parse("57a3b000-0000-0000-0000-000000000001");

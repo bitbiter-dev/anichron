@@ -5,7 +5,6 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using System.Text.Json.Serialization;
 
 namespace Anichron.API.Endpoints;
@@ -35,21 +34,18 @@ public static class WorkItemEndpoints
         return app;
     }
 
-    internal static async Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueWorkAsync(
+    internal static async Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound>> QueueWorkAsync(
         QueueWorkRequest request,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         [FromServices] IWorkQueue queue,
         [FromServices] IWorkItemReader reader,
         [FromServices] QueueableWork queueable,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return TypedResults.Unauthorized();
-
         if (!queueable.Kinds.Contains(request.Kind))
             return ApiProblems.InvalidField(ErrorCodes.KindNotQueueable, "kind", $"{request.Kind} cannot be queued.");
 
-        if (await queueable.EnqueueAsync(queue, request.Kind, request.StorageConfigId, callerId, ct) is not { } enqueued)
+        if (await queueable.EnqueueAsync(queue, request.Kind, request.StorageConfigId, caller.UserId, ct) is not { } enqueued)
             return TypedResults.NotFound();
 
         var dto = WorkItemDtoMapper.ToDto((await reader.FindAsync(enqueued.Id, ct))!);
@@ -124,12 +120,10 @@ public static class WorkItemEndpoints
         };
     }
 
-    internal static Results<ServerSentEventsResult<WorkItemDto>, UnauthorizedHttpResult> StreamEvents(
+    internal static ServerSentEventsResult<WorkItemDto> StreamEvents(
         [FromHeader(Name = "Last-Event-ID")] string? lastEventId,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] WorkItemEvents events,
         CancellationToken ct)
-        => AccessToken.From(user) is { } token
-            ? TypedResults.ServerSentEvents(events.StreamAsync(token, lastEventId, ct))
-            : TypedResults.Unauthorized();
+        => TypedResults.ServerSentEvents(events.StreamAsync(caller, lastEventId, ct));
 }

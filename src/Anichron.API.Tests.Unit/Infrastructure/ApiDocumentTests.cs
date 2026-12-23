@@ -23,6 +23,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     private const string Problem = "application/problem+json ProblemDetails";
     private const string Invalid = "application/problem+json HttpValidationProblemDetails";
     private const string SignIn = "application/problem+json SignInProblemDetails";
+    private const string SignInInvalid = "application/problem+json SignInValidationProblemDetails";
 
     private static readonly string[] User = [$"401 {Problem}", $"403 {Problem}"];
     private static readonly string[] Body = [$"400 {Problem}", $"415 {Problem}"];
@@ -39,7 +40,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/auth/refresh", Of(["200 application/json SessionResponse", $"401 {Problem}"], Body, RateLimited) },
         { "POST /api/v1/auth/logout", Of(["204", $"401 {Problem}"], Body) },
         { "GET /api/v1/users/me", ["200 application/json UserProfileResponse", $"401 {Problem}", $"404 {Problem}"] },
-        { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {Invalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
+        { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {SignInInvalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
         { "PUT /api/v1/users/me/language", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },
         { "PUT /api/v1/users/me/opening", Of(["204", $"404 {Problem}"], User, Body) },
         { "PUT /api/v1/users/me/reactions", Of(["204", $"404 {Problem}"], User, Body) },
@@ -103,7 +104,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     [Fact]
     public void ProblemSchemas_CarryTheErrorCode()
     {
-        foreach (var name in new[] { "ProblemDetails", "HttpValidationProblemDetails", "SignInProblemDetails" })
+        foreach (var name in new[] { "ProblemDetails", "HttpValidationProblemDetails", "SignInProblemDetails", "SignInValidationProblemDetails" })
         {
             var properties = composed.Value.Components!.Schemas![name].Properties!;
             properties.Should().ContainKey("code").WhoseValue.Should().BeOfType<OpenApiSchemaReference>()
@@ -112,15 +113,19 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         }
     }
 
-    [Fact]
-    public void SignInProblem_MayCarryTheTriesLeft()
-        => composed.Value.Components!.Schemas!["SignInProblemDetails"].Properties!
+    [Theory]
+    [InlineData("SignInProblemDetails")]
+    [InlineData("SignInValidationProblemDetails")]
+    public void SignInProblem_MayCarryTheTriesLeft(string name)
+        => composed.Value.Components!.Schemas![name].Properties!
             .Should().ContainKey("triesLeft").WhoseValue.Type.Should().Be(JsonSchemaType.Integer | JsonSchemaType.Null);
 
-    [Fact]
-    public void FieldErrors_AreErrorCodes()
+    [Theory]
+    [InlineData("HttpValidationProblemDetails")]
+    [InlineData("SignInValidationProblemDetails")]
+    public void FieldErrors_AreErrorCodes(string name)
     {
-        var errors = composed.Value.Components!.Schemas!["HttpValidationProblemDetails"].Properties!["errors"];
+        var errors = composed.Value.Components!.Schemas![name].Properties!["errors"];
 
         SchemaName(errors.AdditionalProperties).Should().Be("ErrorCode[]");
     }

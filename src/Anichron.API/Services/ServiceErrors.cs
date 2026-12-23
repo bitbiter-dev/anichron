@@ -105,7 +105,9 @@ public sealed record InvalidCredentials(int? TriesLeft = null) : ILoginError
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
-public sealed record CurrentPasswordWrong : IChangePasswordError
+/// <summary>A wrong current password at a password change.</summary>
+/// <param name="TriesLeft">The tries the username has left before a cooldown, once few are left.</param>
+public sealed record CurrentPasswordWrong(int? TriesLeft = null) : IChangePasswordError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
@@ -121,7 +123,7 @@ public sealed record AccessTokenStale : IChangePasswordError
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
-public sealed record SignInCooldown(int RetryAfterSeconds) : ILoginError
+public sealed record SignInCooldown(int RetryAfterSeconds) : ILoginError, IChangePasswordError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
