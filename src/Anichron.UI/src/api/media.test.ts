@@ -539,7 +539,7 @@ describe('downloading media', () => {
 
   it('downloads a picture asked for ahead of a wait for it', async () => {
     const store = downloads();
-    held('thumbnail');
+    const releaseThumbnail = held('thumbnail');
     store.claim('background').keep(wants([at('thumbnail'), at('first')]));
     await settle();
 
@@ -547,6 +547,11 @@ describe('downloading media', () => {
 
     expect(aborted).toEqual([at('thumbnail')]);
     expect(asked).toEqual([at('thumbnail'), at('first')]);
+    await settle();
+    expect(asked).toEqual([at('thumbnail'), at('first'), at('thumbnail')]);
+    releaseThumbnail();
+    expect(await store.picture(at('thumbnail'))).toBe(true);
+    expect(asked).toEqual([at('thumbnail'), at('first'), at('thumbnail')]);
   });
 
   it('answers every picture asked for, one after the other', async () => {

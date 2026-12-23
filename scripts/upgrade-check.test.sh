@@ -201,7 +201,7 @@ steps() {
     -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start \1 \2/p' \
     -e 's/^docker compose .* up --detach .*\[api=\(.*\) worker=.* project=\(.*\)\]$/up \1 \2/p' \
     -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.* project=\(.*\)\]$/migrate \1 \2/p' \
-    -e 's/^docker compose .* run .*--entrypoint chown anichron-worker -R 1654:1654 \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
+    -e 's/^docker compose .* run .*--entrypoint sh anichron-worker -c chown -R "$APP_UID:$APP_UID" \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_dump.*\[api=.* project=\(.*\)\]$/dump \1/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_restore.*\[api=.* project=\(.*\)\]$/load \1/p' \
     -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
