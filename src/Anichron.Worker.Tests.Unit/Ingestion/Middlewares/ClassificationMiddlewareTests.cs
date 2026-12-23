@@ -526,11 +526,14 @@ public sealed class ClassificationMiddlewareTests
         LastSeenInStorage = FirstSeen,
     };
 
-    private static IngestionContext LivePhoto(string name) => new()
+    private static IngestionContext LivePhoto(string name) => Held(
+        new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov"));
+
+    private static IngestionContext Held(LivePhotoPairItem item) => new()
     {
-        Item = new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov"),
-        Original = FakeOriginalFiles.PrimaryOf(new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov")),
-        SecondaryOriginal = FakeOriginalFiles.SecondaryOf(new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov")),
+        Item = item,
+        Original = FakeOriginalFiles.PrimaryOf(item),
+        SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = "b0b0",
@@ -711,10 +714,13 @@ public sealed class ClassificationMiddlewareTests
 
     private static readonly Guid CVideoId = Guid.Parse("c2c2c2c2-0000-0000-0000-000000000000");
 
-    private static IngestionContext LoneVideo(string relativePath, string contentHash) => new()
+    private static IngestionContext LoneVideo(string relativePath, string contentHash)
+        => LoneVideo(new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video), contentHash);
+
+    private static IngestionContext LoneVideo(SingleFileItem item, string contentHash) => new()
     {
-        Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video),
-        Original = FakeOriginalFiles.PrimaryOf(new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video)),
+        Item = item,
+        Original = FakeOriginalFiles.PrimaryOf(item),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
         ContentHash = contentHash,

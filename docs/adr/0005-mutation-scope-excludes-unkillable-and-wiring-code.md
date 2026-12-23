@@ -102,7 +102,7 @@ Tested in `Anichron.Tests.Integration` on a real file system, skipped off Linux.
 
 | Member | Needs |
 | --- | --- |
-| `ProcOriginalFiles.Open` and its held file's members | An open file's real path and reopening through `/proc`; whether the real path matches is `OriginalPath`, in scope |
+| `ProcOriginalFiles.Open`, its held file's members, and `LinuxFiles` | An open file's real path and reopening through `/proc`, an open that never waits, a file's type; whether the real path matches is `OriginalPath`, in scope |
 
 ## Consequences
 

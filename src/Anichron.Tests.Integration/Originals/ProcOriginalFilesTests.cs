@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Proxy;
 
@@ -85,13 +86,48 @@ public sealed class ProcOriginalFilesTests : IDisposable
     }
 
     [LinuxFact]
-    public void Open_Folder_Throws()
+    public void Open_Folder_IsRefused()
     {
         Directory.CreateDirectory(Path.Combine(libraries.Mira, "folder.jpg"));
 
-        var act = () => originals.Open(libraries.Mira, "folder.jpg");
+        originals.Open(libraries.Mira, "folder.jpg").Should().BeNull();
+    }
 
-        act.Should().Throw<UnauthorizedAccessException>();
+    [LinuxFact]
+    public async Task Open_NamedPipe_IsRefusedWithoutWaitingForAWriterAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        (await new SystemProcessLauncher().RunAsync("mkfifo", [Path.Combine(libraries.Mira, "pipe.jpg")], ct)).ExitCode.Should().Be(0);
+
+        var opened = await Task.Run(() => originals.Open(libraries.Mira, "pipe.jpg"), ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
+
+        opened.Should().BeNull();
+    }
+
+    [LinuxFact]
+    public void IsRegularFile_Device_IsFalse()
+    {
+        using var device = LinuxFiles.OpenForReading("/dev/null");
+
+        LinuxFiles.IsRegularFile(device).Should().BeFalse();
+    }
+
+    [LinuxFact]
+    public void IsRegularFile_File_IsTrue()
+    {
+        using var file = LinuxFiles.OpenForReading(Libraries.Write(libraries.Mira, "a.jpg", Libraries.MirasBytes));
+
+        LinuxFiles.IsRegularFile(file).Should().BeTrue();
+    }
+
+    [LinuxFact]
+    public void Open_FileUnderAPathThatIsNotAFolder_ThrowsDirectoryNotFound()
+    {
+        Libraries.Write(libraries.Mira, "a.jpg", Libraries.MirasBytes);
+
+        var act = () => originals.Open(libraries.Mira, "a.jpg/b.jpg");
+
+        act.Should().Throw<DirectoryNotFoundException>();
     }
 
     [LinuxFact]

@@ -29,10 +29,12 @@ public sealed class StoredContentTests
         public MockFileSystem FileSystem { get; } = new();
         public List<ProxyFile> Added { get; } = [];
         public List<ProxyFile> Removed { get; } = [];
+        private static SingleFileItem A => new("/abs/a.jpg", "a.jpg", MediaType.Image);
+
         public IngestionContext Context { get; } = new()
         {
-            Item = new SingleFileItem("/abs/a.jpg", "a.jpg", MediaType.Image),
-            Original = FakeOriginalFiles.PrimaryOf(new SingleFileItem("/abs/a.jpg", "a.jpg", MediaType.Image)),
+            Item = A,
+            Original = FakeOriginalFiles.PrimaryOf(A),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
         };

@@ -1,10 +1,12 @@
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Time;
 using Anichron.Worker.Bursts;
 using Anichron.Worker.Crawling;
 using Anichron.Worker.Files;
 using Anichron.Worker.Infrastructure;
 using Anichron.Worker.Ingestion.Middlewares;
+using Anichron.Worker.Ingestion.Proxy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -126,6 +128,17 @@ public sealed class SwappedOriginalTests(PostgresServer server) : IDisposable
         (result.Found, result.Ingested).Should().Be((1, 1));
         (await AssetsAsync()).Should().ContainSingle().Which.ContentHash.Should().Be(HashOf(Libraries.MirasBytes));
         (await File.ReadAllBytesAsync(Photo, Ct)).Should().Equal(Libraries.AlicesBytes);
+    }
+
+    [LinuxFact]
+    public async Task Crawl_NamedPipeInTheLibrary_IsSkippedAndTheRestIngestedAsync()
+    {
+        await SeedAsync();
+        (await new SystemProcessLauncher().RunAsync("mkfifo", [Path.Combine(libraries.Mira, "pipe.mov")], Ct)).ExitCode.Should().Be(0);
+
+        var result = await CrawlAsync().WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (result.Found, result.Ingested, result.SkippedLinks).Should().Be((1, 1, 1));
     }
 
     [LinuxFact]

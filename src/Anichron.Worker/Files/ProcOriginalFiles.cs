@@ -10,10 +10,16 @@ internal sealed class ProcOriginalFiles : IOriginalFiles
     // Stryker disable all
     public OriginalFile? Open(string rootPath, string relativePath)
     {
-        var file = new HeldFile(File.OpenHandle($"{rootPath}/{relativePath}", FileMode.Open, FileAccess.Read, shared));
+        var file = new HeldFile(LinuxFiles.OpenForReading(OriginalPath.Of(rootPath, relativePath)));
         string? realPath;
         try
         {
+            if (!file.IsRegularFile)
+            {
+                file.Dispose();
+                return null;
+            }
+
             realPath = new FileInfo(file.OwnPath).LinkTarget;
         }
         catch
@@ -36,6 +42,9 @@ internal sealed class ProcOriginalFiles : IOriginalFiles
 
         // Stryker disable all
         public string OwnPath => $"/proc/self/fd/{descriptor}";
+
+        // Stryker disable all
+        public bool IsRegularFile => LinuxFiles.IsRegularFile(handle);
 
         // Stryker disable all
         public override long Length => RandomAccess.GetLength(handle);

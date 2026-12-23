@@ -2,7 +2,7 @@ using Anichron.Worker.Files;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-/// <summary>A video FFmpeg reads, with the demuxer its format names, so its content picks no other input.</summary>
+/// <summary>A video FFmpeg reads, with the demuxer its format names.</summary>
 /// <param name="Path">The path FFmpeg opens.</param>
 /// <param name="Demuxer">The demuxer FFmpeg reads it with.</param>
 internal sealed record VideoInput(string Path, string Demuxer)

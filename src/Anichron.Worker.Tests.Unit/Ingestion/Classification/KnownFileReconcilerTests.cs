@@ -33,10 +33,12 @@ public sealed class KnownFileReconcilerTests
         public List<ProxyFile> Removed { get; } = [];
         public MockFileSystem FileSystem { get; } = new();
         public IVideoProxyGenerator MovGenerator { get; } = Substitute.For<IVideoProxyGenerator>();
+        private static SingleFileItem Taken => new("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image);
+
         public IngestionContext Context { get; set; } = new()
         {
-            Item = new SingleFileItem("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image),
-            Original = FakeOriginalFiles.PrimaryOf(new SingleFileItem("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image)),
+            Item = Taken,
+            Original = FakeOriginalFiles.PrimaryOf(Taken),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
         };

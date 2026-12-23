@@ -29,7 +29,7 @@ internal sealed partial class OriginalPhotoReader(IOriginalFiles originals, ILog
             using var original = originals.Open(rootPath, relativePath);
             if (original is null)
             {
-                Log.Refused(logger, $"{rootPath}/{relativePath}");
+                Log.Refused(logger, OriginalPath.Of(rootPath, relativePath));
                 return OriginalPhotoFacts.Unknown;
             }
 
@@ -38,7 +38,7 @@ internal sealed partial class OriginalPhotoReader(IOriginalFiles originals, ILog
         }
         catch (Exception ex)
         {
-            Log.Unreadable(logger, $"{rootPath}/{relativePath}", ex);
+            Log.Unreadable(logger, OriginalPath.Of(rootPath, relativePath), ex);
             return OriginalPhotoFacts.Unknown;
         }
     }
