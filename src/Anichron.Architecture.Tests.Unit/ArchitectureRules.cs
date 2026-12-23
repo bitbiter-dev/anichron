@@ -59,7 +59,7 @@ internal static class ArchitectureRules
     private const string AdminNamed = @"^Anichron\.API\.(.+\.)?I?Admin[^.]*$";
     private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
     private const string MediaResponses =
-        @"^Anichron\.API\.Endpoints\.(\w*Asset\w*|Bursts|Flashback\w*|OnThisDay\w*|RecentDay\w*|Shelf\w*|Library\w*|ProxyKinds)$";
+        @"^Anichron\.API\.Endpoints\.(\w*Asset\w*|Bursts|Flashback\w*|OnThisDay\w*|RecentDay\w*|Shelf\w*|Library\w*|ProxyKinds?)$";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -243,8 +243,26 @@ internal static class ArchitectureRules
                     .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))"))),
     ];
 
-    private static bool ServesAdmins(IType type)
-        => type.FullNameMatches(AdminNamed) || type.GetCalledMethods().Any(method => method.FullNameMatches(RequireAdmin));
+    private static bool ServesAdmins(IType type) => AdminTypes.Value.Contains(type);
+
+    private static readonly Lazy<HashSet<IType>> AdminTypes = new(FindAdminTypes);
+
+    private static HashSet<IType> FindAdminTypes()
+    {
+        var api = Types().That().ResideInAssembly(ApiAssembly).GetObjects(Instance).ToList();
+        var found = new HashSet<IType>();
+        var next = api.Where(type => type.FullNameMatches(AdminNamed)
+            || type.GetCalledMethods().Any(method => method.FullNameMatches(RequireAdmin))).ToHashSet();
+        while (next.Count > 0)
+        {
+            found.UnionWith(next);
+            var used = next.SelectMany(type => type.Dependencies).Select(dependency => dependency.Target).Intersect(api).ToHashSet();
+            next = api.Where(type => used.Contains(type) || type.ImplementedInterfaces.Any(used.Contains))
+                .Except(found).ToHashSet();
+        }
+
+        return found;
+    }
 
     private static bool OpensNoFileByPath(IType type)
         => !type.GetCalledMethods().Any(method => method.FullNameMatches(ReadsByPath));

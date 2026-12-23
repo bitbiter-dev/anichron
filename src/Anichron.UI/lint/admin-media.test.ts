@@ -10,13 +10,11 @@ const importing = (modules: string[]) =>
     ]),
   );
 
-async function refused(modules: string[]) {
+async function refused(rule: string, modules: string[]) {
   const broken = await violations(importing(modules), ['src/api', 'src/shared']);
   return modules.filter((_, index) =>
-    broken.some(
-      (line) =>
-        line.startsWith(`admin-`) &&
-        line.includes(`src/features/admin/planted-${String(index)}.tsx ->`),
+    broken.some((line) =>
+      line.startsWith(`${rule}: src/features/admin/planted-${String(index)}.tsx ->`),
     ),
   );
 }
@@ -33,11 +31,12 @@ void test('an admin screen importing a media data call fails', async () => {
     'api/soft-deleted',
     'api/undated',
   ];
-  assert.deepEqual(await refused(media), media);
+  assert.deepEqual(await refused('admin-calls-no-media', media), media);
 });
 
-void test('an admin screen importing a viewer or a tile fails', async () => {
+void test('an admin screen importing a viewer, a tile or a hook that calls for media fails', async () => {
   const views = [
+    'shared/library-visit',
     'shared/media',
     'shared/ui/BlurhashCanvas',
     'shared/ui/BrowsingViewer',
@@ -53,13 +52,14 @@ void test('an admin screen importing a viewer or a tile fails', async () => {
     'shared/ui/SelectableTile',
     'shared/ui/ThumbnailLink',
     'shared/ui/Viewer',
+    'shared/use-hidden-several',
+    'shared/use-hide-toggle',
   ];
-  assert.deepEqual(await refused(views), views);
+  assert.deepEqual(await refused('admin-shows-no-media', views), views);
 });
 
 void test('an admin screen may import the admin data calls and the other base components', async () => {
-  assert.deepEqual(
-    await refused(['api/client', 'api/problem', 'api/users', 'api/work-items', 'shared/ui/Row']),
-    [],
-  );
+  const allowed = ['api/client', 'api/problem', 'api/users', 'api/work-items', 'shared/ui/Row'];
+  assert.deepEqual(await refused('admin-calls-no-media', allowed), []);
+  assert.deepEqual(await refused('admin-shows-no-media', allowed), []);
 });

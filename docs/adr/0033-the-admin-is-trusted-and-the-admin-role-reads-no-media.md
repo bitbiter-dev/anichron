@@ -21,4 +21,4 @@ Status: accepted (decided on #1184)
 
 - An admin reaching a library through the powers above is by design, not a vulnerability; an admin screen or endpoint that returns media is one.
 - A new admin screen or endpoint returns only operational data; a count goes through `CountedForAdmin` (`docs/architecture/media-reads.md`).
-- Rules refuse a direct media read: `admin-reads-no-media` in the API, `admin-calls-no-media` and `admin-shows-no-media` in the UI. What an operational field gives away stays a review question (the Definition of Done's `admin-no-media`).
+- Rules refuse a media read: `admin-reads-no-media` in the API; `admin-calls-no-media`, `admin-shows-no-media` and the `adminCalls` ESLint guard in the UI. What an operational field gives away stays a review question (the Definition of Done's `admin-no-media`).

@@ -59,11 +59,11 @@ module.exports = {
     {
       name: 'admin-shows-no-media',
       comment:
-        'The admin role reads no media (ADR 0033): an admin screen reaches no component that shows a picture or video.',
+        'The admin role reads no media (ADR 0033): an admin screen reaches no component that shows a picture or video, and no shared hook that calls for one.',
       severity: 'error',
       from: { path: '^src/features/admin/', pathNot: testCode },
       to: {
-        path: '^src/shared/(media\\.ts|ui/(BlurhashCanvas|DayCircle|PlayerControls|PlayerDialog|PopFrame|ProxyImage|ThumbnailLink)\\.tsx)$',
+        path: '^src/shared/((library-visit|media|use-browsing|use-hidden-several|use-hide-toggle|use-recovering)\\.ts|ui/(BlurhashCanvas|DayCircle|PlayerControls|PlayerDialog|PopFrame|ProxyImage|ThumbnailLink)\\.tsx)$',
         reachable: true,
       },
     },
