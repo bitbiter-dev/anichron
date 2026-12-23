@@ -53,6 +53,13 @@ public sealed class PostgresServer : IAsyncLifetime
         return connectionString;
     }
 
+    public string AsOwner(string connectionString)
+        => new NpgsqlConnectionStringBuilder(container.GetConnectionString())
+        {
+            Database = new NpgsqlConnectionStringBuilder(connectionString).Database,
+            Pooling = false,
+        }.ConnectionString;
+
     public static string ConnectionStringAs(RuntimeRoleSettings role, string connectionString)
         => new NpgsqlConnectionStringBuilder(connectionString)
         {

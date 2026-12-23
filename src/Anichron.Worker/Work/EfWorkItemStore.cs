@@ -27,6 +27,13 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         try
         {
             rows = await db.Database.SqlQuery<ClaimRow>($"""
+                WITH claimable AS MATERIALIZED (
+                    SELECT c."Id" FROM "StorageConfigs" c
+                    WHERE (CAST({servedUserId} AS uuid) IS NULL OR c."UserId" = CAST({servedUserId} AS uuid))
+                      AND EXISTS (
+                        SELECT 1 FROM "WorkItems" w
+                        WHERE w."StorageConfigId" = c."Id" AND w."Status" = {queued} AND w."Kind" = ANY({kinds}))
+                    FOR SHARE SKIP LOCKED)
                 UPDATE "WorkItems"
                 SET "Status" = {running}, "Attempt" = "Attempt" + 1, "ClaimedBy" = {claimedBy},
                     "StartedAt" = {now}, "LeaseUntil" = {leaseUntil}, "UpdatedAt" = {now},
@@ -35,9 +42,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
                     SELECT q."Id" FROM "WorkItems" q
                     WHERE q."Status" = {queued} AND q."Kind" = ANY({kinds})
                       AND (q."StorageConfigId" IS NULL
-                        OR CAST({servedUserId} AS uuid) IS NULL
-                        OR q."StorageConfigId" IN (
-                            SELECT "Id" FROM "StorageConfigs" WHERE "UserId" = CAST({servedUserId} AS uuid)))
+                        OR q."StorageConfigId" IN (SELECT "Id" FROM claimable))
                       AND NOT EXISTS (
                         SELECT 1 FROM "WorkItems" r
                         WHERE r."Status" = {running} AND r."StorageConfigId" = q."StorageConfigId")

@@ -81,14 +81,14 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfRefreshTokenRepository.RotateAsync` | A transaction, and row locking on the `RevokedAt IS NULL` guard, so two refreshes cannot both rotate a token (ADR 0017); what to rotate is `TokenService`, in scope |
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |
-| `EfWorkQueue.TryInsertAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and `FOR SHARE` on the scoped config; the item's scope is `NewItem`, in scope |
+| `EfWorkQueue.TryInsertAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and the row locks on the requester and the scoped config; the item's scope is `NewItem`, in scope |
 | `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking; what to answer is `CancelStatuses`, in scope |
 | `EfStorageConfigStopper.StopAsync`, `EnableAsync`, `LockAsync` | A transaction and `FOR UPDATE` on the config; what to write and answer is `StopDecision`, in scope |
-| `EfStorageConfigStopper.StopUserAsync` | A transaction and `FOR UPDATE` on the user and its configs; what to answer is `StopDecision.UserWritten`, in scope |
+| `EfStorageConfigStopper.StopUserAsync` | A transaction and `FOR UPDATE` on the user and the configs it affects; what to answer is `StopDecision.UserWritten`, in scope |
 | `EfStorageConfigRemovals.CompleteAsync` | Raw SQL deleting under a `NOT EXISTS` on running work |
 | `EfProxyOrphanStore.RecordAsync` | Raw SQL with `ON CONFLICT`; which files are orphans is `ProxySweepHandler`, in scope |
 | `EfAssetPurgeStore.DeleteSoftDeletedAsync` | A data-modifying CTE whose `SELECT` sees the rows the cascade removes; what the counts and files are is `AssetPurgeHandler`, in scope |
-| `EfWorkItemStore` and its `Running`/`Expired` filters | `FOR UPDATE SKIP LOCKED`, fenced `ExecuteUpdate`/`ExecuteDelete` |
+| `EfWorkItemStore` and its `Running`/`Expired` filters | `SKIP LOCKED` row locks, fenced `ExecuteUpdate`/`ExecuteDelete` |
 | `EfWorkScheduleIntervalRepository.InsertMissingAsync` | Raw SQL with `ON CONFLICT DO NOTHING`; which rows it inserts is `WorkPayloads.DefaultIntervals`, in scope |
 | `EfWorkerPresenceStore.BeatAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; what a beat holds is `WorkerPresenceBeat`, in scope |
 | `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`, the stop's snapshot of a given-up item included; when they run, and which item, is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |
