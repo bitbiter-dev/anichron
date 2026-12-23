@@ -23,9 +23,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.MustChangePassword).HasComment(
             "Set with every temporary password. Every protected route then answers 403 except the handful "
             + "needed to change it.");
-        builder.Property(u => u.SecurityStamp).HasDefaultValueSql("gen_random_uuid()").IsConcurrencyToken().HasComment(
+        builder.Property(u => u.SecurityStamp).HasDefaultValueSql("gen_random_uuid()").HasComment(
             "An access token is accepted only while it carries this value; renewing it refuses every older token "
-            + "(ADR 0031). A concurrency token, so two renewals cannot overwrite each other.");
+            + "(ADR 0031). Renewed only under a lock on the row, so two renewals cannot overwrite each other.");
         builder.Property(u => u.StoryOpeningEnabled).HasDefaultValue(true).HasSentinel(true).HasComment(
             "Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. "
             + "The UI also fades under reduced motion.");

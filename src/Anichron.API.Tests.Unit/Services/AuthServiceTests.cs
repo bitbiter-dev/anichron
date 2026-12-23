@@ -44,9 +44,6 @@ public sealed class AuthServiceTests
             Hashing.Hash(Arg.Any<string>()).Returns("hashed_value");
             _clock.GetCurrentInstant().Returns(_ => now);
             TokenService.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), new User()));
-            UnitOfWork
-                .ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
-                .Returns(callInfo => callInfo.Arg<Func<Task>>()());
             _invites.FindValidByHashAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
                 .Returns(new Invite { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() });
             Validator.ValidateIdentity(Arg.Any<string>(), Arg.Any<string>()).Returns((IIdentityRejection?)null);
@@ -129,6 +126,26 @@ public sealed class AuthServiceTests
         public TestFixture WithUserById(Guid id, User? user)
         {
             Users.FindByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+            return WithLockedUser(user);
+        }
+
+        /// <summary>The user a change gets under the lock, which differs from the one read before it after a concurrent change.</summary>
+        /// <param name="user">The committed user; <see langword="null"/> when gone.</param>
+        public TestFixture WithLockedUser(User? user)
+        {
+            Lock = AccountLock.On<User?>(Users, user).Serving<ServiceResult<AuthTokens, IChangePasswordError>>(Users);
+            return this;
+        }
+
+        internal AccountLock Lock { get; private set; } = null!;
+
+        /// <summary>Fails the test's call when hashing, verifying or checking a password runs under the lock.</summary>
+        public TestFixture WithSlowWorkOutsideTheLock()
+        {
+            Hashing.Hash(Arg.Any<string>()).Returns(_ => Lock.Held ? throw new InvalidOperationException("Hashed under the lock.") : "hashed_value");
+            Hashing.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(_ => Lock.Held ? throw new InvalidOperationException("Verified under the lock.") : true);
+            Validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Lock.Held ? throw new InvalidOperationException("Validated under the lock.") : (PasswordRejected?)null);
             return this;
         }
 
@@ -932,35 +949,35 @@ public sealed class AuthServiceTests
     // ==========================================================================
 
     [Fact]
-    public async Task SignOutAsync_RenewsTheStampRevokesTheTokenAndSavesOnce()
+    public async Task SignOutAsync_RenewsTheStampAndRevokesTheTokenUnderTheLock()
     {
-        var user = new User { Id = UserId };
-        var fixture = new TestFixture().WithUserById(UserId, user);
+        var fixture = new TestFixture().WithUserById(UserId, new User { Id = UserId });
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
+        var revokedUnderTheLock = new List<bool>();
+        fixture.TokenService.When(t => t.RevokeAsync("raw_token", Arg.Any<CancellationToken>()))
+            .Do(_ => revokedUnderTheLock.Add(fixture.Lock.Held));
 
         await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
 
-        user.SecurityStamp.Should().Be(NewStamp);
-        Received.InOrder(() =>
+        Assert.Multiple(() =>
         {
-            _ = fixture.TokenService.RevokeAsync("raw_token", Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            fixture.Lock.Locked.Should().Equal(UserId);
+            fixture.Lock.Renewals.Should().Equal(NewStamp);
+            revokedUnderTheLock.Should().Equal(true);
+            fixture.Lock.Saved.Should().Be(1);
         });
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task SignOutAsync_NoRefreshToken_RenewsTheStampAndRevokesNothing()
     {
-        var user = new User { Id = UserId };
-        var fixture = new TestFixture().WithUserById(UserId, user);
+        var fixture = new TestFixture().WithUserById(UserId, new User { Id = UserId });
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
 
         await fixture.CreateTestee().SignOutAsync(UserId, null, CancellationToken.None);
 
-        user.SecurityStamp.Should().Be(NewStamp);
+        fixture.Lock.Renewals.Should().Equal(NewStamp);
         await fixture.TokenService.DidNotReceive().RevokeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -970,46 +987,8 @@ public sealed class AuthServiceTests
 
         await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
 
+        fixture.Lock.Renewals.Should().BeEmpty();
         await fixture.TokenService.Received(1).RevokeAsync("raw_token", Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SignOutAsync_SaveLosesToAConcurrentRenewal_RenewsTheReloadedUserOnce()
-    {
-        var stale = new User { Id = UserId };
-        var reloaded = new User { Id = UserId };
-        var fixture = new TestFixture();
-        fixture.Users.FindByIdAsync(UserId, Arg.Any<CancellationToken>()).Returns(stale, reloaded);
-        fixture.GuidFactory.NewGuid().Returns(OtherStamp, NewStamp);
-        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => throw new DbUpdateConcurrencyException(), _ => 1);
-
-        await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
-
-        reloaded.SecurityStamp.Should().Be(NewStamp);
-        Received.InOrder(() =>
-        {
-            _ = fixture.Users.FindByIdAsync(UserId, Arg.Any<CancellationToken>());
-            _ = fixture.TokenService.RevokeAsync("raw_token", Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
-            fixture.UnitOfWork.DiscardTracked();
-            _ = fixture.Users.FindByIdAsync(UserId, Arg.Any<CancellationToken>());
-            _ = fixture.TokenService.RevokeAsync("raw_token", Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
-        });
-    }
-
-    [Fact]
-    public async Task SignOutAsync_SaveLosesTwice_Throws()
-    {
-        var fixture = new TestFixture().WithUserById(UserId, new User { Id = UserId });
-        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns<int>(_ => throw new DbUpdateConcurrencyException());
-
-        var act = () => fixture.CreateTestee().SignOutAsync(UserId, null, CancellationToken.None);
-
-        await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
-        await fixture.UnitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================
@@ -1027,7 +1006,7 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task ChangePasswordAsync_DisabledAccount_ReturnsAccountDisabledAndChangesNothing()
+    public async Task ChangePasswordAsync_DisabledAccount_ReturnsAccountDisabledWithoutLocking()
     {
         var user = new User { Id = UserId, PasswordHash = "stored_hash", IsDisabled = true };
         var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
@@ -1035,9 +1014,8 @@ public sealed class AuthServiceTests
         var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
 
         result.Error().Should().Be(new AccountDisabled());
-        user.PasswordHash.Should().Be("stored_hash");
-        await fixture.TokenService.DidNotReceive().IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+        fixture.Lock.Locked.Should().BeEmpty();
+        fixture.Hashing.DidNotReceive().Hash(Arg.Any<string>());
     }
 
     [Fact]
@@ -1052,51 +1030,80 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task ChangePasswordAsync_TokenStampNoLongerCurrent_ReturnsAccessTokenStaleAndChangesNothing()
+    public async Task ChangePasswordAsync_TokenStampNoLongerCurrent_ReturnsAccessTokenStaleWithoutLocking()
     {
-        var user = new User { Id = UserId, PasswordHash = "stored_hash" };
-        user.RenewSecurityStamp(OtherStamp);
+        var user = new User { Id = UserId, PasswordHash = "stored_hash", SecurityStamp = OtherStamp };
         var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
 
         var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
 
         result.Error().Should().Be(new AccessTokenStale());
-        user.PasswordHash.Should().Be("stored_hash");
-        await fixture.TokenService.DidNotReceive().IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+        fixture.Lock.Locked.Should().BeEmpty();
+        fixture.Hashing.DidNotReceive().Hash(Arg.Any<string>());
     }
 
     [Fact]
-    public async Task ChangePasswordAsync_ValidPasswords_IssuesTheSessionWithTheRenewedStamp()
+    public async Task ChangePasswordAsync_RenewedBeforeTheLock_ReturnsAccessTokenStaleAndChangesNothing()
     {
-        var user = new User { Id = UserId, PasswordHash = "stored_hash" };
-        var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
-        fixture.GuidFactory.NewGuid().Returns(NewStamp);
-        var stamps = new List<Guid>();
-        fixture.TokenService.IssueAsync(Arg.Do<User>(issued => stamps.Add(issued.SecurityStamp)), Arg.Any<CancellationToken>())
-            .Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), user));
+        var locked = new User { Id = UserId, PasswordHash = "stored_hash", SecurityStamp = OtherStamp };
+        var fixture = new TestFixture()
+            .WithUserById(UserId, new User { Id = UserId, PasswordHash = "stored_hash" })
+            .WithLockedUser(locked)
+            .WithPasswordValid();
 
-        await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
 
-        Assert.Multiple(() =>
-        {
-            stamps.Should().Equal(NewStamp);
-            user.SecurityStamp.Should().Be(NewStamp);
-        });
+        result.Error().Should().Be(new AccessTokenStale());
+        ShouldHaveChangedNothing(fixture, locked);
     }
 
     [Fact]
-    public async Task ChangePasswordAsync_SaveLosesToAConcurrentChange_ReturnsAccessTokenStale()
+    public async Task ChangePasswordAsync_DeletedBeforeTheLock_ReturnsAccessTokenStale()
     {
         var fixture = new TestFixture()
             .WithUserById(UserId, new User { Id = UserId, PasswordHash = "stored_hash" })
+            .WithLockedUser(null)
             .WithPasswordValid();
-        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns<int>(_ => throw new DbUpdateConcurrencyException());
 
         var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
 
         result.Error().Should().Be(new AccessTokenStale());
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        fixture.Lock.Renewals.Should().BeEmpty();
+        await fixture.TokenService.DidNotReceive().IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+    }
+
+    private static void ShouldHaveChangedNothing(TestFixture fixture, User locked)
+    {
+        locked.PasswordHash.Should().Be("stored_hash");
+        fixture.Lock.Renewals.Should().BeEmpty();
+        _ = fixture.TokenService.DidNotReceive().IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        _ = fixture.RefreshTokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_ValidPasswords_ChangesTheLockedUserAndIssuesTheSessionAfterTheRenewal()
+    {
+        var locked = new User { Id = UserId, PasswordHash = "stored_hash", MustChangePassword = true };
+        var fixture = new TestFixture()
+            .WithUserById(UserId, new User { Id = UserId, PasswordHash = "stored_hash", MustChangePassword = true })
+            .WithLockedUser(locked)
+            .WithSlowWorkOutsideTheLock();
+        fixture.GuidFactory.NewGuid().Returns(NewStamp);
+        var renewalsAtIssue = new List<Guid>();
+        fixture.TokenService.IssueAsync(Arg.Do<User>(_ => renewalsAtIssue.AddRange(fixture.Lock.Renewals)), Arg.Any<CancellationToken>())
+            .Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), locked));
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.IsSuccess.Should().BeTrue();
+            (locked.PasswordHash, locked.MustChangePassword).Should().Be(("hashed_value", false));
+            fixture.Lock.Locked.Should().Equal(UserId);
+            renewalsAtIssue.Should().Equal(NewStamp);
+            fixture.Lock.Saved.Should().Be(1);
+        });
+        await fixture.TokenService.Received(1).IssueAsync(locked, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1349,20 +1356,6 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task ChangePasswordAsync_ValidPasswords_SavesChangesAsync()
-    {
-        var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var fixture = new TestFixture()
-            .WithUserById(userId, new User { Id = userId, PasswordHash = "stored_hash" })
-            .WithPasswordValid();
-        var testee = fixture.CreateTestee();
-
-        await testee.ChangePasswordAsync(Token(userId), "current_password", "new_password", CancellationToken.None);
-
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task ChangePasswordAsync_ValidPasswords_RevokesAllSessions()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -1372,10 +1365,13 @@ public sealed class AuthServiceTests
             .WithPasswordValid();
         var testee = fixture.CreateTestee();
 
+        var revokedUnderTheLock = new List<bool>();
+        fixture.RefreshTokens.When(r => r.RevokeAllActiveByUserIdAsync(userId, Arg.Any<Instant>(), Arg.Any<CancellationToken>()))
+            .Do(_ => revokedUnderTheLock.Add(fixture.Lock.Held));
+
         await testee.ChangePasswordAsync(Token(userId), "current_password", "new_password", CancellationToken.None);
 
-        await fixture.RefreshTokens.Received(1)
-            .RevokeAllActiveByUserIdAsync(userId, Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+        revokedUnderTheLock.Should().Equal(true);
     }
 
     // ==========================================================================
