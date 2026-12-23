@@ -100,18 +100,19 @@ public sealed class GhCliLandTests
     }
 
     [Theory]
-    [InlineData("[{")]
-    [InlineData("null")]
-    [InlineData("[null]")]
-    [InlineData(/*lang=json,strict*/ """[{"event":"ready_for_review","created_at":"soon"}]""")]
-    public async Task ReadyEventsItCannotRead_FailWithoutBlamingTheNetwork(string answer)
+    [InlineData("[{", "?*")]
+    [InlineData("null", "null")]
+    [InlineData("[null]", "null in a list*")]
+    [InlineData(/*lang=json,strict*/ """[{"event":"ready_for_review","created_at":"soon"}]""", "?*")]
+    public async Task ReadyEventsItCannotRead_FailWithoutBlamingTheNetwork(string answer, string reason)
     {
         Answers(answer);
 
         var read = () => gh.ReadyEventsAsync(7, CancellationToken.None);
 
-        (await read.Should().ThrowAsync<GitHubException>())
-            .Which.Should().Match<GitHubException>(e => !e.Unreachable && e.Command == "api --paginate" && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal));
+        var failure = (await read.Should().ThrowAsync<GitHubException>()).Which;
+        failure.Should().Match<GitHubException>(e => !e.Unreachable && e.Command == "api --paginate");
+        failure.Error.Should().Match("an answer it cannot read: " + reason);
     }
 
     [Fact]

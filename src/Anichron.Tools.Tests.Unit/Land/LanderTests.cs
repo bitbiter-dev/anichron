@@ -887,19 +887,19 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ABodyEditedToMissingBeforeMasterMoved_IsRefusedOnTheNextRound()
+    public async Task ABodyEditedToMissingWhileMasterMoved_IsRefusedOnTheNextRound()
     {
         Draft();
         gitHub.MergeStates.Clear();
         gitHub.MergeStates.AddRange(["BEHIND", "CLEAN"]);
         MasterMovesWhenBehind();
-        gitHub.BodyLater = DoneBody(Shas.Head0, "| pr-shape | MISSING | done | the body has no Closes line |");
+        gitHub.OnBehind += () => gitHub.Body = DoneBody(Shas.Head0, "| pr-shape | MISSING | done | the body has no Closes line |");
 
         (await LandAsync()).Should().Be(1);
 
         Lines.Should().EndWith(
             "land: not merged, PR #7 is a draft again. ## Done row pr-shape reads 'MISSING', not DONE (.claude/docs/definition-of-done.md)");
-        events.Should().NotContain(e => e.StartsWith("merge 0", StringComparison.Ordinal));
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(1);
         events[^1].Should().Be("draft");
     }
 
