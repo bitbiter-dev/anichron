@@ -19,7 +19,7 @@
 #      checkout's migrations carry, and each of its migrations' <id>.cs must be
 #      unchanged since the previous version.
 #   4. On the checkout's E2E stack, the new images migrate it; when the
-#      previous Worker image runs as root, the doc's "Upgrade" gives the proxies
+#      previous Worker image runs as root, the doc's "Storage" gives the proxies
 #      to the Worker's user; the new images start healthy on the same database
 #      container, and the checkout's read-back (`pnpm upgrade-read-back`) finds
 #      everything the seed's manifest lists.

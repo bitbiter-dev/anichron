@@ -20,15 +20,17 @@ Mount each user's originals folder at `/data/originals/<user>`:ro, **at the same
 
 Add one API mount line per user. See `src/docker-compose.yml` for the full template.
 
-The Worker runs as uid 1654, not as root, so the proxy folder (the host side of the `/data/proxies` mount) must belong to that uid. Create it so before the first start:
+The Worker reaches an Intel GPU through its render node: set `RENDER_GID` in `src/.env` to that node's group (`stat -c %g /dev/dri/renderD128`). Without an Intel GPU, remove the Worker's `devices` and `group_add` blocks.
 
+The Worker runs as its image's own user, not as root, so the proxy folder (the host side of the `/data/proxies` mount) must belong to that user. Once `src/docker-compose.yml` and `src/.env` are filled in, and before the first start, give it the folder, which Docker creates when it is missing:
+
+<!-- upgrade-check: own-proxies -->
 ```bash
-sudo install -d -o 1654 -g 1654 /your/base/path/anichron/proxy_cache
+docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-add CHOWN \
+  --entrypoint sh anichron-worker -c 'chown -R "$APP_UID:$APP_UID" /data/proxies'
 ```
 
-A Worker that cannot write there stops at start, naming the folder. A folder an older, root Worker filled: "Upgrade".
-
-The Worker reaches an Intel GPU through its render node: set `RENDER_GID` in `src/.env` to that node's group (`stat -c %g /dev/dri/renderD128`). Without an Intel GPU, remove the Worker's `devices` and `group_add` blocks.
+A Worker that cannot write there stops at start, naming the folder and the uid it must belong to.
 
 ## First start
 
@@ -177,16 +179,11 @@ CI runs the commands marked `upgrade-check` on this page, each where its section
 
 ### From a release before `anichron_app`
 
-A database whose API and Worker still connect as `anichron_admin`, and a proxy folder a root Worker filled, need two steps before the new release's first start:
+A database whose API and Worker still connect as `anichron_admin`, and a proxy folder a root Worker filled, need these steps before the new release's first start:
 
 1. Take the new release's `src/docker-compose.yml`, with your mounts and settings carried over, and add `DB_RUNTIME_PW` and `RENDER_GID` to `src/.env` (`src/.env.example`).
-2. Give the proxy folder to the Worker's user, uid 1654:
-
-   <!-- upgrade-check: own-proxies -->
-   ```bash
-   docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-add CHOWN \
-     --entrypoint chown anichron-worker -R 1654:1654 /data/proxies
-   ```
+2. Set `ANICHRON_VERSION` to the new release and stop the old API and Worker: `docker compose -f src/docker-compose.yml stop anichron-api anichron-worker`.
+3. Give the proxy folder to the Worker's user, with the command in "Storage".
 
 Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting.
 
