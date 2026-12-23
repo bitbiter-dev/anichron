@@ -4,6 +4,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
@@ -36,7 +37,7 @@ public sealed class VideoProxyMiddlewareTests
                 ["/data/originals/mira/video.mp4"] = new MockFileData([0x00, 0x01]),
             });
 
-            Generator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Generator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(callInfo =>
                 {
                     var outputPath = callInfo.ArgAt<string>(1);
@@ -66,7 +67,12 @@ public sealed class VideoProxyMiddlewareTests
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
             SecondaryHash = "fedcba9876543210",
+            Original = FakeOriginalFiles.Held(
+                new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/video.mp4"] = new([0x00]) }),
+                "/data/originals/mira/video.mp4"),
         };
+
+    private static VideoInput HeldVideo => new("/proc/held/data/originals/mira/video.mp4", "mov");
 
     private static Task NoOpNextAsync(IngestionContext ctx, CancellationToken ct)
     {
@@ -159,7 +165,7 @@ public sealed class VideoProxyMiddlewareTests
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await fixture.Generator.Received(1)
-            .TranscodeAsync(context.Item.AbsolutePath, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .TranscodeAsync(HeldVideo, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -217,7 +223,7 @@ public sealed class VideoProxyMiddlewareTests
         var secondGenerator = Substitute.For<IVideoProxyGenerator>();
         secondGenerator.FileName.Returns("video_1080p.mp4");
         secondGenerator.ProxyType.Returns(ProxyType.WebVideo);
-        secondGenerator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        secondGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => fixture.FileSystem.File.WriteAllBytesAsync(callInfo.ArgAt<string>(1), [0x01]));
 
         var middleware = fixture.BuildWith(fixture.Generator, secondGenerator);
@@ -226,8 +232,8 @@ public sealed class VideoProxyMiddlewareTests
         await middleware.InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         context.ProxyFiles().Should().HaveCount(2);
-        await fixture.Generator.Received(1).TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await secondGenerator.Received(1).TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fixture.Generator.Received(1).TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await secondGenerator.Received(1).TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -251,7 +257,7 @@ public sealed class VideoProxyMiddlewareTests
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 
         await fixture.Generator.Received(1).TranscodeAsync(
-            "/data/originals/mira/video.mp4", $"/data/proxies/ab/cd/video.mp4.{context.AttemptId:N}.tmp", Arg.Any<CancellationToken>());
+            HeldVideo, $"/data/proxies/ab/cd/video.mp4.{context.AttemptId:N}.tmp", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -296,7 +302,7 @@ public sealed class VideoProxyMiddlewareTests
         var generator = Substitute.For<IVideoProxyGenerator>();
         generator.FileName.Returns("video_1080p.mp4");
         generator.ProxyType.Returns(ProxyType.WebVideo);
-        generator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        generator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(async callInfo =>
             {
                 // Half-written output on disk, then the shutdown lands mid-transcode.

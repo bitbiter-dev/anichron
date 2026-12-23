@@ -2,18 +2,31 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
 
 public sealed class ContentHashingMiddlewareTests
 {
-    private static IngestionContext MakeContext(string path = "/abs/photo.jpg") => new()
+    private static readonly UserStorageConfig Config = new() { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" };
+
+    private readonly MockFileSystem fileSystem = new();
+
+    private IngestionContext Single(string name, byte[] content)
     {
-        Item = new SingleFileItem(path, "photo.jpg", MediaType.Image),
-        Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.Empty,
-    };
+        fileSystem.AddFile($"/abs/{name}", new MockFileData(content));
+        return new()
+        {
+            Item = new SingleFileItem($"/abs/{name}", name, MediaType.Image),
+            Config = Config,
+            AttemptId = Guid.Empty,
+            Original = FakeOriginalFiles.Held(fileSystem, $"/abs/{name}"),
+        };
+    }
+
+    private static Task HashAsync(IngestionContext context)
+        => new ContentHashingMiddleware().InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
 
     // ==========================================================================
     // InvokeAsync
@@ -22,10 +35,6 @@ public sealed class ContentHashingMiddlewareTests
     [Fact]
     public async Task InvokeAsync_Always_CallsNextAsync()
     {
-        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
-        {
-            ["/abs/photo.jpg"] = new MockFileData([0x01, 0x02, 0x03]),
-        });
         var nextCalled = false;
         Task NextAsync(IngestionContext ctx, CancellationToken ct)
         {
@@ -34,98 +43,48 @@ public sealed class ContentHashingMiddlewareTests
             return Task.CompletedTask;
         }
 
-        await new ContentHashingMiddleware(fs).InvokeAsync(MakeContext("/abs/photo.jpg"), NextAsync, CancellationToken.None);
+        await new ContentHashingMiddleware().InvokeAsync(Single("photo.jpg", [0x01, 0x02, 0x03]), NextAsync, CancellationToken.None);
 
         nextCalled.Should().BeTrue();
     }
 
     [Fact]
-    public async Task InvokeAsync_Always_SetsNonEmptyHashAsync()
+    public async Task InvokeAsync_Always_SetsTheXxHash64OfTheHeldFileAsync()
     {
-        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
-        {
-            ["/abs/photo.jpg"] = new MockFileData([0x01, 0x02, 0x03]),
-        });
-        var context = MakeContext("/abs/photo.jpg");
+        var context = Single("photo.jpg", [0x01, 0x02, 0x03]);
 
-        await new ContentHashingMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await HashAsync(context);
 
-        context.ContentHash.Should().NotBeNullOrEmpty();
-    }
-
-    [Fact]
-    public async Task InvokeAsync_SameContent_ProducesSameHashAsync()
-    {
-        byte[] content = [0xAA, 0xBB, 0xCC];
-        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
-        {
-            ["/abs/a.jpg"] = new MockFileData(content),
-            ["/abs/b.jpg"] = new MockFileData(content),
-        });
-        var contextA = new IngestionContext
-        {
-            Item = new SingleFileItem("/abs/a.jpg", "a.jpg", MediaType.Image),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.Empty,
-        };
-        var contextB = new IngestionContext
-        {
-            Item = new SingleFileItem("/abs/b.jpg", "b.jpg", MediaType.Image),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.Empty,
-        };
-
-        await new ContentHashingMiddleware(fs).InvokeAsync(contextA, (_, _) => Task.CompletedTask, CancellationToken.None);
-        await new ContentHashingMiddleware(fs).InvokeAsync(contextB, (_, _) => Task.CompletedTask, CancellationToken.None);
-
-        contextA.ContentHash.Should().Be(contextB.ContentHash);
+        context.ContentHash.Should().Be(Convert.ToHexStringLower(System.IO.Hashing.XxHash64.Hash([0x01, 0x02, 0x03])));
     }
 
     [Fact]
     public async Task InvokeAsync_DifferentContent_ProducesDifferentHashAsync()
     {
-        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
-        {
-            ["/abs/a.jpg"] = new MockFileData([0x01, 0x02]),
-            ["/abs/b.jpg"] = new MockFileData([0x03, 0x04]),
-        });
-        var contextA = new IngestionContext
-        {
-            Item = new SingleFileItem("/abs/a.jpg", "a.jpg", MediaType.Image),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.Empty,
-        };
-        var contextB = new IngestionContext
-        {
-            Item = new SingleFileItem("/abs/b.jpg", "b.jpg", MediaType.Image),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.Empty,
-        };
+        var (a, b) = (Single("a.jpg", [0x01, 0x02]), Single("b.jpg", [0x03, 0x04]));
 
-        await new ContentHashingMiddleware(fs).InvokeAsync(contextA, (_, _) => Task.CompletedTask, CancellationToken.None);
-        await new ContentHashingMiddleware(fs).InvokeAsync(contextB, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await HashAsync(a);
+        await HashAsync(b);
 
-        contextA.ContentHash.Should().NotBe(contextB.ContentHash);
+        a.ContentHash.Should().NotBe(b.ContentHash);
     }
 
     [Fact]
-    public async Task InvokeAsync_LivePhotoPairItem_SetsSecondaryHashAsync()
+    public async Task InvokeAsync_LivePhotoPairItem_SetsTheVideosHashAsync()
     {
-        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
-        {
-            ["/abs/photo.heic"] = new MockFileData([0x01, 0x02]),
-            ["/abs/photo.mov"] = new MockFileData([0x03, 0x04]),
-        });
+        fileSystem.AddFile("/abs/photo.heic", new MockFileData([0x01, 0x02]));
+        fileSystem.AddFile("/abs/photo.mov", new MockFileData([0x03, 0x04]));
         var context = new IngestionContext
         {
             Item = new LivePhotoPairItem("/abs/photo.heic", "photo.heic", "/abs/photo.mov", "photo.mov"),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
+            Config = Config,
             AttemptId = Guid.Empty,
+            Original = FakeOriginalFiles.Held(fileSystem, "/abs/photo.heic"),
+            SecondaryOriginal = FakeOriginalFiles.Held(fileSystem, "/abs/photo.mov"),
         };
 
-        await new ContentHashingMiddleware(fs).InvokeAsync(context, (_, _) => Task.CompletedTask, CancellationToken.None);
+        await HashAsync(context);
 
-        context.SecondaryHash.Should().NotBeNullOrEmpty();
-        context.SecondaryHash.Should().NotBe(context.ContentHash);
+        context.SecondaryHash.Should().Be(Convert.ToHexStringLower(System.IO.Hashing.XxHash64.Hash([0x03, 0x04])));
     }
 }

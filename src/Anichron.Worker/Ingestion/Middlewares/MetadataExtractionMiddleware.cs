@@ -1,30 +1,28 @@
 using Anichron.Core.Domain;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Pipeline;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
-using System.IO.Abstractions;
 
 namespace Anichron.Worker.Ingestion.Middlewares;
 
-internal sealed partial class MetadataExtractionMiddleware(
-    IFileSystem fileSystem,
-    ILogger<MetadataExtractionMiddleware> logger) : IIngestionMiddleware
+internal sealed partial class MetadataExtractionMiddleware(ILogger<MetadataExtractionMiddleware> logger) : IIngestionMiddleware
 {
     public int Order => IngestionOrder.MetadataExtraction;
     public bool CanInvoke(IngestionContext context) => true;
 
     public Task InvokeAsync(IngestionContext context, IngestionDelegate next, CancellationToken ct)
     {
-        context.Extracted = ExtractFrom(context.Item.AbsolutePath, context.Item.PrimaryMediaType);
+        context.Extracted = ExtractFrom(context.Original, context.Item.AbsolutePath, context.Item.PrimaryMediaType);
         return next(context, ct);
     }
 
-    private ExtractedMedia ExtractFrom(string absolutePath, MediaType mediaType)
+    private ExtractedMedia ExtractFrom(OriginalFile original, string absolutePath, MediaType mediaType)
     {
         try
         {
-            using var stream = fileSystem.File.OpenRead(absolutePath);
+            using var stream = original.OpenRead();
             var directories = ImageMetadataReader.ReadMetadata(stream);
             return Extract(directories, HeifPrimaryItemOf(stream), mediaType);
         }

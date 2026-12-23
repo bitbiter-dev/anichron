@@ -1,4 +1,5 @@
 using Anichron.Worker.Bursts;
+using Anichron.Worker.Tests.Unit.Files;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Exif.Makernotes;
 using Microsoft.Extensions.Logging;
@@ -24,8 +25,8 @@ public sealed class OriginalPhotoReaderTests
         return [0xFF, 0xD8, 0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. "Exif\0\0"u8, .. tiff, 0xFF, 0xD9];
     }
 
-    private OriginalPhotoFacts Read(MockFileSystem fileSystem)
-        => new OriginalPhotoReader(fileSystem, logger).Read("/data/originals/mira/a.jpg");
+    private OriginalPhotoFacts Read(MockFileSystem fileSystem, FakeOriginalFiles? originals = null)
+        => new OriginalPhotoReader(originals ?? new FakeOriginalFiles(fileSystem), logger).Read("/data/originals/mira", "a.jpg");
 
     [Fact]
     public void Read_PhotoWithoutABurstLabel_KnowsNoLabel()
@@ -49,6 +50,38 @@ public sealed class OriginalPhotoReaderTests
             r.Level == LogLevel.Warning
             && r.Message == "Could not read /data/originals/mira/a.jpg for burst detection; it is grouped by similarity alone."
             && r.Exception is FileNotFoundException);
+    }
+
+    [Fact]
+    public void Read_RefusedOriginal_LogsAWarningAndKnowsNothing()
+    {
+        var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            ["/data/originals/mira/a.jpg"] = new(JpegCapturedAt("2024:07:15 13:22:01")),
+        });
+        var originals = new FakeOriginalFiles(fileSystem);
+        originals.Refuse("/data/originals/mira/a.jpg");
+
+        var facts = Read(fileSystem, originals);
+
+        facts.Should().Be(OriginalPhotoFacts.Unknown);
+        logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
+            r.Level == LogLevel.Warning
+            && r.Message == "Skipping link /data/originals/mira/a.jpg for burst detection: a crawl never follows links.");
+    }
+
+    [Fact]
+    public void Read_HeldOriginal_IsClosedOnceRead()
+    {
+        var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            ["/data/originals/mira/a.jpg"] = new(JpegCapturedAt("2024:07:15 13:22:01")),
+        });
+        var originals = new FakeOriginalFiles(fileSystem);
+
+        Read(fileSystem, originals);
+
+        originals.HeldCount.Should().Be(0);
     }
 
     [Fact]

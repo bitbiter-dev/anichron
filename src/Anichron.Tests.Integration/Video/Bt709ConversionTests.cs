@@ -34,7 +34,7 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
         var proxy = Path.Combine(image.WorkDirectory, $"video-{clip}-{patch}.mp4");
         using var processor = new FfmpegVideoProcessor(image.Launcher, Settings, NullLogger<FfmpegVideoProcessor>.Instance);
 
-        await processor.TranscodeAsync(image.PathOf(clip), proxy, ct);
+        await processor.TranscodeAsync(new VideoInput(image.PathOf(clip), "mov"), proxy, ct);
 
         var stream = await ProbeAsync(proxy, ct);
         stream.GetProperty("pix_fmt").GetString().Should().Be("yuv420p");
@@ -52,7 +52,7 @@ public sealed class Bt709ConversionTests(WorkerImage image) : IClassFixture<Work
         var ct = TestContext.Current.CancellationToken;
 
         using var poster = await new FfmpegFrameExtractor(image.Launcher, new MagickImageDecoder(), Settings)
-            .ExtractAsync(image.PathOf(clip), ct);
+            .ExtractAsync(new VideoInput(image.PathOf(clip), "mov"), ct);
 
         Average(poster.Pixels, x, y).Should().BeEquivalentTo(Reference(clip, patch), o => o.Using<int>(c => c.Subject.Should().BeCloseTo(c.Expectation, Tolerance)).WhenTypeIs<int>());
     }

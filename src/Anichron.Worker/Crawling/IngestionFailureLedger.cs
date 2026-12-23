@@ -6,13 +6,12 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Settings;
 using Microsoft.Extensions.Options;
 using NodaTime;
-using System.IO.Abstractions;
 
 namespace Anichron.Worker.Crawling;
 
 /// <summary>An item whose ingestion failed on every attempt of one crawl.</summary>
 /// <param name="RelativePath">The item's primary path.</param>
-/// <param name="Fingerprint">The item's files before the last attempt read them.</param>
+/// <param name="Fingerprint">The item's files as the walk found them.</param>
 /// <param name="Reason">The last attempt's exception type and message.</param>
 internal sealed record FailedItem(string RelativePath, string Fingerprint, string Reason)
 {
@@ -35,7 +34,6 @@ internal interface IIngestionFailureLedger
 internal sealed class IngestionFailureLedger(
     IIngestionFailureRepository repository,
     IUnitOfWork unitOfWork,
-    IFileSystem fileSystem,
     IClock clock,
     IWorkScheduleIntervalReader intervals,
     IOptions<WorkerSettings> options) : IIngestionFailureLedger
@@ -43,7 +41,7 @@ internal sealed class IngestionFailureLedger(
     private readonly WorkerSettings settings = options.Value;
 
     public async Task<FailingFiles> LoadAsync(UserStorageConfig config, CancellationToken ct)
-        => new(await LoadRowsAsync(config, ct), fileSystem, clock);
+        => new(await LoadRowsAsync(config, ct), clock);
 
     public async Task RecordAsync(UserStorageConfig config, CrawlRun run, MissingFiles missing, CancellationToken ct)
     {
@@ -96,32 +94,18 @@ internal sealed class IngestionFailureLedger(
             settings.IngestionRetryMaxDays * 24));
 }
 
-/// <summary>A config's failing files as a crawl loaded them, and the fingerprint of an item's files.</summary>
+/// <summary>A config's failing files as a crawl loaded them.</summary>
 /// <param name="rows">The config's rows by primary path.</param>
-/// <param name="fileSystem">Reads the items' files.</param>
 /// <param name="clock">Decides whether a row is due again.</param>
-internal sealed class FailingFiles(
-    IReadOnlyDictionary<string, IngestionFailure> rows,
-    IFileSystem fileSystem,
-    IClock clock)
+internal sealed class FailingFiles(IReadOnlyDictionary<string, IngestionFailure> rows, IClock clock)
 {
     /// <summary>The item's row, when the item is not due again and its files have not changed since it failed.</summary>
     /// <param name="item">The item the walk reached.</param>
-    public IngestionFailure? Skipping(IngestionItem item)
+    /// <param name="fingerprint">The item's files as the walk found them.</param>
+    public IngestionFailure? Skipping(IngestionItem item, string fingerprint)
         => rows.TryGetValue(item.RelativePath, out var row)
             && clock.GetCurrentInstant() < row.RetryAfter
-            && Fingerprint(item) == row.Fingerprint
+            && fingerprint == row.Fingerprint
                 ? row
                 : null;
-
-    public string Fingerprint(IngestionItem item)
-        => item.SecondaryFile is { } secondary
-            ? $"{FileFingerprint(item.AbsolutePath)}|{FileFingerprint(secondary.AbsolutePath)}"
-            : FileFingerprint(item.AbsolutePath);
-
-    private string FileFingerprint(string path)
-    {
-        var file = fileSystem.FileInfo.New(path);
-        return file.Exists ? $"{file.Length}:{file.LastWriteTimeUtc.Ticks}" : "-";
-    }
 }

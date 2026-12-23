@@ -64,6 +64,7 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | `ProxyStore.OpenRead` and `TestbedCli`'s JSON read: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
 | `Frames.GetOrientation`: the `>= ExifOrientation.Upright` bound | `>` changes only tag 1, which falls back to `Upright`, also 1. |
 | `FileIngestionPipeline`: the `"*"` search pattern | .NET treats `""` as match-all too. |
+| `OriginalFile.Dispose`: `GC.SuppressFinalize` | No type that derives from it has a finalizer, so there is nothing to suppress. |
 | `ServiceCollectionExtensions.AddAuthServices`: `AddSingleton(TimeProvider.System)` | The resilience handler `TryAdd`s the same instance. |
 | `BurstDetectionHandler.Thumbnail`: `First` | Only candidates reach it, and a candidate always has a thumbnail. |
 | `CompactPreviewHandler.ConvertAsync`: `Single` | Its query loads only assets with a `FullPreview`, and the unique index allows one. |
@@ -95,6 +96,14 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfSignInFailures.ClearAsync` | `ExecuteDelete`; when it runs is `AuthService` and `PasswordResetService`, in scope |
 | `RuntimeRole.EnsureAsync`, and `Command` and `Parameter`, which build only its commands | Role DDL, grants and the cluster's `pg_roles`; whether the settings can make the role is `RuntimeRoleSettings`, in scope |
 | `EfLibraryVisitWriter.MarkVisitedAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; which list a request names is `EnumSlugs`, in scope |
+
+## Members that need Linux (`// Stryker disable all` on each member)
+
+Tested in `Anichron.Tests.Integration` on a real file system, skipped off Linux.
+
+| Member | Needs |
+| --- | --- |
+| `ProcOriginalFiles.Open`, its held file's members, and `LinuxFiles` | An open file's real path and reopening through `/proc`, an open that never waits, a file's mode; what the path, the mode and an error mean is `OriginalPath` and `LinuxFileCodes`, in scope |
 
 ## Consequences
 

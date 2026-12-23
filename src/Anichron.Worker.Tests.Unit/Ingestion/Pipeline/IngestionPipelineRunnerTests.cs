@@ -183,7 +183,7 @@ public sealed class IngestionPipelineRunnerTests
         var act = () => runner.RunAsync(ClassificationFixture.Pair(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
-        await classification.MovGenerator.Received(1).TranscodeAsync("/abs/photo.mov", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await classification.MovGenerator.Received(1).TranscodeAsync(new VideoInput("/proc/held/abs/photo.mov", "mov"), Arg.Any<string>(), Arg.Any<CancellationToken>());
         fileSystem.FileExists($"/data/proxies/ca/{ClassificationFixture.ConfigId:N}-cafebabe/video.mp4").Should().BeFalse();
         fileSystem.FileExists("/data/proxies/0l/old/video.mp4").Should().BeTrue();
     }

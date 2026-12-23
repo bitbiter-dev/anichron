@@ -378,7 +378,6 @@ public sealed class CrawlTests
                     RetryAfter = Instant.FromUtc(2026, 11, 3, 0, 0),
                 },
             },
-            fileSystem,
             clock));
         var repository = Substitute.For<IMediaAssetRepository>();
         repository.GetActivePathsAsync(config.Id, Ct)

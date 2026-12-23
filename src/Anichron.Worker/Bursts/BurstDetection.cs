@@ -89,7 +89,7 @@ internal sealed partial class BurstDetectionHandler(
 
     private async Task CheckAsync(UserStorageConfig config, MediaAsset photo, Tally tally, CancellationToken ct)
     {
-        var facts = reader.Read(fileSystem.Path.Combine(config.RootPath, photo.FilePath));
+        var facts = reader.Read(config.RootPath, photo.FilePath);
         var check = new BurstCheck
         {
             AssetId = photo.Id,

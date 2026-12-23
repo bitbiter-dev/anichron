@@ -3,6 +3,7 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 using static Anichron.Worker.Tests.Unit.Ingestion.Middlewares.ClassificationFixture;
@@ -23,13 +24,15 @@ public sealed class IngestionClassifierTests
         public IMediaAssetRepository Repository { get; } = Substitute.For<IMediaAssetRepository>();
         public MockFileSystem FileSystem { get; } = new();
 
+        public FakeOriginalFiles Originals => field ??= new(FileSystem);
+
         public void Store(params MediaAsset[] rows)
             => Repository.FindByHashesOrPathsAsync(
                     ConfigId, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
                 .Returns(rows);
 
         public Task<IngestionClassification> ClassifyAsync(IngestionContext context)
-            => new IngestionClassifier(Repository, FileSystem).ClassifyAsync(context, CancellationToken.None);
+            => new IngestionClassifier(Repository, Originals).ClassifyAsync(context, CancellationToken.None);
     }
 
     private static UserStorageConfig Config => new() { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" };
@@ -139,6 +142,21 @@ public sealed class IngestionClassifierTests
         var result = await fx.ClassifyAsync(Single("copy/photo.jpg"));
 
         result.Primary.Should().Be(new FileClassification(FileOutcome.DuplicateCopy, stored));
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_StoredFileRefused_IsAMoveAsIfTheStoredFileWereGone()
+    {
+        var fx = new TestFixture();
+        fx.FileSystem.AddEmptyFile("/abs/2023/photo.jpg");
+        fx.Originals.Refuse("/abs/2023/photo.jpg");
+        var stored = Row("abc123", "2023/photo.jpg");
+        fx.Store(stored);
+
+        var result = await fx.ClassifyAsync(Single("copy/photo.jpg"));
+
+        result.Primary.Should().Be(new FileClassification(FileOutcome.Moved, stored));
+        fx.Originals.HeldCount.Should().Be(0);
     }
 
     [Fact]

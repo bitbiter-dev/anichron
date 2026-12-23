@@ -4,6 +4,7 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
@@ -21,7 +22,7 @@ public sealed class PairedMovProxyWriterTests
         public IMediaAssetRepository Repository { get; } = Substitute.For<IMediaAssetRepository>();
         public IProxyDirectoryStrategy DirectoryStrategy { get; } = Substitute.For<IProxyDirectoryStrategy>();
         public MockFileSystem FileSystem { get; } = new();
-        public List<string> TranscodedSources { get; } = [];
+        public List<VideoInput> TranscodedSources { get; } = [];
 
         public TestFixture()
         {
@@ -29,10 +30,10 @@ public sealed class PairedMovProxyWriterTests
             Generator.ProxyType.Returns(ProxyType.WebVideo);
             DirectoryStrategy.GetDirectory(ConfigId, "cafebabe").Returns("ca/mov");
             DirectoryStrategy.GetDirectory(ConfigId, "0ldm0v").Returns("0l/old");
-            Generator.TranscodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Generator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(callInfo =>
                 {
-                    TranscodedSources.Add(callInfo.ArgAt<string>(0));
+                    TranscodedSources.Add(callInfo.ArgAt<VideoInput>(0));
                     return FileSystem.File.WriteAllBytesAsync(callInfo.ArgAt<string>(1), [0xAA, 0xBB]);
                 });
         }
@@ -57,6 +58,9 @@ public sealed class PairedMovProxyWriterTests
         AssetId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
         ContentHash = "deadbeef",
         SecondaryHash = "cafebabe",
+        SecondaryOriginal = FakeOriginalFiles.Held(
+            new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/photo.mov"] = new([0x00]) }),
+            "/data/originals/mira/photo.mov"),
     };
 
     private static MediaAsset Mov(params ProxyType[] existing) => new()
@@ -75,7 +79,7 @@ public sealed class PairedMovProxyWriterTests
         var wrote = await fixture.Build().WriteMissingAsync(MakePairContext(), Mov(), CancellationToken.None);
 
         wrote.Should().BeTrue();
-        fixture.TranscodedSources.Should().Equal("/data/originals/mira/photo.mov");
+        fixture.TranscodedSources.Should().Equal(new VideoInput("/proc/held/data/originals/mira/photo.mov", "mov"));
         fixture.FileSystem.FileExists("/data/proxies/ca/mov/video.mp4").Should().BeTrue();
     }
 
@@ -158,7 +162,7 @@ public sealed class PairedMovProxyWriterTests
 
         var written = await fixture.Build().WriteForNewContentAsync(context, mov, CancellationToken.None);
 
-        fixture.TranscodedSources.Should().Equal("/data/originals/mira/photo.mov");
+        fixture.TranscodedSources.Should().Equal(new VideoInput("/proc/held/data/originals/mira/photo.mov", "mov"));
         fixture.FileSystem.FileExists("/data/proxies/ca/mov/video.mp4").Should().BeTrue();
         fixture.FileSystem.FileExists("/data/proxies/0l/old/video.mp4").Should().BeFalse();
         var proxy = written.Should().ContainSingle().Which;

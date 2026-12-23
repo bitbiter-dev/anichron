@@ -28,11 +28,11 @@ internal sealed record VideoColour(string? Transfer, string? Primaries, string? 
 internal static class VideoColourProbe
 {
     public static async Task<VideoColour> ProbeColourAsync(
-        this IProcessLauncher processLauncher, string ffprobePath, string sourcePath, CancellationToken ct)
+        this IProcessLauncher processLauncher, string ffprobePath, VideoInput source, CancellationToken ct)
     {
         var output = await processLauncher.RunFfmpegQuietlyAsync(
             ffprobePath,
-            ["-select_streams", "v:0", "-show_entries", "stream=color_transfer,color_primaries,color_space", "-of", "json", sourcePath],
+            ["-select_streams", "v:0", "-show_entries", "stream=color_transfer,color_primaries,color_space", "-of", "json", .. source.Arguments],
             ct);
         using var json = JsonDocument.Parse(output);
         var stream = json.RootElement.GetProperty("streams").EnumerateArray().FirstOrDefault();
