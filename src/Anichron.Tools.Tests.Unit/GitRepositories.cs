@@ -84,15 +84,17 @@ internal sealed class GitRepositories : IDisposable
     /// Commits a tool's settings, its package file, a source file, a <c>.gitignore</c> and a README in
     /// <see cref="Worktree"/> as <c>First</c>, then a change to the source file as <c>Second</c>.
     /// </summary>
-    public async Task<(string First, string Second)> CommitTwiceAsync()
+    /// <param name="folder">The tool's folder, from the top level.</param>
+    /// <param name="settings">Its settings file's name.</param>
+    public async Task<(string First, string Second)> CommitTwiceAsync(string folder = "src/Tool", string settings = "tool.json")
     {
-        Write("src/Tool/tool.json", "{}\n");
-        Write("src/Tool/package.json", "{}\n");
-        Write("src/Tool/src/a.ts", "export const a = 1;\n");
-        Write("src/Tool/.gitignore", "reports/\n");
+        Write($"{folder}/{settings}", "{}\n");
+        Write($"{folder}/package.json", "{}\n");
+        Write($"{folder}/src/a.ts", "export const a = 1;\n");
+        Write($"{folder}/.gitignore", "reports/\n");
         Write("README.md", "readme\n");
         var first = await CommitAllAsync("first");
-        Write("src/Tool/src/a.ts", "export const a = 2;\n");
+        Write($"{folder}/src/a.ts", "export const a = 2;\n");
         return (first, await CommitAllAsync("second"));
     }
 

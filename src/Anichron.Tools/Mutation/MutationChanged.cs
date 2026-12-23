@@ -253,12 +253,11 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
     {
         if (setup.TestInputs.Count == 0)
             return;
-        var changed = await git.ChangedAsync(mergeBase, [.. setup.TestInputs.Keys.Select(path => src + path)], deleted: true, ct);
+        var changed = await git.ChangedAsync(mergeBase, [.. setup.TestInputs.Keys.Select(path => $":(literal){src}{path}")], deleted: true, ct);
         foreach (var path in changed.Select(path => path[src.Length..]))
         {
-            foreach (var tests in setup.TestInputs[path])
+            foreach (var project in setup.TestInputs[path])
             {
-                var project = TestSubjects.ProjectOf($"{tests}/")!;
                 if (await IsTargetAsync(project, ct))
                     RunWhole(project, path);
             }

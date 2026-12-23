@@ -9,8 +9,8 @@ namespace Anichron.Tools.Mutation;
 /// <param name="Unread">The git pathspecs that leave out <c>since.ignore-changes-in</c>.</param>
 /// <param name="SolutionFolders">The folder under <c>src/</c> of every project in the solution.</param>
 /// <param name="TestInputs">
-/// Each file under <c>src/</c> that a unit-test project's file includes by path, to the folders of the test projects that
-/// include it.
+/// Each file under <c>src/</c> that a unit-test project's file includes by path, to the folders of the projects those
+/// tests cover.
 /// </param>
 internal sealed partial record MutationSetup(
     IReadOnlyList<string> Exclusions,
@@ -31,9 +31,10 @@ internal sealed partial record MutationSetup(
             [.. stryker.GetProperty("mutate").EnumerateArray().SelectMany(glob => new[] { "-m", glob.GetString()! })],
             [.. ignored.Select(glob => $":(exclude,glob)src/{glob}")],
             [.. projects.Select(FolderOf)],
-            projects.Where(project => TestSubjects.ProjectOf(project) is not null)
-                .SelectMany(project => IncludedFiles(src, project).Select(file => (File: file, Tests: FolderOf(project))))
-                .GroupBy(input => input.File, input => input.Tests, StringComparer.Ordinal)
+            projects.Select(project => (Path: project, Tested: TestSubjects.ProjectOf(project)))
+                .Where(project => project.Tested is not null)
+                .SelectMany(project => IncludedFiles(src, project.Path).Select(file => (File: file, project.Tested)))
+                .GroupBy(input => input.File, input => input.Tested!, StringComparer.Ordinal)
                 .ToDictionary(
                     files => files.Key, IReadOnlyList<string> (files) => [.. files.Distinct()], StringComparer.Ordinal));
     }
@@ -43,7 +44,7 @@ internal sealed partial record MutationSetup(
             .Where(item => item.Name.LocalName is "None" or "Content" or "EmbeddedResource")
             .Select(item => (string?)item.Attribute("Include"))
             .OfType<string>()
-            .Select(include => Path.GetRelativePath(src, Path.GetFullPath(Path.Combine(src, FolderOf(project), include))));
+            .Select(include => Path.GetRelativePath(src, Path.GetFullPath(Path.Combine(src, FolderOf(project), include.Replace('\\', '/')))));
 
     public static string FolderOf(string path) => path.Split('/')[0];
 

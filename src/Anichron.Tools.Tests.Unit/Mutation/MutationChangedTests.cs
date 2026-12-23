@@ -134,6 +134,27 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFileItsUnitTestsIncludeWithBackslashes_RunsTheirProjectWhole()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"..\\UI\\a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/a.json");
+    }
+
+    [Fact]
+    public async Task TheFilesUnitTestsInclude_AreAskedForAsLiteralPaths()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/*.json\" /></ItemGroup>\n</Project>\n");
+
+        await ws.PlanAsync();
+
+        ws.Git.Pathspecs.Should().HaveCount(3).And.Subject.Last().Should().Equal(":(literal)src/UI/*.json");
+    }
+
+    [Fact]
     public async Task AFileItsUnitTestsIncludeTwice_IsNamedOnce()
     {
         await ws.WriteAsync(

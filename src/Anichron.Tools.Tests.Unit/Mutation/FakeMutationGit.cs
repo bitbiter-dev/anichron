@@ -5,7 +5,7 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 
 /// <summary>
 /// A repository at <paramref name="root"/> whose merge-base with <c>base</c> is <see cref="MergeBase"/>. Its changes
-/// are set by hand. It reads the first pathspec, <c>src</c>, <c>src/*.cs</c> or else every one as a path, and the
+/// are set by hand. It reads the first pathspec, <c>src</c> or <c>src/*.cs</c>, else only <c>:(literal)</c> paths, and the
 /// <c>:(exclude,glob)</c> ones, and records them all.
 /// </summary>
 /// <param name="root">Its top level.</param>
@@ -14,6 +14,7 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
     public const string MergeBase = "0123456789abcdef0123456789abcdef01234567";
 
     private const string excludeGlob = ":(exclude,glob)";
+    private const string literal = ":(literal)";
 
     /// <summary>Each changed path, and whether it was deleted.</summary>
     public Dictionary<string, bool> Changes { get; } = [];
@@ -37,8 +38,10 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
         {
             "src" => path => path.StartsWith("src/", StringComparison.Ordinal),
             "src/*.cs" => path => path.StartsWith("src/", StringComparison.Ordinal) && path.EndsWith(".cs", StringComparison.Ordinal),
-            _ => pathspecs.Contains,
+            _ => path => pathspecs.Contains(literal + path),
         };
+        if (pathspecs[0] is not ("src" or "src/*.cs") && !pathspecs.All(pathspec => pathspec.StartsWith(literal, StringComparison.Ordinal)))
+            throw new InvalidOperationException($"unexpected pathspecs {string.Join(' ', pathspecs)}");
         var excluded = pathspecs
             .Where(pathspec => pathspec.StartsWith(excludeGlob, StringComparison.Ordinal))
             .Select(pathspec => new Regex(
