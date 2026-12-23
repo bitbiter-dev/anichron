@@ -156,7 +156,7 @@ Restore into a fresh stack, with the same `src/.env` and compose file. Get one e
 
 `anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it, overdue work first (`docs/architecture/work-queue.md`, "Lifecycle").
 
-CI runs each command marked `upgrade-check` on this page: the back-up, both ways to a fresh stack, and both ways back in "Roll back" (`scripts/upgrade-check.sh`).
+CI runs each command marked `upgrade-check` on this page: the back-up, both ways to a fresh stack, both ways back in "Roll back", and the proxies' new owner when the release left had a root Worker (`scripts/upgrade-check.sh`).
 
 ## Upgrade
 
