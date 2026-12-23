@@ -140,6 +140,10 @@ _Avoid_: Transparency, frost, blur setting
 How the UI writes dates and times, taken from the browser and never chosen, so it can differ from the Language.
 _Avoid_: Locale, region, regional format
 
+**Admin**:
+A user trusted with account recovery and storage mapping, and so able to reach any library, whose own views show no media.
+_Avoid_: Operator (the person who runs the host)
+
 **Forced password change**:
 The state of an account whose user can only change their password or sign out until the change succeeds. It is set with every temporary password.
 _Avoid_: Must-change, password reset

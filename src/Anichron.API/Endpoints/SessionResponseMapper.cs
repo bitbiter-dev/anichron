@@ -33,7 +33,13 @@ public sealed class SessionResponseMapper(
 
     public Task<IResult> GetRefreshResultAsync(ServiceResult<AuthTokens, IRefreshError> result, HttpContext http)
         => result.Match(
-            tokens => BuildSessionResponseAsync(tokens, http, CameWithRefreshCookie(http)), error => Task.FromResult(error.Accept(problems)));
+            tokens => BuildSessionResponseAsync(tokens, http, CameWithRefreshCookie(http)),
+            error =>
+            {
+                if (CameWithRefreshCookie(http))
+                    ClearSession(http);
+                return Task.FromResult(error.Accept(problems));
+            });
 
     public Task<IResult> GetChangePasswordResultAsync(ServiceResult<AuthTokens, IChangePasswordError> result, HttpContext http)
         => result.Match(

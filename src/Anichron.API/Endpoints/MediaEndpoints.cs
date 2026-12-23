@@ -1,10 +1,10 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
 
@@ -52,7 +52,7 @@ public static class MediaEndpoints
 
     /// <summary>Queues a purge of the caller's soft-deleted assets, one work item per storage config.</summary>
     /// <param name="request">The assets to purge.</param>
-    /// <param name="user">The caller.</param>
+    /// <param name="caller">The requesting user.</param>
     /// <param name="reader">Decides which ids are accepted.</param>
     /// <param name="queue">Takes the purges.</param>
     /// <param name="ct">Cancels the request.</param>
@@ -60,25 +60,23 @@ public static class MediaEndpoints
     /// 202 with the accepted ids; ids outside the caller's soft-deleted assets, or of a config disabled meanwhile, are left
     /// out without a trace.
     /// </returns>
-    internal static async Task<Results<Accepted<PurgeAcceptedDto>, ValidationProblem, UnauthorizedHttpResult>> RequestPurgeAsync(
+    internal static async Task<Results<Accepted<PurgeAcceptedDto>, ValidationProblem>> RequestPurgeAsync(
         PurgeRequest request,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] ISoftDeletedAssetReader reader,
         [FromServices] IWorkQueue queue,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return TypedResults.Unauthorized();
         if (AssetCountProblem(request.AssetIds, MaxPurgedAssets) is { } problem)
             return problem;
 
         var requested = request.AssetIds.Distinct().ToList();
 
-        var accepted = await reader.ResolvePurgeAsync(userId, requested, ct);
+        var accepted = await reader.ResolvePurgeAsync(caller.UserId, requested, ct);
         HashSet<Guid> refused = [];
         foreach (var config in accepted.GroupBy(target => target.StorageConfigId))
         {
-            var enqueued = await queue.EnqueueAsync(new AssetPurgePayload(config.Key, [.. config.Select(target => target.AssetId)]), userId, ct);
+            var enqueued = await queue.EnqueueAsync(new AssetPurgePayload(config.Key, [.. config.Select(target => target.AssetId)]), caller.UserId, ct);
             if (enqueued is null)
                 refused.Add(config.Key);
         }
@@ -90,18 +88,15 @@ public static class MediaEndpoints
 
     internal static async Task<IResult> GetSoftDeletedAsync(
         string? after,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] ISoftDeletedAssetReader reader,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
         KeysetCursor? cursor = null;
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
             return KeysetCursors.InvalidAfter();
 
-        var page = await reader.ReadPageAsync(userId, cursor, PageSize, ct);
+        var page = await reader.ReadPageAsync(caller.UserId, cursor, PageSize, ct);
         return Results.Ok(new SoftDeletedAssetsPageDto(
             [.. page.Items.Select(AssetDtoMapper.ToDto)],
             NextOf(page.Next),
@@ -110,12 +105,12 @@ public static class MediaEndpoints
 
     internal static Task<IResult> GetHiddenAsync(
         string? after,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IAssetViewReader reader,
         CancellationToken ct)
         => GetPageAsync(
             after,
-            user,
+            caller,
             reader,
             (cursor, take) => new HiddenAssets(cursor, take),
             page => new HiddenAssetsPageDto(
@@ -126,12 +121,12 @@ public static class MediaEndpoints
 
     internal static Task<IResult> GetUndatedAsync(
         string? after,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IAssetViewReader reader,
         CancellationToken ct)
         => GetPageAsync(
             after,
-            user,
+            caller,
             reader,
             (cursor, take) => new UndatedAssets(cursor, take),
             page => new UndatedAssetsPageDto(
@@ -142,42 +137,37 @@ public static class MediaEndpoints
 
     private static async Task<IResult> GetPageAsync<TPage>(
         string? after,
-        ClaimsPrincipal user,
+        AccessToken caller,
         IAssetViewReader reader,
         Func<KeysetCursor?, int, IKeysetSelection> selection,
         Func<AssetPage, TPage> dto,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
         KeysetCursor? cursor = null;
         if (after is not null && (cursor = KeysetCursors.Parse(after)) is null)
             return KeysetCursors.InvalidAfter();
 
-        return Results.Ok(dto(await reader.ReadPageAsync(userId, take => selection(cursor, take), PageSize, ct)));
+        return Results.Ok(dto(await reader.ReadPageAsync(caller.UserId, take => selection(cursor, take), PageSize, ct)));
     }
 
     private static string? NextOf(KeysetCursor? next) => next is { } cursor ? KeysetCursors.Format(cursor) : null;
 
     /// <summary>Hides or unhides several of the caller's assets in one write.</summary>
     /// <param name="request">The assets and whether to hide them.</param>
-    /// <param name="user">The caller.</param>
+    /// <param name="caller">The requesting user.</param>
     /// <param name="interactions">Writes the change.</param>
     /// <param name="ct">Cancels the request.</param>
     /// <returns>200 with the applied ids; ids not visible to the caller are left out without a trace.</returns>
-    internal static async Task<Results<Ok<InteractionsAppliedDto>, ValidationProblem, UnauthorizedHttpResult>> PatchInteractionsAsync(
+    internal static async Task<Results<Ok<InteractionsAppliedDto>, ValidationProblem>> PatchInteractionsAsync(
         PatchInteractionsRequest request,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IAssetInteractionWriter interactions,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return TypedResults.Unauthorized();
         if (AssetCountProblem(request.AssetIds, MaxInteractedAssets) is { } problem)
             return problem;
 
-        var applied = await interactions.SetHiddenAsync(userId, [.. request.AssetIds.Distinct()], request.Hidden, ct);
+        var applied = await interactions.SetHiddenAsync(caller.UserId, [.. request.AssetIds.Distinct()], request.Hidden, ct);
         return TypedResults.Ok(new InteractionsAppliedDto(applied));
     }
 
@@ -189,15 +179,12 @@ public static class MediaEndpoints
     internal static async Task<IResult> PatchInteractionAsync(
         Guid assetId,
         PatchInteractionRequest? request,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IAssetInteractionWriter interactions,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
         var change = new InteractionChange(request?.Starred, request?.Liked, request?.Hidden);
-        return await interactions.ApplyAsync(userId, assetId, change, ct) is { } state
+        return await interactions.ApplyAsync(caller.UserId, assetId, change, ct) is { } state
             ? Results.Ok(AssetDtoMapper.ToDto(state))
             : Results.NotFound();
     }

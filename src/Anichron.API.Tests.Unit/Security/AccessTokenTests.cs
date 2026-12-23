@@ -1,4 +1,9 @@
+using Anichron.API.Infrastructure;
 using Anichron.API.Security;
+using Anichron.API.Tests.Unit.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using System.Net;
 using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Security;
@@ -38,4 +43,47 @@ public sealed class AccessTokenTests
     [Fact]
     public void From_NoPrincipal_IsNull()
         => AccessToken.From(null).Should().BeNull();
+
+    private static Task<AuthenticatedTestApp> AppAnsweringItsCallerAsync()
+        => AuthenticatedTestApp.StartAsync(
+            routes =>
+            {
+                routes.MapGet("/signed-in", (AccessToken caller) => caller.ToString()).RequireUser();
+                routes.MapGet("/anonymous", (AccessToken caller) => caller.ToString());
+            },
+            _ => { });
+
+    [Fact]
+    public async Task Parameter_SignedInRequest_IsTheCallersTokenAsync()
+    {
+        await using var app = await AppAnsweringItsCallerAsync();
+        using var request = AuthenticatedTestApp.Get("/api/v1/signed-in", UserId);
+
+        using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ValidForever).ToString());
+    }
+
+    [Fact]
+    public async Task Parameter_RouteThatRequiresNoUser_IsAServerErrorNotABadRequestAsync()
+    {
+        await using var app = await AppAnsweringItsCallerAsync();
+
+        using var response = await app.Client.GetAsync("/api/v1/anonymous", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+    }
+
+    [Fact]
+    public async Task Bind_NoReadableToken_SaysTheRouteDoesNotRequireAUserAsync()
+    {
+        var bind = async () => await BindAsync<AccessToken>(new DefaultHttpContext());
+
+        await bind.Should().ThrowAsync<InvalidOperationException>().WithMessage("*does not require a user*");
+    }
+
+    private static ValueTask<T?> BindAsync<T>(HttpContext context) where T : class, IBindableFromHttpContext<T>
+        => T.BindAsync(context, null!);
 }

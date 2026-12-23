@@ -1,11 +1,11 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
-using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
 
@@ -63,19 +63,16 @@ public static class ProxyEndpoints
         Guid assetId,
         string type,
         [FromQuery(Name = "v")] string? version,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IMediaAssetReadRepository assets,
         [FromServices] IProxyStore proxies,
         HttpContext context,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
         if (ProxyKinds.FromSlug(type) is not { } kind)
             return Results.NotFound();
 
-        var proxy = await assets.FindOwnedProxyAsync(assetId, userId, kind.Type, ct);
+        var proxy = await assets.FindOwnedProxyAsync(assetId, caller.UserId, kind.Type, ct);
         if (proxy is null)
             return Results.NotFound();
 
