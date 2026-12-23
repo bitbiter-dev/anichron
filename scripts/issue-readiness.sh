@@ -5,6 +5,7 @@
 # checks that a `ready-for-agent` issue carries the parts that
 # .claude/docs/design-process.md ("What every issue carries") requires: a first
 # caller and a design part, in the issue body or in an `## Agent Brief` comment.
+# A design part that names the Decision needs a non-empty `## Decision` there too.
 #
 # Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
 # Exit 1: parts missing, one per line on stdout. Exit 2: unreadable input.
@@ -46,8 +47,10 @@ if ! grep -q '[^[:space:]]' <<<"$(part 'First caller')"; then
 fi
 
 design=$(part 'Design')
-if ! grep -Eiq '(^|[^[:alnum:]])not needed because[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]|#issuecomment-[0-9]+|docs/adr/[0-9]{4}-' <<<"$design"; then
-  missing+=('Design: a "## Design" section or "**Design:**" field with a link to the approved design note (an #issuecomment link) or an ADR, or "Design: not needed because <reason>"')
+if ! grep -Eiq '(^|[^[:alnum:]])not needed because[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]|#issuecomment-[0-9]+|docs/adr/[0-9]{4}-' <<<"$design" &&
+  ! { grep -Eq '(^|[^[:alnum:]])Decision([^[:alnum:]]|$)' <<<"$design" &&
+    grep -q '[^[:space:]]' <<<"$(part 'Decision')"; }; then
+  missing+=('Design: a "## Design" section or "**Design:**" field with a link to the approved design note (an #issuecomment link) or an ADR, one naming the non-empty "## Decision" section or "**Decision:**" field that settles it, or "Design: not needed because <reason>"')
 fi
 
 if [ "${#missing[@]}" -gt 0 ]; then

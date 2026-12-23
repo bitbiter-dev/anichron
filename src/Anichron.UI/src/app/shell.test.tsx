@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { openAccount } from '../test/account';
 import { axeResults } from '../test/axe';
 import { refreshSucceeds } from '../test/handlers/auth';
+import { hiddenAnswers } from '../test/handlers/hidden';
 import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
 import { homeHeading } from '../test/home';
@@ -242,6 +243,7 @@ describe('the return button', () => {
   it('takes the slot on a list with a parent', async () => {
     const { router } = await openHome();
     await openSettings(router);
+    server.use(hiddenAnswers(() => ({ items: [], next: null })));
 
     fireEvent.click(screen.getByRole('link', { name: /^Hidden/ }));
 

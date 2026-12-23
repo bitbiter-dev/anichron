@@ -53,6 +53,16 @@ check 'headings match regardless of case and a trailing colon' 0 '' \
   "$(issue 300 ready-for-agent $'## First Caller:\nCI.\n\n## DESIGN\nDesign: not needed because it is docs only.')"
 check 'brief fields may be list items' 0 '' \
   "$(issue 300 ready-for-agent 'Report.' $'## Agent Brief\n\n- **First caller:** CI\n- **Design:** not needed because it is docs only.')"
+check 'a design part naming a present Decision counts' 0 '' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\n\n1. Fail the test.\n\n## Design\n\nSettled by the `## Decision` above.')"
+check 'a design part naming an absent Decision is missing' 1 'Decision' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\n\nSettled by the `## Decision` above.')"
+check 'a design part naming an empty Decision is missing' 1 'Decision' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\n\n## Design\n\nSettled by the `## Decision` above.')"
+check 'a Decision given only in an agent brief comment counts' 0 '' \
+  "$(issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Decision:** fail the test\n**First caller:** CI\n**Design:** settled by the Decision above.')"
+check 'a Decision with no design part naming it is not the design' 1 'Design' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\n\n1. Fail the test.\n\n## Design\n\nTBD')"
 check 'a bare issue number is not a design note' 1 'Design' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\nTBD, waiting on #250')"
 check 'an ADR link counts as the design' 0 '' \
