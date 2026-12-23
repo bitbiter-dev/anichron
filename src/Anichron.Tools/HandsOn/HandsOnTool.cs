@@ -8,7 +8,7 @@ internal static class HandsOnTool
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal.</param>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
-        => RunAsync(arguments, seams, new SystemConsole(), new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
+        => RunAsync(arguments, seams, new SystemConsole(), new HandsOnGitPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)), ct);
 
     /// <summary>
     /// Runs the tool on <paramref name="console"/>, its files and testbed script named by the environment or else found

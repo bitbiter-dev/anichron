@@ -1,4 +1,5 @@
 using Anichron.Tools.Reports;
+using Anichron.Tools.Tests.Unit.Stryker;
 using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.Reports;
@@ -87,7 +88,7 @@ public sealed class MutationReportCommandTests : IDisposable
 
     private static JsonObject WithMutants(params JsonObject[] mutants)
     {
-        var report = Reports.Of();
+        var report = StrykerReports.Of();
         report["files"] = new JsonObject { ["src/a.ts"] = new JsonObject { ["language"] = "typescript", ["mutants"] = new JsonArray(mutants) } };
         return report;
     }
@@ -159,7 +160,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Tally_PrintsTheCountsAndTheScore()
     {
-        (await RunAsync("tally", Write("r.json", Reports.Of("Killed", "Killed", "Killed", "Survived")))).Should().Be(0);
+        (await RunAsync("tally", Write("r.json", StrykerReports.Of("Killed", "Killed", "Killed", "Survived")))).Should().Be(0);
 
         Output.Should().Be(/*lang=json,strict*/ "{\"detected\":3,\"total\":4,\"score\":75}\n");
     }
@@ -167,7 +168,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Tally_CountsTimeoutsAsDetected_AndLeavesOutWhatWasNotTested()
     {
-        var report = Write("r.json", Reports.Of("Timeout", "Killed", "NoCoverage", "Ignored", "CompileError"));
+        var report = Write("r.json", StrykerReports.Of("Timeout", "Killed", "NoCoverage", "Ignored", "CompileError"));
 
         (await RunAsync("tally", report)).Should().Be(0);
 
@@ -177,7 +178,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task TheScore_RoundsHalfAwayFromZero()
     {
-        (await RunAsync("tally", Write("r.json", Reports.Of(["Killed", .. "Survived".Times(3999)])))).Should().Be(0);
+        (await RunAsync("tally", Write("r.json", StrykerReports.Of(["Killed", .. "Survived".Times(3999)])))).Should().Be(0);
 
         Output.Should().Contain("\"score\":0.03");
     }
@@ -185,7 +186,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Tally_NeedsNoThresholds()
     {
-        var report = Reports.Of("Killed", "Survived");
+        var report = StrykerReports.Of("Killed", "Survived");
         report.Remove("thresholds");
 
         (await RunAsync("tally", Write("r.json", report))).Should().Be(0);
@@ -196,7 +197,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Tally_RefusesAnUnfinishedRun()
     {
-        var report = Write("r.json", Reports.Of("Killed", "Killed", "Pending", "Pending"));
+        var report = Write("r.json", StrykerReports.Of("Killed", "Killed", "Pending", "Pending"));
 
         (await RunAsync("tally", report)).Should().Be(1);
 
@@ -249,7 +250,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Tally_RefusesARunThatDetectedNothingDetectable()
     {
-        var report = Write("r.json", Reports.Of("Ignored", "CompileError"));
+        var report = Write("r.json", StrykerReports.Of("Ignored", "CompileError"));
 
         (await RunAsync("tally", report)).Should().Be(1);
 
@@ -298,7 +299,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Summary_SaysTheScore()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of("Killed", "Survived", "Timeout")))).Should().Be(0);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Killed", "Survived", "Timeout")))).Should().Be(0);
 
         Output.Should().Be("### Mutation score, all projects: 66.67% (2 of 3 detected)\n");
     }
@@ -306,7 +307,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task SummaryAllowingEmpty_SaysTheScoreOfAReportWithMutants()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of("Survived", "Ignored")), "--allow-empty")).Should().Be(0);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Survived", "Ignored")), "--allow-empty")).Should().Be(0);
 
         Output.Should().Be("### Mutation score, all projects: 0% (0 of 1 detected)\n");
     }
@@ -314,7 +315,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task SummaryAllowingEmpty_SaysTheChangedFilesHoldNoMutants()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of("Ignored")), "--allow-empty")).Should().Be(0);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Ignored")), "--allow-empty")).Should().Be(0);
 
         Output.Should().Be("### Mutation: the changed files hold no mutants\n");
     }
@@ -322,7 +323,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task SummaryAllowingEmpty_StillRefusesAnUnfinishedRun()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of("Pending")), "--allow-empty")).Should().Be(1);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Pending")), "--allow-empty")).Should().Be(1);
 
         Log.Should().Contain("1 pending mutant(s)");
         Output.Should().BeEmpty();
@@ -331,7 +332,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task SummaryAllowingEmpty_RefusesAnUnfinishedRunBesideIgnoredMutants()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of("Ignored", "Pending")), "--allow-empty")).Should().Be(1);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Ignored", "Pending")), "--allow-empty")).Should().Be(1);
 
         Log.Should().Contain("1 pending mutant(s)");
         Output.Should().BeEmpty();
@@ -340,7 +341,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Summary_RefusesAReportWithoutMutants()
     {
-        (await RunAsync("summary", Write("r.json", Reports.Of()))).Should().Be(1);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of()))).Should().Be(1);
 
         Log.Should().StartWith("no detectable mutants");
     }
@@ -356,7 +357,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [InlineData(41, 100, "41%", "red")]
     public async Task Badge_ColoursTheScoreByTheReportsBands(int detected, int total, string message, string colour)
     {
-        var report = Write("r.json", Reports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]));
+        var report = Write("r.json", StrykerReports.Of([.. "Killed".Times(detected), .. "Survived".Times(total - detected)]));
 
         (await RunAsync("badge", report)).Should().Be(0);
 
@@ -376,7 +377,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [InlineData(/*lang=json,strict*/ "{\"high\":80,\"low\":[]}")]
     public async Task Badge_NeedsBothBands(string thresholds)
     {
-        var report = Reports.Of("Killed");
+        var report = StrykerReports.Of("Killed");
         report["thresholds"] = JsonNode.Parse(thresholds);
         var path = Write("r.json", report);
 
@@ -389,7 +390,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Badge_RefusesWhatTheTallyRefuses()
     {
-        (await RunAsync("badge", Write("r.json", Reports.Of("Killed", "Pending")))).Should().Be(1);
+        (await RunAsync("badge", Write("r.json", StrykerReports.Of("Killed", "Pending")))).Should().Be(1);
 
         Log.Should().Contain("did not finish");
     }
@@ -401,7 +402,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task IdenticalReports_Agree()
     {
-        var report = Write("a.json", Reports.Of(EightOfTen));
+        var report = Write("a.json", StrykerReports.Of(EightOfTen));
 
         (await RunAsync("compare", report, report)).Should().Be(0);
 
@@ -412,8 +413,8 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AMovedKillSplit_IsCaught_ThoughTheTotalIsUnchanged()
     {
-        var a = Write("a.json", Reports.Of(EightOfTen));
-        var b = Write("b.json", Reports.Of([.. "Killed".Times(5), .. "Survived".Times(5)]));
+        var a = Write("a.json", StrykerReports.Of(EightOfTen));
+        var b = Write("b.json", StrykerReports.Of([.. "Killed".Times(5), .. "Survived".Times(5)]));
 
         (await RunAsync("compare", a, b)).Should().Be(1);
 
@@ -424,8 +425,8 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AMutantValidInOnlyOneRun_IsNamedAndLeftOut()
     {
-        var a = Write("a.json", Reports.Of(["Ignored", "Killed", .. EightOfTen[2..]]));
-        var b = Write("b.json", Reports.Of(["Timeout", "CompileError", .. EightOfTen[2..]]));
+        var a = Write("a.json", StrykerReports.Of(["Ignored", "Killed", .. EightOfTen[2..]]));
+        var b = Write("b.json", StrykerReports.Of(["Timeout", "CompileError", .. EightOfTen[2..]]));
 
         (await RunAsync("compare", a, b)).Should().Be(0);
 
@@ -438,8 +439,8 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task ADetectedMutantThatSurvivesInTheOtherRun_IsCaught()
     {
-        var a = Write("a.json", Reports.Of(EightOfTen));
-        var b = Write("b.json", Reports.Of(["Survived", .. EightOfTen[1..]]));
+        var a = Write("a.json", StrykerReports.Of(EightOfTen));
+        var b = Write("b.json", StrykerReports.Of(["Survived", .. EightOfTen[1..]]));
 
         (await RunAsync("compare", a, b)).Should().Be(1);
 
@@ -449,13 +450,13 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task MutantsListedInAnotherOrder_AreTheSameCode()
     {
-        var reversed = Reports.Of(EightOfTen);
+        var reversed = StrykerReports.Of(EightOfTen);
         var mutants = reversed["files"]!["Example.cs"]!["mutants"]!.AsArray();
         var items = mutants.Select(mutant => mutant!.DeepClone()).Reverse().ToList();
         mutants.Clear();
         items.ForEach(mutants.Add);
 
-        (await RunAsync("compare", Write("a.json", Reports.Of(EightOfTen)), Write("b.json", reversed))).Should().Be(0);
+        (await RunAsync("compare", Write("a.json", StrykerReports.Of(EightOfTen)), Write("b.json", reversed))).Should().Be(0);
 
         Output.Should().Be("detected counts agree: 8\n");
     }
@@ -463,10 +464,10 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task Compare_RefusesReportsOfDifferentCode()
     {
-        var other = Reports.Of(EightOfTen);
-        other["files"] = new JsonObject { ["Other.cs"] = Reports.File(EightOfTen) };
+        var other = StrykerReports.Of(EightOfTen);
+        other["files"] = new JsonObject { ["Other.cs"] = StrykerReports.File(EightOfTen) };
 
-        (await RunAsync("compare", Write("a.json", Reports.Of(EightOfTen)), Write("b.json", other))).Should().Be(1);
+        (await RunAsync("compare", Write("a.json", StrykerReports.Of(EightOfTen)), Write("b.json", other))).Should().Be(1);
 
         Log.Should().Be("the reports mutate different code; compare needs two runs of one commit\n");
     }
@@ -476,8 +477,8 @@ public sealed class MutationReportCommandTests : IDisposable
     [InlineData(true)]
     public async Task Compare_RefusesWhatEitherTallyRefuses(bool second)
     {
-        var good = Write("good.json", Reports.Of(EightOfTen));
-        var bad = Write("bad.json", Reports.Of("Ignored"));
+        var good = Write("good.json", StrykerReports.Of(EightOfTen));
+        var bad = Write("bad.json", StrykerReports.Of("Ignored"));
 
         (await RunAsync(second ? ["compare", good, bad] : ["compare", bad, good])).Should().Be(1);
 
@@ -557,14 +558,14 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task FilesAndTestFiles_AreSortedByPath()
     {
-        var b = With(Reports.Of("Killed"), report =>
+        var b = With(StrykerReports.Of("Killed"), report =>
         {
-            report["files"] = new JsonObject { ["b.cs"] = Reports.File("Killed") };
+            report["files"] = new JsonObject { ["b.cs"] = StrykerReports.File("Killed") };
             report["testFiles"] = new JsonObject { ["b.test.cs"] = new JsonObject { ["tests"] = new JsonArray(new JsonObject { ["id"] = "2", ["name"] = "two" }) } };
         });
-        var a = With(Reports.Of("Killed"), report =>
+        var a = With(StrykerReports.Of("Killed"), report =>
         {
-            report["files"] = new JsonObject { ["a.cs"] = Reports.File("Killed") };
+            report["files"] = new JsonObject { ["a.cs"] = StrykerReports.File("Killed") };
             report["testFiles"] = new JsonObject { ["a.test.cs"] = new JsonObject() };
         });
 
@@ -593,7 +594,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task EveryFileTestedTwice_IsNamed()
     {
-        var both = With(Core, report => report["files"]!["/repo/src/Core/Alpha.cs"] = Reports.File("Killed"));
+        var both = With(Core, report => report["files"]!["/repo/src/Core/Alpha.cs"] = StrykerReports.File("Killed"));
 
         (await RunAsync("merge", Write("a.json", both), Write("b.json", both.DeepClone()))).Should().Be(1);
 
@@ -603,7 +604,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AFileInTwoReports_ComesFromTheOneThatTestedIt()
     {
-        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "CompileError"));
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = StrykerReports.File("Ignored", "CompileError"));
 
         Ids(await MergedAsync(ignored, Core)).Should().Equal("2.7:Killed", "2.8:Survived");
     }
@@ -611,8 +612,8 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AFileWithOneTestedMutant_WasTested()
     {
-        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "Ignored"));
-        var mixed = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "Killed"));
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = StrykerReports.File("Ignored", "Ignored"));
+        var mixed = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = StrykerReports.File("Ignored", "Killed"));
 
         Ids(await MergedAsync(ignored, mixed)).Should().Equal("2.1:Ignored", "2.2:Killed");
     }
@@ -620,7 +621,7 @@ public sealed class MutationReportCommandTests : IDisposable
     [Fact]
     public async Task AFileNoReportTested_ComesFromTheFirst()
     {
-        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = Reports.File("Ignored", "CompileError"));
+        var ignored = With(Core, report => report["files"]!["/repo/src/Core/Queue.cs"] = StrykerReports.File("Ignored", "CompileError"));
 
         Ids(await MergedAsync(ignored, ignored.DeepClone().AsObject())).Should().Equal("1.1:Ignored", "1.2:CompileError");
     }
@@ -827,8 +828,4 @@ public sealed class MutationReportCommandTests : IDisposable
 
         Output.Should().Be("parts=mutation-part-*\n");
     }
-
-    [Fact]
-    public void EachRunsArtifact_IsNamedAfterIt()
-        => ProjectReports.Artifact("Anichron.Core (changed tests)").Should().Be("mutation-part-Anichron.Core (changed tests)");
 }

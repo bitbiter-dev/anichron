@@ -158,8 +158,8 @@ for file in .github/workflows/ci.yml scripts/mutation-merge.sh src/Anichron.Tool
 done
 
 tree
-mkdir -p "$work/repo/src/Anichron.Tools/Reports"
-printf 'const string prefix = "mutation-part-";\n' >"$work/repo/src/Anichron.Tools/Reports/ProjectReports.cs"
+mkdir -p "$work/repo/src/Anichron.Tools/Stryker"
+printf 'const string prefix = "mutation-part-";\n' >"$work/repo/src/Anichron.Tools/Stryker/ProjectReports.cs"
 printf 'name: mutation-part-x\n' >"$work/repo/scripts/merge.test.sh"
 check 'ProjectReports.cs and the tests may spell it' 0 'matches its rules'
 

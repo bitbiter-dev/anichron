@@ -7,6 +7,7 @@ Status: accepted (decided and designed on #1084)
 - **Language:** helper tooling whose logic outgrows bash moves to C#, in `src/Anichron.Tools`, one namespace per tool and the tool's name its first argument. A script stays the entry point every caller and doc names.
 - **Gate:** the project is a mutation target like any other, at 100%, with no lower threshold and no whole-scope exclusion. Its only excluded files are the wiring and real-terminal adapters ADR 0005 lists under "Files".
 - **Seams:** the clock is a `TimeProvider`, and GitHub, git and processes are interfaces typed for what the tool needs, so its logic is tested without spawning anything. Only the process runner starts a process (`tools-start-processes-only-in-runner`), and the project references no other Anichron project (`tools-stand-alone`).
+  - Each tool's ports and their adapters live in its namespace. `GitCli` and `GhCli` stay tool-agnostic, and no root type but `ToolCommand`, nor a shared namespace's type, reaches a tool (`tools-shared-code-knows-no-tool`).
 - **Running:** the script builds the project into a temporary directory outside the worktree (`scripts/tools-build.sh`) and runs it from there, so a tool may remove its own worktree.
 
 ## Why

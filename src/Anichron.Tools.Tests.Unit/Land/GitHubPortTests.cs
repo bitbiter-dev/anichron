@@ -2,17 +2,17 @@ using Anichron.Tools.Land;
 using Anichron.Tools.Processes;
 using static Anichron.Tools.Tests.Unit.Land.FakeGitHub;
 
-namespace Anichron.Tools.Tests.Unit;
+namespace Anichron.Tools.Tests.Unit.Land;
 
-public sealed class GhCliLandTests
+public sealed class GitHubPortTests
 {
     private const string Worktree = "/repo/wt";
 
     private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
-    private readonly GhCli gh;
+    private readonly GitHubPort gh;
     private IReadOnlyList<string>? arguments;
 
-    public GhCliLandTests() => gh = new GhCli(runner, Worktree);
+    public GitHubPortTests() => gh = new GitHubPort(new GhCli(runner, Worktree));
 
     private void Answers(string output, int exitCode = 0, string error = "")
         => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Worktree, Arg.Any<CancellationToken>())
@@ -90,15 +90,6 @@ public sealed class GhCliLandTests
         arguments.Should().Equal("api", "--paginate", "repos/{owner}/{repo}/issues/7/events");
     }
 
-    [Fact]
-    public async Task ReadyEvents_ReadPagesWithNothingBetweenThem()
-    {
-        Answers("""[{"event":"ready_for_review","created_at":"2026-11-12T09:00:00Z"}][{"event":"ready_for_review","created_at":"2026-11-13T10:00:00Z"}]""");
-
-        (await gh.ReadyEventsAsync(7, CancellationToken.None))
-            .Should().Equal(At("2026-11-12T09:00:00Z"), At("2026-11-13T10:00:00Z"));
-    }
-
     [Theory]
     [InlineData("[{")]
     [InlineData("null")]
@@ -174,57 +165,4 @@ public sealed class GhCliLandTests
 
         arguments.Should().Equal("pr", "merge", "7", "--squash", "--match-head-commit", "abc");
     }
-
-    [Fact]
-    public async Task AFailedCall_ThrowsWithWhatGhPrintedAndItsCommand()
-    {
-        Answers("ignored", 1, "error connecting to api.github.com\n\n");
-
-        var act = () => gh.MarkReadyAsync(7, CancellationToken.None);
-
-        var failure = (await act.Should().ThrowAsync<GitHubException>()).Which;
-        failure.Error.Should().Be("error connecting to api.github.com");
-        failure.Message.Should().Be("gh pr ready failed: error connecting to api.github.com");
-        failure.Command.Should().Be("pr ready");
-        failure.Unreachable.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ACall_PassesTheTokenToTheProcess()
-    {
-        using var stop = new CancellationTokenSource();
-        Answers("");
-
-        await gh.MarkReadyAsync(7, stop.Token);
-
-        await runner.Received(1).RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Worktree, stop.Token);
-    }
-
-    [Theory]
-    [InlineData("error connecting to api.github.com")]
-    [InlineData("Post \"https://api.github.com/graphql\": dial tcp: lookup api.github.com")]
-    [InlineData("lookup api.github.com: no such host")]
-    [InlineData("read tcp: i/o timeout")]
-    [InlineData("net/http: TLS handshake timeout")]
-    [InlineData("connect: connection refused")]
-    [InlineData("read: Connection reset by peer")]
-    [InlineData("connect: network is unreachable")]
-    [InlineData("context deadline exceeded (Client.Timeout exceeded)")]
-    [InlineData("unexpected EOF")]
-    [InlineData("HTTP 502: Bad Gateway (https://api.github.com/graphql)")]
-    [InlineData("HTTP 599")]
-    [InlineData("http 500")]
-    [InlineData("GraphQL: Something went wrong while executing your query on 2026-12-17T15:59:30Z. Please include `0000:1111` when reporting this issue.")]
-    [InlineData("graphql: something went wrong while executing your query")]
-    public void AnOutageOr5xx_IsUnreachable(string error) => GhCli.IsUnreachable(error).Should().BeTrue();
-
-    [Theory]
-    [InlineData("HTTP 401: Bad credentials (https://api.github.com/graphql)")]
-    [InlineData("HTTP 50: short")]
-    [InlineData("HTTP 5xx")]
-    [InlineData("HTTP 422: Unprocessable")]
-    [InlineData("connection closed")]
-    [InlineData("GraphQL: Pull request is not mergeable")]
-    [InlineData("Something went wrong while executing your query")]
-    public void AnyOtherFailure_IsReachable(string error) => GhCli.IsUnreachable(error).Should().BeFalse();
 }
