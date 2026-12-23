@@ -10,7 +10,7 @@ import type { User } from '../../api/session';
 import { kindOf, memoryKind, type Load } from '../../shared/memory-kinds';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
 import { guidOf, integerOf } from '../../shared/search';
-import { burstIdOf, coverOf } from './burst';
+import { shownNow } from './shown-memory';
 
 function twoDigits(value: number) {
   return String(value).padStart(2, '0');
@@ -119,15 +119,6 @@ export function dayQuery(api: ApiClient, date: string) {
   });
 }
 
-export function burstQuery(api: ApiClient, memory: Memory) {
-  const id = burstIdOf(memory);
-  return queryOptions({
-    queryKey: [...burstsKey(), id],
-    queryFn: () => api.bursts.frames(id),
-    gcTime: Infinity,
-  });
-}
-
 export function pictureQuery(api: ApiClient, url: string) {
   return queryOptions({
     queryKey: [url],
@@ -214,10 +205,11 @@ export async function loadStory(
   const memory = day
     ? day.years[startGroup(day.years, year)]?.memories[0]
     : recentMemoryOf(queryClient, date);
-  const first = memory && previewOf(api, queryClient, memory);
+  const cover = memory && shownNow(api, queryClient, memory).cover;
+  const first = cover?.proxies.preview;
   if (!first) return;
   const download = api.media.downloads.picture(first);
-  if (!standInOf(api, queryClient, memory, 'loading')) await download;
+  if (!standInOf(api, queryClient, cover, 'loading')) await download;
 }
 
 function recentMemoryOf(queryClient: QueryClient, date: string) {
@@ -229,26 +221,14 @@ function recentMemoryOf(queryClient: QueryClient, date: string) {
     .find((day) => day?.date === date)?.memory;
 }
 
-export function framesOf(api: ApiClient, queryClient: QueryClient, memory: Memory) {
-  return memory.burst ? queryClient.getQueryData(burstQuery(api, memory).queryKey) : undefined;
-}
-
-function coverProxiesOf(api: ApiClient, queryClient: QueryClient, memory: Memory) {
-  return coverOf(memory, framesOf(api, queryClient, memory)).proxies;
-}
-
-export function previewOf(api: ApiClient, queryClient: QueryClient, memory: Memory) {
-  return coverProxiesOf(api, queryClient, memory).preview;
-}
-
 function pictureDecoded(api: ApiClient, queryClient: QueryClient, url: string | null) {
   // Stryker disable next-line StringLiteral
   return queryClient.getQueryData(pictureQuery(api, url ?? '').queryKey) === true;
 }
 
-export function standInOf(api: ApiClient, queryClient: QueryClient, memory: Memory, load: Load) {
-  const { thumbnail } = coverProxiesOf(api, queryClient, memory);
-  const loadsPicture = load === 'loading' && memoryKind(kindOf(memory)).image(load) === 'picture';
+export function standInOf(api: ApiClient, queryClient: QueryClient, cover: Memory, load: Load) {
+  const { thumbnail } = cover.proxies;
+  const loadsPicture = load === 'loading' && memoryKind(kindOf(cover)).image(load) === 'picture';
   return loadsPicture && pictureDecoded(api, queryClient, thumbnail) ? thumbnail : null;
 }
 
