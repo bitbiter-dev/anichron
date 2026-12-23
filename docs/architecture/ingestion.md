@@ -1,6 +1,6 @@
 # Ingestion
 
-How the Worker turns files in storage into assets. Code: `Anichron.Worker/Crawling`, `Ingestion`, `Bursts`.
+How the Worker turns files in storage into assets. Code: `Anichron.Worker/Crawling`, `Ingestion`, `Bursts`. The steps in one diagram: [worker-tasks.md](worker-tasks.md), "Inside a crawl".
 
 A change here that depends on the files: the testbed case in `.claude/docs/design-process.md`, "What every issue carries".
 

@@ -1,4 +1,5 @@
 using Anichron.Core.Data;
+using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Work;
@@ -144,6 +145,8 @@ public sealed class EfStorageConfigStopper(
 {
     private sealed record ConfigState(bool IsDisabled, bool IsRemoving);
 
+    private sealed record AffectedConfig(Guid Id, bool Owned);
+
     private sealed record LockedConfig(bool IsDisabled, bool IsRemoving, bool Running);
 
     // Stryker disable all
@@ -175,15 +178,22 @@ public sealed class EfStorageConfigStopper(
         if (found.Count == 0)
             return UserStopOutcome.NotFound;
 
-        var configIds = await db.Database.SqlQuery<Guid>($"""
-            SELECT "Id" AS "Value" FROM "StorageConfigs" WHERE "UserId" = {userId} ORDER BY "Id" FOR UPDATE
+        const string queued = nameof(WorkItemStatus.Queued);
+        const string running = nameof(WorkItemStatus.Running);
+        var configs = await db.Database.SqlQuery<AffectedConfig>($"""
+            SELECT "Id", "UserId" = {userId} AS "Owned" FROM "StorageConfigs"
+            WHERE "UserId" = {userId}
+               OR "Id" IN (
+                    SELECT "StorageConfigId" FROM "WorkItems"
+                    WHERE "RequestedBy" = {userId} AND "Status" IN ({queued}, {running}))
+            ORDER BY "Id" FOR UPDATE
             """).ToListAsync(ct);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE "StorageConfigs" SET "IsDisabled" = TRUE WHERE "UserId" = {userId}
             """, ct);
         var stillRunning = 0;
-        foreach (var configId in configIds)
-            stillRunning += await canceller.CancelForConfigAsync(configId, ct);
+        foreach (var config in configs.Where(c => c.Owned))
+            stillRunning += await canceller.CancelForConfigAsync(config.Id, ct);
         if (stillRunning == 0)
             await db.Database.ExecuteSqlAsync($"""DELETE FROM "Users" WHERE "Id" = {userId}""", ct);
         await tx.CommitAsync(ct);
