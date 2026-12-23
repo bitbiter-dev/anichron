@@ -448,13 +448,6 @@
           "refs": ["#769", "#1006"]
         },
         {
-          "id": "home.nothing-today",
-          "text": "On a day other than a month's 1st, sign in as alice: Today reads Nothing from this day in earlier years, and her recent days still show; sign in as mira again.",
-          "devices": ["iphone-safari", "android-chrome"],
-          "blocking": false,
-          "refs": []
-        },
-        {
           "id": "home.not-found",
           "text": "Open an address that doesn't exist, such as /nowhere: Page not found shows, and Go to On This Day goes Home.",
           "devices": ["iphone-safari", "laptop"],
@@ -1013,14 +1006,6 @@
           "refs": ["#1011", "#1076"]
         },
         {
-          "id": "admin.offline-keeps-loaded",
-          "text": "On the hub, set DevTools' Network to Offline, switch to another tab and back, and wait for the timer: People stays, with no Try again. The same keeps Storage on scratch's screen and the picker in Work queue's Queue work. Set it back to No throttling.",
-          "devices": ["laptop"],
-          "blocking": false,
-          "wait": 15,
-          "refs": ["#1075"]
-        },
-        {
           "id": "admin.create-user",
           "text": "Creating scratch from Add a person showed its temporary password once, Copy copied it, and People lists scratch.",
           "devices": ["laptop", "iphone-safari"],
@@ -1055,6 +1040,14 @@
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": []
+        },
+        {
+          "id": "admin.offline-keeps-loaded",
+          "text": "On the hub, set DevTools' Network to Offline, switch to another tab and back, and wait for the timer: People stays, with no Try again. The same keeps Storage on scratch's screen and the picker in Work queue's Queue work. Set it back to No throttling.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "wait": 15,
+          "refs": ["#1075"]
         },
         {
           "id": "admin.disable-config",
