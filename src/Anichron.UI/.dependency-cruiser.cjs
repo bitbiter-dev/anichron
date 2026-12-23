@@ -45,6 +45,29 @@ module.exports = {
       to: { path: '^src/features/', reachable: true },
     },
     {
+      name: 'admin-calls-no-media',
+      comment:
+        'The admin role reads no media (ADR 0033): an admin screen imports only the listed api/ modules.',
+      severity: 'error',
+      from: { path: '^src/features/admin/', pathNot: testCode },
+      to: {
+        path: '^src/api/',
+        pathNot:
+          '^src/api/(client|problem|storage-configs|users|work-items|work-schedules|workers|generated/(limits|v1))(\\.d)?\\.ts$',
+      },
+    },
+    {
+      name: 'admin-shows-no-media',
+      comment:
+        'The admin role reads no media (ADR 0033): an admin screen reaches no component that shows a picture or video.',
+      severity: 'error',
+      from: { path: '^src/features/admin/', pathNot: testCode },
+      to: {
+        path: '^src/shared/(media\\.ts|ui/(BlurhashCanvas|DayCircle|PlayerControls|PlayerDialog|PopFrame|ProxyImage|ThumbnailLink)\\.tsx)$',
+        reachable: true,
+      },
+    },
+    {
       name: 'no-circular',
       comment: 'No import cycles.',
       severity: 'error',

@@ -3,6 +3,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Infrastructure.Storage;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
@@ -25,6 +26,7 @@ internal static class ArchitectureRules
     public const string ApiReachesDataThroughRepositories = "api-reaches-data-through-repositories";
     public const string OnlyWorkerWritesMedia = "only-worker-writes-media";
     public const string ApiReadsMediaThroughViews = "api-reads-media-through-views";
+    public const string AdminReadsNoMedia = "admin-reads-no-media";
     public const string ProxiesReachFinalNameOnlyInStagingWriter = "proxies-reach-final-name-only-in-staging-writer";
     public const string WorkerOpensOriginalsOnlyThroughOriginalFiles = "worker-opens-originals-only-through-original-files";
     public const string LoggingIsSourceGenerated = "logging-is-source-generated";
@@ -54,6 +56,10 @@ internal static class ArchitectureRules
     private const string Mappings = "Anichron.Core.Data.Configuration";
     private const string ApiWiring = "Anichron.API.Infrastructure";
     private const string ApiSecurity = "Anichron.API.Security";
+    private const string AdminNamed = @"^Anichron\.API\.(.+\.)?I?Admin[^.]*$";
+    private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
+    private const string MediaResponses =
+        @"^Anichron\.API\.Endpoints\.(\w*Asset\w*|Bursts|Flashback\w*|OnThisDay\w*|RecentDay\w*|Shelf\w*|Library\w*|ProxyKinds)$";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -106,6 +112,13 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly)
                 .Should().NotDependOnAny(
                     typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(AssetInteraction), typeof(IngestionFailure))),
+        new(AdminReadsNoMedia,
+            Types().That().ResideInAssembly(ApiAssembly)
+                .And().FollowCustomPredicate(ServesAdmins, "serve the admin role")
+                .Should().NotDependOnAny(
+                    typeof(IAssetViewReader), typeof(IFlashbackReader), typeof(ILibraryReader), typeof(ISoftDeletedAssetReader),
+                    typeof(IMediaAssetReadRepository), typeof(IProxyStore), typeof(IOriginalStore), typeof(AssetMedia))
+                .AndShould().NotDependOnAnyTypesThat().HaveFullNameMatching(MediaResponses)),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
             Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
@@ -229,6 +242,9 @@ internal static class ArchitectureRules
                 .And(Types().That().ResideInAssembly(ToolsAssembly).And().HaveFullName("Program")
                     .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))"))),
     ];
+
+    private static bool ServesAdmins(IType type)
+        => type.FullNameMatches(AdminNamed) || type.GetCalledMethods().Any(method => method.FullNameMatches(RequireAdmin));
 
     private static bool OpensNoFileByPath(IType type)
         => !type.GetCalledMethods().Any(method => method.FullNameMatches(ReadsByPath));
