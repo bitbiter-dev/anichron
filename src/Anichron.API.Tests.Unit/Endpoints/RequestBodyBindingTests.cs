@@ -1,7 +1,9 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
 using Microsoft.Extensions.DependencyInjection;
@@ -137,7 +139,7 @@ public sealed class RequestBodyBindingTests
         using var response = await SendAsync(
             app, HttpMethod.Post, "/api/v1/users/me/password", $$"""{"currentPassword":"{{Longest}}","newPassword":"{{Longest}}"}""");
 
-        await auth.Received(1).ChangePasswordAsync(CallerId, Longest, Longest, Arg.Any<CancellationToken>());
+        await auth.Received(1).ChangePasswordAsync(new AccessToken(CallerId, SignedIn.Stamp, SignedIn.ValidForever), Longest, Longest, Arg.Any<CancellationToken>());
     }
 
     [Theory]
