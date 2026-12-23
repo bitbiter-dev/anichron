@@ -42,7 +42,7 @@ The compose file publishes the API on the host's loopback only, never in plain H
 
 ## Multi-user
 
-**Users** — an admin creates each user under Admin → People → Add a person. A user must exist before a worker or storage config names them.
+**Users** — an admin creates each user under Admin → People → Add a person. A user must exist before a worker or storage config names them. An admin can reach any library (`docs/adr/0033-the-admin-is-trusted-and-the-admin-role-reads-no-media.md`): make someone an admin only if you'd trust them with the NAS.
 
 **Per-user workers** — one `anichron-worker` block per user, each with `WORKER__USER` (the user's email or username), `WORKER__ROOTPATH` (must match the mount), and a mount for that user's folder only. Duplicate the worker block in `src/docker-compose.yml` for each user; the Worker creates the storage config on first start.
 
