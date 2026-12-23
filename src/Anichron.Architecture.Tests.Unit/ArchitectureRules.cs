@@ -3,6 +3,8 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
@@ -24,6 +26,7 @@ internal static class ArchitectureRules
     public const string OnlyWorkerWritesMedia = "only-worker-writes-media";
     public const string ApiReadsMediaThroughViews = "api-reads-media-through-views";
     public const string ProxiesReachFinalNameOnlyInStagingWriter = "proxies-reach-final-name-only-in-staging-writer";
+    public const string WorkerOpensOriginalsOnlyThroughOriginalFiles = "worker-opens-originals-only-through-original-files";
     public const string LoggingIsSourceGenerated = "logging-is-source-generated";
     public const string NoNotImplementedException = "no-not-implemented-exception";
     public const string DomainHasNoDataAnnotations = "domain-has-no-data-annotations";
@@ -68,6 +71,14 @@ internal static class ArchitectureRules
     private const string SeenInStorage = @"^Anichron\.Worker\.Ingestion\.SeenInStorage(\+.*)?$";
     private const string Arrival = @"^Anichron\.Worker\.Ingestion\.Arrival(\+.*)?$";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
+    private const string FileReaders =
+        @"^Anichron\.Worker\.(Files\.ProcOriginalFiles|Bursts\.OrbThumbnailMatcher|CompactPreviews\.CompactPreviewHandler)(\+.*)?$";
+    private const string ReadsByPath =
+        @" (System\.IO\.(Abstractions\.I)?File(Info)?::(Open(?!Write\()|Read)"
+        + @"|System\.IO\.(FileStream|StreamReader)::\.ctor\(System\.String"
+        + @"|System\.IO\.Abstractions\.IFileStreamFactory::New\(System\.String"
+        + @"|System\.IO\.MemoryMappedFiles\.MemoryMappedFile::CreateFromFile\(System\.String"
+        + @"|Anichron\.Worker\.Files\.LinuxFiles::OpenForReading\()";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
 
@@ -99,6 +110,9 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
                     .And().HaveNameMatching(@"^(Move|Copy|Replace)\("))),
+        new(WorkerOpensOriginalsOnlyThroughOriginalFiles,
+            Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullNameMatching(FileReaders)
+                .Should().FollowCustomCondition(OpensNoFileByPath, "open no file by path", "opens a file by path")),
         new(LoggingIsSourceGenerated,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(LoggerExtensions))
@@ -212,6 +226,9 @@ internal static class ArchitectureRules
                 .And(Types().That().ResideInAssembly(ToolsAssembly).And().HaveFullName("Program")
                     .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))"))),
     ];
+
+    private static bool OpensNoFileByPath(IType type)
+        => !type.GetCalledMethods().Any(method => method.FullNameMatches(ReadsByPath));
 
     private static IArchRule ToolsReachOnlyShared()
         => ToolNamespaces()
