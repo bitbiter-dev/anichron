@@ -115,7 +115,7 @@ public sealed class RuntimeRoleTests(PostgresServer server)
     }
 
     private static Task<NpgsqlConnection> OpenAsAsync(string connectionString, RuntimeRoleSettings role, CancellationToken ct)
-        => OpenAsync(PostgresServer.As(role, connectionString), ct);
+        => OpenAsync(PostgresServer.ConnectionStringAs(role, connectionString), ct);
 
     private static async Task<NpgsqlConnection> OpenAsync(string connectionString, CancellationToken ct)
     {
