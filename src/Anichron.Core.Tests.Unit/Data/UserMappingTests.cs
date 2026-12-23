@@ -53,22 +53,23 @@ public sealed class UserMappingTests
     }
 
     [Fact]
-    public void SecurityStamp_IsAConcurrencyTokenTheDatabaseDefaultsToARandomUuid()
+    public void SecurityStamp_IsNoConcurrencyTokenAndTheDatabaseDefaultsItToARandomUuid()
     {
         using var context = AnichronDbContexts.NpgsqlModel();
 
         var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.SecurityStamp))!;
 
-        property.IsConcurrencyToken.Should().BeTrue();
+        property.IsConcurrencyToken.Should().BeFalse();
         property.GetDefaultValueSql().Should().Be("gen_random_uuid()");
     }
 
     [Fact]
-    public async Task SecurityStamp_ASaveOverAnotherContextsRenewal_IsAConcurrencyConflict()
+    public async Task SecurityStamp_ASettingsSaveOverAnotherContextsRenewal_SavesAndKeepsTheRenewal()
     {
         var ct = TestContext.Current.CancellationToken;
         var name = Guid.NewGuid().ToString();
         var id = Guid.NewGuid();
+        var renewed = Guid.Parse("57a30000-0000-0000-0000-000000000003");
         await using (var seed = AnichronDbContexts.InMemory(name))
         {
             seed.Users.Add(new User { Id = id, Username = "mira", Email = "mira@example.com" });
@@ -79,14 +80,16 @@ public sealed class UserMappingTests
         var loaded = await stale.Users.SingleAsync(u => u.Id == id, ct);
         await using (var other = AnichronDbContexts.InMemory(name))
         {
-            (await other.Users.SingleAsync(u => u.Id == id, ct)).RenewSecurityStamp(Guid.NewGuid());
+            other.Entry(await other.Users.SingleAsync(u => u.Id == id, ct)).Property(u => u.SecurityStamp).CurrentValue = renewed;
             await other.SaveChangesAsync(ct);
         }
 
-        loaded.RenewSecurityStamp(Guid.NewGuid());
-        var save = () => stale.SaveChangesAsync(ct);
+        loaded.Language = "de-CH";
+        await stale.SaveChangesAsync(ct);
 
-        await save.Should().ThrowAsync<DbUpdateConcurrencyException>();
+        await using var check = AnichronDbContexts.InMemory(name);
+        var saved = await check.Users.SingleAsync(u => u.Id == id, ct);
+        (saved.Language, saved.SecurityStamp).Should().Be(("de-CH", renewed));
     }
 
     [Fact]

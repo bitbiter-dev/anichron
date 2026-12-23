@@ -27,8 +27,8 @@ public sealed class UserRepositoryTests
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
         var user = MakeUser();
-        user.RenewSecurityStamp(Guid.Parse("57a30000-0000-0000-0000-000000000001"));
         db.Users.AddRange(MakeUser("bob", "bob@example.com"), user);
+        db.Entry(user).Property(u => u.SecurityStamp).CurrentValue = Guid.Parse("57a30000-0000-0000-0000-000000000001");
         await db.SaveChangesAsync(ct);
 
         var stamp = await new EfUserRepository(db).FindSecurityStampAsync(user.Id, ct);
@@ -63,7 +63,7 @@ public sealed class UserRepositoryTests
 
         await using (var other = AnichronDbContexts.InMemory(name))
         {
-            (await other.Users.SingleAsync(u => u.Id == user.Id, ct)).RenewSecurityStamp(Guid.Parse("57a30000-0000-0000-0000-000000000002"));
+            other.Entry(await other.Users.SingleAsync(u => u.Id == user.Id, ct)).Property(u => u.SecurityStamp).CurrentValue = Guid.Parse("57a30000-0000-0000-0000-000000000002");
             await other.SaveChangesAsync(ct);
         }
 
