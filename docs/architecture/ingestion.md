@@ -17,7 +17,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - A file it finds no type for (an `.AAE` sidecar, a `.txt`) is logged at `Debug` and counted (`work-queue.md`, "Crawl result").
 - Files flow through a bounded `Channel<T>` to `Worker:MaxConcurrentFiles` consumers. Processing is idempotent.
 - A file whose bytes a decoder rejects (`BrokenFile`) logs one `Warning` with the reason and no stack trace; metadata extraction logs it only at `Debug`. It counts in `failed` at once.
-- Any other failure logs at `Information` and the item runs once more after the walk, through the same consumers. Only a second failure counts in `failed`, logged at `Error` with its exception.
+- Any other failure logs at `Debug` and the item runs once more after the walk, through the same consumers. Only a second failure counts in `failed`, logged at `Error` with its exception.
 
 ### Failing files
 

@@ -411,7 +411,7 @@ public sealed class FileIngestionPipelineTests
         run.Failures.Should().Equal(new FailedItem("a.jpg", $"1:{new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).Ticks}", "IOException: locked"));
         run.SucceededPaths.Should().BeEquivalentTo("b.jpg");
         fixture.Logger.Collector.GetSnapshot().Select(e => (e.Level, e.Message)).Should().Equal(
-            (LogLevel.Information, "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: locked"),
+            (LogLevel.Debug, "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: locked"),
             (LogLevel.Error, "Failed to ingest /data/originals/mira/a.jpg."));
     }
 
@@ -480,7 +480,7 @@ public sealed class FileIngestionPipelineTests
 
         run.Result.Failed.Should().Be(1);
         fixture.Logger.Collector.GetSnapshot().Should().Satisfy(
-            e => e.Level == LogLevel.Information && e.Message == "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: boom"
+            e => e.Level == LogLevel.Debug && e.Message == "Failed to ingest /data/originals/mira/a.jpg, trying again after the walk: boom"
                 && e.Exception == null,
             e => e.Level == LogLevel.Error && e.Message == "Failed to ingest /data/originals/mira/a.jpg." && e.Exception == failure);
     }

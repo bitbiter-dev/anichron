@@ -258,7 +258,7 @@ public sealed class PairedMovResolverTests
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset b3b3b3b3-0000-0000-0000-000000000000 at Z.mov: its photo, asset "
+            Message = "Soft-deleted asset b3b3b3b3-0000-0000-0000-000000000000: its photo, asset "
                 + $"a1a1a1a1-0000-0000-0000-000000000000, now has another video, asset {mov.Id}.",
         });
     }

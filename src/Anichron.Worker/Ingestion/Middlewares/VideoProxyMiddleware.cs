@@ -41,7 +41,7 @@ internal sealed partial class VideoProxyMiddleware(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Generated {Count} video proxy file(s) for {RelativePath}.")]
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Generated {Count} video proxy file(s) for {RelativePath}.")]
         public static partial void ProxiesGenerated(ILogger logger, int count, string relativePath);
     }
 }

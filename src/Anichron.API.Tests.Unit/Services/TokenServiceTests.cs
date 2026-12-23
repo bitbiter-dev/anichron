@@ -1,7 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Time;
@@ -15,8 +14,8 @@ public sealed class TokenServiceTests : IAsyncDisposable
     private static readonly Instant FixedNow = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
     private static readonly Guid SuccessorId = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
-    // Must be a valid base64 string because HashToken calls Convert.FromBase64String internally.
     private static readonly string ValidRawToken = Convert.ToBase64String(new byte[64]);
+    private const string ValidRawTokenHash = "9aX9QtFqIDAnmO9u0wmXm0MAPSMg2fDo6pgxqSdZ+0s=";
 
     private readonly Timeline timeline = new();
 
@@ -27,7 +26,6 @@ public sealed class TokenServiceTests : IAsyncDisposable
     private sealed class TestFixture
     {
         public IRefreshTokenRepository Tokens { get; } = Substitute.For<IRefreshTokenRepository>();
-        public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         private readonly IClock _clock = Substitute.For<IClock>();
         private readonly IGuidFactory _guidFactory = Substitute.For<IGuidFactory>();
         private readonly IJwtFactory _jwtFactory = Substitute.For<IJwtFactory>();
@@ -68,7 +66,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
         }
 
         public TokenService CreateTestee() => new(
-            Tokens, UnitOfWork, _clock, _guidFactory,
+            Tokens, _clock, _guidFactory,
             Options.Create(new JwtSettings { AccessTokenMinutes = 20, RefreshTokenDays = 30 }),
             _jwtFactory);
     }
@@ -159,7 +157,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task IssueAsync_ValidUser_StagesWithoutSaving()
+    public async Task IssueAsync_ValidUser_StagesTheRefreshToken()
     {
         var fixture = new TestFixture();
         var testee = fixture.CreateTestee();
@@ -167,7 +165,6 @@ public sealed class TokenServiceTests : IAsyncDisposable
         await testee.IssueAsync(new User(), CancellationToken.None);
 
         fixture.Tokens.Received(1).Add(Arg.Any<RefreshToken>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================
@@ -185,6 +182,34 @@ public sealed class TokenServiceTests : IAsyncDisposable
         {
             result.IsSuccess.Should().BeFalse();
             result.Error().Should().Be(new RefreshTokenInvalid());
+        });
+    }
+
+    [Fact]
+    public async Task RefreshAsync_LooksUpTheSha256OfTheDecodedToken()
+    {
+        var fixture = new TestFixture();
+        var testee = fixture.CreateTestee();
+
+        await testee.RefreshAsync(ValidRawToken, CancellationToken.None);
+
+        await fixture.Tokens.Received(1).FindByHashWithUserAsync(ValidRawTokenHash, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("!!!")]
+    [InlineData("YWJj=")]
+    public async Task RefreshAsync_TokenNotBase64_ReturnsTokenInvalidWithoutLookingItUp(string rawToken)
+    {
+        var fixture = new TestFixture().WithToken(ActiveToken(new User()));
+        var testee = fixture.CreateTestee();
+
+        var result = await testee.RefreshAsync(rawToken, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new RefreshTokenInvalid());
+            fixture.Tokens.ReceivedCalls().Should().BeEmpty();
         });
     }
 
@@ -279,7 +304,6 @@ public sealed class TokenServiceTests : IAsyncDisposable
             successor.ExpiresAt.Should().Be(FixedNow + Duration.FromDays(30));
         });
         fixture.Tokens.DidNotReceive().Add(Arg.Any<RefreshToken>());
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -427,18 +451,45 @@ public sealed class TokenServiceTests : IAsyncDisposable
     // ==========================================================================
 
     [Fact]
-    public async Task RevokeAsync_TokenNotFound_DoesNotSave()
+    public async Task RevokeAsync_TokenNotFound_ChangesNothing()
+    {
+        var fixture = new TestFixture();
+        var testee = fixture.CreateTestee();
+
+        var revoke = () => testee.RevokeAsync(ValidRawToken, CancellationToken.None);
+
+        await revoke.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task RevokeAsync_LooksUpTheSha256OfTheDecodedToken()
     {
         var fixture = new TestFixture();
         var testee = fixture.CreateTestee();
 
         await testee.RevokeAsync(ValidRawToken, CancellationToken.None);
 
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await fixture.Tokens.Received(1).FindByHashAsync(ValidRawTokenHash, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task RevokeAsync_AlreadyRevoked_DoesNotSave()
+    public async Task RevokeAsync_TokenNotBase64_LeavesEveryTokenAlone()
+    {
+        var token = ActiveToken(new User());
+        var fixture = new TestFixture().WithTokenByHash(token);
+        var testee = fixture.CreateTestee();
+
+        await testee.RevokeAsync("!!!", CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            token.RevokedAt.Should().BeNull();
+            fixture.Tokens.ReceivedCalls().Should().BeEmpty();
+        });
+    }
+
+    [Fact]
+    public async Task RevokeAsync_AlreadyRevoked_KeepsWhenItWasRevoked()
     {
         var token = ActiveToken(new User());
         token.RevokedAt = FixedNow - Duration.FromSeconds(1);
@@ -447,11 +498,11 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         await testee.RevokeAsync(ValidRawToken, CancellationToken.None);
 
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        token.RevokedAt.Should().Be(FixedNow - Duration.FromSeconds(1));
     }
 
     [Fact]
-    public async Task RevokeAsync_ActiveToken_SetsRevokedAtAndSaves()
+    public async Task RevokeAsync_ActiveToken_SetsRevokedAt()
     {
         var token = ActiveToken(new User());
         var fixture = new TestFixture().WithTokenByHash(token);
@@ -460,6 +511,5 @@ public sealed class TokenServiceTests : IAsyncDisposable
         await testee.RevokeAsync(ValidRawToken, CancellationToken.None);
 
         token.RevokedAt.Should().Be(FixedNow);
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

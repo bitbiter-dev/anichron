@@ -20,7 +20,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `SeenDay` | A calendar date a user has seen (`GLOSSARY.md`), keyed by user and date; written by the API, never unset |
 | `LibraryVisit` | When a user last opened a list of their library (`LibraryList`), keyed by user and list; written only by the API, through `ILibraryVisitWriter` (`only-api-writes-library-visits`) |
 | `UserStorageConfig` | A user's storage root; `IsDisabled` hides its media and stops its work, `IsRemoving` marks a removal waiting on running work (`work-queue.md`, "Stopping a storage config") |
-| `User`, `RefreshToken`, `Invite` | Identity; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); a per-user setting is a column on `Users`, carried on the profile; `User.Language` is any well-formed tag, and the UI owns the list of languages |
+| `User`, `RefreshToken`, `Invite` | Identity; `User.SecurityStamp` follows ADR 0031; expired refresh tokens are deleted by the Worker's `TokenCleanup`; `ReplacedById` names the token a refresh rotated into, so a refresh recognises the token rotated last (ADR 0017); a per-user setting is a column on `Users`, carried on the profile; `User.Language` is any well-formed tag, and the UI owns the list of languages |
 | `Glass` | Owned by `User`, optional: the user's glass blur and opacity, two nullable columns on `Users`; null follows the UI's default |
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |
@@ -34,7 +34,9 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 - **Dedup is per storage config.** One *active* asset per `(StorageConfigId, ContentHash)`: a partial unique index, which is how a moved file finds its row again. The same bytes under two configs are two assets. A global unique `ContentHash` would break multi-user (`ModelInvariantsTests`).
 - **One asset per path** within a config, soft-deleted rows included, so auto-restore finds a row at its path.
 - **A soft-deleted row always has a `SoftDeleteReason` and an active row never does** (check constraint `CK_MediaAssets_SoftDeleteReason`).
-- **`RootPath` is canonical, globally unique, strictly inside `/data/originals`, and never nests** in another config's root (`StoragePath.Canonicalize`, `Overlaps`).
+- **`RootPath` is canonical, globally unique, strictly inside `/data/originals`, and never nests** in another config's root, in any letter case (`StoragePath.Canonicalize`, `Overlaps`).
+  - The case rule holds on a case-insensitive mount, where `Mira` and `mira` are one folder. On a case-sensitive one it refuses two roots that differ only in case.
+  - The nesting check is not atomic with the insert, so two writers at once can still add nested roots. Accepted: only an admin (`AdminStorageConfigService`) or the operator's start-up configuration (`WorkerInitializer`) writes a root.
 - **`Month`/`Day` are columns** with a composite index, so On This Day is an index lookup rather than an `EXTRACT()` scan.
 - **The soft-delete filter is the only global query filter.** It covers `MediaAsset` and everything hanging off it. Per-user rules (hidden, ownership) are query-level, because the Worker shares the context and has no user (`ModelInvariantsTests`).
 - **Username and email are normalised by a value converter**, on writes and comparisons alike. The InMemory provider skips it for query parameters, so test reads through `ToQueryString()` on Npgsql.

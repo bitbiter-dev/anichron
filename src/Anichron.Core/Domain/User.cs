@@ -14,11 +14,16 @@ public class User : IUserSettings
     public bool IsAdmin { get; set; }
     public bool IsDisabled { get; set; }
     public bool MustChangePassword { get; set; }
+    public Guid SecurityStamp { get; private set; }
     public bool StoryOpeningEnabled { get; set; } = true;
     public bool StoryReactionsEnabled { get; set; } = true;
     public bool StoryYearChangeEnabled { get; set; } = true;
     public string? Language { get; set; }
     public Glass? Glass { get; set; }
+
+    /// <summary>Refuses every access token issued before the call.</summary>
+    /// <param name="stamp">The new stamp, which the next access token carries.</param>
+    public void RenewSecurityStamp(Guid stamp) => SecurityStamp = stamp;
 
     // Navigation Properties
     public virtual ICollection<UserStorageConfig> StorageConfigs { get; set; } = [];

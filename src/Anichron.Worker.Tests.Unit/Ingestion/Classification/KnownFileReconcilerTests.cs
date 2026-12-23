@@ -172,7 +172,7 @@ public sealed class KnownFileReconcilerTests
         copied.Should().BeEquivalentTo(new { IsSoftDeleted = false, FilePath = "2023/photo.jpg", LastSeenInStorage = FirstSeen });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information).Which.Message.Should().Be(
-            "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at 2024/taken.jpg: the path now holds a copy of 2023/photo.jpg.");
+            "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee: its path now holds a copy of another file.");
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Debug).Which.Message.Should().Be(
             "Duplicate content abc123 in storage config 00000000-0000-0000-0000-000000000000: 2024/taken.jpg is a copy of 2023/photo.jpg.");
     }
@@ -365,8 +365,8 @@ public sealed class KnownFileReconcilerTests
         });
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information).Which.Message.Should().Be(
-            "Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at 2024/taken.jpg took the content of asset "
-            + "dddddddd-dddd-dddd-dddd-dddddddddddd, moved there from 2023/photo.jpg; soft-deleted asset dddddddd-dddd-dddd-dddd-dddddddddddd.");
+            "Asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee took the content of asset "
+            + "dddddddd-dddd-dddd-dddd-dddddddddddd, moved to its path; soft-deleted asset dddddddd-dddd-dddd-dddd-dddddddddddd.");
     }
 
     [Fact]
@@ -498,7 +498,7 @@ public sealed class KnownFileReconcilerTests
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((0, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Information)
             .Which.Message.Should().Be(
-                "Video asset dddddddd-dddd-dddd-dddd-dddddddddddd at 2024/live.mov changed content from 0ldm0v to cafebabe, updating it in place.");
+                "Video asset dddddddd-dddd-dddd-dddd-dddddddddddd changed content from 0ldm0v to cafebabe, updating it in place.");
     }
 
     [Fact]
@@ -578,8 +578,8 @@ public sealed class KnownFileReconcilerTests
         (fx.Context.StagedSoftDeleted, fx.Context.StagedAutoRestored).Should().Be((1, 0));
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
             r.Level == LogLevel.Information
-            && r.Message == "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee at X.mov: the path now holds a copy of "
-                + "the video of a Live Photo, dddddddd-dddd-dddd-dddd-dddddddddddd at LP/A.mov.");
+            && r.Message == "Soft-deleted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee: its path now holds a copy of "
+                + "the video of a Live Photo, asset dddddddd-dddd-dddd-dddd-dddddddddddd.");
     }
 
     [Theory]
@@ -628,7 +628,7 @@ public sealed class KnownFileReconcilerTests
 
         InformationLines(fx).Should().ContainSingle().Which.Message.Should().Be(
             "Asset cccccccc-cccc-cccc-cccc-cccccccccccc is a Live Photo again: "
-            + "its video, asset dddddddd-dddd-dddd-dddd-dddddddddddd at 2024/live.mov, was auto-restored.");
+            + "its video, asset dddddddd-dddd-dddd-dddd-dddddddddddd, was auto-restored.");
     }
 
     [Theory]

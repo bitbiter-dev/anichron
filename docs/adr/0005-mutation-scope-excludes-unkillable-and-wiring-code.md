@@ -94,6 +94,7 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfWorkerPresenceStore.StopAsync`, `DeleteExpiredBeforeAsync` | `ExecuteUpdate`/`ExecuteDelete`, the stop's snapshot of a given-up item included; when they run, and which item, is `WorkerPresenceBeat` and `WorkItemRetentionHandler`, in scope |
 | `EfSignInFailures.RecordAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE` and `ExecuteDelete`; what a count answers is `SignInPolicy`, in scope |
 | `EfSignInFailures.ClearAsync` | `ExecuteDelete`; when it runs is `AuthService` and `PasswordResetService`, in scope |
+| `RuntimeRole.EnsureAsync`, and `Command` and `Parameter`, which build only its commands | Role DDL, grants and the cluster's `pg_roles`; whether the settings can make the role is `RuntimeRoleSettings`, in scope |
 | `EfLibraryVisitWriter.MarkVisitedAsync` | Raw SQL with `ON CONFLICT ... DO UPDATE`; which list a request names is `EnumSlugs`, in scope |
 
 ## Members that need Linux (`// Stryker disable all` on each member)

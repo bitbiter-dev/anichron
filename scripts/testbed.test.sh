@@ -30,6 +30,7 @@ case "\$args" in
   *' logs --no-color --tail '*' anichron-migrate '*) echo 'Npgsql.PostgresException: 42701: column "Opening" of relation "Users" already exists' ;;
   *' db-container ') [ -f "$work/db-tmpfs" ] && echo tmpfs ;;
   *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
+  ' volume inspect '*) [ ! -f "$work/no-volume" ] || exit 1 ;;
   *' up '*)
     printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env"
     [ ! -f "$work/up-fails" ] || exit 1 ;;
@@ -41,7 +42,7 @@ case "\$args" in
       cat "$work/psql-out"
     fi ;;
   *' config --images '*) printf '%s\n' hub/anichron-api:edge hub/anichron-worker:edge postgres:17-alpine ;;
-  *' config --format json '*) echo '{"services":{"anichron-db":{"image":"postgres:17-alpine"},"anichron-api":{"image":"hub/anichron-api:edge"},"anichron-worker":{"image":"hub/anichron-worker:edge"}},"volumes":{"device_throwaway_proxies":{"name":"src_device_throwaway_proxies"}}}' ;;
+  *' config --format json '*) echo '{"services":{"anichron-db":{"image":"postgres:17-alpine"},"anichron-api":{"image":"hub/anichron-api:edge"},"anichron-worker":{"image":"hub/anichron-worker:edge"}},"volumes":{"device_proxies":{"name":"src_device_proxies"},"device_throwaway_proxies":{"name":"src_device_throwaway_proxies"}}}' ;;
   ' image inspect hub/anichron-api:edge ') echo '[{"Config":{"Image":"sha256:1","Labels":{"org.opencontainers.image.revision":"new-api"}}}]' ;;
   ' image inspect hub/anichron-worker:edge ') echo '[{"Config":{"Image":"sha256:2","Labels":{"org.opencontainers.image.revision":"new-worker"}}}]' ;;
   ' inspect api-container ')
@@ -230,6 +231,15 @@ on_edge() {
 touch "$work/api-edge"
 run
 on_edge 'up on edge'
+own_edge='run --rm --user 0 --entrypoint chown -v src_device_proxies:/data/proxies hub/anichron-worker:edge -R 1654:1654 /data/proxies'
+before "$own_edge" "$full_up" \
+  && pass "up on edge gives edge's proxies volume to the Worker's uid first" \
+  || fail "up on edge gives edge's proxies volume to the Worker's uid first" "$own_edge, then $full_up" "$(cat "$work/calls")"
+touch "$work/no-volume"
+run
+not_called 'chown' && pass 'a proxies volume not made yet is left to the image' \
+  || fail 'a proxies volume not made yet is left to the image' 'no chown' "$(cat "$work/calls")"
+rm "$work/no-volume"
 DEVICE_API_IMAGE=hub/anichron-api:edge run
 on_edge "up with DEVICE_API_IMAGE naming edge's image"
 run reload
@@ -241,6 +251,9 @@ assert_eq "normal on edge recreates the API and Worker on edge's named volumes" 
 
 DEVICE_API_IMAGE=anichron-api:pr-1 run
 starts_new_run 'up on a branch image over edge'
+called '-v src_device_throwaway_proxies:/data/proxies' && not_called '-v src_device_proxies:' \
+  && pass "a branch run gives its throwaway proxies volume to the Worker's uid" \
+  || fail "a branch run gives its throwaway proxies volume to the Worker's uid" 'chown of src_device_throwaway_proxies' "$(cat "$work/calls")"
 assert_eq 'and runs the branch image' 'anichron-api:pr-1' "$(cut -d' ' -f1 "$work/up-env")"
 rm "$work/api-edge"
 
@@ -372,7 +385,7 @@ echo "library"
 
 rm -f "$testbed/.stamp"
 run
-check 'a plain run succeeds' 0 "$status"
+assert_eq 'a plain run succeeds' 0 "$status"
 called 'python /tools/testbed.py generate' \
   && pass 'a first run generates the library' || fail 'a first run generates the library' 'testbed.py generate' "$(cat "$work/calls")"
 echo 'def test_new(): pass' > "$work/repo/tools/media/test_testbed.py"

@@ -16,6 +16,7 @@ public interface IServiceErrorVisitor<out TResult>
     TResult Visit(InvalidCredentials error);
     TResult Visit(CurrentPasswordWrong error);
     TResult Visit(AccountDisabled error);
+    TResult Visit(AccessTokenStale error);
     TResult Visit(SignInCooldown error);
     TResult Visit(RefreshTokenInvalid error);
     TResult Visit(CannotModifySelf error);
@@ -109,7 +110,13 @@ public sealed record CurrentPasswordWrong : IChangePasswordError
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
-public sealed record AccountDisabled : ILoginError, IRefreshError
+public sealed record AccountDisabled : ILoginError, IRefreshError, IChangePasswordError
+{
+    public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
+}
+
+/// <summary>The access token the request carried was refused since, or was renewed while the request ran.</summary>
+public sealed record AccessTokenStale : IChangePasswordError
 {
     public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }

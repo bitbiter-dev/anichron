@@ -365,7 +365,7 @@ public sealed class StoredContentTests
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             Level = LogLevel.Information,
-            Message = "Soft-deleted asset aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa at a.mov with its photo, asset "
+            Message = "Soft-deleted asset aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa with its photo, asset "
                 + "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee: it is that Live Photo's video.",
         });
     }

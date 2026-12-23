@@ -49,9 +49,16 @@ public sealed class BootstrapResetServiceTests
             return admin;
         }
 
-        public TestFixture WithAdminByUsername(string username, User? admin)
+        public User Member(string username)
         {
-            Users.FindAdminByUsernameAsync(username, Arg.Any<CancellationToken>()).Returns(admin);
+            var member = Admin(username);
+            member.IsAdmin = false;
+            return member;
+        }
+
+        public TestFixture WithUserByUsername(string username, User? user)
+        {
+            Users.FindByUsernameAsync(username, Arg.Any<CancellationToken>()).Returns(user);
             return this;
         }
 
@@ -65,7 +72,7 @@ public sealed class BootstrapResetServiceTests
         {
             var clock = Substitute.For<IClock>();
             var reset = new PasswordResetService(
-                Users, UnitOfWork, clock, PasswordHasher, RefreshTokens, SignInFailures);
+                Users, UnitOfWork, clock, Substitute.For<IGuidFactory>(), PasswordHasher, RefreshTokens, SignInFailures);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(_settings).Build();
             return new BootstrapResetService(Users, reset, configuration, Logger);
         }
@@ -140,7 +147,7 @@ public sealed class BootstrapResetServiceTests
     {
         var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "alice");
         var alice = fixture.Admin("alice");
-        fixture.WithAdminByUsername("alice", alice).WithAdmins([fixture.Admin("admin"), alice]);
+        fixture.WithUserByUsername("alice", alice).WithAdmins([fixture.Admin("admin"), alice]);
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
@@ -148,10 +155,55 @@ public sealed class BootstrapResetServiceTests
     }
 
     [Fact]
-    public async Task ResetIfRequestedAsync_TargetUsernameNamesNoAdmin_ChangesNothing()
+    public async Task ResetIfRequestedAsync_TargetUsernameNamesAMember_MakesThemAnAdminAndResetsThemInOneSave()
+    {
+        var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "mira");
+        var mira = fixture.Member("mira");
+        fixture.WithUserByUsername("mira", mira).WithAdmins([]);
+        var adminWhenSaved = false;
+        fixture.UnitOfWork.When(u => u.SaveChangesAsync(Arg.Any<CancellationToken>())).Do(_ => adminWhenSaved = mira.IsAdmin);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            mira.IsAdmin.Should().BeTrue();
+            adminWhenSaved.Should().BeTrue();
+            fixture.PasswordHasher.Verify(fixture.LoggedPassphraseFor("mira"), mira.PasswordHash).Should().BeTrue();
+        });
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_TargetUsernameNamesADisabledUser_EnablesThem()
+    {
+        var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "mira");
+        var mira = fixture.Member("mira");
+        mira.IsDisabled = true;
+        fixture.WithUserByUsername("mira", mira).WithAdmins([]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        (mira.IsAdmin, mira.IsDisabled).Should().Be((true, false));
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_SingleDisabledAdmin_EnablesThem()
+    {
+        var fixture = new TestFixture().WithResetRequested();
+        var admin = fixture.Admin("admin");
+        admin.IsDisabled = true;
+        fixture.WithAdmins([admin]);
+
+        await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
+
+        (admin.IsAdmin, admin.IsDisabled).Should().Be((true, false));
+    }
+
+    [Fact]
+    public async Task ResetIfRequestedAsync_TargetUsernameNamesNoUser_ChangesNothing()
     {
         var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "ghost");
-        fixture.WithAdminByUsername("ghost", null).WithAdmins([fixture.Admin("admin")]);
+        fixture.WithUserByUsername("ghost", null).WithAdmins([fixture.Admin("admin")]);
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 

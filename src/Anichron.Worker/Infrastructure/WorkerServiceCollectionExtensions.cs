@@ -157,6 +157,7 @@ internal static class WorkerServiceCollectionExtensions
 
         internal IServiceCollection AddWorkerHostedServices()
         {
+            services.AddHostedService<ProxyRootCheck>();
             services.AddHostedService<WorkerInitializer>();
             services.AddHostedService<WorkerPresenceBeat>();
             services.AddHostedService<WorkScheduler>();

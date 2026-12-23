@@ -1,6 +1,8 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Infrastructure;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Http;
@@ -17,7 +19,7 @@ public sealed class UserEndpointsTests
     private static readonly ChangePasswordRequest ValidRequest = new("OldPass123!", "NewPass456!");
 
     private static ClaimsPrincipal PrincipalWithGuid(Guid userId)
-        => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())]));
+        => SignedIn.As(userId);
 
     private static ClaimsPrincipal PrincipalWithClaim(string value)
         => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, value)]));
@@ -137,7 +139,7 @@ public sealed class UserEndpointsTests
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
         await authService.DidNotReceive().ChangePasswordAsync(
-            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -152,7 +154,7 @@ public sealed class UserEndpointsTests
 
         result.Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
         await authService.DidNotReceive().ChangePasswordAsync(
-            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================
@@ -160,12 +162,12 @@ public sealed class UserEndpointsTests
     // ==========================================================================
 
     [Fact]
-    public async Task ChangePasswordAsync_ValidClaim_CallsAuthServiceWithCorrectUserId()
+    public async Task ChangePasswordAsync_ValidClaims_CallsAuthServiceWithTheAccessToken()
     {
         var userId = Guid.NewGuid();
         var authService = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
-        authService.ChangePasswordAsync(userId, ValidRequest.CurrentPassword, ValidRequest.NewPassword, Arg.Any<CancellationToken>())
+        authService.ChangePasswordAsync(SignedIn.Token(userId), ValidRequest.CurrentPassword, ValidRequest.NewPassword, Arg.Any<CancellationToken>())
             .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), new User()));
         mapper.GetChangePasswordResultAsync(Arg.Any<ServiceResult<AuthTokens, IChangePasswordError>>(), Arg.Any<HttpContext>())
             .Returns(Results.NoContent());
@@ -175,7 +177,7 @@ public sealed class UserEndpointsTests
             CancellationToken.None);
 
         await authService.Received(1).ChangePasswordAsync(
-            userId, ValidRequest.CurrentPassword, ValidRequest.NewPassword, Arg.Any<CancellationToken>());
+            SignedIn.Token(userId), ValidRequest.CurrentPassword, ValidRequest.NewPassword, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -185,7 +187,7 @@ public sealed class UserEndpointsTests
         var authService = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
         var expectedResult = Results.NoContent();
-        authService.ChangePasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        authService.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), new User()));
         mapper.GetChangePasswordResultAsync(Arg.Any<ServiceResult<AuthTokens, IChangePasswordError>>(), Arg.Any<HttpContext>())
             .Returns(expectedResult);
@@ -458,7 +460,7 @@ public sealed class UserEndpointsTests
         var mapper = Substitute.For<ISessionResponseMapper>();
         ServiceResult<AuthTokens, IChangePasswordError> failureResult = new CurrentPasswordWrong();
         var expectedResult = Results.Problem(statusCode: 400);
-        authService.ChangePasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        authService.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(failureResult);
         mapper.GetChangePasswordResultAsync(failureResult, Arg.Any<HttpContext>())
             .Returns(expectedResult);
