@@ -73,8 +73,8 @@ internal sealed partial class OrbThumbnailMatcher(IFileSystem fileSystem, ILogge
         if (a.Points.Length < MinimumKeypoints || b.Points.Length < MinimumKeypoints)
             return 0;
 
-        using var descriptorsA = Mat.FromPixelData(a.Points.Length, DescriptorBytes, MatType.CV_8UC1, a.Descriptors);
-        using var descriptorsB = Mat.FromPixelData(b.Points.Length, DescriptorBytes, MatType.CV_8UC1, b.Descriptors);
+        using var descriptorsA = Mat.WrapPixelData(a.Points.Length, DescriptorBytes, MatType.CV_8UC1, a.Descriptors);
+        using var descriptorsB = Mat.WrapPixelData(b.Points.Length, DescriptorBytes, MatType.CV_8UC1, b.Descriptors);
         using var matcher = new BFMatcher(NormTypes.Hamming);
         var good = GoodMatches(matcher.KnnMatch(descriptorsA, descriptorsB, 2));
         if (good.Count < MinimumGoodMatches)
