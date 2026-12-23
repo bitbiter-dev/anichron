@@ -9,8 +9,6 @@ internal static partial class LinuxFiles
     private const int readOnlyNonBlocking = 0x800 | 0x100 | 0x80000;
     private const int emptyPath = 0x1000;
     private const uint typeOnly = 0x1;
-    private const ushort typeMask = 0xF000;
-    private const ushort regularFile = 0x8000;
 
     [StructLayout(LayoutKind.Sequential, Size = 256)]
     private struct Statx
@@ -43,7 +41,11 @@ internal static partial class LinuxFiles
     {
         var descriptor = NativeOpen(path, readOnlyNonBlocking);
         if (descriptor < 0)
-            throw ErrorOf(Marshal.GetLastPInvokeError(), path);
+        {
+            var error = Marshal.GetLastPInvokeError();
+            throw LinuxFileCodes.ErrorOf(error, path, Marshal.GetPInvokeErrorMessage(error));
+        }
+
         return new SafeFileHandle(descriptor, ownsHandle: true);
     }
 
@@ -55,15 +57,6 @@ internal static partial class LinuxFiles
     {
         if (NativeStatx(handle, string.Empty, emptyPath, typeOnly, out var status) != 0)
             throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
-        return (status.Mode & typeMask) == regularFile;
+        return LinuxFileCodes.IsRegularFile(status.Mode);
     }
-
-    // Stryker disable all
-    private static Exception ErrorOf(int error, string path) => error switch
-    {
-        2 => new FileNotFoundException($"Could not find file '{path}'.", path),
-        20 => new DirectoryNotFoundException($"Could not find a part of the path '{path}'."),
-        1 or 13 => new UnauthorizedAccessException($"Access to the path '{path}' is denied."),
-        _ => new IOException($"{Marshal.GetPInvokeErrorMessage(error)}: '{path}'", error),
-    };
 }
