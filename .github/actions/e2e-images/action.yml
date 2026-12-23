@@ -1,14 +1,8 @@
 name: E2E images
 description: >-
-  Builds the API and Worker images of this checkout for amd64 side by side, loaded into the
-  local Docker and cached from the edge images.
+  Builds every image CI publishes (scripts/published-images.sh) from this checkout for amd64,
+  side by side, loaded into the local Docker as <repo>:e2e and cached from the edge images.
 inputs:
-  api-image:
-    description: The API image's tag.
-    required: true
-  worker-image:
-    description: The Worker image's tag.
-    required: true
   registry-user:
     description: The Docker Hub account whose edge images are the cache.
     required: true
@@ -18,22 +12,24 @@ runs:
     - name: Build the images
       shell: bash
       env:
-        API_IMAGE: ${{ inputs.api-image }}
-        WORKER_IMAGE: ${{ inputs.worker-image }}
         DOCKERHUB_USERNAME: ${{ inputs.registry-user }}
       run: |
         set -o pipefail
+        images=$(scripts/published-images.sh)
         build() {
-          docker buildx build src --file "src/Anichron.$1/Dockerfile" \
+          docker buildx build src --file "$2" \
             --platform linux/amd64 --load --provenance=false --progress=plain \
-            --tag "$2" --cache-from "type=registry,ref=$DOCKERHUB_USERNAME/$3:edge" 2>&1 |
+            --tag "$1:e2e" --cache-from "type=registry,ref=$DOCKERHUB_USERNAME/$1:edge" 2>&1 |
             sed -u "s/^/[$1] /"
         }
-        build API "$API_IMAGE" anichron-api & api=$!
-        build Worker "$WORKER_IMAGE" anichron-worker & worker=$!
+        declare -A builds=()
+        while IFS=$'\t' read -r repo dockerfile; do
+          build "$repo" "$dockerfile" </dev/null & builds[$repo]=$!
+        done <<<"$images"
         failed=
-        wait "$api" || failed="$failed API"
-        wait "$worker" || failed="$failed Worker"
+        for repo in "${!builds[@]}"; do
+          wait "${builds[$repo]}" || failed="$failed $repo"
+        done
         if [ -n "$failed" ]; then
           echo "::error::These images failed to build:$failed"
           exit 1

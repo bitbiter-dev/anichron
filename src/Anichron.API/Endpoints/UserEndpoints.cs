@@ -71,7 +71,7 @@ public static partial class UserEndpoints
     {
         if (AccessToken.From(user) is not { } token)
             return Results.Unauthorized();
-        if (CredentialFields.FirstTooLong(("currentPassword", req.CurrentPassword), ("newPassword", req.NewPassword)) is { } tooLong)
+        if (CredentialFields.FirstTooLong(req) is { } tooLong)
             return tooLong;
 
         var result = await auth.ChangePasswordAsync(token, req.CurrentPassword, req.NewPassword, ct);

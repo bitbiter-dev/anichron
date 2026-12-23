@@ -68,7 +68,7 @@ public sealed class PlanFileTests : IDisposable
     {
         var path = checkout.Scratch("plan.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, /*lang=json,strict*/ """{"shards":[{"shard":1}],"mutate":[],"split":[],"full":false}""");
+        File.WriteAllText(path, /*lang=json,strict*/ """{"shards":[{"shard":1}],"mutate":[],"split":[],"carries":[],"full":false}""");
 
         PlanFile.Read(path).Full.Should().BeFalse();
     }

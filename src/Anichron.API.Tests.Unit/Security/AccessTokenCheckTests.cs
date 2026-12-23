@@ -33,7 +33,7 @@ public sealed class AccessTokenCheckTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Task<JwtTestApp> StartAsync()
+    private static Task<JwtTestApp> StartAsync(Action<IServiceCollection>? configureServices = null)
     {
         var assets = Substitute.For<IMediaAssetReadRepository>();
         assets.FindOwnedProxyAsync(AssetId, UserId, ProxyType.Thumbnail, Arg.Any<CancellationToken>())
@@ -50,6 +50,7 @@ public sealed class AccessTokenCheckTests
             {
                 services.AddSingleton(assets);
                 services.AddSingleton<IProxyStore>(proxies);
+                configureServices?.Invoke(services);
             });
     }
 
@@ -126,6 +127,28 @@ public sealed class AccessTokenCheckTests
 
         await ProblemAssertions.AssertProblemAsync(
             response, 503, "service_unavailable", "The service is temporarily unavailable. Try again shortly.");
+    }
+
+    [Theory]
+    [InlineData(Scheme.Bearer, true, HttpStatusCode.OK)]
+    [InlineData(Scheme.Bearer, false, HttpStatusCode.Unauthorized)]
+    [InlineData(Scheme.MediaCookie, true, HttpStatusCode.OK)]
+    [InlineData(Scheme.MediaCookie, false, HttpStatusCode.Unauthorized)]
+    public async Task AHandlerRegisteredLater_RunsOnlyForACurrentTokenAsync(Scheme scheme, bool current, HttpStatusCode status)
+    {
+        var handled = 0;
+        await using var app = await StartAsync(services => services.ConfigureAll<JwtBearerOptions>(options =>
+            options.Events.OnTokenValidated = _ =>
+            {
+                handled++;
+                return Task.CompletedTask;
+            }));
+        app.Users.FindSecurityStampAsync(UserId, Arg.Any<CancellationToken>()).Returns(current ? SignedIn.Stamp : RenewedStamp);
+
+        using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
+
+        response.StatusCode.Should().Be(status);
+        handled.Should().Be(current ? 1 : 0);
     }
 
     [Fact]

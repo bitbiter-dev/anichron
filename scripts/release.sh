@@ -59,8 +59,8 @@ length=$(yq "$publish.steps[] | select(.id == \"meta\") | .[\"env\"].DOCKER_META
 [[ "$length" =~ ^[1-9][0-9]*$ ]] \
   || die "no DOCKER_METADATA_SHORT_SHA_LENGTH on the meta step of $workflow's docker-publish job"
 short="${commit:0:length}"
-mapfile -t repos < <(yq "$publish.strategy.matrix.include[].repo | select(. != null)" "$workflow")
-[ "${#repos[@]}" -gt 0 ] || die "no repo: entries in $workflow's docker-publish job"
+images=$("$(dirname "${BASH_SOURCE[0]}")/published-images.sh" "$workflow") || die "cannot tell which images $workflow publishes"
+mapfile -t repos < <(cut -f1 <<<"$images")
 
 digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
 

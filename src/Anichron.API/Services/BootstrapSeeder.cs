@@ -38,6 +38,7 @@ public sealed partial class BootstrapSeeder(
             Email = AppDefaults.Startup.AdminDefaultMail,
             IsAdmin = true,
         };
+        user.RenewSecurityStamp(guidFactory.NewGuid());
         var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
 
         users.Add(user);

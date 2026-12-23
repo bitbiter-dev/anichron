@@ -3,27 +3,41 @@ using System.IO.Abstractions;
 
 namespace Anichron.Worker.Startup;
 
-/// <summary>Stops the Worker's start, before it takes any work, when it cannot write to <see cref="StoragePath.ProxiesRoot"/>.</summary>
+/// <summary>Stops the Worker's start, before it takes any work, when it cannot write to
+/// <see cref="StoragePath.ProxiesRoot"/> or to a hash folder already in it.</summary>
 /// <param name="fileSystem">The proxy root's file system.</param>
 public sealed class ProxyRootCheck(IFileSystem fileSystem) : IHostedService
 {
+    private const string hashFolders = "??";
+
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var probe = $"{StoragePath.ProxiesRoot}/.write-check-{Guid.NewGuid():N}";
+        var folder = StoragePath.ProxiesRoot;
         try
         {
-            await fileSystem.File.Create(probe).DisposeAsync();
-            fileSystem.File.Delete(probe);
+            await ProbeAsync(folder);
+            if (fileSystem.Directory.EnumerateDirectories(StoragePath.ProxiesRoot, hashFolders).FirstOrDefault() is { } hashFolder)
+            {
+                folder = hashFolder;
+                await ProbeAsync(folder);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(
-                $"The Worker cannot write to {StoragePath.ProxiesRoot}: {ex.Message} The folder mounted there must belong "
-                + "to the Worker's user, uid 1654: run `chown -R 1654:1654` on it on the host "
+                $"The Worker cannot write to {folder}: {ex.Message} The folder mounted at {StoragePath.ProxiesRoot} and everything "
+                + "in it must belong to the Worker's user, uid 1654: run `chown -R 1654:1654` on it on the host "
                 + "(docs/self-hosting.md, \"Storage\").",
                 ex);
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private async Task ProbeAsync(string folder)
+    {
+        var probe = $"{folder}/.write-check-{Guid.NewGuid():N}";
+        await fileSystem.File.Create(probe).DisposeAsync();
+        fileSystem.File.Delete(probe);
+    }
 }

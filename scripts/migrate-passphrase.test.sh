@@ -41,7 +41,7 @@ args=$(cat "$work/args")
 assert_run 'a reused container prints the last run'"'"'s passphrase' 0 'zoologist-abacus-zoom' x.yml
 
 printf 'info: x[0]\n      Database migration applied successfully.\n' > "$work/log"
-assert_run 'no passphrase line fails' 1 'anichron-migrate logged no temporary password (x.yml)' x.yml
+assert_run 'no passphrase line has its own exit code' 3 'anichron-migrate logged no temporary password (x.yml)' x.yml
 
 line admin meteor-dragon-slash > "$work/log"; touch "$work/fail"
 assert_run 'a docker failure fails' 1 'no such service' x.yml

@@ -234,7 +234,7 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
     }
 
     // ==========================================================================
-    // ForgetLoaded
+    // DiscardTracked
     // ==========================================================================
 
     [Fact]
@@ -252,13 +252,13 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ForgetLoaded_StopsTrackingTheOrphansReadAsync()
+    public async Task DiscardTracked_StopsTrackingTheOrphansReadAsync()
     {
         await SeedOrphansAsync(Orphan("00000000-0000-0000-0000-000000000001", LiveConfigId));
         var store = Store;
         _ = await store.GetPendingAsync(new ProxyDeletionPayload(SweepId, LiveConfigId, null), 10, Ct);
 
-        store.ForgetLoaded();
+        store.DiscardTracked();
 
         db.ChangeTracker.Entries().Should().BeEmpty();
     }

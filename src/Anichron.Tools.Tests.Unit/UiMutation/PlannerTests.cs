@@ -355,10 +355,13 @@ public sealed class PlannerTests : IDisposable
         Hinted.Should().Equal("src/shared/a.ts:2 src/shared/other.test.ts#t");
     }
 
+    private bool IsPacked(string file)
+        => File.ReadAllText(checkout.Scratch(file)) == File.ReadAllText(Path.Combine(checkout.Paths.Root, file));
+
     private string[] Carried => [.. Plan["carries"]!.AsArray().Select(file => file!.GetValue<string>())];
 
     [Fact]
-    public async Task AnIncrementalPlan_NamesThePlanTheHintsAndTheSeedAsWhatItsArtifactCarries()
+    public async Task AnIncrementalPlan_CarriesTheHintsAndTheSeedBesideIt()
     {
         Mutants("src/shared/a.ts", 1).Baseline();
         Change("src/shared/a.ts");
@@ -366,10 +369,10 @@ public sealed class PlannerTests : IDisposable
         await PlanAsync(7);
 
         Carried.Should().Equal(
-            "scratch/plan.json",
             "src/Anichron.UI/reports/hints.json",
             "src/Anichron.UI/reports/stryker-incremental.json",
             "src/Anichron.UI/reports/stryker-incremental.commit");
+        Carried.Should().OnlyContain(file => IsPacked(file));
     }
 
     [Fact]
@@ -388,17 +391,17 @@ public sealed class PlannerTests : IDisposable
     }
 
     [Fact]
-    public async Task APlanWithNoBaseline_CarriesOnlyItself()
+    public async Task APlanWithNoBaseline_CarriesNothing()
     {
         Change("src/shared/a.ts");
 
         await PlanAsync(7);
 
-        Carried.Should().Equal("scratch/plan.json");
+        Carried.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task AFullPlan_CarriesItselfAndTheHintsButNoSeed()
+    public async Task AFullPlan_CarriesTheHintsButNoSeed()
     {
         repository.Commit("seeded");
         var report = Mutants("src/shared/a.ts", 1, from: 3).Baseline(commit: null);
@@ -407,17 +410,17 @@ public sealed class PlannerTests : IDisposable
 
         await PlanAsync(0);
 
-        Carried.Should().Equal("scratch/plan.json", "src/Anichron.UI/reports/hints.json");
+        Carried.Should().Equal("src/Anichron.UI/reports/hints.json");
     }
 
     [Fact]
-    public async Task APlanOfNoChange_CarriesOnlyItself()
+    public async Task APlanOfNoChange_CarriesNothing()
     {
         repository.Changed["base"] = ["README.md"];
 
         await PlanAsync();
 
-        Carried.Should().Equal("scratch/plan.json");
+        Carried.Should().BeEmpty();
     }
 
     [Fact]

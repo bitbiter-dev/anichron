@@ -67,7 +67,7 @@ public interface IBurstRepository
     Task RemoveCheckAsync(Guid assetId, CancellationToken ct);
 
     /// <summary>Stops tracking everything loaded so far, so a long run does not hold it all.</summary>
-    void ForgetLoaded();
+    void DiscardTracked();
 }
 
 public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
@@ -150,7 +150,7 @@ public sealed class EfBurstRepository(AnichronDbContext db) : IBurstRepository
             db.BurstChecks.Remove(check);
     }
 
-    public void ForgetLoaded()
+    public void DiscardTracked()
         => db.ChangeTracker.Clear();
 
     private IQueryable<Burst> WithMembers()

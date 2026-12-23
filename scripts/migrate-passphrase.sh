@@ -7,7 +7,7 @@
 # which prints its password itself and leaves no log here. Each --env-file goes
 # to docker compose, for a compose file whose variables live in env files.
 #
-# Exit: 0 printed; 1 no such line, or docker failed; 2 usage.
+# Exit: 0 printed; 1 docker failed; 2 usage; 3 no such line.
 set -euo pipefail
 
 usage() {
@@ -30,6 +30,6 @@ passphrase=$(printf '%s\n' "$logs" \
 
 if [ -z "$passphrase" ]; then
   echo "anichron-migrate logged no temporary password ($1)" >&2
-  exit 1
+  exit 3
 fi
 printf '%s\n' "$passphrase"

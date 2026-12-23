@@ -238,7 +238,7 @@ public sealed class LanderTests : IAsyncDisposable
         gitHub.MergeOutages = 2;
         gitHub.MergeStep = TimeSpan.FromSeconds(30);
         gitHub.MergeStates.Clear();
-        gitHub.MergeStates.AddRange(["CLEAN", "BEHIND", "BEHIND", "CLEAN"]);
+        gitHub.MergeStates.AddRange(["BEHIND", "BEHIND", "CLEAN"]);
         MasterMovesWhenBehind();
 
         (await LandAsync(mergeSeconds: 60)).Should().Be(0);
@@ -262,31 +262,12 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task MasterMovingDuringTheMerge_IsMergedInAndCiRunAgain()
-    {
-        Draft();
-        gitHub.MergeRefusals = 1;
-        gitHub.MergeStates.Clear();
-        gitHub.MergeStates.AddRange(["CLEAN", "BEHIND", "CLEAN"]);
-        MasterMovesWhenBehind();
-
-        (await LandAsync(mergeSeconds: 60)).Should().Be(0);
-
-        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2);
-        events.Count(e => e == "run 3").Should().BeGreaterThan(2);
-        Lines.Should().ContainInOrder(
-            "land: master moved while CI ran; merging it in and running CI again",
-            "land: merged origin/master into feature",
-            "land: merged PR #7");
-    }
-
-    [Fact]
     public async Task ARefusalInAnyOtherMergeState_StopsAtOnceAndNamesIt()
     {
         Draft();
         gitHub.MergeRefused = true;
         gitHub.MergeStates.Clear();
-        gitHub.MergeStates.AddRange(["CLEAN", "DIRTY"]);
+        gitHub.MergeStates.AddRange(["DIRTY"]);
 
         (await LandAsync(mergeSeconds: 60)).Should().Be(1);
 
@@ -784,7 +765,7 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task MasterMovingDuringCi_IsMergedInPushedAndRunAgainBeforeTheMerge()
+    public async Task AMergeRefusedBecauseMasterMoved_IsMadeOnceMasterIsMergedInAndCiRanAgain()
     {
         Draft();
         gitHub.MergeStates.Clear();
@@ -797,8 +778,8 @@ public sealed class LanderTests : IAsyncDisposable
             "land: master moved while CI ran; merging it in and running CI again",
             "land: pushed feature",
             "land: merged PR #7");
-        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(1);
-        events.Should().Contain($"merge {git.Head}");
+        events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(2);
+        events.Should().ContainInOrder("run 3", "run 3", $"merge {git.Head}");
         git.Remote.Should().Be(Shas.Of(102), "the merged head holds master as it was after CI");
     }
 
@@ -814,7 +795,6 @@ public sealed class LanderTests : IAsyncDisposable
         Output.Should().Contain("merging origin/master failed");
         events.Should().ContainInOrder("merge aborted", "view", "draft");
         events[^1].Should().Be("draft");
-        events.Should().NotContain(e => e.StartsWith("merge 0", StringComparison.Ordinal));
     }
 
     [Fact]

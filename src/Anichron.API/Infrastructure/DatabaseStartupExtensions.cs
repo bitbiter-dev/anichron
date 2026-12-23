@@ -38,9 +38,10 @@ public static partial class DatabaseStartupExtensions
         await host.StopAsync();
     }
 
-    internal static async Task MigrateDatabaseAsync(AnichronDbContext db, CancellationToken ct)
+    internal static async Task MigrateDatabaseAsync(
+        AnichronDbContext db, CancellationToken ct, Func<CancellationToken, Task>? then = null)
     {
-        await db.Database.MigrateWithAdvisoryLockAsync(ct);
+        await db.Database.MigrateWithAdvisoryLockAsync(ct, then: then);
         await new EfWorkScheduleIntervalRepository(db).InsertMissingAsync(ct);
     }
 
@@ -71,11 +72,15 @@ public static partial class DatabaseStartupExtensions
             var dbContext = scope.ServiceProvider.GetRequiredService<AnichronDbContext>();
             var logger = scope.ServiceProvider.GetRequiredService<ILogger<AnichronDbContext>>();
 
-            await MigrateDatabaseAsync(dbContext, ct);
-            Log.MigrationApplied(logger);
-
-            await RuntimeRole.EnsureAsync(dbContext.Database, role, ct);
-            Log.RuntimeRoleGranted(logger, role.Username!);
+            await MigrateDatabaseAsync(
+                dbContext,
+                ct,
+                async token =>
+                {
+                    Log.MigrationApplied(logger);
+                    await RuntimeRole.EnsureAsync(dbContext.Database, role, token);
+                    Log.RuntimeRoleGranted(logger, role.Username!);
+                });
         }
 
         private async Task SeedAsync(CancellationToken ct)

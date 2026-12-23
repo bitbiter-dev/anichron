@@ -41,7 +41,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         => $"### Mutation score, all projects: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)";
 
     private static string AllowingEmpty(StrykerReport report)
-        => report.Statuses.Values.Any(status => Tally.IsValid(status) || Tally.IsPending(status) || Tally.IsErrored(status)) ? Summary(Tally.Of(report)) : noMutants;
+        => report.Statuses.Values.All(Tally.IsUntested) ? noMutants : Summary(Tally.Of(report));
 
     /// <summary>
     /// A shields.io endpoint payload, its colour banded by the thresholds Stryker copies from its config into the

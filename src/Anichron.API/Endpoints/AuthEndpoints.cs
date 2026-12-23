@@ -58,7 +58,7 @@ public static class AuthEndpoints
     private static async Task<IResult> HandleLoginAsync(
         LoginRequest request, IAuthService auth, ISessionResponseMapper mapper, HttpContext http, bool setCookie, CancellationToken ct)
     {
-        if (CredentialFields.FirstTooLong(("usernameOrEmail", request.UsernameOrEmail), ("password", request.Password)) is { } tooLong)
+        if (CredentialFields.FirstTooLong(request) is { } tooLong)
             return tooLong;
 
         var result = await auth.LoginAsync(request.UsernameOrEmail, request.Password, ct);

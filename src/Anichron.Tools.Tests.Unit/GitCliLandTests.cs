@@ -161,7 +161,7 @@ public sealed class GitCliLandTests : IAsyncLifetime
 
         var act = () => git.ChangeSinceAsync(repositories.Head0, Ct);
 
-        (await act.Should().ThrowAsync<MergeReviewException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed: on stderr");
+        (await act.Should().ThrowAsync<MergeReviewException>()).Which.Message.Should().Be("scripts/merge-review.sh --resolved failed (above)");
         log.ToString().Should().Be("on stderr\n");
     }
 

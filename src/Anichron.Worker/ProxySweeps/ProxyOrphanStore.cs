@@ -44,7 +44,7 @@ internal interface IProxyOrphanStore
     Task<IReadOnlyList<ProxyOrphan>> GetPendingAsync(ProxyDeletionPayload deletion, int take, CancellationToken ct);
 
     /// <summary>Stops tracking the orphans read so far.</summary>
-    void ForgetLoaded();
+    void DiscardTracked();
 }
 
 internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guids) : IProxyOrphanStore
@@ -103,7 +103,7 @@ internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guid
         return await pending.OrderBy(o => o.Id).Take(take).ToListAsync(ct);
     }
 
-    public void ForgetLoaded() => db.ChangeTracker.Clear();
+    public void DiscardTracked() => db.ChangeTracker.Clear();
 
     internal static IQueryable<string> ReferencedUnderQuery(AnichronDbContext db, string shard)
         => db.ProxyFiles.IgnoreQueryFilters()

@@ -179,6 +179,6 @@ public sealed class GitCliDodTests : IAsyncLifetime
         await MergeReviewAsync(1);
 
         await FluentActions.Awaiting(() => git.ChangesAfterAsync(repositories.Head0, Ct))
-            .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/merge-review.sh --resolved failed: its reason");
+            .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/merge-review.sh --resolved failed (above)");
     }
 }

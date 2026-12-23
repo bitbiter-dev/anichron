@@ -5,9 +5,10 @@
 # images already built from this checkout (the CI job `Upgrade` builds them;
 # a local run builds them first, `docs/development.md`, "Build the images"):
 #   1. The previous version is the newest published GitHub release, drafts
-#      skipped, its images $DOCKERHUB_USERNAME/anichron-{api,worker}:<tag
-#      without v>, pulled. With --from, it is <ref>, its images built from it as
-#      anichron-{api,worker}:upgrade-from.
+#      skipped, its images the ones its own src/docker-compose.yml names for
+#      $DOCKERHUB_USERNAME and that version, pulled. With --from, it is <ref>,
+#      every image it publishes (scripts/published-images.sh) built from it as
+#      <repo>:upgrade-from.
 #   2. The previous version's own E2E stack (its src/docker-compose.e2e.yml,
 #      with E2E_LIBRARY the checkout's media), as the compose project
 #      anichron-upgrade on https://localhost:8444, starts with the previous
@@ -46,7 +47,7 @@
 # history-{before,after,roll-back}.txt. The summary goes to
 # $GITHUB_STEP_SUMMARY, or stderr.
 #
-# Exit: 0 passed, or no release yet (a notice); 1 a check failed, or the
+# Exit: 0 passed; 1 a check failed, or the
 # previous version has no seed or no read-back; 2 usage, or a step outside the check failed.
 set -euo pipefail
 
@@ -89,7 +90,7 @@ summary() {
   local verdict="$1" failure
   {
     printf '## Upgrade check: %s\n\n' "$verdict"
-    [ -z "$label" ] || printf 'From %s (`%s`, `%s`) to `%s`, `%s`.\n\n' "$label" "$old_api" "$old_worker" "$new_api" "$new_worker"
+    [ -z "$old_worker" ] || printf 'From %s (`%s`, `%s`) to `%s`, `%s`.\n\n' "$label" "$old_api" "$old_worker" "$new_api" "$new_worker"
     for failure in "${failures[@]}"; do printf -- '- %s\n' "$failure"; done
     [ "${#failures[@]}" -eq 0 ] || echo
     if [ -n "$added" ]; then
@@ -125,20 +126,15 @@ failed() {
 }
 
 if [ -z "$from" ]; then
-  releases=$(gh release list --exclude-drafts --json tagName,isDraft) || broken 'gh could not list the releases'
-  tag=$(jq -r '[.[] | select(.isDraft | not)][0].tagName // empty' <<<"$releases")
-  if [ -z "$tag" ]; then
-    echo '::notice::No published release yet, so there is no database to upgrade from.'
-    exit 0
-  fi
+  releases=$(gh release list --exclude-drafts --json tagName) || broken 'gh could not list the releases'
+  tag=$(jq -r '.[0].tagName // empty' <<<"$releases")
+  [ -n "$tag" ] || broken 'gh listed no published release'
   [ -n "${DOCKERHUB_USERNAME:-}" ] || broken 'DOCKERHUB_USERNAME names the Docker Hub account of the release images'
   if ! git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
     git -C "$root" fetch -q --depth=1 origin "refs/tags/$tag:refs/tags/$tag" || broken "git could not fetch the tag $tag"
   fi
   rev=$(git -C "$root" rev-parse "refs/tags/$tag^{commit}")
   label="the release $tag"
-  old_api="$DOCKERHUB_USERNAME/anichron-api:${tag#v}"
-  old_worker="$DOCKERHUB_USERNAME/anichron-worker:${tag#v}"
 else
   rev=$(git -C "$root" rev-parse -q --verify "$from^{commit}") || broken "no commit $from"
   label="$from (${rev:0:12})"
@@ -163,8 +159,8 @@ previous_version() { export_images "$old_api" "$old_worker"; compose_file="$prev
 new_version() { export_images "$new_api" "$new_worker"; compose_file="$new_compose_file"; }
 database_container() { compose ps -q anichron-db; }
 migration_history() {
-  compose exec -T anichron-db psql -U anichron_e2e -d anichron -AtX \
-    -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1'
+  compose exec -T anichron-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -AtX -c "$1"' sh \
+    'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1'
 }
 
 stack_log() {
@@ -234,12 +230,13 @@ restore() {
   local what="$1" ui="$2" log="$3" step
   for step in start-database load-dump start-rest; do doc_step "$step"; done
   compose up --detach --wait --quiet-pull >&2 || failed "$what did not become healthy after the restore (stack.log)"
-  local no_password
-  if no_password=$("$root/scripts/migrate-passphrase.sh" "$compose_file" 2>&1 >/dev/null); then
-    failures+=("anichron-migrate seeded an admin into the database restored for $what")
-  elif [[ "$no_password" != *'logged no temporary password'* ]]; then
-    broken "docker could not read the log of anichron-migrate restored for $what"
-  fi
+  local logged=0
+  "$root/scripts/migrate-passphrase.sh" "$compose_file" >/dev/null || logged=$?
+  case "$logged" in
+    0) failures+=("anichron-migrate seeded an admin into the database restored for $what") ;;
+    3) ;;
+    *) broken "docker could not read the log of anichron-migrate restored for $what" ;;
+  esac
   read_back "$ui" "$log" || failures+=("the read-back did not find everything the seed made in the database restored for $what ($log.log)")
 }
 
@@ -253,11 +250,17 @@ jq -e '.scripts["upgrade-read-back"]' "$previous/src/Anichron.UI/package.json" >
 if [ -n "$from" ]; then
   say "building the images of $label"
   (cd "$previous" && git lfs pull) || broken "git lfs could not pull the files of $label"
-  docker build --quiet -f "$previous/src/Anichron.API/Dockerfile" -t "$old_api" "$previous/src" >&2 \
-    || broken "the API image of $label did not build"
-  docker build --quiet -f "$previous/src/Anichron.Worker/Dockerfile" -t "$old_worker" "$previous/src" >&2 \
-    || broken "the Worker image of $label did not build"
+  images=$("$root/scripts/published-images.sh" "$previous/.github/workflows/ci.yml") \
+    || broken "cannot tell which images $label publishes"
+  while IFS=$'\t' read -r repo dockerfile; do
+    docker build --quiet -f "$previous/$dockerfile" -t "$repo:upgrade-from" "$previous/src" >&2 </dev/null \
+      || broken "the image $repo of $label did not build"
+  done <<<"$images"
 else
+  services=$(ANICHRON_VERSION="${tag#v}" docker compose --env-file /dev/null -f "$previous/src/docker-compose.yml" config --format json) \
+    || broken "docker could not read the compose file of $label"
+  old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
+  old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
   say "pulling the images of $label"
   docker pull --quiet "$old_api" >&2 || broken "docker could not pull $old_api"
   docker pull --quiet "$old_worker" >&2 || broken "docker could not pull $old_worker"

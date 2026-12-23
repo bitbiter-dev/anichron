@@ -82,7 +82,7 @@ internal sealed partial class BurstDetectionHandler(
             }
 
             last = batch[^1];
-            bursts.ForgetLoaded();
+            bursts.DiscardTracked();
             matcher.Forget();
         }
     }

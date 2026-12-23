@@ -5,7 +5,7 @@ Status: accepted (decided on #1187)
 ## Decision
 
 - **The API and Worker connect as a runtime role, not the owner.** `anichron-migrate` makes it after every migration, from `POSTGRES_RUNTIME__*`, with only `LOGIN` and DML on the tables (`RuntimeRole`). Only `migrate` connects as the owner, which keeps the schema.
-- **`migrate` refuses without the runtime role's settings,** exiting 1 and naming the setting, on every setup, development and tests included. It refuses the user it connects as too.
+- **`migrate` refuses without the runtime role's settings,** exiting 1 and naming the setting, on every setup, development and tests included. It refuses the user it connects as too, and an existing role that is a superuser or owns anything.
 - **The Worker runs as the base image's `APP_UID`, uid 1654,** which owns `/data/proxies`. A Worker that cannot write there stops at start. No container runs as root to fix the owner: `docs/self-hosting.md` creates the folder for that uid ("Storage") and changes an old one's owner once ("Upgrade").
 - **The database passwords reach the containers as compose secrets,** files under `/run/secrets/`, from `src/.env`.
 

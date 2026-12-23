@@ -182,7 +182,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var review = await runner.RunAsync(script, ["--resolved", sha], await TopLevelAsync(ct), ct);
         await log.WriteAsync(review.StandardError.AsMemory(), ct);
         if (review.ExitCode != 0)
-            throw new MergeReviewException($"scripts/merge-review.sh --resolved failed: {review.StandardError.TrimEnd()}");
+            throw new MergeReviewException("scripts/merge-review.sh --resolved failed (above)");
         var merges = new HashSet<string>(StringComparer.Ordinal);
         foreach (var merge in Lines(review.StandardOutput))
             merges.Add((await ReadAsync(["rev-parse", merge], ct)).TrimEnd());

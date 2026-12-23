@@ -3,11 +3,11 @@ using Anichron.Tools.Land;
 using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
 using Anichron.Tools.UiMutation;
+using System.Collections;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
 namespace Anichron.Tools;
@@ -33,50 +33,45 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         + "subIssues(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
         + "comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt } } } } } }";
 
-    private static JsonSerializerOptions Web => new(JsonSerializerDefaults.Web);
+    private static JsonSerializerOptions CamelCase => Strict(JsonNamingPolicy.CamelCase);
 
-    private static JsonSerializerOptions SnakeCase => new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
-
-    private static (string Name, string Fields)[] Connections
-        => [("labels", "name"), ("assignees", "login"), ("subIssues", "number state"), ("comments", "body createdAt")];
+    private static JsonSerializerOptions SnakeCase => Strict(JsonNamingPolicy.SnakeCaseLower);
 
     public async Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct)
-        => await JsonAsync<List<OpenPullRequest>>(["pr", "list", "--head", branch, "--state", "open", "--json", "number,isDraft"], Web, ct);
+        => await JsonAsync<List<OpenPullRequest>>(["pr", "list", "--head", branch, "--state", "open", "--json", "number,isDraft"], CamelCase, ct);
 
     public async Task<string> BodyAsync(int number, CancellationToken ct)
-        => (await JsonAsync<PullRequestBody>(["pr", "view", Text(number), "--json", "body"], Web, ct)).Body;
+        => (await JsonAsync<PullRequestBody>(["pr", "view", Text(number), "--json", "body"], CamelCase, ct)).Body;
 
     public async Task<string> TitleAsync(int number, CancellationToken ct)
-        => (await JsonAsync<PullRequestTitle>(["pr", "view", Text(number), "--json", "title"], Web, ct)).Title;
+        => (await JsonAsync<PullRequestTitle>(["pr", "view", Text(number), "--json", "title"], CamelCase, ct)).Title;
 
     public Task<PullRequestView> ViewAsync(int number, CancellationToken ct)
-        => JsonAsync<PullRequestView>(["pr", "view", Text(number), "--json", pullRequestFields], Web, ct);
+        => JsonAsync<PullRequestView>(["pr", "view", Text(number), "--json", pullRequestFields], CamelCase, ct);
 
     public Task MarkReadyAsync(int number, CancellationToken ct) => GhAsync(["pr", "ready", Text(number)], ct);
 
     public Task MarkDraftAsync(int number, CancellationToken ct) => GhAsync(["pr", "ready", Text(number), "--undo"], ct);
 
-    public Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
-        => PagesAsync<IReadOnlyList<DateTimeOffset>>(
-            ["api", "--paginate", $"repos/{{owner}}/{{repo}}/issues/{Text(number)}/events"],
-            pages => [.. pages
-                .SelectMany(page => page.Deserialize<List<IssueEvent>>(Web)!)
-                .Where(e => e.Event == "ready_for_review")
-                .Select(e => e.CreatedAt)],
-            ct);
+    public async Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
+    {
+        var pages = await PagesAsync<List<IssueEvent>>(
+            ["api", "--paginate", $"repos/{{owner}}/{{repo}}/issues/{Text(number)}/events"], SnakeCase, ct);
+        return [.. pages.SelectMany(page => page).Where(e => e.Event == "ready_for_review").Select(e => e.CreatedAt)];
+    }
 
     public async Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
         => await JsonAsync<List<WorkflowRunSummary>>(
-            ["run", "list", "--workflow", workflow, "--commit", sha, "--event", "pull_request", "--json", "databaseId,createdAt"], Web, ct);
+            ["run", "list", "--workflow", workflow, "--commit", sha, "--event", "pull_request", "--json", "databaseId,createdAt"], CamelCase, ct);
 
     public Task<WorkflowRun> RunAsync(long id, CancellationToken ct)
-        => JsonAsync<WorkflowRun>(["run", "view", Text(id), "--json", "status,conclusion,url,jobs,createdAt"], Web, ct);
+        => JsonAsync<WorkflowRun>(["run", "view", Text(id), "--json", "status,conclusion,url,jobs,createdAt"], CamelCase, ct);
 
     public async Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct)
     {
         try
         {
-            return await JsonAsync<List<RequiredCheck>>(["pr", "checks", Text(number), "--required", "--json", "name,bucket"], Web, ct);
+            return await JsonAsync<List<RequiredCheck>>(["pr", "checks", Text(number), "--required", "--json", "name,bucket"], CamelCase, ct);
         }
         catch (GitHubException e) when (e.Error.Contains("checks reported on the", StringComparison.Ordinal))
         {
@@ -90,14 +85,14 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     public async Task<PullRequest> PullRequestAsync(int number, CancellationToken ct)
     {
         var view = await JsonAsync<PullRequestJson>(
-            ["pr", "view", Text(number), "--json", "headRefOid,title,body,comments,closingIssuesReferences"], Web, ct);
+            ["pr", "view", Text(number), "--json", "headRefOid,title,body,comments,closingIssuesReferences"], CamelCase, ct);
         return new PullRequest(
             view.HeadRefOid, view.Title, view.Body, ToComments(view.Comments), [.. view.ClosingIssuesReferences.Select(issue => issue.Number)]);
     }
 
     public async Task<Issue> IssueAsync(int number, CancellationToken ct)
     {
-        var view = await JsonAsync<IssueJson>(["issue", "view", Text(number), "--json", "number,title,body,comments"], Web, ct);
+        var view = await JsonAsync<IssueJson>(["issue", "view", Text(number), "--json", "number,title,body,comments"], CamelCase, ct);
         return new Issue(view.Number, view.Title, view.Body, ToComments(view.Comments));
     }
 
@@ -129,71 +124,83 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         return result.ExitCode == 0;
     }
 
-    public Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
-        => PagesAsync<IReadOnlyList<OpenIssue>>(
-            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"],
-            async pages =>
-            {
-                var issues = new List<OpenIssue>();
-                foreach (var node in pages.SelectMany(page => page["data"]!["repository"]!["issues"]!["nodes"]!.AsArray()))
-                {
-                    foreach (var (name, fields) in Connections.Where(c => (bool)node![c.Name]!["pageInfo"]!["hasNextPage"]!))
-                        node![name]!["nodes"] = await ConnectionAsync((int)node["number"]!, name, fields, ct);
-                    issues.Add(ToIssue(node!));
-                }
+    public async Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
+    {
+        var pages = await PagesAsync<IssuesAnswer>(
+            ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f", $"query={issueQuery}"], CamelCase, ct);
+        var issues = new List<OpenIssue>();
+        foreach (var issue in pages.SelectMany(page => page.Data.Repository.Issues.Nodes))
+        {
+            var labels = await AllNodesAsync(issue.Number, "labels", "name", issue.Labels, ct);
+            var assignees = await AllNodesAsync(issue.Number, "assignees", "login", issue.Assignees, ct);
+            var subIssues = await AllNodesAsync(issue.Number, "subIssues", "number state", issue.SubIssues, ct);
+            issues.Add(new OpenIssue(
+                issue.Number,
+                issue.Title,
+                issue.Body,
+                issue.Author?.Login,
+                [.. labels.Select(label => label.Name)],
+                issue.Milestone?.Title,
+                [.. assignees.Select(assignee => assignee.Login)],
+                issue.IssueDependenciesSummary.BlockedBy,
+                issue.IssueDependenciesSummary.Blocking,
+                issue.Parent?.Number,
+                [.. subIssues.Where(subIssue => subIssue.State == "OPEN").Select(subIssue => subIssue.Number)],
+                await AllNodesAsync(issue.Number, "comments", "body createdAt", issue.Comments, ct)));
+        }
 
-                return issues;
-            },
-            ct);
+        return issues;
+    }
 
-    public Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct)
-        => PagesAsync<IReadOnlyList<OpenMilestone>>(
-            ["api", "--paginate", "repos/{owner}/{repo}/milestones?state=open&per_page=100"],
-            pages => [.. pages
-                .SelectMany(page => page.AsArray())
-                .Select(m => new OpenMilestone((string)m!["title"]!, (string?)m["description"]))],
-            ct);
+    public async Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct)
+        => [.. (await PagesAsync<List<OpenMilestone>>(
+            ["api", "--paginate", "repos/{owner}/{repo}/milestones?state=open&per_page=100"], SnakeCase, ct)).SelectMany(page => page)];
 
-    public Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
-        => PagesAsync<IReadOnlyList<PullRequestRef>>(
-            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"],
-            pages => [.. pages
-                .SelectMany(page => page.AsArray())
-                .Select(pr => new PullRequestRef(
-                    (int)pr!["number"]!,
-                    (string)pr["title"]!,
-                    (string)pr["headRefName"]!,
-                    [.. pr["closingIssuesReferences"]!.AsArray().Select(i => (int)i!["number"]!)]))],
-            ct);
+    public async Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
+    {
+        var pullRequests = await JsonAsync<List<PullRequestRefJson>>(
+            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"], CamelCase, ct);
+        return [.. pullRequests.Select(pr => new PullRequestRef(
+            pr.Number, pr.Title, pr.HeadRefName, [.. pr.ClosingIssuesReferences.Select(issue => issue.Number)]))];
+    }
 
     internal static bool IsUnreachable(string error) => Unreachable().IsMatch(error);
 
-    private Task<JsonArray> ConnectionAsync(int number, string name, string fields, CancellationToken ct)
+    private async Task<IReadOnlyList<T>> AllNodesAsync<T>(
+        int number, string name, string fields, Connection<T> firstPage, CancellationToken ct)
     {
+        if (!firstPage.PageInfo.HasNextPage)
+            return firstPage.Nodes;
         var query = "query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
             + $"issue(number: $number) {{ {name}(first: 100, after: $endCursor) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ {fields} }} }} }} }} }}";
-        return PagesAsync<JsonArray>(
+        var pages = await PagesAsync<IssueAnswer<T>>(
             ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-F", $"number={number}", "-f", $"query={query}"],
-            pages => [.. pages.SelectMany(page => page["data"]!["repository"]!["issue"]![name]!["nodes"]!.AsArray()).Select(n => n!.DeepClone())],
+            CamelCase,
             ct);
+        return [.. pages.SelectMany(page => page.Data.Repository.Issue.Values).SelectMany(connection => connection.Nodes)];
     }
 
-    private static OpenIssue ToIssue(JsonNode node) => new(
-        (int)node["number"]!,
-        (string)node["title"]!,
-        (string)node["body"]!,
-        (string?)node["author"]?["login"],
-        [.. Nodes(node, "labels").Select(n => (string)n["name"]!)],
-        (string?)node["milestone"]?["title"],
-        [.. Nodes(node, "assignees").Select(n => (string)n["login"]!)],
-        (int)node["issueDependenciesSummary"]!["blockedBy"]!,
-        (int)node["issueDependenciesSummary"]!["blocking"]!,
-        (int?)node["parent"]?["number"],
-        [.. Nodes(node, "subIssues").Where(n => (string?)n["state"] == "OPEN").Select(n => (int)n["number"]!)],
-        [.. Nodes(node, "comments").Select(n => new IssueComment((string)n["body"]!, n["createdAt"]!.GetValue<DateTimeOffset>()))]);
+    /// <summary>Options that refuse an answer lacking a field its record has no default for, or holding a <c>null</c> it does not allow.</summary>
+    /// <param name="naming">How the answer names its fields.</param>
+    private static JsonSerializerOptions Strict(JsonNamingPolicy naming) => new()
+    {
+        PropertyNamingPolicy = naming,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RefuseNullItems } },
+    };
 
-    private static IEnumerable<JsonNode> Nodes(JsonNode issue, string connection)
-        => issue[connection]!["nodes"]!.AsArray().Select(n => n!);
+    private static void RefuseNullItems(JsonTypeInfo type)
+    {
+        if (type.Kind == JsonTypeInfoKind.Enumerable)
+        {
+            type.OnDeserialized = list =>
+            {
+                if (((IEnumerable)list).Cast<object?>().Contains(null))
+                    throw new JsonException("null in a list");
+            };
+        }
+    }
 
     private static List<Comment> ToComments(List<CommentJson> comments)
         => [.. comments.Select(comment => new Comment(comment.Author?.Login ?? "", comment.Body, comment.Url))];
@@ -215,36 +222,32 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         }
     }
 
-    private Task<T> PagesAsync<T>(IReadOnlyList<string> arguments, Func<List<JsonNode>, T> read, CancellationToken ct)
-        => PagesAsync(arguments, pages => Task.FromResult(read(pages)), ct);
-
     /// <summary>
-    /// What <paramref name="read"/> makes of each JSON value <c>gh --paginate</c> printed, one a page, with nothing or
-    /// anything blank between them; a page it cannot read throws <see cref="GitHubException"/>.
+    /// Each JSON value <c>gh --paginate</c> printed, one a page, with nothing or anything blank between them.
     /// </summary>
-    /// <typeparam name="T">What is read.</typeparam>
+    /// <typeparam name="T">A page.</typeparam>
     /// <param name="arguments">The call.</param>
-    /// <param name="read">Reads the pages.</param>
+    /// <param name="options">How a page is read.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="GitHubException">The call failed, or a page cannot be read.</exception>
-    private async Task<T> PagesAsync<T>(IReadOnlyList<string> arguments, Func<List<JsonNode>, Task<T>> read, CancellationToken ct)
+    private async Task<List<T>> PagesAsync<T>(IReadOnlyList<string> arguments, JsonSerializerOptions options, CancellationToken ct)
     {
         var answer = await GhAsync(arguments, ct);
         try
         {
             var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(answer), new JsonReaderOptions { AllowMultipleValues = true });
-            var pages = new List<JsonNode>();
+            var pages = new List<T>();
             while (reader.Read())
-                pages.Add(JsonNode.Parse(ref reader)!);
-            return await read(pages);
+                pages.Add(JsonSerializer.Deserialize<T>(ref reader, options) ?? throw new JsonException("null"));
+            return pages;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or NullReferenceException)
+        catch (JsonException e)
         {
             throw Unreadable(arguments, e);
         }
     }
 
-    private static GitHubException Unreadable(IReadOnlyList<string> arguments, Exception e)
+    private static GitHubException Unreadable(IReadOnlyList<string> arguments, JsonException e)
         => new(Command(arguments), $"an answer it cannot read: {e.Message}", unreachable: false);
 
     private async Task<string> GhAsync(IReadOnlyList<string> arguments, CancellationToken ct)
@@ -265,26 +268,65 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
 
     private sealed record PullRequestTitle(string Title);
 
-    private sealed record IssueEvent(string Event, [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
+    private sealed record IssueEvent(string Event, DateTimeOffset CreatedAt);
 
     private sealed record PullRequestJson(
         string HeadRefOid, string Title, string Body, List<CommentJson> Comments, List<IssueReference> ClosingIssuesReferences);
 
     private sealed record IssueJson(int Number, string Title, string Body, List<CommentJson> Comments);
 
-    private sealed record CommentJson(AuthorJson? Author, string Body, string Url);
+    private sealed record CommentJson(string Body, string Url, AuthorJson? Author = null);
 
     private sealed record AuthorJson(string Login);
 
     private sealed record IssueReference(int Number);
 
-    private sealed record ArtifactList([property: JsonRequired] IReadOnlyList<Artifact> Artifacts);
+    private sealed record ArtifactList(IReadOnlyList<Artifact> Artifacts);
 
-    private sealed record RunView(DateTimeOffset? RunStartedAt);
+    private sealed record RunView(DateTimeOffset? RunStartedAt = null);
 
-    private sealed record RunList([property: JsonRequired] IReadOnlyList<RunId> WorkflowRuns);
+    private sealed record RunList(IReadOnlyList<RunId> WorkflowRuns);
 
     private sealed record RunId(long Id);
+
+    private sealed record PullRequestRefJson(int Number, string Title, string HeadRefName, List<IssueReference> ClosingIssuesReferences);
+
+    private sealed record IssuesAnswer(IssuesData Data);
+
+    private sealed record IssuesData(IssuesRepository Repository);
+
+    private sealed record IssuesRepository(Connection<IssueNode> Issues);
+
+    private sealed record IssueAnswer<T>(IssueData<T> Data);
+
+    private sealed record IssueData<T>(IssueRepository<T> Repository);
+
+    private sealed record IssueRepository<T>(Dictionary<string, Connection<T>> Issue);
+
+    private sealed record Connection<T>(PageInfo PageInfo, List<T> Nodes);
+
+    private sealed record PageInfo(bool HasNextPage);
+
+    private sealed record IssueNode(
+        int Number,
+        string Title,
+        string Body,
+        AuthorJson? Author,
+        MilestoneNode? Milestone,
+        Dependencies IssueDependenciesSummary,
+        IssueReference? Parent,
+        Connection<LabelNode> Labels,
+        Connection<AuthorJson> Assignees,
+        Connection<SubIssueNode> SubIssues,
+        Connection<IssueComment> Comments);
+
+    private sealed record MilestoneNode(string Title);
+
+    private sealed record Dependencies(int BlockedBy, int Blocking);
+
+    private sealed record LabelNode(string Name);
+
+    private sealed record SubIssueNode(int Number, string State);
 }
 
 /// <summary>A failed <c>gh</c> call; it stops the tool unless the tool handles it.</summary>

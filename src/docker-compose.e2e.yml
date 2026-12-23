@@ -63,13 +63,13 @@ services:
     image: ${E2E_API_IMAGE:-anichron-api:e2e}
     container_name: !reset null
     environment: !override
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_e2e
-      - POSTGRES_CONNECTION__PASSWORD=anichron_e2e
-      - POSTGRES_RUNTIME__USER=anichron_app
-      - POSTGRES_RUNTIME__PASSWORD=anichron_app_e2e
+      POSTGRES_CONNECTION__HOST: anichron-db
+      POSTGRES_CONNECTION__DBNAME: anichron
+      POSTGRES_CONNECTION__PORT: 5432
+      POSTGRES_CONNECTION__USER: anichron_e2e
+      POSTGRES_CONNECTION__PASSWORD: anichron_e2e
+      POSTGRES_RUNTIME__USER: &runtime_role anichron_app
+      POSTGRES_RUNTIME__PASSWORD: anichron_app_e2e
     secrets: !reset []
 
   anichron-api:
@@ -81,17 +81,17 @@ services:
     restart: !reset null
     ports: !reset []
     environment: !override
-      - ASPNETCORE_ENVIRONMENT=Production
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_app
-      - POSTGRES_CONNECTION__PASSWORD=anichron_app_e2e
-      - Jwt__Secret=end-to-end-only-secret-at-least-32-bytes-long
-      - Jwt__Issuer=anichron
-      - Jwt__Audience=anichron
-      - RateLimit__SensitivePermitLimit=10000
-      - RateLimit__RefreshPermitLimit=10000
+      ASPNETCORE_ENVIRONMENT: Production
+      POSTGRES_CONNECTION__HOST: anichron-db
+      POSTGRES_CONNECTION__DBNAME: anichron
+      POSTGRES_CONNECTION__PORT: 5432
+      POSTGRES_CONNECTION__USER: *runtime_role
+      POSTGRES_CONNECTION__PASSWORD: anichron_app_e2e
+      Jwt__Secret: end-to-end-only-secret-at-least-32-bytes-long
+      Jwt__Issuer: anichron
+      Jwt__Audience: anichron
+      RateLimit__SensitivePermitLimit: 10000
+      RateLimit__RefreshPermitLimit: 10000
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
@@ -112,12 +112,12 @@ services:
     devices: !reset []
     group_add: !reset []
     environment: !override
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_app
-      - POSTGRES_CONNECTION__PASSWORD=anichron_app_e2e
-      - Worker__WorkPollIntervalSeconds=1
+      POSTGRES_CONNECTION__HOST: anichron-db
+      POSTGRES_CONNECTION__DBNAME: anichron
+      POSTGRES_CONNECTION__PORT: 5432
+      POSTGRES_CONNECTION__USER: *runtime_role
+      POSTGRES_CONNECTION__PASSWORD: anichron_app_e2e
+      Worker__WorkPollIntervalSeconds: 1
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro

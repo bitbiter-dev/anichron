@@ -228,6 +228,7 @@ public sealed class AuthService(
             Email = normalizedEmail,
             IsAdmin = isAdmin,
         };
+        user.RenewSecurityStamp(guidFactory.NewGuid());
         var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
 
         users.Add(user);

@@ -18,7 +18,10 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
     /// <summary>The estimated re-tests of a read plan, or <c>null</c> when it has none.</summary>
     public int? Estimate { get; init; }
 
-    /// <summary>The files the plan's artifact carries to the shards, from the checkout's top level.</summary>
+    /// <summary>
+    /// The files the plan's directory carries to the shards beside the plan, each under its path from the checkout's top
+    /// level.
+    /// </summary>
     public IReadOnlyList<string> Carries { get; init; } = [];
 
     private static JsonSerializerOptions Indented => new() { WriteIndented = true };
@@ -55,9 +58,20 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
             [.. plan["split"]!.AsArray().Select(Strings)],
             plan["full"]?.GetValue<bool>() == true)
         {
+            Carries = Strings(plan["carries"]),
             Estimate = plan["estimate"]?["total"]?.GetValue<int>(),
         };
     }
+
+    /// <summary>Copies what this plan carries from <paramref name="root"/> to beside <paramref name="plan"/>.</summary>
+    /// <param name="root">The checkout's top level.</param>
+    /// <param name="plan">The plan's path.</param>
+    public void Pack(string root, string plan) => Copy(root, Path.GetDirectoryName(plan)!);
+
+    /// <summary>Puts what this plan carries where it was in the checkout at <paramref name="root"/>.</summary>
+    /// <param name="plan">The plan's path.</param>
+    /// <param name="root">The checkout's top level.</param>
+    public void Unpack(string plan, string root) => Copy(Path.GetDirectoryName(plan)!, root);
 
     /// <summary>The strings of a JSON array.</summary>
     /// <param name="node">The array.</param>
@@ -84,6 +98,16 @@ internal sealed record PlanFile(int Shards, IReadOnlyList<string> Mutate, IReadO
             plan["full"] = true;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, $"{plan.ToJsonString(Indented)}\n");
+    }
+
+    private void Copy(string from, string to)
+    {
+        foreach (var file in Carries)
+        {
+            var target = Path.Combine(to, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(from, file), target, overwrite: true);
+        }
     }
 
     /// <summary>The plan's summary line.</summary>

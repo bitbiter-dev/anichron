@@ -252,7 +252,7 @@ public sealed class AuthEndpointsTests
         var mapper = Substitute.For<ISessionResponseMapper>();
 
         var result = await AuthEndpoints.LogoutAsync(
-            NewHttpWithCookie("refresh_token", "cookie_tok"), new ClaimsPrincipal(), auth, mapper, request: null, CancellationToken.None);
+            NewHttpWithCookie(AuthEndpoints.RefreshTokenCookieName, "cookie_tok"), new ClaimsPrincipal(), auth, mapper, request: null, CancellationToken.None);
 
         result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(401);
         mapper.DidNotReceive().ClearSession(Arg.Any<HttpContext>());

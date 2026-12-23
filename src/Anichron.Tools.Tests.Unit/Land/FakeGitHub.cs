@@ -269,6 +269,9 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
             throw new GitHubException("pr merge", "merge refused", false);
         }
 
+        if (MergeStates[0] == "BEHIND" && MergeOutages == 0)
+            throw new GitHubException("pr merge", "the head branch is not up to date with the base branch", false);
+
         if (MergeOutages > 0)
         {
             MergeOutages--;

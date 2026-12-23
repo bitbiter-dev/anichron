@@ -1194,6 +1194,21 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
+    public async Task AdminCreateUserAsync_Success_UserAddedWithANewSecurityStamp()
+    {
+        User? capturedUser = null;
+        var fixture = new TestFixture();
+        fixture.GuidFactory.NewGuid().Returns(UserId, NewStamp);
+        fixture.Users.When(r => r.Add(Arg.Any<User>())).Do(c => capturedUser = c.Arg<User>());
+
+        await fixture.CreateTestee().AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
+
+        capturedUser.Should().NotBeNull();
+        capturedUser.Id.Should().Be(UserId);
+        capturedUser.SecurityStamp.Should().Be(NewStamp);
+    }
+
+    [Fact]
     public async Task AdminCreateUserAsync_Success_UserAddedWithTheStoryAnimationsOn()
     {
         User? capturedUser = null;

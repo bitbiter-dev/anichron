@@ -52,7 +52,7 @@ internal sealed partial class ProxyDeletionHandler(
                 run.Progress.Report(++done);
             }
 
-            store.ForgetLoaded();
+            store.DiscardTracked();
         }
 
         Log.Finished(logger, payload.SweepId, result.Deleted, result.SkippedReferenced, result.SkippedChanged, result.Missing, result.Failed);

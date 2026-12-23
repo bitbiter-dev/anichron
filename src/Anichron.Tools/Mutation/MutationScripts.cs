@@ -50,5 +50,8 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
     private static string Script(string root, string name) => Path.Combine(root, "scripts", name);
 
     private Task<int> HeavyAsync(string root, IReadOnlyList<string> command, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
-        => runner.RunAttachedAsync(Script(root, "with-lock.sh"), ["heavy", .. command], Src(root), environment, ct);
+    {
+        var (script, arguments) = HeavyLock.Around(root, command);
+        return runner.RunAttachedAsync(script, arguments, Src(root), environment, ct);
+    }
 }

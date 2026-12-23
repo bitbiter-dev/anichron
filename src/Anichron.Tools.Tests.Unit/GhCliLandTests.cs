@@ -147,6 +147,18 @@ public sealed class GhCliLandTests
         arguments.Should().Equal("pr", "checks", "7", "--required", "--json", "name,bucket");
     }
 
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """[{"name":"CI gate"}]""")]
+    [InlineData(/*lang=json,strict*/ """[{"name":"CI gate","bucket":null}]""")]
+    [InlineData("[null]")]
+    public async Task RequiredChecks_LackingAField_FailWithoutBlamingTheNetwork(string answer)
+    {
+        Answers(answer);
+
+        (await FluentActions.Awaiting(() => gh.RequiredChecksAsync(7, CancellationToken.None)).Should().ThrowAsync<GitHubException>())
+            .Which.Should().Match<GitHubException>(e => e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal) && !e.Unreachable);
+    }
+
     [Fact]
     public async Task RequiredChecks_NoneReportedYet_AreEmpty()
     {
