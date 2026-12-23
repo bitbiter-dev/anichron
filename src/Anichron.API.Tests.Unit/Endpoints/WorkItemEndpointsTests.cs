@@ -8,7 +8,6 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
-using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
@@ -190,22 +189,12 @@ public sealed class WorkItemEndpointsTests
     // QueueWorkAsync
     // ==========================================================================
 
-    private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
-        [new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
+    private static AccessToken Admin => SignedIn.Token(AdminId);
 
-    private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound, UnauthorizedHttpResult>> QueueAsync(
-        WorkKind kind = WorkKind.Crawl, ClaimsPrincipal? caller = null)
+    private Task<Results<Created<WorkItemDto>, Ok<WorkItemDto>, ValidationProblem, NotFound>> QueueAsync(
+        WorkKind kind = WorkKind.Crawl)
         => WorkItemEndpoints.QueueWorkAsync(
-            new QueueWorkRequest(kind, ConfigId), caller ?? Admin, queue, reader, new QueueableWork(), Ct);
-
-    [Fact]
-    public async Task QueueWorkAsync_CallerWithoutAnId_IsUnauthorizedAsync()
-    {
-        var result = await QueueAsync(caller: new ClaimsPrincipal(new ClaimsIdentity()));
-
-        result.Result.Should().BeOfType<UnauthorizedHttpResult>();
-        queue.ReceivedCalls().Should().BeEmpty();
-    }
+            new QueueWorkRequest(kind, ConfigId), Admin, queue, reader, new QueueableWork(), Ct);
 
     [Fact]
     public async Task QueueWorkAsync_KindNotQueueable_ReturnsBadRequestAsync()
@@ -323,17 +312,8 @@ public sealed class WorkItemEndpointsTests
         var events = new WorkItemEvents(
             reader, Substitute.For<IAccessTokenCheck>(), TimeProvider.System, Options.Create(new WorkItemEventsSettings()));
 
-        WorkItemEndpoints.StreamEvents(null, SignedIn.As(Guid.NewGuid()), events, Ct)
-            .Result.Should().BeOfType<ServerSentEventsResult<WorkItemDto>>();
-    }
-
-    [Fact]
-    public void StreamEvents_PrincipalWithoutAnAccessToken_IsUnauthorized()
-    {
-        var events = new WorkItemEvents(
-            reader, Substitute.For<IAccessTokenCheck>(), TimeProvider.System, Options.Create(new WorkItemEventsSettings()));
-
-        WorkItemEndpoints.StreamEvents(null, new ClaimsPrincipal(), events, Ct).Result.Should().BeOfType<UnauthorizedHttpResult>();
+        WorkItemEndpoints.StreamEvents(null, SignedIn.Token(Guid.NewGuid()), events, Ct)
+            .Should().BeOfType<ServerSentEventsResult<WorkItemDto>>();
     }
 
     // ==========================================================================

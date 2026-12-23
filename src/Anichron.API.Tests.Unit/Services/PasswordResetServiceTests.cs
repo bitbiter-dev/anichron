@@ -13,12 +13,11 @@ public sealed class PasswordResetServiceTests
 
     private sealed class TestFixture
     {
-        private readonly Argon2PasswordHasher argon2 = new();
-
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public ISignInFailures SignInFailures { get; } = Substitute.For<ISignInFailures>();
-        public IPasswordHasher PasswordHasher { get; } = Substitute.For<IPasswordHasher>();
+        public IPasswordHashing Hashing { get; } = Substitute.For<IPasswordHashing>();
+        public IPasswordHasher PasswordHasher { get; }
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
         public AccountLock Lock { get; private set; }
         public bool HashedUnderTheLock { get; private set; }
@@ -29,13 +28,14 @@ public sealed class PasswordResetServiceTests
             _clock.GetCurrentInstant().Returns(Now);
             GuidFactory.NewGuid().Returns(NewStamp);
             Lock = AccountLock.On<string?>(Users, (User?)null);
-            PasswordHasher.Hash(Arg.Any<string>()).Returns(call =>
+            PasswordHasher = new FakePasswordHasher(Hashing);
+            Hashing.Hash(Arg.Any<string>()).Returns(call =>
             {
                 HashedUnderTheLock |= Lock.Held;
-                return argon2.Hash(call.Arg<string>());
+                return HashOf(call.Arg<string>());
             });
-            PasswordHasher.Verify(Arg.Any<string>(), Arg.Any<string?>())
-                .Returns(call => argon2.Verify(call.ArgAt<string>(0), call.ArgAt<string?>(1)));
+            Hashing.Verify(Arg.Any<string>(), Arg.Any<string?>())
+                .Returns(call => call.ArgAt<string?>(1) == HashOf(call.ArgAt<string>(0)));
         }
 
         public User WithUser()
@@ -51,6 +51,8 @@ public sealed class PasswordResetServiceTests
             Lock = AccountLock.On<string?>(Users, user);
             return user;
         }
+
+        private static string HashOf(string password) => $"hash of {password}";
 
         public PasswordResetService CreateTestee() => new(
             Users, _clock, GuidFactory, PasswordHasher, RefreshTokens, SignInFailures);
@@ -81,7 +83,7 @@ public sealed class PasswordResetServiceTests
         var passphrase = (await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None))!;
 
         passphrase.ShouldBeThreeListedWords();
-        fixture.PasswordHasher.Verify(passphrase, user.PasswordHash).Should().BeTrue();
+        (await fixture.PasswordHasher.VerifiesAsync(passphrase, user.PasswordHash)).Should().BeTrue();
     }
 
     [Fact]
@@ -92,7 +94,7 @@ public sealed class PasswordResetServiceTests
 
         await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
 
-        fixture.PasswordHasher.ReceivedCalls().Should().ContainSingle(call => call.GetMethodInfo().Name == nameof(IPasswordHasher.Hash));
+        fixture.Hashing.Received(1).Hash(Arg.Any<string>());
         fixture.HashedUnderTheLock.Should().BeFalse("Argon2 would hold the lock for its whole pass");
     }
 
@@ -147,10 +149,11 @@ public sealed class PasswordResetServiceTests
 
         var passphrase = (await fixture.CreateTestee().RestoreAdminAsync(user.Id, CancellationToken.None))!;
 
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(passphrase, user.PasswordHash);
         Assert.Multiple(() =>
         {
             (user.IsAdmin, user.IsDisabled).Should().Be((true, false));
-            fixture.PasswordHasher.Verify(passphrase, user.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
             fixture.Lock.Renewals.Should().Equal(NewStamp);
         });
     }

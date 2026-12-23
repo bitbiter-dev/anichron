@@ -70,6 +70,16 @@ async function fieldSays(label: string, message: string) {
   expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true');
 }
 
+function currentWrongWith(triesLeft: number) {
+  return passwordChangeFails(
+    400,
+    problem(400, 'invalid_credentials', {
+      errors: { currentPassword: ['invalid_credentials'] },
+      triesLeft,
+    }),
+  );
+}
+
 interface Sent {
   body: unknown;
   bearer: string | null;
@@ -239,6 +249,55 @@ describe('changing the password from settings', () => {
     expect(screen.queryByText('Server text that is never shown.')).toBeNull();
     expect(submitButton()).toBeEnabled();
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    [2, 'The current password is wrong. 2 tries left before you have to wait.'],
+    [1, 'The current password is wrong. 1 try left before you have to wait.'],
+  ])('warns on the current password when %i tries are left', async (triesLeft, message) => {
+    server.use(currentWrongWith(triesLeft));
+    const { container } = await openVoluntary();
+
+    await change('wrong', 'correct horse battery staple');
+
+    await fieldSays('Current password', message);
+    for (const label of ['New password', 'Confirm new password'])
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    expect(submitButton()).toBeEnabled();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('drops the tries left once a check of its own replaces the wrong current password', async () => {
+    server.use(currentWrongWith(1));
+    await openVoluntary();
+    await change('wrong', 'correct horse battery staple');
+    await fieldSays(
+      'Current password',
+      'The current password is wrong. 1 try left before you have to wait.',
+    );
+
+    await user().clear(screen.getByLabelText('Current password'));
+    await user().click(submitButton());
+
+    await fieldSays('Current password', 'Fill in this field.');
+  });
+
+  it('counts down the wait after too many wrong current passwords, then lets the form be sent again', async () => {
+    server.use(
+      passwordChangeFails(429, problem(429, 'sign_in_cooldown'), { 'Retry-After': '300' }),
+    );
+    const { container } = await openVoluntary();
+
+    await change('wrong', 'correct horse battery staple');
+
+    await alertSays('Too many wrong current passwords. Wait for the countdown, then try again.');
+    expect(screen.getByText('You can try again in 300 seconds.')).toBeVisible();
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'false');
+    expect(submitButton()).toBeDisabled();
+    expect(await axeResults(container)).toHaveNoViolations();
+    await advance(300_000);
+    expect(submitButton()).toBeEnabled();
   });
 
   it.each([
@@ -488,6 +547,18 @@ describe('a password that must be changed', () => {
 
     await fieldSays('New password', 'This password has appeared in a data breach. Choose another.');
     expect(router.state.location.pathname).toBe('/change-password');
+  });
+
+  it('warns of the tries left on its own screen too', async () => {
+    server.use(currentWrongWith(2));
+    await openForced();
+
+    await change('wrong', 'correct horse battery staple');
+
+    await fieldSays(
+      'Current password',
+      'The current password is wrong. 2 tries left before you have to wait.',
+    );
   });
 
   it('can be left only by signing out', async () => {

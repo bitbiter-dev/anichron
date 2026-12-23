@@ -33,10 +33,12 @@ public sealed class PasswordResetService(
     public Task<string?> RestoreAdminAsync(Guid userId, CancellationToken ct)
         => ResetChangingAsync(userId, static user => (user.IsAdmin, user.IsDisabled) = (true, false), ct);
 
-    private Task<string?> ResetChangingAsync(Guid userId, Action<User> change, CancellationToken ct)
+    private async Task<string?> ResetChangingAsync(Guid userId, Action<User> change, CancellationToken ct)
     {
-        var temporaryPassword = TemporaryPassword.Generate(passwordHasher);
-        return users.ChangeAccountAsync(userId, async (user, renew) =>
+        TemporaryPassword temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Generate(hashing);
+        return await users.ChangeAccountAsync(userId, async (user, renew) =>
         {
             if (user is null)
                 return null;

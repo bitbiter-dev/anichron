@@ -1,9 +1,10 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
-using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
@@ -33,9 +34,7 @@ public sealed class ProxySweepEndpointsTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static ClaimsPrincipal Admin => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
-
-    private static ClaimsPrincipal Nobody => new(new ClaimsIdentity());
+    private static AccessToken Admin => SignedIn.Token(AdminId);
 
     private static Guid Id(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
 
@@ -46,9 +45,9 @@ public sealed class ProxySweepEndpointsTests
     private void Found(params ProxyOrphanScope[] found)
         => orphans.FindAsync(SweepId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(found);
 
-    private Task<Results<Accepted<ProxyDeletionsRequestedDto>, ValidationProblem, NotFound, Conflict, UnauthorizedHttpResult>> DeleteAsync(
-        ProxyDeletionRequest request, ClaimsPrincipal? caller = null)
-        => ProxySweepEndpoints.RequestDeletionsAsync(SweepId, request, caller ?? Admin, items, orphans, queue, Ct);
+    private Task<Results<Accepted<ProxyDeletionsRequestedDto>, ValidationProblem, NotFound, Conflict>> DeleteAsync(
+        ProxyDeletionRequest request)
+        => ProxySweepEndpoints.RequestDeletionsAsync(SweepId, request, Admin, items, orphans, queue, Ct);
 
     private Task<Results<Ok<ProxyOrphanPageDto>, ValidationProblem, NotFound, Conflict>> ListAsync(
         int? page = null, int? pageSize = null, ProxyDeletionOutcome? outcome = null, bool? pending = null, Guid? storageConfigId = null)
@@ -68,18 +67,9 @@ public sealed class ProxySweepEndpointsTests
 
         var result = await ProxySweepEndpoints.RequestSweepAsync(Admin, queue, Ct);
 
-        var accepted = result.Result.Should().BeOfType<Accepted<ProxySweepRequestedDto>>().Subject;
+        var accepted = result.Should().BeOfType<Accepted<ProxySweepRequestedDto>>().Subject;
         accepted.Value.Should().Be(new ProxySweepRequestedDto(SweepId));
         accepted.Location.Should().Be($"/api/v1/admin/work-items/{SweepId}");
-    }
-
-    [Fact]
-    public async Task RequestSweepAsync_CallerWithoutAnId_IsUnauthorizedAsync()
-    {
-        var result = await ProxySweepEndpoints.RequestSweepAsync(Nobody, queue, Ct);
-
-        result.Result.Should().BeOfType<UnauthorizedHttpResult>();
-        await queue.DidNotReceiveWithAnyArgs().EnqueueAsync<ProxySweepPayload>(default!, default, Ct);
     }
 
     // ==========================================================================
@@ -290,13 +280,6 @@ public sealed class ProxySweepEndpointsTests
         Sweep(WorkKind.ProxySweep, WorkItemStatus.Running);
 
         (await DeleteAsync(new ProxyDeletionRequest(null, true))).Result.Should().BeOfType<Conflict>();
-        enqueued.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task RequestDeletionsAsync_CallerWithoutAnId_IsUnauthorizedAsync()
-    {
-        (await DeleteAsync(new ProxyDeletionRequest(null, true), Nobody)).Result.Should().BeOfType<UnauthorizedHttpResult>();
         enqueued.Should().BeEmpty();
     }
 
