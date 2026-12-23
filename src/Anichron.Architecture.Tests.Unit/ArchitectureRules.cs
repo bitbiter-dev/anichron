@@ -1,3 +1,4 @@
+using Anichron.API.Security;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
@@ -40,6 +41,7 @@ internal static class ArchitectureRules
     public const string OnlySeenInStorageStampsSeen = "only-seen-in-storage-stamps-seen";
     public const string OnlyArrivalStampsArrived = "only-arrival-stamps-arrived";
     public const string OnlyApiWritesLibraryVisits = "only-api-writes-library-visits";
+    public const string OnlySecurityReadsThePrincipal = "only-security-reads-the-principal";
     public const string ToolsStandAlone = "tools-stand-alone";
     public const string ToolsStartProcessesOnlyInRunner = "tools-start-processes-only-in-runner";
     public const string ToolsKeepToThemselves = "tools-keep-to-themselves";
@@ -48,6 +50,8 @@ internal static class ArchitectureRules
     private const string Domain = "Anichron.Core.Domain";
     private const string Mappings = "Anichron.Core.Data.Configuration";
     private const string ApiWiring = "Anichron.API.Infrastructure";
+    private const string ApiSecurity = "Anichron.API.Security";
+    private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
     private const string WorkItemReader = "Anichron.Core.Work.EfWorkItemReader";
@@ -185,6 +189,13 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullName(LibraryReader)
                 .And().DoNotHaveFullName(LibraryVisitWriter)
                 .Should().NotDependOnAny(typeof(LibraryVisit), typeof(ILibraryVisitWriter))),
+        new(OnlySecurityReadsThePrincipal,
+            Types().That().ResideInAssembly(ApiAssembly)
+                .And().DoNotResideInNamespace(ApiSecurity)
+                .And().DoNotHaveFullName(MustChangePasswordRequirement)
+                .Should().NotDependOnAnyTypesThat().ResideInNamespace("System.Security.Claims")
+                .AndShould().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(AccessToken))
+                    .And().HaveNameMatching(@"^From\("))),
         new(ToolsStandAlone,
             Types().That().ResideInAssembly(ToolsAssembly)
                 .Should().NotDependOnAnyTypesThat().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)

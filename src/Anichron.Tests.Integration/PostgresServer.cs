@@ -1,5 +1,7 @@
 using Anichron.API.Infrastructure;
 using Anichron.Core.Data;
+using Anichron.Infrastructure.Configuration;
+using Anichron.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -36,11 +38,27 @@ public sealed class PostgresServer : IAsyncLifetime
 
     public async Task<string> CreateMigratedDatabaseAsync(CancellationToken ct)
     {
-        var connectionString = await CreateDatabaseAsync(ct);
+        var owner = await CreateMigratedDatabaseAsOwnerAsync(ct);
+        var role = new RuntimeRoleSettings { Username = $"runtime_{Guid.NewGuid():N}", Password = "runtime" };
+        await using var db = Context(owner);
+        await RuntimeRole.EnsureAsync(db.Database, role, ct);
+        return new NpgsqlConnectionStringBuilder(ConnectionStringAs(role, owner)) { Pooling = true }.ConnectionString;
+    }
+
+    public async Task<string> CreateMigratedDatabaseAsOwnerAsync(CancellationToken ct)
+    {
+        var connectionString = new NpgsqlConnectionStringBuilder(await CreateDatabaseAsync(ct)) { Pooling = false }.ConnectionString;
         await using var db = Context(connectionString);
         await DatabaseStartupExtensions.MigrateDatabaseAsync(db, ct);
         return connectionString;
     }
+
+    public static string ConnectionStringAs(RuntimeRoleSettings role, string connectionString)
+        => new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            Username = role.Username,
+            Password = role.Password,
+        }.ConnectionString;
 
     public static AnichronDbContext Context(string connectionString)
         => new(new DbContextOptionsBuilder<AnichronDbContext>()

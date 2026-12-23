@@ -15,6 +15,7 @@ import { forgetSources } from './object-urls';
 import { forgetPictures } from './pictures';
 import { forgetQueryClients, settleRequests } from './query-clients';
 import { server } from './server';
+import { forgetUnhandled } from './unhandled';
 
 expect.extend(matchers);
 
@@ -38,6 +39,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   let loop: Error | undefined;
+  let unhandled: Error | undefined;
   try {
     try {
       await settleRequests();
@@ -67,9 +69,11 @@ afterEach(async () => {
       Reflect.deleteProperty(document, 'visibilityState');
       Reflect.deleteProperty(document.documentElement, 'scrollHeight');
       Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      unhandled = forgetUnhandled();
     }
   }
-  if (loop) throw loop;
+  const failures = [loop, unhandled].filter((failure) => failure !== undefined);
+  if (failures.length > 0) throw new Error(failures.map((failure) => failure.message).join('\n\n'));
 });
 
 afterAll(() => {

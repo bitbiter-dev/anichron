@@ -9,7 +9,8 @@ Status: accepted (designed on #1185; sign-out's reach decided there)
 - **Every account change renews the stamp** in the save that makes it: a disable or enable, a promotion or demotion, a password reset (`ADMIN_RESET` included), a password change, and a sign-out. A deleted user has no row.
 - **A sign-out refuses every access token the user holds,** on every device. Their refresh tokens stay valid, so the UI's refresh-and-retry renews them.
 - **Claims stay true while a token is accepted:** `is_admin` and `must_change_password` cannot change without a renewal.
-- **The stamp is a concurrency token,** so a renewal never overwrites another. A password change that loses answers `401`; the admin change, the reset and the sign-out reload and reapply once.
+- **Account changes queue on the user's row:** each runs through `IUserRepository.ChangeAccountAsync`, which takes `FOR NO KEY UPDATE` on it and starts from the committed row. Only it can renew a stamp; a new user's first stamp is set when it is made.
+- **A password change checks the stamp again under the lock:** one that moved since the token was issued answers `401`. Hashing and the breached-password check run before the lock.
 - **The admin work-item stream** checks the stamp every turn and ends when its token expires (`WorkItemEvents`).
 
 ## Why
@@ -23,9 +24,13 @@ Status: accepted (designed on #1185; sign-out's reach decided there)
 - **A denylist of token ids:** none is stored, and refusing every older token still needs a per-user cut-off.
 - **Shorter-lived tokens:** still accepted after the change, more refreshes against the refresh rate limit, and the stream still needs its own check.
 - **A cache of stamps:** delays every revocation by its lifetime and needs invalidating across instances.
+- **The stamp as a concurrency token:** every tracked `User` save loses to a renewal since its load, and answers `500` unless its writer retries.
+- **A `409` for every lost save:** a contract change on every route that saves a user, and a harmless settings race shows an error.
+- **Retrying until the save wins:** unbounded, and no architecture rule can see whether a save carries a tracked `User`.
 
 ## Consequences
 
 - Every authenticated request reads the user's row, the proxy route's included.
 - After any account change, the user's other devices refresh once.
-- Any tracked save of a `User` row loses to a renewal since its load; a settings change reapplies once, like the admin change.
+- A save that renews nothing, a settings change, carries no condition and never conflicts with a renewal.
+- A login or refresh inserts its refresh token without waiting on a held account change; a user's deletion and an account change wait for each other.

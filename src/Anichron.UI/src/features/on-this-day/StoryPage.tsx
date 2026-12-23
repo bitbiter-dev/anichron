@@ -4,7 +4,6 @@ import { getRouteApi, Navigate, useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
-import { framesIn } from './burst';
 import { CloseButton } from '../../shared/ui/CloseButton';
 import { dayQuery, interactionOf, localDate, seenMutation, storyTitle, yearsAgo } from './day';
 import type { DayView } from './day-view';
@@ -26,8 +25,8 @@ import {
 } from '../../shared/ui/Viewer';
 import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
+import type { ShownMemory } from './shown-memory';
 import type { SegmentState } from './story';
-import { useCover } from './use-cover';
 import { hiddenWhileGrowing, tappedOpacity, useCard, useEntrance } from './use-entrance';
 import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
@@ -125,9 +124,8 @@ function Player({ date, year, years, day, close }: PlayerProps) {
     },
     entrance.pops,
   );
-  const { state, group, memory, name, pause, sound, leaving } = story;
-  const cover = useCover(memory);
-  const interactions = useInteractions(date, { ...story, memory: cover });
+  const { state, shown, name, pause, sound, leaving } = story;
+  const interactions = useInteractions(date, story);
   const card = useCard(date, year, story.picture);
   return (
     <Push
@@ -136,7 +134,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           key: leaving.still.key,
           direction: leaving.direction,
           frame: <Leaving leaving={leaving} date={date} isToday={isToday} pause={pause} />,
-          bar: <LeavingBar memory={leaving.memory} day={day} />,
+          bar: <LeavingBar shown={leaving.shown} day={day} />,
         }
       }
       done={story.slid}
@@ -154,7 +152,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             label: t('story.memory', { ...name, kind: t(name.kind) }),
             blurhash: story.blurhash,
             image: story.image,
-            src: story.source(cover.proxies.preview),
+            src: story.source(shown.cover.proxies.preview),
             standIn: story.standIn,
             onDecoded: story.mediaReady,
             onFailed: story.mediaFailed,
@@ -187,9 +185,9 @@ function Player({ date, year, years, day, close }: PlayerProps) {
               sequence={story.sequence}
               onCard={card}
               top={{
-                title: <StoryTitle date={date} year={group.year} isToday={isToday} />,
+                title: <StoryTitle date={date} year={name.year} isToday={isToday} />,
                 live: { shown: story.liveButton, state: story.live, play: story.replay },
-                burst: { count: framesIn(cover), open: story.openFrames },
+                burst: { count: shown.count, open: story.openFrames },
                 controls: story.controls,
                 extra: <PauseButton label={pause} toggle={story.togglePause} focusOnOpen />,
                 close,
@@ -208,7 +206,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
                 sound: { ...sound, toggle: story.toggleSound },
                 pill: (
                   <MemoryActions
-                    interaction={interactionOf(day, cover)}
+                    interaction={interactionOf(day, shown.cover)}
                     onToggle={interactions.toggle}
                     onHide={interactions.hide}
                   />
@@ -219,7 +217,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
         >
           <BurstDetails
             open={state.details}
-            cover={cover}
+            shown={shown}
             close={() => {
               story.closeFrames();
             }}
@@ -282,12 +280,11 @@ interface FrozenTopProps extends Omit<StoryTitleProps, 'year'> {
 }
 
 function FrozenTop({ top, date, isToday, pause }: FrozenTopProps) {
-  const cover = useCover(top.memory);
   return (
     <ViewerTop
       title={<StoryTitle date={date} year={top.year} isToday={isToday} />}
       live={{ shown: top.live, state: 'still', play: inactive }}
-      burst={{ count: framesIn(cover), open: inactive }}
+      burst={{ count: top.shown.count, open: inactive }}
       controls="visible"
       extra={<PauseButton label={pause} toggle={inactive} />}
       close={inactive}
@@ -319,12 +316,11 @@ function Leaving({ leaving, ...props }: LeavingProps) {
   );
 }
 
-function LeavingBar({ memory, day }: { memory: LeavingProps['leaving']['memory']; day: Day }) {
-  const cover = useCover(memory);
+function LeavingBar({ shown, day }: { shown: ShownMemory; day: Day }) {
   return (
     <ViewerBar>
       <MemoryActions
-        interaction={interactionOf(day, cover)}
+        interaction={interactionOf(day, shown.cover)}
         onToggle={() => inactive}
         onHide={inactive}
       />

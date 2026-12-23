@@ -1,9 +1,9 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
 
@@ -39,29 +39,24 @@ public static class LibraryEndpoints
     }
 
     internal static async Task<IResult> GetLibraryAsync(
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] ILibraryReader reader,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
-        var library = await reader.ReadAsync(userId, ct);
+        var library = await reader.ReadAsync(caller.UserId, ct);
         return Results.Ok(new LibraryDto(ToDto(library.Hidden), ToDto(library.Removed), ToDto(library.Undated)));
     }
 
     internal static async Task<IResult> MarkVisitedAsync(
         string list,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] ILibraryVisitWriter writer,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
         if (EnumSlugs.Parse<LibraryList>(list) is not { } visited)
             return Results.NotFound();
 
-        await writer.MarkVisitedAsync(userId, visited, ct);
+        await writer.MarkVisitedAsync(caller.UserId, visited, ct);
         return Results.NoContent();
     }
 

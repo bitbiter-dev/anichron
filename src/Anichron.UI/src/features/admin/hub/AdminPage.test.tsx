@@ -20,7 +20,14 @@ import {
   usersAnswer,
   viewingAdmin,
 } from '../../../test/handlers/users';
-import { worker, workersAnswers } from '../../../test/handlers/work-items';
+import {
+  worker,
+  workersAnswers,
+  workItemCounts,
+  workItemEvents,
+  workItemPages,
+  workSchedulesAnswers,
+} from '../../../test/handlers/work-items';
 import { homeHeading } from '../../../test/home';
 import { renderApp } from '../../../test/render-app';
 import { server } from '../../../test/server';
@@ -293,6 +300,12 @@ describe("the hub's Workers", () => {
   it('opens the Work queue, which comes back to the hub', async () => {
     serve([viewingAdmin]);
     const { router } = await openHub();
+    server.use(
+      workItemEvents().handler,
+      workItemPages(() => ({})),
+      workItemCounts({ active: 0, finished: 0 }),
+      workSchedulesAnswers([]),
+    );
 
     fireEvent.click(region('Workers').getByRole('link'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeVisible();

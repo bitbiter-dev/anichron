@@ -6,8 +6,6 @@ namespace Anichron.Tests.Integration.Data;
 
 public sealed class RuntimeRoleTests(PostgresServer server)
 {
-    private const string InsufficientPrivilege = "42501";
-
     [Fact]
     public async Task EnsureAsync_AMigratedDatabase_GrantsTheRoleDmlOnEveryTableButTheHistoryAsync()
     {
@@ -54,7 +52,7 @@ public sealed class RuntimeRoleTests(PostgresServer server)
 
         var run = () => ExecuteAsync(runtime, statement, ct);
 
-        (await run.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(InsufficientPrivilege);
+        (await run.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);
     }
 
     [Fact]
@@ -98,7 +96,7 @@ public sealed class RuntimeRoleTests(PostgresServer server)
             Username = $"Runtime \"{Guid.NewGuid():N}\"; DROP TABLE x",
             Password = "it's a 'quoted' $$ password",
         };
-        var connectionString = await server.CreateMigratedDatabaseAsync(ct);
+        var connectionString = await server.CreateMigratedDatabaseAsOwnerAsync(ct);
         await using (var db = PostgresServer.Context(connectionString))
             await RuntimeRole.EnsureAsync(db.Database, role, ct);
 
@@ -110,19 +108,14 @@ public sealed class RuntimeRoleTests(PostgresServer server)
     private async Task<(string ConnectionString, RuntimeRoleSettings Role)> EnsuredAsync(string password, CancellationToken ct)
     {
         var role = new RuntimeRoleSettings { Username = $"runtime_{Guid.NewGuid():N}", Password = password };
-        var connectionString = await server.CreateMigratedDatabaseAsync(ct);
+        var connectionString = await server.CreateMigratedDatabaseAsOwnerAsync(ct);
         await using var db = PostgresServer.Context(connectionString);
         await RuntimeRole.EnsureAsync(db.Database, role, ct);
         return (connectionString, role);
     }
 
     private static Task<NpgsqlConnection> OpenAsAsync(string connectionString, RuntimeRoleSettings role, CancellationToken ct)
-        => OpenAsync(new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            Username = role.Username,
-            Password = role.Password,
-            Pooling = false,
-        }.ConnectionString, ct);
+        => OpenAsync(PostgresServer.ConnectionStringAs(role, connectionString), ct);
 
     private static async Task<NpgsqlConnection> OpenAsync(string connectionString, CancellationToken ct)
     {

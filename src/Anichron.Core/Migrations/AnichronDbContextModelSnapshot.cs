@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223075840_SignInTriesCountedBeforeTheirCheck";
+    public override string LastMigrationId => "20261223081656_UserSecurityStampLock";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -578,11 +578,10 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                     .HasComment("Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.");
 
                 b.Property<Guid>("SecurityStamp")
-                    .IsConcurrencyToken()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasDefaultValueSql("gen_random_uuid()")
-                    .HasComment("An access token is accepted only while it carries this value; renewing it refuses every older token (ADR 0031). A concurrency token, so two renewals cannot overwrite each other.");
+                    .HasComment("An access token is accepted only while it carries this value; renewing it refuses every older token (ADR 0031). Renewed only under a lock on the row, so two renewals cannot overwrite each other.");
 
                 b.Property<bool>("StoryOpeningEnabled")
                     .ValueGeneratedOnAdd()
