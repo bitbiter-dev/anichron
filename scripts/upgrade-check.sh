@@ -11,29 +11,33 @@
 #   2. The previous version's own E2E stack (its src/docker-compose.e2e.yml,
 #      with E2E_LIBRARY the checkout's media), as the compose project
 #      anichron-upgrade on https://localhost:8444, starts with the previous
-#      images, and the previous version's own seed fills it
+#      images, its database in the volume src/docker-compose.yml gives it
+#      rather than on tmpfs, and the previous version's own seed fills it
 #      (`pnpm upgrade-seed` in a worktree of it, src/Anichron.UI/upgrade/).
 #      Then the dump of docs/self-hosting.md, "Back up", backs it up.
 #   3. The history the previous version left must hold only ids this
 #      checkout's migrations carry, and each of its migrations' <id>.cs must be
 #      unchanged since the previous version.
-#   4. On the checkout's E2E stack, the new images migrate it, the doc's
-#      "Storage" gives the proxies to the Worker's user, the new images start
-#      healthy on the same database container, and the checkout's read-back
-#      (`pnpm upgrade-read-back`) finds everything the seed's manifest lists.
+#   4. On the checkout's E2E stack, the new images migrate it; when the
+#      previous Worker image runs as root, the doc's "Storage" gives the proxies
+#      to the Worker's user; the new images start healthy on the same database
+#      container, and the checkout's read-back (`pnpm upgrade-read-back`) finds
+#      everything the seed's manifest lists.
 #   5. When they added a migration, "Roll back": the doc's start with the
 #      previous images and stack fails, anichron-migrate naming each added id, the API
 #      and Worker not running and the history as it was; then the new images
 #      start healthy again.
-#   6. "Restore" by its first way, removing the database, loads the dump for
-#      the previous images and stack, and the previous version's read-back
-#      finds it all.
-#   7. "Restore" by its second way, a new project (anichron-upgrade-restored),
-#      loads the dump for the new images, and the checkout's read-back finds it.
+#   6. "Restore" by its first way, removing the database and its volume, loads
+#      the dump for the previous images and stack, and the previous version's
+#      read-back finds it all.
+#   7. "Restore" by its second way, keeping the old volume, a new project
+#      (anichron-upgrade-restored), loads the dump for the new images, and the
+#      checkout's read-back finds it.
 #      No restore may log a temporary password: anichron-migrate seeded no admin.
 # The doc's commands are the bash blocks it marks <!-- upgrade-check: <name> -->,
-# run from --out with src/docker-compose.yml swapped for the E2E stack in use;
-# the proxy folder is the E2E stack's volume, so its copy is not run.
+# run from --out with src/docker-compose.yml swapped for the E2E stack in use
+# and its database volume; the proxy folder is the E2E stack's volume, so its
+# copy is not run.
 # The seed's entry point binds every release: `pnpm upgrade-seed` with
 # UPGRADE_BASE_URL, UPGRADE_ADMIN_PASSWORD and UPGRADE_MANIFEST, and so does
 # the read-back's: `pnpm upgrade-read-back` with UPGRADE_BASE_URL and
@@ -154,9 +158,10 @@ say "writing to $out"
 : >"$out/self-hosting.log"
 work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/upgrade-check-from.XXXXXXXX")" && pwd)
 previous="$work/previous"
+database_file="$work/database.yml"
 
 export COMPOSE_PROJECT_NAME=anichron-upgrade E2E_PORT=8444 E2E_LIBRARY="$root/src/Anichron.UI/e2e/media/mira"
-compose() { docker compose -f "$compose_file" "$@"; }
+compose() { docker compose -f "$compose_file" -f "$database_file" "$@"; }
 export_images() { export E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2"; }
 # previous_version, new_version: the images, and the E2E stack they ship with.
 previous_version() { export_images "$old_api" "$old_worker"; compose_file="$previous/src/docker-compose.e2e.yml"; }
@@ -172,14 +177,26 @@ stack_log() {
   compose logs --no-color >>"$out/stack.log" 2>&1 || true
 }
 
+# remove_stacks: both projects, their volumes included.
+remove_stacks() {
+  local project
+  for project in anichron-upgrade anichron-upgrade-restored; do
+    COMPOSE_PROJECT_NAME=$project compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  done
+}
+
+# volume_kept <volume>: whether that volume is there.
+volume_kept() {
+  local volumes
+  volumes=$(docker volume ls --quiet) || broken 'docker could not list the volumes'
+  grep -qxF -- "$1" <<<"$volumes"
+}
+
 started=false
 clean_up() {
-  local project
   if $started; then
     stack_log
-    for project in anichron-upgrade anichron-upgrade-restored; do
-      COMPOSE_PROJECT_NAME=$project compose down --volumes --remove-orphans >/dev/null 2>&1 || true
-    done
+    remove_stacks
   fi
   git -C "$root" worktree remove --force "$previous" >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -202,8 +219,11 @@ doc_command() {
 docker_shim='docker() {
   local arg args=()
   for arg in "$@"; do
-    [ "$arg" != src/docker-compose.yml ] || arg=$DOC_COMPOSE_FILE
-    args+=("$arg")
+    if [ "$arg" = src/docker-compose.yml ]; then
+      args+=("$DOC_COMPOSE_FILE" -f "$DOC_DATABASE_FILE")
+    else
+      args+=("$arg")
+    fi
   done
   command docker "${args[@]}"
 }
@@ -215,7 +235,7 @@ run_doc_command() {
   command=$(doc_command "$1") || failed "docs/self-hosting.md marks no single bash block \`upgrade-check: $1\`"
   say "running the doc's $1"
   printf '== %s ==\n' "$1" >>"$out/self-hosting.log"
-  (cd "$out" && DOC_COMPOSE_FILE="$compose_file" bash -eu -o pipefail -c "$docker_shim$command") >>"$out/self-hosting.log" 2>&1
+  (cd "$out" && DOC_COMPOSE_FILE="$compose_file" DOC_DATABASE_FILE="$database_file" bash -eu -o pipefail -c "$docker_shim$command") >>"$out/self-hosting.log" 2>&1
 }
 
 # doc_step <name>: run_doc_command, and the check fails with it.
@@ -243,6 +263,10 @@ restore() {
   read_back "$ui" "$log" || failures+=("the read-back did not find everything the seed made in the database restored for $what ($log.log)")
 }
 
+yq '{"services": {"anichron-db": {"tmpfs": [], "volumes": .services["anichron-db"].volumes}}, "volumes": .volumes}
+  | .services["anichron-db"].tmpfs tag = "!reset"' "$root/src/docker-compose.yml" >"$database_file" \
+  || broken "yq could not read the database's volume from src/docker-compose.yml"
+
 GIT_LFS_SKIP_SMUDGE=1 git -C "$root" worktree add -q --detach "$previous" "$rev" \
   || broken "git could not check out $label"
 jq -e '.scripts["upgrade-seed"]' "$previous/src/Anichron.UI/package.json" >/dev/null 2>&1 \
@@ -262,12 +286,19 @@ else
   docker pull --quiet "$old_api" >&2 || broken "docker could not pull $old_api"
   docker pull --quiet "$old_worker" >&2 || broken "docker could not pull $old_worker"
 fi
+worker_user=$(docker image inspect --format '{{.Config.User}}' "$old_worker") \
+  || broken "docker could not inspect $old_worker"
 
 say "starting $label on $base_url"
 previous_version
 started=true
+remove_stacks
 compose up --detach --wait --quiet-pull >&2 || broken "the stack of $label did not start"
 database=$(database_container) || broken "docker could not list the database of $label"
+volume=$(docker container inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}' "$database") \
+  || broken "docker could not inspect the database of $label"
+volume=$(sed '/^$/d' <<<"$volume")
+[ -n "$volume" ] && [ "$(wc -l <<<"$volume")" -eq 1 ] || broken "the database of $label is in no single volume"
 password=$("$root/scripts/migrate-passphrase.sh" "$compose_file") || broken "$label logged no temporary password"
 
 say "seeding with the seed of $label"
@@ -305,7 +336,9 @@ migration_history >"$out/history-after.txt" || broken 'psql could not read the m
 added=$(comm -13 <(sort "$out/history-before.txt") <(sort "$out/history-after.txt"))
 [ "$migrated" -eq 0 ] || failed "anichron-migrate exited $migrated (migrate.log)"
 
-doc_step own-proxies
+case "${worker_user%%:*}" in
+  '' | root | 0) doc_step own-proxies ;;
+esac
 compose up --detach --wait --quiet-pull >&2 || failed 'the new API or Worker did not become healthy (stack.log)'
 [ "$(database_container)" = "$database" ] \
   || broken "the new stack recreated the database container of $label, so the seeded database is gone: its anichron-db must resolve as $label's does"
@@ -347,11 +380,13 @@ say "restoring the back-up for $label into the removed database"
 stack_log
 previous_version
 doc_step remove-database
+! volume_kept "$volume" || failures+=("the doc's \`remove-database\` left the database's volume $volume")
 restore "$label" "$previous/src/Anichron.UI" read-back-release
 
 say 'restoring the back-up for the new images into a new project'
 stack_log
 doc_step keep-database
+volume_kept "$volume" || failures+=("the doc's \`keep-database\` removed the database's volume $volume")
 export COMPOSE_PROJECT_NAME=anichron-upgrade-restored
 new_version
 restore 'the new images' "$root/src/Anichron.UI" read-back-restored

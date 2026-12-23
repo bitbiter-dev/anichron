@@ -54,7 +54,7 @@ The compose file publishes the API on the host's loopback only, never in plain H
 
 Anichron needs HTTPS everywhere but on `localhost`: the refresh cookie is `Secure`, and Web Locks and the service worker exist only in a secure context. Reached over plain HTTP from another device, signing in fails. Put a reverse proxy with a certificate in front of the API.
 
-Rate limits partition by client IP, so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket, and the API logs one warning naming the proxy's address and the setting.
+Rate limits partition by client IP (an IPv6 client by its /64), so declare the proxy in `FORWARDEDHEADERS__KNOWNPROXIES`; without it, every client behind the proxy shares one bucket, and the API logs one warning naming the proxy's address and the setting.
 
 The API sends `Strict-Transport-Security` with a `max-age` of one year on every HTTPS response, HTTPS being what the trusted proxy's `X-Forwarded-Proto` says. It leaves out `includeSubDomains` and `preload`, which would bind your other subdomains to HTTPS. The proxy adds no header of its own; the value is in `src/Anichron.API/Infrastructure/SecurityHeaders.cs`.
 
@@ -70,7 +70,7 @@ When the UI is served from a different origin than the API, set `CORS__ALLOWEDOR
 
 ## Rate limits
 
-Login, refresh, other sensitive endpoints and purges are limited per IP: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the purge limit is fixed. The defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
+Login, refresh, other sensitive endpoints and purges are limited per IP, an IPv6 client per /64 prefix: the callers of `RequireRateLimit` in `src/Anichron.API/Endpoints/`. Password hashes run a few at a time, with a bounded queue (`AppDefaults.Argon2`); past it, the API answers `503` with `Retry-After`. Override `RATELIMIT__SENSITIVEPERMITLIMIT` and `RATELIMIT__REFRESHPERMITLIMIT`; the purge limit is fixed. The defaults are in `src/Anichron.API/Settings/AppDefaults.cs`.
 
 ## Breached passwords
 
@@ -85,7 +85,7 @@ A new password is checked against the Pwned Passwords range API; only the first 
 docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 ```
 
-It prints a new temporary password, ends every session of the admin, enables them and clears the wrong sign-in tries of their username and email.
+It prints a new temporary password, ends every session of the admin, enables them and clears the sign-in tries of their username and email.
 
 - Pass `-e ADMIN_RESET_USERNAME=username` when several admins exist, or to make that user an admin, for example when no admin is left.
 - No admin left is possible: two admins can demote, disable or delete each other at the same moment. Only a change to yourself is refused, so this reset is the way back.
@@ -158,7 +158,7 @@ Restore into a fresh stack, with the same `src/.env` and compose file. Get one e
 
 `anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it, overdue work first (`docs/architecture/work-queue.md`, "Lifecycle").
 
-CI runs each command marked `upgrade-check` on this page: the back-up, both ways to a fresh stack, and both ways back in "Roll back" (`scripts/upgrade-check.sh`).
+CI runs the commands marked `upgrade-check` on this page, each where its section applies (`scripts/upgrade-check.sh`).
 
 ## Upgrade
 

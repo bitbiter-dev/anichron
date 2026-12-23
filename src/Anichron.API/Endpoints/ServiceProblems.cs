@@ -42,8 +42,12 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
             : ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentials);
 
     public IResult Visit(CurrentPasswordWrong error)
-        => ApiProblems.FieldProblem(
-            StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, Fields.CurrentPassword, ProblemMessages.InvalidCredentials);
+        => error.TriesLeft is { } triesLeft
+            ? ApiProblems.FieldProblem(
+                StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, Fields.CurrentPassword,
+                ProblemMessages.InvalidCredentialsWithTriesLeft(triesLeft), triesLeft)
+            : ApiProblems.FieldProblem(
+                StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, Fields.CurrentPassword, ProblemMessages.InvalidCredentials);
 
     public IResult Visit(AccountDisabled error)
         => ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.AccountDisabled, ProblemMessages.AccountDisabled);

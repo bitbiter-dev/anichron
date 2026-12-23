@@ -73,12 +73,16 @@ public sealed class AuthService(
         if (await users.AnyByEmailAsync(normalizedEmail, ct))
             return new EmailTaken();
 
+        string passwordHash;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            passwordHash = hashing.Hash(password);
+
         var user = new User
         {
             Id = guidFactory.NewGuid(),
             Username = normalizedUsername,
             Email = normalizedEmail,
-            PasswordHash = passwordHasher.Hash(password),
+            PasswordHash = passwordHash,
         };
         user.RenewSecurityStamp(guidFactory.NewGuid());
 
@@ -123,21 +127,25 @@ public sealed class AuthService(
     {
         var name = IdentityNormalizer.Normalize(usernameOrEmail);
         var now = clock.GetCurrentInstant();
-        if (await signInFailures.FindCooldownAsync(name, now, ct) is { } cooldownLeft)
-            return SignInPolicy.Cooldown(cooldownLeft);
+        SignInFailureCount counted;
+        User? user;
+        bool passwordValid;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+        {
+            counted = await signInFailures.RecordAsync(name, now, ct);
+            if (!SignInPolicy.Checks(counted))
+                return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
-        var user = await users.FindByCredentialAsync(name, ct);
+            user = await users.FindByCredentialAsync(name, ct);
 
-        // A null hash means "no such account", and the hasher spends a full Argon2 pass on it
-        // rather than short-circuiting. That removes the hashing asymmetry; this call site's only
-        // job is not to defeat it by branching before the call.
-        var passwordValid = passwordHasher.Verify(password, user?.PasswordHash);
+            // A null hash means "no such account", and the hasher spends a full Argon2 pass on it
+            // rather than short-circuiting. That removes the hashing asymmetry; this call site's only
+            // job is not to defeat it by branching before the call.
+            passwordValid = hashing.Verify(password, user?.PasswordHash);
+        }
 
         if (user is null || !passwordValid)
-        {
-            var counted = await signInFailures.RecordAsync(name, now, ct);
-            return ServiceResult.Fail<AuthTokens, ILoginError>(SignInPolicy.Answer(counted, now));
-        }
+            return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
         if (user.IsDisabled)
             return new AccountDisabled();
@@ -169,8 +177,23 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(newPassword);
 
         var user = await users.FindByIdAsync(token.UserId, ct);
-        if (user is null || !passwordHasher.Verify(currentPassword, user.PasswordHash))
+        if (user is null)
             return new CurrentPasswordWrong();
+
+        var now = clock.GetCurrentInstant();
+        SignInFailureCount counted;
+        bool currentValid;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+        {
+            counted = await signInFailures.RecordAsync(user.Username, now, ct);
+            if (!SignInPolicy.Checks(counted))
+                return ServiceResult.Fail<AuthTokens, IChangePasswordError>(WrongCurrentPassword(counted, now));
+
+            currentValid = hashing.Verify(currentPassword, user.PasswordHash);
+        }
+
+        if (!currentValid)
+            return ServiceResult.Fail<AuthTokens, IChangePasswordError>(WrongCurrentPassword(counted, now));
 
         if (user.IsDisabled)
             return new AccountDisabled();
@@ -178,11 +201,14 @@ public sealed class AuthService(
         if (user.SecurityStamp != token.Stamp)
             return new AccessTokenStale();
 
+        await signInFailures.ClearAsync([user.Username], ct);
+
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)
             return rejected;
 
-        user.PasswordHash = passwordHasher.Hash(newPassword);
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            user.PasswordHash = hashing.Hash(newPassword);
         user.MustChangePassword = false;
         user.RenewSecurityStamp(guidFactory.NewGuid());
         var tokens = await tokenService.IssueAsync(user, ct);
@@ -190,7 +216,6 @@ public sealed class AuthService(
         {
             await unitOfWork.ExecuteInTransactionAsync(async () =>
             {
-                var now = clock.GetCurrentInstant();
                 await refreshTokens.RevokeAllActiveByUserIdAsync(user.Id, now, ct);
                 await unitOfWork.SaveChangesAsync(ct);
             }, ct);
@@ -202,6 +227,12 @@ public sealed class AuthService(
 
         return tokens;
     }
+
+    private static ILoginError WrongSignIn(SignInFailureCount counted, Instant now)
+        => SignInPolicy.Answer<ILoginError>(counted, now, left => new InvalidCredentials(left), cooldown => cooldown);
+
+    private static IChangePasswordError WrongCurrentPassword(SignInFailureCount counted, Instant now)
+        => SignInPolicy.Answer<IChangePasswordError>(counted, now, left => new CurrentPasswordWrong(left), cooldown => cooldown);
 
     public async Task<ServiceResult<AdminCreatedUser, IAdminCreateUserError>> AdminCreateUserAsync(string username, string email, bool isAdmin, CancellationToken ct)
     {
@@ -228,7 +259,9 @@ public sealed class AuthService(
             Email = normalizedEmail,
             IsAdmin = isAdmin,
         };
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
+        string temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Issue(user, hashing);
 
         users.Add(user);
 

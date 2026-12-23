@@ -521,7 +521,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                        "application/problem+json": components["schemas"]["SignInValidationProblemDetails"];
                     };
                 };
                 /** @description Unauthorized */
@@ -4278,6 +4278,24 @@ export interface components {
              * @description Gets the wrong tries the typed name has left before a wait, present only once few are left.
              */
             triesLeft?: null | number;
+            code?: components["schemas"]["ErrorCode"];
+        };
+        /** @description A refused current password, as the OpenAPI document describes it. */
+        SignInValidationProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+            /**
+             * Format: int32
+             * @description Gets the wrong tries the username has left before a wait, present only once few are left.
+             */
+            triesLeft?: null | number;
+            errors?: {
+                [key: string]: components["schemas"]["ErrorCode"][];
+            };
             code?: components["schemas"]["ErrorCode"];
         };
         SoftDeletedAssetDto: {

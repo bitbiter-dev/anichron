@@ -17,7 +17,8 @@
 # anichron-migrate makes, and the Worker runs as its image's user on the
 # proxies volume. The database resolves as it does in the newest
 # release's copy of this file, which scripts/upgrade-check.sh
-# runs on the same database. Its library mounts keep
+# runs on the same database, moved into docker-compose.yml's
+# volume. Its library mounts keep
 # E2E_LIBRARY, which the check points at this checkout's media. Caddy serves it over HTTPS on
 # https://localhost:8443 with its own internal certificate,
 # and a next build's sw.js to a browser with the cookie
