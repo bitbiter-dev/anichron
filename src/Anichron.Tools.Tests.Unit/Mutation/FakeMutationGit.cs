@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using Anichron.Tools.Mutation;
+using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
