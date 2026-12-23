@@ -126,7 +126,7 @@ Mutants that flip between runs:
 
 **Tests.**
 
-- Seam 2 is the default: `renderApp(path)` renders the real route tree, and MSW (`src/test/server.ts`) fails on any unhandled request.
+- Seam 2 is the default: `renderApp(path)` renders the real route tree on MSW (`src/test/server.ts`), and a test fails on any request no handler answered (`src/test/unhandled.ts`, read in `src/test/setup.ts`'s `afterEach`).
 - Assert what the user sees, plus `expect(await axeResults(container)).toHaveNoViolations()`.
 - Timers are always fake.
 - A test leaves no state behind: the suite runs shuffled in shared workers (`docs/mutation-testing.md`, "The UI"). A failure prints its seed; rerun with `--sequence.seed`.

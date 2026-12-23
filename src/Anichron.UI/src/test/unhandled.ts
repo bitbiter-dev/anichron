@@ -1,13 +1,22 @@
+import { expect } from 'vitest';
 import { server } from './server';
 
-const made: string[] = [];
+const made: { request: string; test: string | undefined }[] = [];
 
 server.events.on('request:unhandled', ({ request }) => {
-  made.push(`${request.method} ${request.url}`);
+  made.push({
+    request: `${request.method} ${request.url}`,
+    test: expect.getState().currentTestName,
+  });
 });
 
 export function forgetUnhandled() {
-  const requests = made.splice(0);
+  const current = expect.getState().currentTestName;
+  const requests = made
+    .splice(0)
+    .map(({ request, test }) =>
+      test === current ? request : `${request}, made in "${test ?? 'no test'}"`,
+    );
   return requests.length === 0
     ? undefined
     : new Error(`no handler answered these requests:\n${requests.join('\n')}`);
