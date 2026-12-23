@@ -13,6 +13,8 @@ docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:local src
 
 To run them with `src/docker-compose.yml`, tag them as `ANICHRON_VERSION` in `src/.env.example` says.
 
+The Worker runs only on Linux, and refuses to start elsewhere (`LinuxOnly`): it opens originals through Linux's file calls (`Files/`). On another system, run its image.
+
 ## The local database
 
 `src/docker-compose.yml` keeps the database in the `postgres_data` volume.

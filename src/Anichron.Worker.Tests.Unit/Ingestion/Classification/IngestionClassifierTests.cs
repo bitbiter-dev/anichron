@@ -42,6 +42,7 @@ public sealed class IngestionClassifierTests
         Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
         Config = Config,
         AttemptId = Guid.NewGuid(),
+        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{relativePath}"),
         ContentHash = "abc123",
     };
 
@@ -50,6 +51,7 @@ public sealed class IngestionClassifierTests
         Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video),
         Config = Config,
         AttemptId = Guid.NewGuid(),
+        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{relativePath}"),
         ContentHash = "cafebabe",
     };
 
@@ -58,6 +60,7 @@ public sealed class IngestionClassifierTests
         Item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath),
         Config = Config,
         AttemptId = Guid.NewGuid(),
+        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{heicPath}"),
         ContentHash = "abc123",
         SecondaryHash = "cafebabe",
     };

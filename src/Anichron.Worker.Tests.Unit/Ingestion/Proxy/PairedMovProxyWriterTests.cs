@@ -50,18 +50,23 @@ public sealed class PairedMovProxyWriterTests
                    Substitute.For<ILogger<PairedMovProxyWriter>>());
     }
 
-    private static IngestionContext MakePairContext() => new()
+    private static IngestionContext MakePairContext()
     {
-        Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
-        Config = new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" },
-        AttemptId = Guid.NewGuid(),
-        AssetId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
-        ContentHash = "deadbeef",
-        SecondaryHash = "cafebabe",
-        SecondaryOriginal = FakeOriginalFiles.Held(
-            new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/photo.mov"] = new([0x00]) }),
-            "/data/originals/mira/photo.mov"),
-    };
+        var item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov");
+        return new()
+        {
+            Item = item,
+            Config = new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" },
+            AttemptId = Guid.NewGuid(),
+            AssetId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
+            ContentHash = "deadbeef",
+            SecondaryHash = "cafebabe",
+            Original = FakeOriginalFiles.PrimaryOf(item),
+            Secondary = new(item.SecondaryFile!, FakeOriginalFiles.Held(
+                new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/photo.mov"] = new([0x00]) }),
+                "/data/originals/mira/photo.mov")),
+        };
+    }
 
     private static MediaAsset Mov(params ProxyType[] existing) => new()
     {

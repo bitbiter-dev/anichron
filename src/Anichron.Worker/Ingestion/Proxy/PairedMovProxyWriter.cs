@@ -39,7 +39,8 @@ internal sealed partial class PairedMovProxyWriter(
     private async Task WriteAsync(
         IngestionContext context, MediaAsset mov, string contentHash, IVideoProxyGenerator[] pending, CancellationToken ct)
     {
-        var source = VideoInput.Of(context.SecondaryOriginal!, context.Item.SecondaryFile!.AbsolutePath);
+        var video = context.Secondary!;
+        var source = VideoInput.Of(video.Original, video.File.AbsolutePath);
         var directory = proxyDirectoryStrategy.GetDirectory(context.Config.Id, contentHash);
         foreach (var generator in pending)
         {
@@ -53,7 +54,7 @@ internal sealed partial class PairedMovProxyWriter(
         }
 
         context.StageMovProxies(mov.Id);
-        Log.ProxiesGenerated(logger, pending.Length, context.Item.SecondaryFile.RelativePath);
+        Log.ProxiesGenerated(logger, pending.Length, video.File.RelativePath);
     }
 
     private static partial class Log

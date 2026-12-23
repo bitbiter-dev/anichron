@@ -1,7 +1,9 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Pipeline;
 
@@ -12,6 +14,7 @@ public sealed class IngestionPipelineBuilderTests
         Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
+        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
     };
 
     // ==========================================================================

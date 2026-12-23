@@ -54,7 +54,7 @@ internal sealed partial class OriginalPhotoReader(IOriginalFiles originals, ILog
         [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read {Path} for burst detection; it is grouped by similarity alone.")]
         public static partial void Unreadable(ILogger logger, string path, Exception exception);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping link {Path} for burst detection: a crawl never follows links.")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping {Path} for burst detection: it is a link, sits behind one, or is not a regular file.")]
         public static partial void Refused(ILogger logger, string path);
     }
 }

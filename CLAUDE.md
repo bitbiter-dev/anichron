@@ -24,7 +24,7 @@ dotnet build
 docker-compose -f src/docker-compose.yml up      # PostgreSQL, the one-shot migrate, API + Worker
 dotnet run --project src/Anichron.API -- migrate # migrate and seed, before the hosts
 dotnet run --project src/Anichron.API            # http://localhost:5207
-dotnet run --project src/Anichron.Worker
+dotnet run --project src/Anichron.Worker         # Linux only; elsewhere, its image
 ```
 
 Building the images: `docs/development.md`, "Build the images".

@@ -67,7 +67,7 @@ public sealed class OriginalPhotoReaderTests
         facts.Should().Be(OriginalPhotoFacts.Unknown);
         logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
             r.Level == LogLevel.Warning
-            && r.Message == "Skipping link /data/originals/mira/a.jpg for burst detection: a crawl never follows links.");
+            && r.Message == "Skipping /data/originals/mira/a.jpg for burst detection: it is a link, sits behind one, or is not a regular file.");
     }
 
     [Fact]

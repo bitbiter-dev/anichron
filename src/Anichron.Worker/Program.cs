@@ -1,6 +1,13 @@
 using Anichron.Infrastructure.Configuration;
 using Anichron.Worker.Infrastructure;
+using Anichron.Worker.Startup;
 using Anichron.Worker.Work;
+
+if (LinuxOnly.Refusal(OperatingSystem.IsLinux()) is { } refusal)
+{
+    await Console.Error.WriteLineAsync(refusal);
+    return 1;
+}
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddAppConfiguration(WorkerIniDefaults.Entries);

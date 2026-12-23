@@ -74,13 +74,14 @@ public sealed class ContentHashingMiddlewareTests
     {
         fileSystem.AddFile("/abs/photo.heic", new MockFileData([0x01, 0x02]));
         fileSystem.AddFile("/abs/photo.mov", new MockFileData([0x03, 0x04]));
+        var item = new LivePhotoPairItem("/abs/photo.heic", "photo.heic", "/abs/photo.mov", "photo.mov");
         var context = new IngestionContext
         {
-            Item = new LivePhotoPairItem("/abs/photo.heic", "photo.heic", "/abs/photo.mov", "photo.mov"),
+            Item = item,
             Config = Config,
             AttemptId = Guid.Empty,
             Original = FakeOriginalFiles.Held(fileSystem, "/abs/photo.heic"),
-            SecondaryOriginal = FakeOriginalFiles.Held(fileSystem, "/abs/photo.mov"),
+            Secondary = new(item.SecondaryFile!, FakeOriginalFiles.Held(fileSystem, "/abs/photo.mov")),
         };
 
         await HashAsync(context);

@@ -12,8 +12,8 @@ internal sealed class ContentHashingMiddleware : IIngestionMiddleware
     public async Task InvokeAsync(IngestionContext context, IngestionDelegate next, CancellationToken ct)
     {
         context.ContentHash = await HashFileAsync(context.Original, ct);
-        if (context.SecondaryOriginal is { } secondary)
-            context.SecondaryHash = await HashFileAsync(secondary, ct);
+        if (context.Secondary is { } secondary)
+            context.SecondaryHash = await HashFileAsync(secondary.Original, ct);
         await next(context, ct);
     }
 

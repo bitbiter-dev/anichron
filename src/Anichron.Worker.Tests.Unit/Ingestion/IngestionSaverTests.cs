@@ -5,9 +5,11 @@ using Anichron.Testing.Data;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using NSubstitute.ExceptionExtensions;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion;
 
@@ -25,6 +27,7 @@ public sealed class IngestionSaverTests
             Item = new SingleFileItem("/abs/photo.heic", "photo.heic", MediaType.Image),
             Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/photo.heic"),
             AssetId = Guid.NewGuid(),
             Classification = new(new FileClassification(FileOutcome.New, null), null, PairingAction.None),
         };

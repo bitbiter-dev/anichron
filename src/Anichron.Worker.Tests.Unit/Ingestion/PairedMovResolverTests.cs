@@ -53,7 +53,7 @@ public sealed class PairedMovResolverTests
             {
                 Item = item,
                 Original = FakeOriginalFiles.PrimaryOf(item, FileSystem),
-                SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item, FileSystem),
+                Secondary = FakeOriginalFiles.SecondaryOf(item, FileSystem),
                 Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
                 ContentHash = "b0b0",

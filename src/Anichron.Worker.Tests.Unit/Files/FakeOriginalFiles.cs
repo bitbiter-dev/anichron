@@ -1,5 +1,6 @@
 using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
+using Anichron.Worker.Ingestion.Pipeline;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -55,8 +56,8 @@ internal sealed class FakeOriginalFiles(IFileSystem fileSystem) : IOriginalFiles
     /// <summary>The item's Live Photo video as found in the file system, or null for a single file.</summary>
     /// <param name="item">The item.</param>
     /// <param name="fileSystem">The files; an empty file system when null.</param>
-    public static OriginalFile? SecondaryOf(IngestionItem item, IFileSystem? fileSystem = null)
-        => item.SecondaryFile is { } video ? AsFound(fileSystem ?? new MockFileSystem(), video.AbsolutePath) : null;
+    public static HeldSecondaryFile? SecondaryOf(IngestionItem item, IFileSystem? fileSystem = null)
+        => item.SecondaryFile is { } video ? new(video, AsFound(fileSystem ?? new MockFileSystem(), video.AbsolutePath)) : null;
 
     public int OpensOf(string absolutePath)
     {
