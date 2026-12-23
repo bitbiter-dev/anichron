@@ -4,7 +4,6 @@ using Anichron.API.Services;
 using Anichron.API.Settings;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using System.Text.Json.Serialization;
 
 namespace Anichron.API.Endpoints;
@@ -86,13 +85,10 @@ public static class AuthEndpoints
     }
 
     internal static async Task<IResult> LogoutAsync(
-        HttpContext http, ClaimsPrincipal user, IAuthService auth, ISessionResponseMapper mapper, [FromBody] RefreshRequest? request, CancellationToken ct)
+        HttpContext http, AccessToken caller, IAuthService auth, ISessionResponseMapper mapper, [FromBody] RefreshRequest? request, CancellationToken ct)
     {
-        if (AccessToken.From(user) is not { } token)
-            return Results.Unauthorized();
-
         mapper.ClearSession(http);
-        await auth.SignOutAsync(token.UserId, http.Request.Cookies[RefreshTokenCookieName] ?? request?.RefreshToken, ct);
+        await auth.SignOutAsync(caller.UserId, http.Request.Cookies[RefreshTokenCookieName] ?? request?.RefreshToken, ct);
         return Results.NoContent();
     }
 }

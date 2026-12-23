@@ -1,8 +1,8 @@
 import { useRouter } from '@tanstack/react-router';
 import { z } from 'zod/mini';
-import type { ValidationCode } from '../../api/problem';
+import { triesLeftOf, type ValidationCode } from '../../api/problem';
 import { useProblemForm } from '../../shared/use-problem-form';
-import { passwordMessages } from './messages';
+import { currentWrong, passwordMessages } from './messages';
 
 function passwordSchema() {
   const required = z.minLength(1, { error: 'required' satisfies ValidationCode });
@@ -25,7 +25,7 @@ export type PasswordForm = ReturnType<typeof usePasswordForm>;
 export function usePasswordForm(afterChange: 'home' | 'requested') {
   const router = useRouter();
   const { api, toasts } = router.options.context;
-  return useProblemForm({
+  const form = useProblemForm({
     schema: passwordSchema(),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
     messages: passwordMessages(),
@@ -36,4 +36,14 @@ export function usePasswordForm(afterChange: 'home' | 'requested') {
       if (afterChange === 'home') await router.navigate({ to: '/', replace: true });
     },
   });
+  const triesLeft = triesLeftOf(form.problem);
+  const warned = triesLeft !== undefined && form.fieldError('currentPassword') === currentWrong();
+  return {
+    ...form,
+    fieldError: (field: Parameters<typeof form.fieldError>[0]) =>
+      warned && field === 'currentPassword'
+        ? 'password.errors.currentWrongTriesLeft'
+        : form.fieldError(field),
+    currentTriesLeft: warned ? triesLeft : undefined,
+  };
 }

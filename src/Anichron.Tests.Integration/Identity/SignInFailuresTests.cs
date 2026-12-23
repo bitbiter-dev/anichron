@@ -23,12 +23,6 @@ public sealed class SignInFailuresTests(PostgresServer server)
         return last!;
     }
 
-    private static async Task<Duration?> FindCooldownAsync(string connectionString, string name, Instant at)
-    {
-        await using var db = PostgresServer.Context(connectionString);
-        return await new EfSignInFailures(db).FindCooldownAsync(name, at, Ct);
-    }
-
     [Fact]
     public async Task RecordAsync_ConcurrentFirstTries_CountEveryOneAsync()
     {
@@ -57,24 +51,35 @@ public sealed class SignInFailuresTests(PostgresServer server)
         await RecordTimesAsync(connectionString, "mira", Now, times: 9);
 
         var tenth = await RecordAsync(connectionString, "mira", Now + Duration.FromMinutes(1));
-        var left = await FindCooldownAsync(connectionString, "mira", Now + Duration.FromMinutes(2));
+        var eleventh = await RecordAsync(connectionString, "mira", Now + Duration.FromMinutes(2));
 
         Assert.Multiple(() =>
         {
             tenth.Should().Be(new SignInFailureCount(10, Instant.FromUtc(2026, 12, 10, 12, 6)));
-            left.Should().Be(Duration.FromMinutes(4));
+            eleventh.Should().Be(new SignInFailureCount(11, Instant.FromUtc(2026, 12, 10, 12, 6)));
         });
     }
 
     [Fact]
-    public async Task RecordAsync_InACooldown_NeitherCountsNorExtendsItAsync()
+    public async Task RecordAsync_InACooldown_CountsOnWithoutExtendingItAsync()
     {
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         await RecordTimesAsync(connectionString, "mira", Now, times: 10);
 
         var racing = await RecordAsync(connectionString, "mira", Now + Duration.FromMinutes(1));
 
-        racing.Should().Be(new SignInFailureCount(10, Instant.FromUtc(2026, 12, 10, 12, 5)));
+        racing.Should().Be(new SignInFailureCount(11, Instant.FromUtc(2026, 12, 10, 12, 5)));
+    }
+
+    [Fact]
+    public async Task RecordAsync_TheNameAsTyped_CountsAsItsNormalisedNameAsync()
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        await RecordAsync(connectionString, " Mira ", Now);
+
+        var second = await RecordAsync(connectionString, "mira", Now);
+
+        second.Failures.Should().Be(2);
     }
 
     [Fact]
@@ -95,13 +100,8 @@ public sealed class SignInFailuresTests(PostgresServer server)
         await RecordTimesAsync(connectionString, "mira", Now, times: 10);
 
         var restarted = await RecordAsync(connectionString, "mira", Now + Duration.FromMinutes(5));
-        var left = await FindCooldownAsync(connectionString, "mira", Now + Duration.FromMinutes(5));
 
-        Assert.Multiple(() =>
-        {
-            restarted.Should().Be(new SignInFailureCount(1, Instant.FromUtc(2026, 12, 10, 12, 10)));
-            left.Should().BeNull();
-        });
+        restarted.Should().Be(new SignInFailureCount(1, Instant.FromUtc(2026, 12, 10, 12, 10)));
     }
 
     [Fact]
@@ -127,13 +127,13 @@ public sealed class SignInFailuresTests(PostgresServer server)
         await using (var db = PostgresServer.Context(connectionString))
             await new EfSignInFailures(db).ClearAsync(["mira", "mira@example.com"], Ct);
 
-        var left = new[]
+        var counts = new[]
         {
-            await FindCooldownAsync(connectionString, "mira", Now),
-            await FindCooldownAsync(connectionString, "mira@example.com", Now),
-            await FindCooldownAsync(connectionString, "alice", Now),
+            (await RecordAsync(connectionString, "mira", Now)).Failures,
+            (await RecordAsync(connectionString, "mira@example.com", Now)).Failures,
+            (await RecordAsync(connectionString, "alice", Now)).Failures,
         };
 
-        left.Should().Equal(null, null, Duration.FromMinutes(5));
+        counts.Should().Equal(1, 1, 11);
     }
 }

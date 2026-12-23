@@ -1,6 +1,6 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.API.Services;
-using System.Security.Claims;
 using System.Text.Json.Serialization;
 
 namespace Anichron.API.Endpoints;
@@ -49,15 +49,12 @@ public static class AdminEndpoints
 
     internal static async Task<IResult> ResetUserPasswordAsync(
         Guid userId,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         IAdminUserService adminUsers,
         IAdminResponseMapper mapper,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return Results.Unauthorized();
-
-        var result = await adminUsers.ResetPasswordAsync(callerId, userId, ct);
+        var result = await adminUsers.ResetPasswordAsync(caller.UserId, userId, ct);
         return mapper.GetResetPasswordResult(result);
     }
 
@@ -83,29 +80,23 @@ public static class AdminEndpoints
     internal static async Task<IResult> PatchUserAsync(
         Guid userId,
         PatchAdminUserRequest request,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         IAdminUserService adminUsers,
         IAdminResponseMapper mapper,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return Results.Unauthorized();
-
-        var result = await adminUsers.UpdateAsync(callerId, userId, request.IsAdmin, request.IsDisabled, ct);
+        var result = await adminUsers.UpdateAsync(caller.UserId, userId, request.IsAdmin, request.IsDisabled, ct);
         return mapper.GetPatchUserResult(result);
     }
 
     internal static async Task<IResult> DeleteUserAsync(
         Guid userId,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         IAdminUserService adminUsers,
         IAdminResponseMapper mapper,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return Results.Unauthorized();
-
-        var result = await adminUsers.DeleteAsync(callerId, userId, ct);
+        var result = await adminUsers.DeleteAsync(caller.UserId, userId, ct);
         return mapper.GetDeleteUserResult(result);
     }
 }

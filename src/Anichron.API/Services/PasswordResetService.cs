@@ -46,7 +46,9 @@ public sealed class PasswordResetService(
 
         change(user);
 
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
+        string temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Issue(user, hashing);
         user.RenewSecurityStamp(guidFactory.NewGuid());
         var now = clock.GetCurrentInstant();
 

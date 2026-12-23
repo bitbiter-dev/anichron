@@ -1,11 +1,11 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.Core.Data.Repository;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using NodaTime.Text;
 using System.Globalization;
-using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
 
@@ -40,15 +40,12 @@ public static class FlashbackEndpoints
 
     internal static async Task<IResult> GetOnThisDayAsync(
         string? date,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IFlashbackReader reader,
         [FromServices] IClock clock,
         [FromServices] DateTimeZone zone,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
-
         LocalDate day;
         if (date is null)
             day = clock.GetCurrentInstant().InZone(zone).Date;
@@ -57,7 +54,7 @@ public static class FlashbackEndpoints
         else
             return InvalidDate(nameof(date));
 
-        var read = await reader.ReadDayAsync(userId, day, ct);
+        var read = await reader.ReadDayAsync(caller.UserId, day, ct);
         return Results.Ok(new OnThisDayDto(
             LocalDatePattern.Iso.Format(day),
             [.. read.Years.Select(year => new FlashbackYearDto(year.Year, [.. year.Memories.Select(AssetDtoMapper.ToDto)]))],
@@ -66,14 +63,12 @@ public static class FlashbackEndpoints
 
     internal static async Task<IResult> MarkSeenAsync(
         string date,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] ISeenDayWriter writer,
         [FromServices] IClock clock,
         [FromServices] DateTimeZone zone,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
         if (Date(date) is not { Success: true } parsed)
             return InvalidDate(nameof(date));
 
@@ -87,7 +82,7 @@ public static class FlashbackEndpoints
                 $"{nameof(date)} must be from {mostDays} days before today up to tomorrow.");
         }
 
-        await writer.MarkSeenAsync(userId, parsed.Value, ct);
+        await writer.MarkSeenAsync(caller.UserId, parsed.Value, ct);
         return Results.NoContent();
     }
 
@@ -110,12 +105,10 @@ public static class FlashbackEndpoints
         string? before,
         string? since,
         string? limit,
-        ClaimsPrincipal user,
+        AccessToken caller,
         [FromServices] IFlashbackReader reader,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
-            return Results.Unauthorized();
         if (Date(before) is not { Success: true } end)
             return InvalidDate(nameof(before));
         var start = Date(since);
@@ -130,7 +123,7 @@ public static class FlashbackEndpoints
                 $"limit must be a whole number from {fewestDays} to {mostDays}.");
         }
 
-        var days = await reader.ReadRecentDaysAsync(userId, end.Value, start?.Value, most, ct);
+        var days = await reader.ReadRecentDaysAsync(caller.UserId, end.Value, start?.Value, most, ct);
         return Results.Ok(new RecentDaysDto(
             [.. days.Select(day => new RecentDayDto(
                 LocalDatePattern.Iso.Format(day.Date), day.Year, AssetDtoMapper.ToDto(day.Memory), day.Seen))]));

@@ -130,10 +130,11 @@ public sealed class BootstrapResetServiceTests
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
         var passphrase = fixture.LoggedPassphraseFor("admin");
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(passphrase, admin.PasswordHash);
         Assert.Multiple(() =>
         {
             passphrase.ShouldBeThreeListedWords();
-            fixture.PasswordHasher.Verify(passphrase, admin.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
             admin.MustChangePassword.Should().BeTrue();
         });
         await fixture.RefreshTokens.Received(1)
@@ -151,7 +152,7 @@ public sealed class BootstrapResetServiceTests
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
-        fixture.PasswordHasher.Verify(fixture.LoggedPassphraseFor("alice"), alice.PasswordHash).Should().BeTrue();
+        (await fixture.PasswordHasher.VerifiesAsync(fixture.LoggedPassphraseFor("alice"), alice.PasswordHash)).Should().BeTrue();
     }
 
     [Fact]
@@ -165,11 +166,12 @@ public sealed class BootstrapResetServiceTests
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(fixture.LoggedPassphraseFor("mira"), mira.PasswordHash);
         Assert.Multiple(() =>
         {
             mira.IsAdmin.Should().BeTrue();
             adminWhenSaved.Should().BeTrue();
-            fixture.PasswordHasher.Verify(fixture.LoggedPassphraseFor("mira"), mira.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
         });
     }
 
