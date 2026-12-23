@@ -528,11 +528,11 @@ partial class UserSecurityStampLock
 
                 b.Property<Instant>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
-                    .HasComment("When the count starts again: the idle window after the last wrong try, or the cooldown's end.");
+                    .HasComment("When the count starts again: the idle window after the last try, or the cooldown's end.");
 
                 b.Property<int>("Failures")
                     .HasColumnType("integer")
-                    .HasComment("Wrong tries since the count last started; at SignInTries.Allowed the name is in a cooldown.");
+                    .HasComment("Tries since the count last started; at SignInTries.Allowed the name is in a cooldown, and a later try is not checked.");
 
                 b.HasKey("NameHash");
 
@@ -540,7 +540,7 @@ partial class UserSecurityStampLock
 
                 b.ToTable("SignInFailures", t =>
                     {
-                        t.HasComment("Wrong sign-in tries per typed name, whether or not an account has that name. Written only by the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset.");
+                        t.HasComment("Sign-in tries per typed name, each counted before its check, whether or not an account has that name. Written only by the API, outside SaveChanges; a row is deleted once expired, on success and on a password reset.");
                     });
             });
 
