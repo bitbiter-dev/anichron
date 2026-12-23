@@ -147,7 +147,7 @@ public sealed class AuthEndpointsTests
     {
         var auth = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
-        var http = NewHttpWithCookie("refresh_token", "cookie_tok");
+        var http = NewHttpWithCookie("__Host-refresh_token", "cookie_tok");
         auth.RefreshAsync("cookie_tok", Arg.Any<CancellationToken>())
             .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), new User()));
 
@@ -178,7 +178,7 @@ public sealed class AuthEndpointsTests
     {
         var auth = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
-        var http = NewHttpWithCookie("refresh_token", "cookie_tok");
+        var http = NewHttpWithCookie("__Host-refresh_token", "cookie_tok");
 
         await AuthEndpoints.RefreshAsync(http, auth, mapper, new RefreshRequest("body_tok"), CancellationToken.None);
 
@@ -197,7 +197,7 @@ public sealed class AuthEndpointsTests
     {
         var auth = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
-        var http = NewHttpWithCookie("refresh_token", "cookie_tok");
+        var http = NewHttpWithCookie("__Host-refresh_token", "cookie_tok");
 
         await AuthEndpoints.LogoutAsync(http, SignedIn.As(UserId), auth, mapper, new RefreshRequest("body_tok"), CancellationToken.None);
 
@@ -212,7 +212,7 @@ public sealed class AuthEndpointsTests
 
         var result = await AuthEndpoints.LogoutAsync(NewHttp(), SignedIn.As(UserId), auth, mapper, request: null, CancellationToken.None);
 
-        mapper.Received(1).ClearSessionCookies(Arg.Any<HttpContext>());
+        mapper.Received(1).ClearSession(Arg.Any<HttpContext>());
         await auth.Received(1).SignOutAsync(UserId, null, Arg.Any<CancellationToken>());
         result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(204);
     }
@@ -222,11 +222,11 @@ public sealed class AuthEndpointsTests
     {
         var auth = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
-        var http = NewHttpWithCookie("refresh_token", "cookie_tok");
+        var http = NewHttpWithCookie("__Host-refresh_token", "cookie_tok");
 
         var result = await AuthEndpoints.LogoutAsync(http, SignedIn.As(UserId), auth, mapper, request: null, CancellationToken.None);
 
-        mapper.Received(1).ClearSessionCookies(Arg.Any<HttpContext>());
+        mapper.Received(1).ClearSession(Arg.Any<HttpContext>());
         await auth.Received(1).SignOutAsync(UserId, "cookie_tok", Arg.Any<CancellationToken>());
         result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(204);
     }
@@ -240,7 +240,7 @@ public sealed class AuthEndpointsTests
         var result = await AuthEndpoints.LogoutAsync(
             NewHttp(), SignedIn.As(UserId), auth, mapper, new RefreshRequest("body_tok"), CancellationToken.None);
 
-        mapper.Received(1).ClearSessionCookies(Arg.Any<HttpContext>());
+        mapper.Received(1).ClearSession(Arg.Any<HttpContext>());
         await auth.Received(1).SignOutAsync(UserId, "body_tok", Arg.Any<CancellationToken>());
         result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(204);
     }
@@ -255,7 +255,7 @@ public sealed class AuthEndpointsTests
             NewHttpWithCookie("refresh_token", "cookie_tok"), new ClaimsPrincipal(), auth, mapper, request: null, CancellationToken.None);
 
         result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(401);
-        mapper.DidNotReceive().ClearSessionCookies(Arg.Any<HttpContext>());
+        mapper.DidNotReceive().ClearSession(Arg.Any<HttpContext>());
         await auth.DidNotReceive().SignOutAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 }

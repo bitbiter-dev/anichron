@@ -4,7 +4,6 @@ using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text;
@@ -52,7 +51,7 @@ public sealed class RequestBodyBindingTests
                 services.AddSingleton(Substitute.For<IUserRepository>());
                 services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
                 services.AddSingleton(Substitute.For<IAdminResponseMapper>());
-                services.AddSingleton(new AuthCookieSettings { SameSite = SameSiteMode.Strict, RefreshTokenDays = 7 });
+                services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
                 services.AddSingleton(Substitute.For<IClock>());
                 services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
             });
@@ -92,6 +91,54 @@ public sealed class RequestBodyBindingTests
         { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ """{"assetIds":null,"hidden":false}""" },
         { "PATCH", "/api/v1/assets/interactions", /*lang=json,strict*/ """{"assetIds":["bbbbbbbb-0000-0000-0000-000000000002"]}""" },
     };
+
+    private static readonly string TooLong = new('a', 1025);
+    private static readonly string Longest = new('a', 1024);
+
+    public static TheoryData<string, string, string> BodiesWithAFieldTooLong => new()
+    {
+        { "/api/v1/auth/login", "usernameOrEmail", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
+        { "/api/v1/auth/login", "password", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
+        { "/api/v1/auth/login/mobile", "usernameOrEmail", $$"""{"usernameOrEmail":"{{TooLong}}","password":"SecurePass1!"}""" },
+        { "/api/v1/auth/login/mobile", "password", $$"""{"usernameOrEmail":"alice","password":"{{TooLong}}"}""" },
+        { "/api/v1/users/me/password", "currentPassword", $$"""{"currentPassword":"{{TooLong}}","newPassword":"NewPass1!"}""" },
+        { "/api/v1/users/me/password", "newPassword", $$"""{"currentPassword":"OldPass1!","newPassword":"{{TooLong}}"}""" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BodiesWithAFieldTooLong))]
+    public async Task Body_FieldLongerThanAnyCredential_IsAFieldProblemAndReachesNoServiceAsync(string path, string field, string json)
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(app, HttpMethod.Post, path, json);
+
+        await AssertFieldProblemAsync(response, 400, "credential_too_long", field, $"{field} must be no longer than 1024 characters.");
+        auth.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("/api/v1/auth/login")]
+    [InlineData("/api/v1/auth/login/mobile")]
+    public async Task Login_FieldsAtTheLongestCredential_ReachTheServiceAsync(string path)
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(app, HttpMethod.Post, path, $$"""{"usernameOrEmail":"{{Longest}}","password":"{{Longest}}"}""");
+
+        await auth.Received(1).LoginAsync(Longest, Longest, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePassword_FieldsAtTheLongestCredential_ReachTheServiceAsync()
+    {
+        await using var app = await StartAsync();
+
+        using var response = await SendAsync(
+            app, HttpMethod.Post, "/api/v1/users/me/password", $$"""{"currentPassword":"{{Longest}}","newPassword":"{{Longest}}"}""");
+
+        await auth.Received(1).ChangePasswordAsync(CallerId, Longest, Longest, Arg.Any<CancellationToken>());
+    }
 
     [Theory]
     [MemberData(nameof(BodiesMissingARequiredField))]

@@ -14,7 +14,7 @@ mkdir -p "$bin"
 cat >"$bin/docker" <<'EOF'
 #!/usr/bin/env bash
 project=${COMPOSE_PROJECT_NAME:-}
-echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} project=$project]" >>"$FAKE_STATE/calls"
+echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} library=${E2E_LIBRARY:-} project=$project]" >>"$FAKE_STATE/calls"
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pull-fails" ] || exit 1; exit 0 ;;
   build) exit 0 ;;
@@ -34,6 +34,8 @@ case " $* " in
       echo "Temporary password for admin 'admin': calm-river-stone (change it)"
     fi ;;
   *' logs '*) echo 'the stack log' ;;
+  *' ps -q anichron-db '*)
+    if ! $old && [ -e "$FAKE_STATE/db-recreated" ]; then echo db-recreated; else echo db-container; fi ;;
   *' ps '*)
     echo anichron-db
     [ -e "$FAKE_STATE/refused" ] && [ ! -e "$FAKE_STATE/refusal-starts" ] || printf 'anichron-api\nanichron-worker\n' ;;
@@ -170,6 +172,7 @@ steps() {
     -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start \1 \2/p' \
     -e 's/^docker compose .* up --detach .*\[api=\(.*\) worker=.* project=\(.*\)\]$/up \1 \2/p' \
     -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.* project=\(.*\)\]$/migrate \1 \2/p' \
+    -e 's/^docker compose .* run .*--entrypoint chown anichron-worker -R 1654:1654 \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_dump.*\[api=.* project=\(.*\)\]$/dump \1/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_restore.*\[api=.* project=\(.*\)\]$/load \1/p' \
     -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
@@ -186,6 +189,7 @@ seed https://localhost:8444 calm-river-stone
 dump anichron-upgrade
 stop
 migrate new-api anichron-upgrade
+own the proxies new-api anichron-upgrade
 up new-api anichron-upgrade
 read-back anichron-upgrade
 start $old_api anichron-upgrade
@@ -211,6 +215,13 @@ assert_contains "the summary says the release refused the upgraded database" 're
 assert_contains "the release's own seed runs, from its checkout" "pnpm --dir $work/tmp/" \
   "$(calls | grep upgrade-seed)"
 assert_contains "the checkout's read-back runs" "pnpm --dir $repo/src/Anichron.UI upgrade-read-back" "$(calls)"
+compose_calls() { calls | grep '^docker compose '; }
+assert_eq "the release's images run only on the release's own E2E stack" '' \
+  "$(compose_calls | grep "api=$old_api " | grep -v -- "-f $work/tmp/upgrade-check-from\.[^/]*/previous/src/docker-compose.e2e.yml ")"
+assert_eq "the new images run only on the checkout's E2E stack" '' \
+  "$(compose_calls | grep 'api=new-api ' | grep -v -- "-f $repo/src/docker-compose.e2e.yml ")"
+assert_eq "every stack mounts the checkout's library, not the release's LFS pointers" '' \
+  "$(compose_calls | grep -v -- "library=$repo/src/Anichron.UI/e2e/media/mira ")"
 
 echo 'the checks'
 
@@ -259,6 +270,12 @@ out=$(check 2>&1); status=$?
 assert_ran 'a new stack that does not become healthy fails' 1 'did not become healthy' "$status" "$out"
 assert_lacks 'an unhealthy stack reads nothing back' 'upgrade-read-back' "$(calls)"
 assert_contains 'an unhealthy stack still lists the added ids' "- \`2_Second\`" "$(summary)"
+
+reset
+touch "$state/db-recreated"
+out=$(check 2>&1); status=$?
+assert_ran "a new stack that recreates the release's database is not a check result" 2 'recreated the database container' "$status" "$out"
+assert_lacks 'a recreated database reads nothing back' 'upgrade-read-back' "$(calls)"
 
 reset
 echo '  1) read-back.ts › each interaction is still on its asset: liked expected true' >"$state/read-back-out"
@@ -371,7 +388,7 @@ assert_contains "a ref's API image is built from its checkout" \
   "docker build --quiet -f $work/tmp/" "$(calls | grep 'anichron-api:upgrade-from')"
 assert_contains "a ref's Worker image is built" '-t anichron-worker:upgrade-from' "$(calls)"
 assert_contains "a ref's images start the stack" \
-  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from project=anichron-upgrade]' "$(calls)"
+  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from library=' "$(calls)"
 
 reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere

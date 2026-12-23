@@ -169,7 +169,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck"
 
-      - name: Compose files resolve, and a testbed branch run is throwaway
+      - name: Compose files resolve, publish on loopback only, and a testbed branch run is throwaway
         run: scripts/compose-guard.sh
 
       # Regenerates docs/schema.sql and fails if anything moved. No database is needed —

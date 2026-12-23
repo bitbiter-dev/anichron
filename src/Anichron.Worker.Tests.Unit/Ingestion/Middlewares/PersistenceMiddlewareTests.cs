@@ -101,7 +101,7 @@ public sealed class PersistenceMiddlewareTests
         fx.NextCalled.Should().BeTrue();
         fx.Logger.Collector.GetSnapshot().Should().ContainSingle()
             .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Information
-                && r.Message == "Persisted photo.jpg as asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+                && r.Message == "Persisted asset eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
     }
 
     [Fact]

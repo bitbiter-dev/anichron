@@ -8,28 +8,32 @@
 #      skipped, its images $DOCKERHUB_USERNAME/anichron-{api,worker}:<tag
 #      without v>, pulled. With --from, it is <ref>, its images built from it as
 #      anichron-{api,worker}:upgrade-from.
-#   2. The checkout's E2E stack (src/docker-compose.e2e.yml), as the compose
-#      project anichron-upgrade on https://localhost:8444, starts with the
-#      previous images, and the previous version's own seed fills it
+#   2. The previous version's own E2E stack (its src/docker-compose.e2e.yml,
+#      with E2E_LIBRARY the checkout's media), as the compose project
+#      anichron-upgrade on https://localhost:8444, starts with the previous
+#      images, and the previous version's own seed fills it
 #      (`pnpm upgrade-seed` in a worktree of it, src/Anichron.UI/upgrade/).
 #      Then the dump of docs/self-hosting.md, "Back up", backs it up.
 #   3. The history the previous version left must hold only ids this
 #      checkout's migrations carry, and each of its migrations' <id>.cs must be
 #      unchanged since the previous version.
-#   4. The new images migrate it, start healthy, and the checkout's read-back
+#   4. On the checkout's E2E stack, the new images migrate it, the doc's
+#      "Upgrade" gives the proxies to the Worker's user, the new images start
+#      healthy on the same database container, and the checkout's read-back
 #      (`pnpm upgrade-read-back`) finds everything the seed's manifest lists.
 #   5. When they added a migration, "Roll back": the doc's start with the
-#      previous images fails, anichron-migrate naming each added id, the API
+#      previous images and stack fails, anichron-migrate naming each added id, the API
 #      and Worker not running and the history as it was; then the new images
 #      start healthy again.
 #   6. "Restore" by its first way, removing the database, loads the dump for
-#      the previous images, and the previous version's read-back finds it all.
+#      the previous images and stack, and the previous version's read-back
+#      finds it all.
 #   7. "Restore" by its second way, a new project (anichron-upgrade-restored),
 #      loads the dump for the new images, and the checkout's read-back finds it.
 #      No restore may log a temporary password: anichron-migrate seeded no admin.
 # The doc's commands are the bash blocks it marks <!-- upgrade-check: <name> -->,
-# run from --out with src/docker-compose.yml swapped for the E2E stack; the
-# proxy folder is the E2E stack's volume, so its copy is not run.
+# run from --out with src/docker-compose.yml swapped for the E2E stack in use;
+# the proxy folder is the E2E stack's volume, so its copy is not run.
 # The seed's entry point binds every release: `pnpm upgrade-seed` with
 # UPGRADE_BASE_URL, UPGRADE_ADMIN_PASSWORD and UPGRADE_MANIFEST, and so does
 # the read-back's: `pnpm upgrade-read-back` with UPGRADE_BASE_URL and
@@ -66,7 +70,8 @@ new_api="$1"
 new_worker="$2"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-compose_file="$root/src/docker-compose.e2e.yml"
+new_compose_file="$root/src/docker-compose.e2e.yml"
+compose_file="$new_compose_file"
 doc="$root/docs/self-hosting.md"
 migrations=src/Anichron.Core/Migrations
 base_url=https://localhost:8444
@@ -150,9 +155,13 @@ say "writing to $out"
 work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/upgrade-check-from.XXXXXXXX")" && pwd)
 previous="$work/previous"
 
-export COMPOSE_PROJECT_NAME=anichron-upgrade E2E_PORT=8444
+export COMPOSE_PROJECT_NAME=anichron-upgrade E2E_PORT=8444 E2E_LIBRARY="$root/src/Anichron.UI/e2e/media/mira"
 compose() { docker compose -f "$compose_file" "$@"; }
 export_images() { export E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2"; }
+# previous_version, new_version: the images, and the E2E stack they ship with.
+previous_version() { export_images "$old_api" "$old_worker"; compose_file="$previous/src/docker-compose.e2e.yml"; }
+new_version() { export_images "$new_api" "$new_worker"; compose_file="$new_compose_file"; }
+database_container() { compose ps -q anichron-db; }
 migration_history() {
   compose exec -T anichron-db psql -U anichron_e2e -d anichron -AtX \
     -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1'
@@ -255,9 +264,10 @@ else
 fi
 
 say "starting $label on $base_url"
-export_images "$old_api" "$old_worker"
+previous_version
 started=true
 compose up --detach --wait --quiet-pull >&2 || broken "the stack of $label did not start"
+database=$(database_container) || broken "docker could not list the database of $label"
 password=$("$root/scripts/migrate-passphrase.sh" "$compose_file") || broken "$label logged no temporary password"
 
 say "seeding with the seed of $label"
@@ -288,14 +298,17 @@ while read -r id; do
 done <"$out/history-before.txt"
 
 say 'migrating with the new images'
-export_images "$new_api" "$new_worker"
+new_version
 migrated=0
 compose run --rm -T --no-deps anichron-migrate >"$out/migrate.log" 2>&1 || migrated=$?
 migration_history >"$out/history-after.txt" || broken 'psql could not read the migration history'
 added=$(comm -13 <(sort "$out/history-before.txt") <(sort "$out/history-after.txt"))
 [ "$migrated" -eq 0 ] || failed "anichron-migrate exited $migrated (migrate.log)"
 
+doc_step own-proxies
 compose up --detach --wait --quiet-pull >&2 || failed 'the new API or Worker did not become healthy (stack.log)'
+[ "$(database_container)" = "$database" ] \
+  || broken "the new stack recreated the database container of $label, so the seeded database is gone: its anichron-db must resolve as $label's does"
 
 say 'reading back what the seed made'
 pnpm --dir "$root/src/Anichron.UI" install --frozen-lockfile >&2 \
@@ -305,7 +318,7 @@ read_back "$root/src/Anichron.UI" read-back \
 
 if [ -n "$added" ]; then
   say "rolling back: $label must refuse the upgraded database"
-  export_images "$old_api" "$old_worker"
+  previous_version
   if run_doc_command start; then
     failures+=("$label started on the database the new images migrated")
   else
@@ -323,7 +336,7 @@ if [ -n "$added" ]; then
   migration_history >"$out/history-roll-back.txt" || broken 'psql could not read the migration history'
   cmp -s "$out/history-after.txt" "$out/history-roll-back.txt" || failures+=("rolling back to $label changed the migration history")
   say 'running the new images again'
-  export_images "$new_api" "$new_worker"
+  new_version
   doc_step start
   compose up --detach --wait --quiet-pull >&2 || failed 'the new images did not become healthy again after the roll back (stack.log)'
 else
@@ -332,7 +345,7 @@ fi
 
 say "restoring the back-up for $label into the removed database"
 stack_log
-export_images "$old_api" "$old_worker"
+previous_version
 doc_step remove-database
 restore "$label" "$previous/src/Anichron.UI" read-back-release
 
@@ -340,7 +353,7 @@ say 'restoring the back-up for the new images into a new project'
 stack_log
 doc_step keep-database
 export COMPOSE_PROJECT_NAME=anichron-upgrade-restored
-export_images "$new_api" "$new_worker"
+new_version
 restore 'the new images' "$root/src/Anichron.UI" read-back-restored
 
 [ "${#failures[@]}" -eq 0 ] || failed

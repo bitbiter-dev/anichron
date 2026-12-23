@@ -34,7 +34,9 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 - **Dedup is per storage config.** One *active* asset per `(StorageConfigId, ContentHash)`: a partial unique index, which is how a moved file finds its row again. The same bytes under two configs are two assets. A global unique `ContentHash` would break multi-user (`ModelInvariantsTests`).
 - **One asset per path** within a config, soft-deleted rows included, so auto-restore finds a row at its path.
 - **A soft-deleted row always has a `SoftDeleteReason` and an active row never does** (check constraint `CK_MediaAssets_SoftDeleteReason`).
-- **`RootPath` is canonical, globally unique, strictly inside `/data/originals`, and never nests** in another config's root (`StoragePath.Canonicalize`, `Overlaps`).
+- **`RootPath` is canonical, globally unique, strictly inside `/data/originals`, and never nests** in another config's root, in any letter case (`StoragePath.Canonicalize`, `Overlaps`).
+  - The case rule holds on a case-insensitive mount, where `Mira` and `mira` are one folder. On a case-sensitive one it refuses two roots that differ only in case.
+  - The nesting check is not atomic with the insert, so two writers at once can still add nested roots. Accepted: only an admin (`AdminStorageConfigService`) or the operator's start-up configuration (`WorkerInitializer`) writes a root.
 - **`Month`/`Day` are columns** with a composite index, so On This Day is an index lookup rather than an `EXTRACT()` scan.
 - **The soft-delete filter is the only global query filter.** It covers `MediaAsset` and everything hanging off it. Per-user rules (hidden, ownership) are query-level, because the Worker shares the context and has no user (`ModelInvariantsTests`).
 - **Username and email are normalised by a value converter**, on writes and comparisons alike. The InMemory provider skips it for query parameters, so test reads through `ToQueryString()` on Npgsql.

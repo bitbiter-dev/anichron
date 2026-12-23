@@ -140,7 +140,7 @@ internal sealed partial class IngestionPipelineRunner(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information,
+        [LoggerMessage(Level = LogLevel.Debug,
             Message = "Cleaned up {Count} proxy file(s) after a failed ingestion of {RelativePath}.")]
         public static partial void Compensated(ILogger logger, int count, string relativePath);
 

@@ -11,7 +11,7 @@ public interface IUserRepository
     Task<User?> FindByIdAsync(Guid id, CancellationToken ct);
     Task<Guid?> FindSecurityStampAsync(Guid id, CancellationToken ct);
     Task<User?> FindByCredentialAsync(string credential, CancellationToken ct);
-    Task<User?> FindAdminByUsernameAsync(string username, CancellationToken ct);
+    Task<User?> FindByUsernameAsync(string username, CancellationToken ct);
     Task<List<User>> FindAdminsAsync(int take, CancellationToken ct);
     Task<List<User>> GetAllAsync(CancellationToken ct);
     Task<User?> FindByIdWithConfigsAsync(Guid id, CancellationToken ct);
@@ -40,8 +40,8 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
         => db.Users.FirstOrDefaultAsync(
             u => u.Username == credential || u.Email == credential, ct);
 
-    public Task<User?> FindAdminByUsernameAsync(string username, CancellationToken ct)
-        => db.Users.FirstOrDefaultAsync(u => u.IsAdmin && u.Username == username, ct);
+    public Task<User?> FindByUsernameAsync(string username, CancellationToken ct)
+        => db.Users.FirstOrDefaultAsync(u => u.Username == username, ct);
 
     public Task<List<User>> FindAdminsAsync(int take, CancellationToken ct)
         => db.Users.Where(u => u.IsAdmin).Take(take).ToListAsync(ct);

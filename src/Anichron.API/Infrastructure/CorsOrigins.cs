@@ -20,9 +20,4 @@ internal static class CorsOrigins
                     .AllowCredentials());
         }
     }
-
-    // SameSite=None is required when the UI and API are on different origins so browsers
-    // send the cookie on cross-origin requests. SameSite=Strict is safer for same-origin.
-    internal static SameSiteMode RefreshCookieSameSite(string[] allowedOrigins)
-        => allowedOrigins.Length > 0 ? SameSiteMode.None : SameSiteMode.Strict;
 }
