@@ -30,12 +30,13 @@ internal sealed record WizardSeams(
 /// <remarks>
 /// <para>
 /// A run asks for the device; when that device has an unfinished report, it resumes it at its next unanswered check,
-/// with its scope. Otherwise it has the testbed pull the latest build and offers to reload onto it, then asks for the
+/// with its scope, its progress and the area's answers to undo. Otherwise it has the testbed pull the latest build and offers to reload onto it, then asks for the
 /// scope (<see cref="Scopes"/>) and the OS and browser versions.
 /// </para>
 /// <para>
-/// Each area opens with its summary and the state to start in; then the wizard runs its setup, asks each check and ends
-/// with "Anything else?". Each prompt shows its keys. An issue or note takes dragged-in images, moved into the report's
+/// Each area opens with its summary and the state to start in; then the wizard runs its setup (a failed one is tried
+/// again, or the area skipped after its reset), asks each check and ends with "Anything else?", which the report then
+/// lists in <c>areasDone</c>. Each prompt shows its keys. An issue or note takes dragged-in images, moved into the report's
 /// folder, and every answer but ok saves the testbed's logs from when the check was shown. The reset of an area whose
 /// setup ran runs at its end and on every exit. The report is written after every answer and undo.
 /// </para>
@@ -58,7 +59,6 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     private JsonNode checks = new JsonObject();
     private TimeSpan tick;
     private Run? run;
-    private string? lastArea;
     private Dictionary<string, string> previous = [];
     private int total;
     private int areasToAsk;
@@ -69,6 +69,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     private bool resetFailed;
 
     private TextWriter Out => seams.Output;
+
+    private string ResumeHint => $"Run scripts/hands-on.sh again to resume {Current.Report}.\n";
 
     private Run Current => run!;
 
@@ -97,9 +99,12 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
         catch (QuitException)
         {
-            await SayAsync(run is null
-                ? "\nStopped.\n"
-                : $"\nStopped. Run scripts/hands-on.sh again to resume {run.Report}.\n");
+            await SayAsync(run is null ? "\nStopped.\n" : $"\nStopped. {ResumeHint}");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested && run is not null)
+        {
+            await SayAsync($"\n{ResumeHint}");
+            throw;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -141,7 +146,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         var areas = Areas.Count;
         for (var i = 0; i < areas; i++)
         {
-            var n = Askable(i).Count;
+            var n = InScope(i).Count;
             total += n;
             if (n > 0)
                 areasToAsk++;
@@ -190,11 +195,6 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
                 unfinished,
                 device,
                 Scopes.FirstOrDefault(known => known.Name == name) ?? throw new ToolStopException($"{unfinished} has an unknown scope: {name}"));
-            var answeredAreas = resumed["results"]!.AsArray()
-                .Where(result => (string?)result!["reason"] != "area skipped")
-                .Select(result => (string)result!["area"]!)
-                .ToHashSet();
-            lastArea = Areas.Select(area => (string)area!["id"]!).LastOrDefault(answeredAreas.Contains);
             await SayAsync($"Resuming {unfinished} ({name}).\n");
             var now = await StatusAsync(ct);
             if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
@@ -223,6 +223,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             ["build"] = status["build"]?.DeepClone(),
             ["started"] = started,
             ["finished"] = null,
+            ["areasDone"] = new JsonArray(),
             ["results"] = new JsonArray(),
         });
     }
@@ -282,84 +283,134 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         return latest;
     }
 
-    private List<JsonNode> Askable(int area)
+    private List<JsonNode> InScope(int area)
     {
-        var answered = Load()["results"]!.AsArray().Select(result => (string)result!["id"]!).ToHashSet();
+        var all = Areas[area]!["checks"]!.AsArray().Select(check => check!);
         return
         [
-            .. Areas[area]!["checks"]!.AsArray().Select(check => check!)
-                .Where(check => !check.AsObject().ContainsKey("notCovered")
-                    && check["devices"]!.AsArray().Any(d => (string?)d == Current.Device)
-                    && !answered.Contains((string)check["id"]!)
-                    && Current.Scope.Asks(check, previous)),
+            .. all.Where(check => !check.AsObject().ContainsKey("notCovered")
+                && check["devices"]!.AsArray().Any(d => (string?)d == Current.Device)
+                && Current.Scope.Asks(check, previous)),
         ];
+    }
+
+    private HashSet<string> AnsweredIds() => [.. Load()["results"]!.AsArray().Select(result => (string)result!["id"]!)];
+
+    private int Next(List<JsonNode> list, int from)
+    {
+        var answered = AnsweredIds();
+        while (from < list.Count && answered.Contains((string)list[from]["id"]!))
+            from++;
+        return from;
+    }
+
+    private List<Answered> Resumed(string areaId, List<JsonNode> list)
+    {
+        var ids = list.ConvertAll(check => (string)check["id"]!);
+        var resumed = new List<Answered>();
+        foreach (var result in Load()["results"]!.AsArray().Select(result => result!.AsObject()))
+        {
+            if ((string)result["area"]! != areaId || (string?)result["reason"] == "area skipped")
+                continue;
+            var at = ids.IndexOf((string)result["id"]!);
+            var images = result["images"]?.AsArray() ?? [];
+            resumed.Add(new Answered(result, at < 0 ? ids.Count : at, (string?)result["log"], [.. images.Select(image => ((string?)null, (string)image!))]));
+        }
+
+        return [.. resumed.OrderBy(answered => (string)answered.Result["answeredAt"]!, StringComparer.Ordinal).ThenBy(answered => answered.Position)];
     }
 
     private async Task RunAreaAsync(int i, CancellationToken ct)
     {
-        var todo = Askable(i);
+        var list = InScope(i);
         var area = Areas[i]!;
         var areaId = (string)area["id"]!;
         var name = (string)area["name"]!;
         answers.Clear();
-        if (todo.Count == 0)
+        if (list.Count > 0)
+            areaNumber++;
+        position = Next(list, 0);
+        if (position == list.Count && (!Shown(areaId) || AreasDone().Contains(areaId)))
         {
-            if (areaId != lastArea)
+            asked += list.Count;
+            return;
+        }
+
+        if (position < list.Count)
+        {
+            await SayAsync($"\n== {name} (area {areaNumber} of {areasToAsk}) ==\n{area["summary"]}\nStart in: {area["startIn"]}\n");
+            var start = await ChooseAsync("Enter start  s skip area  q stop", "_sq", 0, ct);
+            if (start.Key == 's')
+            {
+                await SkipAreaAsync(areaId, list, ct);
+                asked += list.Count;
                 return;
+            }
+
+            if (start.Key == 'q')
+                throw Stopped();
+        }
+        else
+        {
             await SayAsync($"\n== {name} ==\nTap around: {area["tapAround"]}\n");
-            position = 0;
-            await AnythingElseUntilDoneAsync(areaId, ct);
-            return;
         }
 
-        areaNumber++;
-        await SayAsync($"\n== {name} (area {areaNumber} of {areasToAsk}) ==\n{area["summary"]}\nStart in: {area["startIn"]}\n");
-        var start = await ChooseAsync("Enter start  s skip area  q stop", "_sq", 0, ct);
-        if (start.Key == 's')
-        {
-            await SkipAreaAsync(areaId, todo, ct);
-            asked += todo.Count;
-            return;
-        }
-
-        if (start.Key == 'q')
-            throw Stopped();
-        pendingReset = i;
-        foreach (var command in Commands(area["setup"]))
-        {
-            if (!await TestbedRunAsync(command, ct))
-                throw new ToolStopException($"the setup {Listed(command)} failed");
-        }
-
-        position = 0;
-        var done = false;
-        while (!done)
-        {
-            if (position == todo.Count)
-                done = await AnythingElseUntilDoneAsync(areaId, ct, once: true);
-            else if (!await AskCheckAsync(areaId, name, todo[position], todo.Count, asked + position + 1, ct))
-                await UndoAsync();
-            else if (++position == todo.Count)
-                await SayAsync($"\nTap around: {area["tapAround"]}\n");
-        }
-
-        await ResetAsync(ct);
-        asked += todo.Count;
-    }
-
-    private async Task<bool> AnythingElseUntilDoneAsync(string areaId, CancellationToken ct, bool once = false)
-    {
+        answers.AddRange(Resumed(areaId, list));
+        var setUp = false;
         while (true)
         {
-            var outcome = await AnythingElseAsync(areaId, ct);
-            if (outcome == Outcome.Done)
-                return true;
-            if (outcome == Outcome.Undo)
-                await UndoAsync();
-
-            if (once)
-                return false;
+            if (position == list.Count)
+            {
+                var outcome = await AnythingElseAsync(areaId, ct);
+                if (outcome == Outcome.Done)
+                    break;
+                if (outcome == Outcome.Undo)
+                    await UndoAsync();
+            }
+            else if (!setUp && !await SetUpAsync(i, ct))
+            {
+                await ResetAsync(ct);
+                await SkipAreaAsync(areaId, list, ct);
+                asked += list.Count;
+                return;
+            }
+            else
+            {
+                setUp = true;
+                if (!await AskCheckAsync(areaId, name, list[position], list.Count, asked + position + 1, ct))
+                    await UndoAsync();
+                else if ((position = Next(list, position + 1)) == list.Count)
+                    await SayAsync($"\nTap around: {area["tapAround"]}\n");
+            }
         }
+
+        Write(document => (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId));
+        await ResetAsync(ct);
+        asked += list.Count;
+    }
+
+    private bool Shown(string areaId)
+        => Load()["results"]!.AsArray().Any(result => (string)result!["area"]! == areaId && (string?)result["reason"] != "area skipped");
+
+    private HashSet<string> AreasDone() => [.. (Load()["areasDone"]?.AsArray() ?? []).Select(area => (string)area!)];
+
+    private async Task<bool> SetUpAsync(int i, CancellationToken ct)
+    {
+        pendingReset = i;
+        foreach (var command in Commands(Areas[i]!["setup"]))
+        {
+            while (!await TestbedRunAsync(command, ct))
+            {
+                await SayAsync($"  the setup {Listed(command)} failed\n");
+                var key = await ChooseAsync("r try again  s skip area  q stop", "rsq", 0, ct);
+                if (key.Key == 's')
+                    return false;
+                if (key.Key == 'q')
+                    throw Stopped();
+            }
+        }
+
+        return true;
     }
 
     private static IEnumerable<IReadOnlyList<string>> Commands(JsonNode? list)
@@ -369,8 +420,10 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private static string Listed(IReadOnlyList<string> command) => Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]));
 
-    private async Task SkipAreaAsync(string areaId, List<JsonNode> todo, CancellationToken ct)
+    private async Task SkipAreaAsync(string areaId, List<JsonNode> list, CancellationToken ct)
     {
+        var answered = AnsweredIds();
+        var todo = list.Where(check => !answered.Contains((string)check["id"]!)).ToList();
         var knobs = await KnobsAsync(ct);
         var at = Now();
         Write(document =>
@@ -400,6 +453,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     {
         var id = (string)check["id"]!;
         var command = check["command"] is JsonArray words ? (IReadOnlyList<string>)[.. words.Select(word => (string)word!)] : null;
+        var again = command;
         var wait = (int?)check["wait"] ?? 0;
         var question = new Question(Base(check, areaId), id, Now());
         commandLog.Clear();
@@ -434,7 +488,16 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
 
         var timerLabel = wait > 0 ? "  t timer" : "";
-        var answer = await ChooseAsync($"Enter ok  i issue  s skip  n note{timerLabel}{undoLabel}  q stop", "_isnq" + undoKey, wait, ct);
+        var (againKey, againLabel) = again is null ? ("", "") : ("r", "  r run again");
+        var prompt = $"Enter ok  i issue  s skip  n note{againLabel}{timerLabel}{undoLabel}  q stop";
+        var answer = await ChooseAsync(prompt, "_isnq" + againKey + undoKey, wait, ct);
+        while (answer.Key == 'r')
+        {
+            if (!await TestbedRunAsync(again!, ct))
+                await SayAsync("  the command failed\n");
+            answer = await ChooseAsync(prompt, "_isnq" + againKey + undoKey, wait, ct);
+        }
+
         switch (answer.Key)
         {
             case 'i' or 'n':
@@ -512,8 +575,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         var picked = new List<string>();
         while (true)
         {
-            await SayAsync("Images (drag them in, Enter when done)? ");
-            var paths = DraggedPaths.Split(await seams.Keys.ReadLineAsync(ct) ?? throw Stopped());
+            await SayAsync("Images (drag them in, Enter when done; they move beside the report)? ");
+            var paths = DraggedPaths.Split(await seams.Keys.ReadLineAsync(ct) ?? throw Stopped(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             if (paths.Count == 0)
                 return picked;
             var line = new List<string>();
@@ -540,7 +603,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         var at = Now();
         var knobs = await KnobsAsync(ct);
         string? log = null;
-        var moved = new List<(string From, string To)>();
+        var moved = new List<(string? From, string To)>();
         if ((string?)fields["answer"] != "ok")
         {
             Directory.CreateDirectory(Path.Combine(reportDir, stem));
@@ -587,7 +650,9 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         foreach (var (from, to) in last.Images)
         {
             var at = Path.Combine(Current.Folder, to);
-            if (!TryMove(at, from))
+            if (from is null)
+                await SayAsync($"  {at} stays beside the report\n");
+            else if (!TryMove(at, from))
                 await SayAsync($"  {from} stays at {at}\n");
         }
 
@@ -738,7 +803,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private sealed record Question(JsonObject Result, string Name, string Shown);
 
-    private sealed record Answered(JsonObject Result, int Position, string? Log, List<(string From, string To)> Images);
+    private sealed record Answered(JsonObject Result, int Position, string? Log, List<(string? From, string To)> Images);
 
     private static QuitException Stopped() => new();
 }

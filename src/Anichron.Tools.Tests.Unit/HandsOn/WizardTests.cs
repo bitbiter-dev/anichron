@@ -126,10 +126,10 @@ public sealed class WizardTests : IAsyncDisposable
             .And.Contain("[Session 1/2 · run 1/4] session.a  (blocking)")
             .And.Contain("[Home 2/2 · run 4/4] home.b")
             .And.Contain("r runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop> r")
-            .And.Contain("expired 1 of mira's sessions\nEnter ok  i issue  s skip  n note  q stop> i")
+            .And.Contain("expired 1 of mira's sessions\nEnter ok  i issue  s skip  n note  r run again  q stop> i")
             .And.Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop>")
             .And.Contain("Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>")
-            .And.Contain("i\nWhat did you see? What did you expect? Images (drag them in, Enter when done)? ")
+            .And.Contain("i\nWhat did you see? What did you expect? Images (drag them in, Enter when done; they move beside the report)? ")
             .And.EndWith($"\nReport: {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
         output.Should().Contain("Scope? OS and version? Browser and version (or the app)? ")
@@ -611,15 +611,100 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task U_AfterAResume_DoesNothing()
+    public async Task U_AfterAResume_TakesBackTheResumedAreasAnswers_AndAsksAgain()
     {
         await RunAsync(Reports("undo-resume"), NewRun + "\nr\nq");
-        await RunAsync(Reports("undo-resume"), "1\n\nu\nq");
+        await RunAsync(Reports("undo-resume"), "1\n\nuq");
 
-        Answers(Report(Path.Combine(Reports("undo-resume"), "phone"))).Should().Be("session.a ok,session.b ok");
-        output.Should().Contain("[Session 1/1 · run 1/3] session.b");
-        var first = output.IndexOf("session.b", StringComparison.Ordinal);
-        output[first..output.IndexOf("q stop>", first, StringComparison.Ordinal)].Should().NotContain("u undo");
+        Answers(Report(Path.Combine(Reports("undo-resume"), "phone"))).Should().BeEmpty();
+        output.Should().Contain("[Session 2/2 · run 2/4] session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> u\n  took back session.a: ok\n")
+            .And.Contain("[Session 1/2 · run 1/4] session.a");
+    }
+
+    [Fact]
+    public async Task U_AfterAResume_TakesBackTheLastAnswered_NotTheReportsFirst()
+    {
+        await RunAsync(Reports("undo-order"), NewRun + "\nr\niX\nY\n\nq");
+        await RunAsync(Reports("undo-order"), "1\nu");
+
+        output.Should().Contain("took back session.b: issue");
+    }
+
+    [Fact]
+    public async Task U_AfterAResume_TakesBackTheLaterCheck_OfAnswersGivenInOneSecond()
+    {
+        timeline.Clock.AutoAdvanceAmount = TimeSpan.Zero;
+        await RunAsync(Reports("undo-tie"), NewRun + "\nr\n\nq");
+        timeline.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
+        await RunAsync(Reports("undo-tie"), "1\nu");
+
+        output.Should().Contain("took back session.b: ok");
+    }
+
+    [Fact]
+    public async Task U_AfterAResume_LeavesAnEarlierSessionsImageBesideTheReport()
+    {
+        var drop = Path.Combine(root, "drop");
+        Directory.CreateDirectory(drop);
+        await File.WriteAllTextAsync(Path.Combine(drop, "shot.png"), "", TestContext.Current.CancellationToken);
+        await RunAsync(Reports("undo-image"), NewRun + $"\nrnx\n{drop}/shot.png\n\nq");
+
+        await RunAsync(Reports("undo-image"), "1\n\nuq");
+
+        var phone = Path.Combine(Reports("undo-image"), "phone");
+        var kept = Path.Combine(phone, Stem(phone), "session.a-1.png");
+        File.Exists(kept).Should().BeTrue();
+        File.Exists(Path.Combine(phone, Stem(phone), "session.a.log")).Should().BeFalse("its log is deleted");
+        output.Should().Contain($"  {kept} stays beside the report\n  took back session.a: note");
+    }
+
+    [Fact]
+    public async Task AResumedArea_DoesNotOfferToTakeBackItsAreaSkip()
+    {
+        await RunAsync(Reports("skip-new"), NewRun + "sq");
+        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Add(JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+
+        await RunAsync(Reports("skip-new"), "1\n\nq");
+
+        output.Should().Contain("[Session 3/3 · run 3/5] session.new\nNew\nEnter ok  i issue  s skip  n note  q stop> q");
+    }
+
+    [Fact]
+    public async Task ACheckAddedBeforeAnsweredOnes_IsAsked_AndTheAnsweredOnesAreNot()
+    {
+        await RunAsync(Reports("added"), NewRun + "\nr\nq");
+        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+
+        await RunAsync(Reports("added"), "1\n\n\nq");
+
+        output.Should().Contain("[Session 1/3 · run 1/5] session.new").And.Contain("[Session 3/3 · run 3/5] session.b")
+            .And.NotContain("] session.a");
+    }
+
+    [Fact]
+    public async Task AnAreaWhoseAnythingElseEnded_IsNotAskedAgainOnResume()
+    {
+        await RunAsync(Reports("ended"), NewRun + "\nr\n\n\nq");
+        await RunAsync(Reports("ended"), "1\n\n\n\n\n");
+
+        output.Should().NotContain("== Session").And.Contain("[Home 1/2 · run 3/4] home.a");
+        var doc = Report(Path.Combine(Reports("ended"), "phone"));
+        doc["areasDone"]!.ToJsonString().Should().Be("""["session","home"]""");
+        Answers(doc).Should().Be("session.a ok,session.b ok,home.a ok,home.b ok");
+    }
+
+    [Fact]
+    public async Task AReportWithoutAreasDone_IsResumed_AndGainsThem()
+    {
+        var phone = Path.Combine(Reports("old"), "phone");
+        Directory.CreateDirectory(phone);
+        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+            {"device":"phone","scope":"blocking","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null},"finished":null,"results":[]}
+            """, TestContext.Current.CancellationToken);
+
+        (await RunAsync(Reports("old"), "1\n\nr\n\n\n\n\n")).Should().Be(0);
+
+        Report(phone)["areasDone"]!.ToJsonString().Should().Be("""["session","home"]""");
     }
 
     [Fact]
@@ -653,7 +738,7 @@ public sealed class WizardTests : IAsyncDisposable
         (await RunAsync(reports, "1\n\nsno time\n\n\n\n\n\n")).Should().Be(0);
 
         testbed.Changes.Should().Be("fast,normal,unlock", "the resumed run reruns the area's setup");
-        output.Should().Contain("Resuming ").And.Contain("[Session 1/1 · run 1/3] session.b")
+        output.Should().Contain("Resuming ").And.Contain("[Session 2/2 · run 2/4] session.b")
             .And.NotContain("The testbed runs another build");
         testbed.Calls.Should().NotContain("pull");
         var doc = Report(phone);
@@ -678,11 +763,11 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task ARunStoppedAtAnythingElse_AsksItAgainOnResume_WithoutTheSetup()
     {
         await RunAsync(Reports("else"), NewRun + "\nr\n\nq");
-        await RunAsync(Reports("else"), "1\neunlater\n\n\n\n\n\n\n");
+        await RunAsync(Reports("else"), "1\nenlater\n\n\n\n\n\n\n");
 
         Answers(Report(Path.Combine(Reports("else"), "phone"))).Should().Be("session.a ok,session.b ok,session.anything-else note,home.a ok,home.b ok");
         testbed.Changes.Should().BeEmpty();
-        output.Should().Contain("== Session ==\nTap around: Sign in and out.\nAnything else? i issue  n note  Enter done  q stop> n\n", "with nothing answered since the resume there is nothing to undo, and other keys do nothing");
+        output.Should().Contain("== Session ==\nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\n", "other keys do nothing");
     }
 
     [Fact]
@@ -735,14 +820,51 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFailedSetup_StopsTheRun_AndRunsItsReset()
+    public async Task AFailedSetup_IsSaid_AndRTriesItAgain()
     {
         testbed.Failing.Add("fast");
 
-        (await RunAsync(Reports("setup-fails"), NewRun + "\n")).Should().Be(1);
+        (await RunAsync(Reports("setup-retry"), NewRun + "\n", (Action)(() => testbed.Failing.Remove("fast")), "rq")).Should().Be(0);
 
-        output.Should().Contain("hands-on: the setup [\"fast\"] failed");
+        output.Should().Contain("fast failed\n  the setup [\"fast\"] failed\nr try again  s skip area  q stop> r\n  $ scripts/testbed.sh fast\n\n[Session 1/2 · run 1/4] session.a");
+        testbed.Changes.Should().Be("fast,fast,normal,unlock");
+    }
+
+    [Fact]
+    public async Task SAfterAFailedSetup_ResetsFirst_ThenSkipsTheArea()
+    {
+        Variant(c => c["areas"]![0]!["setup"] = JsonNode.Parse("""[["fast"], ["due", "mira"]]"""));
+        testbed.Failing.Add("due");
+
+        (await RunAsync(Reports("setup-skip"), NewRun + "\ns\n\n\n\n")).Should().Be(0);
+
+        testbed.Changes.Should().Be("fast,due mira,normal,unlock");
+        var doc = Report(Path.Combine(Reports("setup-skip"), "phone"));
+        Answers(doc).Should().Be("session.a skip,session.b skip,home.a ok,home.b ok");
+        doc["results"]!.AsArray().Where(r => (string)r!["area"]! == "session")
+            .Should().OnlyContain(r => (string)r!["reason"]! == "area skipped" && r["knobs"]!.ToJsonString() == "{}", "the reset ran before the skip was recorded");
+        output.Should().Contain("== Home (area 2 of 2) ==");
+    }
+
+    [Fact]
+    public async Task QAfterAFailedSetup_StopsTheRun_AndRunsItsReset()
+    {
+        testbed.Failing.Add("fast");
+
+        (await RunAsync(Reports("setup-fails"), NewRun + "\nq")).Should().Be(0);
+
+        output.Should().Contain("r try again  s skip area  q stop> q\n\nStopped. Run scripts/hands-on.sh again to resume ");
         testbed.Changes.Should().Be("fast,normal,unlock");
+    }
+
+    [Fact]
+    public async Task R_RunsACommandAgainAtTheAnswer_AndSaysWhenItFails()
+    {
+        (await RunAsync(Reports("again"), NewRun + "\nrr", (Action)(() => testbed.Failing.Add("expire-session")), "r\nq")).Should().Be(0);
+
+        testbed.Changes.Should().Be("fast,expire-session mira,expire-session mira,expire-session mira,normal,unlock");
+        output.Should().Contain("Enter ok  i issue  s skip  n note  r run again  q stop> r\n  $ scripts/testbed.sh expire-session mira\nexpired 1 of mira's sessions\nEnter ok  i issue  s skip  n note  r run again  q stop> r\n  $ scripts/testbed.sh expire-session mira\nexpire-session failed\n  the command failed\nEnter ok  i issue  s skip  n note  r run again  q stop> \n");
+        Answers(Report(Path.Combine(Reports("again"), "phone"))).Should().Be("session.a ok");
     }
 
     [Fact]
@@ -760,6 +882,20 @@ public sealed class WizardTests : IAsyncDisposable
 
         status.Should().Be(Dispatched.SignalCode);
         testbed.Changes.Should().Be("fast,normal,unlock");
+        var phone = Path.Combine(Reports("interrupt"), "phone");
+        writer.ToString().Should().Contain($"\nRun scripts/hands-on.sh again to resume {Directory.GetFiles(phone).Single()}.\n  $ scripts/testbed.sh normal\n");
+    }
+
+    [Fact]
+    public async Task ASignalBeforeAReport_GivesNoResumeHint()
+    {
+        using var stop = new CancellationTokenSource();
+        await using var writer = new StringWriter();
+
+        var status = await Dispatched.RunAsync("hands-on", Wizard(Reports("early"), new ScriptedKeys((Action)stop.Cancel, "1\n"), writer).RunAsync, writer, stop.Token);
+
+        status.Should().Be(Dispatched.SignalCode);
+        writer.ToString().Should().NotContain("resume");
     }
 
     [Theory]
