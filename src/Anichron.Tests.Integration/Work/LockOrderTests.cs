@@ -23,11 +23,8 @@ public sealed class LockOrderTests(PostgresServer server)
         var running = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
         await using var rival = work.CreateDbContext();
         await using var transaction = await rival.Database.BeginTransactionAsync(Ct);
-        await rival.Database.ExecuteSqlAsync($"""
-            UPDATE "WorkItems"
-            SET "Status" = 'Running', "Attempt" = 1, "ClaimedBy" = 'rival', "StartedAt" = {At(1)}, "LeaseUntil" = {At(61)}
-            WHERE "Id" = {running}
-            """, Ct);
+        await rival.Database.ExecuteSqlAsync(
+            $"""UPDATE "WorkItems" SET "Status" = 'Running', "Attempt" = 1 WHERE "Id" = {running}""", Ct);
         var queued = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
 
         var claiming = work.Store.ClaimAsync(WorkGate.Claimant, null, At(2), Lease, Ct);
@@ -122,7 +119,11 @@ public sealed class LockOrderTests(PostgresServer server)
 
         var claimed = new List<Guid?>();
         for (var n = 0; n < 3; n++)
-            claimed.Add((await work.Store.ClaimAsync("worker", null, At(3), Lease, Ct))?.Attempt.Id);
+        {
+            var claim = await work.Store.ClaimAsync("worker", null, At(3), Lease, Ct)
+                .WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+            claimed.Add(claim?.Attempt.Id);
+        }
 
         claimed.Should().Equal(unscoped, scoped, null);
     }
