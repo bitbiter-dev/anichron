@@ -241,6 +241,17 @@ describe('opening a story', () => {
     expect(segment(0).style.animationPlayState).toBe('running');
   });
 
+  it('shows a thumbnail decoded while its picture loads from the next step of the story', async () => {
+    const { router } = await openStory('/day/2026-11-11?year=2025');
+    expect(standIn()).toBeNull();
+
+    router.options.context.queryClient.setQueryData([thumbnail(ids.a2025)], true);
+    fireEvent.click(button('Pause'));
+    await advance(0);
+
+    expect(standIn()).toHaveAttribute('src', thumbnail(ids.a2025));
+  });
+
   it("asks for the next memory's picture once Next is tapped before the first picture arrives", async () => {
     const received: string[] = [];
     server.use(stalledProxy(preview(ids.a2025), [], received));

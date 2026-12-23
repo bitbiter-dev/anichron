@@ -117,7 +117,7 @@ export function useStory(
   const shown = useShown(memoryAt(state));
   const previous = useShown(memoryIn(state.before));
   const next = useShown(memoryIn(state.upcoming[0]));
-  const left = useShown(memoryIn(turn?.from));
+  const leaving = useShown(memoryIn(turn?.from));
   const yearOf = ({ group }: Place) => (snapshot[group] as YearGroup).year;
   const stillOfShown = ({ key, cover }: ShownMemory) => ({
     ...stillOf(cover, arrived.sourceOf(cover.proxies.preview)),
@@ -125,12 +125,12 @@ export function useStory(
   });
   const topAcross = (across: Across | null, neighbour: ShownMemory | null) =>
     across && frozenTopOf(yearOf(across.place), neighbour as ShownMemory, across.segments);
-  const leavingFrom = (turned: Turn, leaving: ShownMemory) =>
-    leavingView(turned, yearOf(turned.from), leaving, stillOfShown(leaving));
+  const leavingFrom = (turned: Turn, from: ShownMemory) =>
+    leavingView(turned, yearOf(turned.from), from, stillOfShown(from));
   return {
     state,
     ...storyView(state, yearOf(state), shown),
-    standIn: standInOf(api, queryClient, shown.cover, state.load),
+    standIn: standInOf(api, queryClient, shown.cover, state),
     nextVideo: preload(nextVideo(state, memoryAt), arrived.picturesSettled),
     source: arrived.sourceOf,
     hiding: (on: boolean) => story.hiding(on),
@@ -165,7 +165,7 @@ export function useStory(
     replay: story.replay,
     landed: story.landed,
     slid: story.slid,
-    leaving: turn && leavingFrom(turn, left as ShownMemory),
+    leaving: turn && leavingFrom(turn, leaving as ShownMemory),
     picture: (): Picture => {
       const { cover } = shownAt(story.state());
       return { url: cover.proxies.preview, size: sizeOf(cover.width, cover.height) };

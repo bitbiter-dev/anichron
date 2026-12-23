@@ -209,7 +209,7 @@ export async function loadStory(
   const first = cover?.proxies.preview;
   if (!first) return;
   const download = api.media.downloads.picture(first);
-  if (!standInOf(api, queryClient, cover, 'loading')) await download;
+  if (!standInOf(api, queryClient, cover, { load: 'loading' })) await download;
 }
 
 function recentMemoryOf(queryClient: QueryClient, date: string) {
@@ -226,7 +226,12 @@ function pictureDecoded(api: ApiClient, queryClient: QueryClient, url: string | 
   return queryClient.getQueryData(pictureQuery(api, url ?? '').queryKey) === true;
 }
 
-export function standInOf(api: ApiClient, queryClient: QueryClient, cover: Memory, load: Load) {
+export function standInOf(
+  api: ApiClient,
+  queryClient: QueryClient,
+  cover: Memory,
+  { load }: { load: Load },
+) {
   const { thumbnail } = cover.proxies;
   const loadsPicture = load === 'loading' && memoryKind(kindOf(cover)).image(load) === 'picture';
   return loadsPicture && pictureDecoded(api, queryClient, thumbnail) ? thumbnail : null;
