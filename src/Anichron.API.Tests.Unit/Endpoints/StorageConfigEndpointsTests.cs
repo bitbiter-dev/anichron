@@ -1,10 +1,11 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
-using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
@@ -37,9 +38,7 @@ public sealed class StorageConfigEndpointsTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static ClaimsPrincipal Admin => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, AdminId.ToString())], "Test"));
-
-    private static ClaimsPrincipal Nobody => new(new ClaimsIdentity());
+    private static AccessToken Admin => SignedIn.Token(AdminId);
 
     private StorageConfigRowReader Rows => new(configs, items, workers, clock);
 
@@ -120,15 +119,6 @@ public sealed class StorageConfigEndpointsTests
     private static AddStorageConfigRequest Request => new(MiraId, "/data/originals/mira");
 
     [Fact]
-    public async Task AddAsync_CallerWithoutAnId_IsUnauthorizedAsync()
-    {
-        var result = await StorageConfigEndpoints.AddAsync(Request, Nobody, service, mapper, Rows, Ct);
-
-        result.Should().BeOfType<UnauthorizedHttpResult>();
-        service.ReceivedCalls().Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AddAsync_Added_Is201WithTheRowAndItsLocationAsync()
     {
         service.AddAsync(MiraId, "/data/originals/mira", AdminId, Ct)
@@ -204,15 +194,6 @@ public sealed class StorageConfigEndpointsTests
     // ==========================================================================
     // EnableAsync
     // ==========================================================================
-
-    [Fact]
-    public async Task EnableAsync_CallerWithoutAnId_IsUnauthorizedAsync()
-    {
-        var result = await StorageConfigEndpoints.EnableAsync(ConfigId, Nobody, service, Rows, Ct);
-
-        result.Should().BeOfType<UnauthorizedHttpResult>();
-        service.ReceivedCalls().Should().BeEmpty();
-    }
 
     [Fact]
     public async Task EnableAsync_Enabled_Is200WithTheRowAsync()

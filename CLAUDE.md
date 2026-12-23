@@ -150,6 +150,7 @@ Mutants that flip between runs:
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
 - `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
 - Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`.
+- An endpoint takes its caller as an `AccessToken` parameter, never from the principal (`only-security-reads-the-principal`).
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 
 **Write ownership is split by domain.**
