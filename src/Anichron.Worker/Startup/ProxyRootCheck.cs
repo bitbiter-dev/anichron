@@ -8,7 +8,8 @@ namespace Anichron.Worker.Startup;
 /// <see cref="StoragePath.ProxiesRoot"/> or to a hash folder already in it.</summary>
 /// <param name="fileSystem">The proxy root's file system.</param>
 /// <param name="directories">Knows the hash folders.</param>
-internal sealed class ProxyRootCheck(IFileSystem fileSystem, IProxyDirectoryStrategy directories) : IHostedService
+/// <param name="processUserId">The uid the folder must belong to.</param>
+internal sealed class ProxyRootCheck(IFileSystem fileSystem, IProxyDirectoryStrategy directories, ProcessUserId processUserId) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -26,8 +27,7 @@ internal sealed class ProxyRootCheck(IFileSystem fileSystem, IProxyDirectoryStra
         {
             throw new InvalidOperationException(
                 $"The Worker cannot write to {folder}: {ex.Message} The folder mounted at {StoragePath.ProxiesRoot} and everything "
-                + "in it must belong to the Worker's user, uid 1654: run `chown -R 1654:1654` on it on the host "
-                + "(docs/self-hosting.md, \"Storage\").",
+                + $"in it must belong to the Worker's user, uid {processUserId()}: docs/self-hosting.md, \"Storage\", has the command.",
                 ex);
         }
     }

@@ -3,6 +3,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Time;
 using Anichron.Worker.Bursts;
 using Anichron.Worker.CompactPreviews;
 using Anichron.Worker.Crawling;
@@ -23,7 +24,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NodaTime;
+using System.Globalization;
 using System.IO.Abstractions;
+using System.Text;
 
 namespace Anichron.Worker.Tests.Unit.Infrastructure;
 
@@ -83,6 +86,19 @@ public sealed class WorkerServiceCollectionExtensionsTests
     public void AddWorkerCoreServices_EndsTheProcessThroughEnvironmentExit()
         => new ServiceCollection().AddWorkerCoreServices().Should().ContainSingle(d => d.ServiceType == typeof(ProcessExit))
             .Which.ImplementationInstance.Should().Be((ProcessExit)Environment.Exit);
+
+    [Fact]
+    public async Task AddWorkerCoreServices_TheProcessUserIsTheUidTheProcessRunsAsAsync()
+    {
+        var id = await new SystemProcessLauncher()
+            .RunAsync("/bin/sh", ["-c", "id -u"], TestContext.Current.CancellationToken)
+            .WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
+        await using var provider = new ServiceCollection().AddWorkerCoreServices().BuildServiceProvider();
+
+        var uid = provider.GetRequiredService<ProcessUserId>()();
+
+        uid.ToString(CultureInfo.InvariantCulture).Should().Be(Encoding.ASCII.GetString(id.StandardOutput).Trim());
+    }
 
     // ==========================================================================
     // AddIngestionServices — middleware

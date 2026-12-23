@@ -122,7 +122,7 @@ services:
   # - Set WORKER__USER to the email or username of the user.
   # - Mount only that user's storage folder, at /data/originals/<user>, and
   #   set WORKER__ROOTPATH to the same container path.
-  # - The worker runs as uid 1654, which must own the proxy folder
+  # - The worker runs as its image's user, which must own the proxy folder
   #   (docs/self-hosting.md, "Storage").
   # - Remove the `devices` and `group_add` blocks if you have no Intel GPU.
   #   With one, set RENDER_GID to the group of its render node:

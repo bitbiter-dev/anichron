@@ -1065,6 +1065,12 @@ describe('unhiding', () => {
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(allTiles()).toEqual([tileName(1)]);
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { id: id(1), body: { hidden: false } },
+        { id: id(1), body: { hidden: true } },
+      ]);
+    });
   });
 
   it("puts the memory back with Couldn't save when the unhide fails", async () => {

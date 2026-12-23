@@ -231,7 +231,7 @@ on_edge() {
 touch "$work/api-edge"
 run
 on_edge 'up on edge'
-own_edge='run --rm --user 0 --entrypoint chown -v src_device_proxies:/data/proxies hub/anichron-worker:edge -R 1654:1654 /data/proxies'
+own_edge='run --rm --user 0 --entrypoint sh -v src_device_proxies:/data/proxies hub/anichron-worker:edge -c chown -R "$APP_UID:$APP_UID" /data/proxies'
 before "$own_edge" "$full_up" \
   && pass "up on edge gives edge's proxies volume to the Worker's uid first" \
   || fail "up on edge gives edge's proxies volume to the Worker's uid first" "$own_edge, then $full_up" "$(cat "$work/calls")"
