@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Anichron.Worker.Startup;
 
 /// <summary>The uid the process runs as, which decides what it may write.</summary>
-public delegate uint ProcessUser();
+public delegate uint ProcessUserId();
 
 internal static partial class LinuxUser
 {

@@ -3,6 +3,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Time;
 using Anichron.Worker.Bursts;
 using Anichron.Worker.CompactPreviews;
 using Anichron.Worker.Crawling;
@@ -89,10 +90,12 @@ public sealed class WorkerServiceCollectionExtensionsTests
     [Fact]
     public async Task AddWorkerCoreServices_TheProcessUserIsTheUidTheProcessRunsAsAsync()
     {
-        var id = await new SystemProcessLauncher().RunAsync("/bin/sh", ["-c", "id -u"], TestContext.Current.CancellationToken);
+        var id = await new SystemProcessLauncher()
+            .RunAsync("/bin/sh", ["-c", "id -u"], TestContext.Current.CancellationToken)
+            .WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
         await using var provider = new ServiceCollection().AddWorkerCoreServices().BuildServiceProvider();
 
-        var uid = provider.GetRequiredService<ProcessUser>()();
+        var uid = provider.GetRequiredService<ProcessUserId>()();
 
         uid.ToString(CultureInfo.InvariantCulture).Should().Be(Encoding.ASCII.GetString(id.StandardOutput).Trim());
     }

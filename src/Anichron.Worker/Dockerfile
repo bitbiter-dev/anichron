@@ -59,7 +59,6 @@ RUN dotnet publish "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/pu
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-# The base image's user, its uid pinned: it owns the proxies of every installation (ADR 0032).
 RUN if [ "$APP_UID" != 1654 ]; then \
       echo "The base image's APP_UID is '$APP_UID', not the pinned uid that owns every installation's proxies (ADR 0032)." >&2; \
       exit 1; \

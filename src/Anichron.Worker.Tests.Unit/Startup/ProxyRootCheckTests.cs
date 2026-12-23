@@ -8,7 +8,7 @@ namespace Anichron.Worker.Tests.Unit.Startup;
 public sealed class ProxyRootCheckTests
 {
     private const string Remedy = " The folder mounted there must belong to the Worker's user, uid 4242: "
-        + "run `chown -R 4242:4242` on it on the host (docs/self-hosting.md, \"Storage\").";
+        + "docs/self-hosting.md, \"Storage\", has the command.";
 
     [Fact]
     public async Task StartAsync_AWritableProxyRoot_StartsAndLeavesNothingBehindAsync()
@@ -35,7 +35,7 @@ public sealed class ProxyRootCheckTests
     }
 
     [Fact]
-    public async Task StartAsync_TheProxyRootDeniesTheWrite_StopsTheStartNamingTheFolderAndTheChownAsync()
+    public async Task StartAsync_TheProxyRootDeniesTheWrite_StopsTheStartNamingTheFolderAndTheUidAsync()
     {
         var fileSystem = Substitute.For<IFileSystem>();
         fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new UnauthorizedAccessException("Access to the path is denied."));
