@@ -46,7 +46,7 @@ import {
 } from '../../test/browser-history';
 import { advance, user } from '../../test/time';
 import { toastsLeft } from '../../test/toasts';
-import { holdPicture } from '../../test/pictures';
+import { askedPictures, holdPicture } from '../../test/pictures';
 import { signIn } from '../../test/session';
 
 const ids = {
@@ -239,6 +239,22 @@ describe('opening a story', () => {
     expect(showing()).toBe(preview(ids.a2025));
     expect(standIn()).toBeNull();
     expect(segment(0).style.animationPlayState).toBe('running');
+  });
+
+  it('shows a thumbnail decoded while its picture loads from the next step of the story', async () => {
+    const decoding = holdPicture(thumbnail(ids.a2025));
+    await openStory('/day/2026-11-11?year=2025');
+    await waitFor(() => {
+      expect(askedPictures()).toContain(thumbnail(ids.a2025));
+    });
+    expect(standIn()).toBeNull();
+
+    decoding.load();
+    await advance(0);
+    fireEvent.click(button('Pause'));
+    await advance(0);
+
+    expect(standIn()).toHaveAttribute('src', thumbnail(ids.a2025));
   });
 
   it("asks for the next memory's picture once Next is tapped before the first picture arrives", async () => {
@@ -5633,6 +5649,49 @@ describe('a burst', () => {
 
     expect(await shown()).toBe(preview(frameIds[1] as string));
     expect(badge(2)).toBeVisible();
+  });
+
+  it("shows its new cover's blurhash, beside the next memory and on return, until that picture arrives", async () => {
+    const colours = [
+      [200, 40, 90],
+      [30, 160, 80],
+      [20, 60, 200],
+    ];
+    const coloured = (id: string, index: number) => {
+      const pixels = Array.from({ length: 16 }, () => [...(colours[index] as number[]), 255]);
+      return {
+        ...frame(id, index),
+        blurhash: encode(new Uint8ClampedArray(pixels.flat()), 4, 4, 1, 1),
+      };
+    };
+    const painted: string[] = [];
+    paintsBlurhashes(({ data }) => painted.push(data.slice(0, 3).join()));
+    years = [yearGroup(2025, coloured(ids.a2025, 0), memory(ids.b2025, 2025))];
+    const cover = holdProxy(preview(frameIds[1] as string));
+    server.use(
+      burstAnswers(() => frameIds.map(coloured)),
+      cover.handler,
+    );
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Pause'));
+    await user().click(button('Hide'));
+    await advance(0);
+    painted.length = 0;
+
+    await user().click(button('Next'));
+    await advance(0);
+    expect(new Set(painted)).toEqual(new Set([String(colours[1])]));
+    painted.length = 0;
+
+    await user().click(button('Previous'));
+    await advance(0);
+    expect(new Set(painted)).toEqual(new Set([String(colours[1])]));
+    expect(onScreen('canvas')).not.toBeNull();
+
+    cover.release();
+    expect(await shown()).toBe(preview(frameIds[1] as string));
+    expect(onScreen('canvas')).toBeNull();
   });
 
   it('keeps a tapped year busy when its cover changed to a frame whose thumbnail was not shown', async () => {

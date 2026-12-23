@@ -71,7 +71,7 @@
 ```bash
 git clone https://github.com/bitbiter-dev/anichron && cd anichron
 cp src/.env.example src/.env    # fill it in as its comments say
-# mount your photos in src/docker-compose.yml (self-hosting guide, "Storage")
+# mount your photos in src/docker-compose.yml and give the Worker its proxy folder (self-hosting guide, "Storage")
 docker compose -f src/docker-compose.yml up -d
 docker compose -f src/docker-compose.yml logs anichron-migrate    # the admin's temporary password
 ```

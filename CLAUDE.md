@@ -216,12 +216,12 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - Workers: one per user (`WORKER__USER` + the required `WORKER__ROOTPATH`), or one for all users (configs added through the admin API).
 - **Media is private per user.** Every media read goes through `MediaAssetVisibility.VisibleTo(userId)`: owner only, enabled config only, never soft-deleted, even under `IgnoreQueryFilters()`. Related data needs its own filter.
 - "Not visible" is **`404`, never `403`**, so asset ids cannot be probed.
-- Admins get no media access; they see only how many photos and videos a user and each config has (`CountedForAdmin`).
+- **The admin role reads no media**, only operational data (ADR 0033, "Decision"); its counts of a user's and each config's photos and videos go through `CountedForAdmin`. An admin is still trusted with account recovery and storage mapping, so they can reach any library.
 - `AssetInteraction` state is per user, never shared.
 
 ## Infrastructure
 
-- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine. Both run as the base image's `APP_UID`, which owns `/data/proxies` (each Dockerfile's final stage).
+- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine. Both run as the base image's `APP_UID`, which owns `/data/proxies` (each Dockerfile's final stage; the Worker's pins it, ADR 0032).
 - **CI** (`.github/workflows/ci.yml`): images push only after `CI gate` passes, tagged `sha-<hash>`, `edge` on master. A release promotes them (`docs/releasing.md`).
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
