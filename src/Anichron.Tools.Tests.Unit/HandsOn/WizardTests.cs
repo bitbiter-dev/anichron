@@ -744,7 +744,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("gone"), NewRun + "\nr\n\nq");
         Variant(c => c["areas"]![0]!["checks"] = new JsonArray());
 
-        await RunAsync(Reports("gone"), "1\nuu\nq");
+        await RunAsync(Reports("gone"), "1\nuuse\nq");
 
         output.Should().Contain("took back session.a: ok\nAnything else? i issue  n note  Enter done  q stop> \n\n== Home (area 1 of 1) ==");
         Answers(Report(Path.Combine(Reports("gone"), "phone"))).Should().BeEmpty();
