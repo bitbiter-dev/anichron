@@ -9,7 +9,7 @@ namespace Anichron.Tools;
 /// <param name="Subject">Its subject line.</param>
 internal sealed record ListedCommit(string Sha, string Short, string Subject);
 
-/// <summary>The change reviewed again after a <c>## Done</c>'s <c>Reviewed at</c> sha (<see cref="GitCli.ChangeSinceAsync"/>).</summary>
+/// <summary>What is reviewed again after a reviewed commit (<see cref="GitCli.ChangeSinceAsync"/>).</summary>
 /// <param name="Commits">The commits that are neither merges nor on origin/master, oldest first.</param>
 /// <param name="Merges">The merges that differ from git's own, oldest first.</param>
 internal sealed record ReviewedChange(IReadOnlyList<ListedCommit> Commits, IReadOnlyList<ListedCommit> Merges);
