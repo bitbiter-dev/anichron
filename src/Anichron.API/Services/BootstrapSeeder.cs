@@ -39,7 +39,9 @@ public sealed partial class BootstrapSeeder(
             IsAdmin = true,
         };
         user.RenewSecurityStamp(guidFactory.NewGuid());
-        var temporaryPassword = TemporaryPassword.Issue(user, passwordHasher);
+        string temporaryPassword;
+        using (var hashing = await passwordHasher.ReserveAsync(ct))
+            temporaryPassword = TemporaryPassword.Issue(user, hashing);
 
         users.Add(user);
         try

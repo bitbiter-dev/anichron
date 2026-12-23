@@ -2,6 +2,7 @@ using Anichron.Core.Data.Repository;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
+using System.Reflection;
 using System.Security.Claims;
 
 namespace Anichron.API.Security;
@@ -10,8 +11,12 @@ namespace Anichron.API.Security;
 /// <param name="UserId">The signed-in user.</param>
 /// <param name="Stamp">The user's security stamp when the token was issued.</param>
 /// <param name="ExpiresAt">When the token expires.</param>
-public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt)
+public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt) : IBindableFromHttpContext<AccessToken>
 {
+    static ValueTask<AccessToken?> IBindableFromHttpContext<AccessToken>.BindAsync(HttpContext context, ParameterInfo parameter)
+        => ValueTask.FromResult<AccessToken?>(
+            From(context.User) ?? throw new InvalidOperationException("A route takes an access token but does not require a user."));
+
     /// <summary>The token behind <paramref name="principal"/>, or <see langword="null"/> when a claim is missing or unreadable.</summary>
     /// <param name="principal">An authenticated principal.</param>
     internal static AccessToken? From(ClaimsPrincipal? principal)

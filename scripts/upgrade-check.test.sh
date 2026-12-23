@@ -18,16 +18,35 @@ echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} library=${E
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pull-fails" ] || exit 1; exit 0 ;;
   build) exit 0 ;;
+  image)
+    [ "$2" = inspect ] || exit 9
+    [ ! -e "$FAKE_STATE/inspect-fails" ] || exit 1
+    cat "$FAKE_STATE/worker-user"; exit 0 ;;
+  container)
+    [ "$2 ${!#}" = 'inspect db-container' ] || exit 9
+    [ -e "$FAKE_STATE/db-on-tmpfs" ] || echo anichron-upgrade_postgres_data
+    exit 0 ;;
+  volume)
+    [ "$2" = ls ] || exit 9
+    [ ! -e "$FAKE_STATE/volume-ls-fails" ] || exit 1
+    for volume in "$FAKE_STATE"/volume-*; do [ ! -e "$volume" ] || echo "${volume##*/volume-}"; done
+    exit 0 ;;
   compose) ;;
   *) exit 9 ;;
 esac
+previous=''
+for arg in "$@"; do
+  [ "$previous" != -f ] || [ "${arg##*/}" != database.yml ] || cp "$arg" "$FAKE_STATE/database.yml"
+  previous=$arg
+done
+volume="$FAKE_STATE/volume-${project}_postgres_data"
 old=true
 [ "${E2E_API_IMAGE:-}" != new-api ] || old=false
 restored="$FAKE_STATE/restored-$project"
 case " $* " in
   *' config --format json '*)
     [ ! -e "$FAKE_STATE/config-fails" ] || exit 1
-    sed "s|\${DOCKERHUB_USERNAME}|$DOCKERHUB_USERNAME|g;s|\${ANICHRON_VERSION}|$ANICHRON_VERSION|g" "$5" ;;
+    sed "s|\${DOCKERHUB_USERNAME}|$DOCKERHUB_USERNAME|g;s|\${ANICHRON_VERSION}|$ANICHRON_VERSION|g" "$5" | yq -o json 'explode(.)' ;;
   *' logs '*anichron-migrate*)
     [ ! -e "$restored" ] || [ ! -e "$FAKE_STATE/restore-logs-fail" ] || exit 1
     if [ -e "$FAKE_STATE/refused" ]; then
@@ -56,8 +75,11 @@ case " $* " in
     status=$(cat "$FAKE_STATE/migrate-status")
     [ "$status" != 0 ] || touch "$FAKE_STATE/migrated"
     exit "$status" ;;
-  *' up '*anichron-db' ') ;;
+  *' down '*)
+    case " $* " in *' -v '*|*' --volumes '*) rm -f "$volume" ;; esac ;;
+  *' up '*anichron-db' ') touch "$volume" ;;
   *' up '*)
+    touch "$volume"
     rm -f "$FAKE_STATE/refused"
     if ! $old; then
       [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1
@@ -110,12 +132,10 @@ git init -q "$repo"
 mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/src/Anichron.UI" "$repo/docs" "$repo/.github/workflows"
 cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
+yq '.services["anichron-api"].image = "${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"
+  | .services["anichron-worker"].image = "${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"' \
+  "$here/../src/docker-compose.yml" >"$repo/src/docker-compose.yml"
 echo 'services: {}' >"$repo/src/docker-compose.e2e.yml"
-cat >"$repo/src/docker-compose.yml" <<'JSON'
-{"services":{
-  "anichron-api":{"image":"${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"},
-  "anichron-worker":{"image":"${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"}}}
-JSON
 cat >"$repo/.github/workflows/ci.yml" <<'YAML'
 jobs:
   docker-publish:
@@ -151,6 +171,7 @@ reset() {
   echo 'The database holds migrations this version of Anichron does not know: 2_Second.' >"$state/refusal-log"
   echo '  1 passed' >"$state/read-back-out"
   echo 0 >"$state/read-back-status"
+  echo >"$state/worker-user"
   git -C "$repo" checkout -q -- .
 }
 
@@ -205,7 +226,9 @@ steps() {
 }
 old_api=mira/mira-api:1.0.0-alpha.1
 assert_eq "the release is seeded and backed up, upgraded and read back, refused, restored for the release and restored anew" \
-  "up $old_api anichron-upgrade
+  "down --volumes --remove-orphans anichron-upgrade
+down --volumes --remove-orphans anichron-upgrade-restored
+up $old_api anichron-upgrade
 seed https://localhost:8444 calm-river-stone
 dump anichron-upgrade
 stop
@@ -243,6 +266,15 @@ assert_eq "the new images run only on the checkout's E2E stack" '' \
   "$(compose_calls | grep 'api=new-api ' | grep -v -- "-f $repo/src/docker-compose.e2e.yml ")"
 assert_eq "every stack mounts the checkout's library, not the release's LFS pointers" '' \
   "$(compose_calls | grep -v -- "library=$repo/src/Anichron.UI/e2e/media/mira ")"
+assert_eq "every compose call but a log's or the release's config, the doc's included, keeps the database in a volume" '' \
+  "$(compose_calls | grep -v ' logs ' | grep -v ' config ' | grep -v -- "\.yml -f $work/tmp/upgrade-check-from\.[^/]*/database\.yml ")"
+assert_eq "the database's volume is the one src/docker-compose.yml gives it" \
+  "$(yq '.services["anichron-db"].volumes, .volumes' "$repo/src/docker-compose.yml")" \
+  "$(yq '.services["anichron-db"].volumes, .volumes' "$state/database.yml")"
+assert_eq "the database leaves the E2E stack's tmpfs" '!reset 0' \
+  "$(yq '.services["anichron-db"].tmpfs | tag + " " + (length | tostring)' "$state/database.yml")"
+assert_contains "the release's Worker image says who owned the proxies" \
+  'docker image inspect --format {{.Config.User}} mira/mira-worker:1.0.0-alpha.1' "$(calls)"
 
 echo 'the checks'
 
@@ -306,10 +338,59 @@ assert_ran 'a read-back that fails fails the check' 1 'read-back did not find' "
 assert_contains "the summary holds the read-back's failure" 'liked expected true' "$(summary)"
 assert_contains 'the summary still lists the added ids' "- \`2_Second\`" "$(summary)"
 
-echo 'back up, roll back and restore'
+echo 'the database volume'
 
 reset
 cp "$repo/docs/self-hosting.md" "$work/doc"
+sed '/<!-- upgrade-check: remove-database -->/,/```$/s/ down -v$/ down/' "$work/doc" >"$repo/docs/self-hosting.md"
+out=$(check 2>&1); status=$?
+assert_ran "a remove-database that keeps the volume fails" 1 \
+  "the doc's \`remove-database\` left the database's volume anichron-upgrade_postgres_data" "$status" "$out"
+
+reset
+sed '/<!-- upgrade-check: keep-database -->/,/```$/s/ down$/ down -v/' "$work/doc" >"$repo/docs/self-hosting.md"
+out=$(check 2>&1); status=$?
+assert_ran "a keep-database that removes the volume fails" 1 \
+  "the doc's \`keep-database\` removed the database's volume anichron-upgrade_postgres_data" "$status" "$out"
+
+reset
+touch "$state/db-on-tmpfs"
+out=$(check 2>&1); status=$?
+assert_ran "a release's database in no volume is not a check result" 2 \
+  'the database of the release v1.0.0-alpha.1 is in no single volume' "$status" "$out"
+assert_lacks 'a database in no volume is not seeded' 'upgrade-seed' "$(calls)"
+
+reset
+touch "$state/volume-ls-fails"
+assert_exit 'docker failing to list the volumes is not a check failure' 2 'docker could not list the volumes' check
+
+echo "the proxies' owner"
+
+for user in root 0 0:0; do
+  reset
+  echo "$user" >"$state/worker-user"
+  check >/dev/null 2>&1
+  assert_contains "a release whose Worker ran as $user gives the proxies to the Worker's user" \
+    'own the proxies new-api anichron-upgrade' "$(steps)"
+done
+
+reset
+echo 1654 >"$state/worker-user"
+sed '/<!-- upgrade-check: own-proxies -->/d' "$work/doc" >"$repo/docs/self-hosting.md"
+out=$(check 2>&1); status=$?
+assert_ran "a release whose Worker ran as 1654 upgrades with the doc's plain Upgrade" 0 '' "$status" "$out"
+assert_lacks 'a release whose Worker ran as 1654 leaves the proxies as they are' 'own the proxies' "$(steps)"
+assert_eq 'the plain Upgrade starts the new images right after migrate' 'up new-api anichron-upgrade' \
+  "$(steps | sed -n '/^migrate new-api anichron-upgrade$/{n;p;}')"
+
+reset
+touch "$state/inspect-fails"
+assert_exit "docker failing to inspect the release's Worker is not a check failure" 2 \
+  'docker could not inspect mira/mira-worker:1.0.0-alpha.1' check
+
+echo 'back up, roll back and restore'
+
+reset
 sed '/<!-- upgrade-check: load-dump -->/d' "$work/doc" >"$repo/docs/self-hosting.md"
 out=$(check 2>&1); status=$?
 assert_ran 'a doc that marks no load-dump fails' 1 'marks no single bash block `upgrade-check: load-dump`' "$status" "$out"
@@ -408,6 +489,8 @@ assert_lacks 'a ref pulls nothing' 'docker pull' "$(calls)"
 assert_contains "a ref's API image is built from its checkout" \
   "/previous/src/Mira.Api/Dockerfile -t anichron-api:upgrade-from $work/tmp/" "$(calls)"
 assert_contains "a ref's Worker image is built" '/previous/src/Mira.Worker/Dockerfile -t anichron-worker:upgrade-from' "$(calls)"
+assert_contains "a ref's Worker image says who owned the proxies" \
+  'docker image inspect --format {{.Config.User}} anichron-worker:upgrade-from' "$(calls)"
 assert_contains "a ref's images start the stack" \
   'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from library=' "$(calls)"
 

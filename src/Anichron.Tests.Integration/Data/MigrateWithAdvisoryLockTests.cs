@@ -77,7 +77,7 @@ public sealed class MigrateWithAdvisoryLockTests(PostgresServer server)
     public async Task MigrateWithAdvisoryLockAsync_HistoryHoldsAnIdTheImageDoesNotKnow_RefusesNamingItAsync()
     {
         var ct = TestContext.Current.CancellationToken;
-        var connectionString = await server.CreateMigratedDatabaseAsync(ct);
+        var connectionString = await server.CreateMigratedDatabaseAsOwnerAsync(ct);
         await using (var connection = await OpenAsync(connectionString, ct))
             await RecordAsync(connection, "29991231000000_FromANewerImage", ct);
 

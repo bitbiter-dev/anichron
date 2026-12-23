@@ -15,6 +15,7 @@ internal static class ProblemMessages
     internal const string RefreshTokenRequired = "Refresh token is required.";
     internal const string RefreshTokenInvalid = "Refresh token is invalid or has expired.";
     internal const string TooManyRequests = "Too many requests. Please try again later.";
+    internal const string ServiceUnavailable = "The service is temporarily unavailable. Try again shortly.";
     internal const string InviteTokenInvalid = "The invite token is invalid, expired, or has already been used.";
     internal const string CannotModifySelf = "You cannot modify your own account.";
     internal const string PathAlreadyAssigned = "This root path is already assigned to a storage config.";

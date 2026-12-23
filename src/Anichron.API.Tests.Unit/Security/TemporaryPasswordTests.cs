@@ -6,17 +6,20 @@ namespace Anichron.API.Tests.Unit.Security;
 public sealed class TemporaryPasswordTests
 {
     [Fact]
-    public void Issue_ReturnsAPassphraseTheUsersNewHashVerifies()
+    public async Task Issue_ReturnsAPassphraseTheUsersNewHashVerifies()
     {
-        var hasher = new Argon2PasswordHasher();
+        using var hasher = new Argon2PasswordHasher();
         var user = new User { PasswordHash = "previous hash" };
 
-        var passphrase = TemporaryPassword.Issue(user, hasher);
+        string passphrase;
+        using (var hashing = await hasher.ReserveAsync(TestContext.Current.CancellationToken))
+            passphrase = TemporaryPassword.Issue(user, hashing);
 
+        var verifies = await hasher.VerifiesAsync(passphrase, user.PasswordHash);
         Assert.Multiple(() =>
         {
             passphrase.ShouldBeThreeListedWords();
-            hasher.Verify(passphrase, user.PasswordHash).Should().BeTrue();
+            verifies.Should().BeTrue();
         });
     }
 
@@ -25,7 +28,7 @@ public sealed class TemporaryPasswordTests
     {
         var user = new User { MustChangePassword = false };
 
-        TemporaryPassword.Issue(user, Substitute.For<IPasswordHasher>());
+        TemporaryPassword.Issue(user, Substitute.For<IPasswordHashing>());
 
         user.MustChangePassword.Should().BeTrue();
     }
