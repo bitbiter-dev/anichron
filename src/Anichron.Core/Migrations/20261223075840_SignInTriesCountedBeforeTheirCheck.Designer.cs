@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Anichron.Core.Migrations;
 
 [DbContext(typeof(AnichronDbContext))]
-[Migration("20261222195542_SignInTriesCountedBeforeTheirCheck")]
+[Migration("20261223075840_SignInTriesCountedBeforeTheirCheck")]
 partial class SignInTriesCountedBeforeTheirCheck
 {
     /// <inheritdoc />
@@ -574,6 +574,13 @@ partial class SignInTriesCountedBeforeTheirCheck
                     .IsRequired()
                     .HasColumnType("text")
                     .HasComment("Argon2id. The parameters live with the hasher, not here, so rotating them does not require a migration.");
+
+                b.Property<Guid>("SecurityStamp")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasDefaultValueSql("gen_random_uuid()")
+                    .HasComment("An access token is accepted only while it carries this value; renewing it refuses every older token (ADR 0031). A concurrency token, so two renewals cannot overwrite each other.");
 
                 b.Property<bool>("StoryOpeningEnabled")
                     .ValueGeneratedOnAdd()
