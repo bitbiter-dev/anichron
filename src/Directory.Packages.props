@@ -11,10 +11,10 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
     <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
-    <PackageVersion Include="OpenCvSharp5" Version="5.1.0.20261213" />
-    <PackageVersion Include="OpenCvSharp5.official.runtime.linux-arm64" Version="5.1.0.20261213" />
-    <PackageVersion Include="OpenCvSharp5.official.runtime.linux-x64" Version="5.1.0.20261213" />
-    <PackageVersion Include="OpenCvSharp5.runtime.osx.arm64" Version="5.1.0.20261213" />
+    <PackageVersion Include="OpenCvSharp5" Version="5.1.0.20261220" />
+    <PackageVersion Include="OpenCvSharp5.official.runtime.linux-arm64" Version="5.1.0.20261220" />
+    <PackageVersion Include="OpenCvSharp5.official.runtime.linux-x64" Version="5.1.0.20261220" />
+    <PackageVersion Include="OpenCvSharp5.runtime.osx.arm64" Version="5.1.0.20261220" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
     <PackageVersion Include="System.IO.Abstractions" Version="22.3.0" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
@@ -43,7 +43,7 @@
   <ItemGroup Label="Test utilities">
     <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.1" />
-    <PackageVersion Include="FluentAssertions" Version="8.11.0" />
+    <PackageVersion Include="FluentAssertions" Version="8.12.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.1.0" />
