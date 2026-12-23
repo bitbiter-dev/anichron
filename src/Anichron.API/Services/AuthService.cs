@@ -83,8 +83,8 @@ public sealed class AuthService(
             Username = normalizedUsername,
             Email = normalizedEmail,
             PasswordHash = passwordHash,
+            SecurityStamp = guidFactory.NewGuid(),
         };
-        user.RenewSecurityStamp(guidFactory.NewGuid());
 
         users.Add(user);
         invite.UsedAt = now;
@@ -161,14 +161,14 @@ public sealed class AuthService(
         => tokenService.RefreshAsync(rawToken, ct);
 
     public Task SignOutAsync(Guid userId, string? rawToken, CancellationToken ct)
-        => Reapply.OnceAsync(unitOfWork, async () =>
+        => users.ChangeAccountAsync(userId, async (user, renew) =>
         {
-            if (await users.FindByIdAsync(userId, ct) is { } user)
-                user.RenewSecurityStamp(guidFactory.NewGuid());
+            if (user is not null)
+                renew(guidFactory.NewGuid());
             if (rawToken is not null)
                 await tokenService.RevokeAsync(rawToken, ct);
-            return await unitOfWork.SaveChangesAsync(ct);
-        });
+            return user;
+        }, ct);
 
     public async Task<ServiceResult<AuthTokens, IChangePasswordError>> ChangePasswordAsync(AccessToken token, string currentPassword, string newPassword, CancellationToken ct)
     {
@@ -176,8 +176,8 @@ public sealed class AuthService(
         ArgumentNullException.ThrowIfNull(currentPassword);
         ArgumentNullException.ThrowIfNull(newPassword);
 
-        var user = await users.FindByIdAsync(token.UserId, ct);
-        if (user is null)
+        var loaded = await users.FindByIdAsync(token.UserId, ct);
+        if (loaded is null)
             return new CurrentPasswordWrong();
 
         var now = clock.GetCurrentInstant();
@@ -185,47 +185,42 @@ public sealed class AuthService(
         bool currentValid;
         using (var hashing = await passwordHasher.ReserveAsync(ct))
         {
-            counted = await signInFailures.RecordAsync(user.Username, now, ct);
+            counted = await signInFailures.RecordAsync(loaded.Username, now, ct);
             if (!SignInPolicy.Checks(counted))
                 return ServiceResult.Fail<AuthTokens, IChangePasswordError>(WrongCurrentPassword(counted, now));
 
-            currentValid = hashing.Verify(currentPassword, user.PasswordHash);
+            currentValid = hashing.Verify(currentPassword, loaded.PasswordHash);
         }
 
         if (!currentValid)
             return ServiceResult.Fail<AuthTokens, IChangePasswordError>(WrongCurrentPassword(counted, now));
 
-        if (user.IsDisabled)
+        if (loaded.IsDisabled)
             return new AccountDisabled();
 
-        if (user.SecurityStamp != token.Stamp)
+        if (loaded.SecurityStamp != token.Stamp)
             return new AccessTokenStale();
 
-        await signInFailures.ClearAsync([user.Username], ct);
+        await signInFailures.ClearAsync([loaded.Username], ct);
 
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)
             return rejected;
 
+        string newHash;
         using (var hashing = await passwordHasher.ReserveAsync(ct))
-            user.PasswordHash = hashing.Hash(newPassword);
-        user.MustChangePassword = false;
-        user.RenewSecurityStamp(guidFactory.NewGuid());
-        var tokens = await tokenService.IssueAsync(user, ct);
-        try
+            newHash = hashing.Hash(newPassword);
+        return await users.ChangeAccountAsync<ServiceResult<AuthTokens, IChangePasswordError>>(token.UserId, async (user, renew) =>
         {
-            await unitOfWork.ExecuteInTransactionAsync(async () =>
-            {
-                await refreshTokens.RevokeAllActiveByUserIdAsync(user.Id, now, ct);
-                await unitOfWork.SaveChangesAsync(ct);
-            }, ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return new AccessTokenStale();
-        }
+            if (user is null || user.SecurityStamp != token.Stamp)
+                return new AccessTokenStale();
 
-        return tokens;
+            user.PasswordHash = newHash;
+            user.MustChangePassword = false;
+            renew(guidFactory.NewGuid());
+            await refreshTokens.RevokeAllActiveByUserIdAsync(user.Id, clock.GetCurrentInstant(), ct);
+            return await tokenService.IssueAsync(user, ct);
+        }, ct);
     }
 
     private static ILoginError WrongSignIn(SignInFailureCount counted, Instant now)

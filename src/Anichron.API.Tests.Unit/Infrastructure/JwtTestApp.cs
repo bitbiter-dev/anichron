@@ -84,8 +84,7 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
         clock.GetCurrentInstant().Returns(issuedAt ?? SystemClock.Instance.GetCurrentInstant());
         var settings = new JwtSettings { Secret = secret, Issuer = Issuer, Audience = Audience };
         var factory = new JwtFactory(Options.Create(settings), clock, Substitute.For<IGuidFactory>());
-        var user = new User { Id = userId, Username = "mira", MustChangePassword = mustChangePassword };
-        user.RenewSecurityStamp(stamp ?? SignedIn.Stamp);
+        var user = new User { Id = userId, Username = "mira", MustChangePassword = mustChangePassword, SecurityStamp = stamp ?? SignedIn.Stamp };
         return factory.Create(user);
     }
 
