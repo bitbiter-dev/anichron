@@ -14,6 +14,12 @@ public sealed class SessionResponseMapperTests
 {
     private static readonly Instant FixedNow = Instant.FromUtc(2026, 1, 1, 12, 0, 0);
 
+    private const string ExpiredRefreshCookie =
+        "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly";
+
+    private const string ExpiredMediaCookie =
+        "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly";
+
     private sealed class TestFixture
     {
         private readonly IClock _clock = Substitute.For<IClock>();
@@ -167,6 +173,59 @@ public sealed class SessionResponseMapperTests
         });
     }
 
+    private static IRefreshError RefreshRefusal(string code)
+        => code switch
+        {
+            "account_disabled" => new AccountDisabled(),
+            "refresh_token_invalid" => new RefreshTokenInvalid(),
+            _ => throw new ArgumentOutOfRangeException(nameof(code)),
+        };
+
+    [Theory]
+    [InlineData("refresh_token_invalid")]
+    [InlineData("account_disabled")]
+    public async Task GetRefreshResult_RefusedWithTheCookie_Returns401AndClearsTheSession(string code)
+    {
+        var http = NewHttp(withRefreshCookie: true);
+        var testee = new TestFixture().CreateTestee();
+
+        var result = await testee.GetRefreshResultAsync(ServiceResult.Fail<AuthTokens, IRefreshError>(RefreshRefusal(code)), http);
+        await result.ExecuteAsync(http);
+        var body = await ReadBodyAsync(http.Response);
+
+        Assert.Multiple(() =>
+        {
+            http.Response.StatusCode.Should().Be(401);
+            body.Should().Contain($"\"code\":\"{code}\"");
+            http.Response.Headers["Clear-Site-Data"].ToString().Should().Be("\"cache\"");
+            SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
+                ExpiredRefreshCookie);
+            SetCookiesNamed(http, "__Secure-media_token").Should().Equal(
+                ExpiredMediaCookie);
+        });
+    }
+
+    [Theory]
+    [InlineData("refresh_token_invalid")]
+    [InlineData("account_disabled")]
+    public async Task GetRefreshResult_RefusedWithoutTheCookie_Returns401AndClearsNothing(string code)
+    {
+        var http = NewHttp();
+        var testee = new TestFixture().CreateTestee();
+
+        var result = await testee.GetRefreshResultAsync(ServiceResult.Fail<AuthTokens, IRefreshError>(RefreshRefusal(code)), http);
+        await result.ExecuteAsync(http);
+        var body = await ReadBodyAsync(http.Response);
+
+        Assert.Multiple(() =>
+        {
+            http.Response.StatusCode.Should().Be(401);
+            body.Should().Contain($"\"code\":\"{code}\"");
+            http.Response.Headers.Should().NotContainKey("Clear-Site-Data");
+            http.Response.Headers.SetCookie.Should().BeEmpty();
+        });
+    }
+
     // ==========================================================================
     // The media cookie (ADR 0013)
     // ==========================================================================
@@ -281,7 +340,7 @@ public sealed class SessionResponseMapperTests
         testee.ClearSession(http);
 
         SetCookiesNamed(http, "__Host-refresh_token").Should().Equal(
-            "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly");
+            ExpiredRefreshCookie);
     }
 
     [Fact]
@@ -304,7 +363,7 @@ public sealed class SessionResponseMapperTests
         testee.ClearSession(http);
 
         SetCookiesNamed(http, "__Secure-media_token").Should().Equal(
-            "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly");
+            ExpiredMediaCookie);
     }
 
     // ==========================================================================
