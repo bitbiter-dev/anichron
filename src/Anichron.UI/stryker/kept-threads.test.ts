@@ -24,9 +24,14 @@ interface Ran {
 function counted(limit?: number, { stopsLate = false } = {}) {
   const workers = { started: 0, stopped: 0 };
   let late: (() => void)[] = [];
-  const stopLate = () => {
+  let holding = stopsLate;
+  const releaseHeld = () => {
     for (const stop of late) stop();
     late = [];
+  };
+  const stopHolding = () => {
+    holding = false;
+    releaseHeld();
   };
   class Counted extends ThreadsPoolWorker {
     #stopSent = false;
@@ -48,18 +53,18 @@ function counted(limit?: number, { stopsLate = false } = {}) {
 
     override async start() {
       workers.started++;
-      stopLate();
+      releaseHeld();
       await super.start();
     }
 
     override async stop() {
       workers.stopped++;
-      if (stopsLate) await new Promise<void>((resolve) => late.push(resolve));
+      if (holding) await new Promise<void>((resolve) => late.push(resolve));
       await super.stop();
     }
   }
   const pool = keptThreads(limit, (options: PoolOptions) => new Counted(options));
-  return { pool, workers, stopLate };
+  return { pool, workers, stopHolding };
 }
 
 async function run(vitest: Vitest, file = 'worker.fixture.ts', name?: string): Promise<Ran[]> {
@@ -144,7 +149,7 @@ void test(
   'runs the next run on a fresh worker while the one past the limit is still stopping',
   { timeout: stopLimit },
   async () => {
-    const { pool, stopLate } = counted(0, { stopsLate: true });
+    const { pool, stopHolding } = counted(0, { stopsLate: true });
     await withVitest(
       pool,
       async (vitest) => {
@@ -152,7 +157,7 @@ void test(
 
         assert.equal(new Set(ran).size, 3);
       },
-      stopLate,
+      stopHolding,
     );
   },
 );

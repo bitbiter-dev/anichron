@@ -13,17 +13,33 @@ assert_areas() { local label="$1" expected="$2"; shift 2; assert_output "$label"
 echo "pull requests"
 
 assert_areas 'a change only under the UI leaves the backend unchanged' 'backend=false' \
-  pull_request src/Anichron.UI/src/app/router.tsx src/Anichron.UI/package.json
+  pull_request src/Anichron.UI/src/app/router.tsx src/Anichron.UI/vite.config.ts
 assert_areas 'a backend change marks the backend changed' 'backend=true' \
   pull_request src/Anichron.API/Program.cs
 assert_areas 'a change to both marks the backend changed' 'backend=true' \
-  pull_request src/Anichron.UI/package.json src/Anichron.Core/AnichronDbContext.cs
+  pull_request src/Anichron.UI/index.html src/Anichron.Core/AnichronDbContext.cs
 assert_areas 'a shared file outside both areas marks the backend changed' 'backend=true' \
-  pull_request src/Anichron.UI/package.json .github/workflows/ci.yml
+  pull_request src/Anichron.UI/index.html .github/workflows/ci.yml
 assert_areas "the upgrade check's seed and read-back mark the backend changed" 'backend=true' \
   pull_request src/Anichron.UI/upgrade/seed.ts
 assert_areas 'a UI path that only starts like the upgrade folder is the UI' 'backend=false' \
   pull_request src/Anichron.UI/upgrade-notes/a.ts
+for path in package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc tsconfig.json tsconfig.e2e.json \
+  'patches/@stryker-mutator__vitest-runner@10.1.1.patch'; do
+  assert_areas "$path, which the upgrade check's read-back installs or runs with, marks the backend changed" 'backend=true' \
+    pull_request "src/Anichron.UI/$path"
+done
+assert_areas 'a package.json deeper in the UI is the UI' 'backend=false' \
+  pull_request src/Anichron.UI/src/package.json
+assert_areas "the E2E library, which the upgrade check takes from the release, is the UI" 'backend=false' \
+  pull_request src/Anichron.UI/e2e/media/mira/lighthouse.jpg
+linked=$(sed -n 's|.*Include="\.\./\(Anichron\.UI/[^"]*\)".*|src/\1|p' "$here"/../src/*/*.csproj)
+assert_contains 'a backend project links the StrykerJS fixtures' 'src/Anichron.UI/stryker/killer-first.fixture.json' "$linked"
+while read -r path; do
+  assert_areas "$path, which a backend project links, marks the backend changed" 'backend=true' pull_request "$path"
+done <<<"$linked"
+assert_areas "a StrykerJS test beside the fixtures is the UI" 'backend=false' \
+  pull_request src/Anichron.UI/stryker/killer-first.test.ts src/Anichron.UI/stryker/fixtures/kills.fixture.ts
 assert_areas "the self-hosting doc, whose commands the upgrade check runs, marks the backend changed" 'backend=true' \
   pull_request docs/self-hosting.md
 assert_areas 'another doc beside it is still only docs' 'backend=false' \
@@ -43,7 +59,7 @@ assert_areas 'a pull request with no changed path marks the backend changed' 'ba
 assert_areas 'markdown outside src leaves the backend unchanged' 'backend=false' \
   pull_request CLAUDE.md docs/architecture/ui-design-system.md docs/adr/0014-ui-mutation-scope-excludes-views.md
 assert_areas 'markdown next to a UI change leaves the backend unchanged' 'backend=false' \
-  pull_request src/Anichron.UI/package.json README.md
+  pull_request src/Anichron.UI/index.html README.md
 assert_areas 'ADR 0005, which the mutation guard reads, marks the backend changed' 'backend=true' \
   pull_request docs/adr/0005-mutation-scope-excludes-unkillable-and-wiring-code.md
 assert_areas 'the triage labels, which state-labels.sh parses, mark the backend changed' 'backend=true' \
@@ -66,7 +82,7 @@ assert_areas 'a path that only starts like the hands-on folder is not it' 'backe
 echo "other events"
 
 assert_areas 'a push marks the backend changed whatever its paths' 'backend=true' \
-  push src/Anichron.UI/package.json
+  push src/Anichron.UI/index.html
 assert_areas 'a manual run marks the backend changed' 'backend=true' \
   workflow_dispatch
 
