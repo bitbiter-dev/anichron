@@ -1,4 +1,8 @@
+using Anichron.API.Infrastructure;
 using Anichron.API.Security;
+using Anichron.API.Tests.Unit.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using System.Net;
 using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Security;
@@ -38,4 +42,35 @@ public sealed class AccessTokenTests
     [Fact]
     public void From_NoPrincipal_IsNull()
         => AccessToken.From(null).Should().BeNull();
+
+    private static Task<AuthenticatedTestApp> AppAnsweringItsCallerAsync()
+        => AuthenticatedTestApp.StartAsync(
+            routes =>
+            {
+                routes.MapGet("/signed-in", (AccessToken caller) => caller.UserId).RequireUser();
+                routes.MapGet("/anonymous", (AccessToken caller) => caller.UserId);
+            },
+            _ => { });
+
+    [Fact]
+    public async Task Parameter_SignedInRequest_IsTheCallersTokenAsync()
+    {
+        await using var app = await AppAnsweringItsCallerAsync();
+        using var request = AuthenticatedTestApp.Get("/api/v1/signed-in", UserId);
+
+        using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken)).Should().Be(UserId);
+    }
+
+    [Fact]
+    public async Task Parameter_RouteThatRequiresNoUser_IsAServerErrorNotABadRequestAsync()
+    {
+        await using var app = await AppAnsweringItsCallerAsync();
+
+        using var response = await app.Client.GetAsync("/api/v1/anonymous", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+    }
 }
