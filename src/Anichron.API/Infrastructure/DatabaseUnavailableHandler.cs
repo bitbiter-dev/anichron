@@ -12,8 +12,6 @@ namespace Anichron.API.Infrastructure;
 /// <param name="logger">Notes each request answered with the 503.</param>
 internal sealed partial class DatabaseUnavailableHandler(ILogger<DatabaseUnavailableHandler> logger) : IExceptionHandler
 {
-    private const string detail = "The service is temporarily unavailable. Try again shortly.";
-
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         if (Unreachable(exception) is not { } cause)
@@ -21,7 +19,7 @@ internal sealed partial class DatabaseUnavailableHandler(ILogger<DatabaseUnavail
 
         Log.DatabaseUnreachable(logger, httpContext.Request.Method, httpContext.Request.Path, cause.Message);
         httpContext.Response.Headers.RetryAfter = AppDefaults.Database.RetryAfterSeconds.ToString(InvariantCulture);
-        await ApiProblems.Problem(StatusCodes.Status503ServiceUnavailable, ErrorCodes.ServiceUnavailable, detail)
+        await ApiProblems.Problem(StatusCodes.Status503ServiceUnavailable, ErrorCodes.ServiceUnavailable, ProblemMessages.ServiceUnavailable)
             .ExecuteAsync(httpContext);
         return true;
     }

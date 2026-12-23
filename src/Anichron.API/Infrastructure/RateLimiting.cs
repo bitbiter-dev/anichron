@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using static System.Globalization.CultureInfo;
 
@@ -6,10 +8,24 @@ namespace Anichron.API.Infrastructure;
 
 internal static class RateLimiting
 {
+    private const int ipv6PrefixBytes = 8;
+
     // RemoteIpAddress is populated by UseForwardedHeaders before this middleware runs.
     // Requests with no resolvable IP share a tight "unresolved" bucket to prevent IP-hiding abuse.
     internal static string PartitionKey(HttpContext httpContext)
-        => httpContext.Connection.RemoteIpAddress?.ToString() ?? "unresolved";
+        => httpContext.Connection.RemoteIpAddress is { } address ? KeyOf(address) : "unresolved";
+
+    private static string KeyOf(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+            return address.MapToIPv4().ToString();
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+            return address.ToString();
+
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(ipv6PrefixBytes).Clear();
+        return $"{new IPAddress(bytes)}/{ipv6PrefixBytes * 8}";
+    }
 
     internal static Task RejectAsync(HttpContext httpContext, TimeSpan retryAfter)
     {

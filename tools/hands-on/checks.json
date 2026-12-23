@@ -90,6 +90,14 @@
           "command": ["unlock"]
         },
         {
+          "id": "session.password-change-tries",
+          "text": "Signed in as mira, change her passphrase with a wrong current passphrase until it says under that field how many tries are left: each try before says only that it is wrong. Keep going: a try says to wait and counts down, with the button off. Sign out and sign in as mira with the right passphrase: it says to wait too. Press r, sign in as mira: Home shows.",
+          "devices": ["iphone-safari", "laptop"],
+          "blocking": false,
+          "refs": ["#1186"],
+          "command": ["unlock"]
+        },
+        {
           "id": "session.form-motion",
           "text": "Sign out, sign in with an empty form: each field's error rises in. Then a wrong passphrase: the alert rises in. Keep going until it says to wait: that message rises in, and its countdown rises once, not every second. With Reduce Motion on, each appears in a cut.",
           "devices": ["iphone-safari", "laptop"],

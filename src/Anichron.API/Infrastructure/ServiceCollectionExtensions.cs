@@ -27,7 +27,9 @@ public static class ServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         public IServiceCollection AddApiProblems()
-            => services.AddProblemDetails().AddExceptionHandler<DatabaseUnavailableHandler>();
+            => services.AddProblemDetails()
+                .AddExceptionHandler<DatabaseUnavailableHandler>()
+                .AddExceptionHandler<PasswordHashingBusyHandler>();
 
         /// <summary>
         /// The API's JSON: numbers only as numbers, and a request body missing a non-nullable field, or holding <c>null</c> in one,
