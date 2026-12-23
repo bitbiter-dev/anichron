@@ -13,7 +13,12 @@
 # migrates and creates the bootstrap admin before the API
 # starts, and global setup reads its temporary password from
 # the log; `--wait` accepts it exiting 0, as it does
-# anichron-next-build. Caddy serves it over HTTPS on
+# anichron-next-build. The API and Worker connect as the role
+# anichron-migrate makes, and the Worker runs as uid 1654 on the
+# proxies volume. The database resolves as it does in the newest
+# release's copy of this file, which scripts/upgrade-check.sh
+# runs on the same database. Its library mounts keep
+# E2E_LIBRARY, which the check points at this checkout's media. Caddy serves it over HTTPS on
 # https://localhost:8443 with its own internal certificate,
 # and a next build's sw.js to a browser with the cookie
 # anichron-e2e-build=next (e2e/update.spec.ts).
@@ -22,7 +27,7 @@
 #   docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:e2e src
 #   docker compose -f src/docker-compose.e2e.yml up --detach --wait
 #   pnpm --dir src/Anichron.UI e2e
-#   docker compose -f src/docker-compose.e2e.yml down
+#   docker compose -f src/docker-compose.e2e.yml down --volumes
 #
 # The floor run (chrome-floor) also needs E2E_FLOOR_CHROME,
 # exported before pnpm e2e: install the floor Chrome as the
@@ -38,9 +43,11 @@ services:
       service: anichron-db
     container_name: !reset null
     restart: !reset null
-    environment:
-      - POSTGRES_USER=anichron_e2e
+    environment: !override
+      - POSTGRES_DB=anichron
       - POSTGRES_PASSWORD=anichron_e2e
+      - POSTGRES_USER=anichron_e2e
+    secrets: !reset []
     volumes: !reset []
     tmpfs:
       - /var/lib/postgresql/data
@@ -61,6 +68,9 @@ services:
       - POSTGRES_CONNECTION__PORT=5432
       - POSTGRES_CONNECTION__USER=anichron_e2e
       - POSTGRES_CONNECTION__PASSWORD=anichron_e2e
+      - POSTGRES_RUNTIME__USER=anichron_app
+      - POSTGRES_RUNTIME__PASSWORD=anichron_app_e2e
+    secrets: !reset []
 
   anichron-api:
     extends:
@@ -75,8 +85,8 @@ services:
       - POSTGRES_CONNECTION__HOST=anichron-db
       - POSTGRES_CONNECTION__DBNAME=anichron
       - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_e2e
-      - POSTGRES_CONNECTION__PASSWORD=anichron_e2e
+      - POSTGRES_CONNECTION__USER=anichron_app
+      - POSTGRES_CONNECTION__PASSWORD=anichron_app_e2e
       - Jwt__Secret=end-to-end-only-secret-at-least-32-bytes-long
       - Jwt__Issuer=anichron
       - Jwt__Audience=anichron
@@ -86,6 +96,7 @@ services:
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
       - proxies:/data/proxies:ro
+    secrets: !reset []
     healthcheck:
       interval: 2s
       retries: 30
@@ -99,17 +110,19 @@ services:
     container_name: !reset null
     restart: !reset null
     devices: !reset []
+    group_add: !reset []
     environment: !override
       - POSTGRES_CONNECTION__HOST=anichron-db
       - POSTGRES_CONNECTION__DBNAME=anichron
       - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_e2e
-      - POSTGRES_CONNECTION__PASSWORD=anichron_e2e
+      - POSTGRES_CONNECTION__USER=anichron_app
+      - POSTGRES_CONNECTION__PASSWORD=anichron_app_e2e
       - Worker__WorkPollIntervalSeconds=1
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
       - proxies:/data/proxies:rw
+    secrets: !reset []
 
   anichron-next-build:
     image: ${E2E_API_IMAGE:-anichron-api:e2e}

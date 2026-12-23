@@ -2,11 +2,13 @@
 
 ## Prerequisites
 
-Docker and Docker Compose. No release exists yet, so run the `edge` images, the latest build of `master`; from `v1.0.0-beta.1` on, Docker Hub gets one image per release. To build from source instead: `docs/development.md`, "Build the images".
+Docker and Docker Compose 2.24.4 or later. No release exists yet, so run the `edge` images, the latest build of `master`; from `v1.0.0-beta.1` on, Docker Hub gets one image per release. To build from source instead: `docs/development.md`, "Build the images".
 
 ## Configure
 
 Copy `src/.env.example` to `src/.env` and fill it in as its comments say. `ANICHRON_VERSION` picks the release you run.
+
+The compose file passes both database passwords as secrets, files under `/run/secrets/`, never as environment variables. `DB_PW` is the owner's, `anichron_admin`, which only the database and `anichron-migrate` get. `DB_RUNTIME_PW` is `anichron_app`'s: `anichron-migrate` makes that role on every start, with DML on the tables and no right to change the schema, and the API and Workers connect as it.
 
 ## Storage
 
@@ -17,6 +19,16 @@ Mount each user's originals folder at `/data/originals/<user>`:ro, **at the same
 ```
 
 Add one API mount line per user. See `src/docker-compose.yml` for the full template.
+
+The Worker runs as uid 1654, not as root, so the proxy folder (the host side of the `/data/proxies` mount) must belong to that uid. Create it so before the first start:
+
+```bash
+sudo install -d -o 1654 -g 1654 /your/base/path/anichron/proxy_cache
+```
+
+A Worker that cannot write there stops at start, naming the folder. A folder an older, root Worker filled: "Upgrade".
+
+The Worker reaches an Intel GPU through its render node: set `RENDER_GID` in `src/.env` to that node's group (`stat -c %g /dev/dri/renderD128`). Without an Intel GPU, remove the Worker's `devices` and `group_add` blocks.
 
 ## First start
 
@@ -130,8 +142,10 @@ Restore into a fresh stack, with the same `src/.env` and compose file. Get one e
    <!-- upgrade-check: load-dump -->
    ```bash
    docker compose -f src/docker-compose.yml exec -T anichron-db \
-     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < anichron.dump
+     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-privileges' < anichron.dump
    ```
+
+   `--no-privileges` leaves out the grants to `anichron_app`, a role the fresh cluster doesn't have yet; `anichron-migrate` makes it and grants again.
 
 4. Start the rest:
 
@@ -161,11 +175,28 @@ CI runs each command marked `upgrade-check` on this page: the back-up, both ways
 
 `anichron-migrate` migrates the database before the API and Worker start. To go back to the release you left: "Roll back".
 
+### From a release before `anichron_app`
+
+A database whose API and Worker still connect as `anichron_admin`, and a proxy folder a root Worker filled, need two steps before the new release's first start:
+
+1. Take the new release's `src/docker-compose.yml`, with your mounts and settings carried over, and add `DB_RUNTIME_PW` and `RENDER_GID` to `src/.env` (`src/.env.example`).
+2. Give the proxy folder to the Worker's user, uid 1654:
+
+   <!-- upgrade-check: own-proxies -->
+   ```bash
+   docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-add CHOWN \
+     --entrypoint chown anichron-worker -R 1654:1654 /data/proxies
+   ```
+
+Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting.
+
 ## Roll back
 
 `anichron-migrate` refuses a database that a newer release migrated, naming the migrations it does not know, and the API and Worker never start. The refusal changes nothing in the database. Get back either way:
 
 - **Run the newer release again:** set `ANICHRON_VERSION` in `src/.env` back to the release that migrated the database, then pull and start as in "Upgrade".
 - **Stay on the older release:** restore the dump taken before the upgrade into a fresh stack ("Restore"), with `ANICHRON_VERSION` set to the older release. What people made since the upgrade is lost: the dump predates it.
+
+Going back to a release before `anichron_app` also takes that release's `src/docker-compose.yml` and `src/.env`: its `anichron-migrate` makes no runtime role, so the newer file's API and Worker could not connect.
 
 A database made before the baseline migration has no dump an image can load: reset it (`docs/development.md`, "The local database").

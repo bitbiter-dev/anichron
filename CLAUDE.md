@@ -167,7 +167,7 @@ Mutants that flip between runs:
 - **Work items** are inserted only through `IWorkQueue`. The API's only other writes to them are an admin's cancel and a storage config's stop (`IWorkItemCanceller`), and the cascade of a config's removal. Handlers live only in the Worker (`work-queue.md`). Raw SQL naming the table is beyond the architecture rules and is for review.
 - **Proxy orphans** and **Worker presence** are written only by the Worker (`only-worker-writes-proxy-orphans`, `only-worker-writes-worker-presence`).
 - **Schedule intervals** are written only by the API; Workers read them at every tick (`only-api-writes-schedule-intervals`, ADR 0023).
-- The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, seeds the bootstrap admin and runs `ADMIN_RESET`, each logging a temporary password (`scripts/migrate-passphrase.sh` reads it).
+- The API's web host never touches the database at start-up (`WebHostStartTests`), and the Worker never migrates. The API image's `migrate` command (compose's one-shot `anichron-migrate`, which the hosts wait for) migrates under a PostgreSQL advisory lock, grants the runtime role, seeds the bootstrap admin and runs `ADMIN_RESET`, each logging a temporary password (`scripts/migrate-passphrase.sh` reads it).
 
 ### Storage Layout
 
@@ -219,7 +219,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ## Infrastructure
 
-- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine.
+- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine. Both run as the base image's `APP_UID`, which owns `/data/proxies` (each Dockerfile's final stage).
 - **CI** (`.github/workflows/ci.yml`): images push only after `CI gate` passes, tagged `sha-<hash>`, `edge` on master. A release promotes them (`docs/releasing.md`).
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
@@ -230,7 +230,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
   - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
 - **Configuration** (env vars):
-  - The PostgreSQL connection comes only from `POSTGRES_CONNECTION__*` or Docker secrets.
+  - The PostgreSQL connection comes only from `POSTGRES_CONNECTION__*` or Docker secrets. The API and Worker connect as the runtime role, which `migrate` makes from `POSTGRES_RUNTIME__*` (`RuntimeRole`); only `migrate` connects as the owner.
   - `CORS__ALLOWEDORIGINS`: empty for same-origin. A listed origin must be same-site with the API (`docs/self-hosting.md`, "Cross-origin access").
   - `X-Forwarded-For` is trusted only from loopback, `FORWARDEDHEADERS__KNOWNPROXIES` or `KNOWNNETWORKS`. Rate limits partition on the resulting IP, so a reverse proxy must be listed. Never trust the Docker bridge for a published port.
   - Rate limits: `RATELIMIT__SENSITIVEPERMITLIMIT`, `RATELIMIT__REFRESHPERMITLIMIT`.

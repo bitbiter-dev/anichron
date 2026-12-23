@@ -27,6 +27,11 @@
 # password, run it again on its own; it prints a new one:
 #   docker compose -f src/docker-compose.yml run --rm -e ADMIN_RESET=true anichron-migrate
 #
+# The database passwords come from src/.env as secrets: DB_PW is
+# the owner's, which only anichron-db and anichron-migrate get;
+# DB_RUNTIME_PW is anichron_app's, the role anichron-migrate makes
+# and the API and workers connect as.
+#
 # TZ is the library's time zone (e.g. Pacific/Auckland): "today"
 # for On This Day, and the zone a video recorded only in UTC is
 # read in when it has no position. The API and every worker take
@@ -40,8 +45,10 @@ services:
     restart: always
     environment:
       POSTGRES_USER: anichron_admin
-      POSTGRES_PASSWORD: ${DB_PW}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_pw
       POSTGRES_DB: anichron
+    secrets:
+      - db_pw
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -60,10 +67,15 @@ services:
       - POSTGRES_CONNECTION__DBNAME=anichron
       - POSTGRES_CONNECTION__PORT=5432
       - POSTGRES_CONNECTION__USER=anichron_admin
-      - POSTGRES_CONNECTION__PASSWORD=${DB_PW}
+      - POSTGRES_CONNECTION__PASSWORD_FILE=/run/secrets/db_pw
+      - POSTGRES_RUNTIME__USER=anichron_app
+      - POSTGRES_RUNTIME__PASSWORD_FILE=/run/secrets/db_runtime_pw
       # A forgotten admin password: pass ADMIN_RESET=true with -e on a
       # one-shot run (see the header), never here. Add
       # -e ADMIN_RESET_USERNAME=... when several admins exist.
+    secrets:
+      - db_pw
+      - db_runtime_pw
     depends_on:
       anichron-db:
         condition: service_healthy
@@ -81,8 +93,8 @@ services:
       - POSTGRES_CONNECTION__HOST=anichron-db
       - POSTGRES_CONNECTION__DBNAME=anichron
       - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_admin
-      - POSTGRES_CONNECTION__PASSWORD=${DB_PW}
+      - POSTGRES_CONNECTION__USER=anichron_app
+      - POSTGRES_CONNECTION__PASSWORD_FILE=/run/secrets/db_runtime_pw
       - Jwt__Secret=${JWT_SECRET}
       - Jwt__Issuer=anichron
       - Jwt__Audience=anichron
@@ -90,6 +102,8 @@ services:
       # - CORS__ALLOWEDORIGINS=http://localhost:3000
       # Behind a reverse proxy: docs/self-hosting.md, "Reverse proxy".
       # - FORWARDEDHEADERS__KNOWNPROXIES=<the proxy's pinned address>
+    secrets:
+      - db_runtime_pw
     volumes:
       # One line per user, same container path as that user's worker:
       - /path/to/alice/photos:/data/originals/alice:ro
@@ -108,7 +122,11 @@ services:
   # - Set WORKER__USER to the email or username of the user.
   # - Mount only that user's storage folder, at /data/originals/<user>, and
   #   set WORKER__ROOTPATH to the same container path.
-  # - Remove the `devices` block if you have no Intel GPU.
+  # - The worker runs as uid 1654, which must own the proxy folder
+  #   (docs/self-hosting.md, "Storage").
+  # - Remove the `devices` and `group_add` blocks if you have no Intel GPU.
+  #   With one, set RENDER_GID to the group of its render node:
+  #     stat -c %g /dev/dri/renderD128
   # - For several storage folders for one user, mount each below the user's
   #   folder (the root then covers all of them):
   #     - /path/to/alice/photos:/data/originals/alice/photos:ro
@@ -120,12 +138,18 @@ services:
     restart: unless-stopped
     devices:
       - /dev/dri:/dev/dri  # Intel QuickSync passthrough — remove if no Intel GPU
+    group_add:
+      - "${RENDER_GID}"  # The render node's group — remove with `devices`
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       - POSTGRES_CONNECTION__HOST=anichron-db
       - POSTGRES_CONNECTION__DBNAME=anichron
       - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_admin
-      - POSTGRES_CONNECTION__PASSWORD=${DB_PW}
+      - POSTGRES_CONNECTION__USER=anichron_app
+      - POSTGRES_CONNECTION__PASSWORD_FILE=/run/secrets/db_runtime_pw
       - TZ=${TZ}
       - WORKER__USER=${WORKER_USER}  # Email or username of the user this worker processes
       - WORKER__ROOTPATH=/data/originals/alice  # Container path, must match the mount below
@@ -135,9 +159,17 @@ services:
     volumes:
       - /path/to/alice/photos:/data/originals/alice:ro  # ← this user's storage folder only
       - ${BASE_PATH}/anichron/proxy_cache:/data/proxies:rw
+    secrets:
+      - db_runtime_pw
     depends_on:
       anichron-migrate:
         condition: service_completed_successfully
+
+secrets:
+  db_pw:
+    environment: DB_PW
+  db_runtime_pw:
+    environment: DB_RUNTIME_PW
 
 volumes:
   postgres_data:
