@@ -214,7 +214,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - Workers: one per user (`WORKER__USER` + the required `WORKER__ROOTPATH`), or one for all users (configs added through the admin API).
 - **Media is private per user.** Every media read goes through `MediaAssetVisibility.VisibleTo(userId)`: owner only, enabled config only, never soft-deleted, even under `IgnoreQueryFilters()`. Related data needs its own filter.
 - "Not visible" is **`404`, never `403`**, so asset ids cannot be probed.
-- **The admin role reads no media** (ADR 0033): of a library, it sees only how many photos and videos a user and each config has (`CountedForAdmin`). An admin is trusted with account recovery and storage mapping, so can still reach any library by signing in to it.
+- **The admin role reads no media**, only operational data (ADR 0033, "Decision"); its counts of a user's and each config's photos and videos go through `CountedForAdmin`. An admin is still trusted with account recovery and storage mapping, so they can reach any library.
 - `AssetInteraction` state is per user, never shared.
 
 ## Infrastructure
