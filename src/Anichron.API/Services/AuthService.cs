@@ -253,8 +253,8 @@ public sealed class AuthService(
             Username = normalizedUsername,
             Email = normalizedEmail,
             IsAdmin = isAdmin,
+            SecurityStamp = guidFactory.NewGuid(),
         };
-        user.RenewSecurityStamp(guidFactory.NewGuid());
         string temporaryPassword;
         using (var hashing = await passwordHasher.ReserveAsync(ct))
             temporaryPassword = TemporaryPassword.Issue(user, hashing);
