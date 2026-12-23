@@ -9,8 +9,8 @@ namespace Anichron.Tools.Mutation;
 /// <param name="Unread">The git pathspecs that leave out <c>since.ignore-changes-in</c>.</param>
 /// <param name="SolutionFolders">The folder under <c>src/</c> of every project in the solution.</param>
 /// <param name="TestInputs">
-/// Each file under <c>src/</c> that a unit-test project's file includes by path, to the folders of the projects those
-/// tests cover.
+/// Each path or MSBuild glob under <c>src/</c> that a unit-test project's file includes, to the folders of the projects
+/// those tests cover.
 /// </param>
 internal sealed partial record MutationSetup(
     IReadOnlyList<string> Exclusions,

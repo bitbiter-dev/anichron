@@ -144,14 +144,41 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TheFilesUnitTestsInclude_AreAskedForAsLiteralPaths()
+    public async Task TheFilesUnitTestsInclude_AreAskedForOneByOne_AsLiteralPathsOrGlobs()
     {
         await ws.WriteAsync(
-            "src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/*.json\" /></ItemGroup>\n</Project>\n");
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /><None Include=\"../UI/*.txt\" /></ItemGroup>\n</Project>\n");
 
         await ws.PlanAsync();
 
-        ws.Git.Pathspecs.Should().HaveCount(3).And.Subject.Last().Should().Equal(":(literal)src/UI/*.json");
+        ws.Git.Pathspecs.Skip(2).Should().SatisfyRespectively(
+            first => first.Should().Equal(":(literal)src/UI/a.json"),
+            second => second.Should().Equal(":(glob)src/UI/*.txt"));
+    }
+
+    [Theory]
+    [InlineData("Bursts\\Fixtures\\*.jpg", "App.Tests.Unit/Bursts/Fixtures/b.jpg")]
+    [InlineData("../UI/**/*.json", "UI/deep/er/b.json")]
+    public async Task AFileAGlobItsUnitTestsIncludeMatches_RunsTheirProjectWhole(string include, string changed)
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", $"<Project>\n  <ItemGroup><EmbeddedResource Include=\"{include}\" /></ItemGroup>\n</Project>\n");
+        await EditAsync(changed, "x");
+        await EditAsync("UI/b.png", "x");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: {changed}");
+    }
+
+    [Fact]
+    public async Task AFileTwoIncludesMatch_IsNamedOnce()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /><None Include=\"../UI/*.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/a.json");
     }
 
     [Fact]

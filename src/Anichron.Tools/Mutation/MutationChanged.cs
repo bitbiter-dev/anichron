@@ -251,15 +251,16 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
     /// <param name="ct">A signal.</param>
     private async Task RunReadersAsync(CancellationToken ct)
     {
-        if (setup.TestInputs.Count == 0)
-            return;
-        var changed = await git.ChangedAsync(mergeBase, [.. setup.TestInputs.Keys.Select(path => $":(literal){src}{path}")], deleted: true, ct);
-        foreach (var path in changed.Select(path => path[src.Length..]))
+        foreach (var (include, projects) in setup.TestInputs)
         {
-            foreach (var project in setup.TestInputs[path])
+            var magic = include.Contains('*', StringComparison.Ordinal) ? "glob" : "literal";
+            foreach (var path in await git.ChangedAsync(mergeBase, [$":({magic}){src}{include}"], deleted: true, ct))
             {
-                if (await IsTargetAsync(project, ct))
-                    RunWhole(project, path);
+                foreach (var project in projects)
+                {
+                    if (await IsTargetAsync(project, ct))
+                        RunWhole(project, path[src.Length..]);
+                }
             }
         }
     }
@@ -268,7 +269,8 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
     {
         if (!whole.TryGetValue(folder, out var paths))
             whole[folder] = paths = [];
-        paths.Add(path);
+        if (!paths.Contains(path))
+            paths.Add(path);
     }
 
     private async Task<bool> VersionsOnlyAsync(CancellationToken ct)

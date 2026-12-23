@@ -5,7 +5,7 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 
 /// <summary>
 /// A repository at <paramref name="root"/> whose merge-base with <c>base</c> is <see cref="MergeBase"/>. Its changes
-/// are set by hand. It reads the first pathspec, <c>src</c> or <c>src/*.cs</c>, else only <c>:(literal)</c> paths, and the
+/// are set by hand. It reads the first pathspec, <c>src</c> or <c>src/*.cs</c>, else only <c>:(literal)</c> and <c>:(glob)</c> ones, and the
 /// <c>:(exclude,glob)</c> ones, and records them all.
 /// </summary>
 /// <param name="root">Its top level.</param>
@@ -15,6 +15,7 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
 
     private const string excludeGlob = ":(exclude,glob)";
     private const string literal = ":(literal)";
+    private const string glob = ":(glob)";
 
     /// <summary>Each changed path, and whether it was deleted.</summary>
     public Dictionary<string, bool> Changes { get; } = [];
@@ -38,15 +39,19 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
         {
             "src" => path => path.StartsWith("src/", StringComparison.Ordinal),
             "src/*.cs" => path => path.StartsWith("src/", StringComparison.Ordinal) && path.EndsWith(".cs", StringComparison.Ordinal),
-            _ => path => pathspecs.Contains(literal + path),
+            [':', '(', 'l', ..] => path => pathspecs.Contains(literal + path),
+            [':', '(', 'g', ..] => path => pathspecs.Any(pathspec => Glob(pathspec[glob.Length..]).IsMatch(path)),
+            var other => throw new InvalidOperationException($"unexpected pathspec {other}"),
         };
-        if (pathspecs[0] is not ("src" or "src/*.cs") && !pathspecs.All(pathspec => pathspec.StartsWith(literal, StringComparison.Ordinal)))
+        if (pathspecs[0] is not ("src" or "src/*.cs")
+            && !pathspecs.All(pathspec => pathspec.StartsWith(literal, StringComparison.Ordinal) || pathspec.StartsWith(glob, StringComparison.Ordinal)))
+        {
             throw new InvalidOperationException($"unexpected pathspecs {string.Join(' ', pathspecs)}");
+        }
+
         var excluded = pathspecs
             .Where(pathspec => pathspec.StartsWith(excludeGlob, StringComparison.Ordinal))
-            .Select(pathspec => new Regex(
-                "^" + Regex.Escape(pathspec[excludeGlob.Length..]).Replace(@"\*\*/", "(.*/)?", StringComparison.Ordinal)
-                    .Replace(@"\*\*", ".*", StringComparison.Ordinal).Replace(@"\*", "[^/]*", StringComparison.Ordinal) + "$"))
+            .Select(pathspec => Glob(pathspec[excludeGlob.Length..]))
             .ToList();
         IReadOnlyList<string> changed = [.. Changes
             .Where(change => matches(change.Key) && !excluded.Exists(glob => glob.IsMatch(change.Key)) && (deleted || !change.Value))
@@ -54,6 +59,10 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
             .Order(StringComparer.Ordinal)];
         return Task.FromResult(changed);
     }
+
+    private static Regex Glob(string pattern)
+        => new("^" + Regex.Escape(pattern).Replace(@"\*\*/", "(.*/)?", StringComparison.Ordinal)
+            .Replace(@"\*\*", ".*", StringComparison.Ordinal).Replace(@"\*", "[^/]*", StringComparison.Ordinal) + "$");
 
     public Task<string?> ShowAsync(string commit, string path, CancellationToken ct)
     {
