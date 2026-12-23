@@ -1,4 +1,5 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.Core.Data.Repository;
@@ -68,12 +69,12 @@ public static partial class UserEndpoints
         ISessionResponseMapper mapper,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        if (AccessToken.From(user) is not { } token)
             return Results.Unauthorized();
         if (CredentialFields.FirstTooLong(("currentPassword", req.CurrentPassword), ("newPassword", req.NewPassword)) is { } tooLong)
             return tooLong;
 
-        var result = await auth.ChangePasswordAsync(userId, req.CurrentPassword, req.NewPassword, ct);
+        var result = await auth.ChangePasswordAsync(token, req.CurrentPassword, req.NewPassword, ct);
         return await mapper.GetChangePasswordResultAsync(result, http);
     }
 

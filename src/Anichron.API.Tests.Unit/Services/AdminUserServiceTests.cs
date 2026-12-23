@@ -3,6 +3,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute.ExceptionExtensions;
 
 namespace Anichron.API.Tests.Unit.Services;
@@ -10,6 +11,7 @@ namespace Anichron.API.Tests.Unit.Services;
 public sealed class AdminUserServiceTests
 {
     private static readonly Instant FixedNow = Instant.FromUtc(2026, 5, 12, 10, 0, 0);
+    private static readonly Guid NewStamp = Guid.Parse("57a30000-0000-0000-0000-00000000000a");
 
     private sealed class TestFixture
     {
@@ -18,6 +20,7 @@ public sealed class AdminUserServiceTests
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public IPasswordResetService PasswordReset { get; } = Substitute.For<IPasswordResetService>();
         public IUserStopper Stopper { get; } = Substitute.For<IUserStopper>();
+        public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
         private readonly IClock _clock = Substitute.For<IClock>();
 
         // Record whether each write ran *while the transaction lambda was executing*, not merely
@@ -30,6 +33,7 @@ public sealed class AdminUserServiceTests
         public TestFixture()
         {
             _clock.GetCurrentInstant().Returns(FixedNow);
+            GuidFactory.NewGuid().Returns(NewStamp);
 
             // The non-generic Func<Task> overload — the one AdminUserService uses. NSubstitute
             // stubs per overload, so stubbing Func<Task<T>> here would leave the lambda
@@ -59,7 +63,7 @@ public sealed class AdminUserServiceTests
                 .Do(_ => SavedInsideTransaction = insideTransaction);
         }
 
-        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, RefreshTokens, PasswordReset, Stopper);
+        public AdminUserService CreateTestee() => new(Users, UnitOfWork, _clock, GuidFactory, RefreshTokens, PasswordReset, Stopper);
     }
 
     // ==========================================================================
@@ -188,17 +192,111 @@ public sealed class AdminUserServiceTests
             "the user mutation must commit atomically with the revocation");
     }
 
-    [Fact]
-    public async Task UpdateAsync_SetIsDisabledTrue_WhenAlreadyDisabled_DoesNotRevokeSessionsButSaves()
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(null, true)]
+    [InlineData(true, true)]
+    public async Task UpdateAsync_ValuesItAlreadyHas_ChangesNothing(bool? isAdmin, bool? isDisabled)
     {
         var fixture = new TestFixture();
-        var user = new User { Id = Guid.NewGuid(), IsDisabled = true, StorageConfigs = [] };
+        var user = new User { Id = Guid.NewGuid(), IsAdmin = true, IsDisabled = true, StorageConfigs = [] };
         fixture.Users.FindByIdWithConfigsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
-        await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: true, CancellationToken.None);
+        var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin, isDisabled, CancellationToken.None);
+
+        result.Value().Should().BeSameAs(user);
+        user.SecurityStamp.Should().Be(Guid.Empty);
+        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false, false, true, null)]
+    [InlineData(true, false, false, null)]
+    [InlineData(false, false, null, true)]
+    [InlineData(false, true, null, false)]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, true, true, true)]
+    public async Task UpdateAsync_ChangesAdminOrDisabled_RenewsTheStampInTheSave(
+        bool wasAdmin, bool wasDisabled, bool? isAdmin, bool? isDisabled)
+    {
+        var fixture = new TestFixture();
+        var user = new User { Id = Guid.NewGuid(), IsAdmin = wasAdmin, IsDisabled = wasDisabled, StorageConfigs = [] };
+        fixture.Users.FindByIdWithConfigsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        var stampsSaved = new List<Guid>();
+        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            stampsSaved.Add(user.SecurityStamp);
+            return 1;
+        });
+
+        var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin, isDisabled, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Value().IsAdmin.Should().Be(isAdmin ?? wasAdmin);
+            result.Value().IsDisabled.Should().Be(isDisabled ?? wasDisabled);
+            stampsSaved.Should().Equal(NewStamp);
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAsync_DemotesADisabledUser_DoesNotRevokeSessions()
+    {
+        var fixture = new TestFixture();
+        var user = new User { Id = Guid.NewGuid(), IsAdmin = true, IsDisabled = true, StorageConfigs = [] };
+        fixture.Users.FindByIdWithConfigsAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: false, isDisabled: true, CancellationToken.None);
 
         await fixture.RefreshTokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SaveLosesToAConcurrentChange_ReappliesOnceToTheReloadedUser()
+    {
+        var fixture = new TestFixture();
+        var targetId = Guid.NewGuid();
+        var stale = new User { Id = targetId, IsAdmin = true, StorageConfigs = [] };
+        var reloaded = new User { Id = targetId, IsAdmin = true, IsDisabled = true, StorageConfigs = [] };
+        fixture.Users.FindByIdWithConfigsAsync(targetId, Arg.Any<CancellationToken>()).Returns(stale, reloaded);
+        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => throw new DbUpdateConcurrencyException(), _ => 1);
+
+        var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), targetId, isAdmin: false, isDisabled: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Value().Should().BeSameAs(reloaded);
+            reloaded.IsAdmin.Should().BeFalse();
+            reloaded.IsDisabled.Should().BeTrue();
+            reloaded.SecurityStamp.Should().Be(NewStamp);
+        });
+        Received.InOrder(() =>
+        {
+            _ = fixture.Users.FindByIdWithConfigsAsync(targetId, Arg.Any<CancellationToken>());
+            _ = fixture.UnitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            fixture.UnitOfWork.DiscardTracked();
+            _ = fixture.Users.FindByIdWithConfigsAsync(targetId, Arg.Any<CancellationToken>());
+            _ = fixture.UnitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SaveLosesTwice_Throws()
+    {
+        var fixture = new TestFixture();
+        var targetId = Guid.NewGuid();
+        fixture.Users.FindByIdWithConfigsAsync(targetId, Arg.Any<CancellationToken>())
+            .Returns(_ => new User { Id = targetId, StorageConfigs = [] });
+        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns<int>(_ => throw new DbUpdateConcurrencyException());
+
+        var act = () => fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), targetId, isAdmin: true, isDisabled: null, CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
+        await fixture.UnitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

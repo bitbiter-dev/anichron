@@ -805,33 +805,47 @@ describe('a thumbnail that fails to load', () => {
   }
 
   describe('before the session is due to renew', () => {
-    it('loads again once, without refreshing', async () => {
+    it('renews the session once for the token it holds, and loads again once', async () => {
       const link = await openLanding();
-      sleepUntil(renewal);
       const first = pictureIn(link) as HTMLImageElement;
 
       await fails(first);
       const second = pictureIn(link) as HTMLImageElement;
-      expect(refreshes).toBe(1);
+      expect(refreshes).toBe(2);
       expect(second).not.toBe(first);
       expect(second.getAttribute('src')).toBe(thumbnail(ids.first2025));
 
       await fails(second);
-      expect(refreshes).toBe(1);
+      expect(refreshes).toBe(2);
       expect(pictureIn(link)).toBe(second);
     });
 
-    it('sends no refresh for several failing one after another', async () => {
+    it('sends one refresh for several failing one after another', async () => {
       await openLanding();
       const links = pictureLinks();
       const firsts = links.map((link) => pictureIn(link) as HTMLImageElement);
 
       for (const image of firsts) await fails(image);
 
-      expect(refreshes).toBe(1);
+      expect(refreshes).toBe(2);
       links.forEach((link, i) => {
         expect(pictureIn(link)).not.toBe(firsts[i]);
       });
+    });
+
+    it('renews once more after the session renewed on its schedule', async () => {
+      await openLanding();
+      const other = screen.getByRole('link', { name: 'Yesterday, not seen yet' });
+      await fails(pictureIn(card()) as HTMLImageElement);
+      expect(refreshes).toBe(2);
+
+      await advance(answeredAt + renewal - Date.now());
+      expect(refreshes).toBe(3);
+      const first = pictureIn(other) as HTMLImageElement;
+      await fails(first);
+
+      expect(refreshes).toBe(4);
+      expect(pictureIn(other)).not.toBe(first);
     });
 
     it('waits for a refresh already on its way, and loads again once it answers', async () => {

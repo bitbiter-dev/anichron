@@ -1,4 +1,5 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Settings;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
@@ -15,7 +16,12 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
     private static readonly Guid B = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
     private readonly Timeline timeline = new();
+    private static readonly Guid UserId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    private static readonly Guid Stamp = Guid.Parse("57a30000-0000-0000-0000-000000000001");
+
     private readonly IWorkItemReader reader = Substitute.For<IWorkItemReader>();
+    private readonly IAccessTokenCheck check = Substitute.For<IAccessTokenCheck>();
+    private bool current = true;
     private readonly Queue<IReadOnlyList<WorkItemView>> polls = new();
     private Instant? latest = At(100);
 
@@ -31,6 +37,7 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
             timeline.Record($"since {Iso(call.Arg<Instant>())}");
             return polls.TryDequeue(out var poll) ? poll : [];
         });
+        check.IsCurrentAsync(UserId, Stamp, Arg.Any<CancellationToken>()).Returns(_ => current);
     }
 
     public ValueTask DisposeAsync() => timeline.DisposeAsync();
@@ -43,13 +50,15 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
         => new(id, WorkKind.Crawl, null, null, null, null, Start, WorkItemStatus.Running, 1, 0, "all@host",
             Start, null, At(updatedAt), new WorkProgress(3, null), null, null, null);
 
-    private void Stream(string? lastEventId = null, double intervalSeconds = 2)
+    private void Stream(string? lastEventId = null, double intervalSeconds = 2, double expiresInSeconds = 3600)
     {
         var events = new WorkItemEvents(
-            reader, timeline.Clock, Options.Create(new WorkItemEventsSettings { IntervalSeconds = intervalSeconds }));
+            reader, check, timeline.Clock, Options.Create(new WorkItemEventsSettings { IntervalSeconds = intervalSeconds }));
+        var expiresAt = Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow()) + Duration.FromSeconds(expiresInSeconds);
+        var token = new AccessToken(UserId, Stamp, expiresAt);
         timeline.Watch(Task.Run(async () =>
         {
-            await foreach (var item in events.StreamAsync(lastEventId, timeline.Lifetime))
+            await foreach (var item in events.StreamAsync(token, lastEventId, timeline.Lifetime))
                 timeline.Record($"{item.EventType} {item.Data.Id:N} {item.Data.UpdatedAt} id {item.EventId}");
         }, CancellationToken.None));
     }
@@ -184,5 +193,62 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
 
         return timeline.ExpectAsync(
             new Called("latest"), new Called($"since {Iso(At(90))}"), new Called(Event(A, 95, cursor: 100)));
+    }
+
+    [Fact]
+    public async Task StreamAsync_TokenExpiresBeforeTheInterval_WaitsOnlyUntilItExpiresThenEndsAsync()
+    {
+        Stream(expiresInSeconds: 1.5);
+        await timeline.ExpectAsync(
+            new Called("latest"), new Called($"since {Iso(At(90))}"), new TimerArmed(TimeSpan.FromSeconds(1.5)));
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1.5));
+
+        await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(1.5)), new Finished(TaskStatus.RanToCompletion));
+    }
+
+    [Fact]
+    public Task StreamAsync_TokenExpiringNow_EndsWithoutQueryingAsync()
+    {
+        Stream(expiresInSeconds: 0);
+
+        return timeline.ExpectAsync(new Called("latest"), new Finished(TaskStatus.RanToCompletion));
+    }
+
+    [Fact]
+    public Task StreamAsync_TokenNoLongerCurrent_EndsWithoutQueryingAsync()
+    {
+        current = false;
+
+        Stream();
+
+        return timeline.ExpectAsync(new Called("latest"), new Finished(TaskStatus.RanToCompletion));
+    }
+
+    [Fact]
+    public async Task StreamAsync_StampRenewedWhileOpen_EndsAtTheNextTurnAsync()
+    {
+        Stream();
+        await timeline.ExpectAsync(
+            new Called("latest"), new Called($"since {Iso(At(90))}"), new TimerArmed(TimeSpan.FromSeconds(2)));
+
+        current = false;
+        timeline.Clock.Advance(TimeSpan.FromSeconds(2));
+
+        await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(2)), new Finished(TaskStatus.RanToCompletion));
+    }
+
+    [Fact]
+    public Task StreamAsync_TokenExpiresDuringAQuery_EndsWithoutWaitingAsync()
+    {
+        reader.UpdatedSinceAsync(Arg.Any<Instant>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            timeline.Clock.Advance(TimeSpan.FromSeconds(3));
+            return [];
+        });
+
+        Stream(expiresInSeconds: 1);
+
+        return timeline.ExpectAsync(new Called("latest"), new Finished(TaskStatus.RanToCompletion));
     }
 }

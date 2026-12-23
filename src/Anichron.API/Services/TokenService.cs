@@ -1,6 +1,5 @@
 using Anichron.API.Security;
 using Anichron.API.Settings;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.Extensions.Options;
@@ -12,12 +11,15 @@ public interface ITokenService
 {
     Task<AuthTokens> IssueAsync(User user, CancellationToken ct);
     Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct);
+
+    /// <summary>Marks <paramref name="rawToken"/> revoked, for the caller to save.</summary>
+    /// <param name="rawToken">The refresh token.</param>
+    /// <param name="ct">Cancels the read.</param>
     Task RevokeAsync(string rawToken, CancellationToken ct);
 }
 
 public sealed class TokenService(
     IRefreshTokenRepository tokens,
-    IUnitOfWork unitOfWork,
     IClock clock,
     IGuidFactory guidFactory,
     IOptions<JwtSettings> options,
@@ -106,7 +108,6 @@ public sealed class TokenService(
             return;
 
         stored.RevokedAt = clock.GetCurrentInstant();
-        await unitOfWork.SaveChangesAsync(ct);
     }
 
     private static string GenerateRefreshToken()

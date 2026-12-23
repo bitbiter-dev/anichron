@@ -1,5 +1,6 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Security;
+using Anichron.API.Tests.Unit.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -13,8 +14,8 @@ using System.Text.Encodings.Web;
 namespace Anichron.API.Tests.Unit.Infrastructure;
 
 /// <summary>
-/// Real API endpoints on a test server, under the API base path, where a request is authenticated
-/// as the user named in <see cref="UserHeader"/>, as an admin when it also carries
+/// Real API endpoints on a test server, under the API base path, where a request is authenticated,
+/// with <see cref="SignedIn.Stamp"/>, as the user named in <see cref="UserHeader"/>, as an admin when it also carries
 /// <see cref="AdminHeader"/>. A test maps only the endpoints it exercises, so the wiring of the
 /// others is not in its coverage.
 /// </summary>
@@ -69,7 +70,11 @@ internal sealed class AuthenticatedTestApp : IAsyncDisposable
             if (!Request.Headers.TryGetValue(UserHeader, out var userId))
                 return Task.FromResult(AuthenticateResult.NoResult());
 
-            List<Claim> claims = [new(ClaimTypes.NameIdentifier, userId.ToString())];
+            List<Claim> claims =
+            [
+                new(ClaimTypes.NameIdentifier, userId.ToString()),
+                .. SignedIn.As(Guid.Empty, expiresAt: SignedIn.ValidForever).Claims.Where(claim => claim.Type != ClaimTypes.NameIdentifier),
+            ];
             if (Request.Headers.ContainsKey(AdminHeader))
                 claims.Add(new Claim(AppClaimTypes.IsAdmin, "true"));
             if (Request.Headers.TryGetValue(MustChangeHeader, out var mustChange))

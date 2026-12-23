@@ -62,5 +62,5 @@ How the UI (`src/Anichron.UI`) calls the API.
 The single-flight refresh, its schedule, the `401` handling and the tab messages are in `session.ts` and written once. CLAUDE.md, "Session" and "Tabs", states them.
 
 - The refresh token travels in the `__Host-refresh_token` cookie (`AuthEndpoints`), `HttpOnly`, `Secure` and `SameSite=Strict`. Its path stays `/`: the prefix requires it, and the password change reads the cookie too.
-- A media error refreshes only when the media cookie may have lapsed (`renewMedia()`). A lapsed cookie is the only `401` a proxy gives a signed-in user (ADR 0013), and refresh is rate-limited.
+- A media error refreshes when the media cookie may have lapsed, and once per access token otherwise (`renewMedia()`): an account change elsewhere refuses the cookie early (ADR 0031). A media error has no status, and refresh is rate-limited, so the token a media refresh issues grants no other.
 - A device clock fast enough to lose the cookie before `renewAt` keeps its media broken until the scheduled refresh.

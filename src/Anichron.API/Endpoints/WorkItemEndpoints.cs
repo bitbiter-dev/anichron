@@ -1,4 +1,5 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
@@ -123,9 +124,12 @@ public static class WorkItemEndpoints
         };
     }
 
-    internal static ServerSentEventsResult<WorkItemDto> StreamEvents(
+    internal static Results<ServerSentEventsResult<WorkItemDto>, UnauthorizedHttpResult> StreamEvents(
         [FromHeader(Name = "Last-Event-ID")] string? lastEventId,
+        ClaimsPrincipal user,
         [FromServices] WorkItemEvents events,
         CancellationToken ct)
-        => TypedResults.ServerSentEvents(events.StreamAsync(lastEventId, ct));
+        => AccessToken.From(user) is { } token
+            ? TypedResults.ServerSentEvents(events.StreamAsync(token, lastEventId, ct))
+            : TypedResults.Unauthorized();
 }

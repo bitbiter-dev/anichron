@@ -53,6 +53,43 @@ public sealed class UserMappingTests
     }
 
     [Fact]
+    public void SecurityStamp_IsAConcurrencyTokenTheDatabaseDefaultsToARandomUuid()
+    {
+        using var context = AnichronDbContexts.NpgsqlModel();
+
+        var property = context.Model.FindEntityType(typeof(User))!.FindProperty(nameof(User.SecurityStamp))!;
+
+        property.IsConcurrencyToken.Should().BeTrue();
+        property.GetDefaultValueSql().Should().Be("gen_random_uuid()");
+    }
+
+    [Fact]
+    public async Task SecurityStamp_ASaveOverAnotherContextsRenewal_IsAConcurrencyConflict()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = Guid.NewGuid().ToString();
+        var id = Guid.NewGuid();
+        await using (var seed = AnichronDbContexts.InMemory(name))
+        {
+            seed.Users.Add(new User { Id = id, Username = "mira", Email = "mira@example.com" });
+            await seed.SaveChangesAsync(ct);
+        }
+
+        await using var stale = AnichronDbContexts.InMemory(name);
+        var loaded = await stale.Users.SingleAsync(u => u.Id == id, ct);
+        await using (var other = AnichronDbContexts.InMemory(name))
+        {
+            (await other.Users.SingleAsync(u => u.Id == id, ct)).RenewSecurityStamp(Guid.NewGuid());
+            await other.SaveChangesAsync(ct);
+        }
+
+        loaded.RenewSecurityStamp(Guid.NewGuid());
+        var save = () => stale.SaveChangesAsync(ct);
+
+        await save.Should().ThrowAsync<DbUpdateConcurrencyException>();
+    }
+
+    [Fact]
     public void StoryYearChangeEnabled_IsARequiredBooleanColumn()
     {
         using var context = AnichronDbContexts.NpgsqlModel();

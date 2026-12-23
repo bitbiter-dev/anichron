@@ -20,6 +20,7 @@ public sealed class AdminUserService(
     IUserRepository users,
     IUnitOfWork unitOfWork,
     IClock clock,
+    IGuidFactory guidFactory,
     IRefreshTokenRepository refreshTokens,
     IPasswordResetService passwordReset,
     IUserStopper stopper) : IAdminUserService
@@ -32,31 +33,29 @@ public sealed class AdminUserService(
             ? new AdminUserDetail(user, await users.CountAssetsAsync(id, ct))
             : null;
 
-    public async Task<ServiceResult<User, IUpdateUserError>> UpdateAsync(Guid callerId, Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct)
-    {
-        if (callerId == targetId)
-            return new CannotModifySelf();
+    public Task<ServiceResult<User, IUpdateUserError>> UpdateAsync(Guid callerId, Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct)
+        => callerId == targetId
+            ? Task.FromResult<ServiceResult<User, IUpdateUserError>>(new CannotModifySelf())
+            : Reapply.OnceAsync(unitOfWork, () => TryUpdateAsync(targetId, isAdmin, isDisabled, ct));
 
+    private async Task<ServiceResult<User, IUpdateUserError>> TryUpdateAsync(Guid targetId, bool? isAdmin, bool? isDisabled, CancellationToken ct)
+    {
         var user = await users.FindByIdWithConfigsAsync(targetId, ct);
         if (user is null)
             return new UserNotFound();
 
-        if (!isAdmin.HasValue && !isDisabled.HasValue)
+        var adminChanges = isAdmin is { } admin && admin != user.IsAdmin;
+        var disabledChanges = isDisabled is { } disabled && disabled != user.IsDisabled;
+        if (!adminChanges && !disabledChanges)
             return user;
 
-        if (isAdmin.HasValue)
-            user.IsAdmin = isAdmin.Value;
+        user.IsAdmin = isAdmin ?? user.IsAdmin;
+        user.IsDisabled = isDisabled ?? user.IsDisabled;
+        user.RenewSecurityStamp(guidFactory.NewGuid());
 
-        var shouldRevokeSessions = isDisabled == true && !user.IsDisabled;
-        if (isDisabled.HasValue)
-            user.IsDisabled = isDisabled.Value;
-
-        // Both writes, or neither: revocation goes through ExecuteUpdateAsync, which bypasses the
-        // change tracker and commits immediately, so untransacted a failing save would leave the
-        // sessions revoked and the user mutation lost.
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            if (shouldRevokeSessions)
+            if (disabledChanges && user.IsDisabled)
                 await refreshTokens.RevokeAllActiveByUserIdAsync(targetId, clock.GetCurrentInstant(), ct);
 
             await unitOfWork.SaveChangesAsync(ct);

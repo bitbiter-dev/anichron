@@ -139,6 +139,7 @@ public static class ServiceCollectionExtensions
             services.AddUserWrites(configuration);
             services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
             services.AddSingleton<IJwtFactory, JwtFactory>();
+            services.AddScoped<IAccessTokenCheck, AccessTokenCheck>();
             services.AddScoped<IInviteRepository, EfInviteRepository>();
             services.AddScoped<IUserStorageConfigRepository, EfUserStorageConfigRepository>();
             services.AddScoped<IMediaAssetReadRepository, EfMediaAssetReadRepository>();
@@ -218,6 +219,8 @@ public static class ServiceCollectionExtensions
         {
             services.AddOptions<JwtBearerOptions>(scheme)
                 .Configure<IOptions<JwtSettings>>((options, jwt) =>
+                {
+                    options.Events.OnTokenValidated = AccessTokenCheck.FailUnlessCurrentAsync;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuerSigningKey = true,
@@ -228,7 +231,8 @@ public static class ServiceCollectionExtensions
                         ValidAudience = jwt.Value.Audience,
                         ValidateLifetime = true,
                         ClockSkew = TimeSpan.Zero,
-                    });
+                    };
+                });
             return services;
         }
 

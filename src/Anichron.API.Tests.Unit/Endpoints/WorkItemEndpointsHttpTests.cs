@@ -1,6 +1,8 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Security;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
@@ -33,12 +35,20 @@ public sealed class WorkItemEndpointsHttpTests
             Start, Start + Duration.FromSeconds(9), Start + Duration.FromSeconds(9), new WorkProgress(8, 8),
             /*lang=json,strict*/ """{"found": 8}""", null, null);
 
+    private static IAccessTokenCheck CurrentStamp()
+    {
+        var check = Substitute.For<IAccessTokenCheck>();
+        check.IsCurrentAsync(AdminId, SignedIn.Stamp, Arg.Any<CancellationToken>()).Returns(true);
+        return check;
+    }
+
     private Task<AuthenticatedTestApp> StartAsync()
         => AuthenticatedTestApp.StartAsync(api => api.MapWorkItemEndpoints(), services =>
         {
             services.AddSingleton(reader);
             services.AddSingleton(canceller);
             services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+            services.AddSingleton(CurrentStamp());
             services.AddSingleton(Options.Create(new WorkItemEventsSettings()));
             services.AddScoped<WorkItemEvents>();
             services.AddSingleton<IWorkQueue>(queue);
