@@ -63,13 +63,13 @@ services:
     restart: "no"
     command: ["migrate"]
     environment:
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_admin
-      - POSTGRES_CONNECTION__PASSWORD_FILE=/run/secrets/db_pw
-      - POSTGRES_RUNTIME__USER=anichron_app
-      - POSTGRES_RUNTIME__PASSWORD_FILE=/run/secrets/db_runtime_pw
+      POSTGRES_CONNECTION__HOST: anichron-db
+      POSTGRES_CONNECTION__DBNAME: anichron
+      POSTGRES_CONNECTION__PORT: 5432
+      POSTGRES_CONNECTION__USER: anichron_admin
+      POSTGRES_CONNECTION__PASSWORD_FILE: /run/secrets/db_pw
+      POSTGRES_RUNTIME__USER: &runtime_role anichron_app
+      POSTGRES_RUNTIME__PASSWORD_FILE: /run/secrets/db_runtime_pw
       # A forgotten admin password: pass ADMIN_RESET=true with -e on a
       # one-shot run (see the header), never here. Add
       # -e ADMIN_RESET_USERNAME=... when several admins exist.
@@ -88,20 +88,20 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - TZ=${TZ}
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_app
-      - POSTGRES_CONNECTION__PASSWORD_FILE=/run/secrets/db_runtime_pw
-      - Jwt__Secret=${JWT_SECRET}
-      - Jwt__Issuer=anichron
-      - Jwt__Audience=anichron
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: ${TZ}
+      POSTGRES_CONNECTION__HOST: anichron-db
+      POSTGRES_CONNECTION__DBNAME: anichron
+      POSTGRES_CONNECTION__PORT: 5432
+      POSTGRES_CONNECTION__USER: *runtime_role
+      POSTGRES_CONNECTION__PASSWORD_FILE: /run/secrets/db_runtime_pw
+      Jwt__Secret: ${JWT_SECRET}
+      Jwt__Issuer: anichron
+      Jwt__Audience: anichron
       # Uncomment and set to your UI's origin(s) if not using a reverse proxy (comma-separated):
-      # - CORS__ALLOWEDORIGINS=http://localhost:3000
+      # CORS__ALLOWEDORIGINS: http://localhost:3000
       # Behind a reverse proxy: docs/self-hosting.md, "Reverse proxy".
-      # - FORWARDEDHEADERS__KNOWNPROXIES=<the proxy's pinned address>
+      # FORWARDEDHEADERS__KNOWNPROXIES: <the proxy's pinned address>
     secrets:
       - db_runtime_pw
     volumes:
@@ -145,17 +145,17 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - POSTGRES_CONNECTION__HOST=anichron-db
-      - POSTGRES_CONNECTION__DBNAME=anichron
-      - POSTGRES_CONNECTION__PORT=5432
-      - POSTGRES_CONNECTION__USER=anichron_app
-      - POSTGRES_CONNECTION__PASSWORD_FILE=/run/secrets/db_runtime_pw
-      - TZ=${TZ}
-      - WORKER__USER=${WORKER_USER}  # Email or username of the user this worker processes
-      - WORKER__ROOTPATH=/data/originals/alice  # Container path, must match the mount below
+      POSTGRES_CONNECTION__HOST: anichron-db
+      POSTGRES_CONNECTION__DBNAME: anichron
+      POSTGRES_CONNECTION__PORT: 5432
+      POSTGRES_CONNECTION__USER: *runtime_role
+      POSTGRES_CONNECTION__PASSWORD_FILE: /run/secrets/db_runtime_pw
+      TZ: ${TZ}
+      WORKER__USER: ${WORKER_USER}  # Email or username of the user this worker processes
+      WORKER__ROOTPATH: /data/originals/alice  # Container path, must match the mount below
       # Optional overrides (defaults shown):
-      # - WORKER__MAXCONCURRENTFILES=4
-      # - WORKER__EXCLUDEDDIRECTORIES=Lightroom Previews,tmp  # extra folder names to skip
+      # WORKER__MAXCONCURRENTFILES: 4
+      # WORKER__EXCLUDEDDIRECTORIES: Lightroom Previews,tmp  # extra folder names to skip
     volumes:
       - /path/to/alice/photos:/data/originals/alice:ro  # ← this user's storage folder only
       - ${BASE_PATH}/anichron/proxy_cache:/data/proxies:rw

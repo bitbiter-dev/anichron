@@ -75,16 +75,48 @@ public sealed class RuntimeRoleTests(PostgresServer server)
         var ct = TestContext.Current.CancellationToken;
         var (connectionString, role) = await EnsuredAsync("first-password", ct);
         await using (var owner = await OpenAsync(connectionString, ct))
-            await ExecuteAsync(owner, $"ALTER ROLE \"{role.Username}\" SUPERUSER", ct);
+            await ExecuteAsync(owner, $"ALTER ROLE \"{role.Username}\" CREATEDB", ct);
 
         var changed = new RuntimeRoleSettings { Username = role.Username, Password = "second-password" };
         await using (var db = PostgresServer.Context(connectionString))
             await RuntimeRole.EnsureAsync(db.Database, changed, ct);
 
         await using var runtime = await OpenAsAsync(connectionString, changed, ct);
-        (await ListAsync(runtime, "SELECT rolsuper::text FROM pg_roles WHERE rolname = current_user", ct)).Should().Equal("false");
+        (await ListAsync(runtime, "SELECT rolcreatedb::text FROM pg_roles WHERE rolname = current_user", ct)).Should().Equal("false");
         var old = () => OpenAsAsync(connectionString, role, ct);
         await old.Should().ThrowAsync<PostgresException>();
+    }
+
+    [Theory]
+    [InlineData("ALTER ROLE \"{0}\" SUPERUSER", "is a superuser")]
+    [InlineData("CREATE TABLE \"Theirs\" (\"Id\" int); ALTER TABLE \"Theirs\" OWNER TO \"{0}\"", "owns database objects")]
+    public async Task ThrowIfPrivilegedAsync_ASuperuserOrOwner_IsRefusedAsync(string statement, string reason)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (connectionString, role) = await EnsuredAsync("first-password", ct);
+        await using (var owner = await OpenAsync(connectionString, ct))
+            await ExecuteAsync(owner, statement.Replace("{0}", role.Username, StringComparison.Ordinal), ct);
+
+        await using var db = PostgresServer.Context(connectionString);
+        var check = () => RuntimeRole.ThrowIfPrivilegedAsync(db.Database, role, ct);
+
+        (await check.Should().ThrowAsync<RuntimeRoleSettingsException>()).Which.Message.Should().Contain(reason);
+    }
+
+    [Fact]
+    public async Task ThrowIfPrivilegedAsync_TheRoleMigrateMadeOrNone_PassesAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (connectionString, role) = await EnsuredAsync("first-password", ct);
+        await using var db = PostgresServer.Context(connectionString);
+
+        var absent = new RuntimeRoleSettings { Username = $"absent_{Guid.NewGuid():N}", Password = "unused" };
+
+        foreach (var settings in new[] { role, absent })
+        {
+            var check = () => RuntimeRole.ThrowIfPrivilegedAsync(db.Database, settings, ct);
+            await check.Should().NotThrowAsync();
+        }
     }
 
     [Fact]

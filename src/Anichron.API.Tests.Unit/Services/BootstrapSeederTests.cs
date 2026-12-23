@@ -16,6 +16,9 @@ namespace Anichron.API.Tests.Unit.Services;
 
 public sealed class BootstrapSeederTests
 {
+    private static readonly Guid AdminId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+    private static readonly Guid AdminStamp = Guid.Parse("57a30000-0000-0000-0000-000000000001");
+
     private sealed class TestFixture
     {
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
@@ -27,7 +30,7 @@ public sealed class BootstrapSeederTests
 
         public TestFixture()
         {
-            _guidFactory.NewGuid().Returns(Guid.Parse("00000000-0000-0000-0000-000000000001"));
+            _guidFactory.NewGuid().Returns(AdminId, AdminStamp);
             _configuration[Arg.Any<string>()].Returns((string?)null);
         }
 
@@ -86,6 +89,18 @@ public sealed class BootstrapSeederTests
 
         fixture.Users.Received(1).Add(Arg.Any<User>());
         await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SeedAsync_NoUsers_AddsTheAdminWithANewSecurityStamp()
+    {
+        User? captured = null;
+        var fixture = new TestFixture().CaptureAddedUser(u => captured = u);
+
+        await fixture.CreateTestee().SeedAsync(CancellationToken.None);
+
+        captured!.Id.Should().Be(AdminId);
+        captured.SecurityStamp.Should().Be(AdminStamp);
     }
 
     [Fact]

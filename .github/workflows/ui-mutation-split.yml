@@ -67,18 +67,17 @@ jobs:
           BASE: ${{ inputs.base }}
           PR: ${{ inputs.pr }}
           GH_TOKEN: ${{ github.token }}
-          PLAN: src/Anichron.UI/reports/ui-mutation-plan.json
+          PLAN: plan/ui-mutation-plan.json
         run: |
           set -o pipefail
           scripts/tools.sh ui-mutation plan --base "origin/$BASE" --pr "$PR" "$PLAN" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "shards=$(jq -c '.shards' "$PLAN")" >> "$GITHUB_OUTPUT"
-          { echo 'carries<<EOF'; jq -r '.carries[]' "$PLAN"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
 
       - name: Hand the plan and its seed to the shards
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.names.outputs.plan }}
-          path: ${{ steps.plan.outputs.carries }}
+          path: plan
           if-no-files-found: error
           overwrite: true
           retention-days: 1
@@ -123,7 +122,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ${{ steps.names.outputs.plan }}
-          path: src/Anichron.UI/reports
+          path: plan
 
       - name: Mutation test
         id: mutation
@@ -131,7 +130,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           status=0
-          scripts/tools.sh ui-mutation shard "$SHARD" src/Anichron.UI/reports/ui-mutation-plan.json || status=$?
+          scripts/tools.sh ui-mutation shard "$SHARD" plan/ui-mutation-plan.json || status=$?
           mkdir -p "shard-out/$SHARD"
           cp src/Anichron.UI/reports/stryker-incremental.* "shard-out/$SHARD/" 2>/dev/null || true
           echo "finished=true" >> "$GITHUB_OUTPUT"

@@ -136,17 +136,18 @@ internal sealed class Planner(IRepository repository, IUiScripts scripts, Seeder
         return [.. ChangedLines.Of(await repository.DiffFilesAsync(measured, current, ct))];
     }
 
-    private void Write(PlanFile file, string plan, ShardSplit? estimate) => (file with { Carries = Carried(plan) }).Write(plan, estimate);
+    private void Write(PlanFile file, string plan, ShardSplit? estimate)
+    {
+        var carrying = file with { Carries = Carried() };
+        carrying.Write(plan, estimate);
+        carrying.Pack(paths.Root, plan);
+    }
 
-    /// <summary>
-    /// What the plan's artifact carries to the shards: the plan, and the hints file the config names and the seed's
-    /// files when they exist.
-    /// </summary>
-    /// <param name="plan">The plan's path.</param>
-    private IReadOnlyList<string> Carried(string plan)
+    /// <summary>What a shard needs beside the plan: the hints file the config names and the seed's files, when they exist.</summary>
+    private IReadOnlyList<string> Carried()
     {
         var hints = KillerHints.FileIn(paths);
-        return [.. new[] { plan }.Concat(File.Exists(hints) ? [hints] : []).Concat(measurement.Baseline.Present)
+        return [.. (File.Exists(hints) ? [hints] : Array.Empty<string>()).Concat(measurement.Baseline.Present)
             .Select(file => Path.GetRelativePath(paths.Root, file))];
     }
 

@@ -5,12 +5,12 @@ namespace Anichron.Tools.Tests.Unit;
 /// <summary>Runs the test process in a new empty temporary directory, outside any git repository.</summary>
 internal sealed class OutsideTheCheckout : IDisposable
 {
-    private readonly DirectoryInfo fence = Directory.CreateTempSubdirectory("tools-tests-");
+    private readonly ScratchDirectory fence = new(Path.GetTempPath(), "tools-tests-");
 
     public OutsideTheCheckout()
     {
-        Directory.SetCurrentDirectory(fence.FullName);
-        Environment.SetEnvironmentVariable("GIT_CEILING_DIRECTORIES", fence.Parent?.FullName);
+        Directory.SetCurrentDirectory(fence.Path);
+        Environment.SetEnvironmentVariable("GIT_CEILING_DIRECTORIES", Path.GetDirectoryName(fence.Path));
         Environment.SetEnvironmentVariable("GIT_DIR", null);
         Environment.SetEnvironmentVariable("GIT_WORK_TREE", null);
     }
@@ -18,6 +18,6 @@ internal sealed class OutsideTheCheckout : IDisposable
     public void Dispose()
     {
         Directory.SetCurrentDirectory(Path.GetTempPath());
-        fence.Delete(recursive: true);
+        fence.Dispose();
     }
 }

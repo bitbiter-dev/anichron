@@ -354,12 +354,12 @@ public sealed class ProxyDeletionTests
         Received.InOrder(() =>
         {
             _ = store.GetPendingAsync(payload, ProxyDeletionHandler.BatchSize, Arg.Any<CancellationToken>());
-            store.ForgetLoaded();
+            store.DiscardTracked();
             _ = store.GetPendingAsync(payload, ProxyDeletionHandler.BatchSize, Arg.Any<CancellationToken>());
-            store.ForgetLoaded();
+            store.DiscardTracked();
             _ = store.GetPendingAsync(payload, ProxyDeletionHandler.BatchSize, Arg.Any<CancellationToken>());
         });
-        store.Received(2).ForgetLoaded();
+        store.Received(2).DiscardTracked();
     }
 
     [Fact]

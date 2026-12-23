@@ -409,9 +409,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      E2E_API_IMAGE: anichron-api:e2e
-      E2E_WORKER_IMAGE: anichron-worker:e2e
     steps:
       - uses: actions/checkout@v7
 
@@ -427,8 +424,6 @@ jobs:
 
       - uses: ./.github/actions/e2e-images
         with:
-          api-image: ${{ env.E2E_API_IMAGE }}
-          worker-image: ${{ env.E2E_WORKER_IMAGE }}
           registry-user: ${{ vars.DOCKERHUB_USERNAME }}
 
       - name: Start the stack
@@ -487,9 +482,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    env:
-      E2E_API_IMAGE: anichron-api:e2e
-      E2E_WORKER_IMAGE: anichron-worker:e2e
     steps:
       - uses: actions/checkout@v7
 
@@ -505,8 +497,6 @@ jobs:
 
       - uses: ./.github/actions/e2e-images
         with:
-          api-image: ${{ env.E2E_API_IMAGE }}
-          worker-image: ${{ env.E2E_WORKER_IMAGE }}
           registry-user: ${{ vars.DOCKERHUB_USERNAME }}
 
       - name: Upgrade the newest release
@@ -514,7 +504,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
-        run: scripts/upgrade-check.sh --out "$RUNNER_TEMP/upgrade" "$E2E_API_IMAGE" "$E2E_WORKER_IMAGE"
+        run: scripts/upgrade-check.sh --out "$RUNNER_TEMP/upgrade" anichron-api:e2e anichron-worker:e2e
 
       - name: Upload the upgrade's logs and manifest
         if: failure()

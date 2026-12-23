@@ -32,4 +32,19 @@ public sealed class RuntimeRoleSettings
                 + "The API and Worker need a role of their own" + citation);
         }
     }
+
+    /// <summary>Refuses an existing role that another use of the database server has.</summary>
+    /// <param name="superuser">Whether the role is a superuser.</param>
+    /// <param name="ownsObjects">Whether the role owns a database or anything in one.</param>
+    /// <exception cref="RuntimeRoleSettingsException">The role is a superuser or an owner.</exception>
+    public void ThrowIfPrivileged(bool superuser, bool ownsObjects)
+    {
+        if (superuser || ownsObjects)
+        {
+            throw new RuntimeRoleSettingsException(
+                $"POSTGRES_RUNTIME__USER is {Username}, an existing role that {(superuser ? "is a superuser" : "owns database objects")}. "
+                + "anichron-migrate would take its rights and change its password. "
+                + "The API and Worker need a role of their own" + citation);
+        }
+    }
 }

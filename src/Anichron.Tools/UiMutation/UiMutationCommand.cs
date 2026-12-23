@@ -91,6 +91,7 @@ internal static class UiMutationCommand
     {
         var measurement = stryker.Measurement;
         var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, stryker.Paths, stryker.Scripts, ct);
+        checkedPlan.Unpack(plan, stryker.Paths.Root);
         if (checkedPlan.Full)
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);

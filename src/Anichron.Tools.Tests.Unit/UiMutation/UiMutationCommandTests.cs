@@ -714,6 +714,27 @@ public sealed class UiMutationCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AShard_StartsFromTheFilesBesideItsPlan()
+    {
+        var path = checkout.Scratch("handed/plan.json");
+        new PlanFile(1, UiCheckout.Mutate, [], Full: false)
+        {
+            Carries = ["src/Anichron.UI/reports/hints.json", "src/Anichron.UI/reports/stryker-incremental.json"],
+        }.Write(path, null);
+        var beside = Directory.CreateDirectory(checkout.Scratch("handed/src/Anichron.UI/reports")).FullName;
+        File.Copy(checkout.Paths.Config, Path.Combine(beside, "hints.json"));
+        File.Copy(checkout.Paths.Config, Path.Combine(beside, "stryker-incremental.json"));
+        checkout.Write("reports/hints.json", "stale");
+        var (hints, seed) = ("", "");
+        scripts.Measures = () => (hints, seed) = (checkout.Hints, checkout.Read("reports/stryker-incremental.json"));
+
+        (await RunAsync("shard", "1", path)).Should().Be(0);
+
+        hints.Should().Be(checkout.Read("stryker.config.json"));
+        seed.Should().Be(hints);
+    }
+
+    [Fact]
     public async Task ShardTwo_MutatesExactlyItsFilesAndKeepsABaselineWhoseCommitIsUnknown()
     {
         checkout.Baseline(/*lang=json,strict*/ "{\"from\":\"local\"}");

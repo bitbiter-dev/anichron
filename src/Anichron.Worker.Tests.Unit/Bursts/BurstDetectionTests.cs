@@ -1176,6 +1176,6 @@ public sealed class BurstDetectionTests : IAsyncDisposable
 
         public Task RemoveCheckAsync(Guid assetId, CancellationToken ct) => inner.RemoveCheckAsync(assetId, ct);
 
-        public void ForgetLoaded() => inner.ForgetLoaded();
+        public void DiscardTracked() => inner.DiscardTracked();
     }
 }

@@ -41,7 +41,7 @@ The job opens a draft GitHub release with generated notes, a pre-release for `-L
 2. For alpha.1, say it is a dry run of the release path and not for use, and point to `edge` until beta.1.
 3. Publish it.
 
-CI's `Upgrade` job migrates the newest published release, drafts skipped (`scripts/upgrade-check.sh`). Until alpha.1 is published it passes with a "no release yet" notice.
+CI's `Upgrade` job migrates the newest published release, drafts skipped (`scripts/upgrade-check.sh`).
 
 ## Stack check
 

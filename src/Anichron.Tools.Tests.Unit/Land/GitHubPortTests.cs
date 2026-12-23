@@ -91,18 +91,19 @@ public sealed class GitHubPortTests
     }
 
     [Theory]
-    [InlineData("[{")]
-    [InlineData("null")]
-    [InlineData("[null]")]
-    [InlineData(/*lang=json,strict*/ """[{"event":"ready_for_review","created_at":"soon"}]""")]
-    public async Task ReadyEventsItCannotRead_FailWithoutBlamingTheNetwork(string answer)
+    [InlineData("[{", "?*")]
+    [InlineData("null", "null")]
+    [InlineData("[null]", "null in a list*")]
+    [InlineData(/*lang=json,strict*/ """[{"event":"ready_for_review","created_at":"soon"}]""", "?*")]
+    public async Task ReadyEventsItCannotRead_FailWithoutBlamingTheNetwork(string answer, string reason)
     {
         Answers(answer);
 
         var read = () => gh.ReadyEventsAsync(7, CancellationToken.None);
 
-        (await read.Should().ThrowAsync<GitHubException>())
-            .Which.Should().Match<GitHubException>(e => !e.Unreachable && e.Command == "api --paginate" && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal));
+        var failure = (await read.Should().ThrowAsync<GitHubException>()).Which;
+        failure.Should().Match<GitHubException>(e => !e.Unreachable && e.Command == "api --paginate");
+        failure.Error.Should().Match("an answer it cannot read: " + reason);
     }
 
     [Fact]
@@ -136,6 +137,18 @@ public sealed class GitHubPortTests
 
         (await gh.RequiredChecksAsync(7, CancellationToken.None)).Should().Equal(new RequiredCheck("CI gate", "pass"));
         arguments.Should().Equal("pr", "checks", "7", "--required", "--json", "name,bucket");
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """[{"name":"CI gate"}]""")]
+    [InlineData(/*lang=json,strict*/ """[{"name":"CI gate","bucket":null}]""")]
+    [InlineData("[null]")]
+    public async Task RequiredChecks_LackingAField_FailWithoutBlamingTheNetwork(string answer)
+    {
+        Answers(answer);
+
+        (await FluentActions.Awaiting(() => gh.RequiredChecksAsync(7, CancellationToken.None)).Should().ThrowAsync<GitHubException>())
+            .Which.Should().Match<GitHubException>(e => e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal) && !e.Unreachable);
     }
 
     [Fact]

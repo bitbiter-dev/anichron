@@ -222,7 +222,6 @@ public static class ServiceCollectionExtensions
             services.AddOptions<JwtBearerOptions>(scheme)
                 .Configure<IOptions<JwtSettings>>((options, jwt) =>
                 {
-                    options.Events.OnTokenValidated = AccessTokenCheck.FailUnlessCurrentAsync;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuerSigningKey = true,
@@ -234,7 +233,8 @@ public static class ServiceCollectionExtensions
                         ValidateLifetime = true,
                         ClockSkew = TimeSpan.Zero,
                     };
-                });
+                })
+                .PostConfigure(options => options.Events.OnTokenValidated = AccessTokenCheck.Before(options.Events.OnTokenValidated));
             return services;
         }
 

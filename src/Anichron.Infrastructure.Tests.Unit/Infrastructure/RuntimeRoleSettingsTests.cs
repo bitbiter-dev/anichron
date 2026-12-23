@@ -144,6 +144,26 @@ public sealed partial class RuntimeRoleSettingsTests
         => new RuntimeRoleSettings { Username = "Anichron_Admin", Password = "p" }
             .Invoking(s => s.ThrowIfUnusable("anichron_admin")).Should().NotThrow();
 
+    // ==========================================================================
+    // ThrowIfPrivileged
+    // ==========================================================================
+
+    [Fact]
+    public void ThrowIfPrivileged_AnOrdinaryRole_Passes()
+        => new RuntimeRoleSettings { Username = "anichron_app" }
+            .Invoking(s => s.ThrowIfPrivileged(superuser: false, ownsObjects: false)).Should().NotThrow();
+
+    [Theory]
+    [InlineData(true, false, "is a superuser")]
+    [InlineData(true, true, "is a superuser")]
+    [InlineData(false, true, "owns database objects")]
+    public void ThrowIfPrivileged_ASuperuserOrAnOwner_RefusesSayingWhich(bool superuser, bool ownsObjects, string reason)
+        => new RuntimeRoleSettings { Username = "postgres" }
+            .Invoking(s => s.ThrowIfPrivileged(superuser, ownsObjects)).Should().Throw<RuntimeRoleSettingsException>()
+            .WithMessage($"POSTGRES_RUNTIME__USER is postgres, an existing role that {reason}. "
+                + "anichron-migrate would take its rights and change its password. "
+                + "The API and Worker need a role of their own (docs/self-hosting.md, \"Upgrade\").");
+
     [Fact]
     public void RuntimeRoleSettingsException_IsPermanent()
         => new RuntimeRoleSettings()

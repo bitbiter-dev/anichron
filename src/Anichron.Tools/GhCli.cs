@@ -1,8 +1,9 @@
 using Anichron.Tools.Processes;
+using System.Collections;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
 namespace Anichron.Tools;
@@ -17,10 +18,10 @@ namespace Anichron.Tools;
 internal sealed partial class GhCli(IProcessRunner runner, string workingDirectory)
 {
     /// <summary>Reads the camelCase JSON of <c>gh</c>'s own commands.</summary>
-    public static JsonSerializerOptions Web => new(JsonSerializerDefaults.Web);
+    public static JsonSerializerOptions CamelCase => Strict(JsonNamingPolicy.CamelCase);
 
     /// <summary>Reads the snake_case JSON of the REST API.</summary>
-    public static JsonSerializerOptions SnakeCase => new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    public static JsonSerializerOptions SnakeCase => Strict(JsonNamingPolicy.SnakeCaseLower);
 
     /// <summary><paramref name="number"/> as an argument.</summary>
     /// <param name="number">A PR, issue, run or other id.</param>
@@ -77,36 +78,26 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         }
     }
 
-    /// <summary>What <paramref name="read"/> makes of the pages, as the other overload reads them.</summary>
-    /// <typeparam name="T">What is read.</typeparam>
-    /// <param name="arguments">The call.</param>
-    /// <param name="read">Reads the pages.</param>
-    /// <param name="ct">A signal.</param>
-    /// <exception cref="GitHubException">The call failed, or a page cannot be read.</exception>
-    public Task<T> PagesAsync<T>(IReadOnlyList<string> arguments, Func<List<JsonNode>, T> read, CancellationToken ct)
-        => PagesAsync(arguments, pages => Task.FromResult(read(pages)), ct);
-
     /// <summary>
-    /// What <paramref name="read"/> makes of each JSON value <c>gh --paginate</c> printed, one a page, with nothing or
-    /// anything blank between them; a page it cannot read throws <see cref="GitHubException"/>.
+    /// Each JSON value <c>gh --paginate</c> printed, one a page, with nothing or anything blank between them.
     /// </summary>
-    /// <typeparam name="T">What is read.</typeparam>
+    /// <typeparam name="T">A page.</typeparam>
     /// <param name="arguments">The call.</param>
-    /// <param name="read">Reads the pages.</param>
+    /// <param name="options">How a page is read.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="GitHubException">The call failed, or a page cannot be read.</exception>
-    public async Task<T> PagesAsync<T>(IReadOnlyList<string> arguments, Func<List<JsonNode>, Task<T>> read, CancellationToken ct)
+    public async Task<List<T>> PagesAsync<T>(IReadOnlyList<string> arguments, JsonSerializerOptions options, CancellationToken ct)
     {
         var answer = await RunAsync(arguments, ct);
         try
         {
             var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(answer), new JsonReaderOptions { AllowMultipleValues = true });
-            var pages = new List<JsonNode>();
+            var pages = new List<T>();
             while (reader.Read())
-                pages.Add(JsonNode.Parse(ref reader)!);
-            return await read(pages);
+                pages.Add(JsonSerializer.Deserialize<T>(ref reader, options) ?? throw new JsonException("null"));
+            return pages;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or NullReferenceException)
+        catch (JsonException e)
         {
             throw Unreadable(arguments, e);
         }
@@ -114,9 +105,31 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
 
     internal static bool IsUnreachable(string error) => Unreachable().IsMatch(error);
 
+    /// <summary>Options that refuse an answer lacking a field its record has no default for, or holding a <c>null</c> it does not allow.</summary>
+    /// <param name="naming">How the answer names its fields.</param>
+    private static JsonSerializerOptions Strict(JsonNamingPolicy naming) => new()
+    {
+        PropertyNamingPolicy = naming,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RefuseNullItems } },
+    };
+
+    private static void RefuseNullItems(JsonTypeInfo type)
+    {
+        if (type.Kind == JsonTypeInfoKind.Enumerable)
+        {
+            type.OnDeserialized = list =>
+            {
+                if (((IEnumerable)list).Cast<object?>().Contains(null))
+                    throw new JsonException("null in a list");
+            };
+        }
+    }
+
     private static string Command(IReadOnlyList<string> arguments) => $"{arguments[0]} {arguments[1]}";
 
-    private static GitHubException Unreadable(IReadOnlyList<string> arguments, Exception e)
+    private static GitHubException Unreadable(IReadOnlyList<string> arguments, JsonException e)
         => new(Command(arguments), $"an answer it cannot read: {e.Message}", unreachable: false);
 
     [GeneratedRegex(

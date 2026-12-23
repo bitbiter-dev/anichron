@@ -111,8 +111,32 @@ public sealed class GhCliTests
     }
 
     [Fact]
-    public void Web_ReadsCamelCaseNames()
-        => System.Text.Json.JsonSerializer.Deserialize<RunStart>(/*lang=json,strict*/ """{"runStartedAt":"t"}""", GhCli.Web).Should().Be(new RunStart("t"));
+    public async Task CamelCase_ReadsCamelCaseNames()
+    {
+        Answers(/*lang=json,strict*/ """{"runStartedAt":"t"}""");
+
+        (await gh.JsonAsync<RunStart>(["run", "view"], GhCli.CamelCase, Ct)).Should().Be(new RunStart("t"));
+    }
+
+    [Fact]
+    public async Task AMissingField_IsNamedInTheError()
+    {
+        Answers("{}");
+
+        (await FluentActions.Awaiting(() => gh.JsonAsync<RunStart>(["run", "view"], GhCli.CamelCase, Ct)).Should().ThrowAsync<GitHubException>())
+            .Which.Error.Should().Contain("runStartedAt");
+    }
+
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """[{"runStartedAt":null}]""", "*runStartedAt*")]
+    [InlineData("[null]", "*null in a list*")]
+    public async Task ANullItDoesNotAllow_IsAnAnswerItCannotRead(string answer, string error)
+    {
+        Answers(answer);
+
+        (await FluentActions.Awaiting(() => gh.JsonAsync<List<RunStart>>(["run", "list"], GhCli.CamelCase, Ct)).Should().ThrowAsync<GitHubException>())
+            .Which.Error.Should().Match(error);
+    }
 
     private sealed record RunStart(string RunStartedAt);
 
@@ -123,7 +147,7 @@ public sealed class GhCliTests
     {
         Answers(answer);
 
-        var failure = (await FluentActions.Awaiting(() => gh.JsonAsync<RunStart>(["api", "x", "y"], GhCli.Web, Ct)).Should().ThrowAsync<GitHubException>()).Which;
+        var failure = (await FluentActions.Awaiting(() => gh.JsonAsync<RunStart>(["api", "x", "y"], GhCli.CamelCase, Ct)).Should().ThrowAsync<GitHubException>()).Which;
 
         failure.Command.Should().Be("api x");
         failure.Unreachable.Should().BeFalse();
@@ -138,26 +162,19 @@ public sealed class GhCliTests
     {
         Answers(answer);
 
-        (await gh.PagesAsync(["api", "--paginate"], pages => pages.ConvertAll(page => (int)page[0]!), Ct)).Should().Equal(1, 2);
-    }
-
-    [Fact]
-    public async Task Pages_ReadAsynchronously_GiveWhatTheReaderMade()
-    {
-        Answers("[1]");
-
-        (await gh.PagesAsync(["api", "--paginate"], pages => Task.FromResult(pages.Count), Ct)).Should().Be(1);
+        (await gh.PagesAsync<List<int>>(["api", "--paginate"], GhCli.SnakeCase, Ct)).Select(page => page.Single()).Should().Equal(1, 2);
     }
 
     [Theory]
     [InlineData("[{")]
     [InlineData("[\"one\"]")]
     [InlineData("[null]")]
+    [InlineData("[1]null")]
     public async Task APageItCannotRead_IsOneFromAReachedGitHub(string answer)
     {
         Answers(answer);
 
-        (await FluentActions.Awaiting(() => gh.PagesAsync(["api", "--paginate"], pages => pages.Sum(page => (int)page[0]!), Ct))
+        (await FluentActions.Awaiting(() => gh.PagesAsync<List<int>>(["api", "--paginate"], GhCli.SnakeCase, Ct))
             .Should().ThrowAsync<GitHubException>())
             .Which.Should().Match<GitHubException>(e =>
                 !e.Unreachable && e.Command == "api --paginate" && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal));

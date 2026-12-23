@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using static Anichron.Tools.GhCli;
 
 namespace Anichron.Tools.UiMutation;
@@ -25,11 +24,11 @@ internal sealed class ActionsPort(GhCli gh) : IActions
         => artifact.WorkflowRun is { } run
             && await gh.SucceedsAsync(["run", "download", Argument(run.Id), "--name", artifact.Name, "--dir", directory], ct);
 
-    private sealed record ArtifactList([property: JsonRequired] IReadOnlyList<Artifact> Artifacts);
+    private sealed record ArtifactList(IReadOnlyList<Artifact> Artifacts);
 
-    private sealed record RunView(DateTimeOffset? RunStartedAt);
+    private sealed record RunView(DateTimeOffset? RunStartedAt = null);
 
-    private sealed record RunList([property: JsonRequired] IReadOnlyList<RunId> WorkflowRuns);
+    private sealed record RunList(IReadOnlyList<RunId> WorkflowRuns);
 
     private sealed record RunId(long Id);
 }

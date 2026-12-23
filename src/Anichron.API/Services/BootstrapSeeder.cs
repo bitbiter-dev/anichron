@@ -37,6 +37,7 @@ public sealed partial class BootstrapSeeder(
             Username = IdentityNormalizer.Normalize(username),
             Email = AppDefaults.Startup.AdminDefaultMail,
             IsAdmin = true,
+            SecurityStamp = guidFactory.NewGuid(),
         };
         string temporaryPassword;
         using (var hashing = await passwordHasher.ReserveAsync(ct))

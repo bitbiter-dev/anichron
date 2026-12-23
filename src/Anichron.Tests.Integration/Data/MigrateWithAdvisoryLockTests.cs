@@ -39,6 +39,26 @@ public sealed class MigrateWithAdvisoryLockTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task MigrateWithAdvisoryLockAsync_ALastStep_RunsOnTheMigratedDatabaseUnderTheLockAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await server.CreateDatabaseAsync(ct);
+        await using var db = PostgresServer.Context(connectionString);
+        await using var other = await OpenAsync(connectionString, ct);
+        IEnumerable<string> pending = ["not run"];
+        bool? free = null;
+
+        await db.Database.MigrateWithAdvisoryLockAsync(ct, then: async token =>
+        {
+            pending = await db.Database.GetPendingMigrationsAsync(token);
+            free = await TryLockAsync(other, token);
+        });
+
+        pending.Should().BeEmpty();
+        free.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task MigrateWithAdvisoryLockAsync_LockHeldElsewhere_GivesUpWithoutMigratingAsync()
     {
         var ct = TestContext.Current.CancellationToken;

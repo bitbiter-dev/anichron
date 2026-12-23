@@ -185,7 +185,7 @@ A database whose API and Worker still connect as `anichron_admin`, and a proxy f
 2. Set `ANICHRON_VERSION` to the new release and stop the old API and Worker: `docker compose -f src/docker-compose.yml stop anichron-api anichron-worker`.
 3. Give the proxy folder to the Worker's user, with the command in "Storage".
 
-Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting.
+Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting. It also refuses a `POSTGRES_RUNTIME__USER` that is already a superuser or owns anything, before it migrates.
 
 ## Roll back
 

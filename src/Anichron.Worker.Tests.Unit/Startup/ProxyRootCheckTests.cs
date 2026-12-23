@@ -1,4 +1,5 @@
 using Anichron.Core;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Startup;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
@@ -7,7 +8,7 @@ namespace Anichron.Worker.Tests.Unit.Startup;
 
 public sealed class ProxyRootCheckTests
 {
-    private const string Remedy = " The folder mounted there must belong to the Worker's user, uid 4242: "
+    private const string Remedy = " The folder mounted at /data/proxies and everything in it must belong to the Worker's user, uid 4242: "
         + "docs/self-hosting.md, \"Storage\", has the command.";
 
     [Fact]
@@ -47,6 +48,27 @@ public sealed class ProxyRootCheckTests
     }
 
     [Fact]
+    public async Task StartAsync_AHashFolderDeniesTheWrite_StopsTheStartNamingItAsync()
+    {
+        var fileSystem = FileSystemDenying("3f");
+
+        var start = () => CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+
+        (await start.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "The Worker cannot write to /data/proxies/3f: Access to the path is denied." + Remedy);
+    }
+
+    [Fact]
+    public async Task StartAsync_AFolderThatIsNoHashFolderDeniesTheWrite_StartsAsync()
+    {
+        var fileSystem = FileSystemDenying("lost+found");
+
+        var start = () => CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+
+        await start.Should().NotThrowAsync();
+    }
+
+    [Fact]
     public async Task StartAsync_TheProxyRootIsMissing_StopsTheStartAsync()
     {
         var start = () => CheckOf(new MockFileSystem()).StartAsync(TestContext.Current.CancellationToken);
@@ -67,7 +89,18 @@ public sealed class ProxyRootCheckTests
         await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Read-only file system*");
     }
 
-    private static ProxyRootCheck CheckOf(IFileSystem fileSystem) => new(fileSystem, () => 4242);
+    private static ProxyRootCheck CheckOf(IFileSystem fileSystem) => new(fileSystem, new TwoLevelHexShardStrategy(), () => 4242);
+
+    private static IFileSystem FileSystemDenying(string folder)
+    {
+        var folders = new MockFileSystem();
+        folders.Directory.CreateDirectory($"{StoragePath.ProxiesRoot}/{folder}");
+        var fileSystem = WritableFileSystem();
+        fileSystem.Directory.Returns(folders.Directory);
+        fileSystem.File.Create(Arg.Is<string>(p => p.StartsWith($"{StoragePath.ProxiesRoot}/{folder}/", StringComparison.Ordinal)))
+            .Returns(_ => throw new UnauthorizedAccessException("Access to the path is denied."));
+        return fileSystem;
+    }
 
     private static IFileSystem WritableFileSystem()
     {

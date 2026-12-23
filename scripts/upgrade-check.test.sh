@@ -44,6 +44,9 @@ old=true
 [ "${E2E_API_IMAGE:-}" != new-api ] || old=false
 restored="$FAKE_STATE/restored-$project"
 case " $* " in
+  *' config --format json '*)
+    [ ! -e "$FAKE_STATE/config-fails" ] || exit 1
+    sed "s|\${DOCKERHUB_USERNAME}|$DOCKERHUB_USERNAME|g;s|\${ANICHRON_VERSION}|$ANICHRON_VERSION|g" "$5" | yq -o json 'explode(.)' ;;
   *' logs '*anichron-migrate*)
     [ ! -e "$restored" ] || [ ! -e "$FAKE_STATE/restore-logs-fail" ] || exit 1
     if [ -e "$FAKE_STATE/refused" ]; then
@@ -93,7 +96,10 @@ cat >"$bin/gh" <<'EOF'
 echo "gh $*" >>"$FAKE_STATE/calls"
 [ "$1 $2" = 'release list' ] || exit 9
 [ ! -e "$FAKE_STATE/gh-fails" ] || exit 1
-cat "$FAKE_STATE/releases"
+case " $* " in
+  *' --exclude-drafts '*) jq '[.[] | select(.isDraft | not)]' "$FAKE_STATE/releases" ;;
+  *) cat "$FAKE_STATE/releases" ;;
+esac
 EOF
 
 cat >"$bin/pnpm" <<'EOF'
@@ -125,13 +131,24 @@ migration() {
 git init -q "$repo"
 git -C "$repo" lfs install --local --skip-repo >/dev/null
 library=src/Anichron.UI/e2e/media/mira
-mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs"
+mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs" "$repo/.github/workflows"
 echo '*.jpg filter=lfs diff=lfs merge=lfs -text' >"$repo/.gitattributes"
 echo "the release's photo" >"$repo/$library/photo.jpg"
-cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$repo/scripts/"
+cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
-cp "$here/../src/docker-compose.yml" "$repo/src/"
+yq '.services["anichron-api"].image = "${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"
+  | .services["anichron-worker"].image = "${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"' \
+  "$here/../src/docker-compose.yml" >"$repo/src/docker-compose.yml"
 echo 'services: {}' >"$repo/src/docker-compose.e2e.yml"
+cat >"$repo/.github/workflows/ci.yml" <<'YAML'
+jobs:
+  docker-publish:
+    strategy:
+      matrix:
+        include:
+          - { repo: anichron-api, dockerfile: src/Mira.Api/Dockerfile }
+          - { repo: anichron-worker, dockerfile: src/Mira.Worker/Dockerfile }
+YAML
 echo '{"scripts":{"upgrade-seed":"playwright test","upgrade-read-back":"playwright test"}}' >"$repo/src/Anichron.UI/package.json"
 migration 1_First
 git -C "$repo" add -A
@@ -177,20 +194,21 @@ echo 'the previous release'
 reset
 echo '[{"tagName":"v1.1.0","isDraft":true}]' >"$state/releases"
 out=$(check 2>&1); status=$?
-assert_ran 'no published release passes with a notice' 0 '::notice::' "$status" "$out"
+assert_ran 'no published release is not a pass' 2 'gh listed no published release' "$status" "$out"
 assert_lacks 'no published release starts nothing' 'compose' "$(calls)"
 
 reset
 out=$(check 2>&1); status=$?
 assert_ran 'an upgrade that keeps everything passes' 0 '' "$status" "$out"
 assert_contains 'the newest published release is the previous version, a draft skipped' \
-  'docker pull --quiet mira/anichron-api:1.0.0-alpha.1' "$(calls)"
-assert_contains "the release's worker image is pulled too" 'docker pull --quiet mira/anichron-worker:1.0.0-alpha.1' "$(calls)"
+  'docker pull --quiet mira/mira-api:1.0.0-alpha.1' "$(calls)"
+assert_contains "the release's worker image is the one its own compose file names" 'docker pull --quiet mira/mira-worker:1.0.0-alpha.1' "$(calls)"
 assert_contains 'the summary names the previous version' 'v1.0.0-alpha.1' "$(summary)"
 assert_contains 'the summary lists the added ids' "- \`2_Second\`" "$(summary)"
 assert_lacks "a pass leaves migrate's log out of the summary" 'Applying migration' "$(summary)"
 assert_file 'the manifest is kept in --out' "$work/out/manifest.json"
 assert_contains_file "migrate's log is kept in --out" 'Applying migration 2_Second' "$work/out/migrate.log"
+assert_lacks "the history is read as the database's own user" 'psql -U anichron' "$(calls)"
 assert_contains_file 'the stack log is kept in --out' 'the stack log' "$work/out/stack.log"
 assert_eq "the release's worktree is removed" 1 "$(git -C "$repo" worktree list | wc -l | tr -d ' ')"
 
@@ -211,7 +229,7 @@ steps() {
     -e "s|^pnpm --dir $repo/.* upgrade-read-back \\[.* project=\\(.*\\)\\]\$|read-back \\1|p" \
     -e "s|^pnpm --dir $work/tmp/.* upgrade-read-back \\[.* project=\\(.*\\)\\]\$|release read-back \\1|p"
 }
-old_api=mira/anichron-api:1.0.0-alpha.1
+old_api=mira/mira-api:1.0.0-alpha.1
 assert_eq "the release is seeded and backed up, upgraded and read back, refused, restored for the release and restored anew" \
   "down --volumes --remove-orphans anichron-upgrade
 down --volumes --remove-orphans anichron-upgrade-restored
@@ -253,15 +271,15 @@ assert_eq "the new images run only on the checkout's E2E stack" '' \
   "$(compose_calls | grep 'api=new-api ' | grep -v -- "-f $repo/src/docker-compose.e2e.yml ")"
 assert_eq "every stack mounts the release's library, its LFS files in place" '' \
   "$(compose_calls | grep -v -- "photo=the release's photo ")"
-assert_eq "every compose call but a log's, the doc's included, keeps the database in a volume" '' \
-  "$(compose_calls | grep -v ' logs ' | grep -v -- "\.yml -f $work/tmp/upgrade-check-from\.[^/]*/database\.yml ")"
+assert_eq "every compose call but a log's or the release's config, the doc's included, keeps the database in a volume" '' \
+  "$(compose_calls | grep -v ' logs ' | grep -v ' config ' | grep -v -- "\.yml -f $work/tmp/upgrade-check-from\.[^/]*/database\.yml ")"
 assert_eq "the database's volume is the one src/docker-compose.yml gives it" \
   "$(yq '.services["anichron-db"].volumes, .volumes' "$repo/src/docker-compose.yml")" \
   "$(yq '.services["anichron-db"].volumes, .volumes' "$state/database.yml")"
 assert_eq "the database leaves the E2E stack's tmpfs" '!reset 0' \
   "$(yq '.services["anichron-db"].tmpfs | tag + " " + (length | tostring)' "$state/database.yml")"
 assert_contains "the release's Worker image says who owned the proxies" \
-  'docker image inspect --format {{.Config.User}} mira/anichron-worker:1.0.0-alpha.1' "$(calls)"
+  'docker image inspect --format {{.Config.User}} mira/mira-worker:1.0.0-alpha.1' "$(calls)"
 
 echo 'the checks'
 
@@ -373,7 +391,7 @@ assert_eq 'the plain Upgrade starts the new images right after migrate' 'up new-
 reset
 touch "$state/inspect-fails"
 assert_exit "docker failing to inspect the release's Worker is not a check failure" 2 \
-  'docker could not inspect mira/anichron-worker:1.0.0-alpha.1' check
+  'docker could not inspect mira/mira-worker:1.0.0-alpha.1' check
 
 echo 'back up, roll back and restore'
 
@@ -474,8 +492,8 @@ assert_ran 'an upgrade from a ref passes' 0 '' "$status" "$out"
 assert_lacks 'a ref asks gh for no release' 'gh release' "$(calls)"
 assert_lacks 'a ref pulls nothing' 'docker pull' "$(calls)"
 assert_contains "a ref's API image is built from its checkout" \
-  "docker build --quiet -f $work/tmp/" "$(calls | grep 'anichron-api:upgrade-from')"
-assert_contains "a ref's Worker image is built" '-t anichron-worker:upgrade-from' "$(calls)"
+  "/previous/src/Mira.Api/Dockerfile -t anichron-api:upgrade-from $work/tmp/" "$(calls)"
+assert_contains "a ref's Worker image is built" '/previous/src/Mira.Worker/Dockerfile -t anichron-worker:upgrade-from' "$(calls)"
 assert_contains "a ref's Worker image says who owned the proxies" \
   'docker image inspect --format {{.Config.User}} anichron-worker:upgrade-from' "$(calls)"
 assert_contains "a ref's images start the stack" \
@@ -497,8 +515,12 @@ assert_ran "the release's seed failing is not a check failure" 2 'the seed of th
 assert_contains "the summary holds the seed's log" 'the seed timed out' "$(summary)"
 
 reset
+touch "$state/config-fails"
+assert_exit "a release's unreadable compose file is not a check failure" 2 'could not read the compose file of the release v1.0.0-alpha.1' check
+
+reset
 touch "$state/pull-fails"
-assert_exit 'a failed pull is not a check failure' 2 'could not pull mira/anichron-api:1.0.0-alpha.1' check
+assert_exit 'a failed pull is not a check failure' 2 'could not pull mira/mira-api:1.0.0-alpha.1' check
 
 reset
 mv "$repo/.git/lfs/objects" "$work/objects"

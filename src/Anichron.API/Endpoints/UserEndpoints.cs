@@ -65,7 +65,7 @@ public static partial class UserEndpoints
         ISessionResponseMapper mapper,
         CancellationToken ct)
     {
-        if (CredentialFields.FirstTooLong(("currentPassword", req.CurrentPassword), ("newPassword", req.NewPassword)) is { } tooLong)
+        if (CredentialFields.FirstTooLong(req) is { } tooLong)
             return tooLong;
 
         var result = await auth.ChangePasswordAsync(caller, req.CurrentPassword, req.NewPassword, ct);

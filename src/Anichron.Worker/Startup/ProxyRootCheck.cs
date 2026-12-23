@@ -1,29 +1,43 @@
 using Anichron.Core;
+using Anichron.Worker.Ingestion.Proxy;
 using System.IO.Abstractions;
 
 namespace Anichron.Worker.Startup;
 
-/// <summary>Stops the Worker's start, before it takes any work, when it cannot write to <see cref="StoragePath.ProxiesRoot"/>.</summary>
+/// <summary>Stops the Worker's start, before it takes any work, when it cannot write to
+/// <see cref="StoragePath.ProxiesRoot"/> or to a hash folder already in it.</summary>
 /// <param name="fileSystem">The proxy root's file system.</param>
+/// <param name="directories">Knows the hash folders.</param>
 /// <param name="processUserId">The uid the folder must belong to.</param>
-public sealed class ProxyRootCheck(IFileSystem fileSystem, ProcessUserId processUserId) : IHostedService
+internal sealed class ProxyRootCheck(IFileSystem fileSystem, IProxyDirectoryStrategy directories, ProcessUserId processUserId) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var probe = $"{StoragePath.ProxiesRoot}/.write-check-{Guid.NewGuid():N}";
+        var folder = StoragePath.ProxiesRoot;
         try
         {
-            await fileSystem.File.Create(probe).DisposeAsync();
-            fileSystem.File.Delete(probe);
+            await ProbeAsync(folder);
+            if (fileSystem.Directory.EnumerateDirectories(StoragePath.ProxiesRoot, directories.ShardPattern).FirstOrDefault() is { } hashFolder)
+            {
+                folder = hashFolder;
+                await ProbeAsync(folder);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(
-                $"The Worker cannot write to {StoragePath.ProxiesRoot}: {ex.Message} The folder mounted there must belong "
-                + $"to the Worker's user, uid {processUserId()}: docs/self-hosting.md, \"Storage\", has the command.",
+                $"The Worker cannot write to {folder}: {ex.Message} The folder mounted at {StoragePath.ProxiesRoot} and everything "
+                + $"in it must belong to the Worker's user, uid {processUserId()}: docs/self-hosting.md, \"Storage\", has the command.",
                 ex);
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private async Task ProbeAsync(string folder)
+    {
+        var probe = $"{folder}/.write-check-{Guid.NewGuid():N}";
+        await fileSystem.File.Create(probe).DisposeAsync();
+        fileSystem.File.Delete(probe);
+    }
 }

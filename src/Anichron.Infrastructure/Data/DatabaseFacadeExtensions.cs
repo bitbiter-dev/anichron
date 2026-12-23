@@ -7,8 +7,13 @@ namespace Anichron.Infrastructure.Data;
 
 public static class DatabaseFacadeExtensions
 {
+    /// <summary>Migrates the database, one process at a time.</summary>
+    /// <param name="database">A database connected as its owner.</param>
+    /// <param name="ct">Cancels the migration.</param>
+    /// <param name="maxAttempts">How often the lock is tried, a second apart.</param>
+    /// <param name="then">A last step under the same lock.</param>
     public static async Task MigrateWithAdvisoryLockAsync(
-        this DatabaseFacade database, CancellationToken ct, int maxAttempts = 30)
+        this DatabaseFacade database, CancellationToken ct, int maxAttempts = 30, Func<CancellationToken, Task>? then = null)
     {
         // Explicitly hold the connection open so that all operations — acquire lock,
         // migrate, release lock — run on the same PostgreSQL session. Session-level advisory
@@ -24,6 +29,8 @@ public static class DatabaseFacadeExtensions
                         UnknownMigrationsException.ThrowIfAny(
                             await database.GetAppliedMigrationsAsync(token), database.GetMigrations());
                         await database.MigrateAsync(token);
+                        if (then is not null)
+                            await then(token);
                     },
                     ct);
         }

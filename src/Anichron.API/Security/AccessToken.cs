@@ -42,6 +42,16 @@ public sealed class AccessTokenCheck(IUserRepository users) : IAccessTokenCheck
     public async Task<bool> IsCurrentAsync(Guid userId, Guid stamp, CancellationToken ct)
         => await users.FindSecurityStampAsync(userId, ct) == stamp;
 
+    /// <summary>A handler that fails a token that is not current, and runs <paramref name="next"/> only for a current one.</summary>
+    /// <param name="next">The scheme's own handler.</param>
+    internal static Func<TokenValidatedContext, Task> Before(Func<TokenValidatedContext, Task> next)
+        => async context =>
+        {
+            await FailUnlessCurrentAsync(context);
+            if (context.Result is null)
+                await next(context);
+        };
+
     /// <summary>Fails a validated token that is not current, so the request is answered as unauthenticated.</summary>
     /// <param name="context">The validated token's context.</param>
     internal static async Task FailUnlessCurrentAsync(TokenValidatedContext context)
