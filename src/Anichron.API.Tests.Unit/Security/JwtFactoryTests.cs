@@ -97,8 +97,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_SecurityStampClaimIsTheUsersStamp()
     {
-        var user = new User { Id = Guid.NewGuid(), Username = "alice" };
-        user.RenewSecurityStamp(Guid.Parse("57a30000-0000-0000-0000-000000000001"));
+        var user = new User { Id = Guid.NewGuid(), Username = "alice", SecurityStamp = Guid.Parse("57a30000-0000-0000-0000-000000000001") };
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));

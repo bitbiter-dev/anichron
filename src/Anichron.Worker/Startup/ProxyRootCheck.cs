@@ -5,7 +5,8 @@ namespace Anichron.Worker.Startup;
 
 /// <summary>Stops the Worker's start, before it takes any work, when it cannot write to <see cref="StoragePath.ProxiesRoot"/>.</summary>
 /// <param name="fileSystem">The proxy root's file system.</param>
-public sealed class ProxyRootCheck(IFileSystem fileSystem) : IHostedService
+/// <param name="processUserId">The uid the folder must belong to.</param>
+public sealed class ProxyRootCheck(IFileSystem fileSystem, ProcessUserId processUserId) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -19,8 +20,7 @@ public sealed class ProxyRootCheck(IFileSystem fileSystem) : IHostedService
         {
             throw new InvalidOperationException(
                 $"The Worker cannot write to {StoragePath.ProxiesRoot}: {ex.Message} The folder mounted there must belong "
-                + "to the Worker's user, uid 1654: run `chown -R 1654:1654` on it on the host "
-                + "(docs/self-hosting.md, \"Storage\").",
+                + $"to the Worker's user, uid {processUserId()}: docs/self-hosting.md, \"Storage\", has the command.",
                 ex);
         }
     }

@@ -17,6 +17,14 @@ public interface IUserRepository
     Task<User?> FindByIdWithConfigsAsync(Guid id, CancellationToken ct);
     Task<int> CountAssetsAsync(Guid userId, CancellationToken ct);
     void Add(User user);
+
+    /// <summary>Changes a user under a lock on their row, so two account changes queue instead of overwriting each other.</summary>
+    /// <typeparam name="T">The change's result.</typeparam>
+    /// <param name="userId">The user to change.</param>
+    /// <param name="change">Gets the committed user with their storage configs, or <see langword="null"/> when gone, and the only way to renew their stamp. Saved and committed when it returns.</param>
+    /// <param name="ct">Cancels the change.</param>
+    /// <returns>What <paramref name="change"/> returns.</returns>
+    Task<T> ChangeAccountAsync<T>(Guid userId, Func<User?, Action<Guid>, Task<T>> change, CancellationToken ct);
 }
 
 public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
@@ -57,4 +65,21 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
 
     public void Add(User user)
         => db.Users.Add(user);
+
+    // Stryker disable all
+    public async Task<T> ChangeAccountAsync<T>(Guid userId, Func<User?, Action<Guid>, Task<T>> change, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM "Users" WHERE "Id" = {userId} FOR NO KEY UPDATE
+            """).ToListAsync(ct);
+        foreach (var stale in db.ChangeTracker.Entries<User>().Where(e => e.Entity.Id == userId).ToList())
+            stale.State = EntityState.Detached;
+        var user = await db.Users.Include(u => u.StorageConfigs).SingleOrDefaultAsync(u => u.Id == userId, ct);
+
+        var result = await change(user, stamp => db.Entry(user ?? throw new InvalidOperationException("No user to renew.")).Property(u => u.SecurityStamp).CurrentValue = stamp);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
 }

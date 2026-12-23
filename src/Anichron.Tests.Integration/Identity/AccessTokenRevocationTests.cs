@@ -55,6 +55,29 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         (await IsCurrentAsync(connectionString, userId, issued)).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(Change.Disable)]
+    [InlineData(Change.Reset)]
+    public async Task AnAccountChange_RefusesARefreshWithATokenIssuedBeforeItAsync(Change change)
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        var (userId, issued) = await SeedUserAsync(connectionString);
+        string refreshToken;
+        await using (var db = PostgresServer.Context(connectionString))
+        {
+            var user = await db.Users.SingleAsync(u => u.Id == userId, Ct);
+            refreshToken = (await TokenService(db).IssueAsync(user, Ct)).RefreshToken;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using (var db = PostgresServer.Context(connectionString))
+            await ApplyAsync(db, change, userId, issued);
+
+        await using var check = PostgresServer.Context(connectionString);
+        var refused = (await TokenService(check).RefreshAsync(refreshToken, Ct)).Match<IRefreshError?>(_ => null, error => error);
+        refused.Should().Be(new RefreshTokenInvalid());
+    }
+
     [Fact]
     public async Task ChangePasswordAsync_TheSessionItReturns_IsCurrentAsync()
     {
@@ -138,56 +161,6 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         });
     }
 
-    [Fact]
-    public async Task UpdateAsync_ARenewalCommitsWhileItRuns_ReappliesTheDisableOnTheReloadedUserAsync()
-    {
-        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
-        var (userId, issued) = await SeedUserAsync(connectionString);
-        await using (var session = PostgresServer.Context(connectionString))
-        {
-            await TokenService(session).IssueAsync(await session.Users.SingleAsync(u => u.Id == userId, Ct), Ct);
-            await session.SaveChangesAsync(Ct);
-        }
-
-        var renewedConcurrently = false;
-        var guids = Substitute.For<IGuidFactory>();
-        guids.NewGuid().Returns(_ =>
-        {
-            if (!renewedConcurrently)
-            {
-                renewedConcurrently = true;
-                RenewElsewhere(connectionString, userId);
-            }
-
-            return Guid.NewGuid();
-        });
-
-        await using (var db = PostgresServer.Context(connectionString))
-        {
-            var result = await AdminUserService(db, guids).UpdateAsync(Guid.NewGuid(), userId, isAdmin: null, isDisabled: true, Ct);
-            result.IsSuccess.Should().BeTrue();
-        }
-
-        await using var check = PostgresServer.Context(connectionString);
-        var user = await check.Users.SingleAsync(u => u.Id == userId, Ct);
-        var sessions = await check.RefreshTokens.Where(t => t.UserId == userId).ToListAsync(Ct);
-        var issuedIsCurrent = await IsCurrentAsync(connectionString, userId, issued);
-        Assert.Multiple(() =>
-        {
-            renewedConcurrently.Should().BeTrue();
-            user.IsDisabled.Should().BeTrue();
-            issuedIsCurrent.Should().BeFalse();
-            sessions.Should().ContainSingle().Which.RevokedAt.Should().Be(Now);
-        });
-    }
-
-    private static void RenewElsewhere(string connectionString, Guid userId)
-    {
-        using var other = PostgresServer.Context(connectionString);
-        other.Users.Single(u => u.Id == userId).RenewSecurityStamp(Guid.NewGuid());
-        other.SaveChanges();
-    }
-
     private async Task ApplyAsync(AnichronDbContext db, Change change, Guid userId, Guid issued)
     {
         switch (change)
@@ -267,11 +240,11 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
 
     private static AdminUserService AdminUserService(AnichronDbContext db, IGuidFactory guids)
         => new(
-            new EfUserRepository(db), db, Clock(), guids, new EfRefreshTokenRepository(db),
+            new EfUserRepository(db), Clock(), guids, new EfRefreshTokenRepository(db),
             Substitute.For<IPasswordResetService>(), Substitute.For<IUserStopper>());
 
     private PasswordResetService PasswordResetService(AnichronDbContext db)
-        => new(new EfUserRepository(db), db, Clock(), Guids(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db));
+        => new(new EfUserRepository(db), Clock(), Guids(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db));
 
     private static TokenService TokenService(AnichronDbContext db) => new(
         new EfRefreshTokenRepository(db), Clock(), Guids(),

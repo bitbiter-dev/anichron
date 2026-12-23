@@ -9,7 +9,10 @@ import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
 import { glassFails, glassSaves, profileAnswers, sessionWith } from '../../test/handlers/profile';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { paintsBlurhashes } from '../../test/canvas';
+import { hiddenAnswers } from '../../test/handlers/hidden';
 import { cover, library, libraryAnswers, shelf } from '../../test/handlers/library';
+import { softDeletedAnswers } from '../../test/handlers/soft-deleted';
+import { undatedAnswers } from '../../test/handlers/undated';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import { sharedTabs } from '../../test/tabs';
@@ -187,11 +190,15 @@ describe('the library stacks', () => {
     expect(tiles[0]?.childElementCount).toBe(0);
   });
 
+  const noMemories = () => ({ items: [], next: null });
+  const removedAnswers = () => softDeletedAnswers(noMemories);
+
   it.each([
-    [/^Hidden/, 'Hidden memories'],
-    [/^Removed/, 'Removed memories'],
-    [/^Undated/, 'Undated'],
-  ])('open their list', async (name, title) => {
+    [/^Hidden/, 'Hidden memories', hiddenAnswers(noMemories)],
+    [/^Removed/, 'Removed memories', removedAnswers()],
+    [/^Undated/, 'Undated', undatedAnswers(noMemories)],
+  ])('open their list', async (name, title, answers) => {
+    server.use(answers);
     await openSettings();
 
     fireEvent.click(stack(name));
@@ -208,6 +215,7 @@ describe('the library stacks', () => {
         if (reads > 1) await second.until;
         return library({ removed: shelf(1, { new: true }) });
       }),
+      removedAnswers(),
     );
     await openSettings();
     await waitFor(() => {
@@ -247,7 +255,10 @@ describe('the library stacks', () => {
 
   it('come back without the badge once its list was opened', async () => {
     let reads = 0;
-    server.use(libraryAnswers(() => library({ removed: shelf(1, { new: reads++ === 0 }) })));
+    server.use(
+      libraryAnswers(() => library({ removed: shelf(1, { new: reads++ === 0 }) })),
+      removedAnswers(),
+    );
     await openSettings();
     await waitFor(() => {
       expect(stack(/^Removed/)).toHaveAccessibleName('Removed, 1, new');

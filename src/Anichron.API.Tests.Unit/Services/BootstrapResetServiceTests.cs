@@ -1,7 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Security;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.Extensions.Configuration;
@@ -16,16 +15,15 @@ public sealed class BootstrapResetServiceTests
     {
         private readonly Dictionary<string, string?> _settings = [];
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
-        public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
+        private readonly Dictionary<Guid, User> known = [];
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public ISignInFailures SignInFailures { get; } = Substitute.For<ISignInFailures>();
         public IPasswordHasher PasswordHasher { get; } = new Argon2PasswordHasher();
         public FakeLogger<BootstrapResetService> Logger { get; } = new();
 
-        public TestFixture()
-            => UnitOfWork
-                .ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
-                .Returns(callInfo => callInfo.Arg<Func<Task>>()());
+        public TestFixture() => Lock = AccountLock.On<string?>(Users, id => known.GetValueOrDefault(id));
+
+        public AccountLock Lock { get; }
 
         public TestFixture With(string key, string value)
         {
@@ -45,7 +43,7 @@ public sealed class BootstrapResetServiceTests
                 Email = $"{username}@example.com",
                 PasswordHash = "old_hash",
             };
-            Users.FindByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+            known[admin.Id] = admin;
             return admin;
         }
 
@@ -72,14 +70,14 @@ public sealed class BootstrapResetServiceTests
         {
             var clock = Substitute.For<IClock>();
             var reset = new PasswordResetService(
-                Users, UnitOfWork, clock, Substitute.For<IGuidFactory>(), PasswordHasher, RefreshTokens, SignInFailures);
+                Users, clock, Substitute.For<IGuidFactory>(), PasswordHasher, RefreshTokens, SignInFailures);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(_settings).Build();
             return new BootstrapResetService(Users, reset, configuration, Logger);
         }
 
         public async Task ShouldHaveChangedNothingAsync()
         {
-            await UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+            Lock.Renewals.Should().BeEmpty();
             await RefreshTokens.DidNotReceive()
                 .RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
             Logger.Collector.GetSnapshot().Should()
@@ -156,13 +154,11 @@ public sealed class BootstrapResetServiceTests
     }
 
     [Fact]
-    public async Task ResetIfRequestedAsync_TargetUsernameNamesAMember_MakesThemAnAdminAndResetsThemInOneSave()
+    public async Task ResetIfRequestedAsync_TargetUsernameNamesAMember_MakesThemAnAdminAndResetsThemInOneChange()
     {
         var fixture = new TestFixture().WithResetRequested().With("ADMIN_RESET_USERNAME", "mira");
         var mira = fixture.Member("mira");
         fixture.WithUserByUsername("mira", mira).WithAdmins([]);
-        var adminWhenSaved = false;
-        fixture.UnitOfWork.When(u => u.SaveChangesAsync(Arg.Any<CancellationToken>())).Do(_ => adminWhenSaved = mira.IsAdmin);
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 
@@ -170,7 +166,7 @@ public sealed class BootstrapResetServiceTests
         Assert.Multiple(() =>
         {
             mira.IsAdmin.Should().BeTrue();
-            adminWhenSaved.Should().BeTrue();
+            fixture.Lock.Locked.Should().Equal(mira.Id);
             verifies.Should().BeTrue();
         });
     }
