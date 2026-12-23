@@ -81,18 +81,18 @@ internal sealed class GitRepositories : IDisposable
     }
 
     /// <summary>
-    /// Commits the UI's setup, a logic file and a README in <see cref="Worktree"/> as <c>First</c>, then a change to the
-    /// logic file as <c>Second</c>.
+    /// Commits a tool's settings, its package file, a source file, a <c>.gitignore</c> and a README in
+    /// <see cref="Worktree"/> as <c>First</c>, then a change to the source file as <c>Second</c>.
     /// </summary>
-    public async Task<(string First, string Second)> CommitUiAsync()
+    public async Task<(string First, string Second)> CommitTwiceAsync()
     {
-        Write("src/Anichron.UI/stryker.config.json", "{}\n");
-        Write("src/Anichron.UI/package.json", "{}\n");
-        Write("src/Anichron.UI/src/a.ts", "export const a = 1;\n");
-        Write("src/Anichron.UI/.gitignore", "reports/\n");
+        Write("src/Tool/tool.json", "{}\n");
+        Write("src/Tool/package.json", "{}\n");
+        Write("src/Tool/src/a.ts", "export const a = 1;\n");
+        Write("src/Tool/.gitignore", "reports/\n");
         Write("README.md", "readme\n");
         var first = await CommitAllAsync("first");
-        Write("src/Anichron.UI/src/a.ts", "export const a = 2;\n");
+        Write("src/Tool/src/a.ts", "export const a = 2;\n");
         return (first, await CommitAllAsync("second"));
     }
 

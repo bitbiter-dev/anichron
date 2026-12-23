@@ -18,7 +18,7 @@ public sealed class GitCliFileTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        (first, second) = await repositories.CommitUiAsync();
+        (first, second) = await repositories.CommitTwiceAsync();
         git = new GitCli(runner, Path.Combine(repositories.Worktree, "src"), TextWriter.Null);
     }
 
@@ -33,11 +33,11 @@ public sealed class GitCliFileTests : IAsyncLifetime
     [Fact]
     public async Task Show_ReadsAFileAtARevision_OrNothing()
     {
-        repositories.Write("src/Anichron.UI/package.json", "changed\n");
+        repositories.Write("src/Tool/package.json", "changed\n");
 
-        (await git.ShowAsync(first, "src/Anichron.UI/package.json", Ct)).Should().Be("{}\n");
+        (await git.ShowAsync(first, "src/Tool/package.json", Ct)).Should().Be("{}\n");
         (await git.ShowAsync(repositories.Head0, "feature.txt", Ct)).Should().Be("feature\n");
-        (await git.ShowAsync(first, "src/Anichron.UI/missing.json", Ct)).Should().BeNull();
+        (await git.ShowAsync(first, "src/Tool/missing.json", Ct)).Should().BeNull();
     }
 
     [Fact]
@@ -49,10 +49,10 @@ public sealed class GitCliFileTests : IAsyncLifetime
     [Fact]
     public async Task AWorkingFile_IsItsTextUnderTheTopLevel()
     {
-        repositories.Write("src/Anichron.UI/package.json", "changed\n");
+        repositories.Write("src/Tool/package.json", "changed\n");
 
-        (await git.WorkingTextAsync("src/Anichron.UI/package.json", Ct)).Should().Be("changed\n");
-        (await git.WorkingTextAsync("src/Anichron.UI/missing.json", Ct)).Should().BeNull();
+        (await git.WorkingTextAsync("src/Tool/package.json", Ct)).Should().Be("changed\n");
+        (await git.WorkingTextAsync("src/Tool/missing.json", Ct)).Should().BeNull();
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class GitCliFileTests : IAsyncLifetime
 
     [Fact]
     public async Task List_ListsEveryFileUnderTheTopLevel()
-        => (await git.ListAsync("HEAD", ".", Ct)).Should().Contain(["README.md", "feature.txt", "src/Anichron.UI/src/a.ts"])
+        => (await git.ListAsync("HEAD", ".", Ct)).Should().Contain(["README.md", "feature.txt", "src/Tool/src/a.ts"])
             .And.NotContain(path => path.StartsWith("./", StringComparison.Ordinal));
 
     [Fact]
@@ -78,15 +78,15 @@ public sealed class GitCliFileTests : IAsyncLifetime
     [Fact]
     public async Task TheTrackedFiles_AreUnderThePath()
     {
-        repositories.Write("src/Anichron.UI/src/new.ts", "new\n");
+        repositories.Write("src/Tool/src/new.ts", "new\n");
 
-        (await git.TrackedAsync("src/Anichron.UI/src", Ct)).Should().Equal("src/Anichron.UI/src/a.ts");
+        (await git.TrackedAsync("src/Tool/src", Ct)).Should().Equal("src/Tool/src/a.ts");
     }
 
     [Fact]
     public async Task TheFingerprint_IsTheHashOfTheTreeEntriesThenTheLinesAsGitHashesThem()
     {
-        var paths = new[] { "src/Anichron.UI/stryker.config.json", "src/Anichron.UI/package.json" };
+        var paths = new[] { "src/Tool/tool.json", "src/Tool/package.json" };
         var script = await runner.RunAsync(
             "sh", ["-c", "{ git ls-tree HEAD -- \"$@\"; printf 'vitest@5.1.2\\njsdom@31.1.0\\n'; } | git hash-object --stdin", "sh", .. paths],
             repositories.Worktree,
@@ -99,10 +99,10 @@ public sealed class GitCliFileTests : IAsyncLifetime
     [Fact]
     public async Task TheFingerprint_ChangesWithTheTreeEntriesOnly()
     {
-        string[] paths = ["src/Anichron.UI/package.json"];
+        string[] paths = ["src/Tool/package.json"];
         (await git.FingerprintAsync(first, paths, [], Ct)).Should().Be(await git.FingerprintAsync(second, paths, [], Ct));
 
-        repositories.Write("src/Anichron.UI/package.json", /*lang=json,strict*/ "{\"name\":\"ui\"}\n");
+        repositories.Write("src/Tool/package.json", /*lang=json,strict*/ "{\"name\":\"ui\"}\n");
         var third = await repositories.CommitAllAsync("third");
 
         (await git.FingerprintAsync(third, paths, [], Ct)).Should().NotBe(await git.FingerprintAsync(second, paths, [], Ct));
@@ -110,7 +110,7 @@ public sealed class GitCliFileTests : IAsyncLifetime
 
     [Fact]
     public async Task AFingerprintOfAnUnknownCommit_Fails()
-        => await FluentActions.Awaiting(() => git.FingerprintAsync("0123456789abcdef0123456789abcdef01234567", ["src/Anichron.UI"], [], Ct))
+        => await FluentActions.Awaiting(() => git.FingerprintAsync("0123456789abcdef0123456789abcdef01234567", ["src/Tool"], [], Ct))
             .Should().ThrowAsync<GitException>().WithMessage("git ls-tree failed: fatal: *");
 
     [Fact]
