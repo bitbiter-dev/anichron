@@ -64,7 +64,7 @@ An admin disables, enables or removes a config through `admin/storage-configs` (
 3. An `IWorkHandler<TPayload, TResult>` in the Worker, registered with `AddWorkHandler`.
 4. The result's field names and summary strings in `en.json`, its presenter and main count in `features/admin/work-queue/results.ts` and its summary in `summary.ts`; `typecheck` fails until all exist.
 5. If periodic: the payload implements `IPeriodicPayload`; the `migrate` command inserts its `WorkScheduleIntervals` row from `DefaultIntervalHours`. `AddWorkHandler` registers its schedule source. A per-config kind implements `IStorageConfigPayload<TSelf>`, which extends `IPeriodicPayload`; to let an admin queue it too, `IQueueablePayload<TSelf>`. A single-schedule payload needs a parameterless constructor (`WorkPayloads.SingleOf`).
-6. Add it to the diagram: the overview in `worker-tasks.md`.
+6. Add it to the diagram: [worker-tasks.md](worker-tasks.md), "Overview".
 
 `WorkHandlerRegistry` fails startup unless every kind has exactly one payload and one handler.
 

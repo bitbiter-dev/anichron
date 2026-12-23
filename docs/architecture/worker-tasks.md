@@ -1,8 +1,8 @@
 # Worker tasks
 
-Every task the Worker does: what queues it, who does the work, what it reads and makes, and where a new one fits. A task is a work item of one `WorkKind`. The rules live in [work-queue.md](work-queue.md) and [ingestion.md](ingestion.md).
+Every task the Worker does: what queues it, who does the work, what it reads and makes, and where a new one fits. A task is a work item of one `WorkKind`. Code: `WorkerServiceCollectionExtensions` registers every task and step. Their details: [work-queue.md](work-queue.md) and [ingestion.md](ingestion.md).
 
-The overview names the kinds on purpose, although the code holds the list. A new kind is added to it (`work-queue.md`, "Adding a kind").
+The diagrams name the kinds and a crawl's steps on purpose, although the code holds both. A new kind ([work-queue.md](work-queue.md), "Adding a kind") or a changed step is drawn here too.
 
 ## Reading the diagrams
 
@@ -15,13 +15,13 @@ The overview names the kinds on purpose, although the code holds the list. A new
 | 🕓 | Its schedule queues it |
 | 👤 | An admin queues it |
 | 🙂 | The assets' owner queues it |
-| 📁 | Adding or enabling a storage config queues it |
+| 📁 | An admin adding or enabling a storage config queues it |
 
 ## Overview
 
-Two rules limit every task, a new one included:
+Two rules limit a new task:
 
-- **One task per storage config at a time,** across all Workers. A long task holds up the config's others.
+- **One task per storage config at a time,** across all Workers. A Worker also runs one task at a time, so a long one holds up everything else it serves.
 - **Tasks pass on ids, never data.** A task reads what earlier ones stored.
 
 ```mermaid
@@ -35,7 +35,7 @@ flowchart TB
     direction LR
     trigger["<b>Trigger</b><br/>🕓 👤 🙂 📁"] --> queue["<b>Work queue</b><br/><i>PostgreSQL</i>"] --> worker["<b>Worker</b><br/>one task per<br/>config at a time"]
   end
-  subgraph library["For each storage config"]
+  subgraph perconfig["For each storage config"]
     direction LR
     crawl["<b>Crawl</b><br/>originals<br/>→ assets, proxies<br/><i>libraries: see below</i><br/>🕓 👤 📁"]
     burst["<b>Burst detection</b><br/>thumbnails, originals<br/>→ bursts<br/><i>OpenCvSharp5</i><br/><i>MetadataExtractor</i><br/>🕓 👤"]
@@ -61,7 +61,7 @@ flowchart TB
     addschedule["＋ <b>Scheduled task</b><br/>nobody waits for it"]
     token ~~~ retention ~~~ addschedule
   end
-  machinery ~~~ library ~~~ request ~~~ house
+  machinery ~~~ perconfig ~~~ request ~~~ house
   classDef lib fill:#3b82f61f,stroke:#3b82f6
   classDef own fill:#6b72801f,stroke:#6b7280
   classDef add fill:transparent,stroke:#10b981,stroke-dasharray:5 4
@@ -69,10 +69,10 @@ flowchart TB
   class crawl,burst,compact lib
   class trigger,queue,worker,sweep,deletion,purge,token,retention own
   class addfollow,addrequest,addschedule add
-  class machinery,library,request,house lane
+  class machinery,perconfig,request,house lane
 ```
 
-Compact previews are made in chunks: each queues the next until the storage config is done.
+Compact previews also queue themselves, a chunk at a time, until the storage config is done.
 
 ## Inside a crawl
 
@@ -117,6 +117,8 @@ flowchart TB
   class item lane
 ```
 
+When both halves of a Live Photo were edited, Classify already makes the new web video (`KnownFileReconciler`).
+
 ## Where a new task fits
 
 | Place | Choose it when | Cost | Example |
@@ -126,4 +128,4 @@ flowchart TB
 | Scheduled task | Nobody waits for it, and no crawl starts it | Its result waits for the next run | Token cleanup |
 | Requested task | A person has to decide | Nothing happens until someone asks, and it needs an endpoint and a screen | Proxy sweep |
 
-A step per file is an `IIngestionMiddleware` with its place in `IngestionOrder`. The other three are each a new kind (`work-queue.md`, "Adding a kind").
+A step per file is an `IIngestionMiddleware` with its place in `IngestionOrder`. The other three are each a new kind ([work-queue.md](work-queue.md), "Adding a kind").
