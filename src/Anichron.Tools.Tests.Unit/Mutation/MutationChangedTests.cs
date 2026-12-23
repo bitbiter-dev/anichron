@@ -105,6 +105,57 @@ public sealed class MutationChangedTests : IAsyncLifetime
             "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
 
+    [Theory]
+    [InlineData("None")]
+    [InlineData("Content")]
+    [InlineData("EmbeddedResource")]
+    public async Task AFileItsUnitTestsInclude_RunsTheirProjectWhole(string item)
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            $"<Project>\n  <ItemGroup>\n    <{item} Include=\"../UI/stryker/a.fixture.json\" Link=\"a.json\" />\n  </ItemGroup>\n</Project>\n");
+        await EditAsync("UI/stryker/a.fixture.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().Equal(
+            $"running App whole: {unseen}: UI/stryker/a.fixture.json",
+            "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+    }
+
+    [Fact]
+    public async Task AFileItsUnitTestsIncludeTwice_IsNamedOnce()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj",
+            "<Project>\n  <ItemGroup>\n    <None Include=\"../UI/a.json\" />\n    <Content Include=\"../UI/a.json\" />\n  </ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/a.json");
+    }
+
+    [Fact]
+    public async Task AFileOnlyAProjectThatIsNoTestIncludes_MeansNothingToMutate()
+    {
+        await ws.WriteAsync(
+            "src/App/App.csproj",
+            "<Project>\n  <PropertyGroup><IsMutationTarget>true</IsMutationTarget></PropertyGroup>\n  <ItemGroup><None Include=\"../UI/a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+    }
+
+    [Fact]
+    public async Task AFileTheUnitTestsOfNoTargetInclude_MeansNothingToMutate()
+    {
+        await ws.WriteAsync(
+            "src/Anichron.slnx",
+            "<Solution>\n  <Project Path=\"App/App.csproj\" />\n  <Project Path=\"Lib.Tests.Unit/Lib.Tests.Unit.csproj\" />\n</Solution>\n");
+        await ws.WriteAsync(
+            "src/Lib.Tests.Unit/Lib.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /></ItemGroup>\n</Project>\n");
+        await EditAsync("UI/a.json", "{}");
+
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+    }
+
     [Fact]
     public async Task ChangesOutsideSrcAlone_MeanNothingToMutate()
     {

@@ -8,8 +8,15 @@ namespace Anichron.Tools.Mutation;
 /// <param name="Exclusions">Stryker's arguments for <c>stryker-config.json</c>'s <c>mutate</c> list.</param>
 /// <param name="Unread">The git pathspecs that leave out <c>since.ignore-changes-in</c>.</param>
 /// <param name="SolutionFolders">The folder under <c>src/</c> of every project in the solution.</param>
+/// <param name="TestInputs">
+/// Each file under <c>src/</c> that a unit-test project's file includes by path, to the folders of the test projects that
+/// include it.
+/// </param>
 internal sealed partial record MutationSetup(
-    IReadOnlyList<string> Exclusions, IReadOnlyList<string> Unread, IReadOnlyList<string> SolutionFolders)
+    IReadOnlyList<string> Exclusions,
+    IReadOnlyList<string> Unread,
+    IReadOnlyList<string> SolutionFolders,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> TestInputs)
 {
     public static MutationSetup Read(string src)
     {
@@ -18,12 +25,25 @@ internal sealed partial record MutationSetup(
         string[] ignored = stryker.TryGetProperty("since", out var since) && since.TryGetProperty("ignore-changes-in", out var globs)
             ? [.. globs.EnumerateArray().Select(glob => glob.GetString()!)]
             : [];
+        string[] projects = [.. XDocument.Load(Path.Combine(src, "Anichron.slnx")).Descendants("Project")
+            .Select(project => (string)project.Attribute("Path")!)];
         return new MutationSetup(
             [.. stryker.GetProperty("mutate").EnumerateArray().SelectMany(glob => new[] { "-m", glob.GetString()! })],
             [.. ignored.Select(glob => $":(exclude,glob)src/{glob}")],
-            [.. XDocument.Load(Path.Combine(src, "Anichron.slnx")).Descendants("Project")
-                .Select(project => FolderOf((string)project.Attribute("Path")!))]);
+            [.. projects.Select(FolderOf)],
+            projects.Where(project => TestSubjects.ProjectOf(project) is not null)
+                .SelectMany(project => IncludedFiles(src, project).Select(file => (File: file, Tests: FolderOf(project))))
+                .GroupBy(input => input.File, input => input.Tests, StringComparer.Ordinal)
+                .ToDictionary(
+                    files => files.Key, IReadOnlyList<string> (files) => [.. files.Distinct()], StringComparer.Ordinal));
     }
+
+    private static IEnumerable<string> IncludedFiles(string src, string project)
+        => XDocument.Load(Path.Combine(src, project)).Descendants()
+            .Where(item => item.Name.LocalName is "None" or "Content" or "EmbeddedResource")
+            .Select(item => (string?)item.Attribute("Include"))
+            .OfType<string>()
+            .Select(include => Path.GetRelativePath(src, Path.GetFullPath(Path.Combine(src, FolderOf(project), include))));
 
     public static string FolderOf(string path) => path.Split('/')[0];
 

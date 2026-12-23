@@ -202,6 +202,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             }
             else if (path.Contains('/', StringComparison.Ordinal))
             {
+                await RunReadersAsync(path, ct);
                 await ClassifyAsync(path, beyond, ct);
             }
         }
@@ -241,6 +242,19 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         else if (path != $"{folder}/packages.lock.json" && setup.SolutionFolders.Contains(folder))
         {
             beyond.Add(path);
+        }
+    }
+
+    /// <summary>Runs whole the target project whose unit tests include the changed non-C# file at <paramref name="path"/>.</summary>
+    /// <param name="path">Relative to <c>src/</c>.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task RunReadersAsync(string path, CancellationToken ct)
+    {
+        foreach (var tests in setup.TestInputs.GetValueOrDefault(path, []))
+        {
+            var project = TestSubjects.ProjectOf($"{tests}/")!;
+            if (await IsTargetAsync(project, ct))
+                RunWhole(project, path);
         }
     }
 
