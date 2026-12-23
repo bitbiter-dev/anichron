@@ -46,7 +46,7 @@ import {
 } from '../../test/browser-history';
 import { advance, user } from '../../test/time';
 import { toastsLeft } from '../../test/toasts';
-import { holdPicture } from '../../test/pictures';
+import { askedPictures, holdPicture } from '../../test/pictures';
 import { signIn } from '../../test/session';
 
 const ids = {
@@ -242,10 +242,15 @@ describe('opening a story', () => {
   });
 
   it('shows a thumbnail decoded while its picture loads from the next step of the story', async () => {
-    const { router } = await openStory('/day/2026-11-11?year=2025');
+    const decoding = holdPicture(thumbnail(ids.a2025));
+    await openStory('/day/2026-11-11?year=2025');
+    await waitFor(() => {
+      expect(askedPictures()).toContain(thumbnail(ids.a2025));
+    });
     expect(standIn()).toBeNull();
 
-    router.options.context.queryClient.setQueryData([thumbnail(ids.a2025)], true);
+    decoding.load();
+    await advance(0);
     fireEvent.click(button('Pause'));
     await advance(0);
 
