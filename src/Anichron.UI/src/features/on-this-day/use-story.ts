@@ -2,13 +2,13 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
 import type { YearGroup } from '../../api/flashbacks';
 import type { Memory } from '../../api/memories';
-import { coverOf, framesShown } from './burst';
-import { framesOf, previewOf, standInOf, startGroup } from './day';
+import { standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, keepSynced, nextVideo, wantedOf } from './prefetch';
-import { type Across, createStory, type Place } from './story';
+import { type ShownMemory, shownNow, useShown } from './shown-memory';
+import { type Across, createStory, type Place, type Turn } from './story';
 import { createFramesEntry } from './frames-entry';
 import { frozenTopOf, leavingView, storyView } from './story-view';
 import { animationsOf } from '../../shared/animations';
@@ -29,14 +29,12 @@ export function useStory(
   const { api, queryClient, transitions } = router.options.context;
   const { media } = api;
   const { downloads } = media;
-  const [{ snapshot, story, frames, sequence, player, subscribe, memoryAt, previewAt, preload }] =
+  const [{ snapshot, story, frames, sequence, player, subscribe, memoryAt, shownAt, preload }] =
     useState(() => {
       const memoryAt = ({ group, memory }: Place) =>
         (years[group] as YearGroup).memories[memory] as Memory;
-      const previewAt = (place: Place) => previewOf(api, queryClient, memoryAt(place));
-      const framesAt = (place: Place) =>
-        framesShown(framesOf(api, queryClient, memoryAt(place))) ?? [];
-      const previews = createPreviews(downloads, previewAt);
+      const shownAt = (place: Place) => shownNow(api, queryClient, memoryAt(place));
+      const previews = createPreviews(downloads, shownAt);
       const claim = downloads.claim('viewer');
       const story = createStory(
         years.map((group) =>
@@ -61,13 +59,18 @@ export function useStory(
           openDetails: story.openDetails,
           closeDetails: story.closeDetails,
         },
-        () => memoryAt(story.state()).burst?.burstId,
+        () => shownAt(story.state()).cover.burst?.burstId,
       );
       const sequence = storySequence(story, transitions.hold);
-      const player = createVideoPlayer(story, memoryAt, media.renewOnce, downloads);
+      const player = createVideoPlayer(
+        story,
+        (state) => shownAt(state).cover,
+        media.renewOnce,
+        downloads,
+      );
       const sync = () => {
         const state = story.state();
-        claim.keep(wantedOf(state, previewAt, memoryAt, framesAt));
+        claim.keep(wantedOf(state, shownAt));
         previews.sync(state, story.mediaFailed);
       };
       const subscribe = (listener: () => void) => {
@@ -103,24 +106,31 @@ export function useStory(
         player,
         subscribe,
         memoryAt,
-        previewAt,
+        shownAt,
         preload: createPreload(),
       };
     });
   const state = useSyncExternalStore(subscribe, story.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
-  const group = snapshot[state.group] as YearGroup;
-  const stillOfPlace = (place: Place) =>
-    stillOf(memoryAt(place), arrived.sourceOf(previewAt(place)));
-  const stillAt = (place: Place | null | undefined) => (place ? stillOfPlace(place) : null);
   const { turn } = state;
-  const topAcross = (across: Across | null) =>
-    across && frozenTopOf(snapshot[across.place.group] as YearGroup, across.place, across.segments);
+  const memoryIn = (place: Place | null | undefined) => (place ? memoryAt(place) : null);
+  const shown = useShown(memoryAt(state));
+  const previous = useShown(memoryIn(state.before));
+  const next = useShown(memoryIn(state.upcoming[0]));
+  const leaving = useShown(memoryIn(turn?.from));
+  const yearOf = ({ group }: Place) => (snapshot[group] as YearGroup).year;
+  const stillOfShown = ({ key, cover }: ShownMemory) => ({
+    ...stillOf(cover, arrived.sourceOf(cover.proxies.preview)),
+    key,
+  });
+  const topAcross = (across: Across | null, neighbour: ShownMemory | null) =>
+    across && frozenTopOf(yearOf(across.place), neighbour as ShownMemory, across.segments);
+  const leavingFrom = (turned: Turn, from: ShownMemory) =>
+    leavingView(turned, yearOf(turned.from), from, stillOfShown(from));
   return {
     state,
-    group,
-    ...storyView(state, group),
-    standIn: standInOf(api, queryClient, memoryAt(state), state.load),
+    ...storyView(state, yearOf(state), shown),
+    standIn: standInOf(api, queryClient, shown.cover, state),
     nextVideo: preload(nextVideo(state, memoryAt), arrived.picturesSettled),
     source: arrived.sourceOf,
     hiding: (on: boolean) => story.hiding(on),
@@ -135,10 +145,13 @@ export function useStory(
       story.mediaFailed(state.visit);
     },
     sequence,
-    neighbours: { previous: stillAt(state.before), next: stillAt(state.upcoming[0]) },
+    neighbours: {
+      previous: previous && stillOfShown(previous),
+      next: next && stillOfShown(next),
+    },
     neighbourTops: {
-      previous: topAcross(state.across.previous),
-      next: topAcross(state.across.next),
+      previous: topAcross(state.across.previous, previous),
+      next: topAcross(state.across.next, next),
     },
     videoEvents: player.events,
     openFrames: () => {
@@ -152,11 +165,9 @@ export function useStory(
     replay: story.replay,
     landed: story.landed,
     slid: story.slid,
-    leaving:
-      turn && leavingView(turn, snapshot[turn.from.group] as YearGroup, stillOfPlace(turn.from)),
+    leaving: turn && leavingFrom(turn, leaving as ShownMemory),
     picture: (): Picture => {
-      const memory = memoryAt(story.state());
-      const cover = coverOf(memory, framesOf(api, queryClient, memory));
+      const { cover } = shownAt(story.state());
       return { url: cover.proxies.preview, size: sizeOf(cover.width, cover.height) };
     },
   };

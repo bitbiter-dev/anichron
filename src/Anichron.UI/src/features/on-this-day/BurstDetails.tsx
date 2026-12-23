@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { m } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import type { Memory } from '../../api/memories';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
 import { Failed } from '../../shared/ui/Failed';
 import { ViewerCaption } from '../../shared/ui/ListViewer';
@@ -10,13 +9,14 @@ import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { ReturnButton } from '../../shared/ui/ReturnButton';
 import { tv } from '../../shared/ui/tv';
 import { useDotWindow } from './burst-dots';
+import type { ShownMemory } from './shown-memory';
 import { useMemoryActions } from './use-memory-actions';
 import { useBurstDetails } from './use-burst-details';
 import type { useInteractions } from './use-interactions';
 
 interface BurstDetailsProps {
   open: boolean;
-  cover: Memory;
+  shown: ShownMemory;
   close: () => void;
   interactions: Pick<ReturnType<typeof useInteractions>, 'toggleFrame' | 'hideFrame'>;
 }
@@ -32,9 +32,9 @@ export function BurstDetails({ open, ...props }: BurstDetailsProps) {
   );
 }
 
-function Details({ cover, close, interactions }: Omit<BurstDetailsProps, 'open'>) {
+function Details({ shown, close, interactions }: Omit<BurstDetailsProps, 'open'>) {
   const { t } = useTranslation();
-  const { browsing, place, count, frame, ...details } = useBurstDetails(cover, close);
+  const { browsing, place, count, frame, ...details } = useBurstDetails(shown, close);
   const actions = useMemoryActions({
     interaction: frame.interaction,
     onToggle: interactions.toggleFrame(frame),

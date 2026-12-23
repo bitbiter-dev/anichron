@@ -1,19 +1,13 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Services;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Http;
-using System.Security.Claims;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
 public sealed class AdminUserEndpointsTests
 {
-    private static ClaimsPrincipal PrincipalWithGuid(Guid id)
-        => new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString())]));
-
-    private static ClaimsPrincipal PrincipalWithoutNameIdentifier()
-        => new(new ClaimsIdentity([]));
-
     // ==========================================================================
     // GetUsersAsync
     // ==========================================================================
@@ -58,20 +52,6 @@ public sealed class AdminUserEndpointsTests
     // ==========================================================================
 
     [Fact]
-    public async Task PatchUserAsync_NoNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var service = Substitute.For<IAdminUserService>();
-        var mapper = Substitute.For<IAdminResponseMapper>();
-
-        var result = await AdminEndpoints.PatchUserAsync(
-            Guid.NewGuid(), new PatchAdminUserRequest(null, null),
-            PrincipalWithoutNameIdentifier(), service, mapper, CancellationToken.None);
-
-        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(401);
-        await service.DidNotReceive().UpdateAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task PatchUserAsync_PassesCallerAndTargetIdsAndReturnsMappedResult()
     {
         var service = Substitute.For<IAdminUserService>();
@@ -85,7 +65,7 @@ public sealed class AdminUserEndpointsTests
         mapper.GetPatchUserResult(serviceResult).Returns(expected);
 
         var result = await AdminEndpoints.PatchUserAsync(
-            targetId, req, PrincipalWithGuid(callerId), service, mapper, CancellationToken.None);
+            targetId, req, SignedIn.Token(callerId), service, mapper, CancellationToken.None);
 
         result.Should().BeSameAs(expected);
         await service.Received(1).UpdateAsync(callerId, targetId, true, null, Arg.Any<CancellationToken>());
@@ -94,19 +74,6 @@ public sealed class AdminUserEndpointsTests
     // ==========================================================================
     // DeleteUserAsync
     // ==========================================================================
-
-    [Fact]
-    public async Task DeleteUserAsync_NoNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var service = Substitute.For<IAdminUserService>();
-        var mapper = Substitute.For<IAdminResponseMapper>();
-
-        var result = await AdminEndpoints.DeleteUserAsync(
-            Guid.NewGuid(), PrincipalWithoutNameIdentifier(), service, mapper, CancellationToken.None);
-
-        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(401);
-        await service.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
 
     [Fact]
     public async Task DeleteUserAsync_PassesCallerAndTargetIdsAndReturnsMappedResult()
@@ -121,7 +88,7 @@ public sealed class AdminUserEndpointsTests
         mapper.GetDeleteUserResult(serviceResult).Returns(expected);
 
         var result = await AdminEndpoints.DeleteUserAsync(
-            targetId, PrincipalWithGuid(callerId), service, mapper, CancellationToken.None);
+            targetId, SignedIn.Token(callerId), service, mapper, CancellationToken.None);
 
         result.Should().BeSameAs(expected);
         await service.Received(1).DeleteAsync(callerId, targetId, Arg.Any<CancellationToken>());
@@ -130,19 +97,6 @@ public sealed class AdminUserEndpointsTests
     // ==========================================================================
     // ResetUserPasswordAsync
     // ==========================================================================
-
-    [Fact]
-    public async Task ResetUserPasswordAsync_NoNameIdentifierClaim_ReturnsUnauthorized()
-    {
-        var service = Substitute.For<IAdminUserService>();
-        var mapper = Substitute.For<IAdminResponseMapper>();
-
-        var result = await AdminEndpoints.ResetUserPasswordAsync(
-            Guid.NewGuid(), PrincipalWithoutNameIdentifier(), service, mapper, CancellationToken.None);
-
-        result.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(401);
-        await service.DidNotReceive().ResetPasswordAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-    }
 
     [Fact]
     public async Task ResetUserPasswordAsync_PassesCallerAndTargetIdsAndReturnsMappedResult()
@@ -157,7 +111,7 @@ public sealed class AdminUserEndpointsTests
         mapper.GetResetPasswordResult(serviceResult).Returns(expected);
 
         var result = await AdminEndpoints.ResetUserPasswordAsync(
-            targetId, PrincipalWithGuid(callerId), service, mapper, CancellationToken.None);
+            targetId, SignedIn.Token(callerId), service, mapper, CancellationToken.None);
 
         result.Should().BeSameAs(expected);
         await service.Received(1).ResetPasswordAsync(callerId, targetId, Arg.Any<CancellationToken>());

@@ -1,5 +1,3 @@
-import type { YearGroup } from '../../api/flashbacks';
-import type { Memory } from '../../api/memories';
 import {
   loadView,
   memoryKind,
@@ -9,34 +7,28 @@ import {
   kindOf,
 } from '../../shared/memory-kinds';
 import { circleOf, liveOf, videoShown } from '../../shared/playback';
-import {
-  leftSegments,
-  type Place,
-  type SegmentState,
-  segmentState,
-  type StoryState,
-  type Turn,
-} from './story';
+import type { ShownMemory } from './shown-memory';
+import { leftSegments, type SegmentState, segmentState, type StoryState, type Turn } from './story';
 
-export function storyView(state: StoryState, group: YearGroup) {
+export function storyView(state: StoryState, year: number, shown: ShownMemory) {
   const kind = memoryKind(state.kind);
-  const memory = group.memories[state.memory] as Memory;
+  const { cover } = shown;
   const current = state.shown.indexOf(state.memory);
   return {
-    memory,
+    shown,
     segments: state.shown.map((_, index) => segmentState(index, current, state.ended)),
     name: {
-      kind: kind.name(memory),
-      year: group.year,
+      kind: kind.name(cover),
+      year,
       place: current + 1,
       count: state.shown.length,
     },
     pause: pauseLabel(state.paused),
     controls: state.held ? 'hidden' : 'visible',
     circle: circleOf({ ...state, pauses: kind.pauses }),
-    ...loadView(kind, memory, state.load),
+    ...loadView(kind, cover, state.load),
     image: kind.image(state.load),
-    video: videoShown(state, memory),
+    video: videoShown(state, cover),
     live: liveOf(state),
     duration: state.length,
     sound: {
@@ -46,14 +38,18 @@ export function storyView(state: StoryState, group: YearGroup) {
   } as const;
 }
 
-export function frozenTopOf(group: YearGroup, { memory: index }: Place, segments: SegmentState[]) {
-  const memory = group.memories[index] as Memory;
-  return { year: group.year, memory, live: memoryKind(kindOf(memory)).liveButton, segments };
+export function frozenTopOf(year: number, shown: ShownMemory, segments: SegmentState[]) {
+  return { year, shown, live: memoryKind(kindOf(shown.cover)).liveButton, segments };
 }
 
-export function leavingView(turn: Turn, group: YearGroup, still: ReturnType<typeof stillOf>) {
+export function leavingView(
+  turn: Turn,
+  year: number,
+  shown: ShownMemory,
+  still: ReturnType<typeof stillOf>,
+) {
   return {
-    ...frozenTopOf(group, turn.from, leftSegments(turn)),
+    ...frozenTopOf(year, shown, leftSegments(turn)),
     direction: turn.direction,
     still,
   };

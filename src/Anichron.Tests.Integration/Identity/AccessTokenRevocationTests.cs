@@ -55,6 +55,29 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         (await IsCurrentAsync(connectionString, userId, issued)).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(Change.Disable)]
+    [InlineData(Change.Reset)]
+    public async Task AnAccountChange_RefusesARefreshWithATokenIssuedBeforeItAsync(Change change)
+    {
+        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
+        var (userId, issued) = await SeedUserAsync(connectionString);
+        string refreshToken;
+        await using (var db = PostgresServer.Context(connectionString))
+        {
+            var user = await db.Users.SingleAsync(u => u.Id == userId, Ct);
+            refreshToken = (await TokenService(db).IssueAsync(user, Ct)).RefreshToken;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using (var db = PostgresServer.Context(connectionString))
+            await ApplyAsync(db, change, userId, issued);
+
+        await using var check = PostgresServer.Context(connectionString);
+        var refused = (await TokenService(check).RefreshAsync(refreshToken, Ct)).Match<IRefreshError?>(_ => null, error => error);
+        refused.Should().Be(new RefreshTokenInvalid());
+    }
+
     [Fact]
     public async Task ChangePasswordAsync_TheSessionItReturns_IsCurrentAsync()
     {
