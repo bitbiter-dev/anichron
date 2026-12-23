@@ -448,6 +448,13 @@
           "refs": ["#769", "#1006"]
         },
         {
+          "id": "home.nothing-today",
+          "text": "On a day other than a month's 1st, sign in as alice: Today reads Nothing from this day in earlier years, and her recent days still show; sign in as mira again.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": []
+        },
+        {
           "id": "home.not-found",
           "text": "Open an address that doesn't exist, such as /nowhere: Page not found shows, and Go to On This Day goes Home.",
           "devices": ["iphone-safari", "laptop"],
@@ -468,7 +475,7 @@
       "id": "hidden-removed",
       "name": "Hidden, Removed & Undated",
       "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
-      "startIn": "Signed in as mira, with at least 20 memories hidden from stories, more than one screen of Hidden holds: its checks unhide 4, and Select's drag runs past the screen's edge",
+      "startIn": "Signed in as mira, with at least 20 memories hidden from stories, more than one screen of Hidden",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [
         ["delete"]
@@ -982,7 +989,7 @@
       "id": "admin",
       "name": "Admin",
       "summary": "The hub, a person's screen, a new user and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
-      "startIn": "Signed in as admin, on Admin, with a user named scratch that has a folder at /data/originals/scratch (add them from People and scratch's screen unless they exist)",
+      "startIn": "Signed in as admin, on Admin, with no user named scratch (delete one an earlier run left), and an empty folder at /data/originals/scratch",
       "tapAround": "Walk the hub, a person's screen, New user and Work queue; swipe a folder, fold and unfold a band, open a work item.",
       "setup": [
         ["fast"]
@@ -1022,7 +1029,7 @@
         },
         {
           "id": "admin.no-photos",
-          "text": "Before scratch has a folder, sign in as scratch on another device and set a new passphrase: Today shows only No photos are set up for you yet., with the hint that an admin can add a folder.",
+          "text": "Before scratch has a folder, sign in as scratch on another device and set a new passphrase: Today shows only \"No photos are set up for you yet.\" with the hint that an admin can add a folder.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": []
@@ -1038,6 +1045,13 @@
         {
           "id": "admin.add-config",
           "text": "On scratch's screen, Add folder with /data/originals/scratch: Storage shows it as / under that root, with no photos or videos.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": []
+        },
+        {
+          "id": "admin.empty-folder",
+          "text": "Sign in as scratch on another device: Today reads Nothing from this day in earlier years, and the recent days Nothing in recent days.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": []
@@ -1175,7 +1189,7 @@
       "checks": [
         {
           "id": "accessibility.voiceover-folder-actions",
-          "text": "VoiceOver on scratch's screen, never mira's or alice's (add scratch and its folder again as Admin's Start in says if Admin deleted them): each folder's Disable or Enable and Remove are read after it in order, the row sliding open as one is focused; a double tap on Remove opens its question, and Cancel keeps the folder; the five points hold.",
+          "text": "VoiceOver on scratch's screen, never mira's or alice's (if Admin deleted scratch, add scratch again from People and its folder from scratch's screen): each folder's Disable or Enable and Remove are read after it in order, the row sliding open as one is focused; a double tap on Remove opens its question, and Cancel keeps the folder; the five points hold.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#1011"]

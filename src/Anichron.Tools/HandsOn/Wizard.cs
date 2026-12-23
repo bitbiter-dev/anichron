@@ -54,6 +54,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             (check, previous) => previous.GetValueOrDefault((string)check["id"]!, "issue") is "issue" or "skip"),
     ];
 
+    private const string areaSkipped = "area skipped";
+
     private readonly List<Answered> answers = [];
     private readonly StringBuilder commandLog = new();
     private JsonNode checks = new JsonObject();
@@ -223,7 +225,6 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             ["build"] = status["build"]?.DeepClone(),
             ["started"] = started,
             ["finished"] = null,
-            ["areasDone"] = new JsonArray(),
             ["results"] = new JsonArray(),
         });
     }
@@ -310,7 +311,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         var resumed = new List<Answered>();
         foreach (var result in Load()["results"]!.AsArray().Select(result => result!.AsObject()))
         {
-            if ((string)result["area"]! != areaId || (string?)result["reason"] == "area skipped")
+            if ((string)result["area"]! != areaId || (string?)result["reason"] == areaSkipped)
                 continue;
             var at = ids.IndexOf((string)result["id"]!);
             var images = result["images"]?.AsArray() ?? [];
@@ -330,7 +331,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         if (list.Count > 0)
             areaNumber++;
         position = Next(list, 0);
-        if (position == list.Count && (!Shown(areaId) || AreasDone().Contains(areaId)))
+        if (position == list.Count && (!HasAnswers(areaId) || AreasDone().Contains(areaId)))
         {
             asked += list.Count;
             return;
@@ -384,13 +385,14 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             }
         }
 
-        Write(document => (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId));
+        Write(document => Done(document, areaId));
         await ResetAsync(ct);
         asked += list.Count;
     }
 
-    private bool Shown(string areaId)
-        => Load()["results"]!.AsArray().Any(result => (string)result!["area"]! == areaId && (string?)result["reason"] != "area skipped");
+    private bool HasAnswers(string areaId) => Load()["results"]!.AsArray().Any(result => (string)result!["area"]! == areaId);
+
+    private static void Done(JsonObject document, string areaId) => (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId);
 
     private HashSet<string> AreasDone() => [.. (Load()["areasDone"]?.AsArray() ?? []).Select(area => (string)area!)];
 
@@ -432,11 +434,13 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             {
                 var result = Base(check, areaId);
                 result["answer"] = "skip";
-                result["reason"] = "area skipped";
+                result["reason"] = areaSkipped;
                 result["knobs"] = knobs?.DeepClone();
                 result["answeredAt"] = at;
                 document["results"]!.AsArray().Add(result);
             }
+
+            Done(document, areaId);
         });
     }
 
@@ -453,7 +457,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     {
         var id = (string)check["id"]!;
         var command = check["command"] is JsonArray words ? (IReadOnlyList<string>)[.. words.Select(word => (string)word!)] : null;
-        var again = command;
+        var ran = false;
         var wait = (int?)check["wait"] ?? 0;
         var question = new Question(Base(check, areaId), id, Now());
         commandLog.Clear();
@@ -466,13 +470,13 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             await SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
         var undo = answers.Count > 0;
         var (undoKey, undoLabel) = undo ? ("u", "  u undo") : ("", "");
-        while (command is not null)
+        while (command is not null && !ran)
         {
             var key = await ChooseAsync($"r run  s skip{undoLabel}  q stop", "rsq" + undoKey, 0, ct);
             switch (key.Key)
             {
                 case 'r' when await TestbedRunAsync(command, ct):
-                    command = null;
+                    ran = true;
                     break;
                 case 'r':
                     await SayAsync("  the command failed; r to try again\n");
@@ -488,14 +492,15 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
 
         var timerLabel = wait > 0 ? "  t timer" : "";
-        var (againKey, againLabel) = again is null ? ("", "") : ("r", "  r run again");
+        var (againKey, againLabel) = command is null ? ("", "") : ("r", "  r run again");
         var prompt = $"Enter ok  i issue  s skip  n note{againLabel}{timerLabel}{undoLabel}  q stop";
-        var answer = await ChooseAsync(prompt, "_isnq" + againKey + undoKey, wait, ct);
+        var keys = "_isnq" + againKey + undoKey;
+        var answer = await ChooseAsync(prompt, keys, wait, ct);
         while (answer.Key == 'r')
         {
-            if (!await TestbedRunAsync(again!, ct))
+            if (!await TestbedRunAsync(command!, ct))
                 await SayAsync("  the command failed\n");
-            answer = await ChooseAsync(prompt, "_isnq" + againKey + undoKey, wait, ct);
+            answer = await ChooseAsync(prompt, keys, wait, ct);
         }
 
         switch (answer.Key)

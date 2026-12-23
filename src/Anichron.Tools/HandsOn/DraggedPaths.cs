@@ -5,7 +5,7 @@ namespace Anichron.Tools.HandsOn;
 internal static class DraggedPaths
 {
     /// <summary>
-    /// The paths on a line as a terminal writes a drag, read as a shell reads words: split on blanks, a backslash
+    /// The paths on a line as a terminal writes a drag, read much as a shell reads words: split on blanks, a backslash
     /// taking the next character as it is, <c>'…'</c> taken as it is, <c>"…"</c> with a backslash taking only
     /// <c>"</c> or <c>\</c>, and a word's leading <c>~</c> before <c>/</c> or its end the home folder.
     /// </summary>
