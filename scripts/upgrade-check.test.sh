@@ -14,7 +14,7 @@ mkdir -p "$bin"
 cat >"$bin/docker" <<'EOF'
 #!/usr/bin/env bash
 project=${COMPOSE_PROJECT_NAME:-}
-echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} library=$(cat "${E2E_LIBRARY:-}/photo.jpg" 2>&1) project=$project]" >>"$FAKE_STATE/calls"
+echo "docker $* [api=${E2E_API_IMAGE:-} worker=${E2E_WORKER_IMAGE:-} photo=$(cat "${E2E_LIBRARY:-}/photo.jpg" 2>&1) project=$project]" >>"$FAKE_STATE/calls"
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pull-fails" ] || exit 1; exit 0 ;;
   build) exit 0 ;;
@@ -226,7 +226,7 @@ assert_eq "the release's images run only on the release's own E2E stack" '' \
 assert_eq "the new images run only on the checkout's E2E stack" '' \
   "$(compose_calls | grep 'api=new-api ' | grep -v -- "-f $repo/src/docker-compose.e2e.yml ")"
 assert_eq "every stack mounts the release's library, its LFS files in place" '' \
-  "$(compose_calls | grep -v -- "library=the release's photo ")"
+  "$(compose_calls | grep -v -- "photo=the release's photo ")"
 
 echo 'the checks'
 
@@ -393,7 +393,7 @@ assert_contains "a ref's API image is built from its checkout" \
   "docker build --quiet -f $work/tmp/" "$(calls | grep 'anichron-api:upgrade-from')"
 assert_contains "a ref's Worker image is built" '-t anichron-worker:upgrade-from' "$(calls)"
 assert_contains "a ref's images start the stack" \
-  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from library=' "$(calls)"
+  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from photo=' "$(calls)"
 
 reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere
