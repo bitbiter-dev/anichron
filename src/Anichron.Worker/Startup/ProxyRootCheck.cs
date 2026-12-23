@@ -1,4 +1,5 @@
 using Anichron.Core;
+using Anichron.Worker.Ingestion.Proxy;
 using System.IO.Abstractions;
 
 namespace Anichron.Worker.Startup;
@@ -6,17 +7,16 @@ namespace Anichron.Worker.Startup;
 /// <summary>Stops the Worker's start, before it takes any work, when it cannot write to
 /// <see cref="StoragePath.ProxiesRoot"/> or to a hash folder already in it.</summary>
 /// <param name="fileSystem">The proxy root's file system.</param>
-public sealed class ProxyRootCheck(IFileSystem fileSystem) : IHostedService
+/// <param name="directories">Knows the hash folders.</param>
+internal sealed class ProxyRootCheck(IFileSystem fileSystem, IProxyDirectoryStrategy directories) : IHostedService
 {
-    private const string hashFolders = "??";
-
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var folder = StoragePath.ProxiesRoot;
         try
         {
             await ProbeAsync(folder);
-            if (fileSystem.Directory.EnumerateDirectories(StoragePath.ProxiesRoot, hashFolders).FirstOrDefault() is { } hashFolder)
+            if (fileSystem.Directory.EnumerateDirectories(StoragePath.ProxiesRoot, directories.ShardPattern).FirstOrDefault() is { } hashFolder)
             {
                 folder = hashFolder;
                 await ProbeAsync(folder);

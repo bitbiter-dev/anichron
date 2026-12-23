@@ -1,4 +1,5 @@
 using Anichron.Core;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Startup;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
@@ -17,7 +18,7 @@ public sealed class ProxyRootCheckTests
         fileSystem.Directory.CreateDirectory(StoragePath.ProxiesRoot);
         fileSystem.AddFile($"{StoragePath.ProxiesRoot}/kept", new MockFileData("a proxy"));
 
-        await new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        await Check(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         fileSystem.Directory.EnumerateFileSystemEntries(StoragePath.ProxiesRoot, "*", SearchOption.AllDirectories)
             .Should().Equal($"{StoragePath.ProxiesRoot}/kept");
@@ -28,7 +29,7 @@ public sealed class ProxyRootCheckTests
     {
         var fileSystem = WritableFileSystem();
 
-        await new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        await Check(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         fileSystem.File.Received(1).Create(Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)));
         fileSystem.File.Received(1).Delete(Arg.Is<string>(p => p.StartsWith(StoragePath.ProxiesRoot + "/", StringComparison.Ordinal)));
@@ -40,7 +41,7 @@ public sealed class ProxyRootCheckTests
         var fileSystem = Substitute.For<IFileSystem>();
         fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new UnauthorizedAccessException("Access to the path is denied."));
 
-        var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => Check(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         (await start.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
             "The Worker cannot write to /data/proxies: Access to the path is denied." + Remedy);
@@ -51,7 +52,7 @@ public sealed class ProxyRootCheckTests
     {
         var fileSystem = FileSystemDenying("3f");
 
-        var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => Check(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         (await start.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
             "The Worker cannot write to /data/proxies/3f: Access to the path is denied." + Remedy);
@@ -62,7 +63,7 @@ public sealed class ProxyRootCheckTests
     {
         var fileSystem = FileSystemDenying("lost+found");
 
-        var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => Check(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().NotThrowAsync();
     }
@@ -70,7 +71,7 @@ public sealed class ProxyRootCheckTests
     [Fact]
     public async Task StartAsync_TheProxyRootIsMissing_StopsTheStartAsync()
     {
-        var start = () => new ProxyRootCheck(new MockFileSystem()).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => Check(new MockFileSystem()).StartAsync(TestContext.Current.CancellationToken);
 
         (await start.Should().ThrowAsync<InvalidOperationException>())
             .WithMessage("The Worker cannot write to /data/proxies: *" + Remedy)
@@ -83,10 +84,12 @@ public sealed class ProxyRootCheckTests
         var fileSystem = WritableFileSystem();
         fileSystem.File.When(f => f.Delete(Arg.Any<string>())).Do(_ => throw new IOException("Read-only file system"));
 
-        var start = () => new ProxyRootCheck(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+        var start = () => Check(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Read-only file system*");
     }
+
+    private static ProxyRootCheck Check(IFileSystem fileSystem) => new(fileSystem, new TwoLevelHexShardStrategy());
 
     private static IFileSystem FileSystemDenying(string folder)
     {

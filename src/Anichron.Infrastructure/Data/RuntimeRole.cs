@@ -36,11 +36,34 @@ public static class RuntimeRole
         ORDER BY step
         """;
 
+    /// <summary>Refuses, before anything is migrated, a name that is already a superuser's or an owner's.</summary>
+    /// <param name="database">A database connected as its owner.</param>
+    /// <param name="role">The role's settings.</param>
+    /// <param name="ct">Cancels the check.</param>
+    /// <exception cref="RuntimeRoleSettingsException">The name is a superuser's or an owner's.</exception>
+    // Stryker disable all
+    public static async Task ThrowIfPrivilegedAsync(DatabaseFacade database, RuntimeRoleSettings role, CancellationToken ct)
+    {
+        await database.OpenConnectionAsync(ct);
+        try
+        {
+            await using var existing = Command(database.GetDbConnection(), transaction: null, existingRoleSql);
+            Parameter(existing, "name", role.Username!);
+            await using var reader = await existing.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+                role.ThrowIfPrivileged(reader.GetBoolean(0), reader.GetBoolean(1));
+        }
+        finally
+        {
+            await database.CloseConnectionAsync();
+        }
+    }
+
     /// <summary>Makes or repairs the role, in one transaction. Runs as the migration's last step, under its advisory lock.</summary>
     /// <param name="database">A database connected as its owner.</param>
-    /// <param name="role">The role's name and password, already checked by <see cref="RuntimeRoleSettings.ThrowIfUnusable"/>.</param>
+    /// <param name="role">The role's name and password, already checked by <see cref="RuntimeRoleSettings.ThrowIfUnusable"/>
+    /// and <see cref="ThrowIfPrivilegedAsync"/>.</param>
     /// <param name="ct">Cancels the step.</param>
-    /// <exception cref="RuntimeRoleSettingsException">The name is a superuser's or an owner's.</exception>
     // Stryker disable all
     public static async Task EnsureAsync(DatabaseFacade database, RuntimeRoleSettings role, CancellationToken ct)
     {
@@ -49,14 +72,6 @@ public static class RuntimeRole
         {
             var connection = database.GetDbConnection();
             await using var transaction = await connection.BeginTransactionAsync(ct);
-
-            await using (var existing = Command(connection, transaction, existingRoleSql))
-            {
-                Parameter(existing, "name", role.Username!);
-                await using var reader = await existing.ExecuteReaderAsync(ct);
-                if (await reader.ReadAsync(ct))
-                    role.ThrowIfPrivileged(reader.GetBoolean(0), reader.GetBoolean(1));
-            }
 
             List<string> statements = [];
             await using (var build = Command(connection, transaction, statementsSql))
@@ -83,7 +98,7 @@ public static class RuntimeRole
     }
 
     // Stryker disable all
-    private static DbCommand Command(DbConnection connection, DbTransaction transaction, string sql)
+    private static DbCommand Command(DbConnection connection, DbTransaction? transaction, string sql)
     {
         var command = connection.CreateCommand();
         command.Transaction = transaction;

@@ -26,5 +26,6 @@ Status: accepted (decided on #347)
 
 - No write route accepts the cookie, so CSRF cannot reach a write.
 - Hard to reverse once screens use `<img src>`.
-- Media returns `401` until the UI refreshes in two cases: after a sleep past the token's expiry, and after an account change renews the security stamp (ADR 0031). The UI refreshes ahead of expiry and on becoming visible.
+- Media returns `401` after a sleep past the token's expiry, until the UI refreshes. The UI refreshes ahead of expiry and on becoming visible.
+- Media also returns `401` after an account change renews the security stamp (ADR 0031): until the UI refreshes, or until the user signs in again where the change revoked the refresh tokens too.
 - A new route that wants the cookie is a decision to revisit here, not a policy to reuse.

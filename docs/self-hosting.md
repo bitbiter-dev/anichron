@@ -188,7 +188,7 @@ A database whose API and Worker still connect as `anichron_admin`, and a proxy f
      --entrypoint chown anichron-worker -R 1654:1654 /data/proxies
    ```
 
-Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting.
+Then start as above. `anichron-migrate` makes `anichron_app` on its first run; the tables stay owned by `anichron_admin`, which keeps them as migrate's. Without the runtime settings, `anichron-migrate` refuses to start, naming the setting. It also refuses a `POSTGRES_RUNTIME__USER` that is already a superuser or owns anything, before it migrates.
 
 ## Roll back
 

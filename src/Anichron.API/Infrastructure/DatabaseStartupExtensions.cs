@@ -72,6 +72,7 @@ public static partial class DatabaseStartupExtensions
             var dbContext = scope.ServiceProvider.GetRequiredService<AnichronDbContext>();
             var logger = scope.ServiceProvider.GetRequiredService<ILogger<AnichronDbContext>>();
 
+            await RuntimeRole.ThrowIfPrivilegedAsync(dbContext.Database, role, ct);
             await MigrateDatabaseAsync(
                 dbContext,
                 ct,

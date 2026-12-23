@@ -47,8 +47,8 @@
 # history-{before,after,roll-back}.txt. The summary goes to
 # $GITHUB_STEP_SUMMARY, or stderr.
 #
-# Exit: 0 passed; 1 a check failed, or the
-# previous version has no seed or no read-back; 2 usage, or a step outside the check failed.
+# Exit: 0 passed; 1 a check failed, or the previous version has no seed or no
+# read-back; 2 usage, or a step outside the check failed.
 set -euo pipefail
 
 usage() {
@@ -271,7 +271,7 @@ previous_version
 started=true
 compose up --detach --wait --quiet-pull >&2 || broken "the stack of $label did not start"
 database=$(database_container) || broken "docker could not list the database of $label"
-password=$("$root/scripts/migrate-passphrase.sh" "$compose_file") || broken "$label logged no temporary password"
+password=$("$root/scripts/migrate-passphrase.sh" "$compose_file") || broken "cannot read the temporary password of $label"
 
 say "seeding with the seed of $label"
 pnpm --dir "$previous/src/Anichron.UI" install --frozen-lockfile >&2 \

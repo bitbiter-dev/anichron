@@ -559,8 +559,8 @@ internal sealed class Lander(
     /// <summary>A try to be made again.</summary>
     /// <typeparam name="T">How the retries end.</typeparam>
     /// <param name="Reason">Why it is tried again.</param>
-    /// <param name="WhenGivenUp">How they end when there is no time left for another.</param>
-    private sealed record Again<T>(string Reason, T WhenGivenUp) : Retried<T>(WhenGivenUp);
+    /// <param name="Ending">How they end when there is no time left for another.</param>
+    private sealed record Again<T>(string Reason, T Ending) : Retried<T>(Ending);
 
     private enum MergeCall
     {
