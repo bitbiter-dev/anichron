@@ -123,13 +123,18 @@ type Router = ReturnType<typeof renderApp>['router'];
 const tab = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name });
 const pressedIn = 'duration-(--duration-press-in)';
 
+function answerFor({ handlers = [] }: Shown) {
+  server.use(...handlers);
+}
+
 async function tapTo(name: string, shown: Shown) {
+  answerFor(shown);
   fireEvent.click(tab(name));
   expect(await screen.findByRole('heading', { level: 1, name: shown.title })).toBeVisible();
 }
 
 async function follow(link: string, shown: Shown) {
-  server.use(...(shown.handlers ?? []));
+  answerFor(shown);
   fireEvent.click(await screen.findByRole('link', { name: link }));
   expect(await screen.findByRole('heading', { level: 1, name: shown.title })).toBeVisible();
 }
@@ -350,6 +355,7 @@ describe('a swipe along the tab pill', () => {
 
   it('opens nothing on the tabs it passes, only where it is let go', async () => {
     const { router } = await open(today);
+    answerFor(admin);
     measurePill(240);
     const before = at(router);
 
@@ -404,6 +410,7 @@ describe('a swipe along the tab pill', () => {
 
   it('lands on the tab past the finger after a flick, not the one after the start', async () => {
     const { router } = await open(today);
+    answerFor(admin);
     measurePill(240);
 
     const release = await press(tab('Today'), [[60], [110]], 16);
@@ -545,6 +552,7 @@ describe('a swipe along the tab pill', () => {
   it('stops the knob at the end of the pill and presses nothing it is let go over', async () => {
     const { router } = await open(settings);
     await follow('Hidden, 0', hidden);
+    answerFor(admin);
     measurePill(240);
 
     const release = await press(tab('Settings'), [[60], [400]]);
@@ -641,6 +649,7 @@ describe('the tab pill', () => {
 
   it('drops a swipe when the screen changes under it', async () => {
     const { router } = await open(today);
+    answerFor(admin);
     measurePill(240);
     const release = await press(tab('Today'), [[40], [80]]);
 

@@ -9,7 +9,7 @@
 #      without v>, pulled. With --from, it is <ref>, its images built from it as
 #      anichron-{api,worker}:upgrade-from.
 #   2. The previous version's own E2E stack (its src/docker-compose.e2e.yml,
-#      with E2E_LIBRARY the checkout's media), as the compose project
+#      with E2E_LIBRARY its own media), as the compose project
 #      anichron-upgrade on https://localhost:8444, starts with the previous
 #      images, its database in the volume src/docker-compose.yml gives it
 #      rather than on tmpfs, and the previous version's own seed fills it
@@ -18,11 +18,11 @@
 #   3. The history the previous version left must hold only ids this
 #      checkout's migrations carry, and each of its migrations' <id>.cs must be
 #      unchanged since the previous version.
-#   4. On the checkout's E2E stack, the new images migrate it; when the
-#      previous Worker image runs as root, the doc's "Upgrade" gives the proxies
-#      to the Worker's user; the new images start healthy on the same database
-#      container, and the checkout's read-back (`pnpm upgrade-read-back`) finds
-#      everything the seed's manifest lists.
+#   4. On the checkout's E2E stack, with the same media, the new images migrate
+#      it; when the previous Worker image runs as root, the doc's "Storage" gives
+#      the proxies to the Worker's user; the new images start healthy on the same
+#      database container, and the checkout's read-back (`pnpm
+#      upgrade-read-back`) finds everything the seed's manifest lists.
 #   5. When they added a migration, "Roll back": the doc's start with the
 #      previous images and stack fails, anichron-migrate naming each added id, the API
 #      and Worker not running and the history as it was; then the new images
@@ -160,7 +160,8 @@ work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/upgrade-check-from.XXXXXXXX")" && pwd)
 previous="$work/previous"
 database_file="$work/database.yml"
 
-export COMPOSE_PROJECT_NAME=anichron-upgrade E2E_PORT=8444 E2E_LIBRARY="$root/src/Anichron.UI/e2e/media/mira"
+library=src/Anichron.UI/e2e/media/mira
+export COMPOSE_PROJECT_NAME=anichron-upgrade E2E_PORT=8444 E2E_LIBRARY="$previous/$library"
 compose() { docker compose -f "$compose_file" -f "$database_file" "$@"; }
 export_images() { export E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2"; }
 # previous_version, new_version: the images, and the E2E stack they ship with.
@@ -282,6 +283,7 @@ if [ -n "$from" ]; then
   docker build --quiet -f "$previous/src/Anichron.Worker/Dockerfile" -t "$old_worker" "$previous/src" >&2 \
     || broken "the Worker image of $label did not build"
 else
+  (cd "$previous" && git lfs pull --include "$library") || broken "git lfs could not pull the library of $label"
   say "pulling the images of $label"
   docker pull --quiet "$old_api" >&2 || broken "docker could not pull $old_api"
   docker pull --quiet "$old_worker" >&2 || broken "docker could not pull $old_worker"

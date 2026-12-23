@@ -1,10 +1,8 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Security;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
-using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.API.Tests.Unit.Services;
 
@@ -16,20 +14,28 @@ public sealed class PasswordResetServiceTests
     private sealed class TestFixture
     {
         public IUserRepository Users { get; } = Substitute.For<IUserRepository>();
-        public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public IRefreshTokenRepository RefreshTokens { get; } = Substitute.For<IRefreshTokenRepository>();
         public ISignInFailures SignInFailures { get; } = Substitute.For<ISignInFailures>();
-        public IPasswordHasher PasswordHasher { get; } = new Argon2PasswordHasher();
+        public IPasswordHashing Hashing { get; } = Substitute.For<IPasswordHashing>();
+        public IPasswordHasher PasswordHasher { get; }
         public IGuidFactory GuidFactory { get; } = Substitute.For<IGuidFactory>();
+        public AccountLock Lock { get; private set; }
+        public bool HashedUnderTheLock { get; private set; }
         private readonly IClock _clock = Substitute.For<IClock>();
 
         public TestFixture()
         {
             _clock.GetCurrentInstant().Returns(Now);
             GuidFactory.NewGuid().Returns(NewStamp);
-            UnitOfWork
-                .ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
-                .Returns(callInfo => callInfo.Arg<Func<Task>>()());
+            Lock = AccountLock.On<string?>(Users, (User?)null);
+            PasswordHasher = new FakePasswordHasher(Hashing);
+            Hashing.Hash(Arg.Any<string>()).Returns(call =>
+            {
+                HashedUnderTheLock |= Lock.Held;
+                return HashOf(call.Arg<string>());
+            });
+            Hashing.Verify(Arg.Any<string>(), Arg.Any<string?>())
+                .Returns(call => call.ArgAt<string?>(1) == HashOf(call.ArgAt<string>(0)));
         }
 
         public User WithUser()
@@ -42,12 +48,14 @@ public sealed class PasswordResetServiceTests
                 PasswordHash = "old_hash",
                 MustChangePassword = false,
             };
-            Users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+            Lock = AccountLock.On<string?>(Users, user);
             return user;
         }
 
+        private static string HashOf(string password) => $"hash of {password}";
+
         public PasswordResetService CreateTestee() => new(
-            Users, UnitOfWork, _clock, GuidFactory, PasswordHasher, RefreshTokens, SignInFailures);
+            Users, _clock, GuidFactory, PasswordHasher, RefreshTokens, SignInFailures);
     }
 
     [Fact]
@@ -59,7 +67,8 @@ public sealed class PasswordResetServiceTests
         var result = await fixture.CreateTestee().ResetAsync(userId, CancellationToken.None);
 
         result.Should().BeNull();
-        await fixture.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        fixture.Lock.Locked.Should().Equal(userId);
+        fixture.Lock.Renewals.Should().BeEmpty();
         await fixture.RefreshTokens.DidNotReceive()
             .RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.SignInFailures.DidNotReceive().ClearAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
@@ -78,6 +87,18 @@ public sealed class PasswordResetServiceTests
     }
 
     [Fact]
+    public async Task ResetAsync_HashesBeforeTakingTheLock()
+    {
+        var fixture = new TestFixture();
+        var user = fixture.WithUser();
+
+        await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
+
+        fixture.Hashing.Received(1).Hash(Arg.Any<string>());
+        fixture.HashedUnderTheLock.Should().BeFalse("Argon2 would hold the lock for its whole pass");
+    }
+
+    [Fact]
     public async Task ResetAsync_ForcesAPasswordChange()
     {
         var fixture = new TestFixture();
@@ -89,92 +110,51 @@ public sealed class PasswordResetServiceTests
     }
 
     [Fact]
-    public async Task ResetAsync_RevokesEverySessionAndClearsTheUsernameAndEmailThenSaves_InOneTransaction()
+    public async Task ResetAsync_RevokesEverySessionAndClearsTheUsernameAndEmail_UnderTheLock()
     {
         var fixture = new TestFixture();
         var user = fixture.WithUser();
         var calls = new List<string>();
-        fixture.UnitOfWork
-            .ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
-            .Returns(async callInfo =>
-            {
-                calls.Add("begin");
-                await callInfo.Arg<Func<Task>>()();
-                calls.Add("commit");
-            });
         fixture.RefreshTokens
             .When(r => r.RevokeAllActiveByUserIdAsync(user.Id, Now, Arg.Any<CancellationToken>()))
-            .Do(_ => calls.Add("revoke"));
+            .Do(_ => calls.Add($"revoke, locked: {fixture.Lock.Held}"));
         fixture.SignInFailures
             .When(f => f.ClearAsync(Arg.Is<IReadOnlyCollection<string>>(names => string.Join(",", names) == "mira,mira@example.com"), Arg.Any<CancellationToken>()))
-            .Do(_ => calls.Add("clear"));
-        fixture.UnitOfWork
-            .When(u => u.SaveChangesAsync(Arg.Any<CancellationToken>()))
-            .Do(_ => calls.Add("save"));
+            .Do(_ => calls.Add($"clear, locked: {fixture.Lock.Held}"));
 
         await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
 
-        calls.Should().Equal("begin", "revoke", "clear", "save", "commit");
+        calls.Should().Equal("revoke, locked: True", "clear, locked: True");
+        fixture.Lock.Saved.Should().Be(1);
     }
 
     [Fact]
-    public async Task ResetAsync_RenewsTheStampInTheSave()
+    public async Task ResetAsync_RenewsTheStamp()
     {
         var fixture = new TestFixture();
         var user = fixture.WithUser();
-        var stampsSaved = new List<Guid>();
-        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
-        {
-            stampsSaved.Add(user.SecurityStamp);
-            return 1;
-        });
 
         await fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
 
-        stampsSaved.Should().Equal(NewStamp);
+        fixture.Lock.Locked.Should().Equal(user.Id);
+        fixture.Lock.Renewals.Should().Equal(NewStamp);
     }
 
     [Fact]
-    public async Task ResetAsync_SaveLosesToAConcurrentChange_ResetsTheReloadedUserOnce()
+    public async Task RestoreAdminAsync_MakesTheUserAnEnabledAdminInTheReset()
     {
         var fixture = new TestFixture();
-        var stale = fixture.WithUser();
-        var reloaded = new User { Id = stale.Id, Username = "mira", Email = "mira@example.com" };
-        fixture.Users.FindByIdAsync(stale.Id, Arg.Any<CancellationToken>()).Returns(stale, reloaded);
-        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => throw new DbUpdateConcurrencyException(), _ => 1);
+        var user = fixture.WithUser();
+        user.IsDisabled = true;
 
-        var passphrase = (await fixture.CreateTestee().ResetAsync(stale.Id, CancellationToken.None))!;
+        var passphrase = (await fixture.CreateTestee().RestoreAdminAsync(user.Id, CancellationToken.None))!;
 
-        var verifies = await fixture.PasswordHasher.VerifiesAsync(passphrase, reloaded.PasswordHash);
+        var verifies = await fixture.PasswordHasher.VerifiesAsync(passphrase, user.PasswordHash);
         Assert.Multiple(() =>
         {
+            (user.IsAdmin, user.IsDisabled).Should().Be((true, false));
             verifies.Should().BeTrue();
-            reloaded.MustChangePassword.Should().BeTrue();
-            reloaded.SecurityStamp.Should().Be(NewStamp);
+            fixture.Lock.Renewals.Should().Equal(NewStamp);
         });
-        Received.InOrder(() =>
-        {
-            _ = fixture.Users.FindByIdAsync(stale.Id, Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
-            fixture.UnitOfWork.DiscardTracked();
-            _ = fixture.Users.FindByIdAsync(stale.Id, Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
-        });
-    }
-
-    [Fact]
-    public async Task ResetAsync_SaveLosesTwice_Throws()
-    {
-        var fixture = new TestFixture();
-        var user = fixture.WithUser();
-        fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns<int>(_ => throw new DbUpdateConcurrencyException());
-
-        var act = () => fixture.CreateTestee().ResetAsync(user.Id, CancellationToken.None);
-
-        await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
-        await fixture.UnitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
