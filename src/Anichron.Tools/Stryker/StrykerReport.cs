@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Anichron.Tools.Reports;
+namespace Anichron.Tools.Stryker;
 
 /// <summary>A Stryker JSON report (schema version 2), read from <see cref="Path"/>.</summary>
 /// <param name="Path">Where it was read from.</param>

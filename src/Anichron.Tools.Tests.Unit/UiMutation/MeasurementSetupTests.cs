@@ -142,7 +142,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
         Write("package.json", "{}\n");
         Write("pnpm-lock.yaml", Lockfile);
         first = await CommitAsync();
-        setup = new MeasurementSetup(new GitCli(runner, Repo, TextWriter.Null), CancellationToken.None);
+        setup = new MeasurementSetup(new RepositoryPort(new GitCli(runner, Repo, TextWriter.Null)), CancellationToken.None);
     }
 
     public ValueTask DisposeAsync()

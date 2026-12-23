@@ -1,11 +1,4 @@
-using Anichron.Tools.Dod;
-using Anichron.Tools.HandsOn;
-using Anichron.Tools.Land;
-using Anichron.Tools.Mutation;
-using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
-using Anichron.Tools.Reports;
-using Anichron.Tools.UiMutation;
 using System.Globalization;
 
 namespace Anichron.Tools;
@@ -16,22 +9,21 @@ namespace Anichron.Tools;
 /// <param name="Subject">Its subject line.</param>
 internal sealed record ListedCommit(string Sha, string Short, string Subject);
 
-/// <summary>The change reviewed again after a <c>## Done</c>'s <c>Reviewed at</c> sha (<see cref="GitCli.ChangeSinceAsync"/>).</summary>
+/// <summary>What is reviewed again after a reviewed commit (<see cref="GitCli.ChangeSinceAsync"/>).</summary>
 /// <param name="Commits">The commits that are neither merges nor on origin/master, oldest first.</param>
 /// <param name="Merges">The merges that differ from git's own, oldest first.</param>
 internal sealed record ReviewedChange(IReadOnlyList<ListedCommit> Commits, IReadOnlyList<ListedCommit> Merges);
 
 /// <summary>
-/// Every git call a tool makes, each tool through its own interface. Git runs at the top level of the checkout
-/// <paramref name="workingDirectory"/> is in, with <c>core.quotePath=false</c>, so paths are relative to it and never
-/// quoted. A call that should not fail throws <see cref="GitException"/>; what a change, a push or a script prints goes
-/// to <paramref name="log"/>.
+/// The git calls the tools share, each typed and naming no tool; each tool's adapter builds its port on them. Git runs
+/// at the top level of the checkout <paramref name="workingDirectory"/> is in, with <c>core.quotePath=false</c>, so
+/// paths are relative to it and never quoted. A call that should not fail throws <see cref="GitException"/>; what a
+/// change, a push or a script prints goes to <paramref name="log"/>.
 /// </summary>
 /// <param name="runner">Starts git and the scripts.</param>
 /// <param name="workingDirectory">A directory in the checkout.</param>
 /// <param name="log">Where git's and the scripts' messages go.</param>
 internal sealed class GitCli(IProcessRunner runner, string workingDirectory, TextWriter log)
-    : IGit, IMutationGit, IDodGit, IRepository, IHandsOnGit, IWorktrees, ICheckout
 {
     private const string originMaster = "origin/master";
     private string? root;
@@ -189,19 +181,16 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return new ReviewedChange(commits, [.. (await CommitsAsync(["--reverse", "--merges", $"{sha}..HEAD"], ct)).Where(merge => merges.Contains(merge.Sha))]);
     }
 
-    public async Task<IReadOnlyList<Change>> ChangesAfterAsync(string sha, CancellationToken ct)
-    {
-        var change = await ChangeSinceAsync(sha, ct);
-        var again = change.Commits.Concat(change.Merges).Select(commit => commit.Sha).ToHashSet();
-        var changes = new List<Change>();
-        foreach (var commit in (await CommitsAsync(["--reverse", $"{sha}..HEAD"], ct)).Where(commit => again.Contains(commit.Sha)))
-        {
-            var diff = await ReadAsync(["show", "--no-color", "--no-renames", "--no-ext-diff", "--format=", "--remerge-diff", commit.Sha], ct);
-            changes.Add(new Change(commit.Short, commit.Subject, diff));
-        }
+    /// <summary>The commits after <paramref name="sha"/> up to HEAD, oldest first, merges included.</summary>
+    /// <param name="sha">The commit.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<IReadOnlyList<ListedCommit>> CommitsAfterAsync(string sha, CancellationToken ct) => CommitsAsync(["--reverse", $"{sha}..HEAD"], ct);
 
-        return changes;
-    }
+    /// <summary>What <paramref name="sha"/> changed, without renames; a merge's is its remerge-diff.</summary>
+    /// <param name="sha">The commit.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<string> CommitDiffAsync(string sha, CancellationToken ct)
+        => ReadAsync(["show", "--no-color", "--no-renames", "--no-ext-diff", "--format=", "--remerge-diff", sha], ct);
 
     private async Task<IReadOnlyList<ListedCommit>> CommitsAsync(IReadOnlyList<string> arguments, CancellationToken ct)
         => [.. Lines(await ReadAsync(["rev-list", "--format=%H %h %s", "--no-commit-header", .. arguments], ct))

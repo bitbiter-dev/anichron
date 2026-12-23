@@ -24,8 +24,8 @@ internal static class LandTool
         => RunAsync(
             arguments,
             new LandSeams(
-                new GhCli(seams.Runner, seams.WorkingDirectory),
-                new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log),
+                new GitHubPort(new GhCli(seams.Runner, seams.WorkingDirectory)),
+                new GitPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)),
                 seams.Clock,
                 seams.Environment,
                 Directory.SetCurrentDirectory,

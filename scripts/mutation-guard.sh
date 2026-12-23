@@ -23,7 +23,7 @@
 #     entry in that list, and every such whole-project entry names a project
 #     that opts out (scripts/mutation-targets.sh);
 #   - no workflow, script or C# of src/Anichron.Tools but its
-#     Reports/ProjectReports.cs spells a project report's artifact name
+#     Stryker/ProjectReports.cs spells a project report's artifact name
 #     (mutation-part-); the rest take it from the plan's `artifact` or
 #     `scripts/tools.sh mutation-report artifacts`.
 #
@@ -153,7 +153,7 @@ while IFS= read -r file; do
   $named || violations+=("$file: has a Stryker directive, but ADR 0005 names none of its types")
 done < <(cd "$root" && grep -rl --include='*.cs' 'Stryker disable' src 2>/dev/null | grep -v '\.Tests\.Unit/' | sort)
 
-names=src/Anichron.Tools/Reports/ProjectReports.cs
+names=src/Anichron.Tools/Stryker/ProjectReports.cs
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$names" ] \
     && violations+=("$file: spells a project report's artifact name; take it from scripts/tools.sh mutation-report artifacts or the plan's artifact")

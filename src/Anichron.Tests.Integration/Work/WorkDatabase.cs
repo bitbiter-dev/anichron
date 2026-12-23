@@ -30,6 +30,8 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
 {
     public static readonly Instant Start = Instant.FromUtc(2026, 10, 18, 9, 0);
 
+    public string ConnectionString => connectionString;
+
     public StubClock Clock { get; } = new(Start);
 
     public EfWorkItemStore Store => new(this);
@@ -54,11 +56,11 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         return await new EfWorkItemCanceller(db, Clock).CancelAsync(id, ct);
     }
 
-    public async Task<Enqueued?> TryEnqueueAsync<TPayload>(TPayload payload, CancellationToken ct)
+    public async Task<Enqueued?> TryEnqueueAsync<TPayload>(TPayload payload, CancellationToken ct, Guid? requestedBy = null)
         where TPayload : IWorkPayload
     {
         await using var db = CreateDbContext();
-        return await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, null, ct);
+        return await new EfWorkQueue(db, Clock, new TimeOrderedGuidFactory()).EnqueueAsync(payload, requestedBy, ct);
     }
 
     public async Task<StopOutcome> StopAsync(Guid storageConfigId, StopAction action, CancellationToken ct)

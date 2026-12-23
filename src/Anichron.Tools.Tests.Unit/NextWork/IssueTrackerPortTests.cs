@@ -3,9 +3,9 @@ using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
 using static Anichron.Tools.Tests.Unit.Processes.ScriptedRunner;
 
-namespace Anichron.Tools.Tests.Unit;
+namespace Anichron.Tools.Tests.Unit.NextWork;
 
-public sealed class GhCliIssueTrackerTests
+public sealed class IssueTrackerPortTests
 {
     private const string Root = "/repo";
 
@@ -69,7 +69,7 @@ public sealed class GhCliIssueTrackerTests
     private static async Task<(Read Snapshot, ScriptedRunner Runner)> ReadAsync(Func<Call, ProcessResult?>? overrides = null)
     {
         var runner = new ScriptedRunner(Answers(overrides));
-        var gh = new GhCli(runner, Root);
+        var gh = new IssueTrackerPort(new GhCli(runner, Root));
         var ct = TestContext.Current.CancellationToken;
         return (new Read(await gh.OpenIssuesAsync(ct), await gh.OpenMilestonesAsync(ct), await gh.AllOpenPullRequestsAsync(ct)), runner);
     }

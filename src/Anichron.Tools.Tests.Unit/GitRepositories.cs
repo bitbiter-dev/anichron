@@ -57,6 +57,61 @@ internal sealed class GitRepositories : IDisposable
         return await GitAsync(directory, "rev-parse", "HEAD");
     }
 
+    /// <summary>Runs git in <see cref="Worktree"/>.</summary>
+    /// <param name="arguments">Its arguments.</param>
+    public Task<string> WorktreeGitAsync(params string[] arguments) => GitAsync(Worktree, arguments);
+
+    /// <summary>Writes <paramref name="path"/> in <see cref="Worktree"/>, its folders included.</summary>
+    /// <param name="path">Relative to the worktree.</param>
+    /// <param name="content">The text.</param>
+    public void Write(string path, string content)
+    {
+        var file = Path.Combine(Worktree, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, content);
+    }
+
+    /// <summary>Commits everything in <see cref="Worktree"/>; its sha.</summary>
+    /// <param name="message">The subject.</param>
+    public async Task<string> CommitAllAsync(string message)
+    {
+        await GitAsync(Worktree, "add", "-A");
+        await GitAsync(Worktree, "commit", "-q", "-m", message);
+        return await GitAsync(Worktree, "rev-parse", "HEAD");
+    }
+
+    /// <summary>
+    /// Commits the UI's setup, a logic file and a README in <see cref="Worktree"/> as <c>First</c>, then a change to the
+    /// logic file as <c>Second</c>.
+    /// </summary>
+    public async Task<(string First, string Second)> CommitUiAsync()
+    {
+        Write("src/Anichron.UI/stryker.config.json", "{}\n");
+        Write("src/Anichron.UI/package.json", "{}\n");
+        Write("src/Anichron.UI/src/a.ts", "export const a = 1;\n");
+        Write("src/Anichron.UI/.gitignore", "reports/\n");
+        Write("README.md", "readme\n");
+        var first = await CommitAllAsync("first");
+        Write("src/Anichron.UI/src/a.ts", "export const a = 2;\n");
+        return (first, await CommitAllAsync("second"));
+    }
+
+    /// <summary>
+    /// Writes <see cref="Main"/>'s <c>scripts/merge-review.sh</c>, which exits <c>9</c> unless asked
+    /// <c>--resolved <see cref="Head0"/></c>.
+    /// </summary>
+    /// <param name="exitCode">What it exits with.</param>
+    /// <param name="merges">What it prints on stdout, before <c>on stderr</c> on stderr.</param>
+    public async Task ResolvedReviewAsync(int exitCode, params string[] merges)
+    {
+        var scripts = Directory.CreateDirectory(Path.Combine(Main, "scripts"));
+        var script = Path.Combine(scripts.FullName, "merge-review.sh");
+        await File.WriteAllTextAsync(
+            script,
+            $"#!/bin/sh\n[ \"$1 $2\" = '--resolved {Head0}' ] || exit 9\n{string.Concat(merges.Select(merge => $"echo '{merge}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n");
+        await runner.RunAsync("chmod", ["+x", script], Main, CancellationToken.None);
+    }
+
     /// <summary>Writes <c>scripts/merge-review.sh</c> into the worktree, uncommitted.</summary>
     /// <param name="exitCode">What it exits with.</param>
     /// <param name="lines">What it prints on stdout after its arguments.</param>
