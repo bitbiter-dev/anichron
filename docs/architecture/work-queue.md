@@ -52,11 +52,13 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
 An admin disables, enables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`), each through `IStorageConfigStopper`; an enable that went ahead queues a crawl (`AdminStorageConfigService.EnableAsync`).
 
 - `EfStorageConfigStopper` runs each in one transaction that locks the config row. A stop marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to write and answer is `StopDecision`.
-- **Lock order: user, then config, then item.** The claim, a scoped kind's enqueue and both stops lock in this order (`LockOrderTests`).
+- **Lock order: user, then config, then item.** Every write that locks more than one of them follows it: the claim, every enqueue, a release, lease recovery and both stops (`LockOrderTests`).
   - The claim share-locks the configs with queued work before an item, and passes over a config that is locked, such as one being stopped.
-- An enqueue for a scoped kind locks its requester, then holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.
+  - A release or a recovered lease returns each item in a transaction of its own: it locks the requester, then the config, then writes the item (`EfWorkItemStore.ReturnToQueueAsync`).
+  - The removal tick (`IStorageConfigRemovals.CompleteAsync`) and retention (`DeleteFinishedBeforeAsync`) pass over locked rows, so they never wait; the next run picks them up.
+- An enqueue locks its requester. A scoped kind's then holds `FOR SHARE` on its config while it inserts, so it either commits before the stop or sees the config disabled and is refused.
 - A config with a running item is **stopping**: its memories no longer show and nothing new starts. The API derives it from the running item (`StorageConfigRowReader`); the screen polls until it settles. Any action on a stopping config answers `409` `storage_config_stopping`, except a repeated remove, which answers it as stopping.
-- Deleting a user (`AdminUserService.DeleteAsync`) goes through `IUserStopper.StopUserAsync`: one transaction locks the user row, then, in id order, its configs and those with queued or running work the user requested. It disables the user's own and cancels their work, and deletes the user (cascading to its configs) only when nothing still runs; otherwise it commits the stop and answers `409` `user_work_running`.
+- Deleting a user (`AdminUserService.DeleteAsync`) goes through `IUserStopper.StopUserAsync`: one transaction locks the user row, then, in id order, its configs and those of every item the user requested. It disables the user's own and cancels their work, and deletes the user (cascading to its configs) only when nothing still runs; otherwise it commits the stop and answers `409` `user_work_running`.
 - A stopping removal completes at the Worker's next tick (`WorkScheduler`, `IStorageConfigRemovals.CompleteAsync`), so a remove whose row is gone before it is read answers `204`. The delete cascades to the config's assets and work items.
 
 ## Adding a kind
