@@ -71,10 +71,10 @@ internal static class ArchitectureRules
     private const string SeenInStorage = @"^Anichron\.Worker\.Ingestion\.SeenInStorage(\+.*)?$";
     private const string Arrival = @"^Anichron\.Worker\.Ingestion\.Arrival(\+.*)?$";
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
-    private const string FileReaders =
-        @"^Anichron\.Worker\.(Files\.ProcOriginalFiles|Bursts\.OrbThumbnailMatcher|CompactPreviews\.CompactPreviewHandler)(\+.*)?$";
+    private const string OriginalFiles = @"^Anichron\.Worker\.Files\.ProcOriginalFiles(\+.*)?$";
+    private const string CompactPreviews = @"^Anichron\.Worker\.CompactPreviews\.CompactPreviewHandler(\+.*)?$";
     private const string ReadsByPath =
-        @" (System\.IO\.(Abstractions\.I)?File(Info)?::(Open(?!Write\()|Read)"
+        @" (System\.IO\.(Abstractions\.I)?File(Info)?::(Open(?!Write\()|Read|Copy)"
         + @"|System\.IO\.(FileStream|StreamReader)::\.ctor\(System\.String"
         + @"|System\.IO\.Abstractions\.IFileStreamFactory::New\(System\.String"
         + @"|System\.IO\.MemoryMappedFiles\.MemoryMappedFile::CreateFromFile\(System\.String"
@@ -111,7 +111,10 @@ internal static class ArchitectureRules
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
                     .And().HaveNameMatching(@"^(Move|Copy|Replace)\("))),
         new(WorkerOpensOriginalsOnlyThroughOriginalFiles,
-            Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullNameMatching(FileReaders)
+            Types().That().ResideInAssembly(WorkerAssembly)
+                .And().DoNotHaveFullNameMatching(OriginalFiles)
+                .And().DoNotHaveFullNameMatching(ThumbnailMatcher)
+                .And().DoNotHaveFullNameMatching(CompactPreviews)
                 .Should().FollowCustomCondition(OpensNoFileByPath, "open no file by path", "opens a file by path")),
         new(LoggingIsSourceGenerated,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
