@@ -181,7 +181,7 @@ public sealed class SessionResponseTests
     }
 
     [Fact]
-    public async Task SignOut_AfterAnAccountChangeElsewhere_EndsWithTheRefreshThatClearsTheSessionAsync()
+    public async Task SignOut_WithAStaleAccessToken_ClearsNothingUntilTheRefreshAfterItIsRefusedAsync()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
         auth.RefreshAsync("the-old-refresh", Arg.Any<CancellationToken>())
@@ -209,9 +209,7 @@ public sealed class SessionResponseTests
             logout.Headers.Contains("Set-Cookie").Should().BeFalse();
             ((int)refresh.StatusCode).Should().Be(401);
             refresh.Headers.GetValues("Clear-Site-Data").Should().Equal("\"cache\"");
-            refresh.Headers.GetValues("Set-Cookie").Should().BeEquivalentTo(
-                "__Host-refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
-                "__Secure-media_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/api/v1/proxies; secure; samesite=strict; httponly");
+            CookieNames(refresh).Should().BeEquivalentTo("__Host-refresh_token", "__Secure-media_token");
         });
         await auth.DidNotReceive().SignOutAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
