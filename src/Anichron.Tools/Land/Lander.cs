@@ -1,4 +1,5 @@
 using Anichron.Tools.Done;
+using System.Diagnostics;
 
 namespace Anichron.Tools.Land;
 
@@ -136,10 +137,12 @@ internal sealed class Lander(
                     return;
                 case MergeEnd.Stopped stopped:
                     throw await BackToDraftAsync(stopped.Reason);
-                default:
+                case MergeEnd.Behind:
                     again = true;
                     await SayAsync("master moved while CI ran; merging it in and running CI again");
                     break;
+                default:
+                    throw new UnreachableException();
             }
         }
     }
