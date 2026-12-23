@@ -155,6 +155,17 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFileItsUnitTestsIncludeDeleted_RunsTheirProjectWhole()
+    {
+        await ws.WriteAsync(
+            "src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/Fixtures/a.json\" /></ItemGroup>\n</Project>\n");
+        await ws.WriteAsync("src/UI/Fixtures/a.json", "{}");
+        ws.Delete("src/UI/Fixtures/a.json");
+
+        (await ws.PrintAsync()).Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: UI/Fixtures/a.json");
+    }
+
+    [Fact]
     public async Task AFileItsUnitTestsIncludeTwice_IsNamedOnce()
     {
         await ws.WriteAsync(
