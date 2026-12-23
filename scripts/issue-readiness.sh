@@ -48,7 +48,7 @@ fi
 
 design=$(part 'Design')
 if ! grep -Eiq '(^|[^[:alnum:]])not needed because[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]|#issuecomment-[0-9]+|docs/adr/[0-9]{4}-' <<<"$design" &&
-  ! { grep -Eq '(^|[^[:alnum:]])Decision([^[:alnum:]]|$)' <<<"$design" &&
+  ! { grep -Eiq '(^|[^[:alnum:]])decision([^[:alnum:]]|$)' <<<"$design" &&
     grep -q '[^[:space:]]' <<<"$(part 'Decision')"; }; then
   missing+=('Design: a "## Design" section or "**Design:**" field with a link to the approved design note (an #issuecomment link) or an ADR, one naming the non-empty "## Decision" section or "**Decision:**" field that settles it, or "Design: not needed because <reason>"')
 fi

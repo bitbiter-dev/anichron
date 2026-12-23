@@ -72,8 +72,8 @@ afterEach(async () => {
       unhandled = forgetUnhandled();
     }
   }
-  if (loop) throw loop;
-  if (unhandled) throw unhandled;
+  const failures = [loop, unhandled].filter((failure) => failure !== undefined);
+  if (failures.length > 0) throw new Error(failures.map((failure) => failure.message).join('\n\n'));
 });
 
 afterAll(() => {

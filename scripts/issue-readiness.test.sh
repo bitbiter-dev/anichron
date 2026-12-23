@@ -63,6 +63,8 @@ check 'a Decision given only in an agent brief comment counts' 0 '' \
   "$(issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Decision:** fail the test\n**First caller:** CI\n**Design:** settled by the Decision above.')"
 check 'a Decision with no design part naming it is not the design' 1 'Design' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\n\n1. Fail the test.\n\n## Design\n\nTBD')"
+check 'the Decision is named regardless of case' 0 '' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\n\n1. Fail the test.\n\n## Design\n\nsettled by the decision above.')"
 check 'a bare issue number is not a design note' 1 'Design' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\nTBD, waiting on #250')"
 check 'an ADR link counts as the design' 0 '' \
