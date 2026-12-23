@@ -109,9 +109,7 @@ public static partial class UserEndpoints
     }
 
     private static async Task<IResult> SetAsync(AccessToken caller, Func<Guid, Task<bool>> set)
-    {
-        return await set(caller.UserId) ? Results.NoContent() : Results.NotFound();
-    }
+        => await set(caller.UserId) ? Results.NoContent() : Results.NotFound();
 }
 
 public sealed record ChangePasswordRequest(

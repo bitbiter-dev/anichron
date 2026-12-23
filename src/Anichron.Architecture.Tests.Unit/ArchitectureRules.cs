@@ -50,7 +50,7 @@ internal static class ArchitectureRules
     private const string Mappings = "Anichron.Core.Data.Configuration";
     private const string ApiWiring = "Anichron.API.Infrastructure";
     private const string ApiSecurity = "Anichron.API.Security";
-    private const string MustChangePassword = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
+    private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
     private const string WorkItemReader = "Anichron.Core.Work.EfWorkItemReader";
@@ -191,7 +191,7 @@ internal static class ArchitectureRules
         new(OnlySecurityReadsThePrincipal,
             Types().That().ResideInAssembly(ApiAssembly)
                 .And().DoNotResideInNamespace(ApiSecurity)
-                .And().DoNotHaveFullName(MustChangePassword)
+                .And().DoNotHaveFullName(MustChangePasswordRequirement)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespace("System.Security.Claims")
                 .AndShould().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(AccessToken))
                     .And().HaveNameMatching(@"^From\("))),

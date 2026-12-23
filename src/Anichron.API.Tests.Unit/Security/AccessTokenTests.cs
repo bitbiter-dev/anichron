@@ -47,8 +47,8 @@ public sealed class AccessTokenTests
         => AuthenticatedTestApp.StartAsync(
             routes =>
             {
-                routes.MapGet("/signed-in", (AccessToken caller) => caller.UserId).RequireUser();
-                routes.MapGet("/anonymous", (AccessToken caller) => caller.UserId);
+                routes.MapGet("/signed-in", (AccessToken caller) => caller.ToString()).RequireUser();
+                routes.MapGet("/anonymous", (AccessToken caller) => caller.ToString());
             },
             _ => { });
 
@@ -61,7 +61,8 @@ public sealed class AccessTokenTests
         using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken)).Should().Be(UserId);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+            .Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ValidForever).ToString());
     }
 
     [Fact]
