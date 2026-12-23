@@ -6,12 +6,12 @@ import type { Memory } from '../../api/memories';
 import { hideWithUndo, notSaved } from '../../shared/hide-flow';
 import type { Flourish, Reaction } from '../../shared/reactions';
 import { createToasts } from '../../shared/toasts';
-import { framesIn } from './burst';
-import { burstQuery, interactionMutation } from './day';
+import { interactionMutation } from './day';
+import { beforeFrameHides, type ShownMemory } from './shown-memory';
 import type { Place } from './story';
 
 interface StoryControls {
-  memory: Memory;
+  shown: ShownMemory;
   hiding: (on: boolean) => Place;
   hide: (place?: Place) => Place;
   undo: (place: Place) => void;
@@ -65,14 +65,14 @@ export function useInteractions(date: string, story: StoryControls) {
     );
   }
 
-  function hide(memory: Memory, cover: Memory, place?: Place) {
-    if (framesIn(cover) === 0) {
+  function hide(memory: Memory, shown: ShownMemory, place?: Place) {
+    if (shown.count === 0) {
       story.closeFrames(() => {
         hideMemory(memory, place);
       });
       return;
     }
-    void queryClient.query({ ...burstQuery(api, cover), staleTime: 'static' }).then(() => {
+    void beforeFrameHides(api, queryClient, shown).then(() => {
       hideFrame(memory);
     }, failed);
   }
@@ -80,26 +80,26 @@ export function useInteractions(date: string, story: StoryControls) {
   return {
     toasts,
     toggle: (flag: Reaction) => (on: boolean) => {
-      send(story.memory, { [flag]: on });
+      send(story.shown.cover, { [flag]: on });
     },
     toggleFrame: (frame: Memory) => (flag: Reaction) => (on: boolean) => {
       send(frame, { [flag]: on });
     },
     hide: (flourish: Flourish) => {
       flourish(() => {
-        const { memory } = story;
+        const { shown } = story;
         const place = story.hiding(true);
         return () => {
           story.hiding(false);
-          hide(memory, memory, place);
+          hide(shown.cover, shown, place);
         };
       });
     },
     hideFrame: (frame: Memory) => (flourish: Flourish) => {
       flourish(() => {
-        const cover = story.memory;
+        const { shown } = story;
         return () => {
-          hide(frame, cover);
+          hide(frame, shown);
         };
       });
     },

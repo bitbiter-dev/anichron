@@ -60,7 +60,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 - Integration (`Anichron.Tests.Integration`) only for behaviour that needs real PostgreSQL: `ExecuteUpdate`/`ExecuteDelete`, transactions, advisory locks, row locking, constraint and partial-index enforcement.
 - Two other integration checks: real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster; and Linux real-filesystem behaviour (`Originals/`, `LinuxFact`), how the Worker opens originals.
 - Everything else is unit, a query's SQL shape included (`ToQueryString()` on `AnichronDbContexts.NpgsqlModel()`).
-- Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated) or `CreateDatabaseAsync` (empty).
+- Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated, connected as the hosts' runtime role) or `CreateDatabaseAsync` (empty, as the owner). Only a test of the migration or the role takes `CreateMigratedDatabaseAsOwnerAsync`.
 - Members covered only there keep their `// Stryker disable all` and ADR 0005 row.
 
 **Shared test infrastructure** is `Anichron.Testing` (tested by its own project, excluded from mutation). Use it instead of a private copy:
@@ -150,6 +150,7 @@ Mutants that flip between runs:
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
 - `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
 - Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`.
+- An endpoint takes its caller as an `AccessToken` parameter, never from the principal (`only-security-reads-the-principal`).
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 
 **Write ownership is split by domain.**

@@ -1,9 +1,9 @@
 using Anichron.API.Infrastructure;
+using Anichron.API.Security;
 using Anichron.API.Services;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Work;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace Anichron.API.Endpoints;
 
@@ -80,16 +80,13 @@ public static class StorageConfigEndpoints
 
     internal static async Task<IResult> AddAsync(
         AddStorageConfigRequest request,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         [FromServices] IAdminStorageConfigService service,
         [FromServices] IAdminResponseMapper mapper,
         [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return Results.Unauthorized();
-
-        var result = await service.AddAsync(request.UserId, request.RootPath, callerId, ct);
+        var result = await service.AddAsync(request.UserId, request.RootPath, caller.UserId, ct);
         return await result.Match(
             config => RowAsync(rows, config.Id, row => Results.Created(ApiPaths.AdminStorageConfigs.ConfigLocation(row.Id), row), ct),
             error => Task.FromResult(mapper.GetAddStorageConfigProblem(error)));
@@ -109,15 +106,12 @@ public static class StorageConfigEndpoints
 
     internal static async Task<IResult> EnableAsync(
         Guid configId,
-        ClaimsPrincipal caller,
+        AccessToken caller,
         [FromServices] IAdminStorageConfigService service,
         [FromServices] StorageConfigRowReader rows,
         CancellationToken ct)
     {
-        if (!Guid.TryParse(caller.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
-            return Results.Unauthorized();
-
-        return await service.EnableAsync(configId, callerId, ct) switch
+        return await service.EnableAsync(configId, caller.UserId, ct) switch
         {
             EnableOutcome.NotFound => Results.NotFound(),
             EnableOutcome.Refused => Stopping(),

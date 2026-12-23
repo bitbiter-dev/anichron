@@ -1,16 +1,10 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import type { Memory } from '../../api/memories';
 import { loadedFailure } from '../../shared/failure';
 import { useBrowsing } from '../../shared/use-browsing';
-import { framesShown } from './burst';
-import { burstQuery } from './day';
+import { type ShownMemory, useFrames } from './shown-memory';
 
-export function useBurstDetails(cover: Memory, close: () => void) {
-  const { api } = useRouter().options.context;
-  const query = useQuery(burstQuery(api, cover));
-  const frames = useMemo(() => framesShown(query.data) ?? [cover], [query.data, cover]);
+export function useBurstDetails(shown: ShownMemory, close: () => void) {
+  const { frames, loaded, query } = useFrames(shown);
   const browsing = useBrowsing(frames, 0, close);
 
   return {
@@ -18,7 +12,7 @@ export function useBurstDetails(cover: Memory, close: () => void) {
     place: browsing.index + 1,
     count: frames.length,
     frame: frames[browsing.index] as Memory,
-    loaded: query.data !== undefined,
+    loaded,
     failure: loadedFailure(query, 'story.framesFailed'),
     retry: () => void query.refetch(),
   };
