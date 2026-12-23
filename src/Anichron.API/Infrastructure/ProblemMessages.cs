@@ -6,11 +6,14 @@ internal static class ProblemMessages
     internal const string EmailTaken = "An account with this email already exists.";
     internal const string InvalidEmail = "The provided email address is not valid.";
     internal const string PasswordPwned = "This password has appeared in a known data breach. Please choose a different one.";
-    internal const string InvalidCredentials = "The username, email, or password is incorrect.";
+    private const string invalidCredentials = "The username, email, or password is incorrect.";
     internal const string AccountDisabled = "This account has been disabled. Please contact an administrator.";
     internal const string MustChangePassword = "Password change required before continuing.";
 
-    internal static string InvalidCredentialsWithTriesLeft(int triesLeft) => $"{InvalidCredentials} {triesLeft} tr{(triesLeft == 1 ? "y" : "ies")} left before a wait.";
+    internal static string InvalidCredentials(int? triesLeft)
+        => triesLeft is { } count ? $"{invalidCredentials} {Tries(count)} left before a wait." : invalidCredentials;
+
+    private static string Tries(int count) => $"{count} tr{(count == 1 ? "y" : "ies")}";
     internal static string SignInCooldown(int secondsRemaining) => $"Too many wrong sign-ins with this name. Please try again in {secondsRemaining} second{(secondsRemaining == 1 ? string.Empty : "s")}.";
     internal const string RefreshTokenRequired = "Refresh token is required.";
     internal const string RefreshTokenInvalid = "Refresh token is invalid or has expired.";

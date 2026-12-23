@@ -1,7 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Settings;
 using Microsoft.AspNetCore.Diagnostics;
-using static System.Globalization.CultureInfo;
 
 namespace Anichron.API.Infrastructure;
 
@@ -15,9 +14,7 @@ internal sealed partial class PasswordHashingBusyHandler(ILogger<PasswordHashing
             return false;
 
         Log.HashingBusy(logger, httpContext.Request.Method, httpContext.Request.Path);
-        httpContext.Response.Headers.RetryAfter = AppDefaults.Argon2.BusyRetryAfterSeconds.ToString(InvariantCulture);
-        await ApiProblems.Problem(StatusCodes.Status503ServiceUnavailable, ErrorCodes.ServiceUnavailable, ProblemMessages.ServiceUnavailable)
-            .ExecuteAsync(httpContext);
+        await ApiProblems.ServiceUnavailable(AppDefaults.Argon2.BusyRetryAfterSeconds).ExecuteAsync(httpContext);
         return true;
     }
 
