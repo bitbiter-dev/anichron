@@ -41,6 +41,10 @@ const snippets = {
   hidden: ['export function f() { return document.hidden; }', 'reads visibility'],
   eventTarget: ['export function f() { return new EventTarget(); }', 'createChanges()'],
   listenerSet: ['export function f() { return new Set<() => void>(); }', 'createChanges()'],
+  burstFrames: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { return api.bursts.frames('b'); }",
+    'shown-memory.ts',
+  ],
   focusRing: [
     "export function f() { return 'outline-none focus-visible:outline-focus'; }",
     'focus-ring utility',
@@ -502,6 +506,7 @@ const page: readonly Snippet[] = [
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
 
 const everywhere: readonly Snippet[] = [
+  'burstFrames',
   ...effects,
   ...selection,
   ...motion,
@@ -701,9 +706,10 @@ check(
     'viewerCaption',
   ],
 );
-check('src/design/x.ts', [...effects], ['importTime']);
+check('src/design/x.ts', [...effects, 'burstFrames'], ['importTime']);
 for (const file of ['src/x.d.ts', 'src/i18n/locales/x.ts'])
   check(file, ['eventTarget'], ['importTime']);
+check('src/features/on-this-day/shown-memory.ts', [...effects, 'importTime'], ['burstFrames']);
 for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])
