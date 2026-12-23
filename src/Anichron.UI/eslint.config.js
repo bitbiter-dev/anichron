@@ -100,6 +100,9 @@ const syntaxGuards = {
     'NewExpression[callee.name="EventTarget"]',
     'NewExpression[callee.name="Set"][typeArguments.params.0.type="TSFunctionType"]',
   ].map(only('A change notifier is createChanges() from src/shared/listen.ts.')),
+  burstFrames: ['MemberExpression[object.property.name="bursts"][property.name="frames"]'].map(
+    only("A burst's frames are read once, in src/features/on-this-day/shown-memory.ts; use it."),
+  ),
   focusRing: [classes('/\\boutline-focus\\b/')].map(
     only('The focus ring is the focus-ring utility (src/app/focus.css).'),
   ),
@@ -462,6 +465,10 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['controls', 'glass'] }) },
   },
   {
+    files: ['src/features/on-this-day/shown-memory.ts'],
+    rules: { 'no-restricted-syntax': syntax({ mutated: true, exempt: ['burstFrames'] }) },
+  },
+  {
     files: ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'],
     rules: { 'no-restricted-syntax': syntax({ mutated: true, exempt: ['animations'] }) },
   },
@@ -490,6 +497,7 @@ export default defineConfig([
         ...syntaxGuards.controls,
         ...syntaxGuards.effects,
         ...syntaxGuards.interaction,
+        ...syntaxGuards.burstFrames,
         ...pageGuards,
       ],
       'no-restricted-imports': [

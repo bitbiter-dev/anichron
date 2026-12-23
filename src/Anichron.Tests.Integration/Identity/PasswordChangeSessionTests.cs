@@ -63,6 +63,7 @@ public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposa
         await using var db = PostgresServer.Context(connectionString);
         var user = new User
         {
+            SecurityStamp = Guid.Empty,
             Id = Guid.NewGuid(),
             Username = "mira",
             Email = "mira@example.com",

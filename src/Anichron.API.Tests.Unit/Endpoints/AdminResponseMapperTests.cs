@@ -81,6 +81,7 @@ public sealed class AdminResponseMapperTests
         var userId = new Guid("11111111-0000-0000-0000-000000000001");
         var user = new User
         {
+            SecurityStamp = Guid.Empty,
             Id = userId,
             Username = "alice",
             Email = "alice@example.com",
@@ -123,6 +124,7 @@ public sealed class AdminResponseMapperTests
         var userId = new Guid("22222222-0000-0000-0000-000000000002");
         var user = new User
         {
+            SecurityStamp = Guid.Empty,
             Id = userId,
             Username = "bob",
             Email = "bob@example.com",
@@ -149,6 +151,7 @@ public sealed class AdminResponseMapperTests
         var userId = new Guid("33333333-0000-0000-0000-000000000003");
         var user = new User
         {
+            SecurityStamp = Guid.Empty,
             Id = userId,
             Username = "carol",
             Email = "carol@example.com",

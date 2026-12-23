@@ -19,8 +19,8 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         await using var db = work.CreateDbContext();
         db.Users.AddRange(
-            new User { Id = Mira, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" },
-            new User { Id = Alice, Username = "alice", Email = "alice@example.com", PasswordHash = "hash" });
+            new User { SecurityStamp = Guid.Empty, Id = Mira, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" },
+            new User { SecurityStamp = Guid.Empty, Id = Alice, Username = "alice", Email = "alice@example.com", PasswordHash = "hash" });
         await db.SaveChangesAsync(Ct);
         return work;
     }

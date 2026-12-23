@@ -117,16 +117,18 @@ export function useStory(
   const shown = useShown(memoryAt(state));
   const previous = useShown(memoryIn(state.before));
   const next = useShown(memoryIn(state.upcoming[0]));
-  const leaving = useShown(memoryIn(turn?.from));
+  useShown(memoryIn(turn?.from));
   const yearOf = ({ group }: Place) => (snapshot[group] as YearGroup).year;
   const stillOfShown = ({ key, cover }: ShownMemory) => ({
     ...stillOf(cover, arrived.sourceOf(cover.proxies.preview)),
     key,
   });
-  const topAcross = (across: Across | null, neighbour: ShownMemory | null) =>
-    across && frozenTopOf(yearOf(across.place), neighbour as ShownMemory, across.segments);
-  const leavingFrom = (turned: Turn, from: ShownMemory) =>
-    leavingView(turned, yearOf(turned.from), from, stillOfShown(from));
+  const topAcross = (across: Across | null) =>
+    across && frozenTopOf(yearOf(across.place), shownAt(across.place), across.segments);
+  const leavingFrom = (turned: Turn) => {
+    const from = shownAt(turned.from);
+    return leavingView(turned, yearOf(turned.from), from, stillOfShown(from));
+  };
   return {
     state,
     ...storyView(state, yearOf(state), shown),
@@ -150,8 +152,8 @@ export function useStory(
       next: next && stillOfShown(next),
     },
     neighbourTops: {
-      previous: topAcross(state.across.previous, previous),
-      next: topAcross(state.across.next, next),
+      previous: topAcross(state.across.previous),
+      next: topAcross(state.across.next),
     },
     videoEvents: player.events,
     openFrames: () => {
@@ -165,7 +167,7 @@ export function useStory(
     replay: story.replay,
     landed: story.landed,
     slid: story.slid,
-    leaving: turn && leavingFrom(turn, leaving as ShownMemory),
+    leaving: turn && leavingFrom(turn),
     picture: (): Picture => {
       const { cover } = shownAt(story.state());
       return { url: cover.proxies.preview, size: sizeOf(cover.width, cover.height) };

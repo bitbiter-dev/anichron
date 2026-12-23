@@ -42,7 +42,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
         clock.GetCurrentInstant().Returns(Now);
         guids.NewGuid().Returns(_ => Guid.Parse($"bbbbbbbb-0000-0000-0000-{++nextGuid:D12}"));
         encoder.Encode(Arg.Any<byte[]>()).Returns(Encoded);
-        Seed(new User { Id = MiraId, Username = "mira", Email = "mira@example.com", PasswordHash = "h" });
+        Seed(new User { SecurityStamp = Guid.Empty, Id = MiraId, Username = "mira", Email = "mira@example.com", PasswordHash = "h" });
         Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = "/data/originals/mira" });
     }
 

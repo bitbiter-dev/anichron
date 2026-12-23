@@ -44,7 +44,7 @@ public sealed class ConcurrentSignInTests(PostgresServer server)
     private static async Task SeedMiraAsync(string connectionString, CancellationToken ct)
     {
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = StoredHash });
+        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = StoredHash });
         await db.SaveChangesAsync(ct);
     }
 

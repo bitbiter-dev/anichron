@@ -76,7 +76,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>()).Returns([existing]);
 
         var result = await fixture.CreateTestee().AddAsync(userId, rootPath, AdminId, CancellationToken.None);
@@ -91,7 +91,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>()).Returns(["/data/originals/mira"]);
 
         var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/mira2", AdminId, CancellationToken.None);
@@ -119,7 +119,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>())
             .Returns(["/data/originals/photos"]);
 
@@ -137,7 +137,7 @@ public sealed class AdminStorageConfigServiceTests
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
         var configId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.GuidFactory.NewGuid().Returns(configId);
 
         var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos", AdminId, CancellationToken.None);
@@ -160,7 +160,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.StorageConfigs.GetAllRootPathsAsync(Arg.Any<CancellationToken>())
             .Returns(["/data/originals/photos"]);
 
@@ -175,7 +175,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
 
         var result = await fixture.CreateTestee().AddAsync(userId, "/data/originals/photos/", AdminId, CancellationToken.None);
 
@@ -187,7 +187,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(DatabaseErrors.UniqueViolation(StorageConfigIndexNames.RootPathUnique));
 
@@ -203,7 +203,7 @@ public sealed class AdminStorageConfigServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { Id = userId });
+        fixture.Users.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
         fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(DatabaseErrors.UniqueViolation("some_other_index"));
 

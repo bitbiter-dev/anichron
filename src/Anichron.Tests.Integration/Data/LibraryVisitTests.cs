@@ -14,7 +14,7 @@ public sealed class LibraryVisitTests(PostgresServer server)
     private async Task<(string ConnectionString, Guid UserId)> LibraryAsync()
     {
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
-        var user = new User { Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);

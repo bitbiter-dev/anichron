@@ -63,7 +63,7 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
     private async Task SeedAsync(WorkerPresence[] presences, WorkItem[] items)
     {
-        db.Users.AddRange(new User { Id = Mira, Username = "mira" }, new User { Id = Alice, Username = "alice" });
+        db.Users.AddRange(new User { SecurityStamp = Guid.Empty, Id = Mira, Username = "mira" }, new User { SecurityStamp = Guid.Empty, Id = Alice, Username = "alice" });
         db.StorageConfigs.Add(new UserStorageConfig { Id = MiraConfig, UserId = Mira, RootPath = "/data/originals/mira" });
         db.WorkerPresences.AddRange(presences);
         db.WorkItems.AddRange(items);

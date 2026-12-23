@@ -134,7 +134,7 @@ library=src/Anichron.UI/e2e/media/mira
 mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs" "$repo/.github/workflows"
 echo '*.jpg filter=lfs diff=lfs merge=lfs -text' >"$repo/.gitattributes"
 echo "the release's photo" >"$repo/$library/photo.jpg"
-cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$repo/scripts/"
+cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
 yq '.services["anichron-api"].image = "${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"
   | .services["anichron-worker"].image = "${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"' \
@@ -146,8 +146,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - { repo: anichron-api, dockerfile: src/Mira.Api/Dockerfile }
-          - { repo: anichron-worker, dockerfile: src/Mira.Worker/Dockerfile }
+          - { repo: mira-api, dockerfile: src/Mira.Api/Dockerfile }
+          - { repo: mira-worker, dockerfile: src/Mira.Worker/Dockerfile }
 YAML
 echo '{"scripts":{"upgrade-seed":"playwright test","upgrade-read-back":"playwright test"}}' >"$repo/src/Anichron.UI/package.json"
 migration 1_First
@@ -156,7 +156,7 @@ git_as_mira -C "$repo" commit -q -m release
 git -C "$repo" tag v1.0.0-alpha.1
 git -C "$repo" rm -q src/Anichron.UI/package.json
 git_as_mira -C "$repo" commit -q -m 'no seed'
-git -C "$repo" tag v1.0.0-alpha.0
+git -C "$repo" tag v0.9.0-alpha.1
 git -C "$repo" reset -q --hard v1.0.0-alpha.1
 migration 2_Second
 echo "the checkout's photo" >"$repo/$library/photo.jpg"
@@ -284,9 +284,9 @@ assert_contains "the release's Worker image says who owned the proxies" \
 echo 'the checks'
 
 reset
-echo '[{"tagName":"v1.0.0-alpha.0","isDraft":false}]' >"$state/releases"
+echo '[{"tagName":"v0.9.0-alpha.1","isDraft":false}]' >"$state/releases"
 out=$(check 2>&1); status=$?
-assert_ran 'a release whose tag has no seed fails' 1 'v1.0.0-alpha.0 has no seed' "$status" "$out"
+assert_ran 'a release whose tag has no seed fails' 1 'v0.9.0-alpha.1 has no seed' "$status" "$out"
 assert_contains 'the summary says the tag has no seed' 'has no seed' "$(summary)"
 assert_lacks 'a release with no seed starts nothing' 'compose' "$(calls)"
 
@@ -492,12 +492,12 @@ assert_ran 'an upgrade from a ref passes' 0 '' "$status" "$out"
 assert_lacks 'a ref asks gh for no release' 'gh release' "$(calls)"
 assert_lacks 'a ref pulls nothing' 'docker pull' "$(calls)"
 assert_contains "a ref's API image is built from its checkout" \
-  "/previous/src/Mira.Api/Dockerfile -t anichron-api:upgrade-from $work/tmp/" "$(calls)"
-assert_contains "a ref's Worker image is built" '/previous/src/Mira.Worker/Dockerfile -t anichron-worker:upgrade-from' "$(calls)"
+  "/previous/src/Mira.Api/Dockerfile -t upgrade/mira-api:from $work/tmp/" "$(calls)"
+assert_contains "a ref's Worker image is built" '/previous/src/Mira.Worker/Dockerfile -t upgrade/mira-worker:from' "$(calls)"
 assert_contains "a ref's Worker image says who owned the proxies" \
-  'docker image inspect --format {{.Config.User}} anichron-worker:upgrade-from' "$(calls)"
-assert_contains "a ref's images start the stack" \
-  'up --detach --wait --quiet-pull [api=anichron-api:upgrade-from worker=anichron-worker:upgrade-from photo=' "$(calls)"
+  'docker image inspect --format {{.Config.User}} upgrade/mira-worker:from' "$(calls)"
+assert_contains "a ref's images start the stack, as its own compose file names them" \
+  'up --detach --wait --quiet-pull [api=upgrade/mira-api:from worker=upgrade/mira-worker:from photo=' "$(calls)"
 
 reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere

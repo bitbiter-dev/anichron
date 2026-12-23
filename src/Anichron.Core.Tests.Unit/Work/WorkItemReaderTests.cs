@@ -31,7 +31,7 @@ public sealed class WorkItemReaderTests
     private async Task SeedUsersAsync()
     {
         await using var db = Context();
-        db.Users.AddRange(new User { Id = AdminId, Username = "alice" }, new User { Id = OwnerId, Username = "mira" });
+        db.Users.AddRange(new User { SecurityStamp = Guid.Empty, Id = AdminId, Username = "alice" }, new User { SecurityStamp = Guid.Empty, Id = OwnerId, Username = "mira" });
         db.StorageConfigs.Add(new UserStorageConfig { Id = ConfigId, UserId = OwnerId, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
     }

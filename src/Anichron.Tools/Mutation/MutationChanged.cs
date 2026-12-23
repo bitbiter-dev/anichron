@@ -206,6 +206,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             }
         }
 
+        await RunReadersAsync(ct);
         if (roots.Count > 0)
             reasons.Add($"a shared build input changed: {Joined(roots)}");
         if (beyond.Count > 0)
@@ -244,11 +245,32 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         }
     }
 
+    /// <summary>
+    /// Runs whole each target project whose unit tests include a changed file, <c>since.ignore-changes-in</c> or not.
+    /// </summary>
+    /// <param name="ct">A signal.</param>
+    private async Task RunReadersAsync(CancellationToken ct)
+    {
+        foreach (var (include, projects) in setup.TestInputs)
+        {
+            var magic = include.Contains('*', StringComparison.Ordinal) ? "glob" : "literal";
+            foreach (var path in await git.ChangedAsync(mergeBase, [$":({magic}){src}{include}"], deleted: true, ct))
+            {
+                foreach (var project in projects)
+                {
+                    if (await IsTargetAsync(project, ct))
+                        RunWhole(project, path[src.Length..]);
+                }
+            }
+        }
+    }
+
     private void RunWhole(string folder, string path)
     {
         if (!whole.TryGetValue(folder, out var paths))
             whole[folder] = paths = [];
-        paths.Add(path);
+        if (!paths.Contains(path))
+            paths.Add(path);
     }
 
     private async Task<bool> VersionsOnlyAsync(CancellationToken ct)
