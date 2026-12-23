@@ -2,6 +2,7 @@ using Anichron.API.Infrastructure;
 using Anichron.API.Security;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using System.Net;
 using System.Security.Claims;
 
@@ -74,4 +75,15 @@ public sealed class AccessTokenTests
 
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
     }
+
+    [Fact]
+    public async Task Bind_NoReadableToken_SaysTheRouteDoesNotRequireAUserAsync()
+    {
+        var bind = async () => await BindAsync<AccessToken>(new DefaultHttpContext());
+
+        await bind.Should().ThrowAsync<InvalidOperationException>().WithMessage("*does not require a user*");
+    }
+
+    private static ValueTask<T?> BindAsync<T>(HttpContext context) where T : class, IBindableFromHttpContext<T>
+        => T.BindAsync(context, null!);
 }
