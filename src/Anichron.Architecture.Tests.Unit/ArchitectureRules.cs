@@ -43,6 +43,7 @@ internal static class ArchitectureRules
     public const string ToolsStandAlone = "tools-stand-alone";
     public const string ToolsStartProcessesOnlyInRunner = "tools-start-processes-only-in-runner";
     public const string ToolsKeepToThemselves = "tools-keep-to-themselves";
+    public const string ToolsSharedCodeKnowsNoTool = "tools-shared-code-knows-no-tool";
 
     private const string Domain = "Anichron.Core.Domain";
     private const string Mappings = "Anichron.Core.Data.Configuration";
@@ -193,14 +194,22 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ToolsAssembly).And().DoNotHaveFullName(ProcessRunner)
                 .Should().NotDependOnAny(typeof(Process), typeof(ProcessStartInfo))),
         new(ToolsKeepToThemselves, ToolsReachOnlyShared()),
+        new(ToolsSharedCodeKnowsNoTool,
+            Types().That().ResideInNamespaceMatching($@"^Anichron\.Tools(\.({SharedTools})(\..*)?)?$")
+                .And().DoNotHaveFullName("Anichron.Tools.ToolCommand")
+                .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))")
+                .And(Types().That().ResideInAssembly(ToolsAssembly).And().HaveFullName("Program")
+                    .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))"))),
     ];
 
     private static IArchRule ToolsReachOnlyShared()
         => ToolNamespaces()
             .Select(tool => Types().That().ResideInNamespaceMatching($@"^Anichron\.Tools\.{tool}(\..*)?$")
                 .Should().NotDependOnAnyTypesThat()
-                .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|Processes|Done|Stryker)(\.|$))"))
+                .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|{SharedTools})(\.|$))"))
             .Aggregate<IArchRule>((rules, rule) => rules.And(rule));
+
+    private static string SharedTools => "Processes|Done|Stryker";
 
     private static IEnumerable<string> ToolNamespaces()
         => ToolsAssembly.GetTypes()
