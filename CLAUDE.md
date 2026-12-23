@@ -188,6 +188,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - `data-model.md`: entities, indexes, query filters, converters, NodaTime. `docs/schema.sql` is the authority on columns.
 - `ingestion.md`: crawl, classification, reconciliation, Live Photos, proxies, bursts, duplicates, failure ownership.
 - `work-queue.md`: lifecycle, adding a kind, the handler contract, proxy sweeps.
+- `worker-tasks.md`: every Worker task and a crawl's steps in two diagrams, and where a new task fits.
 - `ui-serving.md`: serving rules, security headers, E2E setup.
 - `media-reads.md`: `IAssetViewReader`, selections, proxy URLs, interaction rules.
 - `ui-design-system.md`: stack, tokens, themes, components, accessibility checks.
