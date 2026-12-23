@@ -1,7 +1,6 @@
 using Anichron.API.Settings;
 using Microsoft.AspNetCore.Diagnostics;
 using Npgsql;
-using static System.Globalization.CultureInfo;
 
 namespace Anichron.API.Infrastructure;
 
@@ -18,9 +17,7 @@ internal sealed partial class DatabaseUnavailableHandler(ILogger<DatabaseUnavail
             return false;
 
         Log.DatabaseUnreachable(logger, httpContext.Request.Method, httpContext.Request.Path, cause.Message);
-        httpContext.Response.Headers.RetryAfter = AppDefaults.Database.RetryAfterSeconds.ToString(InvariantCulture);
-        await ApiProblems.Problem(StatusCodes.Status503ServiceUnavailable, ErrorCodes.ServiceUnavailable, ProblemMessages.ServiceUnavailable)
-            .ExecuteAsync(httpContext);
+        await ApiProblems.ServiceUnavailable(AppDefaults.Database.RetryAfterSeconds).ExecuteAsync(httpContext);
         return true;
     }
 

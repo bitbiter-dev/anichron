@@ -68,12 +68,6 @@ export function toProblem(error: unknown, response: Response): Problem {
   };
 }
 
-export function triesLeftOf(problem: Problem | undefined) {
-  return problem?.code === ('invalid_credentials' satisfies ErrorCode)
-    ? problem.triesLeft
-    : undefined;
-}
-
 export function fieldCodes<F extends string>(problem: Problem, fields: readonly F[]) {
   return fields
     .filter((field) => field in problem.fields)

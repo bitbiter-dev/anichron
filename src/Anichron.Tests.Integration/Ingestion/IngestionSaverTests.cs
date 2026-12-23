@@ -1,6 +1,7 @@
 using Anichron.Core;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
@@ -60,6 +61,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
         Item = new SingleFileItem("/data/originals/mira/2024/taken.jpg", "2024/taken.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), RootPath = "/data/originals/mira" },
         AttemptId = Guid.NewGuid(),
+        Original = Substitute.For<OriginalFile>(),
     };
 
     private static async Task<bool> TakeContentAsync(string connectionString, string hash)
@@ -207,6 +209,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
                 Item = new LivePhotoPairItem("/data/originals/mira/A.heic", "A.heic", "/data/originals/mira/A.mov", "A.mov"),
                 Config = new UserStorageConfig { Id = atPath.StorageConfigId, RootPath = "/data/originals/mira" },
                 AttemptId = Guid.NewGuid(),
+                Original = Substitute.For<OriginalFile>(),
             };
             var repository = new EfMediaAssetRepository(db);
             await new PairedMovResolver(

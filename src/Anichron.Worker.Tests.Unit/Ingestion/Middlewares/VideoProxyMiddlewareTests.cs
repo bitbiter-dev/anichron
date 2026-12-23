@@ -337,6 +337,7 @@ public sealed class VideoProxyMiddlewareTests
             Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/data/originals/mira/photo.heic"),
             AssetId = Guid.NewGuid(),
         };
         new TestFixture().Build().CanInvoke(context).Should().BeFalse();

@@ -22,10 +22,10 @@ public sealed class IngestionContextTests
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             Original = FakeOriginalFiles.PrimaryOf(item, files),
-            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(item, files),
+            Secondary = FakeOriginalFiles.SecondaryOf(item, files),
         };
 
-        context.OriginalAt(relativePath).Should().BeSameAs(video ? context.SecondaryOriginal : context.Original);
+        context.OriginalAt(relativePath).Should().BeSameAs(video ? context.Secondary!.Original : context.Original);
     }
 
     [Fact]
@@ -36,6 +36,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
         context.ProxyFiles().Should().NotBeNull().And.BeEmpty();
@@ -49,6 +50,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
         var asset = new MediaAsset();
@@ -64,6 +66,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
         var movId = Guid.NewGuid();
@@ -84,6 +87,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
         var movId = Guid.NewGuid();

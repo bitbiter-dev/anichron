@@ -111,7 +111,7 @@ public sealed class ContentChangedWriterTests
             {
                 Item = resolvedItem,
                 Original = FakeOriginalFiles.PrimaryOf(resolvedItem, FileSystem),
-                SecondaryOriginal = FakeOriginalFiles.SecondaryOf(resolvedItem, FileSystem),
+                Secondary = FakeOriginalFiles.SecondaryOf(resolvedItem, FileSystem),
                 Config = new UserStorageConfig { Id = Stored.StorageConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
                 AssetId = StoredId,

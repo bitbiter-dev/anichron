@@ -172,6 +172,7 @@ public sealed class AssetPurgeStoreTests(PostgresServer server)
             Item = new SingleFileItem($"/data/originals/mira/{asset.FilePath}", asset.FilePath, MediaType.Image),
             Config = new UserStorageConfig { Id = Config, RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Original = Substitute.For<OriginalFile>(),
             ContentHash = asset.ContentHash,
             SecondaryHash = string.Empty,
         };

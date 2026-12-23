@@ -89,7 +89,7 @@ public sealed class WorkQueueTests
         var id = Guid.Parse("22222222-2222-2222-2222-222222222222");
         guids.NewGuid().Returns(id);
 
-        var returned = await EnqueueAsync(new Keyed("sweep"), AdminId);
+        var returned = await EnqueueAsync(new Keyed("sweep"));
 
         returned.Should().Be(new Enqueued(id, Created: true));
         var item = (await ItemsAsync()).Should().ContainSingle().Which;
@@ -99,7 +99,7 @@ public sealed class WorkQueueTests
             Kind = WorkKind.TokenCleanup,
             Payload = /*lang=json,strict*/ """{"key":"sweep"}""",
             DedupKey = "sweep",
-            RequestedBy = (Guid?)AdminId,
+            RequestedBy = (Guid?)null,
             RequestedAt = Now,
             Status = WorkItemStatus.Queued,
             Attempt = 0,
@@ -116,6 +116,14 @@ public sealed class WorkQueueTests
         var item = (await ItemsAsync()).Should().ContainSingle().Which;
         (item.Kind, item.DedupKey, item.RequestedBy, item.StorageConfigId)
             .Should().Be((WorkKind.WorkItemRetention, null, null, null));
+    }
+
+    [Fact]
+    public void NewItem_KeepsTheRequester()
+    {
+        var item = EfWorkQueue.NewItem(new Keyed("sweep"), AdminId, Guid.NewGuid(), Now);
+
+        item.RequestedBy.Should().Be(AdminId);
     }
 
     [Fact]

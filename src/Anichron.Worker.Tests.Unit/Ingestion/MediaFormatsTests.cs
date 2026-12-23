@@ -76,6 +76,11 @@ public sealed class MediaFormatsTests
         => MediaFormats.Of(path)!.LivePhoto.Should().Be(Enum.Parse<LivePhotoRole>(role));
 
     [Fact]
+    public void All_EveryVideoFormatNamesItsDemuxer()
+        => MediaFormats.All.Where(format => format.Type == MediaType.Video)
+            .Should().NotBeEmpty().And.OnlyContain(format => !string.IsNullOrEmpty(format.Demuxer));
+
+    [Fact]
     public void All_NoExtensionBelongsToTwoFormats()
         => MediaFormats.All.SelectMany(format => format.Extensions).Should().OnlyHaveUniqueItems();
 

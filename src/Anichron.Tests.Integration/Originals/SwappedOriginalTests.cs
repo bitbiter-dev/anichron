@@ -180,6 +180,7 @@ public sealed class SwappedOriginalTests(PostgresServer server) : IDisposable
         var facts = new OriginalPhotoReader(new ProcOriginalFiles(), logger).Read(libraries.Mira, "2024/a.jpg");
 
         facts.Should().Be(OriginalPhotoFacts.Unknown);
-        logger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().StartWith("Skipping link ");
+        logger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(
+            $"Skipping {Path.Combine(libraries.Mira, "2024/a.jpg")} for burst detection: it is a link, sits behind one, or is not a regular file.");
     }
 }

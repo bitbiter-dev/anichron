@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading.RateLimiting;
-using static System.Globalization.CultureInfo;
 
 namespace Anichron.API.Infrastructure;
 
@@ -28,12 +27,10 @@ internal static class RateLimiting
     }
 
     internal static Task RejectAsync(HttpContext httpContext, TimeSpan retryAfter)
-    {
-        httpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString(InvariantCulture);
-        return ApiProblems.Problem(
-                StatusCodes.Status429TooManyRequests, ErrorCodes.RateLimited, ProblemMessages.TooManyRequests)
+        => ApiProblems.RetryAfter(
+                (int)retryAfter.TotalSeconds,
+                ApiProblems.Problem(StatusCodes.Status429TooManyRequests, ErrorCodes.RateLimited, ProblemMessages.TooManyRequests))
             .ExecuteAsync(httpContext);
-    }
 }
 
 internal static class AuthRateLimitPolicies

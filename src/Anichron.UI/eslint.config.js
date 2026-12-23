@@ -181,6 +181,11 @@ const timerProperties = [
 const networkProperties = ['window', 'globalThis', 'self'].flatMap((object) =>
   networkGlobals.map((name) => ({ object, property: name, message: onlyApi(name).message })),
 );
+const adminCalls = {
+  object: 'api',
+  allowProperties: ['storageConfigs', 'users', 'workers', 'workItems', 'workSchedules'],
+  message: 'The admin role reads no media (ADR 0033): an admin screen calls only the admin areas.',
+};
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
@@ -254,11 +259,12 @@ function syntax({ mutated = false, view = false, exempt = [] } = {}) {
   ];
 }
 
-function properties({ api = false, exempt = [] } = {}) {
+function properties({ api = false, admin = false, exempt = [] } = {}) {
   return [
     'error',
     sharedWorkers,
     ...(api ? [] : networkProperties),
+    ...(admin ? [adminCalls] : []),
     ...guarded(propertyGuards, exempt),
   ];
 }
@@ -390,6 +396,11 @@ export default defineConfig([
       'no-restricted-globals': 'off',
       'no-restricted-properties': properties({ api: true }),
     },
+  },
+  {
+    files: ['src/features/admin/**/*.{ts,tsx}'],
+    ignores: tests,
+    rules: { 'no-restricted-properties': properties({ admin: true }) },
   },
   {
     files: listenModule,

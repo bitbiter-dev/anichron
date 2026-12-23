@@ -92,16 +92,20 @@ internal sealed class ClassificationFixture
         Original = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{relativePath}"),
     };
 
-    public static IngestionContext Pair(string heicPath = "photo.heic", string movPath = "photo.mov", IFileSystem? files = null) => new()
+    public static IngestionContext Pair(string heicPath = "photo.heic", string movPath = "photo.mov", IFileSystem? files = null)
     {
-        Item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath),
-        Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.NewGuid(),
-        ContentHash = "abc123",
-        SecondaryHash = "cafebabe",
-        Original = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{heicPath}"),
-        SecondaryOriginal = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{movPath}"),
-    };
+        var item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath);
+        return new()
+        {
+            Item = item,
+            Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+            AttemptId = Guid.NewGuid(),
+            ContentHash = "abc123",
+            SecondaryHash = "cafebabe",
+            Original = FakeOriginalFiles.PrimaryOf(item, files),
+            Secondary = FakeOriginalFiles.SecondaryOf(item, files),
+        };
+    }
 
     public static MediaAsset LivePhotoVideo(MediaAsset row)
     {

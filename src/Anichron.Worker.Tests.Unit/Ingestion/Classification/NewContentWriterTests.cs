@@ -105,7 +105,7 @@ public sealed class NewContentWriterTests
         {
             Item = resolvedItem,
             Original = FakeOriginalFiles.PrimaryOf(resolvedItem, files),
-            SecondaryOriginal = FakeOriginalFiles.SecondaryOf(resolvedItem, files),
+            Secondary = FakeOriginalFiles.SecondaryOf(resolvedItem, files),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
             AssetId = Guid.NewGuid(),

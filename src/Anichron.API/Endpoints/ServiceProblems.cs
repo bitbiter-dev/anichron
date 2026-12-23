@@ -1,7 +1,6 @@
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
 using Anichron.API.Settings;
-using static System.Globalization.CultureInfo;
 
 namespace Anichron.API.Endpoints;
 
@@ -36,18 +35,13 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
             () => PasswordProblem(ErrorCodes.PasswordPwned, ProblemMessages.PasswordPwned));
 
     public IResult Visit(InvalidCredentials error)
-        => error.TriesLeft is { } triesLeft
-            ? ApiProblems.Problem(
-                StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentialsWithTriesLeft(triesLeft), triesLeft)
-            : ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentials);
+        => ApiProblems.Problem(
+            StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentials(error.TriesLeft), error.TriesLeft);
 
     public IResult Visit(CurrentPasswordWrong error)
-        => error.TriesLeft is { } triesLeft
-            ? ApiProblems.FieldProblem(
-                StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, Fields.CurrentPassword,
-                ProblemMessages.InvalidCredentialsWithTriesLeft(triesLeft), triesLeft)
-            : ApiProblems.FieldProblem(
-                StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, Fields.CurrentPassword, ProblemMessages.InvalidCredentials);
+        => ApiProblems.FieldProblem(
+            StatusCodes.Status400BadRequest, ErrorCodes.InvalidCredentials, Fields.CurrentPassword,
+            ProblemMessages.InvalidCredentials(error.TriesLeft), error.TriesLeft);
 
     public IResult Visit(AccountDisabled error)
         => ApiProblems.Problem(StatusCodes.Status401Unauthorized, ErrorCodes.AccountDisabled, ProblemMessages.AccountDisabled);
@@ -56,7 +50,7 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
         => Results.Unauthorized();
 
     public IResult Visit(SignInCooldown error)
-        => new RetryAfter(error.RetryAfterSeconds, ApiProblems.Problem(
+        => ApiProblems.RetryAfter(error.RetryAfterSeconds, ApiProblems.Problem(
             StatusCodes.Status429TooManyRequests, ErrorCodes.SignInCooldown, ProblemMessages.SignInCooldown(error.RetryAfterSeconds)));
 
     public IResult Visit(RefreshTokenInvalid error)
@@ -90,14 +84,5 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
         internal const string CurrentPassword = "currentPassword";
         internal const string NewPassword = "newPassword";
         internal const string RootPath = "rootPath";
-    }
-
-    private sealed class RetryAfter(int seconds, IResult problem) : IResult
-    {
-        public Task ExecuteAsync(HttpContext httpContext)
-        {
-            httpContext.Response.Headers.RetryAfter = seconds.ToString(InvariantCulture);
-            return problem.ExecuteAsync(httpContext);
-        }
     }
 }

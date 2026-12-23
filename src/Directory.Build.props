@@ -9,6 +9,7 @@
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <FluentAssertionsSkill>false</FluentAssertionsSkill>
   </PropertyGroup>
   
   <PropertyGroup>

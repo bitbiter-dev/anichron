@@ -19,6 +19,15 @@ public sealed record KeyedPayload(string Key) : IWorkPayload
     string IWorkPayload.DedupKey => Key;
 }
 
+public sealed record KeyedScopedPayload(Guid ConfigId, string Key) : IWorkPayload
+{
+    public static WorkKind Kind => WorkKind.TokenCleanup;
+
+    Guid? IWorkPayload.StorageConfigId => ConfigId;
+
+    string IWorkPayload.DedupKey => Key;
+}
+
 internal sealed class StubClock(Instant now) : IClock
 {
     public Instant Now { get; set; } = now;
@@ -110,6 +119,34 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         db.StorageConfigs.AddRange(ids.Select((id, i) => new UserStorageConfig { Id = id, UserId = user.Id, RootPath = $"/data/originals/{name}/{i}" }));
         await db.SaveChangesAsync(ct);
         return (user.Id, ids);
+    }
+
+    public async Task<Guid> UserWithConfigsInOrderAsync(string name, Guid[] configs, CancellationToken ct)
+    {
+        var (user, _) = await UserWithConfigsAsync(name, 0, ct);
+        for (var i = 0; i < configs.Length; i++)
+        {
+            await using var db = CreateDbContext();
+            db.StorageConfigs.Add(new UserStorageConfig { Id = configs[i], UserId = user, RootPath = $"/data/originals/{name}/{i}" });
+            await db.SaveChangesAsync(ct);
+        }
+
+        return user;
+    }
+
+    public async Task MarkRemovingAsync(Guid storageConfigId, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        await db.StorageConfigs.Where(c => c.Id == storageConfigId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsDisabled, true).SetProperty(c => c.IsRemoving, true), ct);
+    }
+
+    public async Task DeleteItemAndVacuumAsync(PostgresServer server, Guid id, CancellationToken ct)
+    {
+        await using (var db = CreateDbContext())
+            await db.WorkItems.Where(w => w.Id == id).ExecuteDeleteAsync(ct);
+        await using var owner = PostgresServer.Context(server.AsOwner(connectionString));
+        await owner.Database.ExecuteSqlRawAsync("""VACUUM "WorkItems" """, ct);
     }
 
     public async Task AssetAsync(Guid storageConfigId, string name, CancellationToken ct)
