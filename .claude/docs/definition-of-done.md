@@ -111,7 +111,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
 | media-visibility | Adds or changes a media read | The read's visibility filter, its related data and its not-visible answer | CLAUDE.md, "Multi-User Design"; `docs/architecture/media-reads.md` | judgement |
-| admin-no-media | Adds an admin route or view touching media | What the route or view exposes | CLAUDE.md, "Multi-User Design" | judgement |
+| admin-no-media | Adds an admin route or view, or changes what one returns or shows | What the route or view exposes, against the ADR's lists | ADR 0033, "Decision" and "Consequences" | judgement |
 | write-ownership | Adds a write to a table from the API or the Worker | Which host writes, and through what | CLAUDE.md, "Write ownership is split by domain" | judgement |
 | work-items-writes | Writes `WorkItems` outside `IWorkQueue`, or raw SQL naming the table | The writer, and any raw SQL | CLAUDE.md, "Write ownership", "Work items" | judgement |
 | handler-contract | Adds a `WorkKind` value, or adds or changes a work handler | The kind's steps, and the handler against the contract | `docs/architecture/work-queue.md`, "Adding a kind"; ADR 0008 | judgement |

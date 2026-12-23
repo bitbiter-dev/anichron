@@ -33,6 +33,18 @@ async function messages(filePath: string, code: string) {
 }
 
 const snippets = {
+  adminCall: [
+    'export function f(api: { flashbacks: () => void }) { return api.flashbacks(); }',
+    'reads no media',
+  ],
+  adminCallDestructured: [
+    'export function f(api: { assets: number }) { const { assets } = api; return assets; }',
+    'reads no media',
+  ],
+  adminOwnCall: [
+    'export function f(api: { users: () => void }) { return api.users(); }',
+    'reads no media',
+  ],
   visibilityEvent: [
     "export function f(g: () => void) { document.addEventListener('visibilitychange', g); }",
     'listens for visibility',
@@ -548,6 +560,14 @@ check(
     'selectAllModule',
   ],
 );
+for (const file of ['src/features/admin/x.ts', 'src/features/admin/x/X.tsx'])
+  check(
+    file,
+    ['adminCall', 'adminCallDestructured', 'visibilityState', 'networkProperty', 'timers'],
+    ['adminOwnCall'],
+  );
+check('src/features/x/x.ts', [], ['adminCall', 'adminCallDestructured']);
+check('src/features/admin/x.test.ts', ['timers'], ['adminCall']);
 check(
   'src/features/x/X.tsx',
   [
@@ -821,8 +841,11 @@ function examples(glob: string) {
   });
 }
 
+const isView = (path: string) => /\/[A-Z][^/]*$/.test(path);
+const matches = (path: string, glob: string) =>
+  matchesGlob(path, glob) && (!glob.includes('/[A-Z]') || isView(path));
 const within = (path: string, globs: readonly string[] = []) =>
-  globs.some((glob) => matchesGlob(path, glob));
+  globs.some((glob) => matches(path, glob));
 
 async function pins(snippet: Snippet, rule: string, message: string | undefined) {
   const [code, needle] = snippets[snippet];
@@ -873,17 +896,17 @@ void test('every exemption has a pin', async () => {
         );
         const regions = [
           ...dropping.map((block) => {
-            const including = block.files.filter((glob) => matchesGlob(path, glob));
+            const including = block.files.filter((glob) => matches(path, glob));
             return (pin: string) => within(pin, including) && !within(pin, block.ignores);
           }),
           ...ignoring.map((block) => {
-            const excluding = (block.ignores ?? []).filter((glob) => matchesGlob(path, glob));
+            const excluding = (block.ignores ?? []).filter((glob) => matches(path, glob));
             return (pin: string) => within(pin, block.files) && within(pin, excluding);
           }),
         ];
         if (!(await pinned(regions, rule, message)))
           unpinned.add(
-            `${[...dropping.flatMap((block) => block.files.filter((glob) => matchesGlob(path, glob))), ...ignoring.flatMap((block) => (block.ignores ?? []).filter((glob) => matchesGlob(path, glob)))].join(', ')}: ${rule} ${message ?? 'off'}`,
+            `${[...dropping.flatMap((block) => block.files.filter((glob) => matches(path, glob))), ...ignoring.flatMap((block) => (block.ignores ?? []).filter((glob) => matches(path, glob)))].join(', ')}: ${rule} ${message ?? 'off'}`,
           );
       }
     }
