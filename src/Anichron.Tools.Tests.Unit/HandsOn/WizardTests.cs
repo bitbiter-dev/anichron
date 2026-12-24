@@ -134,7 +134,7 @@ public sealed class WizardTests : IAsyncDisposable
                 $"\nReport: {Path.Combine(phone, stem)}.json\n"
                 + "Answers: 0 ok, 2 issue, 2 note, 1 skip\n"
                 + "Blocking issues: session.a\n"
-                + $"Turn it into issues: /hands-on-report {Path.Combine(phone, stem)}.json\n");
+                + $"Turn it into issues with:\n/hands-on-report {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
         output.Should().Contain("Scope? OS and version? Browser and version (or the app)? ")
             .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\nNote: ");

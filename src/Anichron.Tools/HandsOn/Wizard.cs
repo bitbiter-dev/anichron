@@ -60,7 +60,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private const string areaSkipped = "area skipped";
 
-    private static string[] Answers => ["ok", "issue", "note", "skip"];
+    private static string[] AnswerKinds => ["ok", "issue", "note", "skip"];
 
     private readonly List<Answered> answers = [];
     private readonly StringBuilder commandLog = new();
@@ -163,15 +163,18 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         for (var i = 0; i < areas; i++)
             await RunAreaAsync(i, ct);
         Write(document => document["finished"] = Now());
-        await SayAsync($"\nReport: {Current.Report}\n{Summary()}Turn it into issues: /hands-on-report {Current.Report}\n");
+        await SayAsync(Ending());
     }
 
-    private string Summary()
+    private string Ending()
     {
         var results = Load()["results"]!.AsArray().Select(result => result!).ToList();
-        var counts = Answers.Select(answer => $"{results.Count(result => (string?)result["answer"] == answer)} {answer}");
-        var blocking = results.Where(result => (string?)result["answer"] == "issue" && (bool)result["blocking"]!).Select(result => (string)result["id"]!).ToList();
-        return $"Answers: {string.Join(", ", counts)}\nBlocking issues: {(blocking.Count > 0 ? string.Join(", ", blocking) : "none")}\n";
+        var counts = AnswerKinds.Select(answer => $"{results.Count(result => (string?)result["answer"] == answer)} {answer}");
+        var blocking = results.Where(IsBlockingIssue).Select(result => (string)result["id"]!).ToList();
+        return $"\nReport: {Current.Report}\n"
+            + $"Answers: {string.Join(", ", counts)}\n"
+            + $"Blocking issues: {(blocking.Count > 0 ? string.Join(", ", blocking) : "none")}\n"
+            + $"Turn it into issues with:\n/hands-on-report {Current.Report}\n";
     }
 
     private static TimeSpan Tick(string text)
@@ -785,11 +788,13 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
     }
 
+    private static bool IsBlockingIssue(JsonNode result) => (string?)result["answer"] == "issue" && (bool)result["blocking"]!;
+
     private static int ReportOrder(JsonNode result)
     {
-        if ((string?)result["answer"] != "issue")
-            return 2;
-        return (bool)result["blocking"]! ? 0 : 1;
+        if (IsBlockingIssue(result))
+            return 0;
+        return (string?)result["answer"] == "issue" ? 1 : 2;
     }
 
     private void Save(JsonObject document)

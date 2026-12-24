@@ -25,4 +25,4 @@ A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
 
-`/hands-on-report <file>` turns a report into a grilling and confirmed issues; a finished run prints it for its report.
+`/hands-on-report <file>` turns a report into a grilling and confirmed issues; a finished run prints the command for its report.
