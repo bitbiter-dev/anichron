@@ -21,7 +21,8 @@ public sealed class GitHubSnapshotTests
         gitHub.AllOpenPullRequestsAsync(Arg.Any<CancellationToken>()).Returns([new PullRequestRef(401, "feat: x (#7)", "feat/7-x", [8])]);
         git.WorktreeBranchesAsync(Arg.Any<CancellationToken>()).Returns(["master", "feat/7-x"]);
         scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns(["needs-triage", "ready-for-agent"]);
-        scripts.PassesReadinessAsync(Arg.Is<OpenIssue>(issue => issue.Number != 8), Arg.Any<CancellationToken>()).Returns(true);
+        scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns([]);
+        scripts.MissingPartsAsync(Arg.Is<IssueText>(issue => issue.Number == 8), Arg.Any<CancellationToken>()).Returns(["Design: missing"]);
 
         var snapshot = await ReadAsync();
 
@@ -32,6 +33,23 @@ public sealed class GitHubSnapshotTests
             ["master", "feat/7-x"],
             ["needs-triage", "ready-for-agent"],
             new HashSet<int> { 7, 10 }));
+    }
+
+    [Fact]
+    public async Task Readiness_IsAskedOfEachIssuesText()
+    {
+        OpenIssue issue = new(7, "#7", "## Design", null, ["bug", "ready-for-agent"], null, [], 0, 0, null, [], [new IssueComment("## Agent Brief", DateTimeOffset.UnixEpoch)]);
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([issue]);
+        gitHub.OpenMilestonesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        gitHub.AllOpenPullRequestsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        git.WorktreeBranchesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        IssueText? asked = null;
+        scripts.MissingPartsAsync(Arg.Do<IssueText>(text => asked = text), Arg.Any<CancellationToken>()).Returns([]);
+
+        await ReadAsync();
+
+        asked.Should().BeEquivalentTo(new IssueText(7, "## Design", ["bug", "ready-for-agent"], ["## Agent Brief"]));
     }
 
     [Fact]
