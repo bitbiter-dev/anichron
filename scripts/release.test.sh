@@ -88,7 +88,7 @@ git_as_mira -C "$checkout" commit --quiet --allow-empty -m 'chore: Start'
 commit=$(git -C "$checkout" rev-parse HEAD)
 short="${commit:0:7}"
 mkdir -p "$checkout/scripts" "$checkout/.github"
-cp "$here"/{release,release-signature,release-version,published-images}.sh "$checkout/scripts"
+cp "$here"/{release,release-images,release-signature,release-version,published-images}.sh "$checkout/scripts"
 signers="$checkout/.github/release-signers"
 
 accepts() { printf '%s namespaces="git" %s\n' "$1" "$(cat "$work/keys/$1.pub")"; }
@@ -327,6 +327,21 @@ namespace=''
 out=$(run v1.0.0); status=$?
 namespace=mira
 assert_ran 'no Docker Hub namespace is a usage error' 2 'DOCKERHUB_USERNAME' "$status" "$out"
+
+fresh
+images() { DOCKERHUB_USERNAME=mira FAKE_STATE="$state" PATH="$bin:$PATH" "$checkout/scripts/release-images.sh" "$@" 2>&1; }
+out=$(images "$commit" "$work/ci.yml"); status=$?
+assert_ran 'the images of a commit are listed' 0 '' "$status" "$out"
+assert_eq 'each with its sha- tag and digest' \
+  "$(printf '%s\t%s\t%s\n' anichron-api "sha-$short" sha256:api anichron-worker "sha-$short" sha256:worker)" "$out"
+echo sha256:older >"$state/images/mira_anichron-api_1.0.0"
+out=$(images "$commit" "$work/ci.yml"); status=$?
+assert_ran 'without --version, no version is looked at' 0 'sha256:api' "$status" "$out"
+for arguments in '' '--version' '--version 1.0.0' 'a b c'; do
+  read -ra words <<<"$arguments"
+  out=$(images "${words[@]}"); status=$?
+  assert_ran "release-images.sh '$arguments' is a usage error" 2 'usage' "$status" "$out"
+done
 
 assert_exit 'no tag is a usage error' 2 'usage' "$script"
 assert_exit 'too many arguments is a usage error' 2 'usage' "$script" v1.0.0 a b

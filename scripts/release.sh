@@ -7,14 +7,12 @@
 #   1. <tag> is a release tag (scripts/release-version.sh), and its commit is on
 #      master.
 #   2. The maintainer signed <tag> (scripts/release-signature.sh), on that commit.
-#   3. Every repository in <workflow>'s docker-publish matrix (default:
-#      .github/workflows/ci.yml) has $DOCKERHUB_USERNAME/<repo>:sha-<hash>,
-#      the hash cut to the meta step's DOCKER_METADATA_SHORT_SHA_LENGTH.
-#   4. No exact version tag already points to another digest, or can't be read
-#      for a reason other than not being there.
-#   5. Each image's digest gets the exact version; a stable release also gets
+#   3. Every image CI publishes (<workflow>, default: .github/workflows/ci.yml)
+#      is there for that commit, and its exact version is free
+#      (scripts/release-images.sh).
+#   4. Each image's digest gets the exact version; a stable release also gets
 #      X.Y, X and latest. Nothing is built, and edge and sha- are never written.
-#   6. A draft release with generated notes, a pre-release for LABEL.N, unless
+#   5. A draft release with generated notes, a pre-release for LABEL.N, unless
 #      the tag already has one.
 # Every check runs before anything is tagged, so a rerun is safe. Needs `gh`
 # authenticated (GH_TOKEN), `docker` signed in to Docker Hub, buildx, jq, yq and
@@ -61,31 +59,12 @@ git -C "$root" fetch --quiet --force --no-tags origin "refs/tags/$tag:refs/tags/
 signed=$(git -C "$root" rev-parse --verify --quiet "refs/tags/$tag^{commit}") || die "cannot read the commit $tag was signed on"
 [ "$signed" = "$commit" ] || die "$tag was signed on $signed, but GitHub gives $commit"
 
-publish='.jobs."docker-publish"'
-length=$(yq "$publish.steps[] | select(.id == \"meta\") | .[\"env\"].DOCKER_METADATA_SHORT_SHA_LENGTH" "$workflow")
-[[ "$length" =~ ^[1-9][0-9]*$ ]] \
-  || die "no DOCKER_METADATA_SHORT_SHA_LENGTH on the meta step of $workflow's docker-publish job"
-short="${commit:0:length}"
-images=$("$(dirname "${BASH_SOURCE[0]}")/published-images.sh" "$workflow") || die "cannot tell which images $workflow publishes"
+images=$("$root/scripts/release-images.sh" --version "$version" "$commit" "$workflow") \
+  || die "$tag cannot be promoted, and nothing was. When an image is not published: if master's run for $commit is still going, rerun this job once it has published. If that run was cancelled or failed, tag a master commit whose publish succeeded."
 mapfile -t repos < <(cut -f1 <<<"$images")
-
-digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
-
-errors=$(mktemp)
-trap 'rm -f "$errors"' EXIT
 declare -A digests=()
-for repo in "${repos[@]}"; do
-  source_ref="$namespace/$repo:sha-$short"
-  digest=$(digest_of "$source_ref" 2>"$errors") \
-    || die "$source_ref is not published. If master's run for $commit is still going, rerun this job once it has published. If that run was cancelled or failed, tag a master commit whose publish succeeded. docker: $(cat "$errors")"
-  digests[$repo]="$digest"
-  if existing=$(digest_of "$namespace/$repo:$version" 2>"$errors"); then
-    [ "$existing" = "$digest" ] \
-      || die "$namespace/$repo:$version already points to $existing, not $digest: an exact version never moves"
-  elif ! grep -q 'not found' "$errors"; then
-    die "cannot tell whether $namespace/$repo:$version exists. docker: $(cat "$errors")"
-  fi
-done
+while IFS=$'\t' read -r repo _ digest; do digests[$repo]="$digest"; done <<<"$images"
+digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
 
 for repo in "${repos[@]}"; do
   digest="${digests[$repo]}"
