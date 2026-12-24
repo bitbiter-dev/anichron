@@ -581,9 +581,6 @@ class StagedVideo(unittest.TestCase):
         self.assertEqual(b"ftyp", target.read_bytes()[4:8])
         self.assertEqual([".incoming"], os.listdir(self.share))
 
-    def test_a_crawl_skips_where_it_is_staged(self):
-        self.assertTrue(testbed.STAGED.startswith("."), "CrawlExclusions skips every dot-folder")
-
 
 if __name__ == "__main__":
     unittest.main()

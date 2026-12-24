@@ -131,6 +131,9 @@ alice_passphrase="alice testbed passphrase"
 nora_passphrase="nora testbed passphrase"
 crawl_deadline=600
 first_crawl_deadline=3600
+# The work queue's largest page, and how many latest_crawl reads before it gives up.
+work_page_size=200
+work_pages=10
 nas_root=/data/originals/nas
 seeded=.anichron-seeded
 migrate_tail=30
@@ -463,7 +466,7 @@ up() {
   library
   stack "${DEVICE_API_IMAGE:-}"
   setup
-  [ -z "$(nas_dir)" ] || nora
+  [ -z "$(nas_dir)" ] || nora_step
   announce
 }
 
@@ -522,7 +525,7 @@ reload() {
   pull "$image"
   stack "$image"
   setup
-  [ -z "$(nas_dir)" ] || nora
+  [ -z "$(nas_dir)" ] || nora_step
   announce
 }
 
@@ -871,45 +874,53 @@ baseline() {
 }
 
 # mount_of <path>: "<type> <options>" of the topmost mount at exactly the path; empty when none. It never
-# resolves the path, so a share that no longer answers cannot hang it.
+# resolves or reads the path.
 mount_of() {
   findmnt -n -r -C -M "$1" -o FSTYPE,OPTIONS 2>/dev/null | tail -n 1
 }
 
-# share_problem <path>: why the path is no share the drill can use; empty when it is an NFS or SMB mount, soft.
+# share_problem <path>: why the path is no share the drill can use; empty when it is an NFS or SMB mount, soft,
+# that answers. Only a soft mount is read.
 share_problem() {
   local fstype options
   read -r fstype options < <(mount_of "$1") || true
   case "$fstype" in
-    nfs | nfs4) [[ ",$options," == *,soft,* || ",$options," == *,softerr,* ]] || echo "$1 is mounted hard: remount it soft" ;;
-    cifs | smb3) [[ ",$options," != *,hard,* ]] || echo "$1 is mounted hard: remount it soft" ;;
-    "") echo "$1 is not a mount point: mount the NAS share there" ;;
-    *) echo "$1 is a $fstype mount, not NFS or SMB" ;;
+    nfs | nfs4) [[ ",$options," == *,soft,* || ",$options," == *,softerr,* ]] || { echo "$1 is mounted hard: remount it soft"; return; } ;;
+    cifs | smb3) [[ ",$options," != *,hard,* ]] || { echo "$1 is mounted hard: remount it soft"; return; } ;;
+    "") echo "$1 is not a mount point: mount the NAS share there"; return ;;
+    *) echo "$1 is a $fstype mount, not NFS or SMB"; return ;;
   esac
+  ls -A "$1" >/dev/null 2>&1 || echo "$1 does not answer"
+}
+
+# need_share <path>: fails unless the path is a share the drill can use.
+need_share() {
+  local problem
+  problem="$(share_problem "$1")"
+  [ -z "$problem" ] || die "$problem"
 }
 
 # nas <dir>: the drill's host setup.
 nas() {
-  local dir problem
+  local dir
   existing
   need_api
   [ -d "$1" ] || die "$1 is not a folder"
   dir="$(cd "$1" && pwd -P)"
   [[ "$dir" =~ ^[A-Za-z0-9_./-]+$ ]] || die "$dir: the folder's path may hold only letters, digits, '.', '_', '-' and '/'"
-  problem="$(share_problem "$dir/nora")"
-  [ -z "$problem" ] || die "$problem"
+  need_share "$dir/nora"
   { grep -v '^NAS_DIR=' "$testbed/.env" || true; printf 'NAS_DIR=%s\n' "$dir"; } >"$testbed/.env.new"
   chmod 600 "$testbed/.env.new"
   mv "$testbed/.env.new" "$testbed/.env"
   say "NAS_DIR=$dir"
   recreate
   setup
-  nora
+  nora_step
   announce
 }
 
-# held <user>: the user's active assets, and their interactions, as two numbers.
-held() {
+# asset_counts <user>: the user's active assets, and their interactions, as two numbers.
+asset_counts() {
   local counts
   counts="$(sql "$1" <<'SQL'
 WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name')))
@@ -947,9 +958,9 @@ SQL
   say "liked, starred or hid $marked of $1's memories"
 }
 
-# nora: nora's step, past her person; each part skipped once done, all of them while the share is unusable.
-nora() {
-  local share problem assets interactions
+# nora_step: nora's step, past her person; each part skipped once done, all of them while the share is unusable.
+nora_step() {
+  local share problem counts assets interactions
   share="$(nas_dir)/nora"
   problem="$(share_problem "$share")"
   if [ -n "$problem" ]; then
@@ -961,7 +972,8 @@ nora() {
     cp -a "$testbed/mira/." "$share/" || die "cannot copy mira's library to $share"
     : >"$share/$seeded"
   fi
-  read -r assets interactions < <(held nora)
+  counts="$(asset_counts nora)"
+  read -r assets interactions <<<"$counts"
   [ "${assets:-0}" -gt 0 ] || crawl_of nora "$first_crawl_deadline"
   [ "${interactions:-0}" -gt 0 ] || mark nora
 }
@@ -986,8 +998,8 @@ share_of() {
 latest_crawl() {
   local configs page after="" pages
   configs="$(api GET "/admin/storage-configs?userId=$2" "$1" | jq -c '[.[].id]')" || return 1
-  for ((pages = 0; pages < 10; pages++)); do
-    page="$(api GET "/admin/work-items?group=Finished&pageSize=200${after:+&after=$after}" "$1")" || return 1
+  for ((pages = 0; pages < work_pages; pages++)); do
+    page="$(api GET "/admin/work-items?group=Finished&pageSize=$work_page_size${after:+&after=$after}" "$1")" || return 1
     jq -e --argjson c "$configs" 'any(.items[]; .kind == "Crawl" and IN(.storageConfigId; $c[]))' <<<"$page" >/dev/null \
       && { jq -c --argjson c "$configs" '[.items[] | select(.kind == "Crawl" and IN(.storageConfigId; $c[]))][0]' <<<"$page"; return; }
     after="$(jq -r '.next // empty | @uri' <<<"$page")"
@@ -1061,10 +1073,9 @@ SQL
 # stage-video <user>
 stage_video() {
   username "$1"
-  local share problem
+  local share
   share="$(share_of "$1")" || die "$share"
-  problem="$(share_problem "$share")"
-  [ -z "$problem" ] || die "$problem"
+  need_share "$share"
   build_image
   docker run --rm --user "$(id -u):$(id -g)" -v "$media:/tools:ro" -v "$share:/share" "$image" \
     python /tools/testbed.py stage-video /share | sed 's/^/testbed: /'

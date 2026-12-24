@@ -789,6 +789,19 @@ assert_out 'and says it leaves nora alone' "nora's library is left as it is: $sh
 [ ! -e "$work/psql-in" ] && pass 'and reads nothing of hers' || fail 'and reads nothing of hers' 'no psql' "$(cat "$work/psql-in")"
 
 echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
+rm "$share/.anichron-seeded"
+chmod 000 "$share"
+run reload
+chmod 755 "$share"
+assert_eq 'a reload while the soft share does not answer succeeds' 0 "$status"
+assert_out 'and says it leaves nora alone' "nora's library is left as it is: $share does not answer"
+assert_no_path 'and copies nothing to it' "$share/.anichron-seeded"
+chmod 000 "$share"
+nas_fails 'nas on a share that does not answer fails' 'nfs4 rw,soft,timeo=50' "$share does not answer"
+chmod 755 "$share"
+touch "$share/.anichron-seeded"
+
+echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
 assets='[{"id":"1","path":"2024/a.jpg","deleted":false,"liked":true,"starred":false,"hidden":false},
 {"id":"2","path":"2024/b.jpg","deleted":false,"liked":false,"starred":true,"hidden":false},
 {"id":"3","path":"2024/c.jpg","deleted":true,"liked":false,"starred":false,"hidden":true},

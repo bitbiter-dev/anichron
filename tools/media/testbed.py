@@ -1086,8 +1086,7 @@ def prune(paths: set[str], kept: set[str], roots: tuple[str, ...] = LIBRARIES) -
 
 
 def stage_video(share: Path, now: datetime) -> Path:
-    """Writes a video long enough that its transcode lasts a while, as the only file in the share's .incoming/, which
-    a crawl skips. Its label holds the time, so its content is always new."""
+    """Writes a STAGED_SECONDS video labelled with the time, as the only file in the share's .incoming/."""
     incoming = share / STAGED
     incoming.mkdir(exist_ok=True)
     for old in incoming.iterdir():

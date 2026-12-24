@@ -79,10 +79,10 @@ expect_fails 'a branch run whose Worker keeps edge'"'"'s proxies' 'a branch run 
 fixture '' '' 's/^services:/services: [/'
 expect_fails 'a NAS override that does not parse' 'docker-compose.nas.yml does not resolve over the device file'
 
-fixture '' '' '/^  anichron-api:/,/^  anichron-worker:/s/propagation: rslave/propagation: rprivate/'
+fixture '' '' '/^  anichron-api:/,/^  anichron-worker:/s/- \*nas-share/- { <<: *nas-share, bind: { propagation: rprivate } }/'
 expect_fails 'a NAS bind an unmount on the host never reaches' 'the NAS override gives anichron-api no read-only rslave bind at /data/originals/nas'
 
-fixture '' '' '/^  anichron-worker:/,$s/read_only: true/read_only: false/'
+fixture '' '' '/^  anichron-worker:/,$s/- \*nas-share/- { <<: *nas-share, read_only: false }/'
 expect_fails 'a NAS bind the Worker may write' 'the NAS override gives anichron-worker no read-only rslave bind at /data/originals/nas'
 
 fixture '' '' '/^  anichron-api:/,/^  anichron-worker:/s/^    volumes:$/    volumes: !override/'
