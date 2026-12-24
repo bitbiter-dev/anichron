@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Anichron.Tools.HandsOn;
+
+/// <summary>A key a prompt takes, and what its label says it does.</summary>
+/// <param name="Key">The key.</param>
+/// <param name="Label">What it does.</param>
+internal sealed record Choice(char Key, string Label)
+{
+    private const char enter = '\n';
+
+    /// <summary>Stops the wizard; <see cref="Prompts"/> does so itself.</summary>
+    public static Choice Stop => new('q', "stop");
+
+    /// <summary>What a timer counts down, in seconds; 0 on a choice that is none.</summary>
+    public int Seconds { get; private init; }
+
+    public bool IsEnter => Key == enter;
+
+    public static Choice Enter(string label) => new(enter, label);
+
+    /// <summary>Counts down at the prompt, which <see cref="Prompts"/> does itself.</summary>
+    /// <param name="seconds">From how many.</param>
+    public static Choice Timer(int seconds) => new('t', "timer") { Seconds = seconds };
+
+    public bool Takes(Keystroke key) => IsEnter ? key.IsEnter : key.Key == Key;
+
+    public override string ToString() => $"{(IsEnter ? "Enter" : Key.ToString())} {Label}";
+}
+
+/// <summary>What the wizard says and asks. A prompt that reads past the input's end quits.</summary>
+/// <param name="keys">The maintainer's keys and lines.</param>
+/// <param name="output">What the maintainer reads.</param>
+/// <param name="tick">How long a timer's second takes.</param>
+internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan tick)
+{
+    public Task SayAsync(string text) => output.WriteAsync(text.AsMemory(), CancellationToken.None);
+
+    public async Task<string> AskAsync(string prompt, CancellationToken ct)
+    {
+        await SayAsync($"{prompt} ");
+        return await keys.ReadLineAsync(ct) ?? throw new QuitException();
+    }
+
+    /// <summary>Asks for one of the options, by its number.</summary>
+    /// <typeparam name="T">An option.</typeparam>
+    /// <param name="prompt">The question.</param>
+    /// <param name="options">The options.</param>
+    /// <param name="label">What an option is called.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<T> PickAsync<T>(string prompt, IReadOnlyList<T> options, Func<T, string> label, CancellationToken ct)
+        => (await NumberedAsync(prompt, options, label, line => [line], ct))[0];
+
+    /// <summary>Asks for any of the options, by their numbers; returns them in their own order.</summary>
+    /// <typeparam name="T">An option.</typeparam>
+    /// <param name="prompt">The question.</param>
+    /// <param name="options">The options.</param>
+    /// <param name="label">What an option is called.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<IReadOnlyList<T>> PickAnyAsync<T>(string prompt, IReadOnlyList<T> options, Func<T, string> label, CancellationToken ct)
+        => NumberedAsync(prompt, options, label, line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries), ct);
+
+    /// <summary>Asks for a key one of the choices takes.</summary>
+    /// <param name="question">What the prompt opens with.</param>
+    /// <param name="choices">The choices, in the order the prompt lists them.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="QuitException"><see cref="Choice.Stop"/> was chosen.</exception>
+    public async Task<Choice> ChooseAsync(string question, IReadOnlyList<Choice> choices, CancellationToken ct)
+    {
+        var prompt = question + string.Join("  ", choices);
+        await SayAsync($"{prompt}> ");
+        Choice? chosen = null;
+        while (chosen is null)
+        {
+            chosen = Taken(choices, await ReadAsync(null, ct));
+            if (chosen is { Seconds: > 0 })
+                chosen = await CountDownAsync(prompt, choices, chosen, ct);
+        }
+
+        await SayAsync(chosen.IsEnter ? "\n" : $"{chosen.Key}\n");
+        return chosen == Choice.Stop ? throw new QuitException() : chosen;
+    }
+
+    public Task<Choice> ChooseAsync(IReadOnlyList<Choice> choices, CancellationToken ct) => ChooseAsync("", choices, ct);
+
+    /// <summary>Asks for files, line by line until an empty one. A line that names one not there or already given counts for nothing.</summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="home">The home folder a leading <c>~</c> stands for.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyList<string>> FilesAsync(string prompt, string home, CancellationToken ct)
+    {
+        var picked = new List<string>();
+        while (true)
+        {
+            var paths = DraggedPaths.Split(await AskAsync(prompt, ct), home);
+            if (paths.Count == 0)
+                return picked;
+            var line = new List<string>();
+            var bad = new List<string>();
+            foreach (var path in paths)
+            {
+                if (File.Exists(path) && !picked.Contains(path) && !line.Contains(path))
+                    line.Add(path);
+                else
+                    bad.Add(path);
+            }
+
+            if (bad.Count > 0)
+                await SayAsync($"  not a file, or given twice; nothing on that line taken: {string.Join(' ', bad)}\n");
+            else
+                picked.AddRange(line);
+        }
+    }
+
+    private static Choice? Taken(IReadOnlyList<Choice> choices, Keystroke key) => choices.FirstOrDefault(choice => choice.Takes(key));
+
+    private async Task<Choice?> CountDownAsync(string prompt, IReadOnlyList<Choice> choices, Choice timer, CancellationToken ct)
+    {
+        var left = timer.Seconds;
+        while (left > 0)
+        {
+            await SayAsync($"\r\u001b[K{prompt}  {left}s left> ");
+            var key = await ReadAsync(tick, ct);
+            var chosen = Taken(choices, key);
+            if (key.TimedOut)
+                left--;
+            else if (chosen == timer)
+                left = timer.Seconds;
+            else if (chosen is not null)
+                return chosen;
+        }
+
+        await SayAsync($"\r\u001b[K\a{prompt}> ");
+        return null;
+    }
+
+    private async Task<Keystroke> ReadAsync(TimeSpan? timeout, CancellationToken ct)
+    {
+        var key = await keys.ReadKeyAsync(timeout, ct);
+        return key.Ended ? throw new QuitException() : key;
+    }
+
+    private async Task<IReadOnlyList<T>> NumberedAsync<T>(
+        string prompt, IReadOnlyList<T> options, Func<T, string> label, Func<string, IReadOnlyList<string>> words, CancellationToken ct)
+    {
+        for (var i = 0; i < options.Count; i++)
+            await SayAsync($"  {i + 1} {label(options[i])}\n");
+        while (true)
+        {
+            var picked = words(await AskAsync(prompt, ct)).Select(word => IndexOf(word, options.Count)).ToList();
+            if (!picked.Contains(null))
+                return [.. options.Where((_, i) => picked.Contains(i))];
+        }
+    }
+
+    private static int? IndexOf(string word, int count)
+        => Digits().IsMatch(word) && int.TryParse(word, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= count ? n - 1 : null;
+
+    [GeneratedRegex(@"\A[0-9]+\z")]
+    private static partial Regex Digits();
+}
