@@ -428,6 +428,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
         var result = await testee.RefreshAsync(ValidRawToken, CancellationToken.None);
 
         result.Error().Should().Be(new RefreshTokenInvalid());
+        await fixture.Tokens.Received(1).RotateAsync(SuccessorId, Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.Received(1).RevokeAllActiveByUserIdAsync(
             user.Id, FixedNow + Duration.FromSeconds(1), Arg.Any<CancellationToken>());
     }
