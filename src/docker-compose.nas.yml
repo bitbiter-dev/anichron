@@ -1,0 +1,37 @@
+# ============================================================
+# Anichron testbed — a person's storage root on a NAS share
+#
+# Added over docker-compose.device.yml by scripts/testbed.sh
+# while testbed/.env holds NAS_DIR, which `scripts/testbed.sh
+# nas <dir>` writes (tools/media/README.md, "The testbed").
+# Linux only.
+#
+# NAS_DIR is a local folder on the drill host whose nora/ is
+# the share, mounted by hand. It appears at /data/originals/nas
+# in the API and the Worker, inside the testbed's read-only
+# bind; its mount point is testbed/nas, which stays empty on
+# the host. An unmount, a remount or a mount over a folder on
+# the host reaches both containers while they run (rslave).
+#
+# The Worker restarts after it gives up on a stuck crawl
+# (ADR 0026).
+# ============================================================
+
+x-nas-share: &nas-share
+  type: bind
+  source: ${NAS_DIR}
+  target: /data/originals/nas
+  read_only: true
+  bind:
+    propagation: rslave
+    create_host_path: false
+
+services:
+  anichron-api:
+    volumes:
+      - *nas-share
+
+  anichron-worker:
+    restart: unless-stopped
+    volumes:
+      - *nas-share
