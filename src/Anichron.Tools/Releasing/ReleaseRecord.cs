@@ -64,14 +64,14 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
     public static ReleaseRecord? Parse(string body)
     {
         var text = body.ReplaceLineEndings("\n");
-        var end = text.IndexOf(closing, StringComparison.Ordinal);
-        if (!text.StartsWith(opening, StringComparison.Ordinal) || end < 0)
+        if (!text.StartsWith(opening, StringComparison.Ordinal) || text[opening.Length..].Split(closing, 2) is not [var json, _])
             return null;
         try
         {
-            var record = JsonSerializer.Deserialize<ReleaseRecord>(text[opening.Length..end], Format);
+            var record = JsonSerializer.Deserialize<ReleaseRecord>(json, Format);
             return record is not null && ReleaseVersion.Parse(record.Tag) is not null && Sha().IsMatch(record.Commit) ? record : null;
         }
+        // Stryker disable once Block
         catch (JsonException)
         {
             return null;

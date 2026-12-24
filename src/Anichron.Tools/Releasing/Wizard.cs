@@ -25,22 +25,22 @@ internal sealed class Wizard
     private readonly SignedTag signedTag;
     private readonly Publication publication;
 
-    private Wizard(string sshFolder, ReleaseSeams seams)
+    private Wizard(string home, ReleaseSeams seams)
     {
         this.seams = seams;
         prompts = new Prompts(seams.Keys, seams.Output, TimeSpan.FromSeconds(1));
-        signedTag = new SignedTag(prompts, seams, sshFolder);
+        signedTag = new SignedTag(prompts, seams, home);
         publication = new Publication(prompts, seams);
     }
 
     /// <summary>Runs until the release is published or the maintainer stops; returns the exit code.</summary>
-    /// <param name="sshFolder">The maintainer's <c>~/.ssh</c>, where the keys that sign it are.</param>
+    /// <param name="home">The maintainer's home folder, whose <c>.ssh</c> holds the keys that sign it.</param>
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The release can't go on.</exception>
-    public static async Task<int> RunAsync(string sshFolder, ReleaseSeams seams, CancellationToken ct)
+    public static async Task<int> RunAsync(string home, ReleaseSeams seams, CancellationToken ct)
     {
-        var wizard = new Wizard(sshFolder, seams);
+        var wizard = new Wizard(home, seams);
         try
         {
             await wizard.WalkAsync(ct);

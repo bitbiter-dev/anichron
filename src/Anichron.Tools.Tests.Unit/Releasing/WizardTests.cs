@@ -32,7 +32,13 @@ public sealed class WizardTests : IDisposable
 
     private void Signers(params string[] lines) => repository.DefaultSigners = $"# keys\n{string.Join('\n', lines)}\n";
 
-    private void Key(string name, string text) => File.WriteAllText(Path.Combine(home.Path, $"{name}.pub"), text + "\n");
+    private string SshFolder => Path.Combine(home.Path, ".ssh");
+
+    private void Key(string name, string text)
+    {
+        Directory.CreateDirectory(SshFolder);
+        File.WriteAllText(Path.Combine(SshFolder, $"{name}.pub"), text + "\n");
+    }
 
     private Task<int> RunAsync(params object[] keys) => RunSignalledAsync(CancellationToken.None, keys);
 
@@ -60,7 +66,7 @@ public sealed class WizardTests : IDisposable
         repository.Changes.Should().Equal(
             $"open Release {Alpha2}", "start sha-002", "stop", $"sign {Alpha2} {Sha(2)}", $"push {Alpha2}", $"publish {Alpha2}", "close 7");
         repository.Notes.Should().Be("A dry run of the release path, not for use. Run `edge` until v1.0.0-beta.1.\n\n## What's Changed\n");
-        repository.SignedWith.Should().Be(new SigningKey("hardware", Path.Combine(home.Path, "id_hardware.pub")));
+        repository.SignedWith.Should().Be(new SigningKey("hardware", Path.Combine(SshFolder, "id_hardware.pub")));
         output.Should().Be(
             $"""
               1 v1.0.0-alpha.2  another dry run of the release path, not for use
@@ -170,14 +176,16 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
 
-        output.Should().EndWith($"release-wizard: no key that {Sha(2)} lists in .github/release-signers has its .pub file in {home.Path}\n")
+        output.Should().EndWith($"release-wizard: no key that {Sha(2)} lists in .github/release-signers has its .pub file in {SshFolder}\n")
             .And.NotContain("Checking the prerequisites");
     }
 
-    [Fact]
-    public async Task TheCommitsOwnKeys_Count_AsItsWorkflowReadsThem()
+    [Theory]
+    [InlineData("# none yet\n")]
+    [InlineData(null)]
+    public async Task TheCommitsOwnKeys_Count_AsItsWorkflowReadsThem(string? signers)
     {
-        repository.Signers[Sha(2)] = "# none yet\n";
+        repository.Signers[Sha(2)] = signers;
 
         (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
 

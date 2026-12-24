@@ -46,6 +46,7 @@ internal sealed class ReleaseGitHubPort(GhCli gh) : IReleaseGitHub
         {
             return await gh.JsonAsync<ReleaseView>(["release", "view", tag, "--json", "isDraft,body,url"], CamelCase, ct);
         }
+        // Stryker disable once Block
         catch (GitHubException e) when (e.Error == "release not found")
         {
             return null;

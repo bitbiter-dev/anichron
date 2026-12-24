@@ -129,6 +129,7 @@ public sealed class ReleaseGitPortTests : IAsyncLifetime
 
         (await new ReleaseGitPort(new GitCli(runner, "/top/src", log)).SignTagAsync("v1.0.0", "abc", key, Ct)).Should().Be(succeeded);
 
+        runner.Calls[^1].FileName.Should().Be("git");
         runner.Calls[^1].Arguments.Should().Equal(
             "-c", "gpg.format=ssh", "-c", "gpg.ssh.program=/usr/bin/ssh-keygen", "-c", "user.signingKey=/home/mira/.ssh/touch.pub",
             "tag", "--force", "--sign", "--message", "v1.0.0", "v1.0.0", "abc");

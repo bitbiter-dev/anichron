@@ -5,15 +5,17 @@ namespace Anichron.Tools.Releasing;
 /// <summary>Signs a release's tag with a touched key and pushes it, which starts the release workflow.</summary>
 /// <param name="prompts">What it asks.</param>
 /// <param name="seams">What it runs.</param>
-/// <param name="sshFolder">The maintainer's <c>~/.ssh</c>.</param>
-internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string sshFolder)
+/// <param name="home">The maintainer's home folder.</param>
+internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home)
 {
+    private readonly string sshFolder = Path.Combine(home, ".ssh");
+
     /// <summary>The keys this machine can sign a release of <paramref name="commit"/> with: those the commit itself lists.</summary>
     /// <param name="commit">The commit.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">There is none.</exception>
     public async Task<IReadOnlyList<SigningKey>> KeysAsync(string commit, CancellationToken ct)
-        => SigningKey.Find(await seams.Git.SignersAsync(commit, ct) ?? "", sshFolder) is { Count: > 0 } keys
+        => await seams.Git.SignersAsync(commit, ct) is { } signers && SigningKey.Find(signers, sshFolder) is { Count: > 0 } keys
             ? keys
             : throw new ToolStopException($"no key that {commit} lists in .github/release-signers has its .pub file in {sshFolder}");
 

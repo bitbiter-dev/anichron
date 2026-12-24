@@ -28,6 +28,7 @@ public sealed class ReleaseRecordTests
     [Theory]
     [InlineData("")]
     [InlineData("<!-- release-record\n{}")]
+    [InlineData("<!-- release-record\n-->\n")]
     [InlineData("<!-- release-record\n{}\n-->\n")]
     [InlineData("<!-- release-record\nnull\n-->\n")]
     [InlineData("<!-- release-record\nnot json\n-->\n")]
@@ -47,6 +48,47 @@ public sealed class ReleaseRecordTests
             .Replace($"\"commit\":\"{Sha(2)}\"", $"\"commit\":\"{commit ?? Record.Commit}\"", StringComparison.Ordinal);
 
         ReleaseRecord.Parse(text).Should().BeNull();
+    }
+
+    [Fact]
+    public void ARecordWithANullText_IsNone()
+        => ReleaseRecord.Parse(Record.Render().Replace("\"subject\":\"change\"", "\"subject\":null", StringComparison.Ordinal)).Should().BeNull();
+
+    [Fact]
+    public void AFreshRecord_SaysThatNothingIsDoneYet()
+        => ForPeople(Record).Should().Be($"""
+            - **Commit:** {Sha(2)} change
+            - **On master, `CI gate` passed, images published, version free:** not yet
+            - **No open `alpha` issue:** not yet
+            - **Floor simulator:** not yet
+            - **Stack check:** not yet
+            - **Upgrade note:** not yet
+
+            """);
+
+    [Fact]
+    public void ACheckedRecord_SaysWhen()
+        => ForPeople(Record with { Checked = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(1)) }).Should()
+            .Contain("version free:** 2026-01-02 02:04 UTC\n");
+
+    private static string ForPeople(ReleaseRecord record)
+    {
+        var text = record.Render();
+        return text[text.IndexOf("- **Commit", StringComparison.Ordinal)..];
+    }
+
+    [Theory]
+    [InlineData(0, 0, true, "")]
+    [InlineData(1, 0, false, "an issue in issue-0")]
+    [InlineData(0, 2, false, "no answer to check-0, check-1")]
+    [InlineData(1, 1, false, "an issue in issue-0; no answer to check-0")]
+    public void AFloorReport_NamesWhatKeepsItFromPassing(int issues, int unanswered, bool passed, string text)
+    {
+        var report = new FloorReport(
+            Sha(2), [.. Enumerable.Range(0, issues).Select(i => $"issue-{i}")], [.. Enumerable.Range(0, unanswered).Select(i => $"check-{i}")]);
+
+        report.Passed.Should().Be(passed);
+        ReleaseRecord.Describe(report).Should().Be(text);
     }
 
     [Fact]
