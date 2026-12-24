@@ -7,7 +7,8 @@ A release promotes the images master already built and tested; it never rebuilds
 - **`v1.0.0-alpha.1`** is a dry run of this path, a real pre-release that is not for use.
 - **`v1.0.0-beta.1`** comes when every `alpha` issue is closed.
 - **Each further beta** (`beta.2`, …) is the maintainer's decision, with no schedule.
-- **`v1.0.0`** comes when the wiki's phase table says beta ends.
+- **`v1.0.0`** comes when every `beta` issue is closed and ADR 0022's conditions for 1.0 hold.
+- **Each later minor** comes when every issue labelled with the minor before it is closed (`docs/agents/triage-labels.md`, "Release labels").
 
 After 1.0, the number says what an upgrade asks of a self-hoster:
 

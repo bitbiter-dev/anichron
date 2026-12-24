@@ -12,7 +12,7 @@ From `v1.0.0-beta.1` on, every upgrade keeps a data promise:
 
 Before beta.1, a migration needs no backfill.
 
-1.0 requires that every beta-to-beta upgrade kept the promise and that no data-loss or privacy bug is open, beside its feature set (`v1.0` label).
+1.0 requires that every beta-to-beta upgrade kept the promise and that no data-loss or privacy bug is open, beside its feature set (`beta` label).
 
 ## Why
 
