@@ -279,7 +279,11 @@ public sealed class WorkItemStoreTests(PostgresServer server)
             await work.Store.ClaimAsync("worker", null, At(i), Lease, Ct);
         }
 
-        var colliding = items.Order().First();
+        items.Sort();
+        var (colliding, requeued, stalled) = (items[0], items[1], items[2]);
+        await using (var db = work.CreateDbContext())
+            await db.WorkItems.Where(w => w.Id == stalled).ExecuteUpdateAsync(s => s.SetProperty(w => w.Stalls, 2), Ct);
+
         await using (var owner = new NpgsqlConnection(server.AsOwner(work.ConnectionString)))
         {
             await owner.OpenAsync(Ct);
@@ -295,9 +299,12 @@ public sealed class WorkItemStoreTests(PostgresServer server)
 
         await work.Store.RecoverExpiredLeasesAsync(At(63), 3, Ct);
 
-        (await work.ItemsAsync(Ct)).Where(w => w.Status == WorkItemStatus.Queued).Select(w => w.Id)
-            .Should().BeEquivalentTo(items.Where(id => id != colliding));
-        (await work.ItemAsync(colliding, Ct)).Status.Should().Be(WorkItemStatus.Running);
+        (await work.ItemsAsync(Ct)).ToDictionary(w => w.Id, w => w.Status).Should().BeEquivalentTo(new Dictionary<Guid, WorkItemStatus>
+        {
+            [colliding] = WorkItemStatus.Running,
+            [requeued] = WorkItemStatus.Queued,
+            [stalled] = WorkItemStatus.Failed,
+        });
         work.StoreLog.Collector.GetSnapshot().Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             Level = LogLevel.Warning,
