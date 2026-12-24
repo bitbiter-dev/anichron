@@ -30,7 +30,7 @@ docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-ad
   --entrypoint sh anichron-worker -c 'chown -R "$APP_UID:$APP_UID" /data/proxies'
 ```
 
-A Worker that cannot write there stops at start, naming the folder and the uid it must belong to.
+A Worker that cannot write there stops at start, naming the folder and the uid it must belong to. A disk with no space left, or over its quota, only gets a warning: the Worker starts, so that deleting proxies can free space.
 
 ## Proxy disk
 
