@@ -5,6 +5,7 @@ using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Anichron.Tests.Integration.Work;
 
@@ -170,14 +171,17 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        return await new EfAssetInteractionWriter(db, TimeProvider.System).ApplyAsync(userId, assetId, change, ct);
+        return await InteractionWriter(db).ApplyAsync(userId, assetId, change, ct);
     }
 
     public async Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        return await new EfAssetInteractionWriter(db, TimeProvider.System).SetHiddenAsync(userId, assetIds, true, ct);
+        return await InteractionWriter(db).SetHiddenAsync(userId, assetIds, true, ct);
     }
+
+    private EfAssetInteractionWriter InteractionWriter(AnichronDbContext db)
+        => new(db, new FakeTimeProvider(Clock.Now.ToDateTimeOffset()));
 
     public async Task<List<AssetInteraction>> InteractionsAsync(CancellationToken ct)
     {
