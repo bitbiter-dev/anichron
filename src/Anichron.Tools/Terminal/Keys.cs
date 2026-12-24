@@ -1,7 +1,7 @@
 using System.Text;
 using System.Threading.Channels;
 
-namespace Anichron.Tools.HandsOn;
+namespace Anichron.Tools.Terminal;
 
 /// <summary>One read of a key: the key, no key within the timeout, or the end of the input.</summary>
 /// <param name="Key">The key read.</param>

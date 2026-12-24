@@ -284,7 +284,7 @@ internal static class ArchitectureRules
                 .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|{SharedTools})(\.|$))"))
             .Aggregate<IArchRule>((rules, rule) => rules.And(rule));
 
-    private static string SharedTools => "Processes|Done|Stryker";
+    private static string SharedTools => "Processes|Done|Stryker|Terminal";
 
     private static IEnumerable<string> ToolNamespaces()
         => ToolsAssembly.GetTypes()

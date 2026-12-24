@@ -11,44 +11,32 @@ Which issues must be closed first: `docs/agents/triage-labels.md`, "Release labe
 - **Each further beta** (`beta.2`, …) is the maintainer's decision, with no schedule.
 - **`v1.0.0`** also needs [ADR 0022](adr/0022-beta-keeps-what-people-made.md)'s conditions for 1.0.
 
-After 1.0, the number says what an upgrade asks of a self-hoster:
+After 1.0, the number says what an upgrade asks of a self-hoster. The wizard's version menu explains major, minor and patch (`ReleaseVersion.Next`).
 
-- **Major:** an upgrade needs manual action, a configuration change or a break in [ADR 0022](adr/0022-beta-keeps-what-people-made.md)'s data promise.
-- **Minor:** new features.
-- **Patch:** fixes only.
-
-## Prerequisites
-
-- The phase's gate is closed (above).
-- Before beta.1, the release prep PR is merged: it changes the README badge and `self-hosting.md`'s "No release exists yet" line, and its merge commit is the one tagged. Alpha.1 has none.
-- Master's CI run for the commit is green, and its `docker-publish` legs published `sha-<hash>` for every image.
-
-## Tag
+## Release
 
 ```bash
-git fetch origin
-git tag v1.0.0-beta.1 origin/master
-git push origin v1.0.0-beta.1
+scripts/release-wizard.sh
 ```
 
-The tag runs `.github/workflows/release.yml`, which runs `scripts/release.sh`: its header lists the checks, the tags each kind of version gets, and its exit codes. It takes minutes and runs no tests.
+Run it at a terminal, from an up-to-date checkout of master. It takes the maintainer from the version to the published release: the prerequisites, a look at the images in a throwaway stack, the signed tag, the release workflow and the upgrade note.
 
-When it fails, its log line says what to do: rerun the job, or move the tag to another master commit (`git push origin :refs/tags/<tag>`, then tag again).
-
-## Finish the draft
-
-The job opens a draft GitHub release with generated notes, a pre-release for `-LABEL.N`.
-
-1. When configuration or environment variables changed since the previous release, add the upgrade note ADR 0022 asks for.
-2. For alpha.1, say it is a dry run of the release path and not for use, and point to `edge` until beta.1.
-3. Publish it.
+- **Answers and overrides** are kept in the release's own public issue, labelled `release-record`.
+- **Stopping is safe.** The next run goes on with the open issue. Closing that issue gives the release up.
+- **Before beta.1**, merge the release prep PR (the README badge and `self-hosting.md`'s "No release exists yet" line) and release its merge commit.
 
 CI's `Upgrade` job migrates the newest published release, drafts skipped (`scripts/upgrade-check.sh`).
 
-## Stack check
+## When the release workflow fails
 
-Run the release once by hand, as a self-hoster would:
+The tag runs `.github/workflows/release.yml`, which runs `scripts/release.sh`: its header lists the checks and the tags each kind of version gets. Its log says what failed, and nothing is promoted before every check has passed.
 
-1. Follow `docs/self-hosting.md` with `ANICHRON_VERSION` in `src/.env` set to the version without its `v`.
-2. Pull and start the stack: `anichron-migrate` completes, and the API and Worker start healthy.
-3. Record the result on the release's PR or issue.
+- **Something outside failed** (GitHub, Docker Hub): rerun the job, then run the wizard again.
+- **The commit can't be released:** close the release's issue, then release another commit with the wizard. When no image has the version yet, delete the tag first (`git push origin :refs/tags/<tag>`) to use the version again. Otherwise keep the tag: the version is used up, and the wizard offers the next one.
+
+## Release keys
+
+Only a key in `.github/release-signers` signs a release, and only after a touch ([ADR 0030](adr/0030-a-release-promotes-the-image-master-published.md)). The file's header gives the line's format; its key's `.pub` file stays in `~/.ssh`. Add or replace a key through a PR; it signs only commits that list it.
+
+- **`hardware`:** a FIDO security key, `ssh-keygen -t ed25519-sk`.
+- **`touch-id`:** a Mac's Secure Enclave. Make the key with `sc_auth create-ctk-identity -l anichron-release -k p-256-ne -t bio`, then write its files with `/usr/bin/ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ""` in `~/.ssh`.

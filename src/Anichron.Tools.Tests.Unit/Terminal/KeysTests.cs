@@ -1,7 +1,7 @@
 using Anichron.Testing.Time;
-using Anichron.Tools.HandsOn;
+using Anichron.Tools.Terminal;
 
-namespace Anichron.Tools.Tests.Unit.HandsOn;
+namespace Anichron.Tools.Tests.Unit.Terminal;
 
 public sealed class KeysTests : IAsyncDisposable
 {

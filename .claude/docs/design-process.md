@@ -183,4 +183,4 @@ Show the rule failing on a deliberate violation in the PR.
 | `/improve-codebase-architecture` | A tool for the architecture review. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.
-`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Priority* and *Ideas* sections.
+`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Release records*, *Priority* and *Ideas* sections.

@@ -20,7 +20,7 @@ internal static partial class Report
 {
     private const int lastRank = int.MaxValue;
     private const string whyHeader = "| # | Title | Labels | Why |";
-    private static string[] Skipped => ["needs-info", "wontfix"];
+    private static string[] Skipped => ["needs-info", "wontfix", "release-record"];
 
     public static string Render(Snapshot snapshot, Filters filters)
     {

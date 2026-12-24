@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Anichron.Tools.HandsOn;
+namespace Anichron.Tools.Terminal;
 
 internal static class DraggedPaths
 {

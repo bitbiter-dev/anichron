@@ -37,7 +37,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land | mutation-changed | mutation-report | ui-mutation | dod | next-work | hands-on [<argument>...]{Environment.NewLine}");
+            $"usage: Anichron.Tools land | mutation-changed | mutation-report | ui-mutation | dod | next-work | hands-on | release-wizard [<argument>...]{Environment.NewLine}");
         runner.Calls.Should().BeEmpty();
     }
 
@@ -128,7 +128,8 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData(1, "ui-mutation: git rev-parse failed: fatal: not a git repository", "ui-mutation", "setup")]
     [InlineData(2, "dod: usage: scripts/dod.sh context <pr> | apply <pr> | check", "dod")]
     [InlineData(2, "next-work: unknown option: --nope", "next-work", "--nope")]
-    [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check]", "hands-on", "now")]
+    [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check | floor]", "hands-on", "now")]
+    [InlineData(2, "release-wizard: usage: scripts/release-wizard.sh", "release-wizard", "now")]
     public async Task EachTool_RunsByItsName(int code, string said, params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(code);
