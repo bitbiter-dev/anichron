@@ -50,33 +50,20 @@ internal sealed class WorkGate : IAsyncDisposable
 
     public async Task<int> BlockedByAsync(int blocker, Task blocked, CancellationToken ct)
     {
-        var pid = await PollAsync(blocker, () => blocked.IsCompleted, ct);
-        return pid ?? throw new InvalidOperationException(
-            $"The operation ended without being blocked by backend {blocker}.", blocked.Exception);
-    }
-
-    /// <summary>The backend running the operation once it is blocked by the blocker, or null when it ends unblocked.</summary>
-    /// <param name="blocker">The blocking backend.</param>
-    /// <param name="blocked">The operation.</param>
-    /// <param name="ct">Cancels the wait.</param>
-    public Task<int?> BlockedOrDoneAsync(int blocker, Task blocked, CancellationToken ct)
-        => PollAsync(blocker, () => blocked.IsCompleted, ct);
-
-    private async Task<int?> PollAsync(int blocker, Func<bool> done, CancellationToken ct)
-    {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(Timeline.DefaultSilenceLimit);
         await using var command = new NpgsqlCommand(
             "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND @blocker = ANY(pg_blocking_pids(pid))",
             connection);
         command.Parameters.AddWithValue(nameof(blocker), blocker);
-        while (!done())
+        while (!blocked.IsCompleted)
         {
             if (await command.ExecuteScalarAsync(limit.Token) is int pid)
                 return pid;
         }
 
-        return null;
+        throw new InvalidOperationException(
+            $"The operation ended without being blocked by backend {blocker}.", blocked.Exception);
     }
 
     public async Task OpenAsync(CancellationToken ct)

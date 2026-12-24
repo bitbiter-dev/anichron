@@ -5,6 +5,7 @@ using Anichron.Core.Work;
 using Anichron.Testing.Domain;
 using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Testing;
 
 namespace Anichron.Tests.Integration.Work;
 
@@ -44,7 +45,9 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
 
     public StubClock Clock { get; } = new(Start);
 
-    public EfWorkItemStore Store => new(this);
+    public FakeLogger<EfWorkItemStore> StoreLog { get; } = new();
+
+    public EfWorkItemStore Store => new(this, StoreLog);
 
     public EfWorkerPresenceStore Presences => new(this);
 

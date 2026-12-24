@@ -261,7 +261,7 @@ public sealed class LockOrderTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task EnqueueAsync_UnscopedWhileTheRequestersDeletionWaitsForARelease_NoDeadlockAsync()
+    public async Task EnqueueAsync_UnscopedWhileTheRequestersDeletionWaitsForARelease_GoesThroughWithoutWaitingAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
@@ -272,16 +272,15 @@ public sealed class LockOrderTests(PostgresServer server)
         var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
         var releaser = await gate.BlockedByAsync(gate.Backend, releasing, Ct);
         var stopping = work.StopUserAsync(admin, Ct);
-        var stopper = await gate.BlockedByAsync(releaser, stopping, Ct);
-        var enqueuing = work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin);
-        await gate.BlockedOrDoneAsync(stopper, enqueuing, Ct);
+        await gate.BlockedByAsync(releaser, stopping, Ct);
+        var enqueued = await work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
         await gate.OpenAsync(Ct);
-        await Task.WhenAll(releasing, stopping, enqueuing).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+        await Task.WhenAll(releasing, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
         (await stopping).Should().Be(UserStopOutcome.Deleted);
         var released = await work.ItemAsync(running.Attempt.Id, Ct);
         (released.Status, released.Error).Should().Be((WorkItemStatus.Cancelled, EfWorkItemStore.SupersededError));
-        var waiting = await work.ItemAsync((await enqueuing)!.Id, Ct);
+        var waiting = await work.ItemAsync(enqueued!.Id, Ct);
         (waiting.Status, waiting.RequestedBy).Should().Be((WorkItemStatus.Queued, null));
     }
 
@@ -292,7 +291,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var user = await work.UserWithConfigsInOrderAsync("mira", [FirstById, LastById], Ct);
         var onLast = await work.EnqueueAsync(new ScopedPayload(LastById), Ct);
         work.Clock.Now = At(1);
-        var onLow = await work.EnqueueAsync(new ScopedPayload(FirstById), Ct);
+        var onFirst = await work.EnqueueAsync(new ScopedPayload(FirstById), Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await using var gate = await WorkGate.HoldingAsync(server, work, $"""
@@ -308,7 +307,7 @@ public sealed class LockOrderTests(PostgresServer server)
 
         (await stopping).Should().Be(UserStopOutcome.Stopping);
         (await work.ItemAsync(onLast, Ct)).Status.Should().Be(WorkItemStatus.Failed);
-        (await work.ItemAsync(onLow, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
+        (await work.ItemAsync(onFirst, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
     }
 
     [Fact]
