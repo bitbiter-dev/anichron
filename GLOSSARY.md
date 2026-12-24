@@ -116,6 +116,14 @@ _Avoid_: Replaced, clobbered
 A Live Photo's video whose photo now has another video. It stays soft-deleted even while its file is still in storage, because it is never a memory of its own.
 _Avoid_: Replaced, orphaned video, let-go video
 
+**Proxy**:
+A smaller copy of a photo or video that Anichron makes to show it. The original in storage is never changed.
+_Avoid_: Thumbnail (for every kind), cache
+
+**Proxy disk**:
+The disk that holds the proxies.
+_Avoid_: Cache disk, proxy cache
+
 **Library**:
 The three lists of a user's memories kept out of their stories, as Settings shows them: Hidden, Removed (the soft-deleted ones) and Undated. Removed and Undated are marked new when something arrived in them since the user last opened that list.
 _Avoid_: Back rooms, archive, trash
