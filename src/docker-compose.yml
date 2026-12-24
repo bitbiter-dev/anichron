@@ -132,8 +132,8 @@ services:
   # - Mount only that user's storage folder, at /data/originals/<user>, and
   #   set WORKER__ROOTPATH to the same container path.
   # - The worker runs as WORKER_RUN_AS, a uid:gid pair, or as its image's user
-  #   when that is empty. That user must own the proxy folder and may read
-  #   every user's originals (docs/self-hosting.md, "Storage").
+  #   when that is empty. That user must own the proxy folder and be able to
+  #   read every user's originals (docs/self-hosting.md, "Storage").
   # - Remove the `devices` and `group_add` blocks if you have no Intel GPU.
   #   With one, set RENDER_GID to the group of its render node:
   #     stat -c %g /dev/dri/renderD128
