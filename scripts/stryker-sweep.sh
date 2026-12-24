@@ -45,37 +45,60 @@ for ((i = 0; i < ${#args[@]}; i++)); do
 done
 args+=(--config-file ../stryker-config.json --solution ../Anichron.slnx --test-project "../$tests")
 
-# show_dots <total>: reads the dots up to the blank line after them. A log line
-# among them is shown as it is; an errored mutant has no dot.
+# say_count: shows show_dots' counts.
+say_count() {
+  echo "mutation progress: $tested of $total tested, $survived survived, $timed_out timed out, $errored errored"
+  shown=$SECONDS
+}
+
+# count_mark: adds the mark show_dots holds, if any, to its counts.
+count_mark() {
+  case "$mark" in
+    '') return ;;
+    S) survived=$((survived + 1)) ;;
+    T) timed_out=$((timed_out + 1)) ;;
+    E) errored=$((errored + 1)) ;;
+  esac
+  mark=''
+  tested=$((tested + 1))
+  if [ "$tested" -lt "$total" ] && [ $((SECONDS - shown)) -ge "${STRYKER_PROGRESS_SECONDS:-30}" ]; then
+    say_count
+  fi
+}
+
+# show_dots <total>: counts the dots reporter's marks until <total> are in, and
+# shows any other text among them. A mark is held until the next character
+# tells it from the first letter of a text.
 show_dots() {
-  local total=$1 tested=0 survived=0 timed_out=0 shown=$SECONDS line_start=false char rest
-  say_count() { echo "mutation progress: $tested of $total tested, $survived survived, $timed_out timed out"; }
+  local char rest in_dots=false
+  total=$1 tested=0 survived=0 timed_out=0 errored=0 mark='' shown=$SECONDS
   while IFS= read -r -n 1 char; do
     case "$char" in
+      [.STE])
+        count_mark
+        mark=$char
+        in_dots=true ;;
+      $'\e')
+        count_mark
+        IFS= read -r -dm rest ;;
       '')
-        if $line_start; then break; fi
-        line_start=true
-        continue ;;
-      $'\e') IFS= read -r -dm rest; continue ;;
-      .) ;;
-      S) survived=$((survived + 1)) ;;
-      T) timed_out=$((timed_out + 1)) ;;
+        count_mark
+        [ "$tested" -lt "$total" ] || break
+        $in_dots || echo
+        in_dots=false ;;
       *)
+        [ "$char" != '[' ] || count_mark
         IFS= read -r rest
-        printf '%s\n' "$char$rest"
-        line_start=true
-        continue ;;
+        printf '%s\n' "$mark$char$rest"
+        mark=''
+        in_dots=false ;;
     esac
-    line_start=false
-    tested=$((tested + 1))
-    if [ "$tested" -lt "$total" ] && [ $((SECONDS - shown)) -ge "${STRYKER_PROGRESS_SECONDS:-30}" ]; then
-      say_count
-      shown=$SECONDS
-    fi
   done
+  count_mark
   say_count
 }
 
+# show_output: shows Stryker's output from stdin, its dots as counts.
 show_output() {
   local line
   while IFS= read -r line || [ -n "$line" ]; do
