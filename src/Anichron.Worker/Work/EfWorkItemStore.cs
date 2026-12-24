@@ -170,7 +170,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         if (await running.Select(w => new Scope(w.RequestedBy, w.StorageConfigId)).ToListAsync(ct) is not [var scope])
             return true;
 
-        await db.LockRequesterThenConfigAsync(scope.RequestedBy, scope.StorageConfigId, ct);
+        _ = await db.LockRequesterThenConfigAsync(scope.RequestedBy, scope.StorageConfigId, ct);
         var stall = recovery is null ? 0 : 1;
         try
         {

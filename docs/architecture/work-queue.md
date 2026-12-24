@@ -52,7 +52,7 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
 An admin disables, enables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`), each through `IStorageConfigStopper`; an enable that went ahead queues a crawl (`AdminStorageConfigService.EnableAsync`).
 
 - `EfStorageConfigStopper` runs each in one transaction that locks the config row. A stop marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to write and answer is `StopDecision`.
-- **Lock order: user, then config, then item.** Every write that locks more than one of them follows it, or passes over locked rows so it never waits. A write that queues an item takes the first two through `WorkItemLocks`. `LockOrderTests` has a test per known cycle; a new locker adds its own.
+- **Lock order: user, then config, then item.** Every write that locks more than one of them follows it, or passes over locked rows so it never waits. A write that queues an item takes the first two through `WorkQueueLocks`. `LockOrderTests` has a test per known cycle; a new locker adds its own.
   - The claim share-locks the configs with queued work before an item, and passes over a config that is locked, such as one being stopped.
   - A release or a recovered lease returns each item in a transaction of its own, so it holds one item's locks at a time (`EfWorkItemStore.ReturnToQueueAsync`).
   - The removal tick (`IStorageConfigRemovals.CompleteAsync`) and retention (`DeleteFinishedBeforeAsync`) pass over locked rows; the next run picks them up.

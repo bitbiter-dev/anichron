@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Work;
 
-public static class WorkItemLocks
+public static class WorkQueueLocks
 {
     /// <summary>
-    /// Locks an item's requester, then its storage config, before the item is written as queued. Call it inside a
+    /// Locks an item's requester, then its storage config, before the item is written. Call it inside a
     /// transaction; the locks last until that ends. The order is a rule: <c>docs/architecture/work-queue.md</c>, "Lock order".
     /// </summary>
     /// <param name="db">The context whose transaction takes the locks.</param>
