@@ -93,6 +93,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 | `mutate` | Exclusions listed one by one (ADR 0005) |
 | `ignore-methods` | Logging and unreachable throws (ADR 0005) |
 | `thresholds` | `break`, `low`, `high` all `100` |
+| `reporters` | `dots`, which `scripts/stryker-sweep.sh` shows as a count. Never `progress`: into a pipe it shows nothing until the end |
 | `since` | Disabled; read only by a run for changed tests ("Changed tests in CI") |
 | `concurrency` | The hosted runner's vCPU count. Raise it only with the runner size: timeouts count as detected and inflate the score |
 

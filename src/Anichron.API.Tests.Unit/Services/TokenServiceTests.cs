@@ -421,13 +421,15 @@ public sealed class TokenServiceTests : IAsyncDisposable
     public async Task RefreshAsync_ASimultaneousRefreshRotatedTheSuccessorFirst_RevokesEverySessionAndReturnsTokenInvalid()
     {
         var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
-        var fixture = new TestFixture(timeline).WithToken(RotatedToken(user, FixedNow)).LosingRotationsOf(SuccessorId);
+        var presented = RotatedToken(user, FixedNow);
+        var fixture = new TestFixture(timeline).WithToken(presented, presented, null!).LosingRotationsOf(SuccessorId);
         var testee = fixture.CreateTestee();
         timeline.Clock.Advance(TimeSpan.FromSeconds(1));
 
         var result = await testee.RefreshAsync(ValidRawToken, CancellationToken.None);
 
         result.Error().Should().Be(new RefreshTokenInvalid());
+        await fixture.Tokens.Received(1).RotateAsync(SuccessorId, Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.Received(1).RevokeAllActiveByUserIdAsync(
             user.Id, FixedNow + Duration.FromSeconds(1), Arg.Any<CancellationToken>());
     }
