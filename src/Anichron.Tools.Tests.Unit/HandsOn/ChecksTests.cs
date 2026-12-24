@@ -7,24 +7,17 @@ public sealed class ChecksTests
 {
     private static JsonObject Commands => new() { ["fast"] = 0, ["normal"] = 0, ["expire-session"] = 1, ["unlock"] = 0, ["due"] = 1, ["delete"] = 0 };
 
+    private static JsonArray Cases => ["undated", "scenario-move"];
+
     private static IReadOnlyList<string> Validate(Action<JsonNode>? change = null)
     {
         var checks = HandsOnFixture.Checks();
         change?.Invoke(checks);
-        return Checks.Validate(checks, Commands);
+        return Checks.Validate(checks, Commands, Cases);
     }
 
     [Fact]
     public void AValidFile_HasNoErrors() => Validate().Should().BeEmpty();
-
-    [Fact]
-    public void TheRealChecksFile_HasNoErrors()
-    {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
-        var real = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "tools/hands-on/checks.json")));
-
-        Checks.Validate(real, Commands).Should().BeEmpty();
-    }
 
     [Fact]
     public void ADuplicateCheckId_Fails()
@@ -124,6 +117,11 @@ public sealed class ChecksTests
         => Validate(c => c["areas"]![0]!["setup"] = null).Should().BeEmpty();
 
     [Fact]
+    public void ACaseTheTestbedDoesNotDefine_Fails()
+        => Validate(c => c["areas"]![1]!["checks"]![0]!["text"] = "Open `undated`, `scenario-mvoe` and `CHECKLIST.md`, then `scenario-move`.")
+            .Should().Equal("check home.a: unknown case scenario-mvoe", "check home.a: unknown case CHECKLIST.md");
+
+    [Fact]
     public void ACheckIdEndingInAnythingElse_Fails()
         => Validate(c => c["areas"]![1]!["checks"]![0]!["id"] = "home.anything-else")
             .Should().Equal("check home.anything-else: ids ending in .anything-else are reserved for anything-else entries");
@@ -135,7 +133,7 @@ public sealed class ChecksTests
     [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"}}""", "areas: a list")]
     [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"},"areas":{}}""", "areas: a list")]
     public void TheTopLevel_NeedsDevicesAndAreas(string document, string error)
-        => Checks.Validate(JsonNode.Parse(document), Commands).Should().Equal(error);
+        => Checks.Validate(JsonNode.Parse(document), Commands, Cases).Should().Equal(error);
 
     [Fact]
     public void ACheckWithoutDevicesOrAnAreaWithoutChecks_IsReportedOnce()
@@ -144,7 +142,8 @@ public sealed class ChecksTests
                     {"devices":{"phone":"Phone"},"areas":[{"id":"a","name":"A","summary":"S","startIn":"I","tapAround":"T"},
                       {"id":"b","name":"B","summary":"S","startIn":"I","tapAround":"T","checks":[{"id":"b.1","text":"x","blocking":true,"refs":[]}]}]}
                     """),
-                Commands)
+                Commands,
+                Cases)
             .Should().Equal("area a: checks is missing or not a array", "check b.1: devices is missing or not a array");
 
     [Fact]

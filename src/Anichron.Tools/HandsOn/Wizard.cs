@@ -32,9 +32,10 @@ internal sealed record WizardSeams(
 /// A run asks for the device; when that device has unfinished reports, a menu lists them, to resume or abandon one or
 /// start a new run. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and
 /// the area's answers to undo; an abandon marks the report finished. A new run has the testbed pull the latest build and
-/// offers to reload onto it, then asks for the scope (<see cref="Scopes"/>), the areas and the OS and browser versions.
-/// Either way, before the first check the testbed's API and Worker must run, fast mode left on is offered to be ended,
-/// and <c>scripts/testbed.sh phone</c> must succeed. An area the run leaves out is not shown, set up or recorded.
+/// offers to reload onto it, offers the testbed's baseline, then asks for the scope (<see cref="Scopes"/>), the areas
+/// and the OS and browser versions. Either way, before the first check the testbed's API and Worker must run, fast mode
+/// left on is offered to be ended, and <c>scripts/testbed.sh phone</c> must succeed. An area the run leaves out is not
+/// shown, set up or recorded.
 /// </para>
 /// <para>
 /// Each area opens with its summary and the state to start in; then the wizard runs its setup (a failed one is tried
@@ -147,7 +148,9 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
         var commands = await seams.Testbed.CommandsAsync(ct)
             ?? throw new ToolStopException($"cannot read the commands' arguments from {seams.Testbed.Path}");
-        var errors = Checks.Validate(checks, commands);
+        var cases = await seams.Testbed.CasesAsync(ct)
+            ?? throw new ToolStopException($"cannot read the cases' ids from {seams.Testbed.Path}");
+        var errors = Checks.Validate(checks, commands, cases);
         if (errors.Count > 0)
             throw new ToolStopException(string.Join('\n', errors));
     }
@@ -255,6 +258,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
 
         await LatestBuildAsync(await RunningStatusAsync(ct), ct);
+        await BaselineAsync(ct);
         var status = await RunningStatusAsync(ct);
         await PrepareAsync(status, ct);
         var scope = await PickAsync("Scope?", Scopes, option => option.Choice, ct);
@@ -376,6 +380,12 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         result["knobs"] = status?["knobs"]?.DeepClone();
         result["build"] = status?["build"]?.DeepClone();
         result["answeredAt"] = at;
+    }
+
+    private async Task BaselineAsync(CancellationToken ct)
+    {
+        while ((await ChooseAsync("Enter baseline  s skip", "_s", 0, ct)).IsEnter && !await TestbedRunAsync(["baseline"], ct))
+            await SayAsync("  the baseline failed\n");
     }
 
     private async Task LatestBuildAsync(JsonObject status, CancellationToken ct)

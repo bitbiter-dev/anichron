@@ -18,6 +18,8 @@ testbed="$work/repo/testbed"
 # `compose up` also records the image and port it was given; psql records its stdin and prints
 # $work/psql-out. With $work/no-api present, no container runs; with $work/db-tmpfs, the database is on
 # tmpfs. With $work/up-fails, `up` fails; with $work/migrate-fails too, anichron-migrate exited 1.
+# `stop` and `start` of the API set and clear $work/api-stopped, and it runs no container meanwhile.
+# The generator's `prepare` prints $work/prepare-out, by default that nothing changed.
 # With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
 cat > "$work/bin/docker" <<FAKE
@@ -27,7 +29,12 @@ env_of() { cat "$work/\$1-env" 2>/dev/null | jq -Rnc '[inputs]'; }
 args=" \$* "
 case "\$args" in
   *' ps -q '*) [ ! -f "$work/ps-fails" ] || exit 1 ;;&
-  *' ps -q anichron-api '*) [ -f "$work/no-api" ] || echo api-container ;;
+  *' ps -q anichron-api '*) [ -f "$work/no-api" ] || [ -f "$work/api-stopped" ] || echo api-container ;;
+  *' stop anichron-api '*) touch "$work/api-stopped" ;;
+  *' start --wait anichron-api '*) rm -f "$work/api-stopped" ;;
+  *' /tools/testbed.py cases '*) echo '["undated", "scenario-move"]' ;;
+  *' /tools/testbed.py scenarios '*) echo '["move", "restore"]' ;;
+  *' /tools/testbed.py prepare '*) cat "$work/prepare-out" 2>/dev/null || echo '{"changed": false, "hide": [], "star": []}' ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
   *' ps --all --format {{.ExitCode}} anichron-migrate '*) if [ -f "$work/migrate-fails" ]; then echo 1; else echo 0; fi ;;
@@ -57,10 +64,11 @@ esac
 FAKE
 chmod +x "$work/bin/docker"
 
-# A fake sleep, so a wait loop only records its pauses.
+# A fake sleep, so a wait loop only records its pauses. With $work/sleep-holds, it lasts until that file goes.
 cat > "$work/bin/sleep" <<FAKE
 #!/usr/bin/env bash
 echo "\$*" >> "$work/sleeps"
+while [ -f "$work/sleep-holds" ]; do /bin/sleep 0.05; done
 FAKE
 chmod +x "$work/bin/sleep"
 
@@ -74,19 +82,34 @@ exit 0
 FAKE
 chmod +x "$work/bin/tailscale"
 
-# A fake curl for setup: the admin, mira and alice sign in, and both have their storage config. A health
-# check records its arguments in $work/health-calls, and fails with $work/unhealthy present.
+# A fake curl: the admin, mira and alice sign in, both have their storage config, and a crawl succeeds at
+# once. Each call is recorded in $work/calls as `curl <method> <path>`. With $work/scratch-user there is a
+# user scratch, whose deletion answers 409 once per line of $work/scratch-running and then removes the user.
+# A health check records its arguments in $work/health-calls, and fails with $work/unhealthy present.
 cat > "$work/bin/curl" <<FAKE
 #!/usr/bin/env bash
-case "\${*: -1}" in
-  */healthz) echo "\$*" >> "$work/health-calls"; [ ! -f "$work/unhealthy" ] || exit 22; exit 0 ;;
-  */auth/login/mobile) body='{"accessToken":"token"}' ;;
-  */users) body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"}]' ;;
+method="\$3" url="\${*: -1}" code=200
+printf '%s\n' curl "\$method" "\${url#*/api/v1}" '' >> "$work/calls"
+case "\$method \$url" in
+  *'/healthz') echo "\$*" >> "$work/health-calls"; [ ! -f "$work/unhealthy" ] || exit 22; exit 0 ;;
+  *'/auth/login/mobile') body='{"accessToken":"token"}' ;;
+  'DELETE '*/users/s)
+    if [ -s "$work/scratch-running" ]; then
+      code="\$(head -n 1 "$work/scratch-running")"; sed -i.bak 1d "$work/scratch-running"
+      body='{"code":"internal"}'; [ "\$code" = 409 ] && body='{"code":"user_work_running"}'
+    else
+      code=204 body=''; rm "$work/scratch-user"
+    fi ;;
+  *'/users')
+    body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"}]'
+    [ -f "$work/scratch-user" ] && body='[{"username":"mira","id":"m"},{"username":"scratch","id":"s"}]' ;;
   *userId=m) body='[{"rootPath":"/data/originals/mira","id":"c"}]' ;;
   *userId=a) body='[{"rootPath":"/data/originals/alice","id":"d"}]' ;;
+  *'/admin/work-items')
+    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}' ;;
   *) body='{}' ;;
 esac
-printf '%s\n200' "\$body"
+printf '%s\n%s' "\$body" "\$code"
 FAKE
 chmod +x "$work/bin/curl"
 
@@ -356,7 +379,7 @@ assert_no_path 'and serves nothing' "$work/tailscale-calls"
 rm "$work/no-api"
 run phone extra
 assert_eq 'phone takes no argument' 2 "$status"
-out=$("$script" arities phone 2>&1); status=$?
+run arities phone
 assert_eq 'no check may run phone' "2 not a command a check may run: phone" "$status $out"
 
 echo "a failed migrate"
@@ -392,6 +415,16 @@ assert_eq 'logs takes two times' 2 "$status"
 echo "SQL on the testbed's database"
 
 psql_call="exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F   -U anichron_device -d anichron -v"
+
+# assert_psql <label> <fragment>: the last run's statements held the fragment.
+assert_psql() {
+  grep -qF -- "$2" "$work/psql-in" && pass "$1" || fail "$1" "$2" "$(cat "$work/psql-in" 2>/dev/null)"
+}
+
+# assert_out <label> <fragment>: the last run printed the fragment.
+assert_out() {
+  [[ "$out" == *"$2"* ]] && pass "$1" || fail "$1" "$2" "$out"
+}
 
 # assert_sql <label> <command> <value> <statement fragment>: the value reaches psql only as :'name'.
 assert_sql() {
@@ -435,6 +468,46 @@ assert_eq 'unlock takes no user' 2 "$status"
 assert_sql 'due' due TokenCleanup 'make_interval(hours => s."IntervalHours")'
 [[ "$out" == *'TokenCleanup is not a periodic kind'* ]] && pass 'an unknown kind is named' || fail 'an unknown kind is named' 'TokenCleanup is not a periodic kind' "$out"
 
+assert_sql 'unsee' unsee "o'brien" 'DELETE FROM "SeenDays"'
+assert_out 'and names an unknown user' "no user o'brien"
+assert_sql 'unvisit' unvisit "o'brien" 'DELETE FROM "LibraryVisits"'
+assert_sql 'default-settings' default-settings "o'brien" 'UPDATE "Users"'
+for column in '"Language" = NULL' '"Glass_Blur" = NULL' '"Glass_Opacity" = NULL' \
+  '"StoryOpeningEnabled" = TRUE' '"StoryReactionsEnabled" = TRUE' '"StoryYearChangeEnabled" = TRUE'; do
+  assert_psql "default-settings sets $column" "$column"
+done
+
+echo '1 40 25' > "$work/psql-out"
+run hide mira 25
+assert_eq 'hide succeeds' 0 "$status"
+called "$psql_call name=mira -v value=25" && pass 'hide binds the user and the count' \
+  || fail 'hide binds the user and the count' 'name=mira -v value=25' "$(cat "$work/calls")"
+assert_psql "hide leaves the feature folders' cases alone" "NOT LIKE 'features/%'"
+assert_out 'hide says how many it hid' "hid 25 of mira's memories"
+echo '1 12 0' > "$work/psql-out"
+run hide mira 25
+assert_eq 'hide fails when fewer are shown' 1 "$status"
+assert_out 'and says how many there are' 'mira has only 12 memories to hide'
+echo '0 0 0' > "$work/psql-out"
+run hide nobody 25
+assert_out 'hide names an unknown user' 'no user nobody'
+for count in 0 -1 many 2.5; do
+  run hide mira "$count"
+  assert_eq "hide of $count memories is a usage error" 2 "$status"
+done
+
+echo '25 25' > "$work/psql-out"
+run age-hides mira 40
+assert_eq 'age-hides succeeds' 0 "$status"
+called "$psql_call name=mira -v value=40" && pass 'age-hides binds the user and the days' \
+  || fail 'age-hides binds the user and the days' 'name=mira -v value=40' "$(cat "$work/calls")"
+assert_psql 'age-hides moves HiddenAt back' "make_interval(days => :'value'::int)"
+echo '0 0' > "$work/psql-out"
+run age-hides mira 40
+assert_eq 'age-hides with nothing hidden fails' 1 "$status"
+run age-hides mira soon
+assert_eq 'age-hides of no number of days is a usage error' 2 "$status"
+
 # due_run <poll answers...>: runs due with the database's clock, a backdate of 3 items, then the polls.
 due_run() {
   local queue="$work/queue"
@@ -448,10 +521,9 @@ due_run() {
 due_run 0 0 1
 assert_eq 'due succeeds once the kind is queued' 0 "$status"
 assert_eq 'due polls until then' 2 "$(wc -l < "$work/sleeps" | tr -d ' ')"
-called "name=TokenCleanup -v since=2026-12-10 10:00:00+00" \
-  && pass "due binds the database's time before the backdate as since" || fail "due binds the database's time before the backdate as since" 'since=2026-12-10 10:00:00+00' "$(cat "$work/calls")"
-grep -qF '"RequestedAt" >= :'"'since'"'::timestamptz' "$work/psql-in" \
-  && pass 'due counts items requested since the backdate' || fail 'due counts items requested since the backdate' 'RequestedAt >= since' "$(cat "$work/psql-in")"
+called "name=TokenCleanup -v value=2026-12-10 10:00:00+00" \
+  && pass "due binds the database's time before the backdate as value" || fail "due binds the database's time before the backdate as value" 'value=2026-12-10 10:00:00+00' "$(cat "$work/calls")"
+assert_psql 'due counts items requested since the backdate' '"RequestedAt" >= :'"'value'"'::timestamptz'
 [[ "$out" == *'TokenCleanup is queued (3 finished items backdated)'* ]] && pass 'due says the kind is queued' || fail 'due says the kind is queued' 'TokenCleanup is queued' "$out"
 
 due_run
@@ -476,15 +548,170 @@ run
 called 'python /tools/testbed.py generate' \
   && pass 'a changed generator generates the library again' || fail 'a changed generator generates the library again' 'testbed.py generate' "$(cat "$work/calls")"
 
+echo "scratch"
+
+mkdir -p "$testbed/scratch/deep"; touch "$testbed/scratch/deep/a.jpg" "$testbed/scratch/.hidden" "$work/scratch-user"
+printf '409\n409\n' > "$work/scratch-running"
+run scratch
+assert_eq 'scratch succeeds' 0 "$status"
+[ ! -e "$work/scratch-user" ] && pass 'scratch deletes the user through the admin API' \
+  || fail 'scratch deletes the user through the admin API' 'DELETE /users/s' "$(cat "$work/calls")"
+assert_eq 'and asks again while work runs on it' 2 "$(wc -l < "$work/sleeps" | tr -d ' ')"
+assert_eq 'and leaves an empty folder' '' "$(ls -A "$testbed/scratch")"
+rmdir "$testbed/scratch"
+run scratch
+assert_eq 'scratch with no user scratch succeeds' 0 "$status"
+not_called 'curl DELETE' && pass 'and deletes nobody' || fail 'and deletes nobody' 'no DELETE' "$(cat "$work/calls")"
+[ -d "$testbed/scratch" ] && pass 'and makes the folder' || fail 'and makes the folder' "$testbed/scratch" "$(ls -A "$testbed")"
+touch "$work/scratch-user"; echo 500 > "$work/scratch-running"
+run scratch
+assert_eq 'scratch fails at once on any other refusal' '1 0' "$status $(cat "$work/sleeps" 2>/dev/null | wc -l | tr -d ' ')"
+rm -f "$work/scratch-user"
+
+echo "outage"
+
+# eventually <command...>: waits for the detached timer to make the command succeed.
+eventually() {
+  local tries
+  for ((tries = 0; tries < 200; tries++)); do
+    "$@" && return
+    /bin/sleep 0.05
+  done
+  return 1
+}
+api_runs() { [ ! -e "$work/api-stopped" ]; }
+outage_over() { api_runs && [ ! -e "$testbed/.outage" ]; }
+
+run outage-end
+assert_eq 'outage-end with no outage succeeds' 0 "$status"
+[ ! -e "$work/calls" ] && pass 'and touches no container' || fail 'and touches no container' 'no calls' "$(cat "$work/calls")"
+
+touch "$work/sleep-holds"
+run outage 45
+assert_eq 'outage succeeds before it ends' 0 "$status"
+! api_runs && pass 'outage stops the API' || fail 'outage stops the API' 'compose stop anichron-api' "$(cat "$work/calls")"
+first="$(cat "$testbed/.outage")"
+kill -0 "$first" && pass 'and leaves its timer running' || fail 'and leaves its timer running' 'a live pid' "$first"
+eventually test -s "$work/sleeps"
+assert_eq 'for the seconds given' 45 "$(cat "$work/sleeps")"
+run outage 60
+gone() { ! kill -0 "$first" 2>/dev/null; }
+eventually gone && pass 'a second outage replaces the timer' || fail 'a second outage replaces the timer' "$first ended" 'it runs'
+! api_runs && pass 'and the API stays stopped' || fail 'and the API stays stopped' stopped running
+first="$(cat "$testbed/.outage")"
+run outage-end
+assert_eq 'outage-end succeeds' 0 "$status"
+outage_over && pass 'outage-end starts the API' || fail 'outage-end starts the API' 'start --wait anichron-api' "$(cat "$work/calls")"
+eventually gone && pass 'and ends the timer' || fail 'and ends the timer' "$first ended" 'it runs'
+
+run outage 45
+rm "$work/sleep-holds"
+eventually outage_over && pass 'an outage ends on its own' || fail 'an outage ends on its own' 'the API started' "$(cat "$work/calls")"
+
+/bin/sleep 30 & other=$!
+echo "$other" > "$testbed/.outage"
+run outage-end
+kill -0 "$other" 2>/dev/null && pass "a stale pid's new process is left alone" || fail "a stale pid's new process is left alone" "$other alive" 'killed'
+kill "$other"
+outage_over && pass 'and the API is started' || fail 'and the API is started' 'start --wait anichron-api' "$(cat "$work/calls")"
+
+touch "$work/no-api"
+run outage 45
+assert_eq 'outage with no API running fails' 1 "$status"
+[ ! -e "$testbed/.outage" ] && pass 'and leaves no timer' || fail 'and leaves no timer' 'no .outage' 'one'
+rm "$work/no-api"
+run outage never
+assert_eq 'outage of no number of seconds is a usage error' 2 "$status"
+
+echo "scenarios"
+
+crawl_call='curl POST /admin/work-items'
+move_call='python /tools/testbed.py scenario move'
+echo '1 1' > "$work/psql-out"
+run move
+assert_eq 'a scenario on its Before state succeeds' 0 "$status"
+before 'python /tools/testbed.py prepare move' "$move_call" && before "$move_call" "$crawl_call" \
+  && pass 'it is prepared, runs, then is crawled' || fail 'it is prepared, runs, then is crawled' "prepare, $move_call, $crawl_call" "$(cat "$work/calls")"
+assert_eq 'and crawls once' 1 "$(grep -c '^/admin/work-items$' "$work/calls")"
+not_called 'psql' && pass 'a scenario with no Before state writes no row' || fail 'a scenario with no Before state writes no row' 'no psql' "$(cat "$work/calls")"
+
+echo '{"changed": true, "hide": ["features/a.jpg"], "star": ["features/b.jpg"]}' > "$work/prepare-out"
+echo '2 2' > "$work/psql-out"
+run move
+assert_eq 'a scenario run again succeeds' 0 "$status"
+before "$crawl_call" 'psql' && before 'psql' "$move_call" \
+  && pass 'it crawls the reset folder, then sets the Before state, then acts' \
+  || fail 'it crawls the reset folder, then sets the Before state, then acts' "$crawl_call, psql, $move_call" "$(cat "$work/calls")"
+assert_eq 'and crawls twice for the reset, once for what it did' 3 "$(grep -c '^/admin/work-items$' "$work/calls")"
+called 'name=mira -v value={"features/a.jpg":"hide","features/b.jpg":"star"}' && pass 'the paths reach psql as a value' \
+  || fail 'the paths reach psql as a value' 'value={...}' "$(cat "$work/calls")"
+echo '2 1' > "$work/psql-out"
+run move
+assert_eq 'a Before path that is no asset fails' 1 "$status"
+not_called "$move_call" && pass 'and the scenario does not run' || fail 'and the scenario does not run' "no $move_call" "$(cat "$work/calls")"
+rm "$work/prepare-out"
+
+run nonsense
+assert_eq 'an unknown command is a usage error' 2 "$status"
+assert_out 'and lists the scenarios' 'scenarios: move, restore'
+
+echo "baseline"
+
+echo '1 1' > "$work/psql-out"
+echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
+echo '{"changed": true, "hide": [], "star": []}' > "$work/prepare-out"
+touch "$work/api-stopped" "$testbed/.outage" "$work/crawl-fails"
+echo mira/features/scenarios/move > "$testbed/.scenarios"
+run baseline
+assert_eq 'baseline whose crawl fails fails' 1 "$status"
+[ -s "$testbed/.scenarios" ] && pass 'and keeps the marks, so the next one crawls' \
+  || fail 'and keeps the marks, so the next one crawls' 'a mark' 'none'
+rm "$work/crawl-fails"
+touch "$work/api-stopped" "$testbed/.outage"
+echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
+run baseline
+[ ! -s "$testbed/.scenarios" ] && pass 'baseline empties the marks once crawled' || fail 'baseline empties the marks once crawled' 'none' 'a mark'
+assert_eq 'baseline succeeds' 0 "$status"
+outage_over && pass 'baseline ends an outage' || fail 'baseline ends an outage' 'the API started' "$(cat "$work/calls")"
+[ ! -e "$testbed/knobs.env" ] && pass 'and returns to normal mode' || fail 'and returns to normal mode' 'no knobs.env' 'one'
+before 'python /tools/testbed.py prepare' "$crawl_call" && pass 'and undoes the scenarios, then crawls' \
+  || fail 'and undoes the scenarios, then crawls' "prepare, $crawl_call" "$(cat "$work/calls")"
+for user in mira alice; do
+  assert_eq "and resets four things of $user" 4 "$(grep -c "^name=$user\$" "$work/calls")"
+done
+for statement in '"HiddenAt" = NULL' 'DELETE FROM "SeenDays"' 'DELETE FROM "LibraryVisits"' '"Language" = NULL' 'DELETE FROM "SignInFailures"'; do
+  assert_psql "baseline runs $statement" "$statement"
+done
+grep -q 'RefreshTokens\|SecurityStamp' "$work/psql-in" && fail 'baseline signs no device out' 'no RefreshTokens' "$(cat "$work/psql-in")" \
+  || pass 'baseline signs no device out'
+not_called 'down' && pass 'and wipes nothing' || fail 'and wipes nothing' 'no down' "$(cat "$work/calls")"
+rm "$work/prepare-out"
+run baseline
+not_called "$crawl_call" && pass 'baseline with nothing to undo does not crawl' || fail 'baseline with nothing to undo does not crawl' "no $crawl_call" "$(cat "$work/calls")"
+
+echo "names"
+
+run cases
+assert_eq "cases prints the generator's case ids" '["undated", "scenario-move"]' "$out"
+called 'build --quiet --target names' && not_called "--tag anichron-media $work" \
+  && pass 'cases builds only the bare stage' || fail 'cases builds only the bare stage' '--target names' "$(cat "$work/calls")"
+
 echo "arities"
+
+run arities
 assert_eq 'arities lists every command a check may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"expire-session":1,"unlock":0,"due":1,"delete":0}' "$("$script" arities)"
-assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0}' "$("$script" arities due unlock)"
-out=$("$script" arities unlock logs 2>&1); status=$?
-assert_eq 'a name a check may not run fails arities' "2 not a command a check may run: logs" "$status $out"
-"$script" unlock now >/dev/null 2>&1; status=$?
+  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"move":0,"restore":0}' "$out"
+run arities due unlock restore
+assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
+for command in logs baseline; do
+  run arities unlock "$command"
+  assert_eq "$command, which a check may not run, fails arities" "2 not a command a check may run: $command" "$status $out"
+done
+run unlock now
 assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
-"$script" due >/dev/null 2>&1; status=$?
+run due
 assert_eq 'a command with fewer arguments than its arity is a usage error' 2 "$status"
+run hide mira
+assert_eq 'hide without a count is a usage error' 2 "$status"
 
 finish_tests

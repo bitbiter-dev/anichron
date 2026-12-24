@@ -158,6 +158,9 @@
       "summary": "Two tabs of one browser keeping each other's sign-in and settings in step.",
       "startIn": "Signed in as mira in two tabs of the same browser",
       "tapAround": "Use the two tabs side by side: sign in and out, change a setting, open stories in both.",
+      "reset": [
+        ["default-settings", "mira"]
+      ],
       "checks": [
         {
           "id": "tabs.sign-in-elsewhere",
@@ -182,7 +185,7 @@
         },
         {
           "id": "tabs.setting-change",
-          "text": "Choose Deutsch under Language in one tab: the other turns German at once. Choose System again.",
+          "text": "Choose Deutsch under Language in one tab: the other turns German at once.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": []
@@ -298,7 +301,7 @@
         },
         {
           "id": "video.sound",
-          "text": "Tap the speaker: sound plays as `CHECKLIST.md` says for the `video-sound` case. The next video plays with sound too, without another tap.",
+          "text": "Tap the speaker: sound plays as testbed/CHECKLIST.md says for the `video-sound` case. The next video plays with sound too, without another tap.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#547", "#626"]
@@ -326,7 +329,7 @@
         },
         {
           "id": "video.long",
-          "text": "Open the `long-video` case's day and let it play: the story moves on as `CHECKLIST.md` says for that case.",
+          "text": "Open the `long-video` case's day and let it play: the story moves on as testbed/CHECKLIST.md says for that case.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#666"]
@@ -397,6 +400,9 @@
       "summary": "Home's cards, scrolling, seen days, and the day moving on.",
       "startIn": "Signed in as mira, on Home",
       "tapAround": "Scroll Home, open and close stories, and come back to it after a while.",
+      "setup": [
+        ["unsee", "mira"]
+      ],
       "checks": [
         {
           "id": "home.layout",
@@ -435,14 +441,14 @@
         },
         {
           "id": "home.unseen-badge",
-          "text": "In Light and in Dark, an unseen recent day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour; a seen day has none.",
+          "text": "Watch one recent day to its last memory. In Light and in Dark, an unseen recent day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour; the watched day has none.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
           "refs": ["#968", "#1006"]
         },
         {
           "id": "home.seen-elsewhere",
-          "text": "Open Home as mira on the laptop: the day seen on the iPhone has no badge there either, and Shift with the wheel scrolls both rows sideways.",
+          "text": "Watch an unseen recent day to its last memory as mira on a phone, then open Home here: that day has no badge here either, and Shift with the wheel scrolls both rows sideways.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#769", "#1006"]
@@ -468,9 +474,11 @@
       "id": "hidden-removed",
       "name": "Hidden, Removed & Undated",
       "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
-      "startIn": "Signed in as mira, with at least 20 memories hidden from stories, more than one screen of Hidden",
+      "startIn": "Signed in as mira",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [
+        ["unvisit", "mira"],
+        ["hide", "mira", "25"],
         ["delete"]
       ],
       "checks": [
@@ -524,6 +532,13 @@
           "refs": ["#1001", "#1076"]
         },
         {
+          "id": "hidden-removed.removed-list",
+          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
           "id": "hidden-removed.leaving-motion",
           "text": "Unhide two in Hidden, hide two in Undated and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden and Undated brings them back. With Reduce Motion on, all cut.",
           "devices": ["iphone-safari", "android-chrome"],
@@ -552,13 +567,6 @@
           "refs": ["#656"]
         },
         {
-          "id": "hidden-removed.removed-list",
-          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
-          "devices": ["iphone-safari"],
-          "blocking": true,
-          "refs": ["#634"]
-        },
-        {
           "id": "hidden-removed.select-all",
           "text": "On Removed, Select all, then Deselect all: the count follows each; Cancel leaves selection.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -581,11 +589,11 @@
         },
         {
           "id": "hidden-removed.hidden-older",
-          "text": "Hidden groups a memory hidden earlier under This week, This month or its month.",
+          "text": "Press r, which makes every hide so far 40 days older, and reload Hidden: they are all under the month of 40 days ago, with its year, and Today is gone.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": [],
-          "notCovered": "A hide moves into an older group only as days pass."
+          "command": ["age-hides", "mira", "40"]
         },
         {
           "id": "hidden-removed.undated-list",
@@ -637,6 +645,9 @@
       "summary": "The greeting, the library stacks, each setting kept across reopens and devices, the account dialog and the install hint.",
       "startIn": "Signed in as mira, on Settings",
       "tapAround": "Open each stack and come back, change each setting, open and close the account, reopen the app.",
+      "reset": [
+        ["default-settings", "mira"]
+      ],
       "checks": [
         {
           "id": "settings.greeting",
@@ -709,13 +720,6 @@
           "refs": ["#774"]
         },
         {
-          "id": "settings.settings-elsewhere",
-          "text": "Choose Deutsch, turn Year change off under Animations and change Glass here, then open Settings as mira on another device: all three show there. Set them back.",
-          "devices": ["iphone-safari", "android-chrome", "laptop"],
-          "blocking": true,
-          "refs": ["#972"]
-        },
-        {
           "id": "settings.glass",
           "text": "Drag Glass's Blur and Opacity: the preview, the bottom bar and Settings' bands follow while dragging; reopen and they stay. Reset to default brings back the default.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
@@ -784,6 +788,13 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
           "refs": ["#972", "#973", "#974"]
+        },
+        {
+          "id": "settings.settings-elsewhere",
+          "text": "Choose Deutsch, turn Year change off under Animations and change Glass here, then open Settings as mira on another device: all three show there.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": true,
+          "refs": ["#972"]
         }
       ]
     },
@@ -982,10 +993,11 @@
       "id": "admin",
       "name": "Admin",
       "summary": "The hub, a person's screen, a new user and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
-      "startIn": "Signed in as admin, on Admin, with no user named scratch (delete one an earlier run left), and an empty folder at /data/originals/scratch",
+      "startIn": "Signed in as admin, on Admin",
       "tapAround": "Walk the hub, a person's screen, New user and Work queue; swipe a folder, fold and unfold a band, open a work item.",
       "setup": [
-        ["fast"]
+        ["fast"],
+        ["scratch"]
       ],
       "reset": [
         ["normal"]
@@ -1319,16 +1331,16 @@
     {
       "id": "library",
       "name": "Library",
-      "summary": "Each feature day of the made-up library, as testbed/CHECKLIST.md describes it.",
+      "summary": "Each feature day of the made-up library, then each scenario that changes it, as testbed/CHECKLIST.md describes them; a scenario's command makes its Before state itself.",
       "startIn": "Signed in as mira, testbed/CHECKLIST.md open beside the app",
       "tapAround": "Open feature days from CHECKLIST.md in any order.",
       "checks": [
         {
-          "id": "library.checklist",
-          "text": "Walk testbed/CHECKLIST.md, running each scenario it names: every case shows as it says, nothing fails.",
+          "id": "library.feature-days",
+          "text": "Walk the feature days of testbed/CHECKLIST.md: every case shows as it says, nothing fails.",
           "devices": ["laptop"],
           "blocking": true,
-          "refs": ["#727"]
+          "refs": ["#727", "#1240"]
         },
         {
           "id": "library.phone-cases",
@@ -1336,15 +1348,130 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#727", "#965"]
+        },
+        {
+          "id": "library.scenario-move",
+          "text": "Press r: the `scenario-move` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["move"]
+        },
+        {
+          "id": "library.scenario-copy",
+          "text": "Press r: the `scenario-copy` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["copy"]
+        },
+        {
+          "id": "library.scenario-copy-over",
+          "text": "Press r: the `scenario-copy-over` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["copy-over"]
+        },
+        {
+          "id": "library.scenario-move-over",
+          "text": "Press r: the `scenario-move-over` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["move-over"]
+        },
+        {
+          "id": "library.scenario-edit",
+          "text": "Press r: the `scenario-edit` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["edit"]
+        },
+        {
+          "id": "library.scenario-delete",
+          "text": "Press r: the `scenario-delete` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["delete"]
+        },
+        {
+          "id": "library.scenario-restore",
+          "text": "Press r: the `scenario-restore` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["restore"]
+        },
+        {
+          "id": "library.scenario-restore-elsewhere",
+          "text": "Press r: the `scenario-restore-elsewhere` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["restore-elsewhere"]
+        },
+        {
+          "id": "library.scenario-swap",
+          "text": "Press r: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the first crawl.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["swap"]
+        },
+        {
+          "id": "library.scenario-swap-crawled",
+          "text": "Press r, right after the check before: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the second crawl.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["crawl"]
+        },
+        {
+          "id": "library.scenario-live-delete-mov",
+          "text": "Press r: the `scenario-live-delete-mov` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["live-delete-mov"]
+        },
+        {
+          "id": "library.scenario-live-newer-mov",
+          "text": "Press r: the `scenario-live-newer-mov` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["live-newer-mov"]
+        },
+        {
+          "id": "library.scenario-incomplete-walk",
+          "text": "Press r: the `scenario-incomplete-walk` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["incomplete-walk"]
+        },
+        {
+          "id": "library.scenario-incomplete-walk-end",
+          "text": "Press r: the `scenario-incomplete-walk-end` case in testbed/CHECKLIST.md shows as it says.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["incomplete-walk-end"]
         }
       ]
     },
     {
       "id": "bad-network",
       "name": "Bad network",
-      "summary": "A slow link and no link: the slow link is Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), or Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android; no link is airplane mode, or Tailscale off, or DevTools' Offline on the laptop.",
+      "summary": "A slow link and no link: the slow link is Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), or Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android; no link is airplane mode, or Tailscale off, or DevTools' Offline on the laptop; the last checks stop the API itself, with the link on.",
       "startIn": "Signed in as mira",
       "tapAround": "Use stories, Hidden and Settings on the slow link, then drop the link in the middle of things.",
+      "reset": [
+        ["outage-end"]
+      ],
       "checks": [
         {
           "id": "bad-network.stand-ins",
@@ -1409,6 +1536,30 @@
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": []
+        },
+        {
+          "id": "bad-network.outage",
+          "text": "Close the app, press r and reopen it once the command is done: Can't reach Anichron shows, and Retry leaves it there. Leave it alone: within a minute of the API coming back, Home shows on its own.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1240"],
+          "command": ["outage", "60"]
+        },
+        {
+          "id": "bad-network.api-stopped",
+          "text": "Open a story, press r and star a memory once the command is done: the star doesn't stay, and a toast says Couldn't save through Tailscale, or that Anichron is temporarily unavailable at 127.0.0.1.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1240"],
+          "command": ["outage", "600"]
+        },
+        {
+          "id": "bad-network.api-back",
+          "text": "With the API still stopped from the check before, press r and star the memory again once the command is done: the star stays, with no reload.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1240"],
+          "command": ["outage-end"]
         }
       ]
     },
