@@ -777,7 +777,7 @@
         },
         {
           "id": "settings.backdrop-band",
-          "text": "Settings sits on a faint diagonal backdrop of lagoon, blue and peach in light and dark; Appearance sits on one glassy band, full width, with crisp edges, no lines inside and no scroll bar.",
+          "text": "Settings sits on a faint diagonal backdrop of lagoon, blue and peach in light and dark; Appearance sits on one glassy band, full width, lighter than the page in dark, no lines inside and no scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
           "blocking": true,
           "refs": ["#1007"]
@@ -798,7 +798,7 @@
         },
         {
           "id": "settings.theme-knob",
-          "text": "Choose Light, then Dark, then System: the theme switch's lagoon knob slides to each and its label lights up as it arrives. With Reduce Motion on, it jumps.",
+          "text": "Choose Light, then Dark, then System: the theme switch's neutral knob slides to each and its label turns bold in the text colour. With Reduce Motion on, it jumps.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome"],
           "blocking": true,
           "refs": ["#1007"]

@@ -40,11 +40,11 @@
   box-shadow: var(--shadow-glass);
 
   @supports not (backdrop-filter: blur(1px)) {
-    background: var(--color-surface-raised);
+    background: var(--glass-solid);
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    background: var(--color-surface-raised);
+    background: var(--glass-solid);
     backdrop-filter: none;
   }
 }
@@ -61,13 +61,13 @@
   box-shadow: var(--shadow-band);
 
   @supports not (backdrop-filter: blur(1px)) {
-    --badge-ring: var(--color-surface-raised);
-    background: var(--color-surface-raised);
+    --badge-ring: var(--glass-solid);
+    background: var(--glass-solid);
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    --badge-ring: var(--color-surface-raised);
-    background: var(--color-surface-raised);
+    --badge-ring: var(--glass-solid);
+    background: var(--glass-solid);
     backdrop-filter: none;
   }
 }

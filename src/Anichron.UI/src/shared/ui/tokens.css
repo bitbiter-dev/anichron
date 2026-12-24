@@ -61,6 +61,10 @@
       var(--color-surface)
     )
   );
+  --glass-solid: light-dark(
+    var(--color-surface-raised),
+    color-mix(in srgb, var(--color-glass) calc(var(--glass-lift) * 100%), var(--color-surface))
+  );
   --glass-fill: color-mix(
     in srgb,
     var(--glass-tone) calc(var(--glass-opacity) * 100%),
@@ -87,14 +91,15 @@
   --player-glass-opacity: 0.7;
   --player-glass-blur: 24px;
   --player-glass-edge: rgb(255 255 255 / 0.15);
-  --elevation-contact: light-dark(rgb(31 28 25 / 0.12), rgb(0 0 0 / 0.5));
-  --elevation-ambient: light-dark(rgb(31 28 25 / 0.16), rgb(0 0 0 / 0.55));
+  --shade: 31 28 25;
+  --elevation-contact: light-dark(rgb(var(--shade) / 0.12), rgb(0 0 0 / 0.5));
+  --elevation-ambient: light-dark(rgb(var(--shade) / 0.16), rgb(0 0 0 / 0.55));
   --elevation-resting: 0 1px 2px var(--elevation-contact), 0 3px 8px -3px var(--elevation-ambient);
   --elevation-raised:
     0 1px 2px var(--elevation-contact), 0 10px 24px -10px var(--elevation-ambient);
   --elevation-floating:
     0 2px 5px var(--elevation-contact),
-    0 22px 44px -16px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.75));
+    0 22px 44px -16px light-dark(rgb(var(--shade) / 0.3), rgb(0 0 0 / 0.75));
   --glass-lit: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px var(--glass-edge);
   --shadow-glass: var(--glass-lit), var(--elevation-raised);
   --shadow-float: var(--glass-lit), var(--elevation-floating);
@@ -103,7 +108,7 @@
     inset 0 -1px 0 light-dark(var(--glass-edge), transparent), var(--elevation-resting);
   --shadow-bubble:
     0 0 0 1px light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08)), var(--elevation-floating);
-  --well-shade: light-dark(rgb(31 28 25 / 0.14), rgb(0 0 0 / 0.5));
+  --well-shade: light-dark(rgb(var(--shade) / 0.14), rgb(0 0 0 / 0.5));
   --well-rim: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 5%, transparent);
   --well-lip: 0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.06));
   --track-tint: 0.07;
@@ -115,7 +120,7 @@
   --field-tint: 0.04;
   --field: color-mix(in srgb, var(--color-fg) calc(var(--field-tint) * 100%), var(--color-surface));
   --shelf: color-mix(in srgb, var(--color-fg) 5%, transparent);
-  --photo-shade: light-dark(rgb(31 28 25), rgb(0 0 0));
+  --photo-shade: light-dark(rgb(var(--shade)), rgb(0 0 0));
   --scrim-opacity: 0.5;
   --shadow-caption:
     0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.55), 0 0 14px rgb(0 0 0 / 0.45);
@@ -138,31 +143,24 @@
     )
   );
   --knob-solid: light-dark(
-    color-mix(
-      in srgb,
-      var(--knob-grey) calc(var(--knob-opacity) * 100%),
-      var(--color-surface-raised)
-    ),
+    color-mix(in srgb, var(--knob-grey) calc(var(--knob-opacity) * 100%), var(--glass-solid)),
     color-mix(
       in srgb,
       var(--color-knob) calc(var(--knob-tint) * 100%),
-      color-mix(
-        in srgb,
-        var(--neutral-0) calc(var(--knob-tint) * 100%),
-        var(--color-surface-raised)
-      )
+      color-mix(in srgb, var(--neutral-0) calc(var(--knob-tint) * 100%), var(--glass-solid))
     )
   );
   --dome-light: 0.16;
+  --dome-reach: 0.55;
   --dome: linear-gradient(
     rgb(255 255 255 / var(--dome-light)),
-    rgb(255 255 255 / 0) 55%,
+    rgb(255 255 255 / 0) calc(var(--dome-reach) * 100%),
     rgb(0 0 0 / 0.06)
   );
   --shadow-dome:
     inset 0 1px 0 rgb(255 255 255 / 0.32), inset 0 -1px 0 rgb(0 0 0 / 0.12),
-    0 1px 2px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.6)),
-    0 5px 12px -5px light-dark(rgb(31 28 25 / 0.35), rgb(0 0 0 / 0.7));
+    0 1px 2px light-dark(rgb(var(--shade) / 0.3), rgb(0 0 0 / 0.6)),
+    0 5px 12px -5px light-dark(rgb(var(--shade) / 0.35), rgb(0 0 0 / 0.7));
 
   --duration-fast: 150ms;
   --duration-press-in: 80ms;

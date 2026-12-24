@@ -32,6 +32,10 @@ const glassTone = (theme: Theme, opacity: number) =>
         colour(theme, 'surface'),
         Math.min(1, share('glass-lift') / opacity),
       );
+const glassSolid = (theme: Theme) =>
+  theme === 'light'
+    ? colour(theme, 'surface-raised')
+    : blend(colour(theme, 'glass'), colour(theme, 'surface'), share('glass-lift'));
 const glassOver = (theme: Theme, under: string, opacity = glassOpacity()) =>
   blend(glassTone(theme, opacity), under, opacity);
 const tintOf = (theme: Theme, name: string) =>
@@ -170,11 +174,16 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     expect(unreadable).toEqual([]);
   });
 
-  it('keeps the raised glass lighter than the page', () => {
+  it.each(['fg', 'fg-muted', 'danger'])('reads %s on the opaque glass', (text) => {
+    expect(contrastRatio(colour(theme, text), glassSolid(theme))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([
+    ['frosted', () => glassOver(theme, colour(theme, 'surface'))],
+    ['opaque', () => glassSolid(theme)],
+  ] as const)('keeps the %s raised glass lighter than the page', (_, raised) => {
     const page = colour(theme, 'surface');
-    expect(contrastRatio(glassOver(theme, page), '#000000')).toBeGreaterThan(
-      contrastRatio(page, '#000000'),
-    );
+    expect(contrastRatio(raised(), '#000000')).toBeGreaterThan(contrastRatio(page, '#000000'));
   });
 
   it('reads the chosen segment on its knob', () => {
@@ -192,11 +201,11 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   it.each(['accent', 'accent-hover', 'accent-pressed'])(
     'reads on-accent where the text starts on the dome of a primary button in %s',
     (fill) => {
-      const [textStarts, domeEnds] = [0.3, 0.55];
+      const textStarts = 0.3;
       const lit = blend(
         '#ffffff',
         colour(theme, fill),
-        share('dome-light') * (1 - textStarts / domeEnds),
+        share('dome-light') * (1 - textStarts / share('dome-reach')),
       );
       expect(contrastRatio(colour(theme, 'on-accent'), lit)).toBeGreaterThanOrEqual(4.5);
     },
@@ -257,7 +266,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   );
 
   it('reads fg on the solid tab knob, on the opaque pill', () => {
-    const pill = colours(theme)['surface-raised'] ?? '';
+    const pill = glassSolid(theme);
     expect(contrastRatio(colours(theme).fg ?? '', knobOver(theme, pill))).toBeGreaterThanOrEqual(
       4.5,
     );

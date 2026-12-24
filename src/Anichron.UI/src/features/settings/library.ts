@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ApiClient } from '../../api/client';
 import type { Cover, Shelf, Shelves } from '../../api/library';
 import { blurhashOf } from '../../shared/blurhash';
-import { layers } from '../../shared/cover-layers';
+import { stacked } from '../../shared/cover-layers';
 
 export function libraryKey() {
   return ['library'] as const;
@@ -26,12 +26,12 @@ function shelves() {
 
 function coversOf(shelf: Shelf | undefined) {
   const covers: readonly (Cover | undefined)[] = shelf?.covers.length ? shelf.covers : [undefined];
-  return covers.slice(0, layers().length).map((cover, at) => ({
-    layer: layers()[at] as string,
-    front: at === 0,
-    thumbnail: cover?.thumbnail ?? null,
-    hash: blurhashOf({ blurhash: cover?.blurhash ?? null, width: null, height: null }),
-  }));
+  return stacked(
+    covers.map((cover) => ({
+      thumbnail: cover?.thumbnail ?? null,
+      hash: blurhashOf({ blurhash: cover?.blurhash ?? null, width: null, height: null }),
+    })),
+  );
 }
 
 function labelOf(shown: Shelf | undefined) {
@@ -52,6 +52,7 @@ function stackOf(
     label: labelOf(shown),
     count: shown?.total ?? 0,
     counted: shown !== undefined,
+    empty: shown?.total === 0,
     fresh,
     blurred,
     covers: coversOf(shown),

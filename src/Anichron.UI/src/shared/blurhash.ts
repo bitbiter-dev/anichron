@@ -40,3 +40,5 @@ export function photoTint(hash: string | null | undefined) {
     '--photo-tint': `rgb(${[0, 1, 2].map(channel).join(' ')})`,
   } as CSSProperties;
 }
+
+export type BlurhashPicture = NonNullable<ReturnType<typeof blurhashOf>>;

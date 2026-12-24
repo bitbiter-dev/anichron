@@ -101,6 +101,7 @@ describe('the library stacks', () => {
     );
     await openSettings();
 
+    expect(document.querySelector('[data-empty]')).toBeNull();
     await waitFor(() => {
       expect(stacks()).toEqual(['Hidden, 2', 'Removed, 0', 'Undated, 0']);
     });
@@ -440,8 +441,8 @@ describe('the theme choice', () => {
 
     expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
     expect(knob()).toHaveClass('duration-(--duration-base)');
-    expect(theme('Dark').closest('label')).toHaveClass('text-fg');
-    expect(theme('System').closest('label')).not.toHaveClass('text-fg');
+    expect(theme('Dark')).toBeChecked();
+    expect(theme('System')).not.toBeChecked();
   });
 
   it('follows the device when storage is blocked, and still applies a choice for now', async () => {

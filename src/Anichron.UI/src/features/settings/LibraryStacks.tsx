@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { RouteLink } from '../../shared/ui/RouteLink';
-import { StackFace } from '../../shared/ui/StackFace';
 import { type LibraryStack, useLibraryStacks } from './library';
+import { StackFace } from './StackFace';
 
 export function LibraryStacks() {
   return (
@@ -27,7 +27,7 @@ function StackLink({ stack }: { stack: LibraryStack }) {
         <StackFace
           name={name}
           total={stack.counted && t('library.total', { total: stack.count })}
-          empty={stack.count === 0}
+          empty={stack.empty}
           covers={stack.covers}
           blurred={stack.blurred}
           fresh={stack.fresh}

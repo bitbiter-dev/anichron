@@ -1,8 +1,9 @@
 import type { LinkRenderProps } from 'react-aria-components';
-import { type BlurhashPicture, layerState } from '../cover-layers';
-import { Blurhash } from './BlurhashCanvas';
-import { ProxyImage } from './ProxyImage';
-import { focusVariant, tv } from './tv';
+import type { BlurhashPicture } from '../../shared/blurhash';
+import { layerState, type StackedCover } from '../../shared/cover-layers';
+import { Blurhash } from '../../shared/ui/BlurhashCanvas';
+import { ProxyImage } from '../../shared/ui/ProxyImage';
+import { focusVariant, tv } from '../../shared/ui/tv';
 
 const coverLayer = tv({
   base: 'absolute inset-0 overflow-hidden rounded-field',
@@ -17,9 +18,7 @@ const coverImage = tv({
   variants: { blurred: { true: 'blur-md scale-125' } },
 });
 
-interface StackCover {
-  layer: string;
-  front: boolean;
+interface StackCover extends StackedCover {
   thumbnail: string | null;
   hash: BlurhashPicture | null;
 }

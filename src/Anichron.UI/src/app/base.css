@@ -60,6 +60,11 @@
 }
 
 @utility photo-lit {
+  box-shadow:
+    0 1px 2px var(--elevation-contact),
+    var(--photo-cast)
+      color-mix(in oklab, var(--photo-tint, var(--photo-shade)) var(--photo-strength), transparent);
+
   &::after {
     content: '';
     position: absolute;
@@ -73,17 +78,15 @@
 }
 
 @utility photo-card {
+  --photo-cast: 0 18px 34px -12px;
+  --photo-strength: 70%;
   @apply photo-lit;
-  box-shadow:
-    0 1px 2px var(--elevation-contact),
-    0 18px 34px -12px color-mix(in oklab, var(--photo-tint, var(--photo-shade)) 70%, transparent);
 }
 
 @utility photo-circle {
+  --photo-cast: 0 7px 14px -6px;
+  --photo-strength: 75%;
   @apply photo-lit;
-  box-shadow:
-    0 1px 2px var(--elevation-contact),
-    0 7px 14px -6px color-mix(in oklab, var(--photo-tint, var(--photo-shade)) 75%, transparent);
 }
 
 @utility photo-scrim {

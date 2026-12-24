@@ -38,9 +38,9 @@ import { Band } from '../shared/ui/Band';
 import { FoldAction, Folded } from '../shared/ui/Folded';
 import { Headline, HubPage } from '../shared/ui/HubPage';
 import { PillAction } from '../shared/ui/PillAction';
-import { StackFace } from '../shared/ui/StackFace';
+import { StackFace } from '../features/settings/StackFace';
 import { blurhashOf } from '../shared/blurhash';
-import { layers } from '../shared/cover-layers';
+import { stacked } from '../shared/cover-layers';
 import { Switch } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
@@ -442,12 +442,12 @@ function Components({ theme }: { theme: Theme }) {
               total="3"
               empty={false}
               fresh
-              covers={layers().map((layer, at) => ({
-                layer,
-                front: at === 0,
-                thumbnail: null,
-                hash: blurhashOf(tileMemory),
-              }))}
+              covers={stacked(
+                Array.from({ length: 3 }, () => ({
+                  thumbnail: null,
+                  hash: blurhashOf(tileMemory),
+                })),
+              )}
               state={{}}
             />
           </div>
@@ -458,7 +458,7 @@ function Components({ theme }: { theme: Theme }) {
               name="Undated"
               total="0"
               empty
-              covers={[{ layer: 'z-3', front: true, thumbnail: null, hash: null }]}
+              covers={stacked([{ thumbnail: null, hash: null }])}
               state={{}}
             />
           </div>
