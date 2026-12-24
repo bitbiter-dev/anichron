@@ -59,7 +59,7 @@ internal sealed class FakeTestbed : ITestbed
 
     public HashSet<string> Failing { get; } = [];
 
-    public string Build { get; set; } = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":null}""";
+    public string Build { get; set; } = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":null}}""";
 
     public string? Pulled { get; set; }
 
@@ -67,10 +67,13 @@ internal sealed class FakeTestbed : ITestbed
 
     public string Path => "/repo/scripts/testbed.sh";
 
-    private bool Fast { get; set; }
+    public bool Fast { get; set; }
 
-    /// <summary>The calls but status, pull and logs, joined by commas.</summary>
-    public string Changes => string.Join(',', Calls.Where(c => c is not ("status" or "pull") && !c.StartsWith("logs ", StringComparison.Ordinal)));
+    /// <summary>The knobs <c>status</c> prints while <see cref="Fast"/>.</summary>
+    public JsonObject Knobs { get; } = new() { ["JWT__ACCESSTOKENMINUTES"] = "1" };
+
+    /// <summary>The calls but status, pull, phone and logs, joined by commas.</summary>
+    public string Changes => string.Join(',', Calls.Where(c => c is not ("status" or "pull" or "phone") && !c.StartsWith("logs ", StringComparison.Ordinal)));
 
     public Task<JsonObject?> CommandsAsync(CancellationToken ct)
         => Task.FromResult(Failing.Contains("arities") ? null : (JsonObject?)Commands);
@@ -84,7 +87,7 @@ internal sealed class FakeTestbed : ITestbed
         return Task.FromResult((JsonObject?)new JsonObject
         {
             ["build"] = JsonNode.Parse(Build),
-            ["knobs"] = Fast ? new JsonObject { ["JWT__ACCESSTOKENMINUTES"] = "1" } : [],
+            ["knobs"] = Fast ? Knobs.DeepClone() : new JsonObject(),
         });
     }
 

@@ -111,18 +111,18 @@ public sealed class WizardTests : IAsyncDisposable
             ["os"] = doc["os"]!.DeepClone(),
             ["browser"] = doc["browser"]!.DeepClone(),
             ["build"] = doc["build"]!.DeepClone(),
-        }.ToJsonString().Should().Be(/*lang=json,strict*/ """{"device":"phone","deviceName":"Phone","scope":"all","os":"iOS 26.1","browser":"Safari 26.1","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null}}""");
+        }.ToJsonString().Should().Be(/*lang=json,strict*/ """{"device":"phone","deviceName":"Phone","scope":"all","os":"iOS 26.1","browser":"Safari 26.1","build":{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":null}}}""");
         ((string)doc["started"]!).Should().Be("2026-03-01T10:00:00Z");
         ((string)doc["finished"]!).Should().MatchRegex(@"^2026-03-01T10:\d\d:\d\dZ$");
         Answers(doc).Should().Be(
             "session.a issue,home.a issue,session.b skip,session.anything-else note,home.b note",
             "blocking issues come first, then other issues, then the rest in file order; the device filter and notCovered leave checks out");
         var results = doc["results"]!.AsArray();
-        Without(results[0], "knobs", "answeredAt", "shownAt").Should().Be(
+        Without(results[0], "knobs", "build", "answeredAt", "shownAt").Should().Be(
             $$"""{"id":"session.a","area":"session","text":"Check A","blocking":true,"refs":["#1"],"answer":"issue","seen":"seen A","expected":"expected A","log":"{{stem}}/session.a.log"}""");
-        Without(results[2], "knobs", "answeredAt", "shownAt").Should().Be(
+        Without(results[2], "knobs", "build", "answeredAt", "shownAt").Should().Be(
             $$"""{"id":"session.b","area":"session","text":"Check B","blocking":false,"refs":[],"answer":"skip","log":"{{stem}}/session.b.log"}""");
-        Without(results[3], "knobs", "answeredAt", "shownAt").Should().Be(
+        Without(results[3], "knobs", "build", "answeredAt", "shownAt").Should().Be(
             $$"""{"id":"session.anything-else","area":"session","text":"Anything else?","blocking":false,"refs":[],"answer":"note","note":"a remark","log":"{{stem}}/session.anything-else-1.log"}""");
         string.Join(',', results.Select(r => $"{r!["id"]} {r["knobs"]!.ToJsonString()}")).Should().Be(
             """session.a {"JWT__ACCESSTOKENMINUTES":"1"},home.a {},session.b {"JWT__ACCESSTOKENMINUTES":"1"},session.anything-else {"JWT__ACCESSTOKENMINUTES":"1"},home.b {}""",
@@ -166,8 +166,8 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":null}""", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""", "  api: none running, new pulled")]
-    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":null}""", /*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":null}""", "  api: abc running, none pulled")]
+    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":{"image":"worker:edge","revision":null}}""", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":{"image":"worker:edge","revision":null}}""", "  api: none running, new pulled")]
+    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":null}}""", /*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":{"image":"worker:edge","revision":null}}""", "  api: abc running, none pulled")]
     public async Task ABuildWithoutARevision_IsSaidAsNone(string running, string pulled, string said)
     {
         testbed.Build = running;
@@ -404,16 +404,129 @@ public sealed class WizardTests : IAsyncDisposable
         output.Should().NotContain("== Session").And.Contain("[Home 1/1 · run 1/1] home.b");
     }
 
-    [Fact]
-    public async Task AResumeOnATestbedWithoutABuild_SaysSo()
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge"}}""", "API isn't")]
+    [InlineData(/*lang=json,strict*/ """{"api":{"image":"api:edge"},"worker":null}""", "Worker isn't")]
+    [InlineData(/*lang=json,strict*/ """{"api":null,"worker":null}""", "API and Worker aren't")]
+    [InlineData("null", "API and Worker aren't")]
+    public async Task AStoppedTestbed_StopsTheRun_BeforeThePull(string build, string said)
     {
-        var reports = Reports("resume-null");
+        testbed.Build = build;
+
+        (await RunAsync(Reports("stopped"), NewRun)).Should().Be(1);
+
+        output.Should().EndWith($"Device? hands-on: the testbed's {said} running: run scripts/testbed.sh first (a branch run with its DEVICE_API_IMAGE)\n");
+        testbed.Calls.Should().Equal("status");
+        Directory.Exists(Reports("stopped")).Should().BeFalse("a stop before the first check leaves no report");
+    }
+
+    [Fact]
+    public async Task AStoppedTestbed_StopsAResume_AndLeavesTheReport()
+    {
+        var reports = Reports("resume-stopped");
         await RunAsync(reports, NewRun + "q");
-        testbed.Build = "null";
+        var before = Report(Path.Combine(reports, "phone")).ToJsonString();
+        testbed.Build = /*lang=json,strict*/ """{"api":null,"worker":null}""";
 
-        await RunAsync(reports, Resume + "q");
+        (await RunAsync(reports, Resume)).Should().Be(1);
 
-        output.Should().Contain("The testbed runs another build than the report records: null\n");
+        output.Should().Contain("the testbed's API and Worker aren't running").And.NotContain("another build");
+        Report(Path.Combine(reports, "phone")).ToJsonString().Should().Be(before);
+    }
+
+    [Fact]
+    public async Task AWorkerGoneAfterTheReload_StopsTheRun()
+    {
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+
+        (await RunAsync(Reports("reload-stopped"), "1\n\ns")).Should().Be(1);
+
+        testbed.Calls.Should().Equal("status", "pull", "reload", "status");
+        output.Should().Contain("the testbed's Worker isn't running");
+    }
+
+    [Fact]
+    public async Task ANewRun_OpensThePhonesWayIn_BeforeTheScope()
+    {
+        await RunAsync(Reports("phone-new"), NewRun + "q");
+
+        testbed.Calls.Should().Equal("status", "pull", "status", "phone");
+        output.Should().Contain("  $ scripts/testbed.sh phone\n  1 blocking checks only").And.NotContain("fast mode");
+    }
+
+    [Fact]
+    public async Task AResume_OpensThePhonesWayIn_BeforeItsFirstCheck()
+    {
+        await RunAsync(Reports("phone-resume"), NewRun + "q");
+
+        await RunAsync(Reports("phone-resume"), Resume + "q");
+
+        testbed.Calls.Should().Equal("status", "phone");
+        output.Should().Contain("  $ scripts/testbed.sh phone\n\n== Session");
+    }
+
+    [Fact]
+    public async Task APhonesWayInThatFails_StopsTheRun()
+    {
+        testbed.Failing.Add("phone");
+
+        (await RunAsync(Reports("phone-fails"), NewRun)).Should().Be(1);
+
+        output.Should().EndWith("phone failed\nhands-on: the testbed's URL can't be opened\n");
+        Directory.Exists(Reports("phone-fails")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task KnobsLeftOn_AreNamed_AndEnterClearsThem()
+    {
+        testbed.Fast = true;
+
+        await RunAsync(Reports("knobs-new"), "1\ns\n2\niOS\nSafari\nq");
+
+        output.Should().Contain("The testbed is still in fast mode: JWT__ACCESSTOKENMINUTES=1\nEnter scripts/testbed.sh normal  s keep fast mode> \n  $ scripts/testbed.sh normal\n  $ scripts/testbed.sh phone\n");
+        testbed.Fast.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task KnobsLeftOn_AreAllNamed_AndSKeepsThem_OnAResumeToo()
+    {
+        await RunAsync(Reports("knobs-resume"), NewRun + "q");
+        testbed.Fast = true;
+        testbed.Knobs["Worker__WorkLeaseSeconds"] = "15";
+
+        await RunAsync(Reports("knobs-resume"), Resume + "sq");
+
+        output.Should().Contain("fast mode: JWT__ACCESSTOKENMINUTES=1, Worker__WorkLeaseSeconds=15\n").And.Contain("keep fast mode> s\n  $ scripts/testbed.sh phone\n");
+        testbed.Changes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task KnobsThatCannotBeCleared_StopTheRun()
+    {
+        testbed.Fast = true;
+        testbed.Failing.Add("normal");
+
+        (await RunAsync(Reports("knobs-fail"), "1\ns\n")).Should().Be(1);
+
+        output.Should().EndWith("normal failed\nhands-on: fast mode could not be ended\n");
+        testbed.Calls.Should().NotContain("phone");
+        Directory.Exists(Reports("knobs-fail")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task EachResult_RecordsTheBuildItWasAnsweredOn_AndTheReportItsFirst()
+    {
+        var reports = Reports("builds");
+        await RunAsync(reports, NewRun + "\nr\nq");
+        testbed.Build = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"later"},"worker":{"image":"worker:edge","revision":null}}""";
+
+        await RunAsync(reports, Resume + "\n\nq");
+        await RunAsync(reports, Resume + "\ns");
+
+        var doc = Report(Path.Combine(reports, "phone"));
+        string.Join(',', doc["results"]!.AsArray().Select(r => $"{r!["id"]} {r["build"]!["api"]!["revision"]}"))
+            .Should().Be("session.a abc,session.b later,home.a later,home.b later", "a skipped area's results record it too");
+        ((string)doc["build"]!["api"]!["revision"]!).Should().Be("abc");
     }
 
     [Fact]
@@ -422,7 +535,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("baseline"), "1\n\n2\niOS\nSafari\nq");
 
         testbed.Changes.Should().Be("baseline");
-        output.Should().Contain("Pulling the latest build:\nEnter baseline  s skip> \n  $ scripts/testbed.sh baseline\n  1 blocking checks only");
+        output.Should().Contain("Pulling the latest build:\nEnter baseline  s skip> \n  $ scripts/testbed.sh baseline\n  $ scripts/testbed.sh phone\n  1 blocking checks only");
     }
 
     [Fact]
@@ -459,11 +572,11 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ANewerBuild_IsOffered_AndEnterReloadsOntoIt()
     {
-        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":{"image":"worker:edge","revision":null}}""";
 
         await RunAsync(Reports("newer"), "1\n\ns2\niOS\nSafari\nq");
 
-        output.Should().Contain("A newer build arrived:\n  api: abc running, new pulled\nEnter reload  s keep current> \n  $ scripts/testbed.sh reload\nEnter baseline  s skip> s\n  1 blocking checks only");
+        output.Should().Contain("A newer build arrived:\n  api: abc running, new pulled\nEnter reload  s keep current> \n  $ scripts/testbed.sh reload\nEnter baseline  s skip> s\n  $ scripts/testbed.sh phone\n  1 blocking checks only");
         testbed.Changes.Should().Be("reload");
         ((string)Report(Path.Combine(Reports("newer"), "phone"))["build"]!["api"]!["revision"]!).Should().Be("new");
     }
@@ -471,7 +584,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task S_KeepsTheRunningBuild()
     {
-        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":{"image":"worker:edge","revision":null}}""";
 
         await RunAsync(Reports("keep"), "1\nss2\niOS\nSafari\nq");
 
@@ -482,7 +595,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AFailedReload_StopsTheRun()
     {
-        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":{"image":"worker:edge","revision":null}}""";
         testbed.Failing.Add("reload");
 
         (await RunAsync(Reports("reload-fails"), "1\n\n")).Should().Be(1);
@@ -493,7 +606,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AnApiThePullLeftOut_IsNotCompared()
     {
-        testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":null}""";
+        testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":null}}""";
 
         await RunAsync(Reports("pr-build"), NewRun + "q");
 
@@ -516,7 +629,7 @@ public sealed class WizardTests : IAsyncDisposable
     [InlineData(1, "edge is 1 commit behind origin/master; CI may still be publishing.")]
     public async Task EdgeBehindMaster_IsSaid(int commits, string said)
     {
-        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"w1"}}""";
         git.Behind = commits;
 
         await RunAsync(Reports("behind"), NewRun + "q");
@@ -528,7 +641,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task EdgeLevelWithMaster_SaysNothing()
     {
-        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"w1"}}""";
 
         await RunAsync(Reports("level"), NewRun + "q");
 
@@ -538,7 +651,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AGitFailure_SaysNothing_AndTheRunGoesOn()
     {
-        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"w1"}}""";
         git.Behind = 2;
         git.FetchFails = true;
 
@@ -551,7 +664,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AFailedCount_SaysNothing()
     {
-        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":null,"worker":{"image":"worker:edge","revision":"w1"}}""";
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"w1"}}""";
         var reports = Reports("no-count");
         git.Behind = null;
 
@@ -566,7 +679,7 @@ public sealed class WizardTests : IAsyncDisposable
         (await RunAsync(Reports("skip-area"), NewRun + "s\n\n\n\n")).Should().Be(0);
 
         var session = Report(Path.Combine(Reports("skip-area"), "phone"))["results"]!.AsArray().Where(r => (string)r!["area"]! == "session").ToList();
-        string.Join(',', session.Select(r => Without(r, "knobs", "answeredAt"))).Should().Be(
+        string.Join(',', session.Select(r => Without(r, "knobs", "build", "answeredAt"))).Should().Be(
             """{"id":"session.a","area":"session","text":"Check A","blocking":true,"refs":["#1"],"answer":"skip","reason":"area skipped"},{"id":"session.b","area":"session","text":"Check B","blocking":false,"refs":[],"answer":"skip","reason":"area skipped"}""");
         session.Should().OnlyContain(r => r!["knobs"] != null && r["answeredAt"] != null && r["shownAt"] == null && r["log"] == null);
         testbed.Changes.Should().BeEmpty("a skipped area runs neither its setup nor its reset");
@@ -956,7 +1069,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         var phone = Path.Combine(Reports("old"), "phone");
         await WriteReportAsync("old", "20260101T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","scope":"blocking","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null},"finished":null,"results":[]}
+            {"device":"phone","scope":"blocking","build":{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":null}},"finished":null,"results":[]}
             """);
 
         (await RunAsync(Reports("old"), Resume + "\nr\n\n\n\n\n")).Should().Be(0);
@@ -1018,11 +1131,11 @@ public sealed class WizardTests : IAsyncDisposable
     {
         var reports = Reports("resume-build");
         await RunAsync(reports, NewRun + "q");
-        testbed.Build = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"later"},"worker":null}""";
+        testbed.Build = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"later"},"worker":{"image":"worker:edge","revision":null}}""";
 
         await RunAsync(reports, Resume + "q");
 
-        output.Should().Contain("The testbed runs another build than the report records: {\"api\":{\"image\":\"api:edge\",\"revision\":\"later\"},\"worker\":null}\n");
+        output.Should().Contain("The testbed runs another build than the report records: {\"api\":{\"image\":\"api:edge\",\"revision\":\"later\"},\"worker\":{\"image\":\"worker:edge\",\"revision\":null}}\n");
     }
 
     [Fact]
@@ -1185,12 +1298,26 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AnUnreadableStatusAtAnAnswer_StopsTheRun()
+    public async Task AnUnreadableStatusAtAnAnswer_RecordsItWithoutKnobsAndBuild_AndTheRunGoesOn()
     {
-        var status = await RunWithStatusAsync(failAt: 3, NewRun + "\nr\n");
+        var status = await RunWithStatusAsync(failAt: 3, NewRun + "\nr\n\nq");
 
-        status.Should().Be(1);
-        output.Should().Contain("hands-on: cannot read the testbed's status\n");
+        status.Should().Be(0);
+        output.Should().Contain("q stop> \n  the testbed's status could not be read; recorded without its knobs and build\n");
+        var results = Report(Path.Combine(Reports("status"), "phone"))["results"]!.AsArray();
+        results[0]!.ToJsonString().Should().StartWith("""{"id":"session.a",""").And.Contain(""","knobs":null,"build":null,"answeredAt":""");
+        results[1]!["build"].Should().NotBeNull();
+        output.Split("could not be read").Should().HaveCount(2, "a readable status is not mentioned");
+    }
+
+    [Fact]
+    public async Task AnUnreadableStatusAtAnAreaSkip_RecordsTheSkips()
+    {
+        var status = await RunWithStatusAsync(failAt: 3, NewRun + "sq");
+
+        status.Should().Be(0);
+        Report(Path.Combine(Reports("status"), "phone"))["results"]!.AsArray().Should().HaveCount(2)
+            .And.OnlyContain(r => r.ToJsonString().Contains(""","knobs":null,"build":null,""", StringComparison.Ordinal));
     }
 
     private async Task<int> RunWithStatusAsync(int failAt, string keys = NewRun)

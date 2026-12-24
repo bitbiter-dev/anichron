@@ -46,7 +46,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         {
             { Arguments: ["arities"] } => ScriptedRunner.Ok(arities),
             { Arguments: ["cases"] } => ScriptedRunner.Ok("[]"),
-            { Arguments: ["status"] } => ScriptedRunner.Ok(/*lang=json,strict*/ """{"build":{},"knobs":{}}"""),
+            { Arguments: ["status"] } => ScriptedRunner.Ok(/*lang=json,strict*/ """{"build":{"api":{"image":"api:edge"},"worker":{"image":"worker:edge"}},"knobs":{}}"""),
             { Arguments: ["pull"] } => new ProcessResult(1, "", ""),
             _ => ScriptedRunner.Ok(""),
         });
