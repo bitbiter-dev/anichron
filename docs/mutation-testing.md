@@ -13,11 +13,13 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 `scripts/mutation-changed.sh [--base <ref>] [--print] [source files…]`
 
-- It collects every changed `.cs` file (committed, staged, unstaged, untracked) and runs Stryker once per project (ADR 0010). It runs the unit suite first, because a failing test fails its project's run.
+- It collects every changed `.cs` file (committed, staged, unstaged, untracked) and runs Stryker once per project (ADR 0010). It runs those projects' unit tests first, because a failing test fails its project's run. Only `--all` runs the whole unit suite; otherwise CI does.
 - **Test → source mapping** for a changed `<Name>Tests.cs`: `<Name>.cs`, else the file declaring type `<Name>`, else the file named after the longest leading CamelCase part. A test it cannot map exits `1`; pass the sources it covers.
+- **A changed test support file** (a C# file in `<X>.Tests.Unit` that is no `*Tests.cs`) runs `<X>` whole, and only it: no other project runs against those tests (ADR 0010).
+- **A deleted C# file** plans nothing by itself: what used it is changed too. A deleted `*Tests.cs` maps as a changed one does; one named after a file deleted with it plans nothing, and one that names no source file runs its project whole. A rename is a deletion and a new file.
 - **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). An opted-out project also needs `!**/<Name>/**` in `stryker-config.json`; `mutation-guard.sh` keeps the two in agreement.
-- **What it cannot see:** a change that weakens the tests of an untouched file, or a change to a shared base class or to a test double inside a test project. Run the full sweep for those.
-- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI"). A weakened test of an untouched file surfaces only in the weekly full run.
+- **What it cannot see:** a change that weakens the tests of an untouched file, a deleted test's kills in files it did not name included, or a change to a shared base class. The weekly full run catches those; run the full sweep for a shared base class.
+- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
 - **A change a scoped run cannot see** runs whole only the projects it reaches, locally as in CI, each named with its `reason`; the others keep their scoped runs. `MutationChanged` (`src/Anichron.Tools/Mutation`) lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. A file a unit-test project includes can, so a change to one still runs the project those tests cover whole (`MutationSetup.TestInputs`).
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.

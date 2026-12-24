@@ -888,6 +888,22 @@ describe('a thumbnail that fails to load', () => {
       expect(pictureIn(link)).toBe(second);
     });
 
+    it('renews again for another picture, after renewing for one before it was due', async () => {
+      await openLanding();
+      const other = screen.getByRole('link', { name: 'Yesterday, not seen yet' });
+      await fails(pictureIn(card()) as HTMLImageElement);
+      expect(refreshes).toBe(2);
+
+      sleepUntil(renewal + 1);
+      const first = pictureIn(other) as HTMLImageElement;
+      await fails(first);
+
+      expect(refreshes).toBe(3);
+      const second = pictureIn(other) as HTMLImageElement;
+      expect(second).not.toBe(first);
+      expect(second.getAttribute('src')).toBe(thumbnail(ids.yesterday2024));
+    });
+
     it('shares one renewal with the others failing at the same time', async () => {
       await openLanding();
       sleepUntil(renewal + 1);
