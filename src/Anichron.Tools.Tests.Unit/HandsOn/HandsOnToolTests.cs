@@ -156,7 +156,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await File.WriteAllTextAsync(unfinished, /*lang=json,strict*/ """{"device":"phone","scope":"all","build":{},"finished":null,"results":[]}""", TestContext.Current.CancellationToken);
             Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(true);
-            console.In.Returns(new StringReader("1\nq"));
+            console.In.Returns(new StringReader("1\n1\n\nq"));
 
             (await RunInAsync("/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false)).Should().Be(0);
 
@@ -205,7 +205,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await File.WriteAllTextAsync(unfinished, /*lang=json,strict*/ """{"device":"phone","scope":"all","build":{},"finished":null,"results":[]}""", TestContext.Current.CancellationToken);
             var scripted = Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(true);
-            console.In.Returns(new StringReader("1\nq"));
+            console.In.Returns(new StringReader("1\n1\n\nq"));
 
             (await RunInAsync(root.Path, _ => null, false)).Should().Be(0);
 

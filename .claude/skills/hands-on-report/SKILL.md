@@ -13,7 +13,7 @@ The run's files go in `hands-on-report-<report name>/` under the session's scrat
 
 ## 1. Read the report
 
-The argument is a report file; `tools/hands-on/README.md` says where it lies, its attachments and the fields a result may hold. Without one, ask for it. Say the device, build, scope, the areas it was limited to (`areas`) and when it started. When `finished` is null the run stopped early: say so and ask whether to go on.
+The argument is a report file; `tools/hands-on/README.md` says where it lies, its attachments and the fields a result may hold. Without one, ask for it. Say the device, build, scope, the areas it was limited to (`areas`) and when it started. When `finished` is null or `abandoned` is true, the run ended early: say so and ask whether to go on.
 
 Each result is a **finding**, a **listed skip**, or neither:
 

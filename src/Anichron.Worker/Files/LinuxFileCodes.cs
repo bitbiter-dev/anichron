@@ -10,6 +10,10 @@ internal static class LinuxFileCodes
     /// <param name="mode">The mode <c>statx</c> read.</param>
     public static bool IsRegularFile(int mode) => (mode & typeMask) == regularFile;
 
+    /// <summary>Whether an error says the file system has no space left (<c>ENOSPC</c>) or the quota is reached (<c>EDQUOT</c>).</summary>
+    /// <param name="error">The <c>errno</c>, which .NET's <see cref="IOException"/> carries as its <see cref="Exception.HResult"/>.</param>
+    public static bool IsOutOfSpace(int error) => error is 28 or 122;
+
     /// <summary>The exception .NET throws for a failed open of a path.</summary>
     /// <param name="error">The open's <c>errno</c>.</param>
     /// <param name="path">The path opened.</param>

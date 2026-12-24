@@ -1,6 +1,8 @@
 using Anichron.Core;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Startup;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -89,16 +91,102 @@ public sealed class ProxyRootCheckTests
         await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Read-only file system*");
     }
 
-    private static ProxyRootCheck CheckOf(IFileSystem fileSystem) => new(fileSystem, new TwoLevelHexShardStrategy(), () => 4242);
+    [Theory]
+    [InlineData(28, "No space left on device")]
+    [InlineData(122, "Disk quota exceeded")]
+    public async Task StartAsync_TheProxyRootIsOutOfSpace_StartsWithAWarningAsync(int error, string text)
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new IOException(text, error));
+        var logger = new FakeLogger<ProxyRootCheck>();
+
+        await CheckOf(fileSystem, logger).StartAsync(TestContext.Current.CancellationToken);
+
+        logger.Collector.GetSnapshot().Should().ContainSingle().Which.Should().Match<FakeLogRecord>(r =>
+            r.Level == LogLevel.Warning && r.Message == OutOfSpace("/data/proxies"));
+        fileSystem.File.DidNotReceive().Delete(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task StartAsync_AHashFolderIsOutOfSpace_StartsWithAWarningNamingItAsync()
+    {
+        var fileSystem = FileSystemFailing("3f", () => new IOException("No space left on device", 28));
+        var logger = new FakeLogger<ProxyRootCheck>();
+
+        await CheckOf(fileSystem, logger).StartAsync(TestContext.Current.CancellationToken);
+
+        logger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(OutOfSpace("/data/proxies/3f"));
+    }
+
+    [Fact]
+    public async Task StartAsync_TheProxyRootAndAHashFolderAreOutOfSpace_WarnsOnceNamingTheRootAsync()
+    {
+        var fileSystem = FileSystemFailing("3f", () => new IOException("No space left on device", 28));
+        RootOutOfSpace(fileSystem);
+        var logger = new FakeLogger<ProxyRootCheck>();
+
+        await CheckOf(fileSystem, logger).StartAsync(TestContext.Current.CancellationToken);
+
+        logger.Collector.GetSnapshot().Should().ContainSingle().Which.Message.Should().Be(OutOfSpace("/data/proxies"));
+    }
+
+    [Fact]
+    public async Task StartAsync_TheProxyRootIsOutOfSpaceAndAHashFolderDeniesTheWrite_StopsTheStartNamingItAsync()
+    {
+        var fileSystem = FileSystemDenying("3f");
+        RootOutOfSpace(fileSystem);
+
+        var start = () => CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
+
+        (await start.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "The Worker cannot write to /data/proxies/3f: Access to the path is denied." + Remedy);
+    }
+
+    [Fact]
+    public async Task StartAsync_TheProxyRootFailsWithAnotherError_StopsTheStartAsync()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new IOException("Read-only file system", 30));
+        var logger = new FakeLogger<ProxyRootCheck>();
+
+        var start = () => CheckOf(fileSystem, logger).StartAsync(TestContext.Current.CancellationToken);
+
+        (await start.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "The Worker cannot write to /data/proxies: Read-only file system" + Remedy);
+        logger.Collector.GetSnapshot().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StartAsync_AWritableProxyRoot_LogsNothingAsync()
+    {
+        var logger = new FakeLogger<ProxyRootCheck>();
+
+        await CheckOf(FileSystemDenying("lost+found"), logger).StartAsync(TestContext.Current.CancellationToken);
+
+        logger.Collector.GetSnapshot().Should().BeEmpty();
+    }
+
+    private static string OutOfSpace(string folder)
+        => $"The disk under {folder} has no space left, or its quota is reached. The Worker starts anyway, so that deleting proxies can free space.";
+
+    private static ProxyRootCheck CheckOf(IFileSystem fileSystem, FakeLogger<ProxyRootCheck>? logger = null)
+        => new(fileSystem, new TwoLevelHexShardStrategy(), () => 4242, logger ?? new FakeLogger<ProxyRootCheck>());
+
+    private static void RootOutOfSpace(IFileSystem fileSystem)
+        => fileSystem.File.Create(Arg.Is<string>(p => p.StartsWith($"{StoragePath.ProxiesRoot}/.", StringComparison.Ordinal)))
+            .Returns(_ => throw new IOException("No space left on device", 28));
 
     private static IFileSystem FileSystemDenying(string folder)
+        => FileSystemFailing(folder, () => new UnauthorizedAccessException("Access to the path is denied."));
+
+    private static IFileSystem FileSystemFailing(string folder, Func<Exception> failure)
     {
         var folders = new MockFileSystem();
         folders.Directory.CreateDirectory($"{StoragePath.ProxiesRoot}/{folder}");
         var fileSystem = WritableFileSystem();
         fileSystem.Directory.Returns(folders.Directory);
         fileSystem.File.Create(Arg.Is<string>(p => p.StartsWith($"{StoragePath.ProxiesRoot}/{folder}/", StringComparison.Ordinal)))
-            .Returns(_ => throw new UnauthorizedAccessException("Access to the path is denied."));
+            .Returns(_ => throw failure());
         return fileSystem;
     }
 

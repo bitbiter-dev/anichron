@@ -17,7 +17,7 @@ An instruction that holds for a whole area goes in its `summary`; one for a sing
 
 `scripts/hands-on.sh check` applies the file's rules, which `Checks` in `src/Anichron.Tools/HandsOn/` holds; CI's `Docs` job runs it.
 
-A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). `areasDone` lists the areas whose "Anything else?" ended or that were skipped; a resume asks none of them again. `areas` lists the ids of the areas picked for the run; it is absent when the run covers every area. A result may hold these fields, and a reader takes each as optional:
+A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). `areasDone` lists the areas whose "Anything else?" ended or that were skipped; a resume asks none of them again. `areas` lists the ids of the areas picked for the run; it is absent when the run covers every area. `abandoned` is `true` on a run ended early from the wizard's menu, its `finished` set then; its unanswered checks have no result. A result may hold these fields, and a reader takes each as optional:
 
 - `shownAt`: when its check (or "Anything else?") was shown, UTC; on every result but an area skip (`reason: "area skipped"`).
 - `log`: the wizard's testbed commands for the check, then the testbed's logs from `shownAt` to `answeredAt`; on every shown result whose answer isn't `ok`.
@@ -25,4 +25,4 @@ A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
 
-`/hands-on-report <file>` turns a report into a grilling and confirmed issues; a finished run prints the command for its report.
+`/hands-on-report <file>` turns a report into a grilling and confirmed issues; a run walked to its end prints the command for its report.
