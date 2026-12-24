@@ -18,14 +18,18 @@ internal static class HandsOnCommand
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">An argument it does not take, or the run failed.</exception>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
-    {
-        Wizard Wizard(IKeys keys) => new(settings, new WizardSeams(keys, seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock));
-        return arguments switch
+        => arguments switch
         {
-            [] => Wizard(Keys(seams.Console, seams.Clock)).RunAsync(ct),
-            ["check"] => Wizard(new StreamKeys(TextReader.Null, seams.Clock)).CheckAsync(ct),
+            [] => Wizard.RunAsync(
+                settings, new WizardSeams(Keys(seams.Console, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct),
+            ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
             _ => throw new ToolStopException("usage: scripts/hands-on.sh [check]", 2),
         };
+
+    private static async Task<int> CheckAsync(string checks, ITestbed testbed, CancellationToken ct)
+    {
+        await Checks.ReadAsync(checks, testbed, ct);
+        return 0;
     }
 
     private static IKeys Keys(IConsole console, TimeProvider clock)
