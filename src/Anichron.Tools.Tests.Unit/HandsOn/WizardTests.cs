@@ -375,6 +375,16 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheMenu_CountsOnlyTheChecksOfARunsPickedAreas()
+    {
+        await RunAsync(Reports("areas-menu"), "1\n2\n2\niOS\nSafari\n\n\nq");
+
+        await RunAsync(Reports("areas-menu"), "1\n");
+
+        output.Should().Contain(", all checks: 1 of 2 answered, ");
+    }
+
+    [Fact]
     public async Task AResumedReportWithAnUnknownScope_StopsTheRun()
     {
         var file = await WriteReportAsync("unknown-scope", "20260101T000000Z", /*lang=json,strict*/ """
@@ -532,7 +542,8 @@ public sealed class WizardTests : IAsyncDisposable
 
         await RunAsync(Reports("since-abandoned"), "1\n1\na3\n\niOS\nSafari\n\n\nq");
 
-        output.Should().NotContain("== Session").And.Contain("[Home 1/2 · run 1/2] home.a").And.Contain("[Home 2/2 · run 2/2] home.b");
+        output.Should().Contain("Scope?   1 Home\nAreas (numbers", "the areas offered count the run just abandoned")
+            .And.NotContain("== Session").And.Contain("[Home 1/2 · run 1/2] home.a").And.Contain("[Home 2/2 · run 2/2] home.b");
     }
 
     [Fact]
