@@ -4,7 +4,7 @@
 # Releases Anichron: takes the maintainer from the version to the published
 # release, or goes on with the one an earlier run left open
 # (docs/releasing.md). Run it from an up-to-date checkout of master, in a
-# terminal. How a release goes: Anichron.Tools.Release.Wizard
+# terminal. How a release goes: Anichron.Tools.Releasing.Wizard
 # (src/Anichron.Tools), run by scripts/tools.sh.
 #
 # Needs git, gh signed in as a repository admin, docker, jq, yq, openssl and a

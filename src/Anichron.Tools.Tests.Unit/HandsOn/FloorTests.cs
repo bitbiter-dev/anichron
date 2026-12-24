@@ -50,7 +50,7 @@ public sealed class FloorTests : IDisposable
     {
         Report("1", $"{Answered("a", "ok", On("abc"))},{Answered("b", "note", On("abc"))}");
 
-        Read().Should().Be("""[{"commit":"abc","issues":[],"unanswered":[]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":[]}]""");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class FloorTests : IDisposable
         Report("1", Answered("b", "issue", On("abc")));
         Report("2", $"{Answered("b", "issue", On("def"))},{Answered("a", "issue", On("def"))}");
 
-        Read().Should().Be("""[{"commit":"abc","issues":["b"],"unanswered":["a"]},{"commit":"def","issues":["a","b"],"unanswered":[]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":["b"],"unanswered":["a"]},{"commit":"def","issues":["a","b"],"unanswered":[]}]""");
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class FloorTests : IDisposable
         Report("2", $"{Answered("a", "issue", On("abc"), "2026-01-02T00:00:00Z")},{Answered("b", "issue", On("abc"), "2026-01-02T00:00:00Z")}");
         Report("3", Answered("b", "ok", On("def"), "2026-01-04T00:00:00Z"));
 
-        Read().Should().Be("""[{"commit":"abc","issues":["b"],"unanswered":[]},{"commit":"def","issues":[],"unanswered":["a"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":["b"],"unanswered":[]},{"commit":"def","issues":[],"unanswered":["a"]}]""");
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class FloorTests : IDisposable
     {
         Report("1", $"{Answered("a", "skip", On("abc"))},{Answered("b", "issue", On("abc"))},{Answered("b", "skip", On("abc"), "2026-01-02T00:00:00Z")}");
 
-        Read().Should().Be("""[{"commit":"abc","issues":["b"],"unanswered":["a"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":["b"],"unanswered":["a"]}]""");
     }
 
     [Theory]
@@ -97,7 +97,7 @@ public sealed class FloorTests : IDisposable
     {
         Report("1", $"{Answered("a", "ok", "\"knobs\":null")},{Answered("b", "ok")}", Build("abc", "abc"));
 
-        Read().Should().Be("""[{"commit":"abc","issues":[],"unanswered":["b"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":["b"]}]""");
     }
 
     [Fact]
