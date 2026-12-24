@@ -62,8 +62,6 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     ];
 
     private static (string Key, string Name)[] Services => [("api", "API"), ("worker", "Worker")];
-    private static string[] BuildImages => ["api", "worker"];
-
     private static Scope? ScopeNamed(string? name) => Scopes.FirstOrDefault(known => known.Name == name);
 
     private const string areaSkipped = "area skipped";
@@ -280,7 +278,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     {
         var report = Load(file);
         var name = (string?)report["scope"];
-        var build = string.Join(", ", BuildImages.Select(image => $"{image} {ShortRevision(report["build"]?[image])}"));
+        var build = string.Join(", ", Services.Select(service => $"{service.Key} {ShortRevision(report["build"]?[service.Key])}"));
         return $"started {report["started"]}, {(ScopeNamed(name) is { } scope ? Counts(new Run(file, device, scope)) : $"{name}: unknown scope")}, {build}";
     }
 
