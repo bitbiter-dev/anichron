@@ -4,7 +4,6 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
-using Anichron.Worker.Tests.Unit.TestDoubles;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 using static Anichron.Worker.Tests.Unit.Ingestion.Middlewares.ClassificationFixture;
@@ -38,36 +37,21 @@ public sealed class IngestionClassifierTests
 
     private static UserStorageConfig Config => new() { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" };
 
-    private static IngestionContext Single(string relativePath = "photo.jpg") => new()
-    {
-        Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
-        Config = Config,
-        AttemptId = Guid.NewGuid(),
-        Space = ProxySpaces.Roomy(),
-        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{relativePath}"),
-        ContentHash = "abc123",
-    };
+    private static IngestionContext Single(string relativePath = "photo.jpg") => IngestionContexts.Of(
+        new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
+        config: Config,
+        contentHash: "abc123");
 
-    private static IngestionContext LoneVideo(string relativePath) => new()
-    {
-        Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video),
-        Config = Config,
-        AttemptId = Guid.NewGuid(),
-        Space = ProxySpaces.Roomy(),
-        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{relativePath}"),
-        ContentHash = "cafebabe",
-    };
+    private static IngestionContext LoneVideo(string relativePath) => IngestionContexts.Of(
+        new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video),
+        config: Config,
+        contentHash: "cafebabe");
 
-    private static IngestionContext Pair(string heicPath = "live.heic", string movPath = "live.mov") => new()
-    {
-        Item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath),
-        Config = Config,
-        AttemptId = Guid.NewGuid(),
-        Space = ProxySpaces.Roomy(),
-        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{heicPath}"),
-        ContentHash = "abc123",
-        SecondaryHash = "cafebabe",
-    };
+    private static IngestionContext Pair(string heicPath = "live.heic", string movPath = "live.mov") => IngestionContexts.Of(
+        new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath),
+        config: Config,
+        contentHash: "abc123",
+        secondaryHash: "cafebabe");
 
     private static MediaAsset Row(
         string hash, string filePath, bool softDeleted = false, Guid? id = null, Guid? pairedAssetId = null, Instant? lastSeen = null)

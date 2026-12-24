@@ -1,6 +1,7 @@
 using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Tests.Unit.Data;
@@ -12,7 +13,7 @@ public sealed class SoftDeleteQueryFilterTests : IAsyncLifetime
     private readonly MediaAsset active = Asset("active.jpg", isSoftDeleted: false);
     private readonly MediaAsset deleted = Asset("deleted.jpg", isSoftDeleted: true);
     private readonly Guid coverless = Guid.NewGuid();
-    private readonly User user = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "a@example.com", PasswordHash = "h" };
+    private readonly User user = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "a@example.com", passwordHash: "h");
 
     private static MediaAsset Asset(string name, bool isSoftDeleted)
         => new() { Id = Guid.NewGuid(), FilePath = name, FileName = name, ContentHash = name, IsSoftDeleted = isSoftDeleted };

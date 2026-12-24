@@ -1,7 +1,7 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Services;
 using Anichron.API.Settings;
-using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
@@ -79,16 +79,13 @@ public sealed class AdminResponseMapperTests
     {
         var testee = CreateTestee();
         var userId = new Guid("11111111-0000-0000-0000-000000000001");
-        var user = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = userId,
-            Username = "alice",
-            Email = "alice@example.com",
-            IsAdmin = true,
-            IsDisabled = false,
-            StorageConfigs = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsDisabled = true }, new() { Id = Guid.NewGuid() }],
-        };
+        var user = TestUsers.New(
+            id: userId,
+            username: "alice",
+            email: "alice@example.com",
+            isAdmin: true,
+            isDisabled: false,
+            storageConfigs: [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsDisabled = true }, new() { Id = Guid.NewGuid() }]);
 
         var ok = testee.GetUsersResult([user])
             .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<List<AdminUserResponse>>>().Subject;
@@ -122,16 +119,13 @@ public sealed class AdminResponseMapperTests
     {
         var testee = CreateTestee();
         var userId = new Guid("22222222-0000-0000-0000-000000000002");
-        var user = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = userId,
-            Username = "bob",
-            Email = "bob@example.com",
-            IsAdmin = false,
-            IsDisabled = true,
-            StorageConfigs = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsDisabled = true }],
-        };
+        var user = TestUsers.New(
+            id: userId,
+            username: "bob",
+            email: "bob@example.com",
+            isAdmin: false,
+            isDisabled: true,
+            storageConfigs: [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid(), IsDisabled = true }]);
 
         var ok = testee.GetUserResult(new AdminUserDetail(user, 7))
             .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<AdminUserDetailResponse>>().Subject;
@@ -149,16 +143,13 @@ public sealed class AdminResponseMapperTests
     {
         var testee = CreateTestee();
         var userId = new Guid("33333333-0000-0000-0000-000000000003");
-        var user = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = userId,
-            Username = "carol",
-            Email = "carol@example.com",
-            IsAdmin = true,
-            IsDisabled = false,
-            StorageConfigs = [],
-        };
+        var user = TestUsers.New(
+            id: userId,
+            username: "carol",
+            email: "carol@example.com",
+            isAdmin: true,
+            isDisabled: false,
+            storageConfigs: []);
 
         var ok = testee.GetPatchUserResult(user)
             .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<AdminUserResponse>>().Subject;

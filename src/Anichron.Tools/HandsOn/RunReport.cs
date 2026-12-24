@@ -179,7 +179,8 @@ internal sealed class RunReport(string path, JsonObject document)
     {
         foreach (var result in unasked)
             Insert(result);
-        (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId);
+        if (!IsAreaDone(areaId))
+            (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId);
         Save();
     }
 

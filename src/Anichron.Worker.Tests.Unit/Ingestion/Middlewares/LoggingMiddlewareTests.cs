@@ -2,24 +2,14 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
-using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
-using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
 
 public sealed class LoggingMiddlewareTests
 {
-    private static IngestionContext MakeContext(string absolutePath = "/abs/photo.jpg") => new()
-    {
-        Item = new SingleFileItem(absolutePath, "photo.jpg", MediaType.Image),
-        Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.NewGuid(),
-        Space = ProxySpaces.Roomy(),
-        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), absolutePath),
-    };
+    private static IngestionContext MakeContext(string absolutePath = "/abs/photo.jpg") => IngestionContexts.Of(new SingleFileItem(absolutePath, "photo.jpg", MediaType.Image));
 
     // ==========================================================================
     // InvokeAsync

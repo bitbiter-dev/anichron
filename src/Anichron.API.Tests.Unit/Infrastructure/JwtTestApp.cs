@@ -4,7 +4,7 @@ using Anichron.API.Security;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -84,7 +84,7 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
         clock.GetCurrentInstant().Returns(issuedAt ?? SystemClock.Instance.GetCurrentInstant());
         var settings = new JwtSettings { Secret = secret, Issuer = Issuer, Audience = Audience };
         var factory = new JwtFactory(Options.Create(settings), clock, Substitute.For<IGuidFactory>());
-        var user = new User { Id = userId, Username = "mira", MustChangePassword = mustChangePassword, SecurityStamp = stamp ?? SignedIn.Stamp };
+        var user = TestUsers.New(id: userId, username: "mira", mustChangePassword: mustChangePassword, securityStamp: stamp ?? SignedIn.Stamp);
         return factory.Create(user);
     }
 

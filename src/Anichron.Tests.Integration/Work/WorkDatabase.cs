@@ -3,8 +3,10 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Anichron.Tests.Integration.Work;
@@ -45,7 +47,9 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
 
     public StubClock Clock { get; } = new(Start);
 
-    public EfWorkItemStore Store => new(this);
+    public FakeLogger<EfWorkItemStore> StoreLog { get; } = new();
+
+    public EfWorkItemStore Store => new(this, StoreLog);
 
     public EfWorkerPresenceStore Presences => new(this);
 
@@ -104,7 +108,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<Guid> ConfigAsync(string name, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: name, email: $"{name}@example.com", passwordHash: "hash");
         var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = $"/data/originals/{name}" };
         db.Users.Add(user);
         db.StorageConfigs.Add(config);
@@ -115,7 +119,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<(Guid User, Guid[] Configs)> UserWithConfigsAsync(string name, int configs, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: name, email: $"{name}@example.com", passwordHash: "hash");
         var ids = Enumerable.Range(0, configs).Select(_ => Guid.NewGuid()).ToArray();
         db.Users.Add(user);
         db.StorageConfigs.AddRange(ids.Select((id, i) => new UserStorageConfig { Id = id, UserId = user.Id, RootPath = $"/data/originals/{name}/{i}" }));

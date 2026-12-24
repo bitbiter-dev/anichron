@@ -4,7 +4,7 @@ using Anichron.API.Settings;
 using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -61,14 +61,11 @@ public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposa
             passwordHash = hashing.Hash(OldPassphrase);
 
         await using var db = PostgresServer.Context(connectionString);
-        var user = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = Guid.NewGuid(),
-            Username = "mira",
-            Email = "mira@example.com",
-            PasswordHash = passwordHash,
-        };
+        var user = TestUsers.New(
+            id: Guid.NewGuid(),
+            username: "mira",
+            email: "mira@example.com",
+            passwordHash: passwordHash);
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         return user.Id;

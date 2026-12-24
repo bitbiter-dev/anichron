@@ -73,12 +73,12 @@ public interface IWorkItemStore
     /// <summary>
     /// Puts running items whose lease expired back in the queue, counting a stall, and fails those
     /// reaching <paramref name="maxStalls"/> as stalled. An item whose cancel was requested is
-    /// cancelled instead.
+    /// cancelled instead. An item that keeps colliding is logged and left for the next call.
     /// </summary>
     /// <param name="now">Leases ending before this have expired.</param>
     /// <param name="maxStalls">The stall that fails an item.</param>
     /// <param name="ct">Cancels the recovery.</param>
-    /// <returns>A task that completes once every expired lease is recovered.</returns>
+    /// <returns>A task that completes once every expired lease was tried.</returns>
     Task RecoverExpiredLeasesAsync(Instant now, int maxStalls, CancellationToken ct);
 
     /// <summary>
