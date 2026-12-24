@@ -1,13 +1,18 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect } from 'vitest';
 import { server } from './server';
 
+const maker = new AsyncLocalStorage<string | undefined>();
 const made: { request: string; test: string | undefined }[] = [];
 
+export function stampRequests() {
+  const send = globalThis.fetch;
+  globalThis.fetch = (...request) =>
+    maker.run(expect.getState().currentTestName, () => send(...request));
+}
+
 server.events.on('request:unhandled', ({ request }) => {
-  made.push({
-    request: `${request.method} ${request.url}`,
-    test: expect.getState().currentTestName,
-  });
+  made.push({ request: `${request.method} ${request.url}`, test: maker.getStore() });
 });
 
 export function forgetUnhandled() {

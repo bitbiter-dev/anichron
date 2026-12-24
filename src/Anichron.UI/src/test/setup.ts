@@ -15,7 +15,7 @@ import { forgetSources } from './object-urls';
 import { forgetPictures } from './pictures';
 import { forgetQueryClients, settleRequests } from './query-clients';
 import { server } from './server';
-import { forgetUnhandled } from './unhandled';
+import { forgetUnhandled, stampRequests } from './unhandled';
 
 expect.extend(matchers);
 
@@ -30,6 +30,7 @@ notifyManager.setNotifyFunction(inAct);
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
+  stampRequests();
 });
 
 beforeEach(() => {

@@ -11,13 +11,18 @@ export interface ShownMemory {
   count: number;
 }
 
-function burstQuery(api: ApiClient, { burst }: Memory) {
-  const { burstId } = burst as NonNullable<Memory['burst']>;
+type Shown<Of extends Memory | null> = ShownMemory | Extract<Of, null>;
+
+function burstQuery(api: ApiClient, burstId: string) {
   return queryOptions({
     queryKey: [...burstsKey(), burstId],
     queryFn: () => api.bursts.frames(burstId),
     gcTime: Infinity,
   });
+}
+
+function burstQueryOf(api: ApiClient, { burst }: Memory) {
+  return burstQuery(api, (burst as NonNullable<Memory['burst']>).burstId);
 }
 
 function countToOpen(count: number) {
@@ -36,30 +41,31 @@ function shownOf(memory: Memory, loaded: readonly Memory[] | undefined): ShownMe
 
 export function shownNow(api: ApiClient, queryClient: QueryClient, memory: Memory) {
   const loaded = memory.burst
-    ? queryClient.getQueryData(burstQuery(api, memory).queryKey)
+    ? queryClient.getQueryData(burstQueryOf(api, memory).queryKey)
     : undefined;
   return shownOf(memory, loaded);
 }
 
-export function useShown(memory: Memory): ShownMemory;
-export function useShown(memory: Memory | null): ShownMemory | null;
-export function useShown(memory: Memory | null) {
+export function useShown<const Memories extends readonly (Memory | null)[]>(memories: Memories) {
   const { api } = useRouter().options.context;
+  const burstIds = [...new Set(memories.flatMap((memory) => memory?.burst?.burstId ?? []))];
   const bursts = useQueries({
-    queries: (memory?.burst ? [memory] : []).map((ofBurst) => ({
-      ...burstQuery(api, ofBurst),
-      enabled: false,
-    })),
+    queries: burstIds.map((burstId) => ({ ...burstQuery(api, burstId), enabled: false })),
   });
-  return memory && shownOf(memory, bursts[0]?.data);
+  const loaded = new Map<string | undefined, Memory[] | undefined>(
+    burstIds.map((burstId, index) => [burstId, bursts[index]?.data]),
+  );
+  return memories.map((memory) => memory && shownOf(memory, loaded.get(memory.burst?.burstId))) as {
+    [Index in keyof Memories]: Shown<Memories[Index]>;
+  };
 }
 
 export function useFrames({ cover, frames }: ShownMemory) {
   const { api } = useRouter().options.context;
-  const query = useQuery(burstQuery(api, cover));
+  const query = useQuery(burstQueryOf(api, cover));
   return { frames, loaded: query.data !== undefined, query };
 }
 
 export function beforeFrameHides(api: ApiClient, queryClient: QueryClient, { cover }: ShownMemory) {
-  return queryClient.query({ ...burstQuery(api, cover), staleTime: 'static' });
+  return queryClient.query({ ...burstQueryOf(api, cover), staleTime: 'static' });
 }

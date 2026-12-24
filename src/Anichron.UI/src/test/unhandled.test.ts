@@ -31,11 +31,9 @@ it('fails on each unhandled request, naming its method and url', async () => {
 it('names the test a late request was made in', async () => {
   const current = expect.getState().currentTestName;
   expect.setState({ currentTestName: 'an earlier test' });
-  try {
-    await expect(client().GET('/api/v1/admin/workers')).rejects.toThrow();
-  } finally {
-    expect.setState({ currentTestName: current });
-  }
+  const late = client().GET('/api/v1/admin/workers');
+  expect.setState({ currentTestName: current });
+  await expect(late).rejects.toThrow();
   await expect(client().POST('/api/v1/admin/proxy-sweeps')).rejects.toThrow();
 
   expect(forgetUnhandled()?.message).toBe(
