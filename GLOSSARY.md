@@ -121,7 +121,7 @@ A smaller copy of a photo or video that Anichron makes to show it. The original 
 _Avoid_: Thumbnail (for every kind), cache
 
 **Proxy disk**:
-The disk that holds the proxies.
+The disk that holds the proxies: the host side of the Worker's proxy folder, apart from storage, which Anichron only reads. When it is full, no new proxies can be made.
 _Avoid_: Cache disk, proxy cache
 
 **Library**:

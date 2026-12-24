@@ -36,11 +36,13 @@ A Worker that cannot write there stops at start, naming the folder and the uid i
 
 The proxy folder holds the proxies, the smaller copies Anichron makes to show each photo and video. Plan for about 1.5 MB per photo, 2.5 MB per Live Photo and 1 GB per hour of video.
 
-A full disk stops more than the proxies. The compose file keeps the database in the `postgres_data` volume, under Docker's data root, often on the same disk; once that disk is full, PostgreSQL can no longer write and the API answers `503`. Keep the two apart: put the proxy folder on another disk, or on its own partition or quota.
+A full disk stops more than the proxies. The database's `postgres_data` volume lives under Docker's data root, often on the same disk; once that disk is full, PostgreSQL first fails its writes, then stops, and the API answers `503`. Keep the two apart: put the proxy folder on another disk, or on its own partition or quota.
 
 When the proxy disk fills, the fix is a bigger disk. Removing a folder or a user does not free the space of its proxies by itself: they stay on disk until an admin deletes them through a proxy sweep, which only the admin API offers (`docs/architecture/work-queue.md`, "Proxy sweeps").
 
-Each container keeps its own logs, up to the limit of the compose file's `x-logging`, so logs never fill a disk. `docker compose -f src/docker-compose.yml logs` reads them.
+## Logs
+
+Each container keeps its own logs, up to the size the compose file's `x-logging` sets, so each per-user Worker adds a share of its own. `docker compose -f src/docker-compose.yml logs` reads them.
 
 ## First start
 
