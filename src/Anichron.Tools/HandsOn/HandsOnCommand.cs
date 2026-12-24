@@ -13,7 +13,10 @@ internal sealed record HandsOnSeams(IConsole Console, TextWriter Output, TextWri
 
 internal static class HandsOnCommand
 {
-    /// <summary>Runs the wizard, or with <c>check</c> validates the checks file; returns the exit code.</summary>
+    /// <summary>
+    /// Runs the wizard, or validates the checks file with <c>check</c>, or prints <see cref="Floor.Read"/> with
+    /// <c>floor</c>; returns the exit code.
+    /// </summary>
     /// <param name="arguments">What <c>scripts/hands-on.sh</c> was given.</param>
     /// <param name="settings">Where it reads and writes.</param>
     /// <param name="seams">What it talks to.</param>
@@ -25,12 +28,20 @@ internal static class HandsOnCommand
             [] => Wizard.RunAsync(
                 settings, new WizardSeams(Keys(seams.Console, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct),
             ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
-            _ => throw new ToolStopException("usage: scripts/hands-on.sh [check]", 2),
+            ["floor"] => FloorAsync(settings, seams, ct),
+            _ => throw new ToolStopException("usage: scripts/hands-on.sh [check | floor]", 2),
         };
 
     private static async Task<int> CheckAsync(string checks, ITestbed testbed, CancellationToken ct)
     {
         await Checks.ReadAsync(checks, testbed, ct);
+        return 0;
+    }
+
+    private static async Task<int> FloorAsync(HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
+    {
+        var checklist = await Checks.ReadAsync(settings.Checks, seams.Testbed, ct);
+        await seams.Output.WriteLineAsync(Floor.Read(checklist.Areas, new ReportFolder(settings.Reports)).AsMemory(), ct);
         return 0;
     }
 
