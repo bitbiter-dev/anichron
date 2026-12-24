@@ -7,8 +7,8 @@ namespace Anichron.Tools.Tests.Unit.HandsOn;
 
 public sealed class WizardTests : IAsyncDisposable
 {
-    /// <summary>The device, the scope and the versions of a new run on the phone, all checks.</summary>
-    private const string NewRun = "1\n2\niOS\nSafari\n";
+    /// <summary>The device, the scope, the areas and the versions of a new run on the phone, all checks in every area.</summary>
+    private const string NewRun = "1\n2\n\niOS\nSafari\n";
 
     /// <summary>The device, its newest unfinished run, and Enter to resume it.</summary>
     private const string Resume = "1\n1\n\n";
@@ -60,6 +60,11 @@ public sealed class WizardTests : IAsyncDisposable
 
     private static JsonNode Report(string folder) => JsonNode.Parse(Read(ReportFile(folder)))!;
 
+    private Task FinishedAsync(string name, string results, string day = "01")
+        => WriteReportAsync(name, $"202601{day}T000000Z", $$"""{"device":"phone","finished":"2026-01-{{day}}T00:10:00Z","results":[{{results}}]}""");
+
+    private JsonNode NewReport(string name) => JsonNode.Parse(Read(Directory.GetFiles(Path.Combine(Reports(name), "phone"), "202603*.json").Single()))!;
+
     private static string Answers(JsonNode report)
         => string.Join(',', report["results"]!.AsArray().Select(r => $"{r!["id"]} {r["answer"]}"));
 
@@ -95,7 +100,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         var status = await RunAsync(
             Reports("all"),
-            "1\n2\niOS 26.1\nSafari 26.1\n\nriseen A\nexpected A\n\ns\nna remark\n\n\n\niseen H\nexpected H\n\nnfine\n\n\n");
+            "1\n2\n\niOS 26.1\nSafari 26.1\n\nriseen A\nexpected A\n\ns\nna remark\n\n\n\niseen H\nexpected H\n\nnfine\n\n\n");
 
         status.Should().Be(0);
         testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock", "the setup, the command and the reset run in order, and an area without them runs none");
@@ -150,14 +155,14 @@ public sealed class WizardTests : IAsyncDisposable
                 + "Blocking issues: session.a\n"
                 + $"Turn it into issues with:\n/hands-on-report {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
-        output.Should().Contain("Scope? OS and version? Browser and version (or the app)? ")
+        output.Should().Contain("Areas (numbers, Enter for all)? OS and version? Browser and version (or the app)? ")
             .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\nNote: ");
     }
 
     [Fact]
     public async Task TheReport_IsIndentedJson_KeepingTextAsTyped()
     {
-        await RunAsync(Reports("text"), "1\n2\niOS <26> \"é\"\nSafari & co\nq");
+        await RunAsync(Reports("text"), "1\n2\n\niOS <26> \"é\"\nSafari & co\nq");
 
         var text = Read(ReportFile(Path.Combine(Reports("text"), "phone")));
         text.Should().StartWith("{\n  \"device\": \"phone\",\n").And.EndWith("\n}\n")
@@ -173,7 +178,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Build = running;
         testbed.Pulled = pulled;
 
-        await RunAsync(Reports("no-revision"), "1\ns2\niOS\nSafari\nq");
+        await RunAsync(Reports("no-revision"), "1\ns2\n\niOS\nSafari\nq");
 
         output.Should().Contain($"A newer build arrived:\n{said}\n");
     }
@@ -181,7 +186,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ABlockingRunOnTheLaptop_AsksOnlyItsBlockingChecks()
     {
-        (await RunAsync(Reports("blocking"), "2\n1\nmacOS 26\nFirefox 140\n\nr\n\n\n")).Should().Be(0);
+        (await RunAsync(Reports("blocking"), "2\n1\n\nmacOS 26\nFirefox 140\n\nr\n\n\n")).Should().Be(0);
 
         var doc = Report(Path.Combine(Reports("blocking"), "laptop"));
         Answers(doc).Should().Be("session.a ok,session.c ok");
@@ -193,7 +198,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task O_NoLongerAnswersOk()
     {
-        await RunAsync(Reports("blocking-o"), "2\n1\nmacOS 26\nFirefox 140\n\nroq");
+        await RunAsync(Reports("blocking-o"), "2\n1\n\nmacOS 26\nFirefox 140\n\nroq");
 
         Answers(Report(Path.Combine(Reports("blocking-o"), "laptop"))).Should().BeEmpty();
     }
@@ -201,18 +206,13 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task SinceTheLastReport_AsksIssuesSkipsAndNewChecks()
     {
-        var phone = Path.Combine(Reports("since"), "phone");
-        await WriteReportAsync("since", "20260101T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"skip","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"}]}
-            """);
-        await WriteReportAsync("since", "20260102T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.anything-else","answer":"note","answeredAt":"2026-01-02T00:05:00Z"}]}
-            """);
-        await File.WriteAllTextAsync(Path.Combine(phone, "notes.txt"), "not a report", TestContext.Current.CancellationToken);
+        await FinishedAsync("since", """{"id":"session.a","text":"Check A","answer":"issue"},{"id":"session.b","text":"Check B","answer":"skip"},{"id":"home.a","text":"Home A","answer":"ok"}""");
+        await FinishedAsync("since", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"home.a","text":"Home A","answer":"issue"},{"id":"home.anything-else","text":"Anything else?","answer":"note"}""", day: "02");
+        await File.WriteAllTextAsync(Path.Combine(Reports("since"), "phone", "notes.txt"), "not a report", TestContext.Current.CancellationToken);
 
-        (await RunAsync(Reports("since"), "1\n3\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
+        (await RunAsync(Reports("since"), "1\n3\n\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
 
-        var doc = JsonNode.Parse(await File.ReadAllTextAsync(Directory.GetFiles(phone, "202603*.json").Single(), TestContext.Current.CancellationToken))!;
+        var doc = NewReport("since");
         string.Join(',', doc["results"]!.AsArray().Select(r => (string)r!["id"]!)).Should().Be("session.b,home.a,home.b");
         output.Should().Contain("[Home 2/2 · run 3/3] home.b");
         string.Join(',', testbed.Calls.Where(c => c is "status" or "pull").Take(3)).Should().Be("status,pull,status");
@@ -221,11 +221,167 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SinceTheLastReport_AsksACheckRewrittenSinceItsLatestAnswer()
+    {
+        await FinishedAsync("rewritten", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"check b","answer":"ok"},{"id":"home.a","text":"Home A, before","answer":"note"},{"id":"home.b","text":"Home B, before","answer":"ok"}""");
+        await FinishedAsync("rewritten", /*lang=json,strict*/ """{"id":"home.b","text":"Home B","answer":"note"}""", day: "02");
+
+        (await RunAsync(Reports("rewritten"), "1\n3\n\niOS\nSafari\n\n\n\n\n\n\n")).Should().Be(0);
+
+        var doc = NewReport("rewritten");
+        Answers(doc).Should().Be("session.b ok,home.a ok", "a check is compared with the text of its latest answer, whatever that answer is");
+    }
+
+    [Fact]
+    public async Task ACheckRewrittenWhileItsRunIsStopped_IsAskedByTheNextRun_NotTheResumedOne()
+    {
+        await FinishedAsync("rewritten-stopped", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"ok"}""");
+        await RunAsync(Reports("rewritten-stopped"), "1\n3\n1\niOS\nSafari\n\n\nq");
+        Variant(c => c["areas"]![1]!["checks"]![0]!["text"] = "Home A, rewritten");
+
+        (await RunAsync(Reports("rewritten-stopped"), Resume + "\n\n\n")).Should().Be(0);
+
+        output.Should().Contain("(since-last; home)").And.Contain("] home.b").And.NotContain("] home.a");
+        await RunAsync(Reports("rewritten-stopped"), "1\n3\n\niOS\nSafari\n\nq");
+        output.Should().Contain("[Home 1/1 · run 1/1] home.a\nHome A, rewritten\n");
+    }
+
+    [Fact]
     public async Task TheScopes_AreOfferedInOrder()
     {
         await RunAsync(Reports("scopes"), "1\nq");
 
-        output.Should().Contain("\n  1 blocking checks only\n  2 all checks\n  3 since the last report: issues, skips and new checks\nScope? ");
+        output.Should().Contain("\n  1 blocking checks only\n  2 all checks\n  3 since the last report: issues, skips, new and rewritten checks\nScope? ");
+    }
+
+    [Fact]
+    public async Task ANewRun_ListsTheAreasItCanAsk_AndEnterTakesThemAll()
+    {
+        await RunAsync(Reports("areas-all"), "1\n2\n\niOS\nSafari\nq");
+
+        output.Should().Contain("\nScope?   1 Session\n  2 Home\nAreas (numbers, Enter for all)? OS and version? ")
+            .And.Contain("== Session (area 1 of 2) ==");
+        Report(Path.Combine(Reports("areas-all"), "phone")).AsObject().ContainsKey("areas").Should().BeFalse("a report over every area names none");
+    }
+
+    [Fact]
+    public async Task ARunWithPickedAreas_AsksOnlyThose_AndRecordsNothingForTheOthers()
+    {
+        (await RunAsync(Reports("areas-picked"), "1\n2\n2\niOS\nSafari\n\n\n\n\n")).Should().Be(0);
+
+        var doc = Report(Path.Combine(Reports("areas-picked"), "phone"));
+        doc["areas"]!.ToJsonString().Should().Be("""["home"]""");
+        doc["areasDone"]!.ToJsonString().Should().Be("""["home"]""");
+        Answers(doc).Should().Be("home.a ok,home.b ok");
+        output.Should().Contain("== Home (area 1 of 1) ==").And.Contain("[Home 1/2 · run 1/2] home.a").And.NotContain("== Session");
+        testbed.Changes.Should().BeEmpty("an area left out is not set up");
+    }
+
+    [Fact]
+    public async Task PickedAreas_RunInTheFilesOrder_HoweverTheyAreTyped()
+    {
+        await RunAsync(Reports("areas-order"), "1\n2\n 2  1 2\niOS\nSafari\nq");
+
+        Report(Path.Combine(Reports("areas-order"), "phone"))["areas"]!.ToJsonString().Should().Be("""["session","home"]""");
+        output.Should().Contain("== Session (area 1 of 2) ==");
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("3")]
+    [InlineData("1 3")]
+    [InlineData("1,2")]
+    [InlineData("home")]
+    [InlineData("99999999999")]
+    public async Task AWrongAreasAnswer_IsAskedAgain(string wrong)
+    {
+        await RunAsync(Reports("areas-wrong"), $"1\n2\n{wrong}\n2\niOS\nSafari\nq");
+
+        output.Should().Contain("Areas (numbers, Enter for all)? Areas (numbers, Enter for all)? OS and version?");
+        Report(Path.Combine(Reports("areas-wrong"), "phone"))["areas"]!.ToJsonString().Should().Be("""["home"]""");
+    }
+
+    [Fact]
+    public async Task TheAreasPrompt_ListsOnlyAreasTheDeviceAndScopeAsk()
+    {
+        await RunAsync(Reports("areas-blocking"), "2\n1\n2\n\nmacOS\nFirefox\nq");
+
+        output.Should().Contain("Scope?   1 Session\nAreas (numbers, Enter for all)? Areas (numbers, Enter for all)? OS and version?");
+    }
+
+    [Fact]
+    public async Task PickedAreas_NarrowTheScope()
+    {
+        await FinishedAsync("areas-since", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"skip"},{"id":"home.a","text":"Home A","answer":"issue"},{"id":"home.b","text":"Home B","answer":"ok"}""");
+
+        (await RunAsync(Reports("areas-since"), "1\n3\n2\niOS\nSafari\n\n\n\n")).Should().Be(0);
+
+        Answers(NewReport("areas-since")).Should().Be("home.a ok");
+    }
+
+    [Fact]
+    public async Task ARunWithNothingToAsk_SkipsTheAreasPrompt()
+    {
+        await FinishedAsync("areas-none", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"ok"},{"id":"home.a","text":"Home A","answer":"ok"},{"id":"home.b","text":"Home B","answer":"ok"}""");
+
+        (await RunAsync(Reports("areas-none"), "1\n3\niOS\nSafari\n")).Should().Be(0);
+
+        output.Should().Contain("Scope? OS and version?");
+        NewReport("areas-none")["finished"].Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AResumedRun_KeepsItsAreas_AndAsksNoAreaQuestion()
+    {
+        await RunAsync(Reports("areas-resume"), "1\n2\n2\niOS\nSafari\n\n\nq");
+
+        (await RunAsync(Reports("areas-resume"), Resume + "\n\n\n")).Should().Be(0);
+
+        var phone = Path.Combine(Reports("areas-resume"), "phone");
+        output.Should().Contain($"Resuming {Path.Combine(phone, Stem(phone))}.json (all; home).\n").And.NotContain("Areas (numbers").And.NotContain("== Session");
+        Answers(Report(phone)).Should().Be("home.a ok,home.b ok");
+    }
+
+    [Fact]
+    public async Task AResumedRun_NamesEachOfItsAreas()
+    {
+        await RunAsync(Reports("areas-named"), "1\n1\n1 2\niOS\nSafari\nq");
+
+        await RunAsync(Reports("areas-named"), Resume + "q");
+
+        output.Should().Contain(" (blocking; session, home).\n");
+    }
+
+    [Fact]
+    public async Task AResumedRunOverAllAreas_NamesOnlyItsScope()
+    {
+        await RunAsync(Reports("areas-absent"), NewRun + "q");
+
+        await RunAsync(Reports("areas-absent"), Resume + "q");
+
+        output.Should().Contain(".json (all).\n");
+    }
+
+    [Fact]
+    public async Task AResumedReportWithAnUnknownArea_StopsTheRun()
+    {
+        var file = await WriteReportAsync("unknown-area", "20260101T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"all","areas":["home","gone"],"build":null,"finished":null,"results":[]}
+            """);
+
+        (await RunAsync(Reports("unknown-area"), Resume)).Should().Be(1);
+
+        output.Should().EndWith($"q stop> \nhands-on: {file} has an unknown area: gone\n");
+    }
+
+    [Fact]
+    public async Task TheMenu_CountsOnlyTheChecksOfARunsPickedAreas()
+    {
+        await RunAsync(Reports("areas-menu"), "1\n2\n2\niOS\nSafari\n\n\nq");
+
+        await RunAsync(Reports("areas-menu"), "1\n");
+
+        output.Should().Contain(", all checks: 1 of 2 answered, ");
     }
 
     [Fact]
@@ -244,7 +400,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task SinceTheLastReport_CountsOnlyFinishedReports()
     {
         await WriteReportAsync("since-unfinished", "20260101T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","scope":"all","build":null,"finished":null,"results":[{"id":"session.a","area":"session","answer":"ok"}]}
+            {"device":"phone","scope":"all","build":null,"finished":null,"results":[{"id":"session.a","area":"session","text":"Check A","answer":"ok"}]}
             """);
         await WriteReportAsync("since-unfinished", "20260102T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"since-last","build":null,"finished":null,"results":[]}
@@ -259,7 +415,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task UnfinishedRuns_AreListedNewestFirst_WithTheirCountsStartAndBuild()
     {
         await WriteReportAsync("menu", "20260101T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","scope":"all","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
+            {"device":"phone","scope":"all","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","text":"Check A","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","text":"Check B","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","text":"Home A","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
             """);
         await WriteReportAsync("menu", "20260102T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"every","started":"2026-01-02T00:00:00Z","build":null,"finished":null,"results":[{"id":"session.a","answer":"ok"}]}
@@ -280,7 +436,7 @@ public sealed class WizardTests : IAsyncDisposable
             "Device? Unfinished runs:\n"
             + "  1 started 2026-01-05T00:00:00Z, all checks: 2 of 4 answered, api 62ded76, worker 0123456\n"
             + "  2 started 2026-01-04T00:00:00Z, blocking checks only: 0 of 2 answered, api abc, worker 1234567\n"
-            + "  3 started 2026-01-03T00:00:00Z, since the last report: issues, skips and new checks: 1 of 2 answered, api none, worker none\n"
+            + "  3 started 2026-01-03T00:00:00Z, since the last report: issues, skips, new and rewritten checks: 1 of 2 answered, api none, worker none\n"
             + "  4 started 2026-01-02T00:00:00Z, every: unknown scope, api none, worker none\n"
             + "  5 start a new run\n"
             + "Which run? \nStopped.\n");
@@ -301,7 +457,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("older"), NewRun + "\nr\nq");
         var older = ReportFile(Path.Combine(Reports("older"), "phone"));
-        await RunAsync(Reports("older"), "1\n2\n1\niOS\nSafari\nq");
+        await RunAsync(Reports("older"), "1\n2\n1\n\niOS\nSafari\nq");
 
         await RunAsync(Reports("older"), "1\n2\n\nq");
 
@@ -316,7 +472,7 @@ public sealed class WizardTests : IAsyncDisposable
         var file = ReportFile(Path.Combine(reports, "phone"));
         var before = Read(file);
 
-        await RunAsync(reports, "1\n2\n1\niOS\nSafari\nq");
+        await RunAsync(reports, "1\n2\n1\n\niOS\nSafari\nq");
 
         Read(file).Should().Be(before);
         output.Should().Contain("Which run? Pulling the latest build:\n");
@@ -378,28 +534,29 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task SinceTheLastReport_TakesAnAbandonedRunsAnswers_AndKeepsEarlierOnesForTheRest()
     {
         await WriteReportAsync("since-abandoned", "20260101T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
+            {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","text":"Check A","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","text":"Check B","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","text":"Home A","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
             """);
         await WriteReportAsync("since-abandoned", "20260102T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","scope":"all","started":"2026-01-02T00:00:00Z","build":null,"finished":null,"results":[{"id":"session.a","area":"session","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}]}
+            {"device":"phone","scope":"all","started":"2026-01-02T00:00:00Z","build":null,"finished":null,"results":[{"id":"session.a","area":"session","text":"Check A","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}]}
             """);
 
-        await RunAsync(Reports("since-abandoned"), "1\n1\na3\niOS\nSafari\n\n\nq");
+        await RunAsync(Reports("since-abandoned"), "1\n1\na3\n\niOS\nSafari\n\n\nq");
 
-        output.Should().NotContain("== Session").And.Contain("[Home 1/2 · run 1/2] home.a").And.Contain("[Home 2/2 · run 2/2] home.b");
+        output.Should().Contain("Scope?   1 Home\nAreas (numbers", "the areas offered count the run just abandoned")
+            .And.NotContain("== Session").And.Contain("[Home 1/2 · run 1/2] home.a").And.Contain("[Home 2/2 · run 2/2] home.b");
     }
 
     [Fact]
     public async Task SinceTheLastReport_TakesTheLatestAnswer_NotTheLatestStartedReports()
     {
         await WriteReportAsync("since-answered", "20260101T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-03T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-03T00:05:00Z"},{"id":"session.b","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
+            {"device":"phone","finished":"2026-01-03T00:10:00Z","results":[{"id":"session.a","text":"Check A","answer":"ok","answeredAt":"2026-01-03T00:05:00Z"},{"id":"session.b","text":"Check B","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
             """);
         await WriteReportAsync("since-answered", "20260102T000000Z", /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-02T00:05:00Z"},{"id":"session.b","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.a","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}]}
+            {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","text":"Check A","answer":"issue","answeredAt":"2026-01-02T00:05:00Z"},{"id":"session.b","text":"Check B","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.a","text":"Home A","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}]}
             """);
 
-        await RunAsync(Reports("since-answered"), "1\n3\niOS\nSafari\n\nq");
+        await RunAsync(Reports("since-answered"), "1\n3\n\niOS\nSafari\n\nq");
 
         output.Should().NotContain("== Session").And.Contain("[Home 1/1 · run 1/1] home.b");
     }
@@ -481,7 +638,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         testbed.Fast = true;
 
-        await RunAsync(Reports("knobs-new"), "1\n\n2\niOS\nSafari\nq");
+        await RunAsync(Reports("knobs-new"), "1\n\n2\n\niOS\nSafari\nq");
 
         output.Should().Contain("The testbed is still in fast mode: JWT__ACCESSTOKENMINUTES=1\nEnter scripts/testbed.sh normal  s keep fast mode> \n  $ scripts/testbed.sh normal\n  $ scripts/testbed.sh phone\n");
         testbed.Fast.Should().BeFalse();
@@ -534,7 +691,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":{"image":"worker:edge","revision":null}}""";
 
-        await RunAsync(Reports("newer"), "1\n\n2\niOS\nSafari\nq");
+        await RunAsync(Reports("newer"), "1\n\n2\n\niOS\nSafari\nq");
 
         output.Should().Contain("A newer build arrived:\n  api: abc running, new pulled\nEnter reload  s keep current> \n  $ scripts/testbed.sh reload\n  $ scripts/testbed.sh phone\n  1 blocking checks only");
         testbed.Changes.Should().Be("reload");
@@ -546,7 +703,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":{"image":"worker:edge","revision":null}}""";
 
-        await RunAsync(Reports("keep"), "1\ns2\niOS\nSafari\nq");
+        await RunAsync(Reports("keep"), "1\ns2\n\niOS\nSafari\nq");
 
         testbed.Changes.Should().BeEmpty();
         ((string)Report(Path.Combine(Reports("keep"), "phone"))["build"]!["api"]!["revision"]!).Should().Be("abc");
@@ -1238,8 +1395,8 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("0\n9\nx\n1\n2\niOS\nSafari\nq", "phone")]
-    [InlineData("2\n0\n4\n2\nmac\nFF\nq", "laptop")]
+    [InlineData("0\n9\nx\n1\n2\n\niOS\nSafari\nq", "phone")]
+    [InlineData("2\n0\n4\n2\n\nmac\nFF\nq", "laptop")]
     public async Task AWrongDeviceOrScope_IsAskedAgain(string keys, string device)
     {
         await RunAsync(Reports("ask-again"), keys);

@@ -221,7 +221,7 @@ A group of hands-on checks with one state to start in, and the testbed setup and
 _Avoid_: Section, suite
 
 **Run** (hands-on):
-One pass through the hands-on checks on one device, in one scope. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
+One pass through the hands-on checks on one device, in one scope, over every area or the picked ones. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
 _Avoid_: Session, pass, test run
 
 **Report** (hands-on):
