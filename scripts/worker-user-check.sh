@@ -6,13 +6,13 @@
 # local run builds them first, `docs/development.md`, "Build the images"):
 #   1. As root, the Worker refuses to start, naming WORKER_RUN_AS.
 #   2. The E2E stack (src/docker-compose.e2e.yml) starts as the compose project
-#      anichron-worker-user on https://localhost:8445, with WORKER_RUN_AS set
+#      anichron-worker-user on https://localhost:8445, with E2E_WORKER_RUN_AS set
 #      and two more storage roots, each a volume holding a copy of the E2E
 #      library: `own`, which only that uid may read, and `refused`, which only a
 #      third uid may. The command of docs/self-hosting.md, "Storage", gives the
 #      Worker the proxies volume (scripts/doc-commands.sh), which holds a
-#      folder: an empty one takes the image's owner again with every new
-#      container.
+#      folder private to another uid: an empty volume takes the image's owner
+#      again with every new container.
 #   3. The crawl of `refused` fails, and the admin work queue's message names
 #      the folder, the uid and the doc's section.
 #   4. After it the same Worker crawls `own` with no file failed, and the API,
@@ -37,7 +37,7 @@ port=8445
 deadline=120
 passphrase='worker user check passphrase'
 
-export COMPOSE_PROJECT_NAME=anichron-worker-user E2E_PORT=$port E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2" WORKER_RUN_AS="$run_as"
+export COMPOSE_PROJECT_NAME=anichron-worker-user E2E_PORT=$port E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2" E2E_WORKER_RUN_AS="$run_as"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/worker-user-check.XXXXXXXX")
 override="$work/roots.yml"
@@ -80,6 +80,8 @@ services:
         chown -R $stranger /refused
         chmod -R u=rwX,go= /own /refused
         mkdir -p /proxies/00
+        chown $stranger /proxies/00 /proxies
+        chmod 700 /proxies/00
     volumes:
       - $root/src/Anichron.UI/e2e/media/mira:/library:ro
       - own:/own

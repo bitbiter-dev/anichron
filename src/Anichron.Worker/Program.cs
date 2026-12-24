@@ -3,7 +3,7 @@ using Anichron.Worker.Infrastructure;
 using Anichron.Worker.Startup;
 using Anichron.Worker.Work;
 
-if ((LinuxOnly.Refusal(OperatingSystem.IsLinux()) ?? NotRoot.Refusal(LinuxUser.EffectiveId())) is { } refusal)
+if (StartRefusal.For(OperatingSystem.IsLinux(), LinuxUser.EffectiveId) is { } refusal)
 {
     await Console.Error.WriteLineAsync(refusal);
     return 1;

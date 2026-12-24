@@ -22,11 +22,11 @@ Add one API mount line per user. See `src/docker-compose.yml` for the full templ
 
 The Worker reaches an Intel GPU through its render node: set `RENDER_GID` in `src/.env` to that node's group (`stat -c %g /dev/dri/renderD128`). Without an Intel GPU, remove the Worker's `devices` and `group_add` blocks.
 
-The Worker runs as its image's own user, never as root. That user must be able to list and read every person's originals. The crawl of a folder it may not read fails, and the work queue names the folder and the uid.
+The Worker runs as its image's own user unless `WORKER_RUN_AS` is set, and never as root. That user must be able to list and read every person's originals. The crawl of a folder it may not read fails, and the work queue names the folder and the uid.
 
 A storage server may refuse a uid whatever the mode bits say, so `ls -l` on the host may not show the refusal. Either:
 
-- **Run the Worker as a user who may read them:** set `WORKER_RUN_AS` in `src/.env` to a `uid:gid` pair, such as `1026:100` (`stat -c %u:%g <file>` shows a file's owner). Give both: a uid alone runs with group 0.
+- **Run the Worker as a user who may read them:** set `WORKER_RUN_AS` in `src/.env` to a `uid:gid` pair, such as `1026:100` (`stat -c %u:%g <file>` shows a file's owner). Give both: a uid alone runs with group 0. Every Worker block of your compose file needs the `user:` and `WORKER_RUN_AS` lines of `src/docker-compose.yml`.
 - **Grant access on the storage server** to the uid the work queue names.
 
 One uid serves the whole installation, however many Workers it has, because they share one proxy folder. It must be able to read every person's folder.
@@ -35,7 +35,7 @@ The proxy folder (the host side of the `/data/proxies` mount) must belong to the
 
 <!-- upgrade-check: own-proxies -->
 ```bash
-docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-add CHOWN \
+docker compose -f src/docker-compose.yml run --rm --no-deps --user root --cap-add CHOWN --cap-add DAC_READ_SEARCH \
   --entrypoint sh anichron-worker -c 'chown -R "${WORKER_RUN_AS:-$APP_UID:$APP_UID}" /data/proxies'
 ```
 
@@ -183,7 +183,7 @@ Restore into a fresh stack, with the same `src/.env` and compose file. Get one e
 
 `anichron-migrate` applies the migrations the dump predates and creates no admin, since users exist. The Worker then takes up the work queue where the dump left it, overdue work first (`docs/architecture/work-queue.md`, "Lifecycle").
 
-CI runs the commands marked `upgrade-check` on this page, each where its section applies (`scripts/upgrade-check.sh`).
+CI runs the commands marked `upgrade-check` on this page, each where its section applies (`scripts/upgrade-check.sh`, `scripts/worker-user-check.sh`).
 
 ## Upgrade
 
