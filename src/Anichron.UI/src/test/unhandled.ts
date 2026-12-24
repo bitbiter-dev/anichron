@@ -1,13 +1,16 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect } from 'vitest';
 import { server } from './server';
 
+const runningTest = new AsyncLocalStorage<string>();
 const made: { request: string; test: string | undefined }[] = [];
 
+export function asTest<Result>(name: string, run: () => Result) {
+  return runningTest.run(name, run);
+}
+
 server.events.on('request:unhandled', ({ request }) => {
-  made.push({
-    request: `${request.method} ${request.url}`,
-    test: expect.getState().currentTestName,
-  });
+  made.push({ request: `${request.method} ${request.url}`, test: runningTest.getStore() });
 });
 
 export function forgetUnhandled() {

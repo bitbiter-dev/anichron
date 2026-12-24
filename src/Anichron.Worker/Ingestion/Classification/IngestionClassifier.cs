@@ -10,7 +10,7 @@ internal sealed class IngestionClassifier(IMediaAssetRepository repository, IOri
     public async Task<IngestionClassification> ClassifyAsync(IngestionContext context, CancellationToken ct)
     {
         var (item, contentHash, secondaryHash) = (context.Item, context.ContentHash!, context.SecondaryHash!);
-        var mov = item.SecondaryFile;
+        var mov = context.Secondary?.File;
         string[] hashes = mov is null ? [contentHash] : [contentHash, secondaryHash];
         string[] paths = mov is null ? [item.RelativePath] : [item.RelativePath, mov.RelativePath];
 

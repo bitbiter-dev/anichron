@@ -1,0 +1,2 @@
+# The keys that may sign a release tag, checked by scripts/release-signature.sh:
+# <touch-id|hardware> namespaces="git" <the key's .pub line>

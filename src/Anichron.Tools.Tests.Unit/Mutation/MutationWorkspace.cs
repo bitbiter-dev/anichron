@@ -25,7 +25,8 @@ internal sealed class MutationWorkspace : IMutationScripts, IDisposable
     /// <summary>What <c>scripts/mutation-targets.sh</c> exits with.</summary>
     public int TargetsExitCode { get; set; }
 
-    public int TestsExitCode { get; set; }
+    /// <summary>What the unit tests of a project's folder exit with; 0 for any other.</summary>
+    public Dictionary<string, int> TestsExitCodes { get; } = [];
 
     /// <summary>What a Stryker run exits with, by project; 0 for any other.</summary>
     public Dictionary<string, int> StrykerExitCodes { get; } = [];
@@ -108,10 +109,10 @@ internal sealed class MutationWorkspace : IMutationScripts, IDisposable
             : throw new ToolStopException("cannot evaluate", 2);
     }
 
-    public Task<int> UnitTestsAsync(string root, CancellationToken ct)
+    public Task<int> UnitTestsAsync(string root, string? project, CancellationToken ct)
     {
-        Runs.Add(new ScriptRun(root, null, null, false));
-        return Task.FromResult(TestsExitCode);
+        Runs.Add(new ScriptRun(root, null, null, false, project));
+        return Task.FromResult(project is null ? 0 : TestsExitCodes.GetValueOrDefault(project));
     }
 
     public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, CancellationToken ct)
@@ -163,9 +164,11 @@ internal sealed record Outcome(int ExitCode, string Output, string Error)
     public IReadOnlyList<string> Lines => Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 }
 
-/// <summary>One run on the console: the unit suite, or a sweep with its arguments and <c>TMPDIR</c>.</summary>
+/// <summary>One run on the console: unit tests, or a sweep with its arguments and <c>TMPDIR</c>.</summary>
 /// <param name="Root">The checkout it ran in.</param>
-/// <param name="Arguments">A sweep's arguments; <c>null</c> for the unit suite.</param>
+/// <param name="Arguments">A sweep's arguments; <c>null</c> for unit tests.</param>
 /// <param name="Temporary">A sweep's <c>TMPDIR</c>.</param>
 /// <param name="TemporaryExisted">Whether that directory existed when it started.</param>
-internal sealed record ScriptRun(string Root, IReadOnlyList<string>? Arguments, string? Temporary, bool TemporaryExisted);
+/// <param name="TestsOf">The project whose unit tests ran; <c>null</c> for the whole suite or a sweep.</param>
+internal sealed record ScriptRun(
+    string Root, IReadOnlyList<string>? Arguments, string? Temporary, bool TemporaryExisted, string? TestsOf = null);

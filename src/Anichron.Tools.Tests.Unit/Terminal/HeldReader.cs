@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Anichron.Tools.Tests.Unit.HandsOn;
+namespace Anichron.Tools.Tests.Unit.Terminal;
 
 /// <summary>An input whose characters arrive when the test writes them, and that ends when the test ends it.</summary>
 internal sealed class HeldReader : TextReader

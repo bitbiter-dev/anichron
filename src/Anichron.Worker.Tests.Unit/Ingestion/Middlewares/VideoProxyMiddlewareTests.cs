@@ -4,8 +4,6 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
-using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
@@ -60,19 +58,13 @@ public sealed class VideoProxyMiddlewareTests
     }
 
     private static IngestionContext MakeContext(MediaType mediaType = MediaType.Video)
-        => new()
-        {
-            Item = new SingleFileItem("/data/originals/mira/video.mp4", "video.mp4", mediaType),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            AttemptId = Guid.NewGuid(),
-            Space = ProxySpaces.Roomy(),
-            AssetId = Guid.NewGuid(),
-            ContentHash = "0123456789abcdef",
-            SecondaryHash = "fedcba9876543210",
-            Original = FakeOriginalFiles.Held(
-                new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/video.mp4"] = new([0x00]) }),
-                "/data/originals/mira/video.mp4"),
-        };
+        => IngestionContexts.Of(
+            new SingleFileItem("/data/originals/mira/video.mp4", "video.mp4", mediaType),
+            files: new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/video.mp4"] = new([0x00]) }),
+            config: new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
+            assetId: Guid.NewGuid(),
+            contentHash: "0123456789abcdef",
+            secondaryHash: "fedcba9876543210");
 
     private static VideoInput HeldVideo => new("/proc/held/data/originals/mira/video.mp4", "mov");
 
@@ -334,15 +326,10 @@ public sealed class VideoProxyMiddlewareTests
     [Fact]
     public void CanInvoke_LivePhotoPairItem_ReturnsFalse()
     {
-        var context = new IngestionContext
-        {
-            Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            AttemptId = Guid.NewGuid(),
-            Space = ProxySpaces.Roomy(),
-            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/data/originals/mira/photo.heic"),
-            AssetId = Guid.NewGuid(),
-        };
+        var context = IngestionContexts.Of(
+            new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
+            config: new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
+            assetId: Guid.NewGuid());
         new TestFixture().Build().CanInvoke(context).Should().BeFalse();
     }
 }

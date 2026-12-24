@@ -3,7 +3,6 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
-using Anichron.Infrastructure.Storage;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
@@ -58,8 +57,16 @@ internal static class ArchitectureRules
     private const string ApiSecurity = "Anichron.API.Security";
     private const string AdminNamed = @"^Anichron\.API\.(.+\.)?I?Admin[^.]*$";
     private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
-    private const string MediaResponses =
-        @"^Anichron\.API\.Endpoints\.(\w*Asset\w*|Bursts|Flashback\w*|OnThisDay\w*|RecentDay\w*|Shelf\w*|Library\w*|ProxyKinds?)$";
+    private const string AdminMayReach =
+        @"^Anichron\.(API\.(Infrastructure|Security|Services|Settings)\..*"
+        + @"|API\.Endpoints\.(I?Admin\w*|(Create|Patch)AdminUserRequest|(Add)?StorageConfig\w*"
+        + @"|Proxy(Deletion|Orphan|Sweep)\w*|(Queue|Set)?Work\w*|KeysetCursors|ServiceProblems)(\+.*)?"
+        + @"|Core\.(IGuidFactory|IdentityNormalizer|StoragePath)"
+        + @"|Core\.Data\.(IUnitOfWork|UniqueViolations)"
+        + @"|Core\.Data\.Repository\.(Keyset(Cursor|Page`1)|I?ProxyOrphan\w*|IInviteRepository|IRefreshTokenRepository|TokenRotation"
+        + @"|I?SignInFailure\w*|IUserRepository|IUserStorageConfigRepository|(Enabled|Storage)ConfigWithOwner)"
+        + @"|Core\.Domain\.(Invite|ProxyDeletionOutcome|RefreshToken|User|UserStorageConfig|WorkItemStatus|WorkKind)"
+        + @"|Core\.Work\..*)$";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -112,23 +119,12 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly)
                 .Should().NotDependOnAny(
                     typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(AssetInteraction), typeof(IngestionFailure))),
-        new(AdminReadsNoMedia,
-            Types().That().ResideInAssembly(ApiAssembly)
-                .And().FollowCustomPredicate(ServesAdmins, "serve the admin role")
-                .Should().NotDependOnAny(
-                    typeof(IAssetViewReader), typeof(IFlashbackReader), typeof(ILibraryReader), typeof(ISoftDeletedAssetReader),
-                    typeof(IMediaAssetReadRepository), typeof(IProxyStore), typeof(IOriginalStore), typeof(AssetMedia))
-                .AndShould().NotDependOnAnyTypesThat().HaveFullNameMatching(MediaResponses)),
+        new(AdminReadsNoMedia, ReadsNoMedia(ServesAdmins, "serve the admin role")),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
             Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
                     .And().HaveNameMatching(@"^(Move|Copy|Replace)\("))),
-        new(WorkerOpensOriginalsOnlyThroughOriginalFiles,
-            Types().That().ResideInAssembly(WorkerAssembly)
-                .And().DoNotHaveFullNameMatching(OriginalFiles)
-                .And().DoNotHaveFullNameMatching(ThumbnailMatcher)
-                .And().DoNotHaveFullNameMatching(CompactPreviews)
-                .Should().FollowCustomCondition(OpensNoFileByPath, "open no file by path", "opens a file by path")),
+        new(WorkerOpensOriginalsOnlyThroughOriginalFiles, WorkerOpensNoFileByPathBeyond(MayOpenByPath)),
         new(LoggingIsSourceGenerated,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(LoggerExtensions))
@@ -243,7 +239,21 @@ internal static class ArchitectureRules
                     .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))"))),
     ];
 
-    private static bool ServesAdmins(IType type) => AdminTypes.Value.Contains(type);
+    public static IReadOnlyList<string> MayOpenByPath => [OriginalFiles, ThumbnailMatcher, CompactPreviews];
+
+    public static IArchRule WorkerOpensNoFileByPathBeyond(IEnumerable<string> exempt)
+        => exempt.Aggregate(
+                Types().That().ResideInAssembly(WorkerAssembly),
+                (types, name) => types.And().DoNotHaveFullNameMatching(name))
+            .Should().FollowCustomCondition(OpensNoFileByPath, "open no file by path", "opens a file by path");
+
+    public static IArchRule ReadsNoMedia(Func<IType, bool> subjects, string description)
+        => Types().That().ResideInAssembly(ApiAssembly)
+            .And().FollowCustomPredicate(subjects, description)
+            .Should().NotDependOnAny(
+                Types().That().HaveFullNameMatching(@"^Anichron\.").And().DoNotHaveFullNameMatching(AdminMayReach));
+
+    public static bool ServesAdmins(IType type) => AdminTypes.Value.Contains(type);
 
     private static readonly Lazy<HashSet<IType>> AdminTypes = new(FindAdminTypes);
 
@@ -274,7 +284,7 @@ internal static class ArchitectureRules
                 .ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({tool}|{SharedTools})(\.|$))"))
             .Aggregate<IArchRule>((rules, rule) => rules.And(rule));
 
-    private static string SharedTools => "Processes|Done|Stryker";
+    private static string SharedTools => "Processes|Done|Stryker|Terminal";
 
     private static IEnumerable<string> ToolNamespaces()
         => ToolsAssembly.GetTypes()

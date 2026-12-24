@@ -5,6 +5,7 @@ using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -170,7 +171,7 @@ public sealed class AccountChangeTests(PostgresServer server)
     private static async Task<Guid> SeedUserAsync(string connectionString)
     {
         await using var db = PostgresServer.Context(connectionString);
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: "hash");
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
         return user.Id;

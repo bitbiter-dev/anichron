@@ -1,9 +1,13 @@
 using Anichron.Core;
 using Anichron.Core.Data;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Anichron.Tests.Integration.Work;
 
@@ -43,7 +47,9 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
 
     public StubClock Clock { get; } = new(Start);
 
-    public EfWorkItemStore Store => new(this);
+    public FakeLogger<EfWorkItemStore> StoreLog { get; } = new();
+
+    public EfWorkItemStore Store => new(this, StoreLog);
 
     public EfWorkerPresenceStore Presences => new(this);
 
@@ -102,7 +108,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<Guid> ConfigAsync(string name, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: name, email: $"{name}@example.com", passwordHash: "hash");
         var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = $"/data/originals/{name}" };
         db.Users.Add(user);
         db.StorageConfigs.Add(config);
@@ -113,7 +119,7 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
     public async Task<(Guid User, Guid[] Configs)> UserWithConfigsAsync(string name, int configs, CancellationToken ct)
     {
         await using var db = CreateDbContext();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = name, Email = $"{name}@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: name, email: $"{name}@example.com", passwordHash: "hash");
         var ids = Enumerable.Range(0, configs).Select(_ => Guid.NewGuid()).ToArray();
         db.Users.Add(user);
         db.StorageConfigs.AddRange(ids.Select((id, i) => new UserStorageConfig { Id = id, UserId = user.Id, RootPath = $"/data/originals/{name}/{i}" }));
@@ -149,12 +155,13 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         await owner.Database.ExecuteSqlRawAsync("""VACUUM "WorkItems" """, ct);
     }
 
-    public async Task AssetAsync(Guid storageConfigId, string name, CancellationToken ct)
+    public async Task<Guid> AssetAsync(Guid storageConfigId, string name, CancellationToken ct)
     {
         await using var db = CreateDbContext();
+        var id = Guid.NewGuid();
         db.MediaAssets.Add(new MediaAsset
         {
-            Id = Guid.NewGuid(),
+            Id = id,
             StorageConfigId = storageConfigId,
             FilePath = name,
             FileName = name,
@@ -162,6 +169,28 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
             MediaType = MediaType.Image,
         });
         await db.SaveChangesAsync(ct);
+        return id;
+    }
+
+    public async Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await InteractionWriter(db).ApplyAsync(userId, assetId, change, ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await InteractionWriter(db).SetHiddenAsync(userId, assetIds, true, ct);
+    }
+
+    private EfAssetInteractionWriter InteractionWriter(AnichronDbContext db)
+        => new(db, new FakeTimeProvider(Clock.Now.ToDateTimeOffset()));
+
+    public async Task<List<AssetInteraction>> InteractionsAsync(CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await db.Interactions.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
     }
 
     public async Task<bool> UserExistsAsync(Guid id, CancellationToken ct)

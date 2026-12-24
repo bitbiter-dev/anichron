@@ -6,7 +6,6 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -36,14 +35,7 @@ public sealed class KnownFileReconcilerTests
         public IVideoProxyGenerator MovGenerator { get; } = Substitute.For<IVideoProxyGenerator>();
         private static SingleFileItem Taken => new("/abs/2024/taken.jpg", "2024/taken.jpg", MediaType.Image);
 
-        public IngestionContext Context { get; set; } = new()
-        {
-            Item = Taken,
-            Original = FakeOriginalFiles.PrimaryOf(Taken),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-            Space = ProxySpaces.Roomy(),
-        };
+        public IngestionContext Context { get; set; } = IngestionContexts.Of(Taken);
 
         public TestFixture()
         {
@@ -86,26 +78,21 @@ public sealed class KnownFileReconcilerTests
         }
     }
 
+    private static LivePhotoPairItem LivePair => new("/abs/2024/live.heic", "2024/live.heic", "/abs/2024/live.mov", "2024/live.mov");
+
     private static IngestionContext VideoContext(FileOutcome outcome, MediaAsset video, bool withPhoto = true)
     {
         var photo = withPhoto ? Row(PhotoId, "2024/live.heic", "abc123") : null;
         photo?.Captured = PhotoCaptured;
-        var item = new LivePhotoPairItem("/abs/2024/live.heic", "2024/live.heic", "/abs/2024/live.mov", "2024/live.mov");
-        return new IngestionContext
-        {
-            Item = item,
-            Original = FakeOriginalFiles.PrimaryOf(item),
-            Secondary = FakeOriginalFiles.SecondaryOf(item),
-            Config = new UserStorageConfig { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-            Space = ProxySpaces.Roomy(),
-            ContentHash = "abc123",
-            SecondaryHash = "cafebabe",
-            Classification = new(
+        return IngestionContexts.Of(
+            LivePair,
+            config: new UserStorageConfig { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), UserId = Guid.NewGuid(), RootPath = "/abs" },
+            contentHash: "abc123",
+            secondaryHash: "cafebabe",
+            classification: new(
                 new FileClassification(photo is null ? FileOutcome.DuplicateCopy : FileOutcome.Unchanged, photo),
                 new FileClassification(outcome, video),
-                PairingAction.None),
-        };
+                PairingAction.None));
     }
 
     private static CaptureDate PhotoCaptured => new(
@@ -144,6 +131,7 @@ public sealed class KnownFileReconcilerTests
         var fx = new TestFixture();
         var stored = Row(MovedRowId, "2024/a.heic", "abc123");
         stored.BurstId = BurstId;
+        fx.Context = IngestionContexts.Of(new SingleFileItem("/abs/2025/a.heic", "2025/a.heic", MediaType.Image));
 
         var reconciled = await fx.ReconcileAsync(new FileClassification(FileOutcome.Moved, stored), "2025/a.heic");
 
@@ -288,6 +276,7 @@ public sealed class KnownFileReconcilerTests
         var fx = new TestFixture();
         var (atPath, moved) = MoveOntoAnotherRow(fx);
         atPath.FilePath = "2023/old.mov";
+        fx.Context = IngestionContexts.Of(new SingleFileItem("/abs/2024/live.mov", "2024/live.mov", MediaType.Video));
 
         await fx.ReconcileAsync(new FileClassification(FileOutcome.OverwrittenByMove, atPath, Retired: moved), "2024/live.mov");
 
@@ -625,9 +614,9 @@ public sealed class KnownFileReconcilerTests
     {
         var fx = new TestFixture();
         var video = Row(MovedRowId, "2024/live.mov", "cafebabe", softDeleted: true);
-        fx.Context.Classification = LivePhoto((FileOutcome)photoOutcome, video);
+        fx.Context = IngestionContexts.Of(LivePair, classification: LivePhoto((FileOutcome)photoOutcome, video));
 
-        await fx.ReconcileSecondaryAsync(fx.Context.Classification.Secondary!, "2024/live.mov");
+        await fx.ReconcileSecondaryAsync(fx.Context.Classification!.Secondary!, "2024/live.mov");
 
         InformationLines(fx).Should().ContainSingle().Which.Message.Should().Be(
             "Asset cccccccc-cccc-cccc-cccc-cccccccccccc is a Live Photo again: "
@@ -642,9 +631,9 @@ public sealed class KnownFileReconcilerTests
     {
         var fx = new TestFixture();
         var video = Row(MovedRowId, "2024/live.mov", "cafebabe", softDeleted: true);
-        fx.Context.Classification = LivePhoto((FileOutcome)photoOutcome, video);
+        fx.Context = IngestionContexts.Of(LivePair, classification: LivePhoto((FileOutcome)photoOutcome, video));
 
-        await fx.ReconcileSecondaryAsync(fx.Context.Classification.Secondary!, "2024/live.mov");
+        await fx.ReconcileSecondaryAsync(fx.Context.Classification!.Secondary!, "2024/live.mov");
 
         InformationLines(fx).Should().BeEmpty();
     }
@@ -654,9 +643,9 @@ public sealed class KnownFileReconcilerTests
     {
         var fx = new TestFixture();
         var video = Row(MovedRowId, "2024/live.mov", "cafebabe", softDeleted: true);
-        fx.Context.Classification = LivePhoto(FileOutcome.Unchanged, video, photoPointsAt: Guid.NewGuid());
+        fx.Context = IngestionContexts.Of(LivePair, classification: LivePhoto(FileOutcome.Unchanged, video, photoPointsAt: Guid.NewGuid()));
 
-        await fx.ReconcileSecondaryAsync(fx.Context.Classification.Secondary!, "2024/live.mov");
+        await fx.ReconcileSecondaryAsync(fx.Context.Classification!.Secondary!, "2024/live.mov");
 
         InformationLines(fx).Should().BeEmpty();
     }

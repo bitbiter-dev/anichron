@@ -1,5 +1,6 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Tests.Integration.Data;
@@ -148,7 +149,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
         string connectionString, CancellationToken ct, params (string Hash, Instant ExpiresAt)[] tokens)
     {
         await using var db = PostgresServer.Context(connectionString);
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: "hash");
         db.Users.Add(user);
         foreach (var (hash, expiresAt) in tokens)
         {

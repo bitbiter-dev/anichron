@@ -1,3 +1,4 @@
+using Anichron.Tools.Terminal;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -232,7 +233,8 @@ internal sealed partial class Wizard
                 return true;
             if (outcome == Outcome.Undo)
             {
-                position = await answers.UndoAsync();
+                await answers.UndoAsync();
+                position = answers.NextFrom(0);
             }
             else if (atCheck)
             {

@@ -1,3 +1,5 @@
+using Anichron.Tools.Terminal;
+
 namespace Anichron.Tools.HandsOn;
 
 /// <summary>The menu of a device's unfinished runs: resume or abandon one, or start a new run.</summary>

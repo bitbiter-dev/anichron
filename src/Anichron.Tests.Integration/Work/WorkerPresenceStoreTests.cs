@@ -1,4 +1,5 @@
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,8 +20,8 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         await using var db = work.CreateDbContext();
         db.Users.AddRange(
-            new User { SecurityStamp = Guid.Empty, Id = Mira, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" },
-            new User { SecurityStamp = Guid.Empty, Id = Alice, Username = "alice", Email = "alice@example.com", PasswordHash = "hash" });
+            TestUsers.New(id: Mira, username: "mira", email: "mira@example.com", passwordHash: "hash"),
+            TestUsers.New(id: Alice, username: "alice", email: "alice@example.com", passwordHash: "hash"));
         await db.SaveChangesAsync(Ct);
         return work;
     }

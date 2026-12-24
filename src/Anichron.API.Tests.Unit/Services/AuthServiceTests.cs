@@ -5,6 +5,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 
@@ -43,7 +44,7 @@ public sealed class AuthServiceTests
             GuidFactory.NewGuid().Returns(Guid.Empty);
             Hashing.Hash(Arg.Any<string>()).Returns("hashed_value");
             _clock.GetCurrentInstant().Returns(_ => now);
-            TokenService.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }));
+            TokenService.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>()).Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), TestUsers.New()));
             _invites.FindValidByHashAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>())
                 .Returns(new Invite { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() });
             Validator.ValidateIdentity(Arg.Any<string>(), Arg.Any<string>()).Returns((IIdentityRejection?)null);
@@ -185,7 +186,7 @@ public sealed class AuthServiceTests
     public async Task RegisterAsync_ValidInput_ReturnsOkWithTokens()
     {
         var fixture = new TestFixture()
-            .WithTokenIssued(new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }));
+            .WithTokenIssued(new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), TestUsers.New()));
         var testee = fixture.CreateTestee();
 
         var result = await testee.RegisterAsync("alice", "alice@example.com", "password", "invite_token", CancellationToken.None);
@@ -262,7 +263,7 @@ public sealed class AuthServiceTests
         fixture.GuidFactory.NewGuid().Returns(UserId, NewStamp);
         var stamps = new List<Guid>();
         fixture.TokenService.IssueAsync(Arg.Do<User>(user => stamps.Add(user.SecurityStamp)), Arg.Any<CancellationToken>())
-            .Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }));
+            .Returns(new AuthTokens("access_token", "refresh_token", TimeSpan.FromMinutes(15), TestUsers.New()));
 
         await fixture.CreateTestee().RegisterAsync("alice", "alice@example.com", "password", "invite_token", CancellationToken.None);
 
@@ -492,11 +493,11 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_ValidCredentials_ReturnsOkWithTokens()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" };
+        var user = TestUsers.New(passwordHash: "hashed_value");
         var fixture = new TestFixture()
             .WithPasswordValid()
             .WithUser(user)
-            .WithTokenIssued(new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }));
+            .WithTokenIssued(new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), TestUsers.New()));
         var testee = fixture.CreateTestee();
 
         var result = await testee.LoginAsync("alice", "correct_password", CancellationToken.None);
@@ -567,7 +568,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_WrongPassword_ReturnsInvalidCredentials()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" };
+        var user = TestUsers.New(passwordHash: "hashed_value");
         var fixture = new TestFixture()
             .WithUser(user);
         var testee = fixture.CreateTestee();
@@ -584,7 +585,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_AccountDisabled_ReturnsAccountDisabled()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value", IsDisabled = true };
+        var user = TestUsers.New(passwordHash: "hashed_value", isDisabled: true);
         var fixture = new TestFixture()
             .WithPasswordValid()
             .WithUser(user);
@@ -618,7 +619,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_AccountDisabled_PadsToTheFloor()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value", IsDisabled = true };
+        var user = TestUsers.New(passwordHash: "hashed_value", isDisabled: true);
         var fixture = new TestFixture().WithPasswordValid().WithUser(user);
 
         await fixture.CreateTestee().LoginAsync("alice", "password", CancellationToken.None);
@@ -629,7 +630,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_ValidCredentials_DoesNotPad()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" };
+        var user = TestUsers.New(passwordHash: "hashed_value");
         var fixture = new TestFixture().WithPasswordValid().WithUser(user);
 
         var result = await fixture.CreateTestee().LoginAsync("alice", "password", CancellationToken.None);
@@ -641,7 +642,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_ValidCredentials_ClearsTheTypedNameIssuesTheTokenThenSavesOnce()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" };
+        var user = TestUsers.New(passwordHash: "hashed_value");
         var signInFailures = Substitute.For<ISignInFailures>();
         signInFailures.RecordAsync("mira", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
             .Returns(new SignInFailureCount(1, Instant.FromUtc(2026, 1, 1, 12, 5, 0)));
@@ -665,7 +666,7 @@ public sealed class AuthServiceTests
         var signInFailures = Substitute.For<ISignInFailures>();
         signInFailures.RecordAsync("alice", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
             .Returns(new SignInFailureCount(1, Instant.FromUtc(2026, 1, 1, 12, 5, 0)));
-        var fixture = new TestFixture().WithUser(new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" }).WithSignInFailures(signInFailures);
+        var fixture = new TestFixture().WithUser(TestUsers.New(passwordHash: "hashed_value")).WithSignInFailures(signInFailures);
         fixture.ResponseFloor.Start().Returns(42L);
 
         await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
@@ -697,7 +698,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_WrongPassword_EndsTheReservationBeforePadding()
     {
-        var fixture = new TestFixture().WithUser(new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" });
+        var fixture = new TestFixture().WithUser(TestUsers.New(passwordHash: "hashed_value"));
 
         await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
 
@@ -712,7 +713,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task LoginAsync_ValidCredentials_EndsTheOneReservationBeforeIssuingTheToken()
     {
-        var user = new User { SecurityStamp = Guid.Empty, PasswordHash = "hashed_value" };
+        var user = TestUsers.New(passwordHash: "hashed_value");
         var fixture = new TestFixture().WithPasswordValid().WithUser(user);
 
         await fixture.CreateTestee().LoginAsync("alice", "password", CancellationToken.None);
@@ -767,7 +768,7 @@ public sealed class AuthServiceTests
 
         internal SignInSequence(bool disabled = false)
         {
-            var mira = new User { SecurityStamp = Guid.Empty, Username = "mira", Email = "mira@example.com", PasswordHash = "mira hash", IsDisabled = disabled };
+            var mira = TestUsers.New(username: "mira", email: "mira@example.com", passwordHash: "mira hash", isDisabled: disabled);
             Mira = mira;
             Fixture.Users.FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((User?)null);
             Fixture.Users.FindByCredentialAsync("mira", Arg.Any<CancellationToken>()).Returns(mira);
@@ -918,7 +919,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task RefreshAsync_InACooldown_StillRenews()
     {
-        ServiceResult<AuthTokens, IRefreshError> renewed = new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty });
+        ServiceResult<AuthTokens, IRefreshError> renewed = new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), TestUsers.New());
         var fixture = new SignInSequence().Fixture.WithTokenRefresh("raw_token", renewed);
         await TryWrongAsync(fixture, "mira", times: 10);
 
@@ -934,7 +935,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task RefreshAsync_DelegatesToTokenService_ReturnsItsResult()
     {
-        ServiceResult<AuthTokens, IRefreshError> expected = new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty });
+        ServiceResult<AuthTokens, IRefreshError> expected = new AuthTokens("acc", "ref", TimeSpan.FromMinutes(15), TestUsers.New());
         var fixture = new TestFixture()
             .WithTokenRefresh("raw_token", expected);
         var testee = fixture.CreateTestee();
@@ -951,7 +952,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task SignOutAsync_RenewsTheStampAndRevokesTheTokenUnderTheLock()
     {
-        var fixture = new TestFixture().WithUserById(UserId, new User { SecurityStamp = Guid.Empty, Id = UserId });
+        var fixture = new TestFixture().WithUserById(UserId, TestUsers.New(id: UserId));
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
         var revokedUnderTheLock = new List<bool>();
         fixture.TokenService.When(t => t.RevokeAsync("raw_token", Arg.Any<CancellationToken>()))
@@ -971,7 +972,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task SignOutAsync_NoRefreshToken_RenewsTheStampAndRevokesNothing()
     {
-        var fixture = new TestFixture().WithUserById(UserId, new User { SecurityStamp = Guid.Empty, Id = UserId });
+        var fixture = new TestFixture().WithUserById(UserId, TestUsers.New(id: UserId));
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
 
         await fixture.CreateTestee().SignOutAsync(UserId, null, CancellationToken.None);
@@ -1008,7 +1009,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task ChangePasswordAsync_DisabledAccount_ReturnsAccountDisabledWithoutLocking()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = UserId, PasswordHash = "stored_hash", IsDisabled = true };
+        var user = TestUsers.New(id: UserId, passwordHash: "stored_hash", isDisabled: true);
         var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
 
         var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
@@ -1021,7 +1022,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task ChangePasswordAsync_DisabledAccountWrongPassword_ReturnsCurrentPasswordWrong()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = UserId, PasswordHash = "stored_hash", IsDisabled = true };
+        var user = TestUsers.New(id: UserId, passwordHash: "stored_hash", isDisabled: true);
         var fixture = new TestFixture().WithUserById(UserId, user);
 
         var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "wrong_password", "new_password", CancellationToken.None);
@@ -1032,7 +1033,7 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task ChangePasswordAsync_TokenStampNoLongerCurrent_ReturnsAccessTokenStaleWithoutLocking()
     {
-        var user = new User { Id = UserId, PasswordHash = "stored_hash", SecurityStamp = OtherStamp };
+        var user = TestUsers.New(id: UserId, passwordHash: "stored_hash", securityStamp: OtherStamp);
         var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
 
         var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "current_password", "new_password", CancellationToken.None);
@@ -1045,9 +1046,9 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task ChangePasswordAsync_RenewedBeforeTheLock_ReturnsAccessTokenStaleAndChangesNothing()
     {
-        var locked = new User { Id = UserId, PasswordHash = "stored_hash", SecurityStamp = OtherStamp };
+        var locked = TestUsers.New(id: UserId, passwordHash: "stored_hash", securityStamp: OtherStamp);
         var fixture = new TestFixture()
-            .WithUserById(UserId, new User { SecurityStamp = Guid.Empty, Id = UserId, PasswordHash = "stored_hash" })
+            .WithUserById(UserId, TestUsers.New(id: UserId, passwordHash: "stored_hash"))
             .WithLockedUser(locked)
             .WithPasswordValid();
 
@@ -1061,7 +1062,7 @@ public sealed class AuthServiceTests
     public async Task ChangePasswordAsync_DeletedBeforeTheLock_ReturnsAccessTokenStale()
     {
         var fixture = new TestFixture()
-            .WithUserById(UserId, new User { SecurityStamp = Guid.Empty, Id = UserId, PasswordHash = "stored_hash" })
+            .WithUserById(UserId, TestUsers.New(id: UserId, passwordHash: "stored_hash"))
             .WithLockedUser(null)
             .WithPasswordValid();
 
@@ -1083,9 +1084,9 @@ public sealed class AuthServiceTests
     [Fact]
     public async Task ChangePasswordAsync_ValidPasswords_ChangesTheLockedUserAndIssuesTheSessionAfterTheRenewal()
     {
-        var locked = new User { SecurityStamp = Guid.Empty, Id = UserId, PasswordHash = "stored_hash", MustChangePassword = true };
+        var locked = TestUsers.New(id: UserId, passwordHash: "stored_hash", mustChangePassword: true);
         var fixture = new TestFixture()
-            .WithUserById(UserId, new User { SecurityStamp = Guid.Empty, Id = UserId, PasswordHash = "stored_hash", MustChangePassword = true })
+            .WithUserById(UserId, TestUsers.New(id: UserId, passwordHash: "stored_hash", mustChangePassword: true))
             .WithLockedUser(locked)
             .WithSlowWorkOutsideTheLock();
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
@@ -1273,7 +1274,7 @@ public sealed class AuthServiceTests
     public async Task ChangePasswordAsync_WrongCurrentPassword_ReturnsCurrentPasswordWrong()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId, PasswordHash = "stored_hash" };
+        var user = TestUsers.New(id: userId, passwordHash: "stored_hash");
         var fixture = new TestFixture().WithUserById(userId, user);
         var testee = fixture.CreateTestee();
 
@@ -1294,7 +1295,7 @@ public sealed class AuthServiceTests
     {
         var validationError = NewError<PasswordRejected>(errorType);
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId, PasswordHash = "stored_hash" };
+        var user = TestUsers.New(id: userId, passwordHash: "stored_hash");
         var fixture = new TestFixture()
             .WithUserById(userId, user)
             .WithPasswordValid()
@@ -1314,7 +1315,7 @@ public sealed class AuthServiceTests
     public async Task ChangePasswordAsync_ValidPasswords_ReturnsANewSessionForTheChangedUser()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId, PasswordHash = "stored_hash", MustChangePassword = true };
+        var user = TestUsers.New(id: userId, passwordHash: "stored_hash", mustChangePassword: true);
         var issued = new AuthTokens("new_access", "new_refresh", TimeSpan.FromMinutes(15), user);
         var issuedWhileMustChange = new List<bool>();
         var fixture = new TestFixture()
@@ -1340,7 +1341,7 @@ public sealed class AuthServiceTests
     public async Task ChangePasswordAsync_ValidPasswords_UpdatesPasswordHashAndClearsMustChangePassword()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId, PasswordHash = "stored_hash", MustChangePassword = true };
+        var user = TestUsers.New(id: userId, passwordHash: "stored_hash", mustChangePassword: true);
         var fixture = new TestFixture()
             .WithUserById(userId, user)
             .WithPasswordValid();
@@ -1359,7 +1360,7 @@ public sealed class AuthServiceTests
     public async Task ChangePasswordAsync_ValidPasswords_RevokesAllSessions()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId, PasswordHash = "stored_hash" };
+        var user = TestUsers.New(id: userId, passwordHash: "stored_hash");
         var fixture = new TestFixture()
             .WithUserById(userId, user)
             .WithPasswordValid();

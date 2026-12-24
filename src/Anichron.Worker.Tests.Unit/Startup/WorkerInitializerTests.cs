@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.DependencyInjection;
+using Anichron.Testing.Domain;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Startup;
 using Anichron.Worker.Work;
@@ -97,7 +98,7 @@ public sealed class WorkerInitializerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var existingConfig = new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/data/originals/alice" };
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>()).Returns(user);
         fixture.StorageConfigRepository.FindByRootPathAsync("/data/originals/alice", Arg.Any<CancellationToken>()).Returns(existingConfig);
@@ -119,7 +120,7 @@ public sealed class WorkerInitializerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var conflictingConfig = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/shared" };
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>()).Returns(user);
         fixture.StorageConfigRepository.FindByRootPathAsync("/data/originals/shared", Arg.Any<CancellationToken>()).Returns(conflictingConfig);
@@ -140,7 +141,7 @@ public sealed class WorkerInitializerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>()).Returns(user);
         fixture.StorageConfigRepository.FindByRootPathAsync("/data/originals/alice", Arg.Any<CancellationToken>())
             .Returns((UserStorageConfig?)null);
@@ -162,7 +163,7 @@ public sealed class WorkerInitializerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>()).Returns(user);
         var initializer = fixture.Build(user: "alice", rootPath: "/data//originals/alice/");
 
@@ -179,7 +180,7 @@ public sealed class WorkerInitializerTests
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>())
-            .Returns(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" });
+            .Returns(TestUsers.New(id: Guid.NewGuid(), username: "alice"));
         var initializer = fixture.Build(user: "alice", rootPath: "data/originals");
 
         var act = () => initializer.StartAsync(ct);
@@ -194,7 +195,7 @@ public sealed class WorkerInitializerTests
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>())
-            .Returns(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" });
+            .Returns(TestUsers.New(id: Guid.NewGuid(), username: "alice"));
         var initializer = fixture.Build(user: "alice", rootPath: "/volume1/homes/Mira/Photos");
 
         var act = () => initializer.StartAsync(ct);
@@ -213,7 +214,7 @@ public sealed class WorkerInitializerTests
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>())
-            .Returns(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" });
+            .Returns(TestUsers.New(id: Guid.NewGuid(), username: "alice"));
         var initializer = fixture.Build(user: "alice", rootPath: rootPath);
 
         var act = () => initializer.StartAsync(ct);
@@ -228,7 +229,7 @@ public sealed class WorkerInitializerTests
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>())
-            .Returns(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" });
+            .Returns(TestUsers.New(id: Guid.NewGuid(), username: "alice"));
         var initializer = fixture.Build(user: "alice", rootPath: "/data/originals");
 
         var act = () => initializer.StartAsync(ct);
@@ -242,7 +243,7 @@ public sealed class WorkerInitializerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>()).Returns(user);
         fixture.StorageConfigRepository.FindByRootPathAsync("/data/originals/alice", Arg.Any<CancellationToken>())
             .Returns(new UserStorageConfig { Id = Guid.NewGuid(), UserId = user.Id, RootPath = "/data/originals/alice" });
@@ -265,7 +266,7 @@ public sealed class WorkerInitializerTests
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>())
-            .Returns(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" });
+            .Returns(TestUsers.New(id: Guid.NewGuid(), username: "alice"));
         fixture.StorageConfigRepository.GetAllRootPathsAsync(Arg.Any<CancellationToken>()).Returns([existing]);
         var initializer = fixture.Build(user: "alice", rootPath: "/data/originals/alice");
 
@@ -282,7 +283,7 @@ public sealed class WorkerInitializerTests
         var ct = TestContext.Current.CancellationToken;
         var fixture = new TestFixture();
         fixture.UserRepository.FindByCredentialAsync("alice", Arg.Any<CancellationToken>())
-            .Returns(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" });
+            .Returns(TestUsers.New(id: Guid.NewGuid(), username: "alice"));
         fixture.StorageConfigRepository.GetAllRootPathsAsync(Arg.Any<CancellationToken>()).Returns(["/data/originals/alice2"]);
         var initializer = fixture.Build(user: "alice", rootPath: "/data/originals/alice");
 

@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Anichron.Testing.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -18,8 +19,8 @@ public sealed class SeenDayWriterTests
         private readonly Timeline timeline = new();
 
         public DbContextOptions<AnichronDbContext> Options { get; } = AnichronDbContexts.InMemoryOptions();
-        public User Mira { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
-        public User Alice { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
+        public User Mira { get; } = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com");
+        public User Alice { get; } = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@example.com");
 
         public Instant Now => Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow());
 

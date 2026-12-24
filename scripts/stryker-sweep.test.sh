@@ -65,6 +65,49 @@ expect 'a dropped project fails with 1 even when the score failed too' 1 'left a
 FAKE_LOG="$test_project_log" run --project Anichron.Core.csproj
 expect 'a test project whose simulated build failed is not a dropped project' 0 'Stryker may fail later'
 
+to_test='[14:40:35 INF] 5     total mutants will be tested'
+done_log='[14:59:09 INF] The final mutation score is 50.00 %'
+
+# expect_shown <label> <what stands for the dots>: the sweep printed the lines
+# around the dots as they are, and <what stands for the dots> between them.
+expect_shown() { assert_eq "$1" "$to_test"$'\n'"$2"$'\n'"$done_log" "$out"; }
+
+FAKE_LOG="$to_test\n.S.TE\n\n$done_log\n" run --project Anichron.Core.csproj
+expect_shown 'the dots become one count at their end' \
+  'mutation progress: 5 of 5 tested, 1 survived, 1 timed out, 1 errored'$'\n'
+
+FAKE_LOG="$to_test\n.\\e[38;5;9mS\\e[0m.\\e[38;5;9mT\\e[0m\\e[38;5;11mE\\e[0m\n\n$done_log\n" run --project Anichron.Core.csproj
+expect_shown 'coloured marks are counted' \
+  'mutation progress: 5 of 5 tested, 1 survived, 1 timed out, 1 errored'$'\n'
+
+FAKE_LOG="$to_test\n.ES..\n\n$done_log\n" STRYKER_PROGRESS_SECONDS=0 run --project Anichron.Core.csproj
+expect_shown 'the count is shown each time its interval has passed, past an errored mutant too' \
+  'mutation progress: 1 of 5 tested, 0 survived, 0 timed out, 0 errored
+mutation progress: 2 of 5 tested, 0 survived, 0 timed out, 1 errored
+mutation progress: 3 of 5 tested, 1 survived, 0 timed out, 1 errored
+mutation progress: 4 of 5 tested, 1 survived, 0 timed out, 1 errored
+mutation progress: 5 of 5 tested, 1 survived, 0 timed out, 1 errored
+'
+
+among='[14:45:00 ERR] An error occurred. Stopped
+System.IO.IOException: No space left
+
+   at Some.Text()
+.NET Exception
+Test host
+Error'
+FAKE_LOG="$to_test\n..$among\n.S.\n\n$done_log\n" run --project Anichron.Core.csproj
+expect_shown 'text among the dots is shown as it is and not counted' \
+  "$among"$'\n''mutation progress: 5 of 5 tested, 1 survived, 0 timed out, 0 errored'$'\n'
+
+FAKE_LOG="$to_test\n.SStack overflow." FAKE_STRYKER_STATUS=134 run --project Anichron.Core.csproj
+assert_eq 'a run that dies among the dots shows its last text and count' \
+  "$to_test"$'\n''Stack overflow.'$'\n''mutation progress: 2 of 5 tested, 1 survived, 0 timed out, 0 errored' "$out"
+assert_eq "Stryker's status is kept past the count" 134 "$status"
+
+FAKE_LOG="$dropped_log$to_test\n.....\n\n$done_log\n" run --project Anichron.Core.csproj
+expect 'a project Stryker could not analyse fails the sweep past the count' 1 'left a project unmutated'
+
 FAKE_RESTORE_STATUS=1 run --project Anichron.Core.csproj
 expect 'a failed restore fails the sweep' 1 ''
 [ "$calls" = 'restore Anichron.slnx' ] && pass 'Stryker does not run after a failed restore' \

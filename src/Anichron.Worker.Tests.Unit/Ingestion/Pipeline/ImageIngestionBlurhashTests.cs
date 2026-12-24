@@ -9,7 +9,6 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
-using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
@@ -78,18 +77,14 @@ public sealed class ImageIngestionBlurhashTests
                 new IngestionSaver(Substitute.For<IUnitOfWork>(), repository, new Arrival(clock)),
                 new FakeLogger<PersistenceMiddleware>()),
         ];
-        var context = new IngestionContext
-        {
-            Item = item,
-            Original = FakeOriginalFiles.AsFound(fileSystem, item.AbsolutePath),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            AttemptId = Guid.NewGuid(),
-            Space = ProxySpaces.Roomy(),
-            AssetId = Guid.NewGuid(),
-            ContentHash = "0123456789abcdef",
-            Classification = Classifications.Of(FileOutcome.New),
-            Extracted = ExtractedMedia.Empty,
-        };
+        var context = IngestionContexts.Of(
+            item,
+            files: fileSystem,
+            config: new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
+            assetId: Guid.NewGuid(),
+            contentHash: "0123456789abcdef",
+            classification: Classifications.Of(FileOutcome.New),
+            extracted: ExtractedMedia.Empty);
 
         await IngestionPipelineBuilder.Build(middlewares, new FakeLogger())(context, CancellationToken.None);
 

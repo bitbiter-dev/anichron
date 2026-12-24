@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
 # Usage: scripts/compose-guard.sh [dir]
 #
-# Resolves docker-compose.yml, docker-compose.device.yml, and the device file
-# under docker-compose.nas.yml, in <dir> (default: src/) with `docker compose
-# config`, every variable that has no default set to a placeholder and no .env
-# read. Then checks:
-#   - every port either file publishes binds loopback (127.0.0.1 or ::1), never
-#     every interface;
+# Resolves docker-compose.yml, docker-compose.device.yml, the device file under
+# docker-compose.nas.yml, and docker-compose.release.yml, in <dir> (default:
+# src/) with `docker compose config`, every variable that has no default set to
+# a placeholder and no .env read. Then checks:
+#   - every port the base, device or release file publishes binds loopback
+#     (127.0.0.1 or ::1), never every interface;
 #   - every service of docker-compose.yml sets a log size limit (max-size);
 #   - WORKER_RUN_AS sets docker-compose.yml's Worker user, its image's when empty;
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
 #     volume; the API and Worker share one proxies volume, and not edge's;
 #   - under the NAS override, the API and Worker keep the testbed's bind and add
-#     a read-only rslave bind at /data/originals/nas, and the Worker restarts.
+#     a read-only rslave bind at /data/originals/nas, and the Worker restarts;
+#   - the release file is a project of its own, on a port neither other file
+#     publishes. Its services are docker-compose.yml's, each the same but for
+#     its container name, restarts, devices and their group, ports, mounts, and
+#     the Worker's user and root path. Its volumes are its own: the database
+#     keeps one where the base file does, and the API and Worker share one for
+#     proxies and mount one library, read-only at the Worker's root path.
 #
 # Exit 0: all resolve, publish on loopback only, limit every base service's
-# logs, a branch run is throwaway, and the NAS override binds as above.
+# logs, a branch run is throwaway, and the NAS override and the release file are
+# as above.
 # Exit 1: the reasons on stderr.
 set -uo pipefail
 
@@ -24,12 +31,13 @@ dir="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../src" && pwd)}"
 base="$dir/docker-compose.yml"
 device="$dir/docker-compose.device.yml"
 nas="$dir/docker-compose.nas.yml"
+release="$dir/docker-compose.release.yml"
 problems=()
 
 unset DEVICE_API_IMAGE WORKER_RUN_AS
 while read -r name; do
   export "$name=/placeholder"
-done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" | tr -d '${}' | sort -u)
+done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" "$release" | tr -d '${}' | sort -u)
 
 # config <file> [args...]
 config() {
@@ -41,14 +49,15 @@ config_nas() {
   docker compose --env-file /dev/null -f "$device" -f "$nas" config "$@"
 }
 
-for file in "$base" "$device"; do
+for file in "$base" "$device" "$release"; do
   config "$file" --quiet || problems+=("$(basename "$file") does not resolve")
 done
 config_nas --quiet || problems+=("$(basename "$nas") does not resolve over the device file")
 
 if [ "${#problems[@]}" -eq 0 ]; then
   main="$(config "$base" --format json)" && edge="$(config "$device" --format json)" && branch="$(DEVICE_API_IMAGE=anichron-api:branch config "$device" --format json)" \
-    && share="$(config_nas --format json)" && run_as="$(WORKER_RUN_AS=1026:100 config "$base" --format json)" \
+    && share="$(config_nas --format json)" && last="$(config "$release" --format json)" \
+    && run_as="$(WORKER_RUN_AS=1026:100 config "$base" --format json)" \
     || problems+=('the compose files do not resolve as JSON')
 fi
 
@@ -81,8 +90,38 @@ checks='
         (if any($binds[]; .target == "/data/originals") | not then "the NAS override drops \($s)'"'"'s bind at /data/originals" else empty end)),
     (if ($share.services["anichron-worker"].restart // "no") == "no" then "the NAS override gives the Worker no restart policy" else empty end)'
 
+release_checks='
+  def free: ["container_name", "restart", "devices", "group_add", "ports", "volumes"];
+  def alike: with_entries(select(.key | IN(free[]) | not))
+    | if .environment then .environment |= with_entries(select(.key | IN("WORKER__USER", "WORKER__ROOTPATH") | not)) else . end;
+  def ports($c): [$c.services[].ports[]?.published];
+  def kept($c): [$c.services["anichron-db"].volumes[]? | select(.type == "volume") | .target];
+  def proxies($s): [$last.services[$s].volumes[]? | select(.target == "/data/proxies") | .source][0];
+  def library($s): [$last.services[$s].volumes[]? | select(.target != "/data/proxies") | {source, target, read_only}];
+  ([$last.services[] | .environment.WORKER__ROOTPATH // empty][0]) as $root
+  | ($last.services | to_entries[] | .key as $s | .value.ports[]? | select((.host_ip // "") | IN("127.0.0.1", "::1") | not)
+      | "docker-compose.release.yml publishes \($s)'"'"'s port \(.target) on \(.host_ip // "every interface")"),
+    (if $last.name == $main.name or $last.name == $edge.name then "the release file has no project of its own" else empty end),
+    (ports($last)[] | select(IN((ports($main) + ports($edge))[])) | "the release file publishes port \(.), which another file does"),
+    (($main.services | keys) - ($last.services | keys) | .[] | "the release file has no \(.)"),
+    (($last.services | keys) - ($main.services | keys) | .[] | "the release file adds \(.)"),
+    ($last.services | to_entries[] | .key as $s | .value
+      | (if $main.services[$s] != null and alike != ($main.services[$s] | alike) then "the release file changes more of \($s) than it may" else empty end),
+        (("container_name", "devices", "group_add") as $key | select(.[$key] != null) | "the release file keeps \($s)'"'"'s \($key)"),
+        (select((.restart // "no") != "no") | "the release file restarts \($s)")),
+    ($last.volumes | to_entries[] | select(.value.external == true or .value.name != "\($last.name)_\(.key)")
+      | "the release file'"'"'s volume \(.key) is not its own"),
+    (if kept($last) != kept($main) then "the release file keeps the database elsewhere" else empty end),
+    (("anichron-api", "anichron-worker") as $s | library($s)
+      | select(length != 1 or .[0].target != $root or .[0].read_only != true or . != library("anichron-api"))
+      | "the release file gives \($s) no single read-only library at \($root)"),
+    (if proxies("anichron-api") == null or proxies("anichron-api") != proxies("anichron-worker")
+     then "the release file gives the API and Worker different proxies" else empty end)'
+
 if [ "${#problems[@]}" -eq 0 ]; then
   found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" "$checks")" || found='the resolved device file could not be checked'
+  [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
+  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson last "$last" "$release_checks")" || found='the resolved release file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
 fi
 
@@ -90,4 +129,4 @@ if [ "${#problems[@]}" -gt 0 ]; then
   printf 'compose-guard: %s\n' "${problems[@]}" >&2
   exit 1
 fi
-echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, a branch run is throwaway, and the NAS override binds the share'
+echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, a branch run is throwaway, the NAS override binds the share, and the release file is the base file on throwaway state'

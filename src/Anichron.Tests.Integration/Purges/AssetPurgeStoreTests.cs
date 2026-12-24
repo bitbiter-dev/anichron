@@ -1,6 +1,7 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
@@ -29,7 +30,7 @@ public sealed class AssetPurgeStoreTests(PostgresServer server)
     {
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = User, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(TestUsers.New(id: User, username: "mira", email: "mira@example.com", passwordHash: "hash"));
         db.StorageConfigs.AddRange(
             new UserStorageConfig { Id = Config, UserId = User, RootPath = "/data/originals/mira" },
             new UserStorageConfig { Id = OtherConfig, UserId = User, RootPath = "/data/originals/mira-phone" });

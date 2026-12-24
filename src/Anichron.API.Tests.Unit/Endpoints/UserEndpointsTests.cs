@@ -5,6 +5,7 @@ using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
@@ -27,20 +28,17 @@ public sealed class UserEndpointsTests
     public async Task GetMeAsync_UserFound_ReturnsOkWithProfileSayingWhetherTheUserHasAStorageConfig(bool hasStorageConfig)
     {
         var userId = Guid.NewGuid();
-        var dbUser = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = userId,
-            Username = "alice",
-            Email = "alice@example.com",
-            IsAdmin = false,
-            MustChangePassword = false,
-            Language = "de-CH",
-            StoryOpeningEnabled = false,
-            StoryReactionsEnabled = true,
-            StoryYearChangeEnabled = false,
-            Glass = new Glass(12, 0.45m),
-        };
+        var dbUser = TestUsers.New(
+            id: userId,
+            username: "alice",
+            email: "alice@example.com",
+            isAdmin: false,
+            mustChangePassword: false);
+        dbUser.Language = "de-CH";
+        dbUser.StoryOpeningEnabled = false;
+        dbUser.StoryReactionsEnabled = true;
+        dbUser.StoryYearChangeEnabled = false;
+        dbUser.Glass = new Glass(12, 0.45m);
         var repository = Substitute.For<IUserRepository>();
         repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(dbUser);
         var storageConfigs = Substitute.For<IUserStorageConfigRepository>();
@@ -60,7 +58,7 @@ public sealed class UserEndpointsTests
     {
         var userId = Guid.NewGuid();
         var repository = Substitute.For<IUserRepository>();
-        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(new User { SecurityStamp = Guid.Empty, Id = userId });
+        repository.FindByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(TestUsers.New(id: userId));
 
         var result = await UserEndpoints.GetMeAsync(
             SignedIn.Token(userId), repository, new UserProfiles(Substitute.For<IUserStorageConfigRepository>()), CancellationToken.None);
@@ -97,7 +95,7 @@ public sealed class UserEndpointsTests
         var authService = Substitute.For<IAuthService>();
         var mapper = Substitute.For<ISessionResponseMapper>();
         authService.ChangePasswordAsync(SignedIn.Token(userId), ValidRequest.CurrentPassword, ValidRequest.NewPassword, Arg.Any<CancellationToken>())
-            .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }));
+            .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), TestUsers.New()));
         mapper.GetChangePasswordResultAsync(Arg.Any<ServiceResult<AuthTokens, IChangePasswordError>>(), Arg.Any<HttpContext>())
             .Returns(Results.NoContent());
 
@@ -117,7 +115,7 @@ public sealed class UserEndpointsTests
         var mapper = Substitute.For<ISessionResponseMapper>();
         var expectedResult = Results.NoContent();
         authService.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }));
+            .Returns(new AuthTokens("access", "refresh", TimeSpan.FromMinutes(15), TestUsers.New()));
         mapper.GetChangePasswordResultAsync(Arg.Any<ServiceResult<AuthTokens, IChangePasswordError>>(), Arg.Any<HttpContext>())
             .Returns(expectedResult);
 

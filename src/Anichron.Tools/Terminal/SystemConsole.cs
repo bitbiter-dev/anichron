@@ -1,4 +1,4 @@
-namespace Anichron.Tools.HandsOn;
+namespace Anichron.Tools.Terminal;
 
 internal sealed class SystemConsole : IConsole
 {

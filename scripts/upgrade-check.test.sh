@@ -518,6 +518,15 @@ assert_contains "a ref's images start the stack, as its own compose file names t
   'up --detach --wait --quiet-pull [api=upgrade/mira-api:from worker=upgrade/mira-worker:from photo=' "$(calls)"
 
 reset
+yq -i '.jobs."docker-publish".strategy.matrix.include[1].repo = "mira-crawler"' "$repo/.github/workflows/ci.yml"
+git_as_mira -C "$repo" commit -q -a -m 'publishes the worker by another name'
+out=$(check --from HEAD 2>&1); status=$?
+assert_ran 'a compose file naming an image its ref does not publish is not a check failure' 2 \
+  'names upgrade/mira-worker:from, which its ci.yml publishes no image for' "$status" "$out"
+assert_lacks 'and starts nothing' ' up ' "$(calls)"
+git -C "$repo" reset -q --hard HEAD~1
+
+reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere
 
 echo 'outside the check'
