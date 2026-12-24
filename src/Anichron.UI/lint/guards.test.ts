@@ -759,7 +759,6 @@ check('src/design/x.ts', [...effects, ...burstFrames], ['importTime']);
 for (const file of ['src/x.d.ts', 'src/i18n/locales/x.ts'])
   check(file, ['eventTarget'], ['importTime']);
 check('src/features/on-this-day/shown-memory.ts', [...effects, 'importTime'], burstFrames);
-check('src/test/unhandled.ts', [...effects, 'networkGlobal'], ['networkProperty', 'timers']);
 for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])

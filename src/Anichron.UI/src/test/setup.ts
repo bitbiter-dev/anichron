@@ -30,10 +30,10 @@ notifyManager.setNotifyFunction(inAct);
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
-  stampRequests();
 });
 
 beforeEach(() => {
+  stampRequests();
   vi.useFakeTimers();
   addThemeColourTags();
 });

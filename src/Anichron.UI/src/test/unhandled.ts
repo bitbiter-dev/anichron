@@ -6,9 +6,7 @@ const maker = new AsyncLocalStorage<string | undefined>();
 const made: { request: string; test: string | undefined }[] = [];
 
 export function stampRequests() {
-  const send = globalThis.fetch;
-  globalThis.fetch = (...request) =>
-    maker.run(expect.getState().currentTestName, () => send(...request));
+  maker.enterWith(expect.getState().currentTestName);
 }
 
 server.events.on('request:unhandled', ({ request }) => {

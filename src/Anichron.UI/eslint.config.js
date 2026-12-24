@@ -494,10 +494,6 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/test/unhandled.ts'],
-    rules: { 'no-restricted-properties': properties({ api: true, exempt: ['timers'] }) },
-  },
-  {
     files: ['src/design/**'],
     rules: {
       'react/jsx-no-literals': 'off',
