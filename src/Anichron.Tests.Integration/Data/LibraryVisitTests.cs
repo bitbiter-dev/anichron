@@ -1,5 +1,6 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Anichron.Testing.Time;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,7 @@ public sealed class LibraryVisitTests(PostgresServer server)
     private async Task<(string ConnectionString, Guid UserId)> LibraryAsync()
     {
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: "hash");
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);

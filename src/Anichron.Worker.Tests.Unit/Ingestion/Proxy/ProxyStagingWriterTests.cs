@@ -3,7 +3,6 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using NodaTime;
@@ -39,14 +38,11 @@ public sealed class ProxyStagingWriterTests
 
     private static readonly Guid AttemptId = Guid.Parse("abababab-abab-abab-abab-abababababab");
 
-    private static IngestionContext MakeContext() => new()
-    {
-        Item = new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
-        Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-        AttemptId = AttemptId,
-        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/data/originals/mira/photo.jpg"),
-        ContentHash = "0123456789abcdef",
-    };
+    private static IngestionContext MakeContext() => IngestionContexts.Of(
+        new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
+        config: new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
+        attemptId: AttemptId,
+        contentHash: "0123456789abcdef");
 
     private static Func<string, CancellationToken, Task> Writing(IFileSystem fileSystem, byte[] bytes)
         => (temporaryPath, token) => fileSystem.File.WriteAllBytesAsync(temporaryPath, bytes, token);

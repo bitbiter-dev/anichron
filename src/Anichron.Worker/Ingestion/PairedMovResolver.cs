@@ -74,7 +74,7 @@ internal sealed partial class PairedMovResolver(
 
     private MediaAsset Add(IngestionContext context)
     {
-        var mov = context.Item.SecondaryFile!;
+        var mov = context.Secondary!.File;
         var asset = new MediaAsset
         {
             Id = guidFactory.NewGuid(),

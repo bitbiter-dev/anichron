@@ -3,6 +3,7 @@ using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Anichron.Testing.Time;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
@@ -100,7 +101,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task IssueAsync_ValidUser_ReturnsAccessTokenFromJwtFactory()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("11111111-1111-1111-1111-111111111111") };
+        var user = TestUsers.New(id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.IssueAsync(user, CancellationToken.None);
@@ -111,7 +112,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task IssueAsync_ValidUser_ReturnsTheSessionForThatUserWithTheAccessTokenLifetimeInSeconds()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("11111111-1111-1111-1111-111111111111") };
+        var user = TestUsers.New(id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.IssueAsync(user, CancellationToken.None);
@@ -127,7 +128,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     public async Task IssueAsync_ValidUser_AddsRefreshTokenWithCorrectProperties()
     {
         RefreshToken? captured = null;
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("11111111-1111-1111-1111-111111111111") };
+        var user = TestUsers.New(id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
         var fixture = new TestFixture().CaptureAddedToken(t => captured = t);
         var testee = fixture.CreateTestee();
 
@@ -146,7 +147,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     public async Task IssueAsync_ValidUser_StoredHashMatchesSha256OfRawToken()
     {
         RefreshToken? captured = null;
-        var user = new User { SecurityStamp = Guid.Empty };
+        var user = TestUsers.New();
         var fixture = new TestFixture().CaptureAddedToken(t => captured = t);
         var testee = fixture.CreateTestee();
 
@@ -162,7 +163,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
         var fixture = new TestFixture();
         var testee = fixture.CreateTestee();
 
-        await testee.IssueAsync(new User { SecurityStamp = Guid.Empty }, CancellationToken.None);
+        await testee.IssueAsync(TestUsers.New(), CancellationToken.None);
 
         fixture.Tokens.Received(1).Add(Arg.Any<RefreshToken>());
     }
@@ -201,7 +202,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [InlineData("YWJj=")]
     public async Task RefreshAsync_TokenNotBase64_ReturnsTokenInvalidWithoutLookingItUp(string rawToken)
     {
-        var fixture = new TestFixture().WithToken(ActiveToken(new User { SecurityStamp = Guid.Empty }));
+        var fixture = new TestFixture().WithToken(ActiveToken(TestUsers.New()));
         var testee = fixture.CreateTestee();
 
         var result = await testee.RefreshAsync(rawToken, CancellationToken.None);
@@ -216,7 +217,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_TokenRevokedWithoutASuccessor_ReturnsTokenInvalidAndLeavesTheOtherSessions()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var token = ActiveToken(user);
         token.RevokedAt = FixedNow - Duration.FromSeconds(1);
         var fixture = new TestFixture().WithToken(token);
@@ -234,7 +235,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_ExpiredToken_ReturnsTokenInvalid()
     {
-        var user = new User { SecurityStamp = Guid.Empty };
+        var user = TestUsers.New();
         var token = ActiveToken(user);
         token.ExpiresAt = FixedNow - Duration.FromSeconds(1);
         var fixture = new TestFixture().WithToken(token);
@@ -252,7 +253,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_TokenExpiringExactlyNow_ReturnsTokenInvalid()
     {
-        var token = ActiveToken(new User { SecurityStamp = Guid.Empty });
+        var token = ActiveToken(TestUsers.New());
         token.ExpiresAt = FixedNow;
         var fixture = new TestFixture().WithToken(token);
 
@@ -264,7 +265,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_UserDisabled_ReturnsAccountDisabled()
     {
-        var user = new User { SecurityStamp = Guid.Empty, IsDisabled = true };
+        var user = TestUsers.New(isDisabled: true);
         var fixture = new TestFixture().WithToken(ActiveToken(user));
         var testee = fixture.CreateTestee();
 
@@ -281,7 +282,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     public async Task RefreshAsync_ValidToken_RotatesItIntoTheNewTokenAndReturnsTheNewSession()
     {
         RefreshToken? successor = null;
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var token = ActiveToken(user);
         var fixture = new TestFixture().WithToken(token);
         fixture.Tokens.RotateAsync(token.Id, Arg.Do<RefreshToken>(t => successor = t), Arg.Any<CancellationToken>())
@@ -309,7 +310,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_RotationThrows_PropagatesException()
     {
-        var token = ActiveToken(new User { SecurityStamp = Guid.Empty });
+        var token = ActiveToken(TestUsers.New());
         var fixture = new TestFixture().WithToken(token);
         fixture.Tokens.RotateAsync(Arg.Any<Guid>(), Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<TokenRotation>(new InvalidOperationException("DB error")));
@@ -329,7 +330,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [InlineData(30)]
     public async Task RefreshAsync_TokenRotatedLastWithinTheWindow_RotatesItsSuccessorAndReturnsANewSession(int secondsLater)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var fixture = new TestFixture(timeline).WithToken(RotatedToken(user, FixedNow));
         var testee = fixture.CreateTestee();
         timeline.Clock.Advance(TimeSpan.FromSeconds(secondsLater));
@@ -352,7 +353,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_TokenRotatedLastAfterTheWindow_RevokesEverySessionAndReturnsTokenInvalid()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var fixture = new TestFixture(timeline).WithToken(RotatedToken(user, FixedNow));
         var testee = fixture.CreateTestee();
         timeline.Clock.Advance(TimeSpan.FromSeconds(31));
@@ -369,7 +370,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_OlderTokenWithinTheWindow_RevokesEverySessionAndReturnsTokenInvalid()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var fixture = new TestFixture(timeline).WithToken(RotatedToken(user, FixedNow, successorActive: false));
         var testee = fixture.CreateTestee();
         timeline.Clock.Advance(TimeSpan.FromSeconds(2));
@@ -386,7 +387,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_TokenRotatedLastForADisabledUser_ReturnsAccountDisabledWithoutRotating()
     {
-        var user = new User { SecurityStamp = Guid.Empty, IsDisabled = true };
+        var user = TestUsers.New(isDisabled: true);
         var fixture = new TestFixture(timeline).WithToken(RotatedToken(user, FixedNow));
         var testee = fixture.CreateTestee();
         timeline.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -401,7 +402,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_ASimultaneousRefreshRotatedTheTokenFirst_RotatesItsSuccessorInstead()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var presented = ActiveToken(user);
         var rotatedMeanwhile = RotatedToken(user, FixedNow);
         rotatedMeanwhile.Id = presented.Id;
@@ -419,7 +420,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_ASimultaneousRefreshRotatedTheSuccessorFirst_RevokesEverySessionAndReturnsTokenInvalid()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var fixture = new TestFixture(timeline).WithToken(RotatedToken(user, FixedNow)).LosingRotationsOf(SuccessorId);
         var testee = fixture.CreateTestee();
         timeline.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -434,7 +435,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RefreshAsync_TokenStillActiveAfterLosingItsRotation_RevokesEverySessionAfterOneRetry()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("22222222-2222-2222-2222-222222222222") };
+        var user = TestUsers.New(id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var presented = ActiveToken(user);
         var fixture = new TestFixture().WithToken(presented, presented, null!).LosingRotationsOf(presented.Id);
         var testee = fixture.CreateTestee();
@@ -475,7 +476,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RevokeAsync_TokenNotBase64_LeavesEveryTokenAlone()
     {
-        var token = ActiveToken(new User { SecurityStamp = Guid.Empty });
+        var token = ActiveToken(TestUsers.New());
         var fixture = new TestFixture().WithTokenByHash(token);
         var testee = fixture.CreateTestee();
 
@@ -491,7 +492,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RevokeAsync_AlreadyRevoked_KeepsWhenItWasRevoked()
     {
-        var token = ActiveToken(new User { SecurityStamp = Guid.Empty });
+        var token = ActiveToken(TestUsers.New());
         token.RevokedAt = FixedNow - Duration.FromSeconds(1);
         var fixture = new TestFixture().WithTokenByHash(token);
         var testee = fixture.CreateTestee();
@@ -504,7 +505,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
     [Fact]
     public async Task RevokeAsync_ActiveToken_SetsRevokedAt()
     {
-        var token = ActiveToken(new User { SecurityStamp = Guid.Empty });
+        var token = ActiveToken(TestUsers.New());
         var fixture = new TestFixture().WithTokenByHash(token);
         var testee = fixture.CreateTestee();
 

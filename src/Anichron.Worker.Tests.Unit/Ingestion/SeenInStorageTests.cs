@@ -1,8 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
 using Anichron.Worker.Ingestion;
-using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -31,13 +29,10 @@ public sealed class SeenInStorageTests
         };
         using var db = AnichronDbContexts.InMemory();
         db.MediaAssets.Attach(asset);
-        var context = new IngestionContext
-        {
-            Item = new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image),
-            Config = config,
-            AttemptId = Guid.NewGuid(),
-            Original = FakeOriginalFiles.Held(fileSystem, "/abs/photo.jpg"),
-        };
+        var context = IngestionContexts.Of(
+            new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image),
+            files: fileSystem,
+            config: config);
 
         new SeenInStorage(clock, fileSystem).Stamp(context, asset, "photo.jpg");
 
@@ -52,13 +47,10 @@ public sealed class SeenInStorageTests
         fileSystem.AddModified("/abs/2019/photo.jpg", ModifiedFiles.Photo);
         var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" };
         var asset = new MediaAsset { Id = Guid.NewGuid(), StorageConfigId = config.Id, FilePath = "old.jpg", FileName = "old.jpg" };
-        var context = new IngestionContext
-        {
-            Item = new SingleFileItem("/abs/2019/photo.jpg", "2019/photo.jpg", MediaType.Image),
-            Config = config,
-            AttemptId = Guid.NewGuid(),
-            Original = FakeOriginalFiles.Held(fileSystem, "/abs/2019/photo.jpg"),
-        };
+        var context = IngestionContexts.Of(
+            new SingleFileItem("/abs/2019/photo.jpg", "2019/photo.jpg", MediaType.Image),
+            files: fileSystem,
+            config: config);
 
         new SeenInStorage(Substitute.For<IClock>(), fileSystem).Stamp(context, asset, "2019/photo.jpg");
 

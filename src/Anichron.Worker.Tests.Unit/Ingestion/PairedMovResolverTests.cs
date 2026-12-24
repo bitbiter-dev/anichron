@@ -5,7 +5,6 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -49,20 +48,16 @@ public sealed class PairedMovResolverTests
             var guids = Substitute.For<IGuidFactory>();
             guids.NewGuid().Returns(NewVideoId);
             var item = new LivePhotoPairItem("/abs/A.heic", "A.heic", "/abs/A.mov", "A.mov");
-            Context = new IngestionContext
-            {
-                Item = item,
-                Original = FakeOriginalFiles.PrimaryOf(item, FileSystem),
-                Secondary = FakeOriginalFiles.SecondaryOf(item, FileSystem),
-                Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-                AttemptId = Guid.NewGuid(),
-                ContentHash = "b0b0",
-                SecondaryHash = "b1b1",
-                Classification = new(
+            Context = IngestionContexts.Of(
+                item,
+                files: FileSystem,
+                config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+                contentHash: "b0b0",
+                secondaryHash: "b1b1",
+                classification: new(
                     new FileClassification(FileOutcome.Unchanged, photo),
                     new FileClassification(storedVideo is null ? FileOutcome.New : videoOutcome, storedVideo, retiredByTheVideo),
-                    PairingAction.AttachMov),
-            };
+                    PairingAction.AttachMov));
             var seen = new SeenInStorage(clock, FileSystem);
             var storedContent = new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>());
             return new PairedMovResolver(Repository, storedContent, seen, guids, Logger)

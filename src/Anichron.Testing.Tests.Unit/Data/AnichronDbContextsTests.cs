@@ -1,5 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -11,7 +12,7 @@ public sealed class AnichronDbContextsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static User NewUser() => new() { SecurityStamp = Guid.Empty, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+    private static User NewUser() => TestUsers.New(username: "mira", email: "mira@example.com", passwordHash: "hash");
 
     [Fact]
     public async Task InMemory_WithoutAName_IsADatabaseOfItsOwnAsync()

@@ -2,7 +2,6 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
@@ -16,13 +15,10 @@ public sealed class ContentHashingMiddlewareTests
     private IngestionContext Single(string name, byte[] content)
     {
         fileSystem.AddFile($"/abs/{name}", new MockFileData(content));
-        return new()
-        {
-            Item = new SingleFileItem($"/abs/{name}", name, MediaType.Image),
-            Config = Config,
-            AttemptId = Guid.Empty,
-            Original = FakeOriginalFiles.Held(fileSystem, $"/abs/{name}"),
-        };
+        return IngestionContexts.Of(
+            new SingleFileItem($"/abs/{name}", name, MediaType.Image),
+            files: fileSystem,
+            config: Config);
     }
 
     private static Task HashAsync(IngestionContext context)
@@ -75,14 +71,10 @@ public sealed class ContentHashingMiddlewareTests
         fileSystem.AddFile("/abs/photo.heic", new MockFileData([0x01, 0x02]));
         fileSystem.AddFile("/abs/photo.mov", new MockFileData([0x03, 0x04]));
         var item = new LivePhotoPairItem("/abs/photo.heic", "photo.heic", "/abs/photo.mov", "photo.mov");
-        var context = new IngestionContext
-        {
-            Item = item,
-            Config = Config,
-            AttemptId = Guid.Empty,
-            Original = FakeOriginalFiles.Held(fileSystem, "/abs/photo.heic"),
-            Secondary = new(item.SecondaryFile!, FakeOriginalFiles.Held(fileSystem, "/abs/photo.mov")),
-        };
+        var context = IngestionContexts.Of(
+            item,
+            files: fileSystem,
+            config: Config);
 
         await HashAsync(context);
 

@@ -47,8 +47,16 @@ internal sealed class IngestionContext
 
     /// <summary>The held file at a path of the item.</summary>
     /// <param name="relativePath">The primary file's path or its video's.</param>
+    /// <exception cref="ArgumentException">The item holds no file at the path.</exception>
     public OriginalFile OriginalAt(string relativePath)
-        => Secondary is { } secondary && relativePath == secondary.File.RelativePath ? secondary.Original : Original;
+    {
+        if (relativePath == Item.RelativePath)
+            return Original;
+
+        return Secondary is { } secondary && relativePath == secondary.File.RelativePath
+            ? secondary.Original
+            : throw new ArgumentException($"The item {Item.RelativePath} holds no file at {relativePath}.", nameof(relativePath));
+    }
 
     public void StageSoftDeleted() => StagedSoftDeleted++;
 

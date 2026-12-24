@@ -5,11 +5,9 @@ using Anichron.Testing.Data;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using NSubstitute.ExceptionExtensions;
-using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion;
 
@@ -22,15 +20,11 @@ public sealed class IngestionSaverTests
     {
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
         public IMediaAssetRepository Repository { get; } = Substitute.For<IMediaAssetRepository>();
-        public IngestionContext Context { get; } = new()
-        {
-            Item = new SingleFileItem("/abs/photo.heic", "photo.heic", MediaType.Image),
-            Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-            Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/photo.heic"),
-            AssetId = Guid.NewGuid(),
-            Classification = new(new FileClassification(FileOutcome.New, null), null, PairingAction.None),
-        };
+        public IngestionContext Context { get; } = IngestionContexts.Of(
+            new SingleFileItem("/abs/photo.heic", "photo.heic", MediaType.Image),
+            config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+            assetId: Guid.NewGuid(),
+            classification: new(new FileClassification(FileOutcome.New, null), null, PairingAction.None));
 
         public ProxyFile OwnProxy { get; }
 

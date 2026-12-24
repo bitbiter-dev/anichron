@@ -4,7 +4,6 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -50,14 +49,10 @@ public sealed class MetadataExtractionMiddlewareTests
     }
 
     private static IngestionContext MakeContext(
-        MockFileSystem fs, string path = "/abs/photo.jpg", string? contentHash = "deadbeef", MediaType mediaType = MediaType.Image) => new()
-        {
-            Item = new SingleFileItem(path, "photo.jpg", mediaType),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-            ContentHash = contentHash,
-            Original = FakeOriginalFiles.AsFound(fs, path),
-        };
+        MockFileSystem fs, string path = "/abs/photo.jpg", string? contentHash = "deadbeef", MediaType mediaType = MediaType.Image) => IngestionContexts.Of(
+            new SingleFileItem(path, "photo.jpg", mediaType),
+            files: fs,
+            contentHash: contentHash);
 
     private static MetadataExtractionMiddleware MakeMiddleware(ILogger<MetadataExtractionMiddleware>? logger = null)
         => new(logger ?? Substitute.For<ILogger<MetadataExtractionMiddleware>>());

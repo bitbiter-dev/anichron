@@ -6,7 +6,6 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -529,16 +528,11 @@ public sealed class ClassificationMiddlewareTests
     private static IngestionContext LivePhoto(string name) => Held(
         new LivePhotoPairItem($"/abs/{name}.heic", $"{name}.heic", $"/abs/{name}.mov", $"{name}.mov"));
 
-    private static IngestionContext Held(LivePhotoPairItem item) => new()
-    {
-        Item = item,
-        Original = FakeOriginalFiles.PrimaryOf(item),
-        Secondary = FakeOriginalFiles.SecondaryOf(item),
-        Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.NewGuid(),
-        ContentHash = "b0b0",
-        SecondaryHash = "b1b1",
-    };
+    private static IngestionContext Held(LivePhotoPairItem item) => IngestionContexts.Of(
+        item,
+        config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+        contentHash: "b0b0",
+        secondaryHash: "b1b1");
 
     private static Task SoftDeletedAsync(ClassificationFixture fx, params Guid[] ids)
         => fx.Repository.Received(1).SoftDeleteAsync(
@@ -717,14 +711,10 @@ public sealed class ClassificationMiddlewareTests
     private static IngestionContext LoneVideo(string relativePath, string contentHash)
         => LoneVideo(new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video), contentHash);
 
-    private static IngestionContext LoneVideo(SingleFileItem item, string contentHash) => new()
-    {
-        Item = item,
-        Original = FakeOriginalFiles.PrimaryOf(item),
-        Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.NewGuid(),
-        ContentHash = contentHash,
-    };
+    private static IngestionContext LoneVideo(SingleFileItem item, string contentHash) => IngestionContexts.Of(
+        item,
+        config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+        contentHash: contentHash);
 
     private static (MediaAsset Photo, MediaAsset Video) LivePhotoA()
         => (Half(AHeicId, "A.heic", "b0b0", AVideoId), LivePhotoVideo(Half(AVideoId, "A.mov", "a1a1")));

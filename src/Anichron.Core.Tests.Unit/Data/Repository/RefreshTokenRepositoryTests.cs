@@ -1,6 +1,7 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
@@ -11,7 +12,7 @@ public sealed class RefreshTokenRepositoryTests
     private static readonly Instant Epoch = Instant.FromUtc(2024, 1, 1, 0, 0);
 
     private static User MakeUser(string username = "alice")
-        => new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = username, Email = $"{username}@example.com", PasswordHash = "hash" };
+        => TestUsers.New(id: Guid.NewGuid(), username: username, email: $"{username}@example.com", passwordHash: "hash");
 
     private static RefreshToken MakeToken(Guid userId, string hash = "abc", Instant? revokedAt = null)
         => new()

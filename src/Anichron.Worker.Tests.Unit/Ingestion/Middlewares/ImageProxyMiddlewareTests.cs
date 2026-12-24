@@ -5,7 +5,6 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
-using Anichron.Worker.Tests.Unit.Files;
 using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
@@ -94,16 +93,13 @@ public sealed class ImageProxyMiddlewareTests
     }
 
     private static IngestionContext MakeContext(MockFileSystem files, IngestionItem? item = null)
-        => new()
-        {
-            Item = item ?? new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
-            Original = FakeOriginalFiles.AsFound(files, item?.AbsolutePath ?? "/data/originals/mira/photo.jpg"),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            AttemptId = Guid.NewGuid(),
-            AssetId = Guid.NewGuid(),
-            ContentHash = "0123456789abcdef",
-            SecondaryHash = "fedcba9876543210",
-        };
+        => IngestionContexts.Of(
+            item ?? new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
+            files: files,
+            config: new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
+            assetId: Guid.NewGuid(),
+            contentHash: "0123456789abcdef",
+            secondaryHash: "fedcba9876543210");
 
     private static Task NoOpNextAsync(IngestionContext ctx, CancellationToken ct)
     {
@@ -626,16 +622,13 @@ public sealed class ImageProxyMiddlewareTests
     {
         var fixture = new TestFixture();
         fixture.FileSystem.AddFile("/data/originals/mira/photo.heic", new MockFileData(TestFixture.MinimalPng));
-        var context = new IngestionContext
-        {
-            Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
-            Original = FakeOriginalFiles.Held(fixture.FileSystem, "/data/originals/mira/photo.heic"),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
-            AttemptId = Guid.NewGuid(),
-            AssetId = Guid.NewGuid(),
-            ContentHash = "0123456789abcdef",
-            SecondaryHash = "fedcba9876543210",
-        };
+        var context = IngestionContexts.Of(
+            new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
+            files: fixture.FileSystem,
+            config: new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
+            assetId: Guid.NewGuid(),
+            contentHash: "0123456789abcdef",
+            secondaryHash: "fedcba9876543210");
 
         await fixture.Build().InvokeAsync(context, NoOpNextAsync, CancellationToken.None);
 

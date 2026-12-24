@@ -83,28 +83,21 @@ internal sealed class ClassificationFixture
     public Task DidNotTranscodeAsync()
         => MovGenerator.DidNotReceive().TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
 
-    public static IngestionContext Single(string relativePath = "photo.jpg", IFileSystem? files = null) => new()
-    {
-        Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
-        Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.NewGuid(),
-        ContentHash = "abc123",
-        Original = FakeOriginalFiles.AsFound(files ?? new MockFileSystem(), $"/abs/{relativePath}"),
-    };
+    public static IngestionContext Single(string relativePath = "photo.jpg", IFileSystem? files = null) => IngestionContexts.Of(
+        new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
+        files: files ?? new MockFileSystem(),
+        config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+        contentHash: "abc123");
 
     public static IngestionContext Pair(string heicPath = "photo.heic", string movPath = "photo.mov", IFileSystem? files = null)
     {
         var item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath);
-        return new()
-        {
-            Item = item,
-            Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-            ContentHash = "abc123",
-            SecondaryHash = "cafebabe",
-            Original = FakeOriginalFiles.PrimaryOf(item, files),
-            Secondary = FakeOriginalFiles.SecondaryOf(item, files),
-        };
+        return IngestionContexts.Of(
+            item,
+            files: files,
+            config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+            contentHash: "abc123",
+            secondaryHash: "cafebabe");
     }
 
     public static MediaAsset LivePhotoVideo(MediaAsset row)

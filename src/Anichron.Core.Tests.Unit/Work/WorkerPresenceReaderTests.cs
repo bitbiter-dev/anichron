@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using NodaTime;
 
 namespace Anichron.Core.Tests.Unit.Work;
@@ -63,7 +64,7 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
     private async Task SeedAsync(WorkerPresence[] presences, WorkItem[] items)
     {
-        db.Users.AddRange(new User { SecurityStamp = Guid.Empty, Id = Mira, Username = "mira" }, new User { SecurityStamp = Guid.Empty, Id = Alice, Username = "alice" });
+        db.Users.AddRange(TestUsers.New(id: Mira, username: "mira"), TestUsers.New(id: Alice, username: "alice"));
         db.StorageConfigs.Add(new UserStorageConfig { Id = MiraConfig, UserId = Mira, RootPath = "/data/originals/mira" });
         db.WorkerPresences.AddRange(presences);
         db.WorkItems.AddRange(items);

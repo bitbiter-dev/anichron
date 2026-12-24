@@ -4,6 +4,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Anichron.Worker.CompactPreviews;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
@@ -42,7 +43,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
         clock.GetCurrentInstant().Returns(Now);
         guids.NewGuid().Returns(_ => Guid.Parse($"bbbbbbbb-0000-0000-0000-{++nextGuid:D12}"));
         encoder.Encode(Arg.Any<byte[]>()).Returns(Encoded);
-        Seed(new User { SecurityStamp = Guid.Empty, Id = MiraId, Username = "mira", Email = "mira@example.com", PasswordHash = "h" });
+        Seed(TestUsers.New(id: MiraId, username: "mira", email: "mira@example.com", passwordHash: "h"));
         Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = "/data/originals/mira" });
     }
 

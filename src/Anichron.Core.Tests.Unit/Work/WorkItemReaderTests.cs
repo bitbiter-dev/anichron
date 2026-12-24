@@ -3,6 +3,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
@@ -31,7 +32,7 @@ public sealed class WorkItemReaderTests
     private async Task SeedUsersAsync()
     {
         await using var db = Context();
-        db.Users.AddRange(new User { SecurityStamp = Guid.Empty, Id = AdminId, Username = "alice" }, new User { SecurityStamp = Guid.Empty, Id = OwnerId, Username = "mira" });
+        db.Users.AddRange(TestUsers.New(id: AdminId, username: "alice"), TestUsers.New(id: OwnerId, username: "mira"));
         db.StorageConfigs.Add(new UserStorageConfig { Id = ConfigId, UserId = OwnerId, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
     }

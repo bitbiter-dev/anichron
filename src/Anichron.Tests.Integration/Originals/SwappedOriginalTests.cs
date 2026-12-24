@@ -1,5 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Anichron.Testing.Time;
 using Anichron.Worker.Bursts;
 using Anichron.Worker.Crawling;
@@ -42,7 +43,7 @@ public sealed class SwappedOriginalTests(PostgresServer server) : IDisposable
         connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         var user = Guid.NewGuid();
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(TestUsers.New(id: user, username: "mira", email: "mira@example.com", passwordHash: "hash"));
         db.StorageConfigs.Add(new UserStorageConfig { Id = configId, UserId = user, RootPath = libraries.Mira });
         await db.SaveChangesAsync(Ct);
     }

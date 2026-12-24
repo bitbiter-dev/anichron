@@ -5,7 +5,6 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -31,13 +30,7 @@ public sealed class StoredContentTests
         public List<ProxyFile> Removed { get; } = [];
         private static SingleFileItem A => new("/abs/a.jpg", "a.jpg", MediaType.Image);
 
-        public IngestionContext Context { get; } = new()
-        {
-            Item = A,
-            Original = FakeOriginalFiles.PrimaryOf(A),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-        };
+        public IngestionContext Context { get; } = IngestionContexts.Of(A);
 
         public TestFixture()
         {
@@ -290,7 +283,7 @@ public sealed class StoredContentTests
 
         var asset = Row();
 
-        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, asset, "photo.jpg", CancellationToken.None);
+        var wasSoftDeleted = await fx.Build().ReactivateAsync(fx.Context, asset, asset.FilePath, CancellationToken.None);
 
         wasSoftDeleted.Should().BeFalse();
         fx.Context.StagedAutoRestored.Should().Be(0);
