@@ -220,7 +220,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             await SayAsync($"Resuming {unfinished} ({name}).\n");
             var now = await RunningStatusAsync(ct);
             if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
-                await SayAsync($"The testbed runs another build than the report records: {Compact(now["build"]!)}\n");
+                await SayAsync($"The testbed runs another build than the report records: {now["build"]!.ToJsonString()}\n");
             await PrepareAsync(now, ct);
             return;
         }
@@ -477,9 +477,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     private static IEnumerable<IReadOnlyList<string>> Commands(JsonNode? list)
         => list is JsonArray commands ? commands.Select(command => (IReadOnlyList<string>)[.. command!.AsArray().Select(word => (string)word!)]) : [];
 
-    private static string Compact(JsonNode node) => node.ToJsonString();
-
-    private static string Listed(IReadOnlyList<string> command) => Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]));
+    private static string Listed(IReadOnlyList<string> command) => new JsonArray([.. command.Select(word => JsonValue.Create(word))]).ToJsonString();
 
     private async Task SkipAreaAsync(string areaId, List<JsonNode> list, CancellationToken ct)
     {
