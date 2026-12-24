@@ -25,7 +25,10 @@ case "$1" in
   container)
     case "$2 ${!#}" in
       'inspect db-container') [ -e "$FAKE_STATE/db-on-tmpfs" ] || echo anichron-upgrade_postgres_data ;;
-      'inspect db-recreated') if [ -e "$FAKE_STATE/db-moved" ]; then echo anichron-e2e_postgres_data; else echo anichron-upgrade_postgres_data; fi ;;
+      'inspect db-recreated')
+        if [ -e "$FAKE_STATE/db-moved" ]; then echo anichron-e2e_postgres_data
+        elif [ ! -e "$FAKE_STATE/db-recreated-on-tmpfs" ]; then echo anichron-upgrade_postgres_data
+        fi ;;
       *) exit 9 ;;
     esac
     exit 0 ;;
@@ -343,6 +346,12 @@ touch "$state/db-recreated" "$state/db-moved"
 out=$(check 2>&1); status=$?
 assert_ran "a new stack whose database is in another volume is not a check result" 2 'is not in the volume anichron-upgrade_postgres_data' "$status" "$out"
 assert_lacks 'a database in another volume reads nothing back' 'upgrade-read-back' "$(calls)"
+
+reset
+touch "$state/db-recreated" "$state/db-recreated-on-tmpfs"
+out=$(check 2>&1); status=$?
+assert_ran "a new stack whose database is on tmpfs is not a check result" 2 'is not in the volume anichron-upgrade_postgres_data' "$status" "$out"
+assert_lacks 'a database on tmpfs reads nothing back' 'upgrade-read-back' "$(calls)"
 
 reset
 echo '  1) read-back.ts › each interaction is still on its asset: liked expected true' >"$state/read-back-out"
