@@ -23,8 +23,9 @@
 #   4. On the checkout's E2E stack, with the same media, the new images migrate
 #      it; when the previous Worker image runs as root, the doc's "Storage" gives
 #      the proxies to the Worker's user; the new images start healthy on the same
-#      database container, and the checkout's read-back (`pnpm
-#      upgrade-read-back`) finds everything the seed's manifest lists.
+#      database volume, the container recreated or not, and the checkout's
+#      read-back (`pnpm upgrade-read-back`) finds everything the seed's manifest
+#      lists.
 #   5. When they added a migration, "Roll back": the doc's start with the
 #      previous images and stack fails, anichron-migrate naming each added id, the API
 #      and Worker not running and the history as it was; then the new images
@@ -167,6 +168,13 @@ export_images() { export E2E_API_IMAGE="$1" E2E_WORKER_IMAGE="$2"; }
 previous_version() { export_images "$old_api" "$old_worker"; compose_file="$previous/src/docker-compose.e2e.yml"; }
 new_version() { export_images "$new_api" "$new_worker"; compose_file="$new_compose_file"; }
 database_container() { compose ps -q anichron-db; }
+# database_volume: the volumes the running anichron-db mounts, one per line.
+database_volume() {
+  local container mounts
+  container=$(database_container) || return 1
+  mounts=$(docker container inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}' "$container") || return 1
+  sed '/^$/d' <<<"$mounts"
+}
 migration_history() {
   compose exec -T anichron-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -AtX -c "$1"' sh \
     'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY 1'
@@ -305,10 +313,7 @@ previous_version
 started=true
 remove_stacks
 compose up --detach --wait --quiet-pull >&2 || broken "the stack of $label did not start"
-database=$(database_container) || broken "docker could not list the database of $label"
-volume=$(docker container inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}' "$database") \
-  || broken "docker could not inspect the database of $label"
-volume=$(sed '/^$/d' <<<"$volume")
+volume=$(database_volume) || broken "docker could not inspect the database of $label"
 [ -n "$volume" ] && [ "$(wc -l <<<"$volume")" -eq 1 ] || broken "the database of $label is in no single volume"
 password=$("$root/scripts/migrate-passphrase.sh" "$compose_file") || broken "cannot read the temporary password of $label"
 
@@ -351,8 +356,9 @@ case "${worker_user%%:*}" in
   '' | root | 0) doc_step own-proxies ;;
 esac
 compose up --detach --wait --quiet-pull >&2 || failed 'the new API or Worker did not become healthy (stack.log)'
-[ "$(database_container)" = "$database" ] \
-  || broken "the new stack recreated the database container of $label, so the seeded database is gone: its anichron-db must resolve as $label's does"
+new_volume=$(database_volume) || broken "docker could not inspect the new stack's database"
+[ "$new_volume" = "$volume" ] \
+  || broken "the new stack's database is not in the volume $volume of $label, so the seeded database is gone"
 
 say 'reading back what the seed made'
 pnpm --dir "$root/src/Anichron.UI" install --frozen-lockfile >&2 \
