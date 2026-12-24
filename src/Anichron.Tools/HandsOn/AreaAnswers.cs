@@ -15,7 +15,8 @@ internal sealed record Question(Check Check, string Name, string ShownAt)
 
 /// <summary>
 /// Records one area's answers, and takes them back, last first; a resumed run's are there to take back too. An issue or
-/// note moves its images beside the report, and every answer but ok saves the testbed's logs from when its check was shown.
+/// note moves its images beside the report. Every answer but ok, and an ok to a check whose command ran, saves the commands'
+/// output and the testbed's logs from when its check was shown.
 /// </summary>
 internal sealed class AreaAnswers
 {
@@ -66,7 +67,7 @@ internal sealed class AreaAnswers
         var status = await StatusAsync(ct);
         string? log = null;
         List<MovedImage> moved = [];
-        if (answer.Kind != AnswerKinds.Ok)
+        if (answer.Kind != AnswerKinds.Ok || question.Commands.Length > 0)
         {
             Directory.CreateDirectory(Path.Combine(report.Folder, report.Stem));
             log = await SaveLogAsync(question, at, ct);
