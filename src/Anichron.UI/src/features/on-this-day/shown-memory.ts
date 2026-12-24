@@ -53,7 +53,7 @@ export function useShown<const Memories extends readonly (Memory | null)[]>(memo
     queries: burstIds.map((burstId) => ({ ...burstQuery(api, burstId), enabled: false })),
   });
   const loaded = new Map<string | undefined, Memory[] | undefined>(
-    burstIds.map((burstId, index) => [burstId, bursts[index]?.data]),
+    bursts.map(({ data }, index) => [burstIds[index], data]),
   );
   return memories.map((memory) => memory && shownOf(memory, loaded.get(memory.burst?.burstId))) as {
     [Index in keyof Memories]: Shown<Memories[Index]>;
