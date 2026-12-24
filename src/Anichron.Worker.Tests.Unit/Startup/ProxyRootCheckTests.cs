@@ -92,12 +92,12 @@ public sealed class ProxyRootCheckTests
     }
 
     [Theory]
-    [InlineData(28)]
-    [InlineData(122)]
-    public async Task StartAsync_TheProxyRootIsOutOfSpace_StartsWithAWarningAsync(int error)
+    [InlineData(28, "No space left on device")]
+    [InlineData(122, "Disk quota exceeded")]
+    public async Task StartAsync_TheProxyRootIsOutOfSpace_StartsWithAWarningAsync(int error, string text)
     {
         var fileSystem = Substitute.For<IFileSystem>();
-        fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new IOException("No space left on device", error));
+        fileSystem.File.Create(Arg.Any<string>()).Returns(_ => throw new IOException(text, error));
         var logger = new FakeLogger<ProxyRootCheck>();
 
         await CheckOf(fileSystem, logger).StartAsync(TestContext.Current.CancellationToken);
@@ -122,8 +122,7 @@ public sealed class ProxyRootCheckTests
     public async Task StartAsync_TheProxyRootAndAHashFolderAreOutOfSpace_WarnsOnceNamingTheRootAsync()
     {
         var fileSystem = FileSystemFailing("3f", () => new IOException("No space left on device", 28));
-        fileSystem.File.Create(Arg.Is<string>(p => p.StartsWith($"{StoragePath.ProxiesRoot}/.", StringComparison.Ordinal)))
-            .Returns(_ => throw new IOException("No space left on device", 28));
+        RootOutOfSpace(fileSystem);
         var logger = new FakeLogger<ProxyRootCheck>();
 
         await CheckOf(fileSystem, logger).StartAsync(TestContext.Current.CancellationToken);
@@ -135,8 +134,7 @@ public sealed class ProxyRootCheckTests
     public async Task StartAsync_TheProxyRootIsOutOfSpaceAndAHashFolderDeniesTheWrite_StopsTheStartNamingItAsync()
     {
         var fileSystem = FileSystemDenying("3f");
-        fileSystem.File.Create(Arg.Is<string>(p => p.StartsWith($"{StoragePath.ProxiesRoot}/.", StringComparison.Ordinal)))
-            .Returns(_ => throw new IOException("No space left on device", 28));
+        RootOutOfSpace(fileSystem);
 
         var start = () => CheckOf(fileSystem).StartAsync(TestContext.Current.CancellationToken);
 
@@ -173,6 +171,10 @@ public sealed class ProxyRootCheckTests
 
     private static ProxyRootCheck CheckOf(IFileSystem fileSystem, FakeLogger<ProxyRootCheck>? logger = null)
         => new(fileSystem, new TwoLevelHexShardStrategy(), () => 4242, logger ?? new FakeLogger<ProxyRootCheck>());
+
+    private static void RootOutOfSpace(IFileSystem fileSystem)
+        => fileSystem.File.Create(Arg.Is<string>(p => p.StartsWith($"{StoragePath.ProxiesRoot}/.", StringComparison.Ordinal)))
+            .Returns(_ => throw new IOException("No space left on device", 28));
 
     private static IFileSystem FileSystemDenying(string folder)
         => FileSystemFailing(folder, () => new UnauthorizedAccessException("Access to the path is denied."));

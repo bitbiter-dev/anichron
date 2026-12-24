@@ -7,7 +7,7 @@ namespace Anichron.Worker.Startup;
 
 /// <summary>Stops the Worker's start, before it takes any work, when it cannot write to
 /// <see cref="StoragePath.ProxiesRoot"/> or to a hash folder already in it. A disk with no space left, or over its quota,
-/// only warns: deleting proxies, which frees space, needs a running Worker.</summary>
+/// only warns.</summary>
 /// <param name="fileSystem">The proxy root's file system.</param>
 /// <param name="directories">Knows the hash folders.</param>
 /// <param name="processUserId">The uid the folder must belong to.</param>
@@ -21,20 +21,20 @@ internal sealed partial class ProxyRootCheck(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var folder = StoragePath.ProxiesRoot;
-        string? full = null;
+        string? fullFolder = null;
         try
         {
-            if (!await FitsAsync(folder))
+            if (!await HasSpaceAsync(folder))
             {
-                full = folder;
+                fullFolder = folder;
             }
 
             if (fileSystem.Directory.EnumerateDirectories(StoragePath.ProxiesRoot, directories.ShardPattern).FirstOrDefault() is { } hashFolder)
             {
                 folder = hashFolder;
-                if (!await FitsAsync(folder))
+                if (!await HasSpaceAsync(folder))
                 {
-                    full ??= folder;
+                    fullFolder ??= folder;
                 }
             }
         }
@@ -46,15 +46,15 @@ internal sealed partial class ProxyRootCheck(
                 ex);
         }
 
-        if (full is not null)
+        if (fullFolder is not null)
         {
-            Log.OutOfSpace(logger, full);
+            Log.OutOfSpace(logger, fullFolder);
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    private async Task<bool> FitsAsync(string folder)
+    private async Task<bool> HasSpaceAsync(string folder)
     {
         var probe = $"{folder}/.write-check-{Guid.NewGuid():N}";
         try
