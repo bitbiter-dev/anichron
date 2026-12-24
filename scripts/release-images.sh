@@ -3,7 +3,7 @@
 #
 # Finds the images a release of the full sha <commit> promotes: for every
 # repository in <workflow>'s docker-publish matrix (default:
-# .github/workflows/ci.yml), $DOCKERHUB_USERNAME/<repo>:sha-<hash>, the hash cut
+# .github/workflows/ci.yml), the namespace's <repo>:sha-<hash>, the hash cut
 # to the meta step's DOCKER_METADATA_SHORT_SHA_LENGTH. Prints one line per
 # image: its repository, its sha- tag and its digest, separated by tabs.
 #
@@ -12,7 +12,9 @@
 # there, is not free.
 #
 # scripts/release.sh promotes what it prints; the release wizard offers and
-# checks commits with it. Needs docker with buildx, jq and yq.
+# checks commits with it. The Docker Hub namespace is $DOCKERHUB_USERNAME, or
+# else the repository variable of that name (gh). Needs docker with buildx, jq
+# and yq.
 #
 # Exit: 0 printed; 1 an image is not published, its version is taken, or a tool
 # failed, the reason on stderr; 2 usage.
@@ -33,9 +35,9 @@ commit="$1"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 workflow="${2:-$root/.github/workflows/ci.yml}"
 namespace="${DOCKERHUB_USERNAME:-}"
-[ -n "$namespace" ] || { echo 'DOCKERHUB_USERNAME (the Docker Hub namespace) is not set' >&2; exit 2; }
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
+[ -n "$namespace" ] || namespace=$(cd "$root" && gh variable get DOCKERHUB_USERNAME) || die 'cannot read the repository variable DOCKERHUB_USERNAME'
 
 length=$(yq '.jobs."docker-publish".steps[] | select(.id == "meta") | .["env"].DOCKER_METADATA_SHORT_SHA_LENGTH' "$workflow")
 [[ "$length" =~ ^[1-9][0-9]*$ ]] \

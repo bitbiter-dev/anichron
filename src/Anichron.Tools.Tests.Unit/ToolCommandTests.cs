@@ -37,7 +37,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land | mutation-changed | mutation-report | ui-mutation | dod | next-work | hands-on [<argument>...]{Environment.NewLine}");
+            $"usage: Anichron.Tools land | mutation-changed | mutation-report | ui-mutation | dod | next-work | hands-on | release-wizard [<argument>...]{Environment.NewLine}");
         runner.Calls.Should().BeEmpty();
     }
 

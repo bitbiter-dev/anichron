@@ -448,6 +448,7 @@ public sealed class ReportTests
     [Theory]
     [InlineData("needs-info")]
     [InlineData("wontfix")]
+    [InlineData("release-record")]
     [InlineData("wayfinder:map")]
     public void SkippedLabels_LeaveAnIssueOut(string label)
     {

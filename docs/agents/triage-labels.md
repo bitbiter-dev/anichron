@@ -28,6 +28,10 @@ It counts as a state label like the five above: an issue carries exactly one sta
 
 A release label names the release an issue is required for: `alpha`, `beta` or `rc` (pre-releases of 1.0, in that order) or `vX.Y`. `scripts/next-work.sh` ranks them by version, so a new release needs only a label named this way, and a closed one drops out when its last issue closes.
 
+## Release records
+
+`release-record` marks the issue that `scripts/release-wizard.sh` keeps one release's answers in. Only the wizard opens, edits and closes it, with no state label, release label or milestone, and `/next-work` leaves it out.
+
 ## Priority
 
 `high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables.

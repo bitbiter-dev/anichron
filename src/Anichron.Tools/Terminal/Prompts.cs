@@ -52,6 +52,21 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     public async Task<T> PickAsync<T>(string prompt, IReadOnlyList<T> options, Func<T, string> label, CancellationToken ct)
         => (await NumberedAsync(prompt, options, label, line => [line], ct))[0];
 
+    /// <summary>Asks for one of the options, by its number; Enter alone takes <paramref name="preselected"/>, when there is one.</summary>
+    /// <typeparam name="T">An option.</typeparam>
+    /// <param name="prompt">The question.</param>
+    /// <param name="options">The options.</param>
+    /// <param name="preselected">The index of the option Enter takes, or -1.</param>
+    /// <param name="label">What an option is called.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<T> PickAsync<T>(string prompt, IReadOnlyList<T> options, int preselected, Func<T, string> label, CancellationToken ct)
+    {
+        if (preselected < 0)
+            return await PickAsync(prompt, options, label, ct);
+        var number = $"{preselected + 1}";
+        return (await NumberedAsync($"{prompt} [{number}]", options, label, line => [line.Length == 0 ? number : line], ct))[0];
+    }
+
     /// <summary>Asks for any of the options, by their numbers; returns them in their own order.</summary>
     /// <typeparam name="T">An option.</typeparam>
     /// <param name="prompt">The question.</param>

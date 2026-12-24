@@ -337,6 +337,17 @@ assert_eq 'each with its sha- tag and digest' \
 echo sha256:older >"$state/images/mira_anichron-api_1.0.0"
 out=$(images "$commit" "$work/ci.yml"); status=$?
 assert_ran 'without --version, no version is looked at' 0 'sha256:api' "$status" "$out"
+cat >"$bin/gh-variable" <<'SH'
+#!/bin/sh
+[ "$*" = 'variable get DOCKERHUB_USERNAME' ] && [ -z "$GH_FAILS" ] && echo mira
+SH
+chmod +x "$bin/gh-variable"
+mkdir -p "$work/variable"
+ln -s "$bin/gh-variable" "$work/variable/gh"
+out=$(DOCKERHUB_USERNAME='' GH_FAILS='' FAKE_STATE="$state" PATH="$work/variable:$bin:$PATH" "$checkout/scripts/release-images.sh" "$commit" "$work/ci.yml" 2>&1); status=$?
+assert_ran 'without DOCKERHUB_USERNAME, the repository variable is read' 0 'sha256:api' "$status" "$out"
+out=$(DOCKERHUB_USERNAME='' GH_FAILS=1 FAKE_STATE="$state" PATH="$work/variable:$bin:$PATH" "$checkout/scripts/release-images.sh" "$commit" "$work/ci.yml" 2>&1); status=$?
+assert_ran 'and one that cannot be read is refused' 1 'cannot read the repository variable' "$status" "$out"
 for arguments in '' '--version' '--version 1.0.0' 'a b c'; do
   read -ra words <<<"$arguments"
   out=$(images "${words[@]}"); status=$?
