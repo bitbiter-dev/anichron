@@ -106,7 +106,7 @@ internal static partial class Checks
     {
         var errors = new List<string>();
         var devices = checks?["devices"] as JsonObject;
-        if (devices is not { Count: > 0 })
+        if (devices is not { Count: > 0 } || devices.Any(device => device.Value?.GetValueKind() != JsonValueKind.String))
             errors.Add("devices: an object of device id to name");
         if (checks?["areas"] is not JsonArray)
             errors.Add("areas: a list");
@@ -144,6 +144,8 @@ internal static partial class Checks
                 yield return $"{where}: unknown device {Text(device)}";
         }
 
+        foreach (var reference in Items(check?["refs"]).Where(reference => reference?.GetValueKind() != JsonValueKind.String))
+            yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
         foreach (var name in Backticked().Matches($"{Text(check?["text"])}").Select(match => match.Groups[1].Value).Where(name => !cases.Contains(name)))
             yield return $"{where}: unknown case {name}";
         if (check?["command"] is { } command && CommandError(where, command, commands) is { } commandError)
@@ -158,7 +160,7 @@ internal static partial class Checks
     private static partial Regex Backticked();
 
     private static bool IsWholeSeconds(JsonNode? wait)
-        => wait?.GetValueKind() == JsonValueKind.Number && (decimal)wait is var seconds && seconds == decimal.Floor(seconds) && seconds > 0;
+        => wait?.GetValueKind() == JsonValueKind.Number && wait.AsValue().TryGetValue<int>(out var seconds) && seconds > 0;
 
     private static string? CommandError(string where, JsonNode? command, JsonObject commands)
     {

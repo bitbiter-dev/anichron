@@ -1,4 +1,5 @@
 using Anichron.Tools.HandsOn;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
@@ -21,5 +22,14 @@ public sealed class RunReportTests : IDisposable
 
         reports.Of("phone").Select(report => report.Started).Should().Equal("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z");
         reports.Of("laptop").Should().BeEmpty();
+    }
+    [Fact]
+    public void OfSeveralDoneAreas_EachIsDone_AndNoOther()
+    {
+        var report = new RunReport("report.json", JsonNode.Parse("""{"areasDone":["session","home"]}""")!.AsObject());
+
+        report.IsAreaDone("session").Should().BeTrue();
+        report.IsAreaDone("home").Should().BeTrue();
+        report.IsAreaDone("search").Should().BeFalse();
     }
 }

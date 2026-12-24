@@ -19,20 +19,21 @@ internal sealed record Question(Check Check, string Name, string ShownAt)
 /// </summary>
 internal sealed class AreaAnswers
 {
-    private readonly WizardSeams seams;
+    private readonly ITestbed testbed;
+    private readonly TimeProvider clock;
     private readonly Prompts prompts;
     private readonly RunReport report;
-    private readonly AreaPlan plan;
     private readonly Stack<Recorded> recorded;
 
     /// <summary>Takes up what <paramref name="report"/> holds of the area, but for the checks of an area skipped whole.</summary>
-    /// <param name="seams">The testbed and the clock.</param>
+    /// <param name="testbed">Its status and logs go with an answer.</param>
+    /// <param name="clock">When a check was shown and answered.</param>
     /// <param name="prompts">Says what could not be read or moved.</param>
     /// <param name="report">The run's report.</param>
     /// <param name="plan">The area.</param>
-    public AreaAnswers(WizardSeams seams, Prompts prompts, RunReport report, AreaPlan plan)
+    public AreaAnswers(ITestbed testbed, TimeProvider clock, Prompts prompts, RunReport report, AreaPlan plan)
     {
-        (this.seams, this.prompts, this.report, this.plan) = (seams, prompts, report, plan);
+        (this.testbed, this.clock, this.prompts, this.report, Plan) = (testbed, clock, prompts, report, plan);
         recorded = new(report.Results
             .Where(result => result.Area == plan.Area.Id && result.Reason != Answer.AreaSkipped)
             .OrderBy(result => result.AnsweredAt, StringComparer.Ordinal)
@@ -40,13 +41,28 @@ internal sealed class AreaAnswers
             .Select(result => new Recorded(result, [.. result.Images.Select(image => new MovedImage(null, image))])));
     }
 
+    public AreaPlan Plan { get; }
+
     public bool CanUndo => recorded.Count > 0;
 
-    public Question Show(Check check, string name) => new(check, name, RunReport.Now(seams.Clock));
+    /// <summary>The position of the first check without an answer, from <paramref name="position"/> on.</summary>
+    /// <param name="position">Where to start.</param>
+    public int NextFrom(int position) => Plan.NextFrom(position, report.AnsweredIds);
+
+    /// <summary>The check at <paramref name="position"/>, shown now.</summary>
+    /// <param name="position">Its position in the area.</param>
+    public Question QuestionAt(int position) => new(Plan.Checks[position], Plan.Checks[position].Id, RunReport.Now(clock));
+
+    /// <summary>"Anything else?", shown now and numbered after the answers it already has.</summary>
+    public Question AnythingElse()
+    {
+        var check = Checks.AnythingElse(Plan.Area.Id);
+        return new(check, $"{check.Id}-{report.Results.Count(result => result.Id == check.Id) + 1}", RunReport.Now(clock));
+    }
 
     public async Task RecordAsync(Question question, Answer answer, IReadOnlyList<string> images, CancellationToken ct)
     {
-        var at = RunReport.Now(seams.Clock);
+        var at = RunReport.Now(clock);
         var status = await StatusAsync(ct);
         string? log = null;
         List<MovedImage> moved = [];
@@ -62,7 +78,7 @@ internal sealed class AreaAnswers
         }
 
         var evidence = new Evidence(question.ShownAt, log, [.. moved.Select(image => image.To)]);
-        var result = Result.Of(plan.Area.Id, question.Check, answer, evidence, status, at);
+        var result = Result.Of(Plan.Area.Id, question.Check, answer, evidence, status, at);
         report.Add(result);
         recorded.Push(new Recorded(result, moved));
     }
@@ -73,11 +89,11 @@ internal sealed class AreaAnswers
     {
         var answered = report.AnsweredIds;
         var status = await StatusAsync(ct);
-        var at = RunReport.Now(seams.Clock);
+        var at = RunReport.Now(clock);
         var skip = new Answer(AnswerKinds.Skip) { Reason = Answer.AreaSkipped };
         report.EndArea(
-            plan.Area.Id,
-            [.. plan.Checks.Where(check => !answered.Contains(check.Id)).Select(check => Result.Of(plan.Area.Id, check, skip, null, status, at))]);
+            Plan.Area.Id,
+            [.. Plan.Checks.Where(check => !answered.Contains(check.Id)).Select(check => Result.Of(Plan.Area.Id, check, skip, null, status, at))]);
     }
 
     /// <summary>
@@ -101,13 +117,13 @@ internal sealed class AreaAnswers
         }
 
         await prompts.SayAsync($"  took back {result.Id}: {result.Answer}\n");
-        return plan.PositionOf(result.Id);
+        return Plan.PositionOf(result.Id);
     }
 
     private async Task<string> SaveLogAsync(Question question, string at, CancellationToken ct)
     {
         var log = $"{report.Stem}/{question.Name}.log";
-        var (read, logs) = await seams.Testbed.LogsAsync(question.ShownAt, at, ct);
+        var (read, logs) = await testbed.LogsAsync(question.ShownAt, at, ct);
         await File.WriteAllTextAsync(
             Path.Combine(report.Folder, log),
             $"{question.Commands}$ scripts/testbed.sh logs {question.ShownAt} {at}\n{logs}{(read ? "" : "(the testbed's logs could not be read)\n")}",
@@ -117,7 +133,7 @@ internal sealed class AreaAnswers
 
     private async Task<JsonObject?> StatusAsync(CancellationToken ct)
     {
-        var status = await seams.Testbed.StatusAsync(ct);
+        var status = await testbed.StatusAsync(ct);
         if (status is null)
             await prompts.SayAsync("  the testbed's status could not be read; recorded without its knobs and build\n");
         return status;

@@ -361,7 +361,7 @@ public sealed class WizardTests : IAsyncDisposable
         await UnfinishedAsync(
             "menu", "since-last", /*lang=json,strict*/ """{"id":"home.b","answer":"ok"}""", "03", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":null},"worker":null}""");
         await UnfinishedAsync(
-            "menu", "blocking", "", "04", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"1234567"}}""");
+            "menu", "blocking", "", "04", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"1234567"}}""", """["home"]""");
         await UnfinishedAsync(
             "menu",
             "all",
@@ -369,12 +369,12 @@ public sealed class WizardTests : IAsyncDisposable
             "05",
             /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"62ded76abcdef"},"worker":{"image":"worker:edge","revision":"0123456789"}}""");
 
-        (await RunAsync(Reports("menu"), "1\n")).Should().Be(0);
+        (await RunAsync(Reports("menu"), $"{Phone}\n")).Should().Be(0);
 
         output.Should().EndWith(
             "Device? Unfinished runs:\n"
             + "  1 started 2026-01-05T00:00:00Z, all checks: 2 of 4 answered, api 62ded76, worker 0123456\n"
-            + "  2 started 2026-01-04T00:00:00Z, blocking checks only: 0 of 2 answered, api abc, worker 1234567\n"
+            + "  2 started 2026-01-04T00:00:00Z, blocking checks only: 0 of 1 answered, api abc, worker 1234567\n"
             + "  3 started 2026-01-03T00:00:00Z, since the last report: issues, skips, new and rewritten checks: 1 of 2 answered, api none, worker none\n"
             + "  4 started 2026-01-02T00:00:00Z, every: unknown scope, api none, worker none\n"
             + "  5 start a new run\n"
@@ -386,7 +386,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("no-menu"), NewRun() + "s\n\n\n\n");
 
-        await RunAsync(Reports("no-menu"), "1\nq");
+        await RunAsync(Reports("no-menu"), $"{Phone}\nq");
 
         output.Should().Contain("Device? Pulling the latest build:\n").And.NotContain("Unfinished runs");
     }
@@ -426,7 +426,7 @@ public sealed class WizardTests : IAsyncDisposable
         var file = ReportFile(Path.Combine(Reports("back"), "phone"));
         var before = Read(file);
 
-        (await RunAsync(Reports("back"), "1\n1\nb1\nq")).Should().Be(0);
+        (await RunAsync(Reports("back"), $"{Phone}\n1\nb1\nq")).Should().Be(0);
 
         output.Split("Unfinished runs:\n").Should().HaveCount(3);
         output.Should().EndWith("Enter resume  a abandon  b back  q stop> q\n\nStopped.\n");
@@ -441,7 +441,7 @@ public sealed class WizardTests : IAsyncDisposable
         var file = ReportFile(Path.Combine(reports, "phone"));
         var before = JsonNode.Parse(Read(file))!;
 
-        await RunAsync(reports, "1\n1\na");
+        await RunAsync(reports, $"{Phone}\n1\na");
 
         var after = JsonNode.Parse(Read(file))!;
         ((string)after["finished"]!).Should().MatchRegex(@"^2026-03-01T10:\d\d:\d\dZ$");
@@ -457,7 +457,7 @@ public sealed class WizardTests : IAsyncDisposable
         await UnfinishedAsync("left");
         var unknown = await UnfinishedAsync("left", "every", day: "02");
 
-        await RunAsync(Reports("left"), "1\n1\na");
+        await RunAsync(Reports("left"), $"{Phone}\n1\na");
 
         output.Should().EndWith(
             $"Abandoned {unknown}.\nUnfinished runs:\n"
@@ -573,6 +573,26 @@ public sealed class WizardTests : IAsyncDisposable
 
         output.Should().Contain("fast mode: JWT__ACCESSTOKENMINUTES=1, Worker__WorkLeaseSeconds=15\n").And.Contain("keep fast mode> s\n  $ scripts/testbed.sh phone\n");
         testbed.Changes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ATerminalsEnter_IsTakenAsEnter()
+    {
+        await RunAsync(Reports("terminal-enter"), NewRun() + "\rq");
+
+        output.Should().Contain("Enter start  s skip area  q stop> \n").And.Contain("] session.a ");
+    }
+
+    [Fact]
+    public async Task AnAreaWalkedToItsEnd_IsDoneBeforeItsReset()
+    {
+        var phone = Path.Combine(Reports("done-first"), "phone");
+        var done = "";
+        testbed.OnRun = command => done = command == "normal" ? $"{Report(phone)["areasDone"]?.ToJsonString()}" : done;
+
+        await RunAsync(Reports("done-first"), NewRun() + "\nr\n\n\nq");
+
+        done.Should().Be("""["session"]""", "a reset that is stopped or fails leaves the area done");
     }
 
     [Fact]

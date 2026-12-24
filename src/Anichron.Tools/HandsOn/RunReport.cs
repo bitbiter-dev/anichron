@@ -191,9 +191,8 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public void Abandon(string at)
     {
-        document["finished"] = at;
         document["abandoned"] = true;
-        Save();
+        Finish(at);
     }
 
     public void Save()

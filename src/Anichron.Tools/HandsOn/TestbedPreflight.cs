@@ -28,7 +28,7 @@ internal sealed class TestbedPreflight(Prompts prompts, ITestbed testbed, Testbe
         await LatestBuildAsync((await RunningAsync(ct))["build"], ct);
         await BaselineAsync(ct);
         var status = await RunningAsync(ct);
-        await OpenAsync(status, ct);
+        await PrepareAsync(status, ct);
         return status["build"];
     }
 
@@ -41,7 +41,7 @@ internal sealed class TestbedPreflight(Prompts prompts, ITestbed testbed, Testbe
         var status = await RunningAsync(ct);
         if (!JsonNode.DeepEquals(status["build"], recorded))
             await prompts.SayAsync($"The testbed runs another build than the report records: {status["build"]!.ToJsonString()}\n");
-        await OpenAsync(status, ct);
+        await PrepareAsync(status, ct);
     }
 
     private async Task<JsonObject> RunningAsync(CancellationToken ct)
@@ -97,7 +97,7 @@ internal sealed class TestbedPreflight(Prompts prompts, ITestbed testbed, Testbe
             await prompts.SayAsync("  the baseline failed\n");
     }
 
-    private async Task OpenAsync(JsonObject status, CancellationToken ct)
+    private async Task PrepareAsync(JsonObject status, CancellationToken ct)
     {
         if (status["knobs"] is JsonObject { Count: > 0 } knobs)
         {

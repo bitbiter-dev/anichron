@@ -51,6 +51,8 @@ internal sealed partial class Wizard
     private readonly WizardSeams seams;
     private readonly Prompts prompts;
     private readonly TestbedCommands commands;
+    private readonly TestbedPreflight preflight;
+    private readonly ReportFolder reports;
     private RunReport? resumable;
     private Area? toReset;
     private bool resetFailed;
@@ -59,6 +61,8 @@ internal sealed partial class Wizard
     {
         (this.checklist, this.settings, this.seams, this.prompts) = (checklist, settings, seams, prompts);
         commands = new TestbedCommands(seams.Testbed, prompts, seams.Output);
+        preflight = new TestbedPreflight(prompts, seams.Testbed, commands, seams.Git);
+        reports = new ReportFolder(settings.Reports);
     }
 
     private static Choice Issue => new('i', AnswerKinds.Issue);
@@ -131,22 +135,19 @@ internal sealed partial class Wizard
 
     private async Task WalkAsync(CancellationToken ct)
     {
-        var reports = new ReportFolder(settings.Reports);
-        var preflight = new TestbedPreflight(prompts, seams.Testbed, commands, seams.Git);
         var device = await prompts.PickAsync("Device?", checklist.Devices, device => device.Name, ct);
         var unfinished = await new UnfinishedRuns(prompts, reports, checklist.Areas, seams.Clock).PickAsync(device.Id, ct);
         var history = new History(reports.Of(device.Id));
         var (report, selection) = unfinished is null
-            ? await StartAsync(device, history, reports, preflight, ct)
-            : (unfinished, await ResumeAsync(unfinished, device, history, preflight, ct));
+            ? await StartAsync(device, history, ct)
+            : (unfinished, await ResumeAsync(unfinished, device, history, ct));
         foreach (var plan in selection.Plan(checklist.Areas))
             await RunAreaAsync(report, plan, ct);
         report.Finish(RunReport.Now(seams.Clock));
         await prompts.SayAsync(Ending(report));
     }
 
-    private async Task<(RunReport Report, Selection Selection)> StartAsync(
-        Device device, History history, ReportFolder reports, TestbedPreflight preflight, CancellationToken ct)
+    private async Task<(RunReport Report, Selection Selection)> StartAsync(Device device, History history, CancellationToken ct)
     {
         var build = await preflight.NewRunAsync(ct);
         var scope = await prompts.PickAsync("Scope?", Scope.All, scope => scope.Label, ct);
@@ -167,7 +168,7 @@ internal sealed partial class Wizard
         return picked.Count == 0 ? null : [.. picked.Select(area => area.Id)];
     }
 
-    private async Task<Selection> ResumeAsync(RunReport report, Device device, History history, TestbedPreflight preflight, CancellationToken ct)
+    private async Task<Selection> ResumeAsync(RunReport report, Device device, History history, CancellationToken ct)
     {
         var scope = Scope.Named(report.Scope) ?? throw new ToolStopException($"{report.Path} has an unknown scope: {report.Scope}");
         var areas = report.Areas?.ToList();
@@ -191,13 +192,13 @@ internal sealed partial class Wizard
     private async Task RunAreaAsync(RunReport report, AreaPlan plan, CancellationToken ct)
     {
         var area = plan.Area;
-        var position = plan.NextFrom(0, report.AnsweredIds);
+        var answers = new AreaAnswers(seams.Testbed, seams.Clock, prompts, report, plan);
+        var position = answers.NextFrom(0);
         var isAnswered = position == plan.Checks.Count;
         if (isAnswered && (report.IsAreaDone(area.Id) || report.Results.All(result => result.Area != area.Id)))
             return;
 
-        var answers = new AreaAnswers(seams, prompts, report, plan);
-        var walked = await OpenAsync(plan, isAnswered, ct) && await AskAreaAsync(report, plan, position, answers, ct);
+        var walked = await OpenAsync(plan, isAnswered, ct) && await AskAreaAsync(answers, position, ct);
         if (walked)
             report.EndArea(area.Id);
         await ResetAsync(ct);
@@ -218,16 +219,15 @@ internal sealed partial class Wizard
         return await prompts.ChooseAsync([Choice.Enter("start"), SkipArea, Choice.Stop], ct) != SkipArea;
     }
 
-    private async Task<bool> AskAreaAsync(RunReport report, AreaPlan plan, int position, AreaAnswers answers, CancellationToken ct)
+    private async Task<bool> AskAreaAsync(AreaAnswers answers, int position, CancellationToken ct)
     {
+        var plan = answers.Plan;
         while (true)
         {
             var atCheck = position < plan.Checks.Count;
             if (atCheck && toReset is null && !await SetUpAsync(plan.Area, ct))
                 return false;
-            var outcome = atCheck
-                ? await AskCheckAsync(plan, position, answers, ct)
-                : await AskAnythingElseAsync(report, plan, answers, ct);
+            var outcome = atCheck ? await AskCheckAsync(answers, position, ct) : await AskAnythingElseAsync(answers, ct);
             if (outcome == Outcome.Done)
                 return true;
             if (outcome == Outcome.Undo)
@@ -236,7 +236,7 @@ internal sealed partial class Wizard
             }
             else if (atCheck)
             {
-                position = plan.NextFrom(position + 1, report.AnsweredIds);
+                position = answers.NextFrom(position + 1);
                 if (position == plan.Checks.Count)
                     await prompts.SayAsync($"\nTap around: {plan.Area.TapAround}\n");
             }
@@ -273,16 +273,16 @@ internal sealed partial class Wizard
         }
     }
 
-    private static string Quoted(IReadOnlyList<string> command) => RunReport.Listed(command).ToJsonString();
+    private static string Quoted(IReadOnlyList<string> command) => JsonSerializer.Serialize(command);
 
-    private async Task<Outcome> AskCheckAsync(AreaPlan plan, int position, AreaAnswers answers, CancellationToken ct)
+    private async Task<Outcome> AskCheckAsync(AreaAnswers answers, int position, CancellationToken ct)
     {
-        var check = plan.Checks[position];
-        var question = answers.Show(check, check.Id);
-        await prompts.SayAsync($"\n[{plan.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\n{check.Text}\n");
+        var question = answers.QuestionAt(position);
+        var check = question.Check;
+        await prompts.SayAsync($"\n[{answers.Plan.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\n{check.Text}\n");
         if (check.Refs.Count > 0)
             await prompts.SayAsync($"refs: {string.Join(' ', check.Refs)}\n");
-        IReadOnlyList<Choice> undo = answers.CanUndo ? [Undo] : [];
+        var undo = UndoOf(answers);
         if (check.Command is not { } command)
             return await AnswerAsync(await ChooseAnswerAsync(question, undo, ct), question, answers, ct);
         await prompts.SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
@@ -318,20 +318,20 @@ internal sealed partial class Wizard
         }
     }
 
-    private async Task<Outcome> AskAnythingElseAsync(RunReport report, AreaPlan plan, AreaAnswers answers, CancellationToken ct)
+    private async Task<Outcome> AskAnythingElseAsync(AreaAnswers answers, CancellationToken ct)
     {
-        var check = Checks.AnythingElse(plan.Area.Id);
-        var question = answers.Show(check, $"{check.Id}-{report.Results.Count(result => result.Id == check.Id) + 1}");
-        IReadOnlyList<Choice> undo = answers.CanUndo ? [Undo] : [];
-        var choice = await prompts.ChooseAsync($"{check.Text} ", [Issue, Note, .. undo, Done, Choice.Stop], ct);
+        var question = answers.AnythingElse();
+        var choice = await prompts.ChooseAsync($"{question.Check.Text} ", [Issue, Note, .. UndoOf(answers), Done, Choice.Stop], ct);
         return choice == Done ? Outcome.Done : await AnswerAsync(choice, question, answers, ct);
     }
+
+    private static IReadOnlyList<Choice> UndoOf(AreaAnswers answers) => answers.CanUndo ? [Undo] : [];
 
     private async Task<Outcome> AnswerAsync(Choice choice, Question question, AreaAnswers answers, CancellationToken ct)
     {
         if (choice == Undo)
             return Outcome.Undo;
-        var answer = await DetailsAsync(choice.Label, ct);
+        var answer = await DetailsAsync(choice, ct);
         var images = answer.Kind is AnswerKinds.Issue or AnswerKinds.Note
             ? await prompts.FilesAsync("Images (drag them in, Enter when done; they move beside the report)?", settings.Home, ct)
             : [];
@@ -339,22 +339,20 @@ internal sealed partial class Wizard
         return Outcome.Answered;
     }
 
-    private async Task<Answer> DetailsAsync(string kind, CancellationToken ct)
+    private async Task<Answer> DetailsAsync(Choice choice, CancellationToken ct)
     {
-        var answer = new Answer(kind);
-        switch (kind)
+        if (choice == Issue)
         {
-            case AnswerKinds.Issue:
-                var seen = await prompts.AskAsync("What did you see?", ct);
-                return answer with { Seen = seen, Expected = await prompts.AskAsync("What did you expect?", ct) };
-            case AnswerKinds.Note:
-                return answer with { Note = await prompts.AskAsync("Note:", ct) };
-            case AnswerKinds.Skip:
-                var reason = await prompts.AskAsync("Why (optional)?", ct);
-                return reason.Length == 0 ? answer : answer with { Reason = reason };
-            default:
-                return answer;
+            var seen = await prompts.AskAsync("What did you see?", ct);
+            return new Answer(AnswerKinds.Issue) { Seen = seen, Expected = await prompts.AskAsync("What did you expect?", ct) };
         }
+
+        if (choice == Note)
+            return new Answer(AnswerKinds.Note) { Note = await prompts.AskAsync("Note:", ct) };
+        if (choice != Skip)
+            return new Answer(AnswerKinds.Ok);
+        var reason = await prompts.AskAsync("Why (optional)?", ct);
+        return new Answer(AnswerKinds.Skip) { Reason = reason.Length == 0 ? null : reason };
     }
 
     private enum Outcome
