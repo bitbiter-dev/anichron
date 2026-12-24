@@ -147,6 +147,12 @@
       "paths": ["^src/Anichron\\.(Core|Worker|API|Infrastructure)/.*Work(Queue|Item)"],
       "lines": [{ "pattern": "WorkItem|work_items|IWorkQueue|IWorkItemCanceller", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }]
     },
+    "lock-order": {
+      "area": "backend",
+      "lines": [
+        { "pattern": "FOR (NO KEY )?UPDATE|FOR (KEY )?SHARE|SKIP LOCKED|LockRequesterThenConfig", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }
+      ]
+    },
     "handler-contract": {
       "area": "backend",
       "paths": ["^src/Anichron\\.Worker/", "^src/Anichron\\.Core/Work/"],

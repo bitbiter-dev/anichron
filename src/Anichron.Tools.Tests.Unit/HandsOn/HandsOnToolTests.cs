@@ -85,6 +85,26 @@ public sealed class HandsOnToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task HandsOnCheck_PassesAValidFile_AndSaysNothing()
+    {
+        var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
+        try
+        {
+            var checks = Path.Combine(folder.Path, "checks.json");
+            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            Testbed(FakeTestbed.Commands.ToJsonString());
+
+            (await RunInAsync("/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false, "check")).Should().Be(0);
+
+            $"{log}{output}".Should().BeEmpty();
+        }
+        finally
+        {
+            folder.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task HandsOnCheck_ReadsTheRepositorysFilesByDefault()
     {
         var scripted = Testbed("{}");
@@ -156,10 +176,10 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
             var unfinished = Path.Combine(folder.Path, "phone", "20260101T000000Z.json");
             Directory.CreateDirectory(Path.GetDirectoryName(unfinished)!);
-            await File.WriteAllTextAsync(unfinished, /*lang=json,strict*/ """{"device":"phone","scope":"all","build":{},"finished":null,"results":[]}""", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(unfinished, HandsOnFixture.Unfinished(), TestContext.Current.CancellationToken);
             Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(true);
-            console.In.Returns(new StringReader("1\n1\n\nq"));
+            console.In.Returns(new StringReader(StartKeys.Resume() + "q"));
 
             (await RunInAsync("/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false)).Should().Be(0);
 
@@ -205,10 +225,10 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await File.WriteAllTextAsync(Path.Combine(root.Path, "tools", "hands-on", "checks.json"), HandsOnFixture.Text, TestContext.Current.CancellationToken);
             var unfinished = Path.Combine(root.Path, "testbed", "reports", "phone", "20260101T000000Z.json");
             Directory.CreateDirectory(Path.GetDirectoryName(unfinished)!);
-            await File.WriteAllTextAsync(unfinished, /*lang=json,strict*/ """{"device":"phone","scope":"all","build":{},"finished":null,"results":[]}""", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(unfinished, HandsOnFixture.Unfinished(), TestContext.Current.CancellationToken);
             var scripted = Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(true);
-            console.In.Returns(new StringReader("1\n1\n\nq"));
+            console.In.Returns(new StringReader(StartKeys.Resume() + "q"));
 
             (await RunInAsync(root.Path, _ => null, false)).Should().Be(0);
 

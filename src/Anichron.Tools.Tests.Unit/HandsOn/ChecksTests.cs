@@ -3,9 +3,87 @@ using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
-public sealed class ChecksTests
+public sealed class ChecksTests : IDisposable
 {
-    private static JsonObject Commands => new() { ["fast"] = 0, ["normal"] = 0, ["expire-session"] = 1, ["unlock"] = 0, ["due"] = 1, ["delete"] = 0 };
+    private readonly ScratchDirectory folder = new(Path.GetTempPath(), "hands-on-checks-");
+    private readonly FakeTestbed testbed = new();
+
+    public void Dispose() => folder.Dispose();
+
+    private string ChecksFile => Path.Combine(folder.Path, "checks.json");
+
+    private async Task<Checklist> ReadAsync(string text)
+    {
+        await File.WriteAllTextAsync(ChecksFile, text, TestContext.Current.CancellationToken);
+        return await Checks.ReadAsync(ChecksFile, testbed, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task AValidFile_IsReadInItsOrder_WithWhatACheckLeavesOut()
+    {
+        var checklist = await ReadAsync(HandsOnFixture.Text);
+
+        checklist.Devices.Should().Equal(new Device("phone", "Phone"), new Device("laptop", "Laptop"));
+        checklist.Areas.Should().BeEquivalentTo(
+            [
+                new Area("session", "Session", "Signing in and out.", "Signed out", "Sign in and out.")
+                {
+                    Setup = [["fast"]],
+                    Reset = [["normal"], ["unlock"]],
+                    Checks =
+                    [
+                        new Check("session.a", "Check A", Blocking: true) { Devices = ["phone", "laptop"], Refs = ["#1"], Command = ["expire-session", "mira"] },
+                        new Check("session.b", "Check B", Blocking: false) { Devices = ["phone"], Wait = 3 },
+                        new Check("session.c", "Check C", Blocking: true) { Devices = ["laptop"] },
+                        new Check("session.d", "Check D", Blocking: true) { Devices = ["phone"], NotCovered = true },
+                    ],
+                },
+                new Area("home", "Home", "Home's cards.", "Signed in, on Home", "Scroll.")
+                {
+                    Checks =
+                    [
+                        new Check("home.a", "Home A", Blocking: false) { Devices = ["phone", "laptop"], Refs = ["#2", "#3"] },
+                        new Check("home.b", "Home B", Blocking: true) { Devices = ["phone"] },
+                    ],
+                },
+            ],
+            options => options.WithStrictOrdering());
+    }
+
+    [Fact]
+    public async Task AFileThatBreaksRules_StopsWithEachOne()
+    {
+        var checks = HandsOnFixture.Checks();
+        checks["areas"]![1]!["id"] = "session";
+        checks["areas"]![0]!["checks"]![1]!.AsObject().Remove("blocking");
+
+        var read = () => ReadAsync(checks.ToJsonString());
+
+        (await read.Should().ThrowAsync<ToolStopException>())
+            .WithMessage("check session.b: blocking is missing or not a boolean\nduplicate area id session");
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData(null)]
+    public async Task AFileThatIsNotJson_OrNotThere_IsRefused(string? text)
+    {
+        var read = () => text is null ? Checks.ReadAsync(ChecksFile, testbed, TestContext.Current.CancellationToken) : ReadAsync(text);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{ChecksFile} is not valid JSON");
+    }
+
+    [Theory]
+    [InlineData("arities", "commands' arguments")]
+    [InlineData("cases", "cases' ids")]
+    public async Task WithoutTheTestbedsListings_NoFileIsRead(string listing, string said)
+    {
+        testbed.Failing.Add(listing);
+
+        var read = () => ReadAsync(HandsOnFixture.Text);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"cannot read the {said} from /repo/scripts/testbed.sh");
+    }
 
     private static JsonArray Cases => ["undated", "scenario-move"];
 
@@ -13,7 +91,7 @@ public sealed class ChecksTests
     {
         var checks = HandsOnFixture.Checks();
         change?.Invoke(checks);
-        return Checks.Validate(checks, Commands, Cases);
+        return Checks.Validate(checks, FakeTestbed.Commands, Cases);
     }
 
     [Fact]
@@ -77,6 +155,7 @@ public sealed class ChecksTests
     [InlineData("-5")]
     [InlineData("1.5")]
     [InlineData("\"60\"")]
+    [InlineData("99999999999")]
     public void AWaitThatIsNoPositiveWholeNumber_Fails(string wait)
         => Validate(c => c["areas"]![0]!["checks"]![1]!["wait"] = JsonNode.Parse(wait))
             .Should().Equal("check session.b: wait is not a positive whole number of seconds");
@@ -130,10 +209,12 @@ public sealed class ChecksTests
     [InlineData(/*lang=json,strict*/ """{"areas":[]}""", "devices: an object of device id to name")]
     [InlineData(/*lang=json,strict*/ """{"devices":{},"areas":[]}""", "devices: an object of device id to name")]
     [InlineData(/*lang=json,strict*/ """{"devices":["phone"],"areas":[]}""", "devices: an object of device id to name")]
+    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone","laptop":1},"areas":[]}""", "devices: an object of device id to name")]
+    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":null},"areas":[]}""", "devices: an object of device id to name")]
     [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"}}""", "areas: a list")]
     [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"},"areas":{}}""", "areas: a list")]
     public void TheTopLevel_NeedsDevicesAndAreas(string document, string error)
-        => Checks.Validate(JsonNode.Parse(document), Commands, Cases).Should().Equal(error);
+        => Checks.Validate(JsonNode.Parse(document), FakeTestbed.Commands, Cases).Should().Equal(error);
 
     [Fact]
     public void ACheckWithoutDevicesOrAnAreaWithoutChecks_IsReportedOnce()
@@ -142,7 +223,7 @@ public sealed class ChecksTests
                     {"devices":{"phone":"Phone"},"areas":[{"id":"a","name":"A","summary":"S","startIn":"I","tapAround":"T"},
                       {"id":"b","name":"B","summary":"S","startIn":"I","tapAround":"T","checks":[{"id":"b.1","text":"x","blocking":true,"refs":[]}]}]}
                     """),
-                Commands,
+                FakeTestbed.Commands,
                 Cases)
             .Should().Equal("area a: checks is missing or not a array", "check b.1: devices is missing or not a array");
 
@@ -150,6 +231,11 @@ public sealed class ChecksTests
     public void ACheckWithoutAnId_IsNamedByAQuestionMark()
         => Validate(c => c["areas"]![0]!["checks"]![1]!.AsObject().Remove("id"))
             .Should().Equal("check ?: id is missing or not a string");
+
+    [Fact]
+    public void ARefThatIsNoString_Fails()
+        => Validate(c => c["areas"]![0]!["checks"]![1]!["refs"] = new JsonArray("#1", 2, null))
+            .Should().Equal("check session.b: ref 2 is not a string", "check session.b: ref null is not a string");
 
     [Fact]
     public void ANullCommandInASetup_Fails()
