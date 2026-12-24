@@ -58,6 +58,7 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | Site | Why no input can tell the mutant apart |
 | --- | --- |
 | `CryptographicOperations.ZeroMemory` in the `finally` of `Argon2PasswordHasher` and `PwnedPasswordClient` | Clears a buffer nothing reads again. Suppressed per site, because `PasswordHasher`'s timing-equalising `ZeroMemory(...)` is killable and stays in. |
+| `ProxyAdmission`: the block of the catch that reads no length from a video's broken header | An emptied block returns the default, `null`, which is what the block returns. |
 | `FileIngestionPipeline`: channel capacity, the `BoundedChannelOptions` initialiser, `SingleWriter = true` | Throughput only. Any capacity, 0 included, gives the same results. |
 | `= string.Empty` on `User`, `Invite`, `MediaAsset`, `ProxyFile`, `RefreshToken`, `UserStorageConfig`, `JwtSettings`, `WorkerSettings.User` and `WorkerSettings.RootPath` | Placeholders for nullable analysis; every real instance assigns them. |
 | `Positions.Of`: the `catch` block | MetadataExtractor returns `null` instead of throwing. It stays as a guard against a library change. |

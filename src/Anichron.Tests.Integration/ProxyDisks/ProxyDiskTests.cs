@@ -12,7 +12,7 @@ public sealed class ProxyDiskTests : IDisposable
 
     public void Dispose()
     {
-        var parent = Path.GetDirectoryName(folder)!;
+        var parent = Path.GetDirectoryName(folder);
         if (Directory.Exists(parent))
             Directory.Delete(parent, recursive: true);
     }

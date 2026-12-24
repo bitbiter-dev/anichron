@@ -38,7 +38,7 @@ internal sealed class ProxyAdmission(IOptions<WorkerSettings> options)
 
     private long VideoBytes(int? seconds, OriginalFile original)
         => seconds is { } length
-            ? length * (options.Value.VideoBitrateKbps + FfmpegVideoProcessor.AudioBitrateKbps) * bitsPerKilobit / bitsPerByte
+            ? (long)length * (options.Value.VideoBitrateKbps + FfmpegVideoProcessor.AudioBitrateKbps) * bitsPerKilobit / bitsPerByte
             : original.Length;
 
     private static int? DurationOf(OriginalFile video)
@@ -49,6 +49,7 @@ internal sealed class ProxyAdmission(IOptions<WorkerSettings> options)
             return Durations.Of(ImageMetadataReader.ReadMetadata(stream));
         }
         catch (Exception ex) when (BrokenFile.Rejected(ex))
+        // Stryker disable once Block
         {
             return null;
         }

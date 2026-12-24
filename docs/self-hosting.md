@@ -40,7 +40,7 @@ A full disk stops more than the proxies. The database's `postgres_data` volume l
 
 The Worker leaves a reserve free on the proxy disk: `WORKER__PROXYRESERVEGIGABYTES`, in gigabytes of 10⁹ bytes; its default is in `src/docker-compose.yml`. With no more free than that, the disk is short of space: new and changed files wait, as does a video whose proxy is not expected to fit. Moved, missing and restored files are handled as always.
 
-A waiting file is no failure and gets no retry delay: the first crawl after space is freed takes it in, scheduled or queued. Until then an edited photo shows its old version. Compact previews wait too. The crawl's card in the work queue warns how many wait, and the Worker logs one line per crawl.
+A waiting file is no failure and gets no retry delay: the first crawl after space is freed takes it in, scheduled or queued. Until then an edited photo shows its old version. Compact previews wait too. The crawl's card in the work queue warns how many wait, and the Worker logs one line per crawl and per compact-preview run.
 
 When the proxy disk fills, the fix is a bigger disk. Removing a folder or a user does not free the space of its proxies by itself: they stay on disk until an admin deletes them through a proxy sweep, which only the admin API offers (`docs/architecture/work-queue.md`, "Proxy sweeps").
 

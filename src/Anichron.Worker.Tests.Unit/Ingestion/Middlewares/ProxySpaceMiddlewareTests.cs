@@ -22,8 +22,11 @@ public sealed class ProxySpaceMiddlewareTests
     // An hour at 2000 + 128 kbps: 3600 * 2128 * 1000 / 8.
     private const long AnHourOfVideo = 957_600_000;
 
-    private static ProxySpaceMiddleware Middleware()
-        => new(new ProxyAdmission(Options.Create(new WorkerSettings())));
+    // An hour at 2,000,000 + 128 kbps: 3600 * 2,000,128 * 1000 / 8, past what an int holds before the division.
+    private const long AnHourAtTwoGigabits = 900_057_600_000;
+
+    private static ProxySpaceMiddleware Middleware(int videoBitrateKbps = 2000)
+        => new(new ProxyAdmission(Options.Create(new WorkerSettings { VideoBitrateKbps = videoBitrateKbps })));
 
     private static ProxySpace SpaceWithFree(long free) => new(() => new ProxyDiskSpace(free, 0));
 
@@ -68,12 +71,12 @@ public sealed class ProxySpaceMiddlewareTests
         };
     }
 
-    private static async Task<bool> PassesAsync(IngestionContext context)
+    private static async Task<bool> PassesAsync(IngestionContext context, ProxySpaceMiddleware? middleware = null)
     {
         var passed = false;
         try
         {
-            await Middleware().InvokeAsync(context, (_, _) =>
+            await (middleware ?? Middleware()).InvokeAsync(context, (_, _) =>
             {
                 passed = true;
                 return Task.CompletedTask;
@@ -112,6 +115,12 @@ public sealed class ProxySpaceMiddlewareTests
     [InlineData(AnHourOfVideo, false)]
     public async Task InvokeAsync_Video_WaitsUnlessItsLengthAtTheProxyBitrateFitsAsync(long free, bool passes)
         => (await PassesAsync(Single(MediaType.Video, SpaceWithFree(free), duration: 3600))).Should().Be(passes);
+
+    [Theory]
+    [InlineData(AnHourAtTwoGigabits + 1, true)]
+    [InlineData(AnHourAtTwoGigabits, false)]
+    public async Task InvokeAsync_LongVideoAtAHighBitrate_IsEstimatedWithoutOverflowingAsync(long free, bool passes)
+        => (await PassesAsync(Single(MediaType.Video, SpaceWithFree(free), duration: 3600), Middleware(2_000_000))).Should().Be(passes);
 
     [Theory]
     [InlineData(5_001, true)]

@@ -110,8 +110,8 @@ The proxy disk is short of space when it has no more free than `Worker:ProxyRese
 - **Where:** `ProxySpaceMiddleware` admits a processed item's files before the first decode; `PairedMovProxyWriter` admits a Live Photo's video before it transcodes. An item that makes no proxy never asks.
 - **Estimate** (`ProxyAdmission`): a photo is 0; a video is its length at the video and audio proxy bitrates, or its original's size when its length is unknown.
 - **A real no-space or quota error** (`NoSpace.Is`, from a file write or ffmpeg) counts the same, and latches the work item's space short, so every later file waits.
-- **Compact previews** admit each asset at 0. The first that waits ends the chunk: no next chunk is queued, and the next periodic pass tries again.
-- Each handler logs one `Warning` per work item with waiting files: the free space, the reserve and the waiting count.
+- **Compact previews** check before each asset that the disk is not short of space. The first that waits ends the chunk: no next chunk is queued, and the next periodic pass tries again.
+- Each handler logs one `Warning` per work item with waiting files.
 
 ## Failure ownership
 

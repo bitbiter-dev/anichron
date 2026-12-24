@@ -35,11 +35,10 @@ internal sealed partial class CompactPreviewHandler(
 
         var chunk = await assets.GetWithoutCompactPreviewAsync(config.Id, payload.After, options.Value.CompactPreviewChunkSize, ct);
         var attemptId = guids.NewGuid();
-        var space = new ProxySpace(disk.Measure);
         var (converted, failed) = (0, 0);
         foreach (var asset in chunk)
         {
-            var conversion = await ConvertAsync(asset, attemptId, space, ct);
+            var conversion = await ConvertAsync(asset, attemptId, ct);
             if (conversion == Conversion.WaitingForSpace)
                 return await WaitForSpaceAsync(config.Id, chunk, converted, failed, ct);
 
@@ -68,12 +67,14 @@ internal sealed partial class CompactPreviewHandler(
         return new CompactPreviewResult { Converted = converted, Failed = failed, Remaining = 0, WaitingForSpace = waiting };
     }
 
-    private async Task<Conversion> ConvertAsync(MediaAsset asset, Guid attemptId, ProxySpace space, CancellationToken ct)
+    private async Task<Conversion> ConvertAsync(MediaAsset asset, Guid attemptId, CancellationToken ct)
     {
+        if (!disk.Measure().Fits(0))
+            return Conversion.WaitingForSpace;
+
         ProxyFile proxy;
         try
         {
-            space.Admit(asset.Id, ProxyPart.Primary, 0);
             // Stryker disable once Linq
             var preview = asset.ProxyFiles.Single(p => p.ProxyType == ProxyType.FullPreview);
             var source = StoragePath.ResolveProxy(preview.ProxyPath)
@@ -87,7 +88,7 @@ internal sealed partial class CompactPreviewHandler(
                 (path, token) => fileSystem.File.WriteAllBytesAsync(path, encoder.Encode(bytes), token),
                 ct);
         }
-        catch (Exception ex) when (ex is WaitingForSpaceException || NoSpace.Is(ex))
+        catch (Exception ex) when (NoSpace.Is(ex))
         {
             return Conversion.WaitingForSpace;
         }
@@ -95,10 +96,6 @@ internal sealed partial class CompactPreviewHandler(
         {
             Log.Failed(logger, asset.Id, ex);
             return Conversion.Failed;
-        }
-        finally
-        {
-            space.Release(asset.Id);
         }
 
         assets.AddProxyFiles([proxy]);
