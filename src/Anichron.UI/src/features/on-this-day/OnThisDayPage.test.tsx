@@ -26,6 +26,7 @@ import { askedPictures, holdPicture } from '../../test/pictures';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
+import { shadeOf, solidHash } from '../../test/shades';
 import { becomes } from '../../test/visibility';
 import { advance, user } from '../../test/time';
 
@@ -378,6 +379,26 @@ describe("the card's turning", () => {
     expect(card()).toHaveAccessibleName(date);
     expect(card().querySelectorAll('[data-shown]')).toHaveLength(1);
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it("shades the card in the shown picture's dimmed colour, following each turn", async () => {
+    server.use(
+      today([
+        yearGroup(2025, memory(ids.first2025, 2025, { blurhash: solidHash([200, 100, 50]) })),
+        yearGroup(2023, memory(ids.first2023, 2023, { blurhash: solidHash([50, 100, 200]) })),
+        yearGroup(2021, memory(ids.first2021, 2021)),
+      ]),
+    );
+    await openLanding();
+    const shade = () => shadeOf(card(), '[data-shown]');
+
+    expect(shade()).toBe('rgb(120 60 30)');
+    await advance(4000);
+    expect(onScreen()).toBe(fromQueue(ids.first2023));
+    expect(shade()).toBe('rgb(30 60 120)');
+    await advance(4000);
+    expect(onScreen()).toBe(fromQueue(ids.first2021));
+    expect(shade()).toBeNull();
   });
 
   it("waits for the next year's picture, and turns once it has arrived", async () => {

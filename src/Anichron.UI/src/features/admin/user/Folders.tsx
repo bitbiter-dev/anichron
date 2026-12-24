@@ -33,7 +33,7 @@ export function Folders({ owner, storage }: { owner: string; storage: StorageBan
   if (storage.failure) return <Failed message={storage.failure} onRetry={storage.retry} />;
   return (
     <>
-      <Band title={t('users.storage')} end={storage.root}>
+      <Band layout="flush" title={t('users.storage')} end={storage.root}>
         <Folded
           label={t('users.storage')}
           size={storage.folders.length}

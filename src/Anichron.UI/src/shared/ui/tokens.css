@@ -13,7 +13,6 @@
   --neutral-850: #24211e;
   --neutral-900: #1f1c19;
   --neutral-950: #171513;
-  --neutral-975: #12100e;
   --black: #000000;
 
   --lagoon-100: #b8efe7;
@@ -44,27 +43,79 @@
   --success-700: #067647;
 
   --glass-bar-opacity: 0.94;
-  --band-stripe-opacity: 0.02;
+  --band-stripe-tint: 0.02;
+  --band-stripe-shade: 0.08;
+  --band-stripe: light-dark(
+    color-mix(in srgb, var(--color-fg) calc(var(--band-stripe-tint) * 100%), transparent),
+    rgb(0 0 0 / var(--band-stripe-shade))
+  );
   --glass-backdrop: blur(var(--glass-blur)) saturate(1.6);
-  --glass-edge: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1));
-  --glass-highlight: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.28));
+  --glass-edge: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.06));
+  --glass-highlight: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.14));
+  --glass-lift: 0.3;
+  --glass-tone: light-dark(
+    var(--color-glass),
+    color-mix(
+      in srgb,
+      var(--color-glass) calc(min(1, var(--glass-lift) / var(--glass-opacity)) * 100%),
+      var(--color-surface)
+    )
+  );
   --glass-fill: color-mix(
     in srgb,
-    var(--color-glass) calc(var(--glass-opacity) * 100%),
+    var(--glass-tone) calc(var(--glass-opacity) * 100%),
     transparent
+  );
+  --tint-accent-share: 0.55;
+  --tint-cool-share: 0.5;
+  --tint-warm-share: 0.45;
+  --tint-accent: color-mix(
+    in srgb,
+    var(--color-backdrop-accent) calc(var(--tint-accent-share) * 100%),
+    var(--color-surface)
+  );
+  --tint-cool: color-mix(
+    in srgb,
+    var(--color-backdrop-cool) calc(var(--tint-cool-share) * 100%),
+    var(--color-surface)
+  );
+  --tint-warm: color-mix(
+    in srgb,
+    var(--color-backdrop-warm) calc(var(--tint-warm-share) * 100%),
+    var(--color-surface)
   );
   --player-glass-opacity: 0.7;
   --player-glass-blur: 24px;
   --player-glass-edge: rgb(255 255 255 / 0.15);
-  --shadow-glass:
-    inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px var(--glass-edge),
-    0 16px 36px -12px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.7));
+  --elevation-contact: light-dark(rgb(31 28 25 / 0.12), rgb(0 0 0 / 0.5));
+  --elevation-ambient: light-dark(rgb(31 28 25 / 0.16), rgb(0 0 0 / 0.55));
+  --elevation-resting: 0 1px 2px var(--elevation-contact), 0 3px 8px -3px var(--elevation-ambient);
+  --elevation-raised:
+    0 1px 2px var(--elevation-contact), 0 10px 24px -10px var(--elevation-ambient);
+  --elevation-floating:
+    0 2px 5px var(--elevation-contact),
+    0 22px 44px -16px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.75));
+  --glass-lit: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px var(--glass-edge);
+  --shadow-glass: var(--glass-lit), var(--elevation-raised);
+  --shadow-float: var(--glass-lit), var(--elevation-floating);
   --shadow-band:
-    inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-edge),
-    0 8px 20px -14px rgb(0 0 0 / 0.15);
+    inset 0 1px 0 light-dark(var(--glass-highlight), rgb(255 255 255 / 0.05)),
+    inset 0 -1px 0 light-dark(var(--glass-edge), transparent), var(--elevation-resting);
   --shadow-bubble:
-    0 0 0 1px light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08)),
-    0 12px 32px -12px rgb(0 0 0 / 0.35);
+    0 0 0 1px light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.08)), var(--elevation-floating);
+  --well-shade: light-dark(rgb(31 28 25 / 0.14), rgb(0 0 0 / 0.5));
+  --well-rim: inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 5%, transparent);
+  --well-lip: 0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.06));
+  --track-tint: 0.07;
+  --track-shade: 0.2;
+  --track: light-dark(
+    color-mix(in srgb, var(--color-fg) calc(var(--track-tint) * 100%), transparent),
+    rgb(0 0 0 / var(--track-shade))
+  );
+  --field-tint: 0.04;
+  --field: color-mix(in srgb, var(--color-fg) calc(var(--field-tint) * 100%), var(--color-surface));
+  --shelf: color-mix(in srgb, var(--color-fg) 5%, transparent);
+  --photo-shade: light-dark(rgb(31 28 25), rgb(0 0 0));
   --scrim-opacity: 0.5;
   --shadow-caption:
     0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.55), 0 0 14px rgb(0 0 0 / 0.45);
@@ -76,7 +127,7 @@
   --reaction-lift: rgb(0 0 0 / 0.25);
   --knob-opacity: 0.3;
   --knob-shade: 0.45;
-  --knob-tint: 0.075;
+  --knob-tint: 0.1;
   --knob-grey: color-mix(in srgb, var(--color-knob) calc(var(--knob-shade) * 100%), white);
   --knob: light-dark(
     color-mix(in srgb, var(--knob-grey) calc(var(--knob-opacity) * 100%), transparent),
@@ -102,9 +153,16 @@
       )
     )
   );
-  --shadow-accent:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 8px 20px -6px color-mix(in srgb, var(--color-accent) 60%, transparent);
+  --dome-light: 0.16;
+  --dome: linear-gradient(
+    rgb(255 255 255 / var(--dome-light)),
+    rgb(255 255 255 / 0) 55%,
+    rgb(0 0 0 / 0.06)
+  );
+  --shadow-dome:
+    inset 0 1px 0 rgb(255 255 255 / 0.32), inset 0 -1px 0 rgb(0 0 0 / 0.12),
+    0 1px 2px light-dark(rgb(31 28 25 / 0.3), rgb(0 0 0 / 0.6)),
+    0 5px 12px -5px light-dark(rgb(31 28 25 / 0.35), rgb(0 0 0 / 0.7));
 
   --duration-fast: 150ms;
   --duration-press-in: 80ms;
@@ -294,7 +352,7 @@
   --color-*: initial;
   --color-surface: light-dark(var(--neutral-50), var(--neutral-950));
   --color-surface-raised: light-dark(var(--neutral-0), var(--neutral-850));
-  --color-glass: light-dark(var(--neutral-0), var(--neutral-975));
+  --color-glass: light-dark(var(--neutral-0), var(--neutral-700));
   --color-bubble: light-dark(var(--neutral-0), var(--neutral-800));
   --color-fg: light-dark(var(--neutral-900), var(--neutral-100));
   --color-fg-muted: light-dark(var(--neutral-700), var(--neutral-400));
@@ -308,6 +366,7 @@
   --color-danger-tint: light-dark(var(--danger-100), var(--danger-950));
   --color-success: light-dark(var(--success-700), var(--success-400));
   --color-focus: var(--color-fg);
+  --color-segment: light-dark(var(--neutral-0), var(--neutral-700));
   --color-knob: light-dark(var(--neutral-900), var(--neutral-0));
   --color-backdrop-accent: light-dark(var(--lagoon-100), var(--lagoon-900));
   --color-backdrop-warm: light-dark(var(--peach-200), var(--peach-800));
@@ -334,7 +393,7 @@
   --text-title--line-height: 2rem;
   --text-headline: 2.25rem;
   --text-headline--line-height: 1.1;
-  --text-display: 4rem;
+  --text-display: clamp(2.25rem, 13vw, 4rem);
   --text-display--line-height: 1;
 
   --default-transition-duration: var(--duration-fast);

@@ -93,6 +93,21 @@ describe('the library stacks', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('draw a shelf with nothing in it as empty, and one with memories not', async () => {
+    server.use(
+      libraryAnswers(() =>
+        library({ hidden: shelf(2, { covers: [cover('h1')] }), undated: shelf(0) }),
+      ),
+    );
+    await openSettings();
+
+    await waitFor(() => {
+      expect(stacks()).toEqual(['Hidden, 2', 'Removed, 0', 'Undated, 0']);
+    });
+    expect(stack(/^Undated/).querySelector('[data-empty]')).not.toBeNull();
+    expect(stack(/^Hidden/).querySelector('[data-empty]')).toBeNull();
+  });
+
   it('show no count and no badge until the library arrives', async () => {
     const read = hold();
     server.use(
@@ -425,8 +440,8 @@ describe('the theme choice', () => {
 
     expect(knob()).toHaveStyle({ transform: 'translateX(200%)' });
     expect(knob()).toHaveClass('duration-(--duration-base)');
-    expect(theme('Dark').closest('label')).toHaveClass('text-on-accent');
-    expect(theme('System').closest('label')).not.toHaveClass('text-on-accent');
+    expect(theme('Dark').closest('label')).toHaveClass('text-fg');
+    expect(theme('System').closest('label')).not.toHaveClass('text-fg');
   });
 
   it('follows the device when storage is blocked, and still applies a choice for now', async () => {

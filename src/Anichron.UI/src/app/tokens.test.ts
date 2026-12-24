@@ -6,19 +6,43 @@ import {
   themeColours,
   type Theme,
 } from '../shared/ui/contrast';
-import { glassDefault } from '../shared/glass';
+import { glassDefault, opacityRange } from '../shared/glass';
 import tokens from '../shared/ui/tokens.css?raw';
 
 const colours = (theme: Theme) => themeColours(tokens)[theme];
 const glassOpacity = () => glassDefault().opacity;
-const glassBarOpacity = () => Number(declarations(tokens).get('glass-bar-opacity'));
-const bandStripeOpacity = () => Number(declarations(tokens).get('band-stripe-opacity'));
-const playerGlassOpacity = () => Number(declarations(tokens).get('player-glass-opacity'));
+const share = (name: string) => {
+  const value = Number(declarations(tokens).get(name));
+  if (Number.isNaN(value)) throw new Error(`--${name} is not a number in tokens.css`);
+  return value;
+};
+const colour = (theme: Theme, name: string) => colours(theme)[name] ?? '';
+const glassBarOpacity = () => share('glass-bar-opacity');
+const playerGlassOpacity = () => share('player-glass-opacity');
+const shaded = (theme: Theme, name: string, under: string) =>
+  theme === 'light'
+    ? blend(colour(theme, 'fg'), under, share(`${name}-tint`))
+    : blend('#000000', under, share(`${name}-shade`));
+
+const glassTone = (theme: Theme, opacity: number) =>
+  theme === 'light'
+    ? colour(theme, 'glass')
+    : blend(
+        colour(theme, 'glass'),
+        colour(theme, 'surface'),
+        Math.min(1, share('glass-lift') / opacity),
+      );
+const glassOver = (theme: Theme, under: string, opacity = glassOpacity()) =>
+  blend(glassTone(theme, opacity), under, opacity);
+const tintOf = (theme: Theme, name: string) =>
+  blend(colour(theme, `backdrop-${name}`), colour(theme, 'surface'), share(`tint-${name}-share`));
+const glowOf = (theme: Theme, name: string) =>
+  theme === 'light' ? colour(theme, `backdrop-${name}`) : tintOf(theme, name);
 const surfaces = ['surface', 'surface-raised'];
 
-const knobOpacity = () => Number(declarations(tokens).get('knob-opacity'));
-const knobShade = () => Number(declarations(tokens).get('knob-shade'));
-const knobTint = () => Number(declarations(tokens).get('knob-tint'));
+const knobOpacity = () => share('knob-opacity');
+const knobShade = () => share('knob-shade');
+const knobTint = () => share('knob-tint');
 const knobOver = (theme: Theme, under: string) =>
   theme === 'light'
     ? blend(blend(colours(theme).knob ?? '', '#ffffff', knobShade()), under, knobOpacity())
@@ -85,6 +109,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'player-like',
       'player-star',
       'scrim',
+      'segment',
       'skeleton',
       'success',
       'surface',
@@ -100,46 +125,97 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     expect(ratio(foreground, background)).toBeGreaterThanOrEqual(3);
   });
 
-  describe.each(['surface', 'backdrop-accent', 'backdrop-cool', 'backdrop-warm'])(
-    'on the glass card over %s',
-    (backdrop) => {
-      const glass = () =>
-        blend(colours(theme).glass ?? '', colours(theme)[backdrop] ?? '', glassOpacity());
-      const onGlass = (foreground: string) =>
-        contrastRatio(colours(theme)[foreground] ?? '', glass());
+  describe.each([
+    ['the surface', () => colour(theme, 'surface')],
+    ['the accent glow', () => glowOf(theme, 'accent')],
+    ['the cool glow', () => glowOf(theme, 'cool')],
+    ['the warm glow', () => glowOf(theme, 'warm')],
+  ] as const)('on the glass card over %s', (_, backdrop) => {
+    const glass = () => glassOver(theme, backdrop());
+    const onGlass = (foreground: string) =>
+      contrastRatio(colours(theme)[foreground] ?? '', glass());
 
-      it.each(['fg', 'fg-muted', 'danger'])('reads %s at 4.5:1 or more', (foreground) => {
-        expect(onGlass(foreground)).toBeGreaterThanOrEqual(4.5);
-      });
+    it.each(['fg', 'fg-muted', 'danger'])('reads %s at 4.5:1 or more', (foreground) => {
+      expect(onGlass(foreground)).toBeGreaterThanOrEqual(4.5);
+    });
 
-      it.each(['focus', 'border'])('shows %s at 3:1 or more', (foreground) => {
-        expect(onGlass(foreground)).toBeGreaterThanOrEqual(3);
-      });
+    it.each(['focus', 'border'])('shows %s at 3:1 or more', (foreground) => {
+      expect(onGlass(foreground)).toBeGreaterThanOrEqual(3);
+    });
 
-      it('reads fg on the tab knob', () => {
-        expect(
-          contrastRatio(colours(theme).fg ?? '', knobOver(theme, glass())),
-        ).toBeGreaterThanOrEqual(4.5);
-      });
-    },
-  );
+    it('reads fg on the tab knob', () => {
+      expect(
+        contrastRatio(colours(theme).fg ?? '', knobOver(theme, glass())),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  });
 
   it.each(['fg', 'fg-muted', 'accent', 'accent-on-backdrop', 'danger', 'success'])(
     'reads %s on the band over the surface',
     (foreground) => {
-      const band = blend(colours(theme).glass ?? '', colours(theme).surface ?? '', glassOpacity());
+      const band = glassOver(theme, colour(theme, 'surface'));
       expect(contrastRatio(colours(theme)[foreground] ?? '', band)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
-  describe.each([
-    ['backdrop-accent', 0.55],
-    ['backdrop-cool', 0.5],
-    ['backdrop-warm', 0.45],
-  ])('on Settings over the %s tint', (backdrop, share) => {
-    const tint = () => blend(colours(theme)[backdrop] ?? '', colours(theme).surface ?? '', share);
+  it('reads fg and fg-muted on the band at every opacity a user can choose', () => {
+    const { minValue, maxValue, step } = opacityRange();
+    const steps = Math.round((maxValue - minValue) / step);
+    const unreadable = Array.from({ length: steps + 1 }, (_, at) => minValue + at * step).filter(
+      (opacity) => {
+        const band = glassOver(theme, colour(theme, 'surface'), opacity);
+        return ['fg', 'fg-muted'].some((text) => contrastRatio(colour(theme, text), band) < 4.5);
+      },
+    );
+    expect(unreadable).toEqual([]);
+  });
 
-    const band = () => blend(colours(theme).glass ?? '', tint(), glassOpacity());
+  it('keeps the raised glass lighter than the page', () => {
+    const page = colour(theme, 'surface');
+    expect(contrastRatio(glassOver(theme, page), '#000000')).toBeGreaterThan(
+      contrastRatio(page, '#000000'),
+    );
+  });
+
+  it('reads the chosen segment on its knob', () => {
+    expect(ratio('fg', 'segment')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('reads text in a field, and shows its outline and focus ring against it', () => {
+    const field = blend(colour(theme, 'fg'), colour(theme, 'surface'), share('field-tint'));
+    expect(contrastRatio(colour(theme, 'fg'), field)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colour(theme, 'fg-muted'), field)).toBeGreaterThanOrEqual(4.5);
+    for (const line of ['border', 'danger', 'focus'])
+      expect(contrastRatio(colour(theme, line), field)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(['accent', 'accent-hover', 'accent-pressed'])(
+    'reads on-accent where the text starts on the dome of a primary button in %s',
+    (fill) => {
+      const [textStarts, domeEnds] = [0.3, 0.55];
+      const lit = blend(
+        '#ffffff',
+        colour(theme, fill),
+        share('dome-light') * (1 - textStarts / domeEnds),
+      );
+      expect(contrastRatio(colour(theme, 'on-accent'), lit)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  describe.each(['accent', 'cool', 'warm'])('on Settings over the %s tint', (name) => {
+    const tint = () => tintOf(theme, name);
+
+    const band = () => glassOver(theme, tint());
+
+    it.each(['fg', 'fg-muted'])('reads %s on the segmented track', (foreground) => {
+      expect(
+        contrastRatio(colour(theme, foreground), shaded(theme, 'track', band())),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each(['fg', 'fg-muted'])('reads %s under a shelf, on the tint itself', (foreground) => {
+      expect(contrastRatio(colour(theme, foreground), tint())).toBeGreaterThanOrEqual(4.5);
+    });
 
     it.each(['fg', 'fg-muted', 'danger', 'success', 'accent-on-backdrop'])(
       'reads %s on the band',
@@ -151,7 +227,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     it.each(['fg', 'fg-muted', 'danger', 'success', 'accent-on-backdrop'])(
       'reads %s on a striped row of the band',
       (foreground) => {
-        const stripe = blend(colours(theme).fg ?? '', band(), bandStripeOpacity());
+        const stripe = shaded(theme, 'band-stripe', band());
         expect(contrastRatio(colours(theme)[foreground] ?? '', stripe)).toBeGreaterThanOrEqual(4.5);
       },
     );
@@ -175,7 +251,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   it.each(['#000000', '#ffffff'])(
     'sets the tab knob apart from the glass card over %s',
     (under) => {
-      const glass = blend(colours(theme).glass ?? '', under, glassOpacity());
+      const glass = glassOver(theme, under);
       expect(contrastRatio(knobOver(theme, glass), glass)).toBeGreaterThanOrEqual(1.1);
     },
   );

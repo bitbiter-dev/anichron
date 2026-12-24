@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ApiClient } from '../../api/client';
 import type { Cover, Shelf, Shelves } from '../../api/library';
 import { blurhashOf } from '../../shared/blurhash';
+import { layers } from '../../shared/cover-layers';
 
 export function libraryKey() {
   return ['library'] as const;
@@ -21,18 +22,6 @@ function shelves() {
     { shelf: 'removed', to: '/removed', blurred: false },
     { shelf: 'undated', to: '/undated', blurred: false },
   ] as const;
-}
-
-function layers() {
-  return [
-    'z-3',
-    'z-2 translate-x-1 -translate-y-1 scale-95 opacity-85',
-    'z-1 translate-x-2 -translate-y-2 scale-90 opacity-60',
-  ] as const;
-}
-
-export function layerState<S extends object>(front: boolean, state: S): Partial<S> {
-  return front ? state : {};
 }
 
 function coversOf(shelf: Shelf | undefined) {

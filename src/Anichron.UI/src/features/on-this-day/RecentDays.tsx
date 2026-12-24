@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { DayCircle, dayCircle } from '../../shared/ui/DayCircle';
@@ -57,15 +56,14 @@ function DaysSkeleton() {
   return [0, 1, 2, 3, 4, 5].map((day) => (
     <li key={day} aria-hidden className="flex min-w-18 shrink-0 flex-col items-center gap-1">
       <Skeleton className="size-16 rounded-full" />
-      <div className="flex h-10 flex-col items-center justify-around">
+      <div className="flex h-5 items-center">
         <Skeleton className="h-3 w-12 rounded-full" />
-        <Skeleton className="h-3 w-8 rounded-full" />
       </div>
     </li>
   ));
 }
 
-function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemories) {
+function DayLink({ date, name, seen, label, newestYear, thumbnail, blurhash }: DayWithMemories) {
   const shown = useThumbnail(date, newestYear);
   const tap = useTap(date, newestYear, thumbnail);
   return (
@@ -84,6 +82,7 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
             picture={
               <ProxyImage src={thumbnail} className="size-full thumbnail-crop object-cover" />
             }
+            blurhash={blurhash}
             unseen={!seen}
             state={state}
             away={shown.away}
@@ -91,23 +90,10 @@ function DayLink({ date, name, seen, lines, newestYear, thumbnail }: DayWithMemo
           >
             <DayRing />
           </DayCircle>
-          <DayLines lines={lines} />
+          <span className="relative">{label}</span>
         </>
       )}
     />
-  );
-}
-
-function DayLines({ lines }: { lines: DayWithMemories['lines'] }) {
-  return (
-    <span>
-      {lines.map((line, index) => (
-        <Fragment key={line}>
-          {index > 0 && ' '}
-          <span className="block">{line}</span>
-        </Fragment>
-      ))}
-    </span>
   );
 }
 

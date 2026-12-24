@@ -511,10 +511,17 @@
       "checks": [
         {
           "id": "home.layout",
-          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. Each day's label is on two lines, both rows snap with an even edge, and neither shows a scroll bar.",
+          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. The heading and each day's label are on one line, both rows snap with an even edge, and neither shows a scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#523", "#554", "#656", "#1006"]
+          "refs": ["#523", "#554", "#656", "#1006", "#1282"]
+        },
+        {
+          "id": "home.lifted-photos",
+          "text": "Today's card and the recent days' circles look lifted, each over a soft shadow in its picture's colour, in light and dark; as the card turns to another year, the shadow fades over with the picture, and with Reduce Motion on both change at once.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1282"]
         },
         {
           "id": "home.scroll",
@@ -774,6 +781,13 @@
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
           "blocking": true,
           "refs": ["#1007"]
+        },
+        {
+          "id": "settings.depth",
+          "text": "In light and dark, a shelf with nothing in it looks pressed into the page, and Theme's chosen word sits on a raised knob in a sunken track; in dark, the bands are lighter than the page and every word on them reads easily, at the least and the most Glass opacity too.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1282"]
         },
         {
           "id": "settings.language-select",
@@ -1117,10 +1131,10 @@
         },
         {
           "id": "admin.swipe",
-          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
+          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first. The open actions reach the band's top and bottom edge.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#1011", "#1076"]
+          "refs": ["#1011", "#1076", "#1282"]
         },
         {
           "id": "admin.create-user",

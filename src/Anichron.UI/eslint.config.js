@@ -122,7 +122,7 @@ const syntaxGuards = {
       "Interaction state reaches a look only through the style function: use its variants (focusVariant, pressVariant in src/shared/ui/tv.ts) with the component's state.",
     ),
   ),
-  glass: [classes('/\\bglass-card\\b/')].map(
+  glass: [classes('/\\bglass-(card|float)\\b/')].map(
     only(
       'A glass panel is Card (src/shared/ui/Card.tsx) and a round glass button is glassButton (src/shared/ui/CloseButton.tsx); the files exempt from this guard keep their own.',
     ),

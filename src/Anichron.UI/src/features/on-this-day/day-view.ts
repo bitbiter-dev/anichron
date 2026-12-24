@@ -24,13 +24,15 @@ export function thumbnailOf(group: YearGroup) {
 
 export interface CardPicture<Url = string | null> {
   url: Url;
+  blurhash: string | null;
   day: MemoryDay;
 }
 
 export function cardThumbnails(years: readonly YearGroup[]): CardPicture[] {
   return years.flatMap(({ year, memories }) =>
-    memories.map(({ proxies, month, day }) => ({
+    memories.map(({ proxies, blurhash, month, day }) => ({
       url: proxies.thumbnail,
+      blurhash,
       day: { year, month, day },
     })),
   );

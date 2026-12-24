@@ -1,4 +1,5 @@
 import { decode } from 'blurhash';
+import type { CSSProperties } from 'react';
 import type { MemoryMedia } from '../api/memories';
 
 const longSide = 32;
@@ -23,4 +24,19 @@ export function paintBlurhash(canvas: HTMLCanvasElement | null, hash: string) {
   const image = context.createImageData(canvas.width, canvas.height);
   image.data.set(decode(hash, canvas.width, canvas.height));
   context.putImageData(image, 0, 0);
+}
+
+const tintSide = 8;
+const tintDim = 0.6;
+
+export function photoTint(hash: string | null | undefined) {
+  if (!hash) return undefined;
+  const lowerHalf = decode(hash, tintSide, tintSide).slice((tintSide * tintSide * 4) / 2);
+  const channel = (offset: number) => {
+    const values = lowerHalf.filter((_, at) => at % 4 === offset);
+    return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * tintDim);
+  };
+  return {
+    '--photo-tint': `rgb(${[0, 1, 2].map(channel).join(' ')})`,
+  } as CSSProperties;
 }
