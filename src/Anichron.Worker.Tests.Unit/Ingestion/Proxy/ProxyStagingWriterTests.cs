@@ -44,6 +44,7 @@ public sealed class ProxyStagingWriterTests
         Item = new SingleFileItem("/data/originals/mira/photo.jpg", "photo.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
         AttemptId = AttemptId,
+        Space = ProxySpaces.Roomy(),
         Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/data/originals/mira/photo.jpg"),
         ContentHash = "0123456789abcdef",
     };

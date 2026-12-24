@@ -1262,10 +1262,18 @@
         },
         {
           "id": "admin.crawl-result",
-          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md.",
+          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md, and Waiting for space is 0.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
-          "refs": ["#773"]
+          "refs": ["#773", "#1251"]
+        },
+        {
+          "id": "admin.crawl-waiting-for-space",
+          "text": "With the proxy disk short of space, queue a crawl after adding new files: it succeeds, its Not read card counts them under Waiting for space with a warning, and its summary says how many wait; free space and crawl again, and they are read.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": ["#1251"],
+          "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve."
         },
         {
           "id": "admin.select",

@@ -12,17 +12,26 @@ function failures(t: TFunction, failed: number) {
   return ifAny(failed, t('workItems.summaries.failed', { count: failed }));
 }
 
-function crawl(t: TFunction, { found, processed, failed }: ResultOf<'Crawl'>) {
-  return [t('workItems.summaries.Crawl.checked', { processed, found }), ...failures(t, failed)];
+function waiting(t: TFunction, count: number) {
+  return ifAny(count, t('workItems.summaries.waitingForSpace', { count }));
+}
+
+function crawl(t: TFunction, { found, processed, failed, waitingForSpace }: ResultOf<'Crawl'>) {
+  return [
+    t('workItems.summaries.Crawl.checked', { processed, found }),
+    ...failures(t, failed),
+    ...waiting(t, waitingForSpace),
+  ];
 }
 
 function besides() {
   return {
     BurstDetection: (t, { created }) =>
       ifAny(created, t('workItems.summaries.BurstDetection.created', { count: created })),
-    CompactPreview: (t, { remaining, failed }) => [
+    CompactPreview: (t, { remaining, failed, waitingForSpace }) => [
       ...ifAny(remaining, t('workItems.summaries.CompactPreview.remaining', { count: remaining })),
       ...failures(t, failed),
+      ...waiting(t, waitingForSpace),
     ],
     AssetPurge: () => [],
     TokenCleanup: () => [],

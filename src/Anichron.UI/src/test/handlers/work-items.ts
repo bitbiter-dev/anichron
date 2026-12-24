@@ -63,6 +63,7 @@ export const results = {
     skippedUnsupported: 2,
     skippedLinks: 1,
     skippedFailing: 3,
+    waitingForSpace: 0,
     duplicates: { copiesWithin: 5, pairsAcross: 6 },
     reconciliation: { softDeleted: 7, autoRestored: 8, skippedBecause: 'EmptyRoot' },
   },
@@ -75,7 +76,13 @@ export const results = {
     matched: 9,
     notMatched: 11,
   },
-  CompactPreview: { kind: 'CompactPreview', converted: 9, failed: 1, remaining: 40 },
+  CompactPreview: {
+    kind: 'CompactPreview',
+    converted: 9,
+    failed: 1,
+    remaining: 40,
+    waitingForSpace: 0,
+  },
   ProxySweep: { kind: 'ProxySweep', orphans: 3, bytes: 2048, temporaryFiles: 1, configsGone: 2 },
   ProxyDeletion: {
     kind: 'ProxyDeletion',

@@ -4,6 +4,7 @@ using Anichron.Core.Work;
 using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Microsoft.Extensions.Options;
 using NodaTime;
@@ -26,6 +27,7 @@ internal sealed partial class FileIngestionPipeline(
     CrawlExclusions exclusions,
     IOptions<WorkerSettings> workerOptions,
     IGuidFactory guidFactory,
+    ProxyDisk proxyDisk,
     ILogger<FileIngestionPipeline> logger) : IFileIngestionPipeline
 {
     private readonly WorkerSettings settings = workerOptions.Value;
@@ -35,9 +37,10 @@ internal sealed partial class FileIngestionPipeline(
     {
         RefuseLinkedRoot(config.RootPath);
         var tally = new CrawlTally(progress);
+        var space = new ProxySpace(proxyDisk.Measure);
         var retries = new ConcurrentQueue<ListedItem>();
-        await RunPassAsync(config, writer => ProduceAsync(config, failing, writer, tally, ct), tally, retries, ct);
-        await RunPassAsync(config, writer => RequeueAsync(retries, writer, ct), tally, null, ct);
+        await RunPassAsync(config, writer => ProduceAsync(config, failing, writer, tally, ct), tally, space, retries, ct);
+        await RunPassAsync(config, writer => RequeueAsync(retries, writer, ct), tally, space, null, ct);
         return tally.Run;
     }
 
@@ -45,6 +48,7 @@ internal sealed partial class FileIngestionPipeline(
         UserStorageConfig config,
         Func<ChannelWriter<ListedItem>, Task> produce,
         CrawlTally tally,
+        ProxySpace space,
         ConcurrentQueue<ListedItem>? retryLater,
         CancellationToken ct)
     {
@@ -60,7 +64,7 @@ internal sealed partial class FileIngestionPipeline(
         var producer = CompleteAfterAsync(produce, channel.Writer);
         var consumers = Enumerable
             .Range(0, settings.MaxConcurrentFiles)
-            .Select(workerIndex => ConsumeAsync(config, channel.Reader, workerIndex, tally, retryLater, ct))
+            .Select(workerIndex => ConsumeAsync(config, channel.Reader, workerIndex, tally, space, retryLater, ct))
             .ToArray();
 
         return Task.WhenAll([producer, .. consumers]);
@@ -222,6 +226,7 @@ internal sealed partial class FileIngestionPipeline(
         ChannelReader<ListedItem> reader,
         int workerIndex,
         CrawlTally tally,
+        ProxySpace space,
         ConcurrentQueue<ListedItem>? retryLater,
         CancellationToken ct)
     {
@@ -234,6 +239,7 @@ internal sealed partial class FileIngestionPipeline(
             // Scoped services (e.g. DbContext) must not be shared across concurrent files.
             using var diScope = scopeFactory.CreateScope();
             var runner = diScope.ServiceProvider.GetRequiredService<IIngestionPipelineRunner>();
+            var attemptId = guidFactory.NewGuid();
             try
             {
                 using var original = originals.OpenOrRefuse(config.RootPath, item.RelativePath);
@@ -244,7 +250,8 @@ internal sealed partial class FileIngestionPipeline(
                 {
                     Item = item,
                     Config = config,
-                    AttemptId = guidFactory.NewGuid(),
+                    AttemptId = attemptId,
+                    Space = space,
                     Original = original,
                     Secondary = secondary,
                 };
@@ -255,6 +262,15 @@ internal sealed partial class FileIngestionPipeline(
             {
                 // A shutdown or a cancel is not an item failure: stop promptly instead of draining the queue.
                 throw;
+            }
+            catch (WaitingForSpaceException)
+            {
+                tally.Waited();
+            }
+            catch (Exception ex) when (NoSpace.Is(ex))
+            {
+                space.Latch();
+                tally.Waited();
             }
             catch (Exception ex) when (BrokenFile.Rejected(ex))
             {
@@ -270,6 +286,10 @@ internal sealed partial class FileIngestionPipeline(
             {
                 Log.ItemFailed(logger, item.AbsolutePath, ex);
                 tally.Failed(FailedItem.Of(item, listed.Fingerprint, ex));
+            }
+            finally
+            {
+                space.Release(attemptId);
             }
         }
     }

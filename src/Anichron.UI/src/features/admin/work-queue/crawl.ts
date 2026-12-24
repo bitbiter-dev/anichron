@@ -26,6 +26,7 @@ function placements() {
       skippedUnsupported: 'notRead',
       skippedLinks: 'notRead',
       skippedFailing: 'notRead',
+      waitingForSpace: 'notRead',
       duplicates: 'duplicates',
       reconciliation: 'missing',
     } satisfies Placement<CrawlResult>,
@@ -100,8 +101,10 @@ function checked(t: TFunction, result: CrawlResult) {
 }
 
 function notRead(t: TFunction, result: CrawlResult) {
+  const count = result.waitingForSpace;
   return card(t, 'notRead', {
     lines: lines(t, 'notRead', placed(result, placements().top, 'notRead')),
+    warning: count > 0 ? t(key('notRead', 'shortOfSpace'), { count }) : undefined,
   });
 }
 
