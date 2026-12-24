@@ -84,7 +84,7 @@ In this order, one write at a time, keeping each new issue's number and database
    - **Readiness:** `gh issue view <n> --json number,labels,body,comments | scripts/issue-readiness.sh` exits 0 for a `ready-for-agent` issue before the next one is created. On a failure, fix the body.
 2. **Children:** each one a sub-issue of its parent: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`. Where one child needs another first, a native edge (`docs/agents/issue-tracker.md`, "Blocking").
 3. **Comments** on the covering issues, one per finding: its check id, device, the finding's build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, and a covered blocking failure adds `high-priority`.
-4. **Orders:** insert each new issue into its milestone description's order at the confirmed place (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
+4. **Orders:** insert each new issue into its milestone description's order at the confirmed place, as design-process.md's "Milestone orders" says (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
 
 Done when every confirmed row exists on GitHub.
 
