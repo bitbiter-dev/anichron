@@ -40,7 +40,6 @@ import { Headline, HubPage } from '../shared/ui/HubPage';
 import { PillAction } from '../shared/ui/PillAction';
 import { StackFace } from '../features/settings/StackFace';
 import { blurhashOf } from '../shared/blurhash';
-import { stacked } from '../shared/cover-layers';
 import { Switch } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
@@ -442,12 +441,10 @@ function Components({ theme }: { theme: Theme }) {
               total="3"
               empty={false}
               fresh
-              covers={stacked(
-                Array.from({ length: 3 }, () => ({
-                  thumbnail: null,
-                  hash: blurhashOf(tileMemory),
-                })),
-              )}
+              covers={Array.from({ length: 3 }, () => ({
+                thumbnail: null,
+                hash: blurhashOf(tileMemory),
+              }))}
               state={{}}
             />
           </div>
@@ -458,7 +455,7 @@ function Components({ theme }: { theme: Theme }) {
               name="Undated"
               total="0"
               empty
-              covers={stacked([{ thumbnail: null, hash: null }])}
+              covers={[{ thumbnail: null, hash: null }]}
               state={{}}
             />
           </div>
