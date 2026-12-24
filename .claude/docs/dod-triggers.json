@@ -132,7 +132,7 @@
     },
     "admin-no-media": {
       "area": "backend",
-      "paths": ["^src/Anichron\\.API/.*(Admin|StorageConfig|WorkItem|WorkSchedule|Worker|ProxySweep)", "^src/Anichron\\.UI/src/features/admin"],
+      "paths": ["^src/Anichron\\.API/(Endpoints|Services)/Admin/", "^src/Anichron\\.UI/src/(features|api)/admin/"],
       "lines": [{ "pattern": "RequireAdmin|CountedForAdmin" }]
     },
     "write-ownership": {
