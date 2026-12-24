@@ -1200,10 +1200,10 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ADoneAreaThatGainsACheck_IsAskedAgain_AndIsListedDoneOnce()
     {
-        await RunAsync(Reports("done-twice"), NewRun + "\nr\n\n\nq");
+        await RunAsync(Reports("done-twice"), NewRun() + "\nr\n\n\nq");
         Variant(c => c["areas"]![0]!["checks"]!.AsArray().Add(JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
 
-        await RunAsync(Reports("done-twice"), Resume + "\n\n\nq");
+        await RunAsync(Reports("done-twice"), Resume() + "\n\n\nq");
 
         var doc = Report(Path.Combine(Reports("done-twice"), "phone"));
         Answers(doc).Should().Be("session.a ok,session.b ok,session.new ok");
