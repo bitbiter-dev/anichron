@@ -1197,7 +1197,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task U_AfterAResume_TakesBackTheLatestAnswer_EvenOfAnEarlierCheck()
     {
         await RunAsync(Reports("undo-latest"), NewRun() + "\nr\nq");
-        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+        AddFirstCheck();
         await RunAsync(Reports("undo-latest"), Resume() + "\n\nq");
 
         await RunAsync(Reports("undo-latest"), Resume() + "\nuq");
