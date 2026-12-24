@@ -167,7 +167,8 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
 
         (await MarkAsync()).Should().Be(1);
 
-        log.ToString().Should().Contain("mark-ready: the bot moved #5 back").And.NotContain("a person's comment");
+        log.ToString().Should().EndWith(
+            $"mark-ready: the bot moved #5 back; fix the body and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {Environment.NewLine}");
     }
 
     [Fact]
