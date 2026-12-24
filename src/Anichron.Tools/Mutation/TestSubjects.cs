@@ -5,15 +5,19 @@ namespace Anichron.Tools.Mutation;
 /// <summary>Which project a test covers, and which of its source files a test class names.</summary>
 internal static partial class TestSubjects
 {
-    private const string unitTests = ".Tests.Unit/";
+    private const string unitTests = ".Tests.Unit";
 
     /// <summary><c>&lt;Name&gt;</c> for a path in <c>&lt;Name&gt;.Tests.Unit</c>, else <c>null</c>.</summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
     public static string? ProjectOf(string path)
     {
-        var parts = path.Split(unitTests, 2);
+        var parts = path.Split($"{unitTests}/", 2);
         return parts.Length == 2 ? parts[0] : null;
     }
+
+    /// <summary>The folder of <paramref name="project"/>'s own unit tests.</summary>
+    /// <param name="project">The project's folder.</param>
+    public static string TestsOf(string project) => project + unitTests;
 
     /// <summary>
     /// The one source file in <paramref name="project"/> named <paramref name="name"/>, else the one declaring that

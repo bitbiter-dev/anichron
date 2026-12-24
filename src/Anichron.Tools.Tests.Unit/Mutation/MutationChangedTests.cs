@@ -96,13 +96,24 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADeletedFile_IsNotMutatedAndRunsItsProjectWhole()
+    public async Task ADeletedSource_IsNotMutatedAndLeavesTheOtherChangesScoped()
     {
         ws.Delete("src/App/Sub/Bar.cs");
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
 
         (await ws.PrintAsync()).Lines.Should().Equal(
-            $"running App whole: {unseen}: App/Sub/Bar.cs",
-            "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+            "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+    }
+
+    [Fact]
+    public async Task ADeletedTestThatNamesNoSource_RunsItsProjectWhole_WithoutAskingForSourceFiles()
+    {
+        ws.Delete("src/App.Tests.Unit/OrphanTests.cs");
+
+        var outcome = await ws.PrintAsync();
+
+        outcome.ExitCode.Should().Be(0);
+        outcome.Lines.Should().HaveElementAt(0, $"running App whole: {unseen}: App.Tests.Unit/OrphanTests.cs");
     }
 
     [Theory]
@@ -278,14 +289,14 @@ public sealed class MutationChangedTests : IAsyncLifetime
     public async Task UnmappedTestChanges_AreNamedAndFail()
     {
         await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
-        await EditAsync("App.Tests.Unit/Helper.cs", "class Helper { int h; }");
+        await EditAsync("App.Tests.Unit/AbandonedTests.cs", "class AbandonedTests { int t; }");
 
         var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(1);
         outcome.Output.Should().BeEmpty();
         outcome.Error.Should().Be(
-            "changed test files that name no single source file:\n  App.Tests.Unit/Helper.cs\n  App.Tests.Unit/OrphanTests.cs\n"
+            "changed test files that name no single source file:\n  App.Tests.Unit/AbandonedTests.cs\n  App.Tests.Unit/OrphanTests.cs\n"
             + "pass the source files they cover, relative to src/, e.g.\n"
             + "  scripts/mutation-changed.sh Anichron.API/Endpoints/AdminUserEndpoints.cs\n");
     }
@@ -305,14 +316,30 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AChangedHelperWhoseNameStartsWithASources_IsStillUnmapped()
+    public async Task AChangedTestSupportFile_RunsItsProjectWhole_WithoutAskingForSourceFiles()
     {
         await EditAsync("App.Tests.Unit/FooFakes.cs", "class FooFakes {}");
 
         var outcome = await ws.PrintAsync();
 
+        outcome.ExitCode.Should().Be(0);
+        outcome.Error.Should().BeEmpty();
+        outcome.Lines.Should().Equal(
+            $"running App whole: {unseen}: App.Tests.Unit/FooFakes.cs",
+            "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+    }
+
+    [Fact]
+    public async Task AChangedTestSupportFile_DoesNotAnswerForAnUnmappedTest()
+    {
+        await EditAsync("App.Tests.Unit/FooFakes.cs", "class FooFakes {}");
+        await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
+
+        var outcome = await ws.PrintAsync();
+
         outcome.ExitCode.Should().Be(1);
-        outcome.Error.Should().StartWith("changed test files that name no single source file:\n  App.Tests.Unit/FooFakes.cs\n");
+        outcome.Error.Should().StartWith(
+            "changed test files that name no single source file:\n  App.Tests.Unit/OrphanTests.cs\npass the source files");
     }
 
     [Fact]
@@ -580,21 +607,82 @@ public sealed class MutationChangedTests : IAsyncLifetime
         (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/App.props")));
     }
 
-    [Fact]
-    public async Task ADeletedCSharpFile_PlansItsProjectWhole()
+    [Theory]
+    [InlineData("App/Sub/Bar.cs")]
+    [InlineData("App.Tests.Unit/Helper.cs")]
+    [InlineData("Lib.Tests.Unit/KitTests.cs")]
+    public async Task ADeletedSourceOrTestSupportFile_PlansNothing(string path)
     {
-        ws.Delete("src/App/Sub/Bar.cs");
+        await ws.WriteAsync($"src/{path}", "class Gone {}");
+        ws.Delete($"src/{path}");
 
-        (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/Sub/Bar.cs")));
+        (await PlannedAsync()).Should().Be(nothing);
     }
 
     [Fact]
-    public async Task ACSharpFileMovedBetweenProjects_PlansTheOldOneWholeAndTheNewOneScoped()
+    public async Task ADeletedSourceOfAProjectThatIsNoTarget_PlansTheFullMatrix()
+    {
+        ws.Delete("src/Lib/Kit.cs");
+
+        (await PlannedAsync()).Should().Be(Full("changed outside every mutation target project: Lib/Kit.cs"));
+    }
+
+    [Theory]
+    [InlineData("FooTests", "App/Foo.cs")]
+    [InlineData("FooHttpTests", "App/Foo.cs")]
+    [InlineData("EfStoreTests", "App/Store.cs")]
+    public async Task ADeletedTest_PlansTheSourceItNames(string test, string source)
+    {
+        ws.Delete($"src/App.Tests.Unit/{test}.cs");
+
+        (await PlannedAsync()).Should().Be(Changed(Scoped("App", source)));
+    }
+
+    [Fact]
+    public async Task ADeletedTestThatNamesNoSource_PlansItsProjectWhole()
+    {
+        ws.Delete("src/App.Tests.Unit/OrphanTests.cs");
+        ws.Delete("src/App/Sub/Bar.cs");
+
+        (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App.Tests.Unit/OrphanTests.cs")));
+    }
+
+    [Fact]
+    public async Task ASourceDeletedWithItsTest_PlansNothing()
+    {
+        ws.Delete("src/App/Sub/Bar.cs");
+        ws.Delete("src/App.Tests.Unit/BarTests.cs");
+
+        (await PlannedAsync()).Should().Be(nothing);
+    }
+
+    [Fact]
+    public async Task ADeletedTestWhoseNamesakeIsDeletedInAnotherProject_PlansItsProjectWhole()
+    {
+        ws.Delete("src/Other/Gadget.cs");
+        ws.Delete("src/App.Tests.Unit/GadgetTests.cs");
+
+        (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App.Tests.Unit/GadgetTests.cs")));
+    }
+
+    [Fact]
+    public async Task ASourceRenamedWithItsTest_PlansOnlyTheNewSource()
+    {
+        ws.Delete("src/App/Sub/Bar.cs");
+        ws.Delete("src/App.Tests.Unit/BarTests.cs");
+        await EditAsync("App/Baz.cs", "class Baz {}");
+        await EditAsync("App.Tests.Unit/BazTests.cs", "class BazTests {}");
+
+        (await PlannedAsync()).Should().Be(Changed(Scoped("App", "App/Baz.cs")));
+    }
+
+    [Fact]
+    public async Task ASourceMovedBetweenProjects_PlansOnlyTheNewOne()
     {
         ws.Delete("src/App/Sub/Bar.cs");
         await EditAsync("Other/Bar.cs", "class Bar {}");
 
-        (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/Sub/Bar.cs"), Scoped("Other", "Other/Bar.cs")));
+        (await PlannedAsync()).Should().Be(Changed(Scoped("Other", "Other/Bar.cs")));
     }
 
     [Fact]
@@ -693,12 +781,15 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AChangedTestDouble_PlansTheFullMatrix()
+    public async Task AChangedTestSupportFile_PlansItsProjectWholeAndTheOthersScoped()
     {
         await EditAsync("App.Tests.Unit/Helper.cs", "class Helper { int h; }");
+        await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("Other/Gadget.cs", "class Gadget { int g; }");
 
-        (await PlannedAsync()).Should().Be(
-            Full("changed test files that name no single source file: App.Tests.Unit/Helper.cs"));
+        (await PlannedAsync()).Should().Be(Changed(
+            Whole("App", $"{unseen}: App.Tests.Unit/Helper.cs"), Scoped("Other", "Other/Gadget.cs")));
     }
 
     [Fact]
@@ -829,7 +920,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     // Runs
 
-    private ScriptRun[] StrykerRuns => [.. ws.Runs.Skip(1)];
+    private ScriptRun[] StrykerRuns => [.. ws.Runs.Where(run => run.Arguments is not null)];
+
+    private ScriptRun UnitTestsOf(string? project) => new(ws.Root, null, null, false, project);
 
     private async Task<int> RunTwoProjectsAsync(int app, int other)
     {
@@ -841,12 +934,13 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ARun_RunsTheUnitTestsFirstThenEachProject()
+    public async Task ARun_RunsTheUnitTestsOfTheProjectsItMutatesFirstThenEachProject()
     {
         (await RunTwoProjectsAsync(0, 0)).Should().Be(0);
 
         ws.Runs.Should().SatisfyRespectively(
-            tests => tests.Should().Be(new ScriptRun(ws.Root, null, null, false)),
+            appTests => appTests.Should().Be(UnitTestsOf("App")),
+            otherTests => otherTests.Should().Be(UnitTestsOf("Other")),
             app => app.Arguments.Should().Equal(
                 "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
             other => other.Arguments.Should().Equal(
@@ -895,7 +989,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         var outcome = await ws.RunAsync("--base", "base");
 
-        outcome.Output.Should().Be("== unit tests\n== App\n== App: exit 2\n");
+        outcome.Output.Should().Be("== App: unit tests\n== App\n== App: exit 2\n");
     }
 
     [Theory]
@@ -909,17 +1003,20 @@ public sealed class MutationChangedTests : IAsyncLifetime
         StrykerRuns.Should().HaveCount(2);
     }
 
-    [Fact]
-    public async Task FailingUnitTests_ExitOneWithNoStrykerRun()
+    [Theory]
+    [InlineData("App")]
+    [InlineData("Other")]
+    public async Task FailingUnitTests_ExitOneWithNoStrykerRun_OnceEveryProjectsRan(string failing)
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        ws.TestsExitCode = 1;
+        await EditAsync("Other/Gadget.cs", "class Gadget { int g; }");
+        ws.TestsExitCodes[failing] = 1;
 
         var outcome = await ws.RunAsync("--base", "base");
 
         outcome.ExitCode.Should().Be(1);
         outcome.Error.Should().Be("== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run\n");
-        ws.Runs.Should().ContainSingle();
+        ws.Runs.Should().Equal(UnitTestsOf("App"), UnitTestsOf("Other"));
     }
 
     [Fact]
@@ -928,6 +1025,8 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.RunAsync("--all");
 
         outcome.ExitCode.Should().Be(0);
+        outcome.Output.Should().StartWith("== unit tests\n== App\n");
+        ws.Runs.Where(run => run.Arguments is null).Should().Equal(UnitTestsOf(null));
         StrykerRuns.Select(run => run.Arguments).Should().SatisfyRespectively(
             app => app.Should().Equal("--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
             other => other.Should().Equal("--project", "Other.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"),
@@ -944,6 +1043,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         StrykerRuns.Select(run => run.Arguments![1]).Should().Equal("App.csproj", "Other.csproj", "Third.csproj");
         StrykerRuns.Should().OnlyContain(run => !run.Arguments!.Contains("**/App/Foo.cs"));
+        ws.Runs.Take(3).Should().Equal(UnitTestsOf("App"), UnitTestsOf("Other"), UnitTestsOf("Third"));
     }
 
     [Fact]

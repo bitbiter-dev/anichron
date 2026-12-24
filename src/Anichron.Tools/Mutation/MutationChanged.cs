@@ -8,14 +8,19 @@ namespace Anichron.Tools.Mutation;
 /// <para>
 /// What changed is every C# file since the merge-base, committed, staged, unstaged or untracked. A changed test file
 /// selects its subject in the project it tests (<see cref="TestSubjects"/>); the tests of a project that is no mutation
-/// target (<c>scripts/mutation-targets.sh</c>) are not mutated. Test changes that map to no source file refuse a local
-/// run unless the source files they cover are passed. The paths in <c>stryker-config.json</c>'s
+/// target (<c>scripts/mutation-targets.sh</c>) are not mutated. A changed <c>*Tests.cs</c> that names no source file
+/// refuses a local run unless the source files it covers are passed. The paths in <c>stryker-config.json</c>'s
 /// <c>since.ignore-changes-in</c> are left out of every list (<see cref="MutationSetup"/>).
 /// </para>
 /// <para>
+/// A deleted source or test support file plans nothing by itself: what used it is changed too. A deleted
+/// <c>*Tests.cs</c> selects its subject as a changed one does, and nothing when <c>&lt;Name&gt;.cs</c> is deleted with
+/// it. A rename is a deletion and a new file.
+/// </para>
+/// <para>
 /// A run goes through <c>scripts/stryker-sweep.sh</c> against the project's own unit test project, one after another
-/// under the heavy lock, each with its own <c>TMPDIR</c>; the unit suite runs once first, and a failing suite runs no
-/// Stryker. <c>--all</c> runs every target project whole.
+/// under the heavy lock, each with its own <c>TMPDIR</c>; the unit tests of the projects it mutates run first, and
+/// a failing one runs no Stryker. <c>--all</c> runs every target project whole, after the whole unit suite.
 /// </para>
 /// <para>
 /// CI's plan (<see cref="PlanEntry"/>) has one entry per run. A changed <c>*Tests.cs</c> that names no single source
@@ -23,11 +28,14 @@ namespace Anichron.Tools.Mutation;
 /// changed sources. A change a scoped run cannot see runs whole, locally as in the plan (<see cref="UnseenAsync"/>):
 /// </para>
 /// <list type="bullet">
-/// <item>its own project: a non-C# or deleted C# file in a target project or its unit test project;</item>
+/// <item>
+/// its own project: a non-C# file in a target project or its unit test project, a test support file (a C# file there
+/// that is no <c>*Tests.cs</c>), or a deleted <c>*Tests.cs</c> that names no source file;
+/// </item>
 /// <item>
 /// every target project: a root build input (<c>Directory.*</c>, <c>.editorconfig</c>, <c>stryker-config.json</c>, the
 /// solution), a central package change beyond its versions, a file in a project that is no mutation target, or a
-/// changed dotnet-stryker version; in the plan also a changed test file that names no source file;
+/// changed dotnet-stryker version;
 /// </item>
 /// <item>
 /// nothing: a version-only central package change, the lock file of a project that is no target, a file in no .NET
@@ -52,7 +60,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
     private MutationSetup setup = null!;
     private IReadOnlyList<string>? targets;
     private string mergeBase = null!;
-    private List<string> files = [];
+    private readonly SortedSet<string> files = [with(StringComparer.Ordinal)];
 
     private string Src => Path.Combine(root, "src");
 
@@ -63,6 +71,8 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
     private static string Joined(IEnumerable<string> paths) => string.Join(' ', paths);
 
     private static bool In(string folder, string file) => file.StartsWith($"{folder}/", StringComparison.Ordinal);
+
+    private static string TestedName(string test) => Path.GetFileName(test)[..^testSuffix.Length];
 
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
@@ -82,51 +92,29 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         var sources = await git.ChangedAsync(mergeBase, [$"{src}*.cs", .. setup.Unread], deleted: false, ct);
         var reasons = await UnseenAsync(sources, ct);
 
-        var mapped = new List<string>();
         var unmapped = new List<string>();
-        var sinceFolders = new HashSet<string>(StringComparer.Ordinal);
-        var support = new List<string>();
         var outsideTests = new List<string>();
         foreach (var path in sources.Select(path => path[src.Length..]))
         {
             var project = TestSubjects.ProjectOf(path);
             if (project is null)
-            {
-                mapped.Add(path);
-                continue;
-            }
-
-            if (!await IsTargetAsync(project, ct))
-            {
+                files.Add(path);
+            else if (!await IsTargetAsync(project, ct))
                 outsideTests.Add(path);
-                continue;
-            }
-
-            var file = Path.GetFileName(path);
-            var test = file.EndsWith(testSuffix, StringComparison.Ordinal);
-            var match = test ? TestSubjects.SubjectOf(Src, project, file[..^testSuffix.Length]) : null;
-            if (match is not null)
-            {
-                mapped.Add(match);
-                continue;
-            }
-
-            unmapped.Add(path);
-            if (test)
-                sinceFolders.Add(project);
+            else if (!path.EndsWith(testSuffix, StringComparison.Ordinal))
+                RunWhole(project, path);
+            else if (SubjectOf(project, path) is { } subject)
+                files.Add(subject);
             else
-                support.Add(path);
+                unmapped.Add(path);
         }
 
         foreach (var file in options.Explicit)
         {
             if (!File.Exists(Path.Combine(Src, file)))
                 throw new ToolStopException($"explicit source file not found under src/: {file}", 2);
-            mapped.Add(file);
+            files.Add(file);
         }
-
-        if (support.Count > 0 && options.Mode == MutationMode.Matrix)
-            reasons.Add($"changed test files that name no single source file: {Joined(support)}");
 
         if (unmapped.Count > 0 && options.Mode != MutationMode.Matrix)
         {
@@ -144,14 +132,13 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         if (outsideTests.Count > 0)
             await LineAsync(Notes, $"not mutated (tests of no mutation target project): {Joined(outsideTests)}");
 
-        if (mapped.Count == 0 && sinceFolders.Count == 0 && reasons.Count == 0 && whole.Count == 0)
+        if (files.Count == 0 && unmapped.Count == 0 && reasons.Count == 0 && whole.Count == 0)
             return await EmptyAsync($"nothing changed under src/ since {options.Base}; nothing to mutate");
 
         var projects = await TargetsAsync(ct);
-        files = [.. mapped.Distinct().Order(StringComparer.Ordinal)];
         var runs = projects
             .Where(project => whole.ContainsKey(MutationSetup.FolderOf(project))
-                || files.Exists(file => In(MutationSetup.FolderOf(project), file)))
+                || files.Any(file => In(MutationSetup.FolderOf(project), file)))
             .ToList();
         var outside = files.Where(file => !runs.Exists(project => In(MutationSetup.FolderOf(project), file))).ToList();
         if (outside.Count > 0)
@@ -160,7 +147,9 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         if (reasons.Count > 0)
             return await FullAsync(string.Join("; ", reasons), ct);
 
-        var sinceRuns = projects.Where(project => options.Mode == MutationMode.Matrix && sinceFolders.Contains(MutationSetup.FolderOf(project))).ToList();
+        var sinceRuns = projects
+            .Where(project => unmapped.Exists(path => TestSubjects.ProjectOf(path) == MutationSetup.FolderOf(project)))
+            .ToList();
         foreach (var project in runs)
         {
             var folder = MutationSetup.FolderOf(project);
@@ -178,9 +167,9 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
 
     /// <summary>
     /// The reasons to run every target project whole, from the changed paths beyond <paramref name="sources"/>; the
-    /// projects to run whole go in <see cref="whole"/>.
+    /// projects to run whole go in <see cref="whole"/>, the subjects of deleted tests in <see cref="files"/>.
     /// </summary>
-    /// <param name="sources">The changed C# files.</param>
+    /// <param name="sources">The changed C# files that still exist.</param>
     /// <param name="ct">A signal.</param>
     private async Task<List<string>> UnseenAsync(IReadOnlyList<string> sources, CancellationToken ct)
     {
@@ -188,7 +177,8 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         var roots = new List<string>();
         var beyond = new List<string>();
         var changed = await git.ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, ct);
-        foreach (var path in changed.Except(sources).Select(path => path[src.Length..]))
+        var paths = changed.Except(sources).Select(path => path[src.Length..]).ToList();
+        foreach (var path in paths)
         {
             if (path == "Directory.Packages.props")
             {
@@ -202,7 +192,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             }
             else if (path.Contains('/', StringComparison.Ordinal))
             {
-                await ClassifyAsync(path, beyond, ct);
+                await ClassifyAsync(path, paths, beyond, ct);
             }
         }
 
@@ -221,28 +211,50 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
 
     /// <summary>
     /// Runs the target project a changed path in a project folder reaches whole, or adds the path to
-    /// <paramref name="beyond"/> when it reaches every target project.
+    /// <paramref name="beyond"/> when it reaches every target project. A C# file here is a deleted one.
     /// </summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
+    /// <param name="paths">Every such path.</param>
     /// <param name="beyond">The paths changed outside every target project.</param>
     /// <param name="ct">A signal.</param>
-    private async Task ClassifyAsync(string path, List<string> beyond, CancellationToken ct)
+    private async Task ClassifyAsync(string path, List<string> paths, List<string> beyond, CancellationToken ct)
     {
         var folder = MutationSetup.FolderOf(path);
         var project = TestSubjects.ProjectOf(path);
+        var csharp = path.EndsWith(".cs", StringComparison.Ordinal);
         if (project is not null)
         {
-            if (await IsTargetAsync(project, ct))
+            if (!await IsTargetAsync(project, ct))
+                return;
+            if (path.EndsWith(testSuffix, StringComparison.Ordinal))
+                SelectDeletedTest(project, path, paths);
+            else if (!csharp)
                 RunWhole(project, path);
         }
         else if (await IsTargetAsync(folder, ct))
         {
-            RunWhole(folder, path);
+            if (!csharp)
+                RunWhole(folder, path);
         }
         else if (path != $"{folder}/packages.lock.json" && setup.SolutionFolders.Contains(folder))
         {
             beyond.Add(path);
         }
+    }
+
+    /// <summary>
+    /// Selects a deleted test's subject, or runs its project whole when it names none; a subject deleted with it has no
+    /// mutants left.
+    /// </summary>
+    /// <param name="project">The project it tested.</param>
+    /// <param name="test">The deleted test file.</param>
+    /// <param name="paths">The changed paths, every deleted C# file among them.</param>
+    private void SelectDeletedTest(string project, string test, List<string> paths)
+    {
+        if (SubjectOf(project, test) is { } subject)
+            files.Add(subject);
+        else if (!paths.Exists(path => In(project, path) && Path.GetFileName(path) == $"{TestedName(test)}.cs"))
+            RunWhole(project, test);
     }
 
     /// <summary>
@@ -264,6 +276,9 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             }
         }
     }
+
+    private string? SubjectOf(string project, string test)
+        => TestSubjects.SubjectOf(Src, project, TestedName(test));
 
     private void RunWhole(string folder, string path)
     {
@@ -345,15 +360,14 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             .. FilesOf(project).SelectMany(file => new[] { "-m", $"!**/{file}" })];
 
     /// <summary>
-    /// Runs the unit suite once, then <c>scripts/stryker-sweep.sh</c> over each project, one after another under the
+    /// Runs the unit tests once, then <c>scripts/stryker-sweep.sh</c> over each project, one after another under the
     /// heavy lock, each with a <c>TMPDIR</c> of its own; the worst exit status wins.
     /// </summary>
     /// <param name="runs">Each project's csproj path and its arguments.</param>
     /// <param name="ct">A signal.</param>
     private async Task<int> RunProjectsAsync(IReadOnlyList<(string Project, IReadOnlyList<string> Args)> runs, CancellationToken ct)
     {
-        await LineAsync(output, "== unit tests");
-        if (await scripts.UnitTestsAsync(root, ct) != 0)
+        if (!await UnitTestsPassAsync(runs.Select(run => MutationSetup.FolderOf(run.Project)), ct))
         {
             await LineAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
             return 1;
@@ -372,5 +386,26 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         }
 
         return worst;
+    }
+
+    /// <summary>Whether every unit test passes: those of <paramref name="projects"/>, or the whole suite for <c>--all</c>.</summary>
+    /// <param name="projects">The folders of the projects to mutate.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> UnitTestsPassAsync(IEnumerable<string> projects, CancellationToken ct)
+    {
+        if (options.All)
+        {
+            await LineAsync(output, "== unit tests");
+            return await scripts.UnitTestsAsync(root, null, ct) == 0;
+        }
+
+        var passed = true;
+        foreach (var project in projects)
+        {
+            await LineAsync(output, $"== {project}: unit tests");
+            passed &= await scripts.UnitTestsAsync(root, project, ct) == 0;
+        }
+
+        return passed;
     }
 }
