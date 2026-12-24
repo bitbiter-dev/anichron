@@ -882,6 +882,16 @@ echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
 run count mira
 assert_eq 'count of a user off the NAS succeeds' 0 "$status"
 assert_lacks 'and shows no share' 'share' "$out"
+jq -nc '[range(3000) | {id: "asset-\(.)", path: "2024/a folder with a long name/still number \(.).jpg",
+  deleted: false, liked: false, starred: false, hidden: false}]' | sed 's/^/1 /' > "$work/psql-out"
+rm -f "$testbed/.count-nora.json"
+run count nora
+run count nora
+assert_eq 'count of a library larger than one argument may hold succeeds' 0 "$status"
+assert_out 'and counts it whole' 'nora: 3000 active, 0 soft-deleted'
+assert_out 'and compares it with the last count' 'soft-deleted 0, restored 0, moved 0, new 0, gone 0, interactions changed 0'
+assert_eq 'and keeps it whole' 3000 "$(jq '.assets | length' "$testbed/.count-nora.json")"
+
 echo '0 []' > "$work/psql-out"
 run count nobody
 assert_ran 'count of an unknown user fails' 1 'no user nobody' "$status" "$out"

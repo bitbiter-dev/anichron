@@ -1032,11 +1032,13 @@ SQL
   read -r users assets <<<"$found"
   [ "${users:-0}" -gt 0 ] || die "no user $1"
   at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  jq -nr --arg user "$1" --argjson now "$assets" --slurpfile before <(cat "$file" 2>/dev/null || echo null) '
+  printf '%s\n' "$assets" >"$file.now"
+  jq -nr --arg user "$1" --slurpfile now "$file.now" --slurpfile before <(cat "$file" 2>/dev/null || echo null) '
     def marks: [if .liked then "liked" else empty end, if .starred then "starred" else empty end,
       if .hidden then "hidden" else empty end] | if length == 0 then "none" else join(" ") end;
     def line: "  \(.id) \(.path)";
-    ($now | map(select(.deleted | not))) as $active
+    $now[0] as $now
+    | ($now | map(select(.deleted | not))) as $active
     | "\($user): \($active | length) active, \($now | map(select(.deleted)) | length) soft-deleted;"
       + " \($active | map(select(.liked)) | length) liked, \($active | map(select(.starred)) | length) starred,"
       + " \($active | map(select(.hidden)) | length) hidden",
@@ -1054,7 +1056,8 @@ SQL
       | "since the count at \($before[0].at): " + ([$changes[] | "\(.[0]) \(.[1] | length)"] | join(", ")),
         ($changes[] | select(.[1] | length > 0) | "\(.[0]):", .[1][])
     end'
-  jq -nc --arg at "$at" --argjson assets "$assets" '{at: $at, assets: $assets}' >"$file"
+  jq -c --arg at "$at" '{at: $at, assets: .}' "$file.now" >"$file"
+  rm -f "$file.now"
   admin="$(admin_login)" || true
   id="$([ -z "$admin" ] || user_id "$admin" "$1")" || true
   crawl="$([ -z "$id" ] || latest_crawl "$admin" "$id")" || true
