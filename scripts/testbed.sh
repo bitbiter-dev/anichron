@@ -72,7 +72,7 @@
 #   scratch                  deletes the user scratch, once no work runs on it, and
 #                            leaves testbed/scratch an empty folder.
 #   hide <user> <count>      hides that many of the user's shown memories, now, from
-#                            outside features/, so the checklist's cases stay.
+#                            outside features/.
 #   age-hides <user> <days>  moves the user's hides that many days back.
 #   unsee <user>             marks every day unseen.
 #   unvisit <user>           forgets the visits of the library's lists.
@@ -536,6 +536,11 @@ SQL
   say "$1 is queued ($backdated finished items backdated)"
 }
 
+# above_0 <number>: exits with a usage error on anything but a whole number above 0.
+above_0() {
+  [[ "$1" =~ ^[1-9][0-9]*$ ]] || { echo "not a whole number above 0: $1" >&2; exit 2; }
+}
+
 unsee() {
   local days
   days="$(change "$1" "no user $1" <<'SQL'
@@ -571,6 +576,7 @@ SQL
 }
 
 hide() {
+  above_0 "$2"
   local users shown hidden
   read -r users shown hidden < <(sql "$1" "$2" <<'SQL'
 WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
@@ -612,6 +618,7 @@ SQL
 }
 
 age_hides() {
+  above_0 "$2"
   local aged
   aged="$(change "$1" "$1 has hidden no memories" "$2" <<'SQL'
 WITH aged AS (
@@ -680,11 +687,12 @@ end_timer() {
 }
 
 outage() {
+  above_0 "$1"
   [ -f "$outage_timer" ] || [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
   end_timer
   : >"$outage_timer"
   compose stop anichron-api
-  (sleep "$1"; start_api; rm -f "$outage_timer") </dev/null >/dev/null 2>&1 &
+  (trap '' HUP; sleep "$1"; start_api; rm -f "$outage_timer") </dev/null >/dev/null 2>&1 &
   printf '%s\n' "$!" >"$outage_timer"
   say "the API is stopped for $1 seconds"
 }
@@ -727,11 +735,13 @@ down() {
 }
 
 # prepare [scenario]: puts the scenario's folder, or every one's that has run, back to its subjects, and
-# crawls what that changed; prints the generator's JSON.
+# crawls what that changed, twice: undoing a swap can remove both files for one crawl
+# (docs/architecture/ingestion.md). Prints the generator's JSON.
 prepare() {
   local before
-  before="$(generator prepare "$@")"
+  before="$(generator prepare "$@")" || die "cannot put the scenarios' files back"
   if [ "$(jq .changed <<<"$before")" = true ]; then
+    crawl >&2
     crawl >&2
   fi
   printf '%s\n' "$before"
@@ -755,12 +765,18 @@ baseline() {
   setup
   build_image
   prepare >/dev/null
+  : >"$testbed/.scenarios"
   for name in mira alice; do
     unhide "$name"
     unsee "$name"
     unvisit "$name"
     default_settings "$name"
   done
+}
+
+# usage: the header's first paragraph.
+usage() {
+  sed -n '2,/^#$/{/^#$/d;s/^# \{0,1\}//;p;}' "$0"
 }
 
 # arity <command>: how many arguments the command takes; a scenario takes none.
@@ -773,7 +789,7 @@ arity() {
 }
 
 # The commands a check in tools/hands-on/checks.json may run, besides every scenario.
-checkable=(fast normal expire-session unlock due scratch hide age-hides unsee unvisit default-settings outage outage-end)
+checkable=(fast normal crawl expire-session unlock due scratch hide age-hides unsee unvisit default-settings outage outage-end)
 
 # arities [command]...: each command's number of arguments, as one JSON object: every command a check may
 # run, or the ones named, failing on a name a check may not run.
@@ -794,12 +810,6 @@ case "${1:-}" in
   "" | arities | -h | --help) ;;
   *) [ $# -eq $(($(arity "$1") + 1)) ] || exit 2 ;;
 esac
-case "${1:-}" in
-  hide | age-hides) amount="$3" ;;
-  outage) amount="$2" ;;
-  *) amount=1 ;;
-esac
-[[ "$amount" =~ ^[1-9][0-9]*$ ]] || { echo "not a number above 0: $amount" >&2; exit 2; }
 
 case "${1:-}" in
   "") up ;;
@@ -830,7 +840,7 @@ case "${1:-}" in
   *)
     scenarios="$(names scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$scenarios" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | logs <since> <until> | expire-session <user> | unlock | due <kind> | baseline | scratch | hide <user> <count> | age-hides <user> <days> | unsee <user> | unvisit <user> | default-settings <user> | outage <seconds> | outage-end | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$scenarios")" >&2
+      { usage; echo "scenarios: $(jq -r 'join(", ")' <<<"$scenarios")"; } >&2
       exit 2
     fi
     build_image

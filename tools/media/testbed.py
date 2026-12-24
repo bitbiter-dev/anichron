@@ -8,7 +8,7 @@
                                          JSON whether that changed anything, and the paths its Before state hides and stars
     python testbed.py scenario <name>
 
-`cases` and `scenarios` run on a bare Python: only the makers import the drawing tools.
+`cases` and `scenarios` run on a bare Python.
 """
 
 import argparse
@@ -645,6 +645,10 @@ class Scenario:
     def folder(self) -> str:
         return f"mira/features/scenarios/{self.acts_on or self.name}"
 
+    def in_library(self, names: tuple[str, ...]) -> list[str]:
+        """The files' paths as mira's library knows them."""
+        return [f"{self.folder().removeprefix('mira/')}/{name}" for name in names]
+
     def before_line(self) -> str:
         done = [f"the command {does} {' and '.join(LABELS[name] for name in names)}"
                 for does, names in (("hides", self.hides), ("stars", self.stars)) if names]
@@ -819,6 +823,25 @@ def prepare(scenario: Scenario, files: list[File]) -> bool:
         changed.append(True)
     changed += [write(file)[1] for file in files]
     return any(changed) | (prune({f.path for f in files}, set(), (folder,)) > 0)
+
+
+def prepare_named(name: str, zone: ZoneInfo) -> dict:
+    """Prepares one scenario; one that acts on another's folder is left alone."""
+    scenario = next(s for s in SCENARIOS if s.name == name)
+    changed = bool(scenario.subjects) and prepare(scenario, _subjects(zone)[name])
+    return {"changed": changed, "hide": scenario.in_library(scenario.hides), "star": scenario.in_library(scenario.stars)}
+
+
+def prepare_ran(zone: ZoneInfo) -> dict:
+    """Prepares every scenario marked as run; changed until the marks are emptied, once a crawl has read the folders."""
+    ran, files = kept_folders(), _subjects(zone)
+    for scenario in (s for s in SCENARIOS if s.subjects and s.folder() in ran):
+        prepare(scenario, files[scenario.name])
+    return {"changed": bool(ran), "hide": [], "star": []}
+
+
+def _subjects(zone: ZoneInfo) -> dict[str | None, list[File]]:
+    return {c.scenario: c.files for c in cases(zone)}
 
 
 # --- background --------------------------------------------------------------------------------------------------
@@ -1130,8 +1153,8 @@ def main() -> None:
     commands.add_parser("checklist")
     commands.add_parser("cases")
     commands.add_parser("scenarios")
-    undo = commands.add_parser("prepare")
-    undo.add_argument("name", nargs="?", choices=[s.name for s in SCENARIOS])
+    prepared = commands.add_parser("prepare")
+    prepared.add_argument("name", nargs="?", choices=[s.name for s in SCENARIOS])
     run = commands.add_parser("scenario")
     run.add_argument("name", choices=[s.name for s in SCENARIOS])
     args = parser.parse_args()
@@ -1144,18 +1167,7 @@ def main() -> None:
     if args.command == "cases":
         print(json.dumps([c.id for c in cases(zone)]))
     if args.command == "prepare":
-        ran = kept_folders()
-        chosen = [s for s in SCENARIOS if s.subjects and (s.name == args.name if args.name else s.folder() in ran)]
-        files = {c.scenario: c.files for c in cases(zone)}
-        changed = [prepare(s, files[s.name]) for s in chosen]
-        if not args.name:
-            (ROOT / MARKS).write_text("")
-        named = chosen if args.name else []
-
-        def in_library(names: str) -> list[str]:
-            return [f"{s.folder().split('/', 1)[1]}/{name}" for s in named for name in getattr(s, names)]
-
-        print(json.dumps({"changed": any(changed), "hide": in_library("hides"), "star": in_library("stars")}))
+        print(json.dumps(prepare_named(args.name, zone) if args.name else prepare_ran(zone)))
     if args.command == "scenarios":
         print(json.dumps([s.name for s in SCENARIOS]))
     if args.command == "scenario":

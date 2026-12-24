@@ -97,7 +97,8 @@ case "\$method \$url" in
     [ -f "$work/scratch-user" ] && body='[{"username":"mira","id":"m"},{"username":"scratch","id":"s"}]' ;;
   *userId=m) body='[{"rootPath":"/data/originals/mira","id":"c"}]' ;;
   *userId=a) body='[{"rootPath":"/data/originals/alice","id":"d"}]' ;;
-  *'/admin/work-items') body='{"id":"w","status":"Succeeded"}' ;;
+  *'/admin/work-items')
+    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}' ;;
   *) body='{}' ;;
 esac
 printf '%s\n%s' "\$body" "\$code"
@@ -563,7 +564,7 @@ assert_eq 'a scenario run again succeeds' 0 "$status"
 before "$crawl_call" 'psql' && before 'psql' "$move_call" \
   && pass 'it crawls the reset folder, then sets the Before state, then acts' \
   || fail 'it crawls the reset folder, then sets the Before state, then acts' "$crawl_call, psql, $move_call" "$(cat "$work/calls")"
-assert_eq 'and crawls what it did too' 2 "$(grep -c '^/admin/work-items$' "$work/calls")"
+assert_eq 'and crawls twice for the reset, once for what it did' 3 "$(grep -c '^/admin/work-items$' "$work/calls")"
 called 'name=mira -v value={"features/a.jpg":"hide","features/b.jpg":"star"}' && pass 'the paths reach psql as a value' \
   || fail 'the paths reach psql as a value' 'value={...}' "$(cat "$work/calls")"
 echo '2 1' > "$work/psql-out"
@@ -581,8 +582,17 @@ echo "baseline"
 echo '1 1' > "$work/psql-out"
 echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
 echo '{"changed": true, "hide": [], "star": []}' > "$work/prepare-out"
-touch "$work/api-stopped" "$testbed/.outage"
+touch "$work/api-stopped" "$testbed/.outage" "$work/crawl-fails"
+echo mira/features/scenarios/move > "$testbed/.scenarios"
 run baseline
+assert_eq 'baseline whose crawl fails fails' 1 "$status"
+[ -s "$testbed/.scenarios" ] && pass 'and keeps the marks, so the next one crawls' \
+  || fail 'and keeps the marks, so the next one crawls' 'a mark' 'none'
+rm "$work/crawl-fails"
+touch "$work/api-stopped" "$testbed/.outage"
+echo 'Jwt__AccessTokenMinutes=1' > "$testbed/knobs.env"
+run baseline
+[ ! -s "$testbed/.scenarios" ] && pass 'baseline empties the marks once crawled' || fail 'baseline empties the marks once crawled' 'none' 'a mark'
 assert_eq 'baseline succeeds' 0 "$status"
 outage_over && pass 'baseline ends an outage' || fail 'baseline ends an outage' 'the API started' "$(cat "$work/calls")"
 [ ! -e "$testbed/knobs.env" ] && pass 'and returns to normal mode' || fail 'and returns to normal mode' 'no knobs.env' 'one'
@@ -612,7 +622,7 @@ echo "arities"
 
 run arities
 assert_eq 'arities lists every command a check may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"move":0,"restore":0}' "$out"
+  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"move":0,"restore":0}' "$out"
 run arities due unlock restore
 assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
 for command in logs baseline; do

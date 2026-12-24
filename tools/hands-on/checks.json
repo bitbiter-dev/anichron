@@ -441,7 +441,7 @@
         },
         {
           "id": "home.unseen-badge",
-          "text": "In Light and in Dark, an unseen recent day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour; a seen day has none.",
+          "text": "Watch one recent day to its last memory. In Light and in Dark, an unseen recent day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour; the watched day has none.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
           "refs": ["#968", "#1006"]
@@ -532,6 +532,13 @@
           "refs": ["#1001", "#1076"]
         },
         {
+          "id": "hidden-removed.removed-list",
+          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
+          "devices": ["iphone-safari"],
+          "blocking": true,
+          "refs": ["#634"]
+        },
+        {
           "id": "hidden-removed.leaving-motion",
           "text": "Unhide two in Hidden, hide two in Undated and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden and Undated brings them back. With Reduce Motion on, all cut.",
           "devices": ["iphone-safari", "android-chrome"],
@@ -558,13 +565,6 @@
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#656"]
-        },
-        {
-          "id": "hidden-removed.removed-list",
-          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
-          "devices": ["iphone-safari"],
-          "blocking": true,
-          "refs": ["#634"]
         },
         {
           "id": "hidden-removed.select-all",
@@ -1407,11 +1407,19 @@
         },
         {
           "id": "library.scenario-swap",
-          "text": "Press r: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the first crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
           "command": ["swap"]
+        },
+        {
+          "id": "library.scenario-swap-crawled",
+          "text": "Press r, right after the check before: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the second crawl.",
+          "devices": ["laptop"],
+          "blocking": true,
+          "refs": ["#727", "#1240"],
+          "command": ["crawl"]
         },
         {
           "id": "library.scenario-live-delete-mov",

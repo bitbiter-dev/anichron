@@ -513,7 +513,7 @@ class Commands(InRoot):
         self.assertEqual({"changed": False, "hide": [], "star": []}, json.loads(result.stdout))
         self.assertEqual({}, self.contents("mira/features/scenarios/delete"))
 
-    def test_prepare_without_a_name_undoes_every_scenario_that_ran_and_empties_the_marks(self):
+    def test_prepare_without_a_name_undoes_every_scenario_that_ran_until_the_marks_are_emptied(self):
         for name in ("move", "delete", "incomplete-walk"):
             self.subjects(name)
             self.run_testbed("scenario", name)
@@ -524,7 +524,8 @@ class Commands(InRoot):
         self.assertEqual({"subject.jpg", "IMG_0500.HEIC", "IMG_0500.MOV", "undated.bmp"},
                          set(self.contents(f"{folder}/delete")))
         self.assertEqual({"kept.jpg", "gone.jpg", "locked/inside.jpg"}, set(self.contents(f"{folder}/incomplete-walk")))
-        self.assertEqual("", (self.root / ".scenarios").read_text())
+        self.assertTrue(json.loads(self.run_testbed("prepare").stdout)["changed"])
+        (self.root / ".scenarios").write_text("")
         self.assertEqual({"changed": False, "hide": [], "star": []}, json.loads(self.run_testbed("prepare").stdout))
 
     def test_incomplete_walk_locks_the_folder_and_its_end_unlocks_it(self):

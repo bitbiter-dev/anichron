@@ -59,7 +59,7 @@ internal static partial class Checks
                 yield return $"{where}: unknown device {Text(device)}";
         }
 
-        foreach (var name in Backticked().Matches(Text(check?["text"]) ?? "").Select(match => match.Groups[1].Value).Where(name => !cases.Contains(name)))
+        foreach (var name in Backticked().Matches($"{Text(check?["text"])}").Select(match => match.Groups[1].Value).Where(name => !cases.Contains(name)))
             yield return $"{where}: unknown case {name}";
         if (check?["command"] is { } command && CommandError(where, command, commands) is { } commandError)
             yield return commandError;
