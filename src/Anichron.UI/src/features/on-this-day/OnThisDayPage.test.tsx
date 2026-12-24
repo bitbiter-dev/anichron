@@ -899,7 +899,9 @@ describe('a thumbnail that fails to load', () => {
       await fails(first);
 
       expect(refreshes).toBe(3);
-      expect(pictureIn(other)).not.toBe(first);
+      const second = pictureIn(other) as HTMLImageElement;
+      expect(second).not.toBe(first);
+      expect(second.getAttribute('src')).toBe(thumbnail(ids.yesterday2024));
     });
 
     it('shares one renewal with the others failing at the same time', async () => {
