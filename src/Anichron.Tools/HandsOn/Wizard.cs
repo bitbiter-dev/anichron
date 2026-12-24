@@ -232,7 +232,8 @@ internal sealed partial class Wizard
                 return true;
             if (outcome == Outcome.Undo)
             {
-                position = await answers.UndoAsync();
+                await answers.UndoAsync();
+                position = answers.NextFrom(0);
             }
             else if (atCheck)
             {

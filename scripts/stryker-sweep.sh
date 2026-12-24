@@ -7,6 +7,9 @@
 # and the solution passed explicitly. Paths in the arguments are relative to
 # src/.
 #
+# The dots reporter's line, a character per tested mutant, is shown as a count
+# at most every STRYKER_PROGRESS_SECONDS (default 30) and once at its end.
+#
 # Exit: Stryker's own status, or 1 when --project is missing, the project has
 # no unit test project, the restore fails, or Stryker logged that it could not
 # analyse a project (it then leaves that project unmutated and still reports a
@@ -42,12 +45,76 @@ for ((i = 0; i < ${#args[@]}; i++)); do
 done
 args+=(--config-file ../stryker-config.json --solution ../Anichron.slnx --test-project "../$tests")
 
+# say_count: shows show_dots' counts.
+say_count() {
+  echo "mutation progress: $tested of $total tested, $survived survived, $timed_out timed out, $errored errored"
+  shown=$SECONDS
+}
+
+# count_mark: adds the mark show_dots holds, if any, to its counts.
+count_mark() {
+  case "$mark" in
+    '') return ;;
+    S) survived=$((survived + 1)) ;;
+    T) timed_out=$((timed_out + 1)) ;;
+    E) errored=$((errored + 1)) ;;
+  esac
+  mark=''
+  tested=$((tested + 1))
+  if [ "$tested" -lt "$total" ] && [ $((SECONDS - shown)) -ge "${STRYKER_PROGRESS_SECONDS:-30}" ]; then
+    say_count
+  fi
+}
+
+# show_dots <total>: counts the dots reporter's marks until <total> are in, and
+# shows any other text among them. A mark is held until the next character
+# tells it from the first letter of a text.
+show_dots() {
+  local char rest in_dots=false
+  total=$1 tested=0 survived=0 timed_out=0 errored=0 mark='' shown=$SECONDS
+  while IFS= read -r -n 1 char; do
+    case "$char" in
+      [.STE])
+        count_mark
+        mark=$char
+        in_dots=true ;;
+      $'\e')
+        count_mark
+        IFS= read -r -dm rest ;;
+      '')
+        count_mark
+        [ "$tested" -lt "$total" ] || break
+        $in_dots || echo
+        in_dots=false ;;
+      *)
+        [ "$char" != '[' ] || count_mark
+        IFS= read -r rest
+        printf '%s\n' "$mark$char$rest"
+        mark=''
+        in_dots=false ;;
+    esac
+  done
+  count_mark
+  say_count
+}
+
+# show_output: shows Stryker's output from stdin, its dots as counts.
+show_output() {
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    printf '%s\n' "$line"
+    if [[ "$line" =~ ([0-9]+)\ +total\ mutants\ will\ be\ tested ]]; then
+      show_dots "${BASH_REMATCH[1]}"
+    fi
+  done
+}
+
 dotnet restore Anichron.slnx || exit 1
 
 log=$(mktemp "${TMPDIR:-/tmp}/stryker-sweep.XXXXXXXX")
 trap 'rm -f "$log"' EXIT
 
-(cd "$project" && dotnet stryker "${args[@]}") 2>&1 | tee "$log"
+(cd "$project" && dotnet stryker "${args[@]}") 2>&1 | tee "$log" | show_output
 status=${PIPESTATUS[0]}
 
 if dropped=$(grep -oE 'Analysis of project [^ ]+ failed' "$log"); then
