@@ -7,6 +7,7 @@
     python testbed.py prepare [<name>]   puts a scenario, or every one that has run, back to its subjects; prints as
                                          JSON whether that changed anything, and the paths its Before state hides and stars
     python testbed.py scenario <name>
+    python testbed.py stage-video <share>   a new video, the only file in <share>/.incoming/
 
 `cases` and `scenarios` run on a bare Python.
 """
@@ -34,6 +35,9 @@ STASH = "stash"
 MARKS = ".scenarios"
 RECIPES = ".recipes.json"
 LIBRARIES = ("mira", "alice")
+STAGED = ".incoming"
+STAGED_SECONDS = 120
+STAGED_SIZE = (1920, 1080)
 
 FEATURE = (1200, 900)
 BACKGROUND = (640, 480)
@@ -1078,6 +1082,21 @@ def prune(paths: set[str], kept: set[str], roots: tuple[str, ...] = LIBRARIES) -
     return len(stale)
 
 
+# --- the storage-failure drill --------------------------------------------------------------------------------
+
+
+def stage_video(share: Path, now: datetime) -> Path:
+    """Writes a STAGED_SECONDS video labelled with the time, as the only file in the share's .incoming/."""
+    incoming = share / STAGED
+    incoming.mkdir(exist_ok=True)
+    for old in incoming.iterdir():
+        if not old.is_dir() or old.is_symlink():
+            old.unlink()
+    target = incoming / f"staged {now:%Y-%m-%d %H%M%S}.mp4"
+    _video(target, STAGED_SECONDS, ("Staged video", f"{now:%Y-%m-%d %H:%M:%S} UTC"), size=STAGED_SIZE)
+    return target
+
+
 # --- checklist ---------------------------------------------------------------------------------------------------
 
 
@@ -1157,6 +1176,8 @@ def main() -> None:
     prepared.add_argument("name", nargs="?", choices=[s.name for s in SCENARIOS])
     run = commands.add_parser("scenario")
     run.add_argument("name", choices=[s.name for s in SCENARIOS])
+    staged = commands.add_parser("stage-video")
+    staged.add_argument("share", type=Path)
     args = parser.parse_args()
     zone = ZoneInfo(os.environ.get("TZ") or "UTC")
 
@@ -1179,6 +1200,9 @@ def main() -> None:
                 marks.write(f"{scenario.folder()}\n")
         print(f"{scenario.title}: done. After the crawl: {scenario.after}")
         print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")
+    if args.command == "stage-video":
+        target = stage_video(args.share, datetime.now(timezone.utc))
+        print(f"staged {target.relative_to(args.share)}")
 
 
 if __name__ == "__main__":

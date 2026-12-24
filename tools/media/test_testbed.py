@@ -553,5 +553,34 @@ class Commands(InRoot):
         self.assertIn("(choose from 'move', 'copy',", result.stderr)
 
 
+
+class StagedVideo(unittest.TestCase):
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.share = Path(folder.name)
+        self.now = datetime(2026, 12, 24, 9, 5, 7)
+
+    def test_is_the_only_file_in_incoming_and_holds_the_time(self):
+        incoming = self.share / ".incoming"
+        incoming.mkdir()
+        (incoming / "staged 2026-12-23 080000.mp4").write_bytes(b"old")
+        (incoming / "kept").mkdir()
+        made = []
+        with mock.patch.object(testbed, "_video", lambda target, *args, **options: (made.append((target, args, options)),
+                                                                                     target.write_bytes(b"new"))):
+            target = testbed.stage_video(self.share, self.now)
+        self.assertEqual(incoming / "staged 2026-12-24 090507.mp4", target)
+        self.assertEqual(["kept", "staged 2026-12-24 090507.mp4"], sorted(os.listdir(incoming)))
+        self.assertEqual([(target, (120, ("Staged video", "2026-12-24 09:05:07 UTC")), {"size": (1920, 1080)})], made)
+
+    def test_makes_incoming_and_writes_a_video_there(self):
+        with mock.patch.object(testbed, "STAGED_SECONDS", 1), mock.patch.object(testbed, "STAGED_SIZE", (160, 120)):
+            target = testbed.stage_video(self.share, self.now)
+        self.assertEqual(b"ftyp", target.read_bytes()[4:8])
+        self.assertEqual([".incoming"], os.listdir(self.share))
+
+
 if __name__ == "__main__":
     unittest.main()

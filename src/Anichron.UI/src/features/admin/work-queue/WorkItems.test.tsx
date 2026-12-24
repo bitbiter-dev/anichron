@@ -1888,7 +1888,7 @@ describe('the result', () => {
     [
       'CompactPreview',
       'Compact previews',
-      { kind: 'CompactPreview', converted: 0, failed: 0, remaining: 0 },
+      { kind: 'CompactPreview', converted: 0, failed: 0, remaining: 0, waitingForSpace: 0 },
       [['Made', '0']],
     ],
     [
@@ -1947,6 +1947,28 @@ describe('the result', () => {
       ['Orphaned files', '0'],
       ['Their size', '1 B'],
       ['Storage folders gone', '1'],
+    ]);
+  });
+
+  it('shows how many compact previews wait for space', async () => {
+    const result = await shown(
+      workItem(1, {
+        kind: 'CompactPreview',
+        status: 'Succeeded',
+        result: {
+          kind: 'CompactPreview',
+          converted: 3,
+          failed: 0,
+          remaining: 0,
+          waitingForSpace: 7,
+        },
+      }),
+      'Compact previews',
+    );
+
+    expect(result.fields).toEqual([
+      ['Made', '3'],
+      ['Waiting for space', '7'],
     ]);
   });
 
@@ -2010,6 +2032,7 @@ describe('the result', () => {
           ['Unsupported', '2'],
           ['Links', '1'],
           ['Waiting to retry', '3'],
+          ['Waiting for space', '0'],
         ],
         notes: [],
       },
@@ -2050,6 +2073,7 @@ describe('the result', () => {
       ['Unsupported', '4'],
       ['Links', '0'],
       ['Waiting to retry', '0'],
+      ['Waiting for space', '0'],
     ]);
     expect(cards().at(-1)).toEqual({
       title: 'Missing files',
@@ -2059,6 +2083,31 @@ describe('the result', () => {
       ],
       notes: [],
     });
+  });
+
+  it('warns that files wait for space on the proxy disk', async () => {
+    const { container } = await opened(crawled({ waitingForSpace: 4 }), 'Crawl');
+
+    expect(cards()[1]).toEqual({
+      title: 'Not read',
+      fields: [
+        ['Failed', '10'],
+        ['Unsupported', '2'],
+        ['Links', '1'],
+        ['Waiting to retry', '3'],
+        ['Waiting for space', '4'],
+      ],
+      notes: ['The proxy disk is short of space: 4 new or changed files wait for the next crawl.'],
+    });
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says that one file waits for space', async () => {
+    await opened(crawled({ waitingForSpace: 1 }), 'Crawl');
+
+    expect(cardOf('Not read')).toHaveTextContent(
+      'The proxy disk is short of space: 1 new or changed file waits for the next crawl.',
+    );
   });
 
   it('says why missing files were not looked for after an incomplete walk', async () => {
@@ -2131,6 +2180,12 @@ describe('the summary', () => {
     ],
     ['Crawl', 'Crawl', { ...results.Crawl, found: 1, processed: 1, failed: 0 }, '1 of 1 checked'],
     [
+      'Crawl',
+      'Crawl',
+      { ...results.Crawl, found: 9, processed: 4, failed: 2, waitingForSpace: 3 },
+      '4 of 9 checked · 2 failed · 3 waiting for space',
+    ],
+    [
       'BurstDetection',
       'Burst detection',
       { ...results.BurstDetection, checked: 15, created: 2 },
@@ -2151,13 +2206,19 @@ describe('the summary', () => {
     [
       'CompactPreview',
       'Compact previews',
-      { kind: 'CompactPreview', converted: 200, failed: 1, remaining: 2907 },
+      { kind: 'CompactPreview', converted: 200, failed: 1, remaining: 2907, waitingForSpace: 0 },
       '200 made · 2,907 left · 1 failed',
     ],
     [
       'CompactPreview',
       'Compact previews',
-      { kind: 'CompactPreview', converted: 0, failed: 0, remaining: 0 },
+      { kind: 'CompactPreview', converted: 2, failed: 1, remaining: 0, waitingForSpace: 1200 },
+      '2 made · 1 failed · 1,200 waiting for space',
+    ],
+    [
+      'CompactPreview',
+      'Compact previews',
+      { kind: 'CompactPreview', converted: 0, failed: 0, remaining: 0, waitingForSpace: 0 },
       '0 made',
     ],
     ['AssetPurge', 'Purge', { ...results.AssetPurge, purged: 12 }, '12 forgotten'],
@@ -2225,7 +2286,13 @@ describe('the summary', () => {
           kind: 'CompactPreview',
           status: 'Cancelled',
           finishedAt: '2026-11-12T12:10:00Z',
-          result: { kind: 'CompactPreview', converted: 50, failed: 0, remaining: 10 },
+          result: {
+            kind: 'CompactPreview',
+            converted: 50,
+            failed: 0,
+            remaining: 10,
+            waitingForSpace: 0,
+          },
           resultIsPartial: true,
         }),
         workItem(1, {

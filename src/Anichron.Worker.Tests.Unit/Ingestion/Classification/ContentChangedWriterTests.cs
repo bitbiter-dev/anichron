@@ -11,6 +11,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -98,7 +99,7 @@ public sealed class ContentChangedWriterTests
                 new PairedMovResolver(Repository, storedContent, new SeenInStorage(clock, FileSystem), GuidFactory, new FakeLogger<PairedMovResolver>()),
                 new PairedMovProxyWriter(
                     [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
-                    new FakeLogger<PairedMovProxyWriter>()),
+                    ProxySpaces.Admission(), new FakeLogger<PairedMovProxyWriter>()),
                 new CaptureZones(DateTimeZoneProviders.Tzdb, DateTimeZone.Utc, new FakeLogger<CaptureZones>()),
                 Logger);
         }
@@ -114,6 +115,7 @@ public sealed class ContentChangedWriterTests
                 Secondary = FakeOriginalFiles.SecondaryOf(resolvedItem, FileSystem),
                 Config = new UserStorageConfig { Id = Stored.StorageConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
+                Space = ProxySpaces.Roomy(),
                 AssetId = StoredId,
                 ContentHash = "n3wc0ntent",
                 SecondaryHash = isPair ? "cafebabe" : null,

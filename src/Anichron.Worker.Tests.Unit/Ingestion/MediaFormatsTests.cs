@@ -4,6 +4,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -140,6 +141,7 @@ public sealed class MediaFormatsTests
             Item = new SingleFileItem(path, "media" + format.Extensions[0], format.Type),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.Held(fileSystem, path),
         };
         var middleware = new MetadataExtractionMiddleware(Substitute.For<ILogger<MetadataExtractionMiddleware>>());

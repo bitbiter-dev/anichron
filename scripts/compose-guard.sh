@@ -1,42 +1,53 @@
 #!/usr/bin/env bash
 # Usage: scripts/compose-guard.sh [dir]
 #
-# Resolves docker-compose.yml and docker-compose.device.yml in <dir> (default:
-# src/) with `docker compose config`, every variable that has no default set to
-# a placeholder and no .env read. Then checks:
+# Resolves docker-compose.yml, docker-compose.device.yml, and the device file
+# under docker-compose.nas.yml, in <dir> (default: src/) with `docker compose
+# config`, every variable that has no default set to a placeholder and no .env
+# read. Then checks:
 #   - every port either file publishes binds loopback (127.0.0.1 or ::1), never
 #     every interface;
 #   - every service of docker-compose.yml sets a log size limit (max-size);
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
-#     volume; the API and Worker share one proxies volume, and not edge's.
+#     volume; the API and Worker share one proxies volume, and not edge's;
+#   - under the NAS override, the API and Worker keep the testbed's bind and add
+#     a read-only rslave bind at /data/originals/nas, and the Worker restarts.
 #
-# Exit 0: both resolve, publish on loopback only, limit every base service's
-# logs, and a branch run is throwaway.
+# Exit 0: all resolve, publish on loopback only, limit every base service's
+# logs, a branch run is throwaway, and the NAS override binds as above.
 # Exit 1: the reasons on stderr.
 set -uo pipefail
 
 dir="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../src" && pwd)}"
 base="$dir/docker-compose.yml"
 device="$dir/docker-compose.device.yml"
+nas="$dir/docker-compose.nas.yml"
 problems=()
 
 unset DEVICE_API_IMAGE
 while read -r name; do
   export "$name=/placeholder"
-done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" | tr -d '${}' | sort -u)
+done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" | tr -d '${}' | sort -u)
 
 # config <file> [args...]
 config() {
   docker compose --env-file /dev/null -f "$1" config "${@:2}"
 }
 
+# config_nas [args...]: the device file under the NAS override.
+config_nas() {
+  docker compose --env-file /dev/null -f "$device" -f "$nas" config "$@"
+}
+
 for file in "$base" "$device"; do
   config "$file" --quiet || problems+=("$(basename "$file") does not resolve")
 done
+config_nas --quiet || problems+=("$(basename "$nas") does not resolve over the device file")
 
 if [ "${#problems[@]}" -eq 0 ]; then
   main="$(config "$base" --format json)" && edge="$(config "$device" --format json)" && branch="$(DEVICE_API_IMAGE=anichron-api:branch config "$device" --format json)" \
+    && share="$(config_nas --format json)" \
     || problems+=('the compose files do not resolve as JSON')
 fi
 
@@ -59,10 +70,16 @@ checks='
     (if any(db($branch)[]; .type == "volume") then "a branch run mounts a volume on the database" else empty end),
     ($kept[] | select(. as $t | any($tmpfs[]; . == $t) | not) | "a branch run has no tmpfs at \(.) on the database"),
     (if $api == null or $api != $worker then "a branch run gives the API and Worker different proxies (\($api), \($worker))" else empty end),
-    (if $api != null and any($edges[]; . == $api) then "a branch run uses edge'"'"'s proxies volume \($api)" else empty end)'
+    (if $api != null and any($edges[]; . == $api) then "a branch run uses edge'"'"'s proxies volume \($api)" else empty end),
+    (["anichron-api", "anichron-worker"][] as $s
+      | [$share.services[$s].volumes[]? | select(.type == "bind")] as $binds
+      | (if any($binds[]; .target == "/data/originals/nas" and .read_only == true and .bind.propagation == "rslave") | not
+         then "the NAS override gives \($s) no read-only rslave bind at /data/originals/nas" else empty end),
+        (if any($binds[]; .target == "/data/originals") | not then "the NAS override drops \($s)'"'"'s bind at /data/originals" else empty end)),
+    (if ($share.services["anichron-worker"].restart // "no") == "no" then "the NAS override gives the Worker no restart policy" else empty end)'
 
 if [ "${#problems[@]}" -eq 0 ]; then
-  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" "$checks")" || found='the resolved device file could not be checked'
+  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" "$checks")" || found='the resolved device file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
 fi
 
@@ -70,4 +87,4 @@ if [ "${#problems[@]}" -gt 0 ]; then
   printf 'compose-guard: %s\n' "${problems[@]}" >&2
   exit 1
 fi
-echo 'compose-guard: both compose files resolve, publish on loopback only, limit every log, and a branch run is throwaway'
+echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, a branch run is throwaway, and the NAS override binds the share'

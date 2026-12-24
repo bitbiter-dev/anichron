@@ -21,6 +21,13 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 - `stash/`: files a scenario took out of the library. `.scenarios`: the folders of the scenarios that have run.
 - `knobs.env`: fast mode's lifetimes, while `scripts/testbed.sh fast` is on.
 - `reports/`: the hands-on runs' reports (`tools/hands-on/README.md`).
+- `nas/`: on the drill host, the empty mount point of the share's bind (`src/docker-compose.nas.yml`).
+- `.count-<user>.json`: the user's last `count`, which the next one compares with.
+
+**The storage-failure drill** runs the hands-on area `storage-failure` on the device `nas-host`: a Linux host with Docker Engine and its own checkout, the app opened through Tailscale. nora's storage root is a NAS share; mira and alice never touch it.
+
+1. Mount the NFS export soft (`soft,timeo=…,retrans=…`) at `<dir>/nora`, where `<dir>` is a local folder outside the checkout on a shared mount (systemd's default). An SMB share works too, and its run skips the NFS-only checks.
+2. Run `scripts/testbed.sh nas <dir>` once, then `scripts/hands-on.sh`. What `nas`, nora's step, `count` and `stage-video` do: `scripts/testbed.sh --help`.
 
 **The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them, each still and burst in a standard ratio (`STANDARD`). On each month's odd-shape day (`odd_days()`), every year's still takes its year's unconventional shape (`odd_shape()`, from `ODD`). When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".
 

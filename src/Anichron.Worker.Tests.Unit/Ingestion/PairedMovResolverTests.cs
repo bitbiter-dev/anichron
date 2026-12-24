@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -56,6 +57,7 @@ public sealed class PairedMovResolverTests
                 Secondary = FakeOriginalFiles.SecondaryOf(item, FileSystem),
                 Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
                 AttemptId = Guid.NewGuid(),
+                Space = ProxySpaces.Roomy(),
                 ContentHash = "b0b0",
                 SecondaryHash = "b1b1",
                 Classification = new(

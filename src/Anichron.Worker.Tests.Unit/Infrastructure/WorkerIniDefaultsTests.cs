@@ -28,6 +28,7 @@ public sealed class WorkerIniDefaultsTests
             ("Worker", "FfmpegPath", "ffmpeg"),
             ("Worker", "FfprobePath", "ffprobe"),
             ("Worker", "VideoShortEdge", "720"),
-            ("Worker", "VideoBitrateKbps", "2000"));
+            ("Worker", "VideoBitrateKbps", "2000"),
+            ("Worker", "ProxyReserveGigabytes", "5"));
     }
 }

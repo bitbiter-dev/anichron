@@ -23,7 +23,7 @@ Each result is a **finding**, a **listed skip**, or neither:
 
 A finding's build is its result's (`tools/hands-on/README.md`, `knobs`, `build`), "unknown" when that is `null`.
 
-Number the findings F1, F2, … in report order. For each finding, resolve its `images` and `log` against the report's folder, as given. Look at the images (a HEIC first converted with `sips -s format jpeg` into `<dir>`), and read the log: the wizard's testbed commands, then the API's and Worker's logs from `shownAt` to `answeredAt`. They inform the cause and the size. Done when every result is placed and every finding's attachments are read.
+Number the findings F1, F2, … in report order. For each finding, resolve its `images` and `log` against the report's folder, as given. Look at the images (a HEIC first converted with `sips -s format jpeg` into `<dir>`), and read the log (`tools/hands-on/README.md`, `log`). They inform the cause and the size. Done when every result is placed and every finding's attachments are read.
 
 ## 2. Find what open issues already cover
 

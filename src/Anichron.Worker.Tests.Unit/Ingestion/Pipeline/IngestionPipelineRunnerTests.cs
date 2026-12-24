@@ -45,6 +45,7 @@ public sealed class IngestionPipelineRunnerTests
         Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.Parse("abababab-abab-abab-abab-abababababab"),
+        Space = ProxySpaces.Roomy(),
         Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
         ContentHash = "0123456789abcdef",
     };

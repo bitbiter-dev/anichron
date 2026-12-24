@@ -55,9 +55,11 @@ internal sealed class FakeOriginalFiles(IFileSystem fileSystem) : IOriginalFiles
 
     /// <summary>The item's Live Photo video as found in the file system, or null for a single file.</summary>
     /// <param name="item">The item.</param>
-    /// <param name="fileSystem">The files; an empty file system when null.</param>
+    /// <param name="fileSystem">The files; when null, one holding a one-byte video.</param>
     public static HeldSecondaryFile? SecondaryOf(IngestionItem item, IFileSystem? fileSystem = null)
-        => item.SecondaryFile is { } video ? new(video, AsFound(fileSystem ?? new MockFileSystem(), video.AbsolutePath)) : null;
+        => item.SecondaryFile is { } video
+            ? new(video, AsFound(fileSystem ?? new MockFileSystem(new Dictionary<string, MockFileData> { [video.AbsolutePath] = new([0x00]) }), video.AbsolutePath))
+            : null;
 
     public int OpensOf(string absolutePath)
     {
