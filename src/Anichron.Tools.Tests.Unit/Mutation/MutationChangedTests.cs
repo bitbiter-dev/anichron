@@ -45,7 +45,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.PrintAsync();
 
         outcome.ExitCode.Should().Be(0);
-        outcome.Output.Should().Be("nothing changed under src/ since base; nothing to mutate\n");
+        outcome.Output.Should().Be("nothing to mutate under src/ since base\n");
         ws.TargetListings.Should().Be(0, "nothing asks which projects are targets");
     }
 
@@ -222,7 +222,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
             "<Project>\n  <PropertyGroup><IsMutationTarget>true</IsMutationTarget></PropertyGroup>\n  <ItemGroup><None Include=\"../UI/a.json\" /></ItemGroup>\n</Project>\n");
         await EditAsync("UI/a.json", "{}");
 
-        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing to mutate");
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
             "src/Lib.Tests.Unit/Lib.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/a.json\" /></ItemGroup>\n</Project>\n");
         await EditAsync("UI/a.json", "{}");
 
-        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing to mutate");
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
     {
         await ws.ChangeAsync("docs/notes.md", "notes 2");
 
-        (await ws.PrintAsync()).Output.Should().StartWith("nothing changed");
+        (await ws.PrintAsync()).Output.Should().StartWith("nothing to mutate");
     }
 
     [Fact]
@@ -504,7 +504,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var outcome = await ws.PlanAsync();
 
         outcome.Output.Should().Be(nothing + "\n");
-        outcome.Error.Should().Be("nothing changed under src/ since base; nothing to mutate\n");
+        outcome.Error.Should().Be("nothing to mutate under src/ since base\n");
     }
 
     [Fact]
@@ -663,6 +663,29 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.Delete("src/App.Tests.Unit/GadgetTests.cs");
 
         (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App.Tests.Unit/GadgetTests.cs")));
+    }
+
+    [Theory]
+    [InlineData("FooHttp", "FooHttpTests")]
+    [InlineData("Sub/Bar", "BarHttpTests")]
+    [InlineData("FooHttp", "FooHttpRetryTests")]
+    public async Task ADeletedTestWhoseNearestNamesakeIsDeletedWithIt_PlansNothing(string source, string test)
+    {
+        ws.Delete($"src/App/{source}.cs");
+        ws.Delete($"src/App.Tests.Unit/{test}.cs");
+
+        (await PlannedAsync()).Should().Be(nothing);
+    }
+
+    [Fact]
+    public async Task ASourceMovedWithinItsProjectWithItsTest_PlansTheMovedSource()
+    {
+        ws.Delete("src/App/Sub/Bar.cs");
+        ws.Delete("src/App.Tests.Unit/BarTests.cs");
+        await EditAsync("App/Bar.cs", "class Bar {}");
+        await EditAsync("App.Tests.Unit/Moved/BarTests.cs", "class BarTests {}");
+
+        (await PlannedAsync()).Should().Be(Changed(Scoped("App", "App/Bar.cs")));
     }
 
     [Fact]

@@ -21,16 +21,18 @@ internal static partial class TestSubjects
 
     /// <summary>
     /// The one source file in <paramref name="project"/> named <paramref name="name"/>, else the one declaring that
-    /// type, else the one named after its longest leading CamelCase part; <c>null</c> when none or several.
+    /// type, else the one named after its longest leading CamelCase part; <c>null</c> when none or several. Each name
+    /// is looked for among the living files, then among <paramref name="deleted"/>.
     /// </summary>
     /// <param name="src">The <c>src/</c> folder.</param>
     /// <param name="project">The project's folder under it.</param>
     /// <param name="name">The test class's name without <c>Tests</c>.</param>
+    /// <param name="deleted">The project's deleted files that may still be named, relative to <paramref name="src"/>.</param>
     /// <returns>The file, relative to <paramref name="src"/>.</returns>
-    public static string? SubjectOf(string src, string project, string name)
+    public static string? SubjectOf(string src, string project, string name, IReadOnlyList<string> deleted)
     {
         var sources = Sources(src, project);
-        var match = Named(sources, name);
+        var match = Named(sources, deleted, name);
         if (match.Count == 0)
             match = [.. sources.Where(file => Declares(Path.Combine(src, file), name))];
         var stem = name;
@@ -40,7 +42,7 @@ internal static partial class TestSubjects
             if (shorter.Length == 0 || shorter == stem)
                 break;
             stem = shorter;
-            match = Named(sources, stem);
+            match = Named(sources, deleted, stem);
         }
 
         return match.Count == 1 ? match[0] : null;
@@ -51,7 +53,10 @@ internal static partial class TestSubjects
             .Select(file => Path.GetRelativePath(src, file))
             .Where(file => !file.Split('/').Intersect(["obj", "bin"]).Any())];
 
-    private static List<string> Named(List<string> sources, string name)
+    private static List<string> Named(List<string> sources, IReadOnlyList<string> deleted, string name)
+        => Named(sources, name) is [_, ..] living ? living : Named(deleted, name);
+
+    private static List<string> Named(IReadOnlyList<string> sources, string name)
         => [.. sources.Where(file => Path.GetFileName(file) == $"{name}.cs")];
 
     private static bool Declares(string file, string name)

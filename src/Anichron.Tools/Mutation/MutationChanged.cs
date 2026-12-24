@@ -14,8 +14,8 @@ namespace Anichron.Tools.Mutation;
 /// </para>
 /// <para>
 /// A deleted source or test support file plans nothing by itself: what used it is changed too. A deleted
-/// <c>*Tests.cs</c> selects its subject as a changed one does, and nothing when <c>&lt;Name&gt;.cs</c> is deleted with
-/// it. A rename is a deletion and a new file.
+/// <c>*Tests.cs</c> selects its subject as a changed one does, and nothing when the file it is named after is deleted
+/// with it. A rename is a deletion and a new file.
 /// </para>
 /// <para>
 /// A run goes through <c>scripts/stryker-sweep.sh</c> against the project's own unit test project, one after another
@@ -72,8 +72,6 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
 
     private static bool In(string folder, string file) => file.StartsWith($"{folder}/", StringComparison.Ordinal);
 
-    private static string TestedName(string test) => Path.GetFileName(test)[..^testSuffix.Length];
-
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
         options = MutationOptions.Parse(arguments);
@@ -103,7 +101,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
                 outsideTests.Add(path);
             else if (!path.EndsWith(testSuffix, StringComparison.Ordinal))
                 RunWhole(project, path);
-            else if (SubjectOf(project, path) is { } subject)
+            else if (SubjectOf(project, path, []) is { } subject)
                 files.Add(subject);
             else
                 unmapped.Add(path);
@@ -133,7 +131,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             await LineAsync(Notes, $"not mutated (tests of no mutation target project): {Joined(outsideTests)}");
 
         if (files.Count == 0 && unmapped.Count == 0 && reasons.Count == 0 && whole.Count == 0)
-            return await EmptyAsync($"nothing changed under src/ since {options.Base}; nothing to mutate");
+            return await EmptyAsync($"nothing to mutate under src/ since {options.Base}");
 
         var projects = await TargetsAsync(ct);
         var runs = projects
@@ -251,10 +249,12 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
     /// <param name="paths">The changed paths, every deleted C# file among them.</param>
     private void SelectDeletedTest(string project, string test, List<string> paths)
     {
-        if (SubjectOf(project, test) is { } subject)
-            files.Add(subject);
-        else if (!paths.Exists(path => In(project, path) && Path.GetFileName(path) == $"{TestedName(test)}.cs"))
+        var deleted = paths.FindAll(path => In(project, path));
+        var subject = SubjectOf(project, test, deleted);
+        if (subject is null)
             RunWhole(project, test);
+        else if (!deleted.Contains(subject))
+            files.Add(subject);
     }
 
     /// <summary>
@@ -277,8 +277,8 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
         }
     }
 
-    private string? SubjectOf(string project, string test)
-        => TestSubjects.SubjectOf(Src, project, TestedName(test));
+    private string? SubjectOf(string project, string test, IReadOnlyList<string> deleted)
+        => TestSubjects.SubjectOf(Src, project, Path.GetFileName(test)[..^testSuffix.Length], deleted);
 
     private void RunWhole(string folder, string path)
     {
@@ -360,7 +360,7 @@ internal sealed class MutationChanged(IMutationGit git, IMutationScripts scripts
             .. FilesOf(project).SelectMany(file => new[] { "-m", $"!**/{file}" })];
 
     /// <summary>
-    /// Runs the unit tests once, then <c>scripts/stryker-sweep.sh</c> over each project, one after another under the
+    /// Runs the unit tests first, then <c>scripts/stryker-sweep.sh</c> over each project, one after another under the
     /// heavy lock, each with a <c>TMPDIR</c> of its own; the worst exit status wins.
     /// </summary>
     /// <param name="runs">Each project's csproj path and its arguments.</param>
