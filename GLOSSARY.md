@@ -116,6 +116,14 @@ _Avoid_: Replaced, clobbered
 A Live Photo's video whose photo now has another video. It stays soft-deleted even while its file is still in storage, because it is never a memory of its own.
 _Avoid_: Replaced, orphaned video, let-go video
 
+**Proxy**:
+A smaller copy of a photo or video that Anichron makes to show it. The original in storage is never changed.
+_Avoid_: Thumbnail (for every kind), cache
+
+**Proxy disk**:
+The disk that holds the proxies: the host side of the Worker's proxy folder, apart from storage, which Anichron only reads. When it is full, no new proxies can be made.
+_Avoid_: Cache disk, proxy cache
+
 **Library**:
 The three lists of a user's memories kept out of their stories, as Settings shows them: Hidden, Removed (the soft-deleted ones) and Undated. Removed and Undated are marked new when something arrived in them since the user last opened that list.
 _Avoid_: Back rooms, archive, trash
@@ -213,7 +221,7 @@ A group of hands-on checks with one state to start in, and the testbed setup and
 _Avoid_: Section, suite
 
 **Run** (hands-on):
-One pass through the hands-on checks on one device, in one scope. It can stop and resume.
+One pass through the hands-on checks on one device, in one scope. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
 _Avoid_: Session, pass, test run
 
 **Baseline** (of the testbed):

@@ -42,4 +42,15 @@ public sealed class LinuxFileCodesTests
         => LinuxFileCodes.ErrorOf(5, "/abs/a.jpg", "Input/output error")
             .Should().BeOfType<IOException>()
             .Which.Should().Match<IOException>(e => e.HResult == 5 && e.Message == "Input/output error: '/abs/a.jpg'");
+
+    [Theory]
+    [InlineData(28, true)]
+    [InlineData(122, true)]
+    [InlineData(27, false)]
+    [InlineData(29, false)]
+    [InlineData(121, false)]
+    [InlineData(123, false)]
+    [InlineData(13, false)]
+    public void IsOutOfSpace_Error_IsTrueOnlyForNoSpaceAndQuota(int error, bool outOfSpace)
+        => LinuxFileCodes.IsOutOfSpace(error).Should().Be(outOfSpace);
 }
