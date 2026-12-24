@@ -29,9 +29,10 @@ internal sealed record WizardSeams(
 /// </summary>
 /// <remarks>
 /// <para>
-/// A run asks for the device; when that device has an unfinished report, it resumes it at its next unanswered check,
-/// with its scope, its progress and the area's answers to undo. Otherwise it has the testbed pull the latest build and offers to reload onto it, then asks for the
-/// scope (<see cref="Scopes"/>) and the OS and browser versions.
+/// A run asks for the device; when that device has unfinished reports, a menu lists them, to resume or abandon one or
+/// start a new run. A resume goes on at the next unanswered check, with the report's scope, its progress and the area's
+/// answers to undo; an abandon marks the report finished. A new run has the testbed pull the latest build and offers to
+/// reload onto it, then asks for the scope (<see cref="Scopes"/>) and the OS and browser versions.
 /// </para>
 /// <para>
 /// Each area opens with its summary and the state to start in; then the wizard runs its setup (a failed one is tried
@@ -53,6 +54,10 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             "since the last report: issues, skips and new checks",
             (check, previous) => previous.GetValueOrDefault((string)check["id"]!, "issue") is "issue" or "skip"),
     ];
+
+    private static string[] BuildImages => ["api", "worker"];
+
+    private static Scope? ScopeNamed(string? name) => Scopes.FirstOrDefault(known => known.Name == name);
 
     private const string areaSkipped = "area skipped";
 
@@ -144,11 +149,11 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         tick = Tick(settings.Tick ?? "1");
         var devices = checks["devices"]!.AsObject().ToList();
         await StartAsync((await PickAsync("Device?", devices, device => $"{device.Value}", ct)).Key, ct);
-        previous = Latest();
+        previous = Latest(Current);
         var areas = Areas.Count;
         for (var i = 0; i < areas; i++)
         {
-            var n = InScope(i).Count;
+            var n = InScope(Current, previous, i).Count;
             total += n;
             if (n > 0)
                 areasToAsk++;
@@ -188,15 +193,14 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private async Task StartAsync(string device, CancellationToken ct)
     {
-        var unfinished = DeviceReports(device).LastOrDefault(file => JsonNode.Parse(File.ReadAllText(file))!["finished"] is null);
-        if (unfinished is not null)
+        if (await PickUnfinishedAsync(device, ct) is { } unfinished)
         {
-            var resumed = JsonNode.Parse(await File.ReadAllTextAsync(unfinished, ct))!;
+            var resumed = Load(unfinished);
             var name = (string?)resumed["scope"];
             run = new Run(
                 unfinished,
                 device,
-                Scopes.FirstOrDefault(known => known.Name == name) ?? throw new ToolStopException($"{unfinished} has an unknown scope: {name}"));
+                ScopeNamed(name) ?? throw new ToolStopException($"{unfinished} has an unknown scope: {name}"));
             await SayAsync($"Resuming {unfinished} ({name}).\n");
             var now = await StatusAsync(ct);
             if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
@@ -215,7 +219,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             Path.Combine(settings.Reports, device, started.Replace(":", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal) + ".json"),
             device,
             scope);
-        Save(new JsonObject
+        Save(Current.Report, new JsonObject
         {
             ["device"] = device,
             ["deviceName"] = (string)checks["devices"]![device]!,
@@ -227,6 +231,55 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             ["finished"] = null,
             ["results"] = new JsonArray(),
         });
+    }
+
+    private async Task<string?> PickUnfinishedAsync(string device, CancellationToken ct)
+    {
+        while (true)
+        {
+            var unfinished = DeviceReports(device).Where(file => Load(file)["finished"] is null).Reverse().ToList();
+            if (unfinished.Count == 0)
+                return null;
+            await SayAsync("Unfinished runs:\n");
+            var picked = await PickAsync("Which run?", [.. unfinished, null], file => file is null ? "start a new run" : Progress(file, device), ct);
+            if (picked is null)
+                return null;
+            var key = await ChooseAsync("Enter resume  a abandon  b back  q stop", "_abq", 0, ct);
+            if (key.IsEnter)
+                return picked;
+            if (key.Key == 'q')
+                throw Stopped();
+            if (key.Key == 'a')
+                await AbandonAsync(picked);
+        }
+    }
+
+    private string Progress(string file, string device)
+    {
+        var report = Load(file);
+        var name = (string?)report["scope"];
+        var build = string.Join(", ", BuildImages.Select(image => $"{image} {ShortRevision(report["build"]?[image])}"));
+        return $"started {report["started"]}, {(ScopeNamed(name) is { } scope ? Counts(new Run(file, device, scope)) : $"{name}: unknown scope")}, {build}";
+    }
+
+    private string Counts(Run asked)
+    {
+        var latest = Latest(asked);
+        var answered = AnsweredIds(asked);
+        var inScope = Enumerable.Range(0, Areas.Count).SelectMany(area => InScope(asked, latest, area)).ToList();
+        return $"{asked.Scope.Choice}: {inScope.Count(check => answered.Contains((string)check["id"]!))} of {inScope.Count} answered";
+    }
+
+    private static string ShortRevision(JsonNode? image)
+        => (string?)image?["revision"] is { } revision ? string.Concat(revision.Take(7)) : "none";
+
+    private Task AbandonAsync(string file)
+    {
+        var report = Load(file);
+        report["finished"] = Now();
+        report["abandoned"] = true;
+        Save(file, report);
+        return SayAsync($"Abandoned {file}.\n");
     }
 
     private async Task<JsonObject> StatusAsync(CancellationToken ct)
@@ -269,37 +322,36 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
     }
 
-    private Dictionary<string, string> Latest()
+    private Dictionary<string, string> Latest(Run asked)
     {
         var latest = new Dictionary<string, string>();
-        foreach (var file in DeviceReports(Current.Device).Where(file => file != Current.Report))
-        {
-            var done = JsonNode.Parse(File.ReadAllText(file))!;
-            if (done["finished"] is null)
-                continue;
-            foreach (var result in done["results"]!.AsArray())
-                latest[(string)result!["id"]!] = (string)result["answer"]!;
-        }
-
+        var results = DeviceReports(asked.Device)
+            .Where(file => file != asked.Report)
+            .Select(Load)
+            .Where(report => report["finished"] is not null)
+            .SelectMany(report => report["results"]!.AsArray())
+            .OrderBy(result => (string?)result!["answeredAt"], StringComparer.Ordinal);
+        foreach (var result in results)
+            latest[(string)result!["id"]!] = (string)result["answer"]!;
         return latest;
     }
 
-    private List<JsonNode> InScope(int area)
+    private List<JsonNode> InScope(Run asked, Dictionary<string, string> latest, int area)
     {
         var all = Areas[area]!["checks"]!.AsArray().Select(check => check!);
         return
         [
             .. all.Where(check => !check.AsObject().ContainsKey("notCovered")
-                && check["devices"]!.AsArray().Any(d => (string?)d == Current.Device)
-                && Current.Scope.Asks(check, previous)),
+                && check["devices"]!.AsArray().Any(d => (string?)d == asked.Device)
+                && asked.Scope.Asks(check, latest)),
         ];
     }
 
-    private HashSet<string> AnsweredIds() => [.. Load()["results"]!.AsArray().Select(result => (string)result!["id"]!)];
+    private static HashSet<string> AnsweredIds(Run asked) => [.. Load(asked.Report)["results"]!.AsArray().Select(result => (string)result!["id"]!)];
 
     private int Next(List<JsonNode> list, int from)
     {
-        var answered = AnsweredIds();
+        var answered = AnsweredIds(Current);
         while (from < list.Count && answered.Contains((string)list[from]["id"]!))
             from++;
         return from;
@@ -323,7 +375,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private async Task RunAreaAsync(int i, CancellationToken ct)
     {
-        var list = InScope(i);
+        var list = InScope(Current, previous, i);
         var area = Areas[i]!;
         var areaId = (string)area["id"]!;
         var name = (string)area["name"]!;
@@ -424,7 +476,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private async Task SkipAreaAsync(string areaId, List<JsonNode> list, CancellationToken ct)
     {
-        var answered = AnsweredIds();
+        var answered = AnsweredIds(Current);
         var todo = list.Where(check => !answered.Contains((string)check["id"]!)).ToList();
         var knobs = await KnobsAsync(ct);
         var at = Now();
@@ -742,7 +794,9 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private static bool Allowed(Keystroke key, string keys) => key.IsEnter ? keys.Contains('_', StringComparison.Ordinal) : key.Key != '_' && keys.Contains(key.Key, StringComparison.Ordinal);
 
-    private JsonObject Load() => JsonNode.Parse(File.ReadAllText(Current.Report))!.AsObject();
+    private JsonObject Load() => Load(Current.Report);
+
+    private static JsonObject Load(string report) => JsonNode.Parse(File.ReadAllText(report))!.AsObject();
 
     private void Write(Action<JsonObject> change)
     {
@@ -755,7 +809,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         results.Clear();
         foreach (var result in sorted)
             results.Add(result);
-        Save(document);
+        Save(Current.Report, document);
     }
 
     private static bool TryMove(string from, string to)
@@ -778,10 +832,10 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         return (bool)result["blocking"]! ? 0 : 1;
     }
 
-    private void Save(JsonObject document)
+    private static void Save(string report, JsonObject document)
     {
-        File.WriteAllText($"{Current.Report}.part", document.ToJsonString(Json) + "\n");
-        File.Move($"{Current.Report}.part", Current.Report, overwrite: true);
+        File.WriteAllText($"{report}.part", document.ToJsonString(Json) + "\n");
+        File.Move($"{report}.part", report, overwrite: true);
     }
 
     [GeneratedRegex(@"\A[0-9]*\.?[0-9]+\z")]
