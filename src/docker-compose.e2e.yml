@@ -119,6 +119,7 @@ services:
       POSTGRES_CONNECTION__USER: *runtime_role
       POSTGRES_CONNECTION__PASSWORD: anichron_app_e2e
       Worker__WorkPollIntervalSeconds: 1
+      WORKER_RUN_AS: ${WORKER_RUN_AS:-}
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro

@@ -20,6 +20,7 @@ testbed="$work/repo/testbed"
 # tmpfs. With $work/up-fails, `up` fails; with $work/migrate-fails too, anichron-migrate exited 1.
 # `stop` and `start` of the API set and clear $work/api-stopped, and it runs no container meanwhile.
 # The generator's `prepare` prints $work/prepare-out, by default that nothing changed.
+# A run that owns the proxies records its image in $work/own-image.
 # With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
 cat > "$work/bin/docker" <<FAKE
@@ -41,7 +42,7 @@ case "\$args" in
   *' logs --no-color --tail '*' anichron-migrate '*) echo 'Npgsql.PostgresException: 42701: column "Opening" of relation "Users" already exists' ;;
   *' db-container ') [ -f "$work/db-tmpfs" ] && echo tmpfs ;;
   *' port anichron-api 8080 '*) [ ! -f "$work/port-fails" ] || exit 1; echo 127.0.0.1:8123 ;;
-  ' volume inspect '*) [ ! -f "$work/no-volume" ] || exit 1 ;;
+  *' run '*' anichron-worker -c '*) echo "\${DEVICE_API_IMAGE:-unset}" > "$work/own-image" ;;
   *' up '*)
     printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env"
     [ ! -f "$work/up-fails" ] || exit 1 ;;
@@ -293,15 +294,9 @@ on_edge() {
 touch "$work/api-edge"
 run
 on_edge 'up on edge'
-own_edge='run --rm --user 0 --entrypoint sh -v src_device_proxies:/data/proxies hub/anichron-worker:edge -c chown -R "$APP_UID:$APP_UID" /data/proxies'
-before "$own_edge" "$full_up" \
-  && pass "up on edge gives edge's proxies volume to the Worker's uid first" \
-  || fail "up on edge gives edge's proxies volume to the Worker's uid first" "$own_edge, then $full_up" "$(cat "$work/calls")"
-touch "$work/no-volume"
-run
-not_called 'chown' && pass 'a proxies volume not made yet is left to the image' \
-  || fail 'a proxies volume not made yet is left to the image' 'no chown' "$(cat "$work/calls")"
-rm "$work/no-volume"
+own='run --rm --no-deps -T --quiet-pull --user root --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint sh anichron-worker -c mkdir -p /data/proxies/00 && chown -R "${WORKER_RUN_AS:-$APP_UID:$APP_UID}" /data/proxies'
+before "$own" "$full_up" && pass "up on edge gives the proxies volume to the Worker's user first" \
+  || fail "up on edge gives the proxies volume to the Worker's user first" "$own, then $full_up" "$(cat "$work/calls")"
 DEVICE_API_IMAGE=hub/anichron-api:edge run
 on_edge "up with DEVICE_API_IMAGE naming edge's image"
 run reload
@@ -313,9 +308,7 @@ assert_eq "normal on edge recreates the API and Worker on edge's named volumes" 
 
 DEVICE_API_IMAGE=anichron-api:pr-1 run
 starts_new_run 'up on a branch image over edge'
-called '-v src_device_throwaway_proxies:/data/proxies' && not_called '-v src_device_proxies:' \
-  && pass "a branch run gives its throwaway proxies volume to the Worker's uid" \
-  || fail "a branch run gives its throwaway proxies volume to the Worker's uid" 'chown of src_device_throwaway_proxies' "$(cat "$work/calls")"
+assert_eq "a branch run gives its throwaway proxies volume to the Worker's user" 'anichron-api:pr-1' "$(cat "$work/own-image")"
 assert_eq 'and runs the branch image' 'anichron-api:pr-1' "$(cut -d' ' -f1 "$work/up-env")"
 rm "$work/api-edge"
 

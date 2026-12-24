@@ -140,7 +140,7 @@ library=src/Anichron.UI/e2e/media/mira
 mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs" "$repo/.github/workflows"
 echo '*.jpg filter=lfs diff=lfs merge=lfs -text' >"$repo/.gitattributes"
 echo "the release's photo" >"$repo/$library/photo.jpg"
-cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$repo/scripts/"
+cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$here/doc-commands.sh" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
 yq '.services["anichron-api"].image = "${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"
   | .services["anichron-worker"].image = "${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"' \
@@ -225,7 +225,7 @@ steps() {
     -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start \1 \2/p' \
     -e 's/^docker compose .* up --detach .*\[api=\(.*\) worker=.* project=\(.*\)\]$/up \1 \2/p' \
     -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.* project=\(.*\)\]$/migrate \1 \2/p' \
-    -e 's/^docker compose .* run .*--entrypoint sh anichron-worker -c chown -R "$APP_UID:$APP_UID" \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
+    -e 's/^docker compose .* run .*--entrypoint sh anichron-worker -c chown -R "${WORKER_RUN_AS:-$APP_UID:$APP_UID}" \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_dump.*\[api=.* project=\(.*\)\]$/dump \1/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_restore.*\[api=.* project=\(.*\)\]$/load \1/p' \
     -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
