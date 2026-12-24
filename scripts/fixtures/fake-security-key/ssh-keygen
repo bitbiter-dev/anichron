@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# A security key in software: makes sk- keys and signs with them as git asks
+# ssh-keygen to (gpg.ssh.program), so a test needs no hardware and no touch.
+#
+#   ssh-keygen make <ed25519|ecdsa> <file>            <file> and <file>.pub
+#   ssh-keygen -Y sign -n <namespace> -f <file> <data>   writes <data>.sig
+#
+# FAKE_SK_FLAGS (default 01, user present) is the signature's flags byte in hex.
+# Needs openssl and xxd.
+set -euo pipefail
+
+application=$(printf 'ssh:' | xxd -p)
+
+text() { printf '%s' "$1" | xxd -p | tr -d '\n'; }
+string() { printf '%08x%s' $((${#1} / 2)) "$1"; }
+sha256() { xxd -r -p <<<"$1" | openssl dgst -sha256 -binary | xxd -p | tr -d '\n'; }
+mpint() {
+  local hex="$1"
+  while [ "${hex:0:2}" = 00 ]; do hex="${hex:2}"; done
+  if [ $((16#${hex:0:1})) -ge 8 ]; then hex="00$hex"; fi
+  string "$hex"
+}
+type_of() {
+  case "$1" in
+    ed25519) echo sk-ssh-ed25519@openssh.com ;;
+    ecdsa) echo sk-ecdsa-sha2-nistp256@openssh.com ;;
+    *) echo "unknown key type: $1" >&2; exit 2 ;;
+  esac
+}
+
+make() {
+  local type blob point
+  type=$(type_of "$1")
+  if [ "$1" = ed25519 ]; then
+    openssl genpkey -algorithm ed25519 -out "$2"
+    point=$(openssl pkey -in "$2" -pubout -outform DER | tail -c 32 | xxd -p | tr -d '\n')
+    blob="$(string "$(text "$type")")$(string "$point")"
+  else
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$2"
+    point=$(openssl pkey -in "$2" -pubout -outform DER | tail -c 65 | xxd -p | tr -d '\n')
+    blob="$(string "$(text "$type")")$(string "$(text nistp256)")$(string "$point")"
+  fi
+  blob+=$(string "$application")
+  printf '%s %s\n' "$type" "$(xxd -r -p <<<"$blob" | openssl base64 -A)" >"$2.pub"
+}
+
+sign() {
+  local namespace="$1" key="$2" data="$3" type public message signed raw signature integers r s
+  type=$(cut -d' ' -f1 "$key.pub")
+  public=$(cut -d' ' -f2 "$key.pub" | openssl base64 -d -A | xxd -p | tr -d '\n')
+  message="$(text SSHSIG)$(string "$(text "$namespace")")$(string '')$(string "$(text sha512)")"
+  message+=$(string "$(openssl dgst -sha512 -binary "$data" | xxd -p | tr -d '\n')")
+  local flags="${FAKE_SK_FLAGS:-01}" counter=00000001
+  signed="$(sha256 "$application")$flags$counter$(sha256 "$message")"
+
+  raw=$(mktemp)
+  xxd -r -p <<<"$signed" >"$raw"
+  if [ "$type" = sk-ssh-ed25519@openssh.com ]; then
+    signature=$(openssl pkeyutl -sign -rawin -inkey "$key" -in "$raw" | xxd -p | tr -d '\n')
+  else
+    integers=$(openssl dgst -sha256 -sign "$key" "$raw" | openssl asn1parse -inform DER | sed -n 's/.*INTEGER *://p')
+    { read -r r; read -r s; } <<<"$integers"
+    signature="$(mpint "$r")$(mpint "$s")"
+  fi
+  rm "$raw"
+  signature="$(string "$(text "$type")")$(string "$signature")$flags$counter"
+
+  {
+    echo '-----BEGIN SSH SIGNATURE-----'
+    xxd -r -p <<<"$(text SSHSIG)00000001$(string "$public")$(string "$(text "$namespace")")$(string '')$(string "$(text sha512)")$(string "$signature")" \
+      | openssl base64 -A | fold -w 70
+    echo
+    echo '-----END SSH SIGNATURE-----'
+  } >"$data.sig"
+}
+
+case "${1:-}" in
+  make) make "$2" "$3" ;;
+  -Y)
+    [ "$2 $3 $5" = 'sign -n -f' ] || { echo "not a call git makes: $*" >&2; exit 2; }
+    sign "$4" "$6" "$7" ;;
+  *) echo 'usage: ssh-keygen make <ed25519|ecdsa> <file> | -Y sign -n <namespace> -f <file> <data>' >&2; exit 2 ;;
+esac

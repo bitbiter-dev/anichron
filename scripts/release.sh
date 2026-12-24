@@ -6,17 +6,19 @@
 # release workflow (.github/workflows/release.yml) runs it with the pushed tag.
 #   1. <tag> is a release tag (scripts/release-version.sh), and its commit is on
 #      master.
-#   2. Every repository in <workflow>'s docker-publish matrix (default:
+#   2. The maintainer signed <tag> (scripts/release-signature.sh), on that commit.
+#   3. Every repository in <workflow>'s docker-publish matrix (default:
 #      .github/workflows/ci.yml) has $DOCKERHUB_USERNAME/<repo>:sha-<hash>,
 #      the hash cut to the meta step's DOCKER_METADATA_SHORT_SHA_LENGTH.
-#   3. No exact version tag already points to another digest, or can't be read
+#   4. No exact version tag already points to another digest, or can't be read
 #      for a reason other than not being there.
-#   4. Each image's digest gets the exact version; a stable release also gets
+#   5. Each image's digest gets the exact version; a stable release also gets
 #      X.Y, X and latest. Nothing is built, and edge and sha- are never written.
-#   5. A draft release with generated notes, a pre-release for LABEL.N, unless
+#   6. A draft release with generated notes, a pre-release for LABEL.N, unless
 #      the tag already has one.
 # Every check runs before anything is tagged, so a rerun is safe. Needs `gh`
-# authenticated (GH_TOKEN), `docker` signed in to Docker Hub, buildx, jq and yq.
+# authenticated (GH_TOKEN), `docker` signed in to Docker Hub, buildx, jq, yq and
+# this checkout's origin.
 #
 # Exit 0: promoted, and the release exists. Exit 1: a check or step failed,
 # the reason on stderr. Exit 2: usage.
@@ -28,7 +30,8 @@ usage() {
 }
 [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
 tag="$1"
-workflow="${2:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/workflows/ci.yml}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+workflow="${2:-$root/.github/workflows/ci.yml}"
 namespace="${DOCKERHUB_USERNAME:-}"
 [ -n "$namespace" ] || { echo 'release: DOCKERHUB_USERNAME (the Docker Hub namespace) is not set' >&2; exit 2; }
 
@@ -52,6 +55,11 @@ case "$status" in
   ahead|identical) ;;
   *) die "$commit is not on master (compare: $status)" ;;
 esac
+
+git -C "$root" fetch --quiet --force --no-tags origin "refs/tags/$tag:refs/tags/$tag" || die "cannot fetch $tag"
+"$root/scripts/release-signature.sh" "$tag" || die "$tag is refused, and nothing was promoted"
+signed=$(git -C "$root" rev-parse --verify --quiet "refs/tags/$tag^{commit}") || die "cannot read the commit $tag was signed on"
+[ "$signed" = "$commit" ] || die "$tag was signed on $signed, but GitHub gives $commit"
 
 publish='.jobs."docker-publish"'
 length=$(yq "$publish.steps[] | select(.id == \"meta\") | .[\"env\"].DOCKER_METADATA_SHORT_SHA_LENGTH" "$workflow")
