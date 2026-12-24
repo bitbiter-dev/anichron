@@ -114,6 +114,11 @@ internal interface IReleaseGit
 
     Task<bool> IsOnMasterAsync(string commit, CancellationToken ct);
 
+    /// <summary>A commit's <c>.github/release-signers</c>, which its release workflow goes by, or <c>null</c> without one.</summary>
+    /// <param name="commit">The commit.</param>
+    /// <param name="ct">A signal.</param>
+    Task<string?> SignersAsync(string commit, CancellationToken ct);
+
     /// <summary>What a self-hoster configures, as it changed since a release: a diff, empty when it didn't.</summary>
     /// <param name="tag">The release's tag.</param>
     /// <param name="commit">The commit.</param>

@@ -14,6 +14,8 @@ internal sealed class ReleaseGitPort(GitCli git) : IReleaseGit
 
     public Task<bool> IsOnMasterAsync(string commit, CancellationToken ct) => git.IsOnMasterAsync(commit, ct);
 
+    public Task<string?> SignersAsync(string commit, CancellationToken ct) => git.ShowAsync(commit, ".github/release-signers", ct);
+
     public async Task<string> ConfigurationChangesAsync(string tag, string commit, CancellationToken ct)
         => await git.FetchTagAsync(tag, ct)
             ? await git.DiffPathsAsync(tag, commit, Configuration, ct)

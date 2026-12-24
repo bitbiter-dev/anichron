@@ -30,9 +30,7 @@ public sealed class WizardTests : IDisposable
 
     public void Dispose() => home.Dispose();
 
-    private string SignersFile => Path.Combine(home.Path, "release-signers");
-
-    private void Signers(params string[] lines) => File.WriteAllText(SignersFile, $"# keys\n{string.Join('\n', lines)}\n");
+    private void Signers(params string[] lines) => repository.DefaultSigners = $"# keys\n{string.Join('\n', lines)}\n";
 
     private void Key(string name, string text) => File.WriteAllText(Path.Combine(home.Path, $"{name}.pub"), text + "\n");
 
@@ -43,7 +41,7 @@ public sealed class WizardTests : IDisposable
         await using var writer = new StringWriter();
         var seams = new ReleaseSeams(new ScriptedKeys(keys), writer, repository, repository, repository, clock);
         var code = await Dispatched.RunAsync(
-            "release-wizard", ct => Wizard.RunAsync(new ReleaseSettings(SignersFile, home.Path), seams, ct), writer, signal);
+            "release-wizard", ct => Wizard.RunAsync(home.Path, seams, ct), writer, signal);
         output = writer.ToString().ReplaceLineEndings("\n");
         return code;
     }
@@ -83,10 +81,10 @@ public sealed class WizardTests : IDisposable
               on master, CI gate passed, images published, version free
               every blocking check passed on the floor simulator
             Starting the images at sha-002, as a self-hoster runs them:
-            Sign in there and set a new password. The photos are from June 13 and 15, 2024 and 2025: open a day from the recent days, then a photo.
+            Sign in there and set a new password. Its photos were taken in June: open a June day from the recent days, then a photo.
             If Safari doesn't stay signed in on http://localhost, use Chrome or Firefox.
             Does it work? y yes  n no, fail the release  q stop> y
-            Removing the stack:
+            The stack is gone.
             {Alpha2} goes on {Sha(2)} change 2, signed with the hardware key. Pushing it can't be undone.
             Enter sign and push  q stop> 
             Touch the key when it asks.
@@ -172,8 +170,18 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
 
-        output.Should().EndWith($"release-wizard: no key of .github/release-signers has its .pub file in {home.Path}\n")
+        output.Should().EndWith($"release-wizard: no key that {Sha(2)} lists in .github/release-signers has its .pub file in {home.Path}\n")
             .And.NotContain("Checking the prerequisites");
+    }
+
+    [Fact]
+    public async Task TheCommitsOwnKeys_Count_AsItsWorkflowReadsThem()
+    {
+        repository.Signers[Sha(2)] = "# none yet\n";
+
+        (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
+
+        output.Should().Contain($"no key that {Sha(2)} lists");
     }
 
     [Fact]
@@ -648,6 +656,21 @@ public sealed class WizardTests : IDisposable
 
         output.Should().EndWith("opened no draft of v1.0.0-alpha.2: https://github.test/runs/5\n");
         clock.Waits.Should().ContainSingle();
+        repository.Record.EarlierRun.Should().Be(4, "a run interrupted after the push must know it too");
+    }
+
+    [Fact]
+    public async Task ARunFromBeforeTheTag_CountsForNothing_AfterAnInterruptionToo()
+    {
+        Interrupted(Release() with { EarlierRun = 4 });
+        repository.Tags[Alpha2] = Sha(2);
+        repository.Runs.Clear();
+        repository.Runs.Enqueue(() => Run("completed", "failure", 4));
+        repository.Runs.Enqueue(() => Run("completed", "success", 5));
+
+        (await RunAsync()).Should().Be(1);
+
+        output.Should().EndWith("opened no draft of v1.0.0-alpha.2: https://github.test/runs/5\n");
     }
 
     [Fact]

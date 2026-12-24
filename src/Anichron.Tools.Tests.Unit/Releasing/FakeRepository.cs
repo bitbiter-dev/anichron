@@ -69,6 +69,11 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
 
     public Action OnStart { get; set; } = () => { };
 
+    public Dictionary<string, string> Signers { get; } = [];
+
+    /// <summary>The listed keys of a commit that <see cref="Signers"/> doesn't name.</summary>
+    public string DefaultSigners { get; set; } = "";
+
     public SigningKey? SignedWith { get; private set; }
 
     public string? Notes { get; private set; }
@@ -136,6 +141,8 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
         => Task.FromResult<IReadOnlyList<ListedCommit>>([.. Commits.Take(count)]);
 
     public Task<bool> IsOnMasterAsync(string commit, CancellationToken ct) => Task.FromResult(!OffMaster.Contains(commit));
+
+    public Task<string?> SignersAsync(string commit, CancellationToken ct) => Task.FromResult<string?>(Signers.GetValueOrDefault(commit, DefaultSigners));
 
     public Task<string> ConfigurationChangesAsync(string tag, string commit, CancellationToken ct)
         => Task.FromResult(Configuration.Length == 0 ? "" : $"{Configuration} {tag}..{commit}");

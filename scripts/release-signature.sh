@@ -9,7 +9,8 @@
 #   2. <tag> is an annotated tag on a commit whose own tag line says <tag>, so a
 #      signed tag cannot be pushed again under another name.
 #   3. git verifies its one signature, an SSH one, against that file.
-#   4. The signature says the key saw its user: bit 0x01 of its flags, the fifth
+#   4. It is no WebAuthn signature, which ssh-keygen takes for an ecdsa key's and
+#      which ends in other fields. The signature says the key saw its user: bit 0x01 of its flags, the fifth
 #      byte from its end. ssh-keygen verifies a signature without it.
 # Needs git, ssh-keygen and openssl.
 #
@@ -43,9 +44,12 @@ name=$(sed -n 's/^tag //p' <<<"$headers")
 [ "$name" = "$tag" ] || die "$tag was signed as $name"
 
 [ "$(grep '^-----BEGIN ' <<<"$content")" = '-----BEGIN SSH SIGNATURE-----' ] || die "$tag does not carry exactly one SSH signature"
+blob() {
+  sed -n '/^-----BEGIN SSH SIGNATURE-----$/,/^-----END SSH SIGNATURE-----$/{/^-----/d;p;}' <<<"$content" | tr -d '\n' | openssl base64 -d -A
+}
+[ "$(blob | LC_ALL=C tr -cd '[:print:]' | grep -c 'webauthn-sk-')" -eq 0 ] || die "$tag carries a WebAuthn signature"
 verified=$(git -C "$root" -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$signers" -c gpg.ssh.revocationFile= \
   verify-tag "$ref" 2>&1) || die "no key in .github/release-signers signed $tag: $verified"
 
-flags=$(sed -n '/^-----BEGIN SSH SIGNATURE-----$/,/^-----END SSH SIGNATURE-----$/{/^-----/d;p;}' <<<"$content" \
-  | tr -d '\n' | openssl base64 -d -A | tail -c 5 | head -c 1 | od -An -tu1 | tr -d ' ')
+flags=$(blob | tail -c 5 | head -c 1 | od -An -tu1 | tr -d ' ')
 (((flags & 1) == 1)) || die "$tag was signed without a touch"

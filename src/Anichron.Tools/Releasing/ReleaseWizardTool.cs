@@ -27,7 +27,7 @@ internal static class ReleaseWizardTool
             throw new ToolStopException("only a person at a terminal can release");
         var root = seams.WorkingDirectory;
         return Wizard.RunAsync(
-            new ReleaseSettings(Path.Combine(root, ".github", "release-signers"), Path.Combine(home, ".ssh")),
+            Path.Combine(home, ".ssh"),
             new ReleaseSeams(
                 new TerminalKeys(console, seams.Clock),
                 seams.Output,

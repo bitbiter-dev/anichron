@@ -16,21 +16,20 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
     /// <summary>The time between two looks.</summary>
     public static TimeSpan Poll => TimeSpan.FromSeconds(10);
 
-    /// <summary>The tag's release, once the release workflow has opened it.</summary>
-    /// <param name="tag">The tag.</param>
-    /// <param name="earlier">A run of the workflow from before the tag was pushed, which counts for nothing.</param>
+    /// <summary>The record's release, once the release workflow has opened it.</summary>
+    /// <param name="record">The release, its tag pushed.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The workflow failed, or took too long.</exception>
-    public async Task<ReleaseView> ReleaseAsync(string tag, long? earlier, CancellationToken ct)
+    public async Task<ReleaseView> ReleaseAsync(ReleaseRecord record, CancellationToken ct)
     {
         var deadline = seams.Clock.GetUtcNow() + Timeout;
         var waiting = false;
         while (true)
         {
-            if (await LookAsync(tag, earlier, ct) is { } release)
+            if (await LookAsync(record.Tag, record.EarlierRun, ct) is { } release)
                 return release;
             if (seams.Clock.GetUtcNow() >= deadline)
-                throw new ToolStopException($"no draft of {tag} yet: look at the Release workflow on GitHub, then run this again");
+                throw new ToolStopException($"no draft of {record.Tag} yet: look at the Release workflow on GitHub, then run this again");
             if (!waiting)
                 await prompts.SayAsync("Waiting for the release workflow, which takes minutes.\n");
             waiting = true;

@@ -5,7 +5,8 @@
 #   ssh-keygen make <ed25519|ecdsa> <file>            <file> and <file>.pub
 #   ssh-keygen -Y sign -n <namespace> -f <file> <data>   writes <data>.sig
 #
-# FAKE_SK_FLAGS (default 01, user present) is the signature's flags byte in hex.
+# FAKE_SK_FLAGS (default 01, user present) is the signature's flags byte in hex;
+# FAKE_SK_TYPE names another type in the signature than the key's.
 # Needs openssl and xxd.
 set -euo pipefail
 
@@ -63,7 +64,7 @@ sign() {
     signature="$(mpint "$r")$(mpint "$s")"
   fi
   rm "$raw"
-  signature="$(string "$(text "$type")")$(string "$signature")$flags$counter"
+  signature="$(string "$(text "${FAKE_SK_TYPE:-$type}")")$(string "$signature")$flags$counter"
 
   {
     echo '-----BEGIN SSH SIGNATURE-----'

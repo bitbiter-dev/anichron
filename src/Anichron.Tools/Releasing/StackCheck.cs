@@ -20,9 +20,9 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
         }
         finally
         {
-            await prompts.SayAsync("Removing the stack:\n");
-            if (!await seams.Scripts.StopStackAsync(CancellationToken.None))
-                await prompts.SayAsync("The stack is still there: run scripts/release-stack.sh stop.\n");
+            await prompts.SayAsync(await seams.Scripts.StopStackAsync(CancellationToken.None)
+                ? "The stack is gone.\n"
+                : "The stack is still there: run scripts/release-stack.sh stop.\n");
         }
     }
 
@@ -41,7 +41,7 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
     private async Task<string?> LookAsync(CancellationToken ct)
     {
         await prompts.SayAsync(
-            "Sign in there and set a new password. The photos are from June 13 and 15, 2024 and 2025: open a day from the recent days, then a photo.\n"
+            "Sign in there and set a new password. Its photos were taken in June: open a June day from the recent days, then a photo.\n"
             + "If Safari doesn't stay signed in on http://localhost, use Chrome or Firefox.\n");
         var answer = await prompts.ChooseAsync("Does it work? ", [new Choice('y', "yes"), new Choice('n', "no, fail the release"), Choice.Stop], ct);
         return answer.Key == 'y' ? null : await ProblemAsync(ct);

@@ -3,6 +3,7 @@
     "deny": [
       "Bash(git push * v*)",
       "Bash(git push *:v*)",
+      "Bash(git push * +v*)",
       "Bash(git push *refs/tags/*)",
       "Bash(git push *--tags*)",
       "Bash(git push *--follow-tags*)",

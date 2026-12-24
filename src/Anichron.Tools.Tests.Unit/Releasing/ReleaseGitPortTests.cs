@@ -95,6 +95,17 @@ public sealed class ReleaseGitPortTests : IAsyncLifetime
             .Should().ThrowAsync<ToolStopException>().WithMessage("cannot fetch v9.9.9");
 
     [Fact]
+    public async Task Signers_AreTheCommitsOwn()
+    {
+        Directory.CreateDirectory(Path.Combine(repositories.Worktree, ".github"));
+        await File.WriteAllTextAsync(Path.Combine(repositories.Worktree, ".github", "release-signers"), "# keys\n", Ct);
+        var commit = await repositories.CommitAllAsync("signers");
+
+        (await git.SignersAsync(commit, Ct)).Should().Be("# keys\n");
+        (await git.SignersAsync(repositories.Head0, Ct)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task ATag_IsPushed_AndDeletedOnlyHere()
     {
         await repositories.WorktreeGitAsync("tag", "v1.0.0-alpha.2");

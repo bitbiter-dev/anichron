@@ -33,4 +33,4 @@ Status: accepted (decided and designed on #1078)
 - An exact version, once pushed, never points elsewhere; the script refuses to move it.
 - A lost key is replaced through a PR.
 - **Accepted gap:** a tag runs the workflow and scripts of its own commit. An admin's unsigned `v*` tag on a master commit from before the check, or on a branch with an edited workflow, skips it.
-- **Accepted gap:** a write collaborator could reach the Docker Hub token through a workflow. There is none today.
+- **Accepted gap:** a write collaborator could reach the Docker Hub token through a workflow.

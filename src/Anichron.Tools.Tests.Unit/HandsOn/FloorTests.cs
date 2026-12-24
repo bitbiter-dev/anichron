@@ -107,7 +107,16 @@ public sealed class FloorTests : IDisposable
         Report("2", Answered("a", "ok", On("abc")), device: "laptop");
         Report("3", $"{Answered("optional", "ok", On("abc"))},{Answered("elsewhere", "ok", On("abc"))},{Answered("never-asked", "ok", On("abc"))}");
 
-        Read().Should().Be("[]");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":["a","b"]}]""", "the third report is finished");
+    }
+
+    [Fact]
+    public void AFinishedReportWithoutAnAnswer_NamesItsCommit()
+    {
+        Report("1", "", Build("abc", "abc"));
+        Report("2", Answered("a", "skip", On("def")));
+
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":["a","b"]},{"commit":"def","issues":[],"unanswered":["a","b"]}]""");
     }
 
     [Fact]

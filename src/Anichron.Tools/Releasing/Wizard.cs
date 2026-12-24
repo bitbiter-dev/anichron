@@ -11,11 +11,6 @@ namespace Anichron.Tools.Releasing;
 /// <param name="Clock">Every timestamp and wait.</param>
 internal sealed record ReleaseSeams(IKeys Keys, TextWriter Output, IReleaseGit Git, IReleaseGitHub GitHub, IReleaseScripts Scripts, TimeProvider Clock);
 
-/// <summary>Where a release finds the keys that sign it.</summary>
-/// <param name="Signers"><c>.github/release-signers</c>.</param>
-/// <param name="SshFolder">The maintainer's <c>~/.ssh</c>.</param>
-internal sealed record ReleaseSettings(string Signers, string SshFolder);
-
 /// <summary>
 /// Takes one release from its version to its publication, or goes on with the interrupted one: the release whose issue is
 /// open. Which step comes next is read from GitHub; the issue holds only the maintainer's answers.
@@ -30,22 +25,22 @@ internal sealed class Wizard
     private readonly SignedTag signedTag;
     private readonly Publication publication;
 
-    private Wizard(ReleaseSettings settings, ReleaseSeams seams)
+    private Wizard(string sshFolder, ReleaseSeams seams)
     {
         this.seams = seams;
         prompts = new Prompts(seams.Keys, seams.Output, TimeSpan.FromSeconds(1));
-        signedTag = new SignedTag(prompts, seams, settings);
+        signedTag = new SignedTag(prompts, seams, sshFolder);
         publication = new Publication(prompts, seams);
     }
 
     /// <summary>Runs until the release is published or the maintainer stops; returns the exit code.</summary>
-    /// <param name="settings">Where the keys are.</param>
+    /// <param name="sshFolder">The maintainer's <c>~/.ssh</c>, where the keys that sign it are.</param>
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The release can't go on.</exception>
-    public static async Task<int> RunAsync(ReleaseSettings settings, ReleaseSeams seams, CancellationToken ct)
+    public static async Task<int> RunAsync(string sshFolder, ReleaseSeams seams, CancellationToken ct)
     {
-        var wizard = new Wizard(settings, seams);
+        var wizard = new Wizard(sshFolder, seams);
         try
         {
             await wizard.WalkAsync(ct);
@@ -70,13 +65,12 @@ internal sealed class Wizard
         var tags = await seams.Git.TagsAsync(ct);
         var release = records.Count == 0 ? await StartAsync(tags, ct) : await ResumeAsync(records[0]);
 
-        long? earlier = null;
         if (!tags.TryGetValue(release.Record.Tag, out var tagged))
-            earlier = await TagAsync(release, ct);
+            await TagAsync(release, ct);
         else if (tagged != release.Record.Commit)
             throw new ToolStopException($"{release.Record.Tag} is on {tagged}, but {release.Url} is for {release.Record.Commit}");
 
-        var view = await publication.ReleaseAsync(release.Record.Tag, earlier, ct);
+        var view = await publication.ReleaseAsync(release.Record, ct);
         if (view.IsDraft)
             await publication.PublishAsync(release, view, ct);
         await release.CloseAsync(completed: true, ct);
@@ -119,14 +113,11 @@ internal sealed class Wizard
             ct);
     }
 
-    /// <summary>Everything before the tag, then the tag; returns the workflow run an earlier tag of that name left.</summary>
-    /// <param name="release">The release.</param>
-    /// <param name="ct">A signal.</param>
-    private async Task<long?> TagAsync(ReleaseIssue release, CancellationToken ct)
+    private async Task TagAsync(ReleaseIssue release, CancellationToken ct)
     {
         if (release.Record.Stack is { Problem: not null })
             await FailAsync(release, ct);
-        var keys = await signedTag.KeysAsync(ct);
+        var keys = await signedTag.KeysAsync(release.Record.Commit, ct);
         var imageTag = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
         if (release.Record.Stack is null)
         {
@@ -135,9 +126,9 @@ internal sealed class Wizard
                 await FailAsync(release, ct);
         }
 
-        var earlier = await seams.GitHub.RunAsync(release.Record.Tag, ct);
+        if (await seams.GitHub.RunAsync(release.Record.Tag, ct) is { } earlier)
+            await release.KeepAsync(release.Record with { EarlierRun = earlier.DatabaseId }, ct);
         await signedTag.PushAsync(release.Record, keys, ct);
-        return earlier?.DatabaseId;
     }
 
     private static async Task FailAsync(ReleaseIssue release, CancellationToken ct)

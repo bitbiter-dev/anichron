@@ -50,6 +50,9 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
 
     public UpgradeNote? Note { get; init; }
 
+    /// <summary>The release workflow's run that an earlier, deleted tag of that name left.</summary>
+    public long? EarlierRun { get; init; }
+
     private static JsonSerializerOptions Format => new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true };
 
     /// <summary>The version of <see cref="Tag"/>.</summary>

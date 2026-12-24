@@ -226,6 +226,10 @@ out=$(run v1.0.0); status=$?
 assert_ran 'a touch beside another flag is a touch' 0 'mira/anichron-api:1.0.0 is sha256:api' "$status" "$out"
 
 fresh
+FAKE_SK_TYPE=webauthn-sk-ecdsa-sha2-nistp256@openssh.com sign v1.0.0 touch-id
+refuses 'a WebAuthn signature, whose flags are elsewhere, is refused' v1.0.0 'v1.0.0 carries a WebAuthn signature'
+
+fresh
 sign v1.0.0 hardware v1.0.0-alpha.1
 refuses 'a signed tag pushed under another name is refused' v1.0.0 'v1.0.0 was signed as v1.0.0-alpha.1'
 
