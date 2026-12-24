@@ -40,6 +40,10 @@ internal sealed record WizardSeams(
 /// folder, and every answer but ok saves the testbed's logs from when the check was shown. The reset of an area whose
 /// setup ran runs at its end and on every exit. The report is written after every answer and undo.
 /// </para>
+/// <para>
+/// A finished run ends with the report's path, the count of each answer, the blocking checks answered with an issue,
+/// and the <c>/hands-on-report</c> command for the report.
+/// </para>
 /// </remarks>
 /// <param name="settings">Where it reads and writes.</param>
 /// <param name="seams">What it talks to.</param>
@@ -55,6 +59,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     ];
 
     private const string areaSkipped = "area skipped";
+
+    private static string[] Answers => ["ok", "issue", "note", "skip"];
 
     private readonly List<Answered> answers = [];
     private readonly StringBuilder commandLog = new();
@@ -157,7 +163,15 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         for (var i = 0; i < areas; i++)
             await RunAreaAsync(i, ct);
         Write(document => document["finished"] = Now());
-        await SayAsync($"\nReport: {Current.Report}\n");
+        await SayAsync($"\nReport: {Current.Report}\n{Summary()}Turn it into issues: /hands-on-report {Current.Report}\n");
+    }
+
+    private string Summary()
+    {
+        var results = Load()["results"]!.AsArray().Select(result => result!).ToList();
+        var counts = Answers.Select(answer => $"{results.Count(result => (string?)result["answer"] == answer)} {answer}");
+        var blocking = results.Where(result => (string?)result["answer"] == "issue" && (bool)result["blocking"]!).Select(result => (string)result["id"]!).ToList();
+        return $"Answers: {string.Join(", ", counts)}\nBlocking issues: {(blocking.Count > 0 ? string.Join(", ", blocking) : "none")}\n";
     }
 
     private static TimeSpan Tick(string text)

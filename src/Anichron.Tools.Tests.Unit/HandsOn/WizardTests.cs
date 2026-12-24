@@ -130,7 +130,11 @@ public sealed class WizardTests : IAsyncDisposable
             .And.Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop>")
             .And.Contain("Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>")
             .And.Contain("i\nWhat did you see? What did you expect? Images (drag them in, Enter when done; they move beside the report)? ")
-            .And.EndWith($"\nReport: {Path.Combine(phone, stem)}.json\n");
+            .And.EndWith(
+                $"\nReport: {Path.Combine(phone, stem)}.json\n"
+                + "Answers: 0 ok, 2 issue, 2 note, 1 skip\n"
+                + "Blocking issues: session.a\n"
+                + $"Turn it into issues: /hands-on-report {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
         output.Should().Contain("Scope? OS and version? Browser and version (or the app)? ")
             .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\nNote: ");
@@ -802,6 +806,15 @@ public sealed class WizardTests : IAsyncDisposable
         $"{doc["scope"]} {doc["os"]} {Answers(doc)}".Should().Be("all iOS session.a ok,session.b skip,home.a ok,home.b ok");
         ((string)doc["results"]![1]!["reason"]!).Should().Be("no time");
         doc["finished"].Should().NotBeNull();
+        output.Should().Contain("\nAnswers: 3 ok, 0 issue, 0 note, 1 skip\nBlocking issues: none\n", "the counts take in the answers given before the resume");
+    }
+
+    [Fact]
+    public async Task TheEndOfARun_ListsEveryBlockingIssue_InTheReportsOrder()
+    {
+        await RunAsync(Reports("two-blocking"), NewRun + "\nriseen A\nexpected A\n\n\n\n\n\niseen B\nexpected B\n\n\n");
+
+        output.Should().Contain("\nAnswers: 2 ok, 2 issue, 0 note, 0 skip\nBlocking issues: session.a, home.b\n");
     }
 
     [Fact]
