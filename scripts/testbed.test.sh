@@ -18,18 +18,22 @@ testbed="$work/repo/testbed"
 # `compose up` also records the image and port it was given; psql records its stdin and prints
 # $work/psql-out. With $work/no-api present, no container runs; with $work/db-tmpfs, the database is on
 # tmpfs. With $work/up-fails, `up` fails; with $work/migrate-fails too, anichron-migrate exited 1.
+# With $work/ps-fails or $work/port-fails, that compose command fails.
+# Each container's environment is the lines of $work/api-env and $work/worker-env.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
+env_of() { cat "$work/\$1-env" 2>/dev/null | jq -Rnc '[inputs]'; }
 { printf '%s\n' "\$@"; echo; } >> "$work/calls"
 args=" \$* "
 case "\$args" in
+  *' ps -q '*) [ ! -f "$work/ps-fails" ] || exit 1 ;;&
   *' ps -q anichron-api '*) [ -f "$work/no-api" ] || echo api-container ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
   *' ps --all --format {{.ExitCode}} anichron-migrate '*) if [ -f "$work/migrate-fails" ]; then echo 1; else echo 0; fi ;;
   *' logs --no-color --tail '*' anichron-migrate '*) echo 'Npgsql.PostgresException: 42701: column "Opening" of relation "Users" already exists' ;;
   *' db-container ') [ -f "$work/db-tmpfs" ] && echo tmpfs ;;
-  *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
+  *' port anichron-api 8080 '*) [ ! -f "$work/port-fails" ] || exit 1; echo 127.0.0.1:8123 ;;
   ' volume inspect '*) [ ! -f "$work/no-volume" ] || exit 1 ;;
   *' up '*)
     printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env"
@@ -47,8 +51,8 @@ case "\$args" in
   ' image inspect hub/anichron-worker:edge ') echo '[{"Config":{"Image":"sha256:2","Labels":{"org.opencontainers.image.revision":"new-worker"}}}]' ;;
   ' inspect api-container ')
     image=anichron-api:local; [ -f "$work/api-edge" ] && image=hub/anichron-api:edge
-    echo "[{\"Config\":{\"Image\":\"\$image\",\"Labels\":{}}}]" ;;
-  ' inspect worker-container ') echo '[{"Config":{"Image":"hub/anichron-worker:edge","Labels":{"org.opencontainers.image.revision":"abc123"}}}]' ;;
+    echo "[{\"Config\":{\"Image\":\"\$image\",\"Labels\":{},\"Env\":\$(env_of api)}}]" ;;
+  ' inspect worker-container ') echo "[{\"Config\":{\"Image\":\"hub/anichron-worker:edge\",\"Labels\":{\"org.opencontainers.image.revision\":\"abc123\"},\"Env\":\$(env_of worker)}}]" ;;
 esac
 FAKE
 chmod +x "$work/bin/docker"
@@ -60,31 +64,35 @@ echo "\$*" >> "$work/sleeps"
 FAKE
 chmod +x "$work/bin/sleep"
 
-# A fake tailscale, so reload's announce never reaches a real one.
-cat > "$work/bin/tailscale" <<'FAKE'
+# A fake tailscale, so announce never reaches a real one. Records its calls in $work/tailscale-calls.
+cat > "$work/bin/tailscale" <<FAKE
 #!/usr/bin/env bash
-[ "$1" = status ] && echo '{"Self":{"DNSName":"testbed.example."}}'
+echo "\$*" >> "$work/tailscale-calls"
+[ "\$1" != status ] || [ ! -f "$work/tailscale-down" ] || exit 1
+[ "\$1" = status ] && echo '{"Self":{"DNSName":"testbed.example."}}'
 exit 0
 FAKE
 chmod +x "$work/bin/tailscale"
 
-# A fake curl for setup: the admin, mira and alice sign in, and both have their storage config.
-cat > "$work/bin/curl" <<'FAKE'
+# A fake curl for setup: the admin, mira and alice sign in, and both have their storage config. A health
+# check records its arguments in $work/health-calls, and fails with $work/unhealthy present.
+cat > "$work/bin/curl" <<FAKE
 #!/usr/bin/env bash
-case "${*: -1}" in
+case "\${*: -1}" in
+  */healthz) echo "\$*" >> "$work/health-calls"; [ ! -f "$work/unhealthy" ] || exit 22; exit 0 ;;
   */auth/login/mobile) body='{"accessToken":"token"}' ;;
   */users) body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"}]' ;;
   *userId=m) body='[{"rootPath":"/data/originals/mira","id":"c"}]' ;;
   *userId=a) body='[{"rootPath":"/data/originals/alice","id":"d"}]' ;;
   *) body='{}' ;;
 esac
-printf '%s\n200' "$body"
+printf '%s\n200' "\$body"
 FAKE
 chmod +x "$work/bin/curl"
 
 # run <args...>: runs the script; sets out and status.
 run() {
-  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/psql-queue" "$work/sleeps"
+  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/psql-queue" "$work/sleeps" "$work/tailscale-calls" "$work/health-calls"
   out=$(PATH="$work/bin:$PATH" "$script" "$@" 2>&1); status=$?
 }
 
@@ -116,10 +124,25 @@ for key in Worker__IngestionRetryMaxDays Worker__WorkItemRetentionDays RateLimit
   grep -q "^$key=" "$testbed/knobs.env" && pass "fast sets $key" || fail "fast sets $key" "$key=..." "$(cat "$testbed/knobs.env")"
 done
 
+# in_fast <api|worker>: that container's environment, as one recreated by fast.
+in_fast() { { echo 'Jwt__Secret=secret'; cat "$testbed/knobs.env"; } > "$work/$1-env"; }
+in_fast api; in_fast worker
 run status
 assert_eq 'status in fast mode prints the knobs and the build' \
-  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"1"}}' \
-  "$(jq -c '.knobs |= {Jwt__AccessTokenMinutes}' <<<"$out")"
+  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"1","Worker__IngestionRetryMaxDays":"0.0007","Worker__WorkLeaseSeconds":"15","Worker__WorkCancelGraceSeconds":"5","Worker__WorkItemRetentionDays":"0.0007","RateLimit__RefreshPermitLimit":"1000"}}' \
+  "$out"
+
+touch "$work/up-fails"
+run normal
+assert_eq 'a normal whose recreate fails, fails' 1 "$status"
+rm "$work/up-fails"
+for left in api worker; do
+  rm "$work/api-env" "$work/worker-env" 2>/dev/null
+  echo 'Jwt__AccessTokenMinutes=1' > "$work/$left-env"
+  run status
+  assert_eq "status shows the $left left fast, without a knobs file" '{"Jwt__AccessTokenMinutes":"1"}' "$(jq -c .knobs <<<"$out")"
+done
+rm "$work/worker-env"
 
 run normal
 assert_eq 'normal succeeds' 0 "$status"
@@ -280,6 +303,61 @@ rm "$work/db-tmpfs"
 
 run reload
 starts_new_run 'reload of a branch image whose database is not on tmpfs'
+
+echo "phone"
+
+run phone
+assert_eq 'phone succeeds' 0 "$status"
+for line in 'Anichron testbed: https://testbed.example' 'admin  admin testbed passphrase' 'mira   mira testbed passphrase' 'alice  alice testbed passphrase'; do
+  assert_contains "phone prints '$line'" "$line" "$out"
+done
+assert_contains_file "phone serves the running API's port" 'http://127.0.0.1:8123' "$work/tailscale-calls"
+assert_contains_file "phone requests the served URL's health check" 'https://testbed.example/api/v1/healthz' "$work/health-calls"
+assert_contains_file 'with a time limit' '--max-time' "$work/health-calls"
+not_called ' up ' && pass 'and starts nothing' || fail 'and starts nothing' 'no up' "$(cat "$work/calls")"
+
+printf '#!/usr/bin/env bash\necho "QR of ${*: -1}"\n' > "$work/bin/qrencode"
+chmod +x "$work/bin/qrencode"
+for command in phone reload ''; do
+  run $command
+  assert_contains "${command:-up} shows the URL as a QR code when qrencode is installed" 'QR of https://testbed.example' "$out"
+done
+rm "$work/bin/qrencode"
+
+touch "$work/unhealthy"
+run phone
+assert_ran "phone fails when the URL's health check doesn't answer, naming it" 1 "https://testbed.example/api/v1/healthz doesn't answer" "$status" "$out"
+rm "$work/unhealthy"
+
+touch "$work/tailscale-down"
+run phone
+assert_ran 'phone without a Tailscale name says so' 1 'tailscale status failed' "$status" "$out"
+assert_lacks 'and prints no URL' 'https://' "$out"
+rm "$work/tailscale-down"
+
+touch "$work/port-fails"
+run phone
+assert_eq "phone fails when the API's port can't be read" 1 "$status"
+assert_no_path 'and serves nothing' "$work/tailscale-calls"
+run normal
+assert_eq "normal fails when the API's port can't be read" 1 "$status"
+assert_no_path 'and recreates nothing' "$work/up-env"
+rm "$work/port-fails"
+
+touch "$work/ps-fails"
+run status
+assert_eq "status fails when the containers can't be listed" 1 "$status"
+rm "$work/ps-fails"
+
+touch "$work/no-api"
+run phone
+assert_ran 'phone with no API running fails' 1 "the API isn't running: run scripts/testbed.sh first" "$status" "$out"
+assert_no_path 'and serves nothing' "$work/tailscale-calls"
+rm "$work/no-api"
+run phone extra
+assert_eq 'phone takes no argument' 2 "$status"
+out=$("$script" arities phone 2>&1); status=$?
+assert_eq 'no check may run phone' "2 not a command a check may run: phone" "$status $out"
 
 echo "a failed migrate"
 
