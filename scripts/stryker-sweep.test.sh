@@ -65,6 +65,36 @@ expect 'a dropped project fails with 1 even when the score failed too' 1 'left a
 FAKE_LOG="$test_project_log" run --project Anichron.Core.csproj
 expect 'a test project whose simulated build failed is not a dropped project' 0 'Stryker may fail later'
 
+# expect_lines <label> <lines>: what the sweep printed is exactly <lines>.
+expect_lines() {
+  [ "$out" = "$2" ] && pass "$1" || fail "$1" "$2" "$out"
+}
+
+to_test='[14:40:35 INF] 4     total mutants will be tested'
+done_log='[14:59:09 INF] The final mutation score is 50.00 %'
+
+FAKE_LOG="$to_test\n.\\e[38;5;9mS\\e[0mT.\n\n$done_log\n" run --project Anichron.Core.csproj
+expect_lines 'the dots become one count at their end' \
+  "$to_test"$'\n'"mutation progress: 4 of 4 tested, 1 survived, 1 timed out"$'\n'"$done_log"
+
+FAKE_LOG="$to_test\n.S..\n\n$done_log\n" STRYKER_PROGRESS_SECONDS=0 run --project Anichron.Core.csproj
+expect_lines 'the count is shown each time its interval has passed' "$to_test
+mutation progress: 1 of 4 tested, 0 survived, 0 timed out
+mutation progress: 2 of 4 tested, 1 survived, 0 timed out
+mutation progress: 3 of 4 tested, 1 survived, 0 timed out
+mutation progress: 4 of 4 tested, 1 survived, 0 timed out
+$done_log"
+
+warning='[14:45:00 WRN] Test host. Stopped'
+FAKE_LOG="$to_test\n..$warning\n.\n\n$done_log\n" run --project Anichron.Core.csproj
+expect_lines 'a log line among the dots is shown and not counted' \
+  "$to_test"$'\n'"$warning"$'\n'"mutation progress: 3 of 4 tested, 0 survived, 0 timed out"$'\n'"$done_log"
+
+FAKE_LOG="$to_test\n..\n\nSome Text...\nno newline" FAKE_STRYKER_STATUS=2 run --project Anichron.Core.csproj
+expect_lines 'nothing after the dots is counted or lost' \
+  "$to_test"$'\n'"mutation progress: 2 of 4 tested, 0 survived, 0 timed out"$'\n''Some Text...'$'\n''no newline'
+expect "Stryker's status is kept past the count" 2 'no newline'
+
 FAKE_RESTORE_STATUS=1 run --project Anichron.Core.csproj
 expect 'a failed restore fails the sweep' 1 ''
 [ "$calls" = 'restore Anichron.slnx' ] && pass 'Stryker does not run after a failed restore' \
