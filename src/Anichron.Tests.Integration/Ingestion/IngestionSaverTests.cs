@@ -6,6 +6,7 @@ using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Ingestion.Proxy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -62,6 +63,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
         Item = new SingleFileItem("/data/originals/mira/2024/taken.jpg", "2024/taken.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = Guid.NewGuid(), RootPath = "/data/originals/mira" },
         AttemptId = Guid.NewGuid(),
+        Space = new ProxySpace(() => new ProxyDiskSpace(long.MaxValue, 0)),
         Original = Substitute.For<OriginalFile>(),
     };
 
@@ -210,6 +212,7 @@ public sealed class IngestionSaverTests(PostgresServer server)
                 Item = new LivePhotoPairItem("/data/originals/mira/A.heic", "A.heic", "/data/originals/mira/A.mov", "A.mov"),
                 Config = new UserStorageConfig { Id = atPath.StorageConfigId, RootPath = "/data/originals/mira" },
                 AttemptId = Guid.NewGuid(),
+                Space = new ProxySpace(() => new ProxyDiskSpace(long.MaxValue, 0)),
                 Original = Substitute.For<OriginalFile>(),
             };
             var repository = new EfMediaAssetRepository(db);

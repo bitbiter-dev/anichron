@@ -13,6 +13,9 @@ internal sealed partial class FfmpegVideoProcessor(
     IOptions<WorkerSettings> options,
     ILogger<FfmpegVideoProcessor> logger) : IVideoProcessor, IDisposable
 {
+    /// <summary>The audio bitrate of a video proxy.</summary>
+    internal const int AudioBitrateKbps = 128;
+
     private readonly VideoCodec codec = VideoCodec.H264;
     private readonly SemaphoreSlim encoderDetectionLock = new(1, 1);
     private string? detectedEncoder;
@@ -80,7 +83,7 @@ internal sealed partial class FfmpegVideoProcessor(
             .. codec.EncodeArguments(encoder),
             "-b:v", $"{options.Value.VideoBitrateKbps}k",
             "-c:a", "aac",
-            "-b:a", "128k",
+            "-b:a", $"{AudioBitrateKbps}k",
             "-movflags", "+faststart",
             "-f", "mp4",
             "-y",

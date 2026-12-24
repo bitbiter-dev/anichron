@@ -176,7 +176,7 @@ public sealed partial class EfWorkItemStore(IDbContextFactory<AnichronDbContext>
         if (await running.Select(w => new Scope(w.RequestedBy, w.StorageConfigId)).ToListAsync(ct) is not [var scope])
             return true;
 
-        await LockScopeAsync(db, scope, ct);
+        _ = await db.LockRequesterThenConfigAsync(scope.RequestedBy, scope.StorageConfigId, ct);
         var stall = recovery is null ? 0 : 1;
         try
         {
@@ -212,24 +212,6 @@ public sealed partial class EfWorkItemStore(IDbContextFactory<AnichronDbContext>
         catch (Exception ex) when (IsViolationOf(ex, WorkItemIndexNames.QueuedDedupKeyUnique))
         {
             return false;
-        }
-    }
-
-    // Stryker disable all
-    private static async Task LockScopeAsync(AnichronDbContext db, Scope scope, CancellationToken ct)
-    {
-        if (scope.RequestedBy is { } userId)
-        {
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR KEY SHARE
-                """, ct);
-        }
-
-        if (scope.StorageConfigId is { } configId)
-        {
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT 1 FROM "StorageConfigs" WHERE "Id" = {configId} FOR SHARE
-                """, ct);
         }
     }
 

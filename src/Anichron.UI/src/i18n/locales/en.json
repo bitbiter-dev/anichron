@@ -432,7 +432,8 @@
       },
       "ProxyDeletion": {
         "deleted": "{{count, number}} deleted"
-      }
+      },
+      "waitingForSpace": "{{count, number}} waiting for space"
     },
     "steps": {
       "requested": "Requested",
@@ -483,7 +484,10 @@
             "skippedUnsupported": "Unsupported",
             "skippedLinks": "Links",
             "skippedFailing": "Waiting to retry",
-            "info": "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again."
+            "waitingForSpace": "Waiting for space",
+            "shortOfSpace_one": "The proxy disk is short of space: {{count, number}} new or changed file waits for the next crawl.",
+            "shortOfSpace_other": "The proxy disk is short of space: {{count, number}} new or changed files wait for the next crawl.",
+            "info": "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again. A file waiting for space is new or changed, but the disk for its smaller copies is short of space; the next crawl reads it."
           },
           "duplicates": {
             "title": "Duplicates",
@@ -512,7 +516,8 @@
       "CompactPreview": {
         "converted": "Made",
         "failed": "Failed",
-        "remaining": "Remaining"
+        "remaining": "Remaining",
+        "waitingForSpace": "Waiting for space"
       },
       "ProxySweep": {
         "orphans": "Orphaned files",

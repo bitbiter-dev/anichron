@@ -188,9 +188,18 @@ public sealed class WizardTests : IAsyncDisposable
     {
         (await RunAsync(Reports("blocking"), "2\ns1\n\nmacOS 26\nFirefox 140\n\nr\n\n\n")).Should().Be(0);
 
-        var doc = Report(Path.Combine(Reports("blocking"), "laptop"));
+        var laptop = Path.Combine(Reports("blocking"), "laptop");
+        var doc = Report(laptop);
+        var stem = Stem(laptop);
         Answers(doc).Should().Be("session.a ok,session.c ok");
-        doc["results"]!.AsArray().Should().OnlyContain(r => r["shownAt"] != null && r["log"] == null, "an ok records when it was shown, and no log");
+        var results = doc["results"]!.AsArray();
+        results.Should().OnlyContain(r => r["shownAt"] != null, "an ok records when it was shown");
+        ((string?)results[0]!["log"]).Should().Be($"{stem}/session.a.log", "an ok to a check whose command ran keeps the command's output");
+        Read(Path.Combine(laptop, stem, "session.a.log")).Should().Be(
+            $"$ scripts/testbed.sh expire-session mira\nexpired 1 of mira's sessions\n$ scripts/testbed.sh logs {results[0]!["shownAt"]} {results[0]!["answeredAt"]}\n"
+            + $"log {results[0]!["shownAt"]} {results[0]!["answeredAt"]}\n");
+        results[1]!["log"].Should().BeNull("an ok to a check without a command keeps no log");
+        Directory.GetFiles(Path.Combine(laptop, stem)).Select(Path.GetFileName).Should().Equal("session.a.log");
         output.Should().Contain("== Session (area 1 of 1) ==").And.Contain("[Session 2/2 · run 2/2] session.c").And.NotContain("== Home");
         ((string)doc["scope"]!).Should().Be("blocking");
     }
@@ -1029,7 +1038,8 @@ public sealed class WizardTests : IAsyncDisposable
         Answers(Report(phone)).Should().Be("session.a ok,session.b ok");
         File.Exists(Path.Combine(drop, "typo.png")).Should().BeTrue("undoing an answer moves its images back");
         output.Should().NotContain("stays at");
-        Directory.GetFileSystemEntries(Path.Combine(phone, Stem(phone))).Should().BeEmpty("its log is deleted");
+        Directory.GetFileSystemEntries(Path.Combine(phone, Stem(phone))).Select(Path.GetFileName)
+            .Should().Equal(["session.a.log"], "the undone answers' logs are deleted, and only the ok to the command's check keeps one");
         testbed.Changes.Should().Be("fast,expire-session mira,expire-session mira,normal,unlock");
         output.Should().Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop")
             .And.Contain("Anything else? i issue  n note  u undo  Enter done  q stop")
@@ -1326,7 +1336,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         var phone = Path.Combine(Reports("else-twice"), "phone");
         Directory.GetFiles(Path.Combine(phone, Stem(phone))).Select(Path.GetFileName).Order(StringComparer.Ordinal)
-            .Should().Equal("session.anything-else-1.log", "session.anything-else-2.log");
+            .Should().Equal("session.a.log", "session.anything-else-1.log", "session.anything-else-2.log");
     }
 
     [Fact]

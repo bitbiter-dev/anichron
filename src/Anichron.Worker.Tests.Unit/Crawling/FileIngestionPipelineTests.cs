@@ -486,6 +486,99 @@ public sealed class FileIngestionPipelineTests
     }
 
     // ==========================================================================
+    // Waiting for space
+    // ==========================================================================
+
+    [Fact]
+    public async Task RunAsync_FileThatWaitsForSpace_IsNeitherProcessedNorFailedNorTriedAgainAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        var attempts = new List<string>();
+        var progress = Substitute.For<IWorkProgress>();
+
+        var run = await fixture.BuildWithMiddlewares([new ScriptedMiddleware(context =>
+            {
+                attempts.Add(context.Item.RelativePath);
+                return context.Item.RelativePath == "a.jpg" ? throw new WaitingForSpaceException() : Task.CompletedTask;
+            })], maxConcurrentFiles: 1)
+            .RunAsync(MakeConfig(), progress, CancellationToken.None);
+
+        attempts.Should().Equal("a.jpg", "b.jpg");
+        run.Result.Should().Be(new CrawlResult(Found: 2, Processed: 1, Failed: 0) { WaitingForSpace = 1 });
+        run.Failures.Should().BeEmpty();
+        run.SucceededPaths.Should().Equal("b.jpg");
+        run.FoundPaths.Should().BeEquivalentTo("a.jpg", "b.jpg");
+        run.ReachedPaths.Should().BeEquivalentTo("a.jpg", "b.jpg");
+        progress.Received().Report(2, 2);
+        fixture.Logger.Collector.GetSnapshot().Should().NotContain(e => e.Level > LogLevel.Debug);
+    }
+
+    [Fact]
+    public async Task RunAsync_WriteThatRanOutOfSpace_WaitsAndMakesEveryLaterFileWaitAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddDrive("/", new MockDriveData { AvailableFreeSpace = long.MaxValue });
+        fixture.FileSystem.AddFile("/data/originals/mira/a.mov", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.jpg", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/c.jpg", new MockFileData([]));
+        var attempts = new List<string>();
+
+        var run = await fixture.BuildWithMiddlewares([new ScriptedMiddleware(context =>
+            {
+                attempts.Add(context.Item.RelativePath);
+                if (context.Item.RelativePath == "c.jpg")
+                    return Task.CompletedTask;
+                context.Space.Admit(context.AttemptId, ProxyPart.Primary, 0);
+                return context.Item.RelativePath == "a.mov"
+                    ? throw new FfmpegException("ffmpeg", "-i a.mov", 228, "No space left on device")
+                    : Task.CompletedTask;
+            })], maxConcurrentFiles: 1)
+            .RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        attempts.Should().Equal("a.mov", "b.jpg", "c.jpg");
+        run.Result.Should().Be(new CrawlResult(Found: 3, Processed: 1, Failed: 0) { WaitingForSpace = 2 });
+        run.SucceededPaths.Should().Equal("c.jpg");
+        fixture.Logger.Collector.GetSnapshot().Should().NotContain(e => e.Level > LogLevel.Debug);
+    }
+
+    [Fact]
+    public async Task RunAsync_NoSpaceOnTheRetryPass_WaitsInsteadOfFailingAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        var attempts = 0;
+
+        var run = await fixture.BuildWithMiddlewares([new ScriptedMiddleware(_ =>
+                ++attempts == 1 ? throw new InvalidOperationException("locked") : throw new IOException("write failed", 122))])
+            .RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        attempts.Should().Be(2);
+        run.Result.Should().Be(new CrawlResult(Found: 1, Processed: 0, Failed: 0) { WaitingForSpace = 1 });
+        run.Failures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RunAsync_FinishedFile_ReleasesTheSpaceItHeldAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddDrive("/", new MockDriveData { AvailableFreeSpace = 6_000_000_001 });
+        fixture.FileSystem.AddFile("/data/originals/mira/a.mov", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/b.mov", new MockFileData([]));
+        fixture.FileSystem.AddFile("/data/originals/mira/c.mov", new MockFileData([]));
+
+        var run = await fixture.BuildWithMiddlewares([new ScriptedMiddleware(context =>
+            {
+                context.Space.Admit(context.AttemptId, ProxyPart.Primary, 1_000_000_000);
+                return context.Item.RelativePath == "b.mov" ? throw new IncompleteImageException("cut") : Task.CompletedTask;
+            })], maxConcurrentFiles: 1)
+            .RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        run.Result.Should().Be(new CrawlResult(Found: 3, Processed: 2, Failed: 1));
+    }
+
+    // ==========================================================================
     // Files that keep failing
     // ==========================================================================
 
@@ -980,6 +1073,14 @@ public sealed class FileIngestionPipelineTests
             await cts.CancelAsync();
             ct.ThrowIfCancellationRequested();
         }
+    }
+
+    private sealed class ScriptedMiddleware(Func<IngestionContext, Task> invoke) : IIngestionMiddleware
+    {
+        public int Order => 10;
+        public bool CanInvoke(IngestionContext context) => true;
+
+        public Task InvokeAsync(IngestionContext context, IngestionDelegate next, CancellationToken ct) => invoke(context);
     }
 
     private sealed class ThrowingMiddleware(Exception failure) : IIngestionMiddleware

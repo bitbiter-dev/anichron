@@ -43,6 +43,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
         clock.GetCurrentInstant().Returns(Now);
         guids.NewGuid().Returns(_ => Guid.Parse($"bbbbbbbb-0000-0000-0000-{++nextGuid:D12}"));
         encoder.Encode(Arg.Any<byte[]>()).Returns(Encoded);
+        Free(10_000_000_000_000);
         Seed(TestUsers.New(id: MiraId, username: "mira", email: "mira@example.com", passwordHash: "h"));
         Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = "/data/originals/mira" });
     }
@@ -50,6 +51,8 @@ public sealed class CompactPreviewTests : IAsyncDisposable
     public async ValueTask DisposeAsync() => await db.DisposeAsync();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private void Free(long bytes) => fileSystem.AddDrive("/", new MockDriveData { AvailableFreeSpace = bytes });
 
     private static Guid IdOf(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
 
@@ -96,6 +99,7 @@ public sealed class CompactPreviewTests : IAsyncDisposable
                 encoder,
                 fileSystem,
                 guids,
+                new ProxyDisk(fileSystem, Options.Create(new WorkerSettings())),
                 Options.Create(new WorkerSettings { CompactPreviewChunkSize = chunkSize }),
                 logger)
             .RunAsync(payload, new WorkRun(Guid.NewGuid(), progress), ct);
@@ -200,6 +204,51 @@ public sealed class CompactPreviewTests : IAsyncDisposable
     }
 
     // ==========================================================================
+    // Waiting for space
+    // ==========================================================================
+
+    [Fact]
+    public async Task RunAsync_DiskShortOfSpace_MakesNoneAndQueuesNoNextChunkAsync()
+    {
+        Pending(1);
+        Pending(2);
+        Pending(3);
+        Free(5_000_000_000);
+
+        var result = await RunAsync(Chunk(), Ct, chunkSize: 2);
+
+        result.Should().Be(new CompactPreviewResult { Converted = 0, Failed = 0, Remaining = 0, WaitingForSpace = 3 });
+        encoder.DidNotReceiveWithAnyArgs().Encode(default!);
+        StoredCompactPreviews().Should().BeEmpty();
+        await queue.DidNotReceiveWithAnyArgs().EnqueueAsync<CompactPreviewPayload>(default!, default, Ct);
+        logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level == LogLevel.Warning).Which.Message.Should().Be(
+            $"The proxy disk is short of space (5000000000 bytes free, 5000000000 kept in reserve): 3 compact previews of storage config {ConfigId} wait for the next scheduled run.");
+    }
+
+    [Fact]
+    public async Task RunAsync_WriteRunsOutOfSpace_StopsTheChunkWithoutCountingAFailureOrLeavingDebrisAsync()
+    {
+        Pending(1);
+        Pending(2);
+        Pending(3);
+        Pending(4);
+        Pending(5);
+        encoder.Encode(Arg.Is<byte[]>(bytes => bytes[0] == 1)).Returns(_ => throw new InvalidOperationException("bad pixels"));
+        encoder.Encode(Arg.Is<byte[]>(bytes => bytes[0] == 3)).Returns(_ => throw new IOException("No space left on device", 28));
+
+        var result = await RunAsync(Chunk(), Ct, chunkSize: 4);
+
+        result.Should().Be(new CompactPreviewResult { Converted = 1, Failed = 1, Remaining = 0, WaitingForSpace = 3 });
+        StoredCompactPreviews().Should().ContainSingle().Which.AssetId.Should().Be(IdOf(2));
+        encoder.DidNotReceive().Encode(Arg.Is<byte[]>(bytes => bytes[0] == 4));
+        TemporaryFiles().Should().BeEmpty();
+        await queue.DidNotReceiveWithAnyArgs().EnqueueAsync<CompactPreviewPayload>(default!, default, Ct);
+        logger.Collector.GetSnapshot().Where(e => e.Level == LogLevel.Warning).Select(e => e.Message).Should().Equal(
+            $"Making the compact preview of asset {IdOf(1)} failed.",
+            $"The proxy disk is short of space (10000000000000 bytes free, 5000000000 kept in reserve): 3 compact previews of storage config {ConfigId} wait for the next scheduled run.");
+    }
+
+    // ==========================================================================
     // Failing
     // ==========================================================================
 
@@ -277,6 +326,6 @@ public sealed class CompactPreviewTests : IAsyncDisposable
 
     [Fact]
     public void Result_NamesItsCountsInItsJson()
-        => WorkJson.SerializeResult(new CompactPreviewResult { Converted = 1, Failed = 2, Remaining = 3 })
-            .Should().Be(/*lang=json,strict*/ """{"converted":1,"failed":2,"remaining":3}""");
+        => WorkJson.SerializeResult(new CompactPreviewResult { Converted = 1, Failed = 2, Remaining = 3, WaitingForSpace = 4 })
+            .Should().Be(/*lang=json,strict*/ """{"converted":1,"failed":2,"remaining":3,"waitingForSpace":4}""");
 }

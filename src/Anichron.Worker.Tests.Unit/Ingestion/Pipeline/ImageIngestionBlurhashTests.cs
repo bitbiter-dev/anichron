@@ -10,6 +10,7 @@ using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -69,6 +70,7 @@ public sealed class ImageIngestionBlurhashTests
                             new SeenInStorage(clock, fileSystem), guids, new FakeLogger<PairedMovResolver>()),
                         new PairedMovProxyWriter(
                             [], new TwoLevelHexShardStrategy(), stagingWriter, repository,
+                            ProxySpaces.Admission(),
                             new FakeLogger<PairedMovProxyWriter>()),
                         new CaptureZones(DateTimeZoneProviders.Tzdb, DateTimeZone.Utc, new FakeLogger<CaptureZones>())),
                 ],

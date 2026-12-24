@@ -8,6 +8,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
 using System.IO.Abstractions;
@@ -64,7 +65,7 @@ internal sealed class ClassificationFixture
         var saver = new IngestionSaver(UnitOfWork, Repository, new Arrival(Clock));
         var stagingWriter = new ProxyStagingWriter(FileSystem, Clock, GuidFactory, new FakeLogger<ProxyStagingWriter>());
         var movProxyWriter = new PairedMovProxyWriter(
-            [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository, new FakeLogger<PairedMovProxyWriter>());
+            [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository, ProxySpaces.Admission(), new FakeLogger<PairedMovProxyWriter>());
         var pairer = new LivePhotoPairer(
             new PairedMovResolver(Repository, StoredContent(), Seen(), GuidFactory, ResolverLogger), movProxyWriter, new FakeLogger<LivePhotoPairer>());
         return new(

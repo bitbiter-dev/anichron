@@ -5,9 +5,114 @@
     "android-chrome": "Android, Chrome",
     "android-app": "Android, installed app",
     "firefox-android": "Android, Firefox",
-    "laptop": "Laptop"
+    "laptop": "Laptop",
+    "nas-host": "Linux host, NAS share"
   },
   "areas": [
+    {
+      "id": "storage-failure",
+      "name": "Storage failure",
+      "summary": "A NAS share that drops, hangs or changes under a crawl must lose nothing nora made. The drops are done by hand on the NAS or the host; crawls are queued with the work queue's Queue crawl for nora's config. Every check runs count nora with r before its step and with r again once the crawl ends, then compares the two. The share stays mounted soft until the last check, which remounts it hard (nas and count show its options). A run on SMB skips the two NFS-only checks.",
+      "startIn": "On the drill host, the share mounted soft at its folder's nora, scripts/testbed.sh nas run on that folder, and the admin signed in at the work queue",
+      "tapAround": "Browse nora's library while the share drops and returns, and open her originals and videos.",
+      "setup": [
+        ["fast"],
+        ["stage-video", "nora"]
+      ],
+      "reset": [
+        ["normal"]
+      ],
+      "checks": [
+        {
+          "id": "storage-failure.remount",
+          "text": "Unmount and remount the share on the host, then crawl: count shows nothing soft-deleted, restored, moved or new.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.drop-mid-crawl",
+          "text": "Crawl, and block the export on the NAS while it runs: nothing is soft-deleted, and the work queue shows the crawl with IncompleteWalk or failed. Restore the export and crawl again: nothing new, nothing soft-deleted.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.drop-mid-ingestion",
+          "text": "On the NAS, move the staged video out of the incoming folder to the share's root, crawl, and block the export while the video transcodes. Restore the export and crawl again: the video is new, and any file whose read was cut is ingested.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.empty-root",
+          "text": "Unmount the share on the host, then crawl: nothing is soft-deleted, and the work queue shows the crawl with EmptyRoot. Remount it and crawl again: nothing changes.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.empty-folder",
+          "text": "On the host, mount an empty tmpfs over one year folder of the share, then crawl: that folder's assets are soft-deleted, and the walk is complete. Unmount the tmpfs and crawl again: the same ids are restored, their likes, stars and hides unchanged, and nothing is new.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.stale-handle",
+          "text": "NFS only. On the NAS, make one subfolder's handle stale (re-create or re-export it) and make another subfolder unreadable, then crawl: the work queue shows IncompleteWalk, and nothing is soft-deleted.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.unreadable-file",
+          "text": "On the NAS, take read permission from one file, then crawl: it is not soft-deleted.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.unresponsive",
+          "text": "Power off the NAS. nora's library still shows from proxies, and opening an original answers an error rather than hanging. Cancel the stuck crawl: past the cancel grace the Worker exits, the Workers card says to restart it, and the restart policy brings it back. Power the NAS on again.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.folder-moved",
+          "text": "On the NAS, move a folder elsewhere within the share, then crawl: its assets are moved, with the same ids and their likes, stars and hides unchanged; nothing is new or soft-deleted.",
+          "devices": ["nas-host"],
+          "blocking": true,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.housekeeping",
+          "text": "Turn on the NAS's recycle bin, snapshots and thumbnail indexing, and delete one file to the recycle bin, then crawl: one asset is soft-deleted, and nothing is new.",
+          "devices": ["nas-host"],
+          "blocking": false,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        },
+        {
+          "id": "storage-failure.unresponsive-hard",
+          "text": "Last, NFS only, and nothing is required: remount the share hard, power off the NAS, open an original and cancel the stuck crawl, then note what the library, the original and the Workers card show. Power the NAS on and remount the share soft after.",
+          "devices": ["nas-host"],
+          "blocking": false,
+          "refs": ["#1243"],
+          "command": ["count", "nora"]
+        }
+      ]
+    },
     {
       "id": "session",
       "name": "Session",
@@ -1157,10 +1262,18 @@
         },
         {
           "id": "admin.crawl-result",
-          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md.",
+          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md, and Waiting for space is 0.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
-          "refs": ["#773"]
+          "refs": ["#773", "#1251"]
+        },
+        {
+          "id": "admin.crawl-waiting-for-space",
+          "text": "With the proxy disk short of space, queue a crawl after adding new files: it succeeds, its Not read card counts them under Waiting for space with a warning, and its summary says how many wait; free space and crawl again, and they are read.",
+          "devices": ["laptop"],
+          "blocking": false,
+          "refs": ["#1251"],
+          "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve."
         },
         {
           "id": "admin.select",

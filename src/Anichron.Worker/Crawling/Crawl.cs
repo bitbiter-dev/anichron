@@ -2,6 +2,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Ingestion;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Work;
 
 namespace Anichron.Worker.Crawling;
@@ -14,6 +15,7 @@ internal sealed partial class CrawlHandler(
     IIngestionFailureLedger ledger,
     ISharedContentReporter reporter,
     IWorkQueue queue,
+    ProxyDisk disk,
     ILogger<CrawlHandler> logger) : IWorkHandler<CrawlPayload, CrawlResult>
 {
     public async Task<CrawlResult?> RunAsync(CrawlPayload payload, WorkRun run, CancellationToken ct)
@@ -24,6 +26,12 @@ internal sealed partial class CrawlHandler(
         Log.Crawling(logger, config.RootPath, config.UserId);
         var failing = await ledger.LoadAsync(config, ct);
         var crawl = await pipeline.RunAsync(config, failing, run.Progress, ct);
+        if (crawl.Result.WaitingForSpace > 0)
+        {
+            var space = disk.Measure();
+            Log.WaitingForSpace(logger, space.FreeBytes, space.ReserveBytes, crawl.Result.WaitingForSpace, config.Id);
+        }
+
         var missing = await sweep.SweepAsync(config, crawl, ct);
         var reconciliation = Reconcile(config, crawl, missing);
         await ledger.RecordAsync(config, crawl, missing, ct);
@@ -78,6 +86,12 @@ internal sealed partial class CrawlHandler(
             Message = "Reconciled storage config {Id}: {SoftDeleted} soft-deleted, {AutoRestored} auto-restored; "
                 + "missing files were not looked for ({Reason}).")]
         public static partial void ReconciledWithoutSweep(ILogger logger, Guid id, int softDeleted, int autoRestored, MissingFileSkip reason);
+
+        [LoggerMessage(
+            Level = LogLevel.Warning,
+            Message = "The proxy disk is short of space ({FreeBytes} bytes free, {ReserveBytes} kept in reserve): {Waiting} files of "
+                + "storage config {Id} wait for the next crawl.")]
+        public static partial void WaitingForSpace(ILogger logger, long freeBytes, long reserveBytes, long waiting, Guid id);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Reporting duplicate content for storage config {Id} failed.")]
         public static partial void DuplicateReportFailed(ILogger logger, Guid id, Exception ex);

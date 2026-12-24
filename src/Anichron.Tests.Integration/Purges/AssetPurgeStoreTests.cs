@@ -6,6 +6,7 @@ using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Purges;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
@@ -173,6 +174,7 @@ public sealed class AssetPurgeStoreTests(PostgresServer server)
             Item = new SingleFileItem($"/data/originals/mira/{asset.FilePath}", asset.FilePath, MediaType.Image),
             Config = new UserStorageConfig { Id = Config, RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Space = new ProxySpace(() => new ProxyDiskSpace(long.MaxValue, 0)),
             Original = Substitute.For<OriginalFile>(),
             ContentHash = asset.ContentHash,
             SecondaryHash = string.Empty,

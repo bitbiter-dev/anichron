@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -70,7 +71,7 @@ public sealed class KnownFileReconcilerTests
                 new TwoLevelHexShardStrategy(),
                 new ProxyStagingWriter(FileSystem, clock, guids, new FakeLogger<ProxyStagingWriter>()),
                 Repository,
-                new FakeLogger<PairedMovProxyWriter>());
+                ProxySpaces.Admission(), new FakeLogger<PairedMovProxyWriter>());
             return new KnownFileReconciler(
                 new SeenInStorage(clock, FileSystem), Repository,
                 new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>()), guids, movProxyWriter, Logger);
