@@ -107,7 +107,8 @@ When the maintainer decides in conversation, the agent:
 An open milestone's description is its intro and its order: the open issues in the sequence to work them, grouped by release label.
 
 - **An entry** is the issue's number and a few words. Labels, decisions, links and blockers stay on the issue.
-- **Name another issue** only when the order needs it: `/next-work` ranks an issue by where its number first appears (`Anichron.Tools.NextWork.Report`).
+- **Name another issue** only when the order needs it: within a release label, `/next-work` ranks an issue by where its number first appears (`Anichron.Tools.NextWork.Report`).
+- **A `high-priority` issue** needs no entry: it goes first anyway.
 - **When an issue closes,** merged or not, delete its entry. Never mark it done or closed.
 - **Before writing,** read the description again: other sessions edit it too.
 

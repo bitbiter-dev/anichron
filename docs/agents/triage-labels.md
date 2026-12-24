@@ -32,7 +32,7 @@ A release label names the phase an issue is worked in. Its issues must all be cl
 | --- | --- |
 | `alpha` | `v1.0.0-beta.1` |
 | `beta` | `v1.0.0` |
-| `vX.Y` | the next minor release: `v1.0` gates `v1.1.0` |
+| `vX.Y` | the next minor or major release: `v1.0` gates `v1.1.0` |
 
 `scripts/next-work.sh` ranks them in that order, so a new phase needs only a label named this way, and a closed one drops out when its last issue closes.
 
