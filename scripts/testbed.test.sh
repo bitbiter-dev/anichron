@@ -18,6 +18,7 @@ testbed="$work/repo/testbed"
 # `compose up` also records the image and port it was given; psql records its stdin and prints
 # $work/psql-out. With $work/no-api present, no container runs; with $work/db-tmpfs, the database is on
 # tmpfs. With $work/up-fails, `up` fails; with $work/migrate-fails too, anichron-migrate exited 1.
+# With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
@@ -25,13 +26,14 @@ env_of() { cat "$work/\$1-env" 2>/dev/null | jq -Rnc '[inputs]'; }
 { printf '%s\n' "\$@"; echo; } >> "$work/calls"
 args=" \$* "
 case "\$args" in
+  *' ps -q '*) [ ! -f "$work/ps-fails" ] || exit 1 ;;&
   *' ps -q anichron-api '*) [ -f "$work/no-api" ] || echo api-container ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
   *' ps --all --format {{.ExitCode}} anichron-migrate '*) if [ -f "$work/migrate-fails" ]; then echo 1; else echo 0; fi ;;
   *' logs --no-color --tail '*' anichron-migrate '*) echo 'Npgsql.PostgresException: 42701: column "Opening" of relation "Users" already exists' ;;
   *' db-container ') [ -f "$work/db-tmpfs" ] && echo tmpfs ;;
-  *' port anichron-api 8080 '*) echo 127.0.0.1:8123 ;;
+  *' port anichron-api 8080 '*) [ ! -f "$work/port-fails" ] || exit 1; echo 127.0.0.1:8123 ;;
   ' volume inspect '*) [ ! -f "$work/no-volume" ] || exit 1 ;;
   *' up '*)
     printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env"
@@ -66,6 +68,7 @@ chmod +x "$work/bin/sleep"
 cat > "$work/bin/tailscale" <<FAKE
 #!/usr/bin/env bash
 echo "\$*" >> "$work/tailscale-calls"
+[ "\$1" != status ] || [ ! -f "$work/tailscale-down" ] || exit 1
 [ "\$1" = status ] && echo '{"Self":{"DNSName":"testbed.example."}}'
 exit 0
 FAKE
@@ -325,6 +328,26 @@ touch "$work/unhealthy"
 run phone
 assert_ran "phone fails when the URL's health check doesn't answer, naming it" 1 "https://testbed.example/api/v1/healthz doesn't answer" "$status" "$out"
 rm "$work/unhealthy"
+
+touch "$work/tailscale-down"
+run phone
+assert_ran 'phone without a Tailscale name says so' 1 'tailscale status failed' "$status" "$out"
+assert_lacks 'and prints no URL' 'https://' "$out"
+rm "$work/tailscale-down"
+
+touch "$work/port-fails"
+run phone
+assert_eq "phone fails when the API's port can't be read" 1 "$status"
+assert_no_path 'and serves nothing' "$work/tailscale-calls"
+run normal
+assert_eq "normal fails when the API's port can't be read" 1 "$status"
+assert_no_path 'and recreates nothing' "$work/up-env"
+rm "$work/port-fails"
+
+touch "$work/ps-fails"
+run status
+assert_eq "status fails when the containers can't be listed" 1 "$status"
+rm "$work/ps-fails"
 
 touch "$work/no-api"
 run phone

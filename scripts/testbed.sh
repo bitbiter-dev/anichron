@@ -340,14 +340,15 @@ tailscale_cli() {
 
 # serve: the URL to open, over Tailscale when it is installed.
 serve() {
-  local cli
+  local cli name
   cli="$(tailscale_cli)" || true
   if [ -z "$cli" ]; then
     printf '%s\n' "$local_url"
     return
   fi
   "$cli" serve --bg --https="$serve_port" "$local_url" >/dev/null || die "tailscale serve failed"
-  printf 'https://%s\n' "$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
+  name="$("$cli" status --json | jq -r '.Self.DNSName | rtrimstr(".")')" || die "tailscale status failed"
+  printf 'https://%s\n' "$name"
 }
 
 # crawl: queues mira's crawl as the admin and waits up to crawl_deadline
@@ -452,7 +453,7 @@ need_api() {
 # running_port: the loopback port the running API is published on.
 running_port() {
   local address
-  address="$(compose port anichron-api 8080)"
+  address="$(compose port anichron-api 8080)" || die "cannot read the API's port"
   printf '%s\n' "${address##*:}"
 }
 
@@ -546,7 +547,7 @@ SQL
 # its environment sets. build is null when it isn't running.
 state_of() {
   local id
-  id="$(running "$1")"
+  id="$(running "$1")" || die "cannot list the containers"
   if [ -z "$id" ]; then
     echo '{"build": null, "knobs": {}}'
     return

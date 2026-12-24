@@ -201,16 +201,16 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
                 device,
                 Scopes.FirstOrDefault(known => known.Name == name) ?? throw new ToolStopException($"{unfinished} has an unknown scope: {name}"));
             await SayAsync($"Resuming {unfinished} ({name}).\n");
-            var now = await StatusAsync(ct);
+            var now = await RunningStatusAsync(ct);
             if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
-                await SayAsync($"The testbed runs another build than the report records: {Compact(now["build"])}\n");
-            await OpenAsync(now, ct);
+                await SayAsync($"The testbed runs another build than the report records: {Compact(now["build"]!)}\n");
+            await PrepareAsync(now, ct);
             return;
         }
 
-        await LatestBuildAsync(await StatusAsync(ct), ct);
-        var status = await StatusAsync(ct);
-        await OpenAsync(status, ct);
+        await LatestBuildAsync(await RunningStatusAsync(ct), ct);
+        var status = await RunningStatusAsync(ct);
+        await PrepareAsync(status, ct);
         var scope = await PickAsync("Scope?", Scopes, option => option.Choice, ct);
         var os = await AskAsync("OS and version?", ct);
         var browser = await AskAsync("Browser and version (or the app)?", ct);
@@ -234,7 +234,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         });
     }
 
-    private async Task<JsonObject> StatusAsync(CancellationToken ct)
+    private async Task<JsonObject> RunningStatusAsync(CancellationToken ct)
     {
         var status = await seams.Testbed.StatusAsync(ct)
             ?? throw new ToolStopException("cannot read the testbed's status: run scripts/testbed.sh first");
@@ -249,7 +249,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         return status;
     }
 
-    private async Task OpenAsync(JsonObject status, CancellationToken ct)
+    private async Task PrepareAsync(JsonObject status, CancellationToken ct)
     {
         if (status["knobs"] is JsonObject { Count: > 0 } knobs)
         {
@@ -460,7 +460,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     private static IEnumerable<IReadOnlyList<string>> Commands(JsonNode? list)
         => list is JsonArray commands ? commands.Select(command => (IReadOnlyList<string>)[.. command!.AsArray().Select(word => (string)word!)]) : [];
 
-    private static string Compact(JsonNode? node) => node?.ToJsonString() ?? "null";
+    private static string Compact(JsonNode node) => node.ToJsonString();
 
     private static string Listed(IReadOnlyList<string> command) => Compact(new JsonArray([.. command.Select(word => JsonValue.Create(word))]));
 

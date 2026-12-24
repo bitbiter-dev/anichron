@@ -24,7 +24,7 @@ A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron
 - `shownAt`: when its check (or "Anything else?") was shown, UTC; on every result but an area skip (`reason: "area skipped"`).
 - `log`: the wizard's testbed commands for the check, then the testbed's logs from `shownAt` to `answeredAt`; on every shown result whose answer isn't `ok`.
 - `images`: the images attached to an issue or note.
-- `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. A result with no `build` at all is from before this field: the report's own `build`, the one its run started on, stands for it.
+- `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
 

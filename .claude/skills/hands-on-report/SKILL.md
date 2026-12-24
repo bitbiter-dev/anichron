@@ -21,7 +21,7 @@ Each result is a **finding**, a **listed skip**, or neither:
 - **Listed skip:** every `skip`, with its `reason` or "no reason given". A skipped area (`tools/hands-on/README.md`, `shownAt`) is listed once. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
 - `ok` is neither.
 
-A finding's build is its result's `build`: "unknown" when that is `null`, and the report's only when the result has no `build` field.
+A finding's build is its result's (`tools/hands-on/README.md`, `knobs`, `build`), "unknown" when that is `null`.
 
 Number the findings F1, F2, … in report order. For each finding, resolve its `images` and `log` against the report's folder, as given. Look at the images (a HEIC first converted with `sips -s format jpeg` into `<dir>`), and read the log: the wizard's testbed commands, then the API's and Worker's logs from `shownAt` to `answeredAt`. They inform the cause and the size. Done when every result is placed and every finding's attachments are read.
 
