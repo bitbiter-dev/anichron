@@ -45,7 +45,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var scripted = new ScriptedRunner(call => call switch
         {
             { Arguments: ["arities"] } => ScriptedRunner.Ok(arities),
-            { Arguments: ["status"] } => ScriptedRunner.Ok(/*lang=json,strict*/ """{"build":{},"knobs":{}}"""),
+            { Arguments: ["status"] } => ScriptedRunner.Ok(/*lang=json,strict*/ """{"build":{"api":{"image":"api:edge"},"worker":{"image":"worker:edge"}},"knobs":{}}"""),
             { Arguments: ["pull"] } => new ProcessResult(1, "", ""),
             _ => ScriptedRunner.Ok(""),
         });

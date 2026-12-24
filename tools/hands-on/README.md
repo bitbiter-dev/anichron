@@ -2,6 +2,8 @@
 
 What the automated suites cannot check, looked at by hand on a real device against the testbed (`tools/media/README.md`). `scripts/hands-on.sh` walks through them and writes a report; `Wizard` in `src/Anichron.Tools/HandsOn/` says how a run goes.
 
+To resume a run on another day, run `scripts/testbed.sh` first (a branch run with its `DEVICE_API_IMAGE`), then `scripts/hands-on.sh`. Starting the testbed pulls, so the run may go on with a newer build; the wizard says so, and each result records its own.
+
 `checks.json` is the one home of the checks. A change to a feature adds, updates or deletes that feature's checks.
 
 - `devices`: each device id and its name. A check names its devices by id.
@@ -22,6 +24,7 @@ A report is `testbed/reports/<device>/<started>.json`; `Wizard` in `src/Anichron
 - `shownAt`: when its check (or "Anything else?") was shown, UTC; on every result but an area skip (`reason: "area skipped"`).
 - `log`: the wizard's testbed commands for the check, then the testbed's logs from `shownAt` to `answeredAt`; on every shown result whose answer isn't `ok`.
 - `images`: the images attached to an issue or note.
+- `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
 
