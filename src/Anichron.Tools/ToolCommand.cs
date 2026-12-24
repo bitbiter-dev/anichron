@@ -4,6 +4,7 @@ using Anichron.Tools.Land;
 using Anichron.Tools.Mutation;
 using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
+using Anichron.Tools.Releasing;
 using Anichron.Tools.Reports;
 using Anichron.Tools.UiMutation;
 
@@ -41,6 +42,7 @@ internal static class ToolCommand
             ("dod", DodTool.RunAsync),
             ("next-work", NextWorkTool.RunAsync),
             ("hands-on", HandsOnTool.RunAsync),
+            ("release-wizard", ReleaseWizardTool.RunAsync),
         ];
 
     /// <summary>

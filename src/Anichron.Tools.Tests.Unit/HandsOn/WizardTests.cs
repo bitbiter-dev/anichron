@@ -1,8 +1,9 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.HandsOn;
+using Anichron.Tools.Tests.Unit.Terminal;
 using System.Text.Json.Nodes;
-using static Anichron.Tools.Tests.Unit.HandsOn.ScriptedKeys;
 using static Anichron.Tools.Tests.Unit.HandsOn.StartKeys;
+using static Anichron.Tools.Tests.Unit.Terminal.ScriptedKeys;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 

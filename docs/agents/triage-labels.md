@@ -36,6 +36,10 @@ A release label names the phase an issue is worked in. Its issues must all be cl
 
 `scripts/next-work.sh` ranks them in that order, so a new phase needs only a label named this way, and a closed one drops out when its last issue closes.
 
+## Release records
+
+`release-record` marks the issue that `scripts/release-wizard.sh` keeps one release's answers in. Only the wizard opens, edits and closes it, with no state label, release label or milestone, and `/next-work` leaves it out.
+
 ## Priority
 
 `high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables.

@@ -1,0 +1,39 @@
+using Anichron.Tools.Processes;
+using System.Text.Json;
+
+namespace Anichron.Tools.Releasing;
+
+/// <summary><see cref="IReleaseScripts"/> on the checkout's <c>scripts/</c>.</summary>
+/// <param name="runner">Runs them.</param>
+/// <param name="root">The checkout's root.</param>
+/// <param name="output">Where the output the maintainer sees goes.</param>
+internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWriter output) : IReleaseScripts
+{
+    public async Task<ImagesAnswer> ImagesAsync(string commit, string? version, CancellationToken ct)
+    {
+        string[] free = version is null ? [] : ["--version", version];
+        var result = await runner.RunAsync(Script("release-images.sh"), [.. free, commit], root, ct);
+        return result.ExitCode == 0
+            ? new ImagesAnswer(result.StandardOutput.Split('\t')[1], "")
+            : new ImagesAnswer(null, result.StandardError.TrimEnd());
+    }
+
+    public async Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct)
+    {
+        var result = await runner.RunAsync(Script("hands-on.sh"), ["floor"], root, ct);
+        return result.ExitCode == 0
+            ? JsonSerializer.Deserialize<List<FloorReport>>(result.StandardOutput, JsonSerializerOptions.Web)!
+            : throw new ToolStopException($"scripts/hands-on.sh floor failed: {result.StandardError.TrimEnd()}");
+    }
+
+    public Task<bool> StartStackAsync(string imageTag, CancellationToken ct) => ShownAsync("release-stack.sh", ["start", imageTag], ct);
+
+    public Task<bool> StopStackAsync(CancellationToken ct) => ShownAsync("release-stack.sh", ["stop"], ct);
+
+    public Task<bool> IsSignedAsync(string tag, CancellationToken ct) => ShownAsync("release-signature.sh", [tag], ct);
+
+    private async Task<bool> ShownAsync(string script, IReadOnlyList<string> arguments, CancellationToken ct)
+        => await runner.StreamAsync(Script(script), arguments, root, output, ct) == 0;
+
+    private string Script(string name) => Path.Combine(root, "scripts", name);
+}

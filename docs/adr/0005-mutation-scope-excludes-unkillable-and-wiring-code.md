@@ -34,7 +34,7 @@ Exclusions are listed **one by one, by path**, never by wildcard. A wiring file 
 | `Anichron.API/Program.cs` | 2 | Host composition |
 | `Anichron.Worker/Program.cs` | 2 | Host composition |
 | `Anichron.Tools/Program.cs` | 2 | Builds the real seams and signal registrations; the dispatch is `ToolCommand`, in scope |
-| `Anichron.Tools/HandsOn/SystemConsole.cs` | 3 | `IConsole` over `System.Console` |
+| `Anichron.Tools/Terminal/SystemConsole.cs` | 3 | `IConsole` over `System.Console` |
 | `Anichron.Core/Data/AnichronDbContextFactory.cs` | 2 | EF design-time tools only |
 | `Anichron.Worker/Ingestion/Proxy/SystemProcessLauncher.cs` | 3 | `IProcessLauncher` over `System.Diagnostics.Process` |
 | `Anichron.API/Infrastructure/DatabaseStartupExtensions.cs` | 2 | The `migrate` command's host and sequencing; the retry is `DatabaseStartupRetry`, in scope |
@@ -62,7 +62,7 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | `FileIngestionPipeline`: channel capacity, the `BoundedChannelOptions` initialiser, `SingleWriter = true` | Throughput only. Any capacity, 0 included, gives the same results. |
 | `= string.Empty` on `User`, `Invite`, `MediaAsset`, `ProxyFile`, `RefreshToken`, `UserStorageConfig`, `JwtSettings`, `WorkerSettings.User` and `WorkerSettings.RootPath` | Placeholders for nullable analysis; every real instance assigns them. |
 | `Positions.Of`: the `catch` block | MetadataExtractor returns `null` instead of throwing. It stays as a guard against a library change. |
-| `ProxyStore.OpenRead` and `TestbedCli`'s JSON read: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
+| `ProxyStore.OpenRead`, `TestbedCli`'s JSON read, `ReleaseGitHubPort.ReleaseAsync` and `ReleaseRecord.Parse`: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
 | `Frames.GetOrientation`: the `>= ExifOrientation.Upright` bound | `>` changes only tag 1, which falls back to `Upright`, also 1. |
 | `FileIngestionPipeline`: the `"*"` search pattern | .NET treats `""` as match-all too. |
 | `OriginalFile.Dispose`: `GC.SuppressFinalize` | No type that derives from it has a finalizer, so there is nothing to suppress. |
