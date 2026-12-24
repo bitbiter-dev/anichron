@@ -83,6 +83,23 @@ public sealed class GitCliChangeTests : IAsyncLifetime
             .Should().Equal("src/App/Foo.cs");
     }
 
+    [Theory]
+    [InlineData(":(literal)src/App/Foo.cs", new[] { "src/App/Foo.cs" })]
+    [InlineData(":(literal)src/App/[F]oo.cs", new[] { "src/App/[F]oo.cs" })]
+    [InlineData(":(literal)src/App/*.cs", new string[0])]
+    [InlineData(":(glob)src/App/*.cs", new[] { "src/App/Foo.cs", "src/App/[F]oo.cs" })]
+    [InlineData(":(glob)src/App/*/New.cs", new[] { "src/App/Sub/New.cs" })]
+    [InlineData(":(glob)src/App/**/*.cs", new[] { "src/App/Foo.cs", "src/App/Sub/Deep/New.cs", "src/App/Sub/New.cs", "src/App/[F]oo.cs" })]
+    public async Task Changed_TakesALiteralPathAsWritten_AndAGlobsStarWithinOneFolder(string pathspec, string[] expected)
+    {
+        repositories.Write("src/App/Foo.cs", "class Foo { int x; }");
+        repositories.Write("src/App/[F]oo.cs", "class Bracketed {}");
+        repositories.Write("src/App/Sub/New.cs", "class New {}");
+        repositories.Write("src/App/Sub/Deep/New.cs", "class New {}");
+
+        (await fromApp.ChangedAsync(mergeBase, [pathspec], deleted: true, Ct)).Should().Equal(expected);
+    }
+
     [Fact]
     public async Task Changed_LeavesOutWhatTheRealConfigSaysNoStrykerRunReads()
     {

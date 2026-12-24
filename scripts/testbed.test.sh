@@ -654,6 +654,7 @@ rm "$work/prepare-out"
 run nonsense
 assert_eq 'an unknown command is a usage error' 2 "$status"
 assert_out 'and lists the scenarios' 'scenarios: move, restore'
+assert_out "and prints the header's commands" 'arities [command]...'
 
 echo "baseline"
 

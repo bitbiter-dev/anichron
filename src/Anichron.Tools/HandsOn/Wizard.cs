@@ -547,7 +547,12 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
 
     private bool HasAnswers(string areaId) => Load()["results"]!.AsArray().Any(result => (string)result!["area"]! == areaId);
 
-    private static void Done(JsonObject document, string areaId) => (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId);
+    private static void Done(JsonObject document, string areaId)
+    {
+        var done = (document["areasDone"] ??= new JsonArray()).AsArray();
+        if (!done.Any(area => (string)area! == areaId))
+            done.Add(areaId);
+    }
 
     private HashSet<string> AreasDone() => [.. (Load()["areasDone"]?.AsArray() ?? []).Select(area => (string)area!)];
 

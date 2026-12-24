@@ -300,7 +300,12 @@ services=$(DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$version" \
   || broken "docker could not read the compose file of $label"
 old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
 old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
-if [ -z "$from" ]; then
+if [ -n "$from" ]; then
+  for image in "$old_api" "$old_worker"; do
+    grep -qxF -- "$image" < <(cut -f1 <<<"$images" | sed "s|.*|$namespace/&:$version|") \
+      || broken "the compose file of $label names $image, which its ci.yml publishes no image for"
+  done
+else
   say "pulling the images of $label"
   docker pull --quiet "$old_api" >&2 || broken "docker could not pull $old_api"
   docker pull --quiet "$old_worker" >&2 || broken "docker could not pull $old_worker"
