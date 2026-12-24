@@ -73,6 +73,10 @@ const snippets = {
     "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const { frames } = api.bursts; return frames('b'); }",
     'shown-memory.ts',
   ],
+  burstFramesAliased: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const b = api.bursts; return b.frames('b'); }",
+    'shown-memory.ts',
+  ],
   burstFramesOfAlias: [
     "export function f(bursts: { frames: (id: string) => unknown }) { return bursts.frames('b'); }",
     'shown-memory.ts',
@@ -543,6 +547,7 @@ const burstFrames: readonly Snippet[] = [
   'burstFramesRenamed',
   'burstFramesNested',
   'burstFramesFromBursts',
+  'burstFramesAliased',
   'burstFramesOfAlias',
 ];
 

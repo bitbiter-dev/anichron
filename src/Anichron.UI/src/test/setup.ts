@@ -15,7 +15,7 @@ import { forgetSources } from './object-urls';
 import { forgetPictures } from './pictures';
 import { forgetQueryClients, settleRequests } from './query-clients';
 import { server } from './server';
-import { forgetUnhandled, stampRequests } from './unhandled';
+import { forgetUnhandled, enterTest } from './unhandled';
 
 expect.extend(matchers);
 
@@ -33,7 +33,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  stampRequests();
+  enterTest();
   vi.useFakeTimers();
   addThemeColourTags();
 });

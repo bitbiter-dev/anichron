@@ -2,15 +2,15 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect } from 'vitest';
 import { server } from './server';
 
-const maker = new AsyncLocalStorage<string | undefined>();
+const runningTest = new AsyncLocalStorage<string | undefined>();
 const made: { request: string; test: string | undefined }[] = [];
 
-export function stampRequests() {
-  maker.enterWith(expect.getState().currentTestName);
+export function enterTest() {
+  runningTest.enterWith(expect.getState().currentTestName);
 }
 
 server.events.on('request:unhandled', ({ request }) => {
-  made.push({ request: `${request.method} ${request.url}`, test: maker.getStore() });
+  made.push({ request: `${request.method} ${request.url}`, test: runningTest.getStore() });
 });
 
 export function forgetUnhandled() {

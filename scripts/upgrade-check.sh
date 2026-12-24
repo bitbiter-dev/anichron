@@ -288,8 +288,10 @@ if [ -n "$from" ]; then
   (cd "$previous" && git lfs pull) || broken "git lfs could not pull the files of $label"
   images=$("$root/scripts/published-images.sh" "$previous/.github/workflows/ci.yml") \
     || broken "cannot tell which images $label publishes"
+  built=()
   while IFS=$'\t' read -r repo dockerfile; do
-    docker build --quiet -f "$previous/$dockerfile" -t "$namespace/$repo:$version" "$previous/src" >&2 </dev/null \
+    built+=("$namespace/$repo:$version")
+    docker build --quiet -f "$previous/$dockerfile" -t "${built[-1]}" "$previous/src" >&2 </dev/null \
       || broken "the image $repo of $label did not build"
   done <<<"$images"
 else
@@ -302,7 +304,7 @@ old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
 old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
 if [ -n "$from" ]; then
   for image in "$old_api" "$old_worker"; do
-    grep -qxF -- "$image" < <(cut -f1 <<<"$images" | sed "s|.*|$namespace/&:$version|") \
+    grep -qxF -- "$image" < <(printf '%s\n' "${built[@]}") \
       || broken "the compose file of $label names $image, which its ci.yml publishes no image for"
   done
 else

@@ -104,7 +104,7 @@ const syntaxGuards = {
     'MemberExpression[object.property.name="bursts"][property.name="frames"]',
     'MemberExpression[object.name="bursts"][property.name="frames"]',
     'ObjectPattern > Property[key.name="bursts"]',
-    'VariableDeclarator[init.property.name="bursts"] > ObjectPattern > Property[key.name="frames"]',
+    'VariableDeclarator[init.property.name="bursts"]',
   ].map(
     only("A burst's frames are read once, in src/features/on-this-day/shown-memory.ts; use it."),
   ),

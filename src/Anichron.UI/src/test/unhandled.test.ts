@@ -3,7 +3,7 @@ import createClient from 'openapi-fetch';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { paths } from '../api/generated/v1';
 import { server } from './server';
-import { forgetUnhandled, stampRequests } from './unhandled';
+import { forgetUnhandled, enterTest } from './unhandled';
 
 const client = () => createClient<paths>({ baseUrl: 'http://localhost/' });
 
@@ -31,10 +31,10 @@ it('fails on each unhandled request, naming its method and url', async () => {
 it('names the test a late request was made in', async () => {
   const current = expect.getState().currentTestName;
   expect.setState({ currentTestName: 'an earlier test' });
-  stampRequests();
+  enterTest();
   const late = client().GET('/api/v1/admin/workers');
   expect.setState({ currentTestName: current });
-  stampRequests();
+  enterTest();
   await expect(late).rejects.toThrow();
   await expect(client().POST('/api/v1/admin/proxy-sweeps')).rejects.toThrow();
 
