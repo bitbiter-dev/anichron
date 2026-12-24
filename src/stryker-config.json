@@ -43,7 +43,7 @@
       "break": 100
     },
     "reporters": [
-      "progress",
+      "dots",
       "html",
       "json",
       "markdown"

@@ -83,7 +83,8 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |
 | `EfWorkQueue.TryInsertAsync`, `SaveAndCommitAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and a transaction around the insert and its row locks; the item's scope is `NewItem`, in scope |
-| `WorkQueueLocks.LockRequesterThenConfigAsync` | `FOR KEY SHARE` on the requester and `FOR SHARE` on the config |
+| `LockOrder.LockRequesterThenConfigAsync`, `LockUserThenConfigsOfAsync`, `LockUserAsync` | `FOR KEY SHARE` on the user, then `FOR SHARE` on the item's config or `FOR KEY SHARE` on the configs holding the assets |
+| `EfInteractionTransaction.RunAsync` | A transaction around an interaction write and its row locks; the write is `EfAssetInteractionWriter`, in scope |
 | `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking; what to answer is `CancelStatuses`, in scope |
 | `EfStorageConfigStopper.StopAsync`, `EnableAsync`, `LockAsync` | A transaction and `FOR UPDATE` on the config; what to write and answer is `StopDecision`, in scope |
 | `EfStorageConfigStopper.StopUserAsync` | A transaction and `FOR UPDATE` on the user, its configs and those of every item it requested; what to answer is `StopDecision.UserWritten`, in scope |

@@ -28,26 +28,62 @@ public interface IAssetInteractionWriter
     Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, bool hidden, CancellationToken ct);
 }
 
-public sealed class EfAssetInteractionWriter(AnichronDbContext db, TimeProvider time) : IAssetInteractionWriter
+/// <summary>Runs one interaction write in a transaction that first takes the caller's locks in the lock order.</summary>
+internal interface IInteractionTransaction
 {
+    Task<T> RunAsync<T>(Guid userId, IReadOnlyCollection<Guid> assetIds, Func<Task<T>> write, CancellationToken ct);
+}
+
+internal sealed class EfInteractionTransaction(AnichronDbContext db) : IInteractionTransaction
+{
+    // Stryker disable all
+    public async Task<T> RunAsync<T>(Guid userId, IReadOnlyCollection<Guid> assetIds, Func<Task<T>> write, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockUserThenConfigsOfAsync(userId, assetIds, ct);
+        var result = await write();
+        await tx.CommitAsync(ct);
+        return result;
+    }
+}
+
+public sealed class EfAssetInteractionWriter : IAssetInteractionWriter
+{
+    private readonly AnichronDbContext db;
+    private readonly TimeProvider time;
+    private readonly IInteractionTransaction transaction;
+
+    public EfAssetInteractionWriter(AnichronDbContext db, TimeProvider time)
+        : this(db, time, new EfInteractionTransaction(db))
+    {
+    }
+
+    internal EfAssetInteractionWriter(AnichronDbContext db, TimeProvider time, IInteractionTransaction transaction)
+    {
+        this.db = db;
+        this.time = time;
+        this.transaction = transaction;
+    }
+
     internal sealed record VisibleAsset(Guid Id, AssetInteraction? Interaction);
 
     public Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
-        => RetriedOnceAsync(() => TryApplyAsync(userId, assetId, change, ct));
+        => RetriedOnceAsync(userId, [assetId], () => TryApplyAsync(userId, assetId, change, ct), ct);
 
     public Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, bool hidden, CancellationToken ct)
-        => RetriedOnceAsync(() => TrySetHiddenAsync(userId, assetIds, hidden, ct));
+        => RetriedOnceAsync(userId, assetIds, () => TrySetHiddenAsync(userId, assetIds, hidden, ct), ct);
 
-    private async Task<T> RetriedOnceAsync<T>(Func<Task<T>> write)
+    private async Task<T> RetriedOnceAsync<T>(
+        Guid userId, IReadOnlyCollection<Guid> assetIds, Func<Task<T>> write, CancellationToken ct)
     {
         try
         {
-            return await write();
+            return await transaction.RunAsync(userId, assetIds, write, ct);
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation(InteractionIndexNames.OnePerUserAndAsset))
         {
             db.ChangeTracker.Clear();
-            return await write();
+            return await transaction.RunAsync(userId, assetIds, write, ct);
         }
     }
 
