@@ -3,9 +3,10 @@
 #
 # Runs Stryker over only the C# files changed since the merge-base with <ref>
 # (default origin/master), one run per mutation target project, after the unit
-# suite. --print prints the Stryker arguments instead, --matrix CI's plan as
-# JSON, and --all runs every target project whole. Source files, relative to
-# src/, name what changed test files cover when they name no source file.
+# tests of those projects (not the whole suite: CI runs that). --print prints
+# the Stryker arguments instead, --matrix CI's plan as JSON, and --all runs
+# every target project whole, after the whole unit suite. Source files, relative
+# to src/, name what changed *Tests.cs files cover when they name no source file.
 # What a change selects and runs: Anichron.Tools.Mutation.MutationChanged. See
 # docs/mutation-testing.md, "The scoped local run".
 #

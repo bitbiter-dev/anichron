@@ -11,10 +11,11 @@ internal interface IMutationScripts
     /// <exception cref="ToolStopException">The script failed, exit code 2.</exception>
     Task<IReadOnlyList<string>> TargetsAsync(string root, CancellationToken ct);
 
-    /// <summary>Runs the unit suite under the heavy lock (<c>scripts/with-lock.sh</c>) on this process's output; its exit code.</summary>
+    /// <summary>Runs unit tests under the heavy lock (<c>scripts/with-lock.sh</c>) on this process's output; their exit code.</summary>
     /// <param name="root">The checkout's top level.</param>
+    /// <param name="project">The folder of the project whose own tests run; <c>null</c> for the whole suite.</param>
     /// <param name="ct">A signal.</param>
-    Task<int> UnitTestsAsync(string root, CancellationToken ct);
+    Task<int> UnitTestsAsync(string root, string? project, CancellationToken ct);
 
     /// <summary>
     /// Runs <c>scripts/stryker-sweep.sh</c> on <paramref name="arguments"/> under the heavy lock, with
@@ -39,8 +40,11 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
             : throw new ToolStopException(result.StandardError.TrimEnd('\n'), 2);
     }
 
-    public Task<int> UnitTestsAsync(string root, CancellationToken ct)
-        => HeavyAsync(root, ["dotnet", "test", "--solution", "Anichron.slnx"], new Dictionary<string, string>(), ct);
+    public Task<int> UnitTestsAsync(string root, string? project, CancellationToken ct)
+    {
+        string[] scope = project is null ? ["--solution", "Anichron.slnx"] : ["--project", TestSubjects.TestsOf(project)];
+        return HeavyAsync(root, ["dotnet", "test", .. scope], new Dictionary<string, string>(), ct);
+    }
 
     public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, CancellationToken ct)
         => HeavyAsync(root, [Script(root, "stryker-sweep.sh"), .. arguments], new Dictionary<string, string> { ["TMPDIR"] = temporary }, ct);
