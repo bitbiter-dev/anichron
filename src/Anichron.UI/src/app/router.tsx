@@ -258,13 +258,11 @@ function routeTree() {
     path: '/admin/work-items',
     validateSearch: workItemsSearch,
     loaderDeps: ({ search }) => search,
-    loader: ({ context, deps }) => {
+    loader: ({ context: { api, queryClient }, deps }) => {
       for (const group of groups())
-        context.queryClient
-          .infiniteQuery(listQuery(context.api.admin, group))
-          .catch(() => undefined);
-      context.queryClient.query(countsQuery(context.api.admin)).catch(() => undefined);
-      return deps.item ? linkedItem(context.api.admin, context.queryClient, deps.item) : null;
+        queryClient.infiniteQuery(listQuery(api.admin, group)).catch(() => undefined);
+      queryClient.query(countsQuery(api.admin)).catch(() => undefined);
+      return deps.item ? linkedItem(api.admin, queryClient, deps.item) : null;
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });

@@ -61,7 +61,7 @@ internal static class ArchitectureRules
     private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
     private const string MediaResponses =
         @"^Anichron\.API\.Endpoints\.(Admin\.)?(\w*Asset\w*|Bursts|Flashback\w*|OnThisDay\w*|RecentDay\w*|Shelf\w*|Library\w*|ProxyKinds?)$";
-    private const string AdminEndpoints = "Anichron.API.Endpoints.Admin";
+    private const string AdminNamespace = "Anichron.API.Endpoints.Admin";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -124,7 +124,7 @@ internal static class ArchitectureRules
         new(AdminRoutesLiveInAdmin,
             Types().That().ResideInAssembly(ApiAssembly)
                 .And().FollowCustomPredicate(CallsRequireAdmin, "call RequireAdmin")
-                .Should().ResideInNamespace(AdminEndpoints)),
+                .Should().ResideInNamespace(AdminNamespace)),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
             Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
