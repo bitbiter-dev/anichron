@@ -8,32 +8,14 @@
 # answers that workflow's run listing, run-<id>.json answers run <id>, and
 # run-<id>-<name>.list answers run <id>'s artifact listing by that name.
 #
-# issues/<n>/events answers $GH_STATE/issue-<n>.events.
-#
-# `gh issue list` prints $GH_OPEN, `gh issue view <n>` prints
-# $GH_STATE/issue-<n>.json and `gh run view` prints $GH_JOBS. An issue create
-# or comment appends its stdin, the body, to $GH_BODY when it is set, else to
-# $GH_CALLS. Other issue commands only record their call.
-#
-# A served file <f> that is missing but has <f>.1, <f>.2, ... answers them one
-# call after another, repeating the last.
+# `gh issue list` prints $GH_OPEN and `gh run view` prints $GH_JOBS. An issue
+# create or comment appends its stdin, the body, to $GH_BODY when it is set,
+# else to $GH_CALLS. Other issue commands only record their call.
 [ -z "${GH_CALLS:-}" ] || echo "$*" >>"$GH_CALLS"
-
-serve() {
-  local file="$1" count
-  if [ ! -f "$file" ] && [ -f "$file.1" ]; then
-    count=$(($(cat "$file.count" 2>/dev/null || echo 0) + 1))
-    [ -f "$file.$count" ] || count=$((count - 1))
-    echo "$count" >"$file.count"
-    file="$file.$count"
-  fi
-  cat "$file" 2>/dev/null
-}
 
 case "$1 $2" in
   'issue list') cat "$GH_OPEN"; exit ;;
   'run view') cat "$GH_JOBS"; exit ;;
-  'issue view') serve "$GH_STATE/issue-$3.json"; exit ;;
   'issue create' | 'issue comment') cat >>"${GH_BODY:-$GH_CALLS}"; exit ;;
   'issue '*) exit ;;
   'api '*) ;;
@@ -41,10 +23,6 @@ case "$1 $2" in
 esac
 
 case "$2" in
-  */issues/*/events*)
-    n=${2%/events*}
-    serve "$GH_STATE/issue-${n##*/}.events"
-    ;;
   */actions/runs/*/artifacts?name=*)
     run=${2%/artifacts*}
     name=${2#*name=}
@@ -70,7 +48,7 @@ case "$2" in
     ;;
   */actions/workflows/*/runs*)
     workflow=${2#*/actions/workflows/}
-    serve "$GH_STATE/${workflow%%/*}.runs"
+    cat "$GH_STATE/${workflow%%/*}.runs" 2>/dev/null
     ;;
   */actions/runs/*)
     cat "$GH_STATE/run-${2##*/}.json" 2>/dev/null

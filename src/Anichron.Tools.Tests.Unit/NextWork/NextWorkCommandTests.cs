@@ -56,7 +56,7 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
     public async Task NextWork_PrintsTheReport_Filtered()
     {
         scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns(["ready-for-agent"]);
-        scripts.PassesReadinessAsync(Arg.Any<OpenIssue>(), Arg.Any<CancellationToken>()).Returns(true);
+        scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns([]);
         gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns(
         [
             new OpenIssue(7, "Seven", "", null, ["ready-for-agent", "alpha"], "Epic", [], 0, 0, null, [], []),

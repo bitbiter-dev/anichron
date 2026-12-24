@@ -1,0 +1,85 @@
+using Anichron.Tools.MarkReady;
+using Anichron.Tools.Processes;
+
+namespace Anichron.Tools.Tests.Unit.MarkReady;
+
+public sealed class IssuesPortTests
+{
+    private const string Root = "/repo";
+
+    private readonly IProcessRunner runner = Substitute.For<IProcessRunner>();
+    private readonly IssuesPort gh;
+    private IReadOnlyList<string>? arguments;
+
+    public IssuesPortTests() => gh = new IssuesPort(new GhCli(runner, Root));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private void Answers(string output)
+        => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Root, Arg.Any<CancellationToken>())
+            .Returns(new ProcessResult(0, output, ""));
+
+    [Fact]
+    public async Task View_ReadsTheTitleAndWhatTheReadinessCheckReads()
+    {
+        Answers(/*lang=json,strict*/ """
+            {"number":5,"title":"Stars","body":"## Design","labels":[{"name":"bug","color":"d73a4a"},{"name":"needs-triage"}],
+             "comments":[{"body":"first","author":{"login":"mira"}},{"body":"second"}]}
+            """);
+
+        var issue = await gh.ViewAsync(5, Ct);
+
+        issue.Should().BeEquivalentTo(new IssueView("Stars", new IssueText(5, "## Design", ["bug", "needs-triage"], ["first", "second"])));
+        arguments.Should().Equal("issue", "view", "5", "--json", "number,title,body,labels,comments");
+    }
+
+    [Fact]
+    public async Task EditLabels_AddsAndRemovesInOneCall()
+    {
+        Answers("https://github.com/o/r/issues/5\n");
+
+        await gh.EditLabelsAsync(5, ["ready-for-agent", "alpha"], ["needs-triage", "needs-design"], Ct);
+
+        arguments.Should().Equal(
+            "issue", "edit", "5", "--add-label", "ready-for-agent", "--add-label", "alpha", "--remove-label", "needs-triage", "--remove-label", "needs-design");
+    }
+
+    [Fact]
+    public async Task EditLabels_OnlyRemoving_AddsNothing()
+    {
+        Answers("");
+
+        await gh.EditLabelsAsync(5, [], ["ready-for-agent"], Ct);
+
+        arguments.Should().Equal("issue", "edit", "5", "--remove-label", "ready-for-agent");
+    }
+
+    [Fact]
+    public async Task Labelled_IsWhenTheLabelWasPutOn_AcrossPages()
+    {
+        Answers(/*lang=json,strict*/ """
+            [{"event":"labeled","label":{"name":"ready-for-agent"},"created_at":"2026-01-01T00:00:00Z"},
+             {"event":"unlabeled","label":{"name":"ready-for-agent"},"created_at":"2026-01-02T00:00:00Z"},
+             {"event":"labeled","label":{"name":"bug"},"created_at":"2026-01-03T00:00:00Z"},
+             {"event":"closed","created_at":"2026-01-04T00:00:00Z"}]
+            [{"event":"labeled","label":{"name":"ready-for-agent"},"created_at":"2026-01-05T00:00:00Z"}]
+            """);
+
+        (await gh.LabelledAsync(5, "ready-for-agent", Ct)).Should().Equal(
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+        arguments.Should().Equal("api", "--paginate", "repos/{owner}/{repo}/issues/5/events?per_page=100");
+    }
+
+    [Fact]
+    public async Task ReadinessRuns_AreTheBotsRunsSinceTheTimeInUtc()
+    {
+        Answers(/*lang=json,strict*/ """
+            {"total_count":2,"workflow_runs":[{"id":1,"display_title":"Stars","status":"completed"},{"id":2,"display_title":"Other","status":"queued"}]}
+            """);
+
+        var runs = await gh.ReadinessRunsAsync(new DateTimeOffset(2026, 1, 2, 4, 4, 5, TimeSpan.FromHours(1)), Ct);
+
+        runs.Should().Equal(new ReadinessRun("Stars", "completed"), new ReadinessRun("Other", "queued"));
+        arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/workflows/issue-readiness.yml/runs?created=>=2026-01-02T03:04:05Z&per_page=100");
+    }
+}

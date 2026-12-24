@@ -37,7 +37,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land | mutation-changed | mutation-report | ui-mutation | dod | next-work | hands-on [<argument>...]{Environment.NewLine}");
+            $"usage: Anichron.Tools land | mutation-changed | mutation-report | ui-mutation | dod | next-work | hands-on | mark-ready [<argument>...]{Environment.NewLine}");
         runner.Calls.Should().BeEmpty();
     }
 
@@ -129,6 +129,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData(2, "dod: usage: scripts/dod.sh context <pr> | apply <pr> | check", "dod")]
     [InlineData(2, "next-work: unknown option: --nope", "next-work", "--nope")]
     [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check]", "hands-on", "now")]
+    [InlineData(2, "mark-ready: usage: scripts/mark-ready.sh <issue> [--release <label>]", "mark-ready")]
     public async Task EachTool_RunsByItsName(int code, string said, params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(code);
@@ -145,6 +146,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData("dod", "check")]
     [InlineData("next-work")]
     [InlineData("hands-on", "check")]
+    [InlineData("mark-ready", "5")]
     public async Task EachTool_EndsACancelledRunWithTheSignalsCode_AndNoStackTrace(params string[] arguments)
     {
         var parts = new ScratchDirectory(Path.GetTempPath(), "tool-command-");

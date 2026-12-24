@@ -48,7 +48,7 @@ A `ready-for-agent` issue has three parts:
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`.
 
 - Label an issue `ready-for-agent` only when no design trigger applies, its note is approved, or the maintainer's `## Decision` settles the design; otherwise `needs-design`. This overrides any skill's own labelling.
-- Move an issue to `ready-for-agent` only with `scripts/mark-ready.sh <n>`, and report it ready only once that exits 0. It waits for the bot, which runs `scripts/issue-readiness.sh` and moves an issue missing a part back to `needs-triage`.
+- Move an issue to `ready-for-agent` only with `scripts/mark-ready.sh <n>`, and report it ready only once that exits 0.
 
 ## When a design note is needed
 
@@ -89,7 +89,7 @@ A comment on the issue:
 
 ## Approving
 
-Another session checks that the options are real, that changing the pattern was weighed, that the first caller exercises the interface, and that every hard-to-reverse item cites a maintainer decision. It comments `Design approved` with one line of reasoning, links the note in the issue's design part, and moves the issue to `ready-for-agent`.
+Another session checks that the options are real, that changing the pattern was weighed, that the first caller exercises the interface, and that every hard-to-reverse item cites a maintainer decision. It comments `Design approved` with one line of reasoning, links the note in the issue's design part, and moves the issue to `ready-for-agent` with `scripts/mark-ready.sh`.
 
 A maintainer's `## Decision` that settles the design is approved by being given ("After grilling" step 3).
 
@@ -99,7 +99,7 @@ When the maintainer decides in conversation, the agent:
 
 1. records the decision in a `## Decision` comment;
 2. writes an ADR when the `/domain-modeling` test holds;
-3. moves the issue to `needs-design` or `ready-for-agent`, with its new release label. A `## Decision` that settles the design is its approved note: it goes in the issue's design part, and no session approves it again;
+3. moves the issue to `needs-design`, or to `ready-for-agent` with `scripts/mark-ready.sh`, with its new release label. A `## Decision` that settles the design is its approved note: it goes in the issue's design part, and no session approves it again;
 4. updates the milestone order.
 
 ## Objection

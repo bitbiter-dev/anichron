@@ -56,7 +56,7 @@ At most 3 rounds. If the third ends without `agree`, the open objections become 
 1. Post the note: `gh issue comment <n> --body-file <dir>/note.md`. Keep the comment's URL.
 2. Post `Design approved: <one line of reasoning>`, naming what the review changed.
 3. Edit the body so `## First caller` matches the note and `## Design` links the note's URL (`gh issue edit <n> --body-file`).
-4. Relabel: `scripts/mark-ready.sh <n>`. It waits for the bot; on a failure, fix the body and run it again.
+4. Relabel: `scripts/mark-ready.sh <n>` exits 0.
 
 In a dry run, the note's URL is `<note URL>`, the edited body goes to `body.md`, and step 4 is skipped.
 
