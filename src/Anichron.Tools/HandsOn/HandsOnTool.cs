@@ -1,3 +1,5 @@
+using Anichron.Tools.Terminal;
+
 namespace Anichron.Tools.HandsOn;
 
 /// <summary>The <c>hands-on</c> tool, <see cref="HandsOnCommand"/>.</summary>

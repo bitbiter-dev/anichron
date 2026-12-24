@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Anichron.Tools.HandsOn;
+namespace Anichron.Tools.Terminal;
 
 /// <summary>A key a prompt takes, and what its label says it does.</summary>
 /// <param name="Key">The key.</param>

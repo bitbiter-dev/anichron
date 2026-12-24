@@ -1,6 +1,7 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.HandsOn;
 using Anichron.Tools.Processes;
+using Anichron.Tools.Terminal;
 using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
