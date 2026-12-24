@@ -9,12 +9,14 @@ src="$here/../src"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# fixture <sed script for the device file> [sed script for the base file]: copies of the real files, edited.
+# fixture <sed script for the device file> [sed script for the base file] [sed script for the NAS override]:
+# copies of the real files, edited.
 fixture() {
   rm -rf "$work/src"
   mkdir -p "$work/src"
   sed -e "$1" "$src/docker-compose.device.yml" >"$work/src/docker-compose.device.yml"
   sed -e "${2:-}" "$src/docker-compose.yml" >"$work/src/docker-compose.yml"
+  sed -e "${3:-}" "$src/docker-compose.nas.yml" >"$work/src/docker-compose.nas.yml"
 }
 
 # expect_fails <label> <stderr fragment>
@@ -73,5 +75,20 @@ expect_fails "a branch run on edge's proxies" "a branch run uses edge's proxies 
 
 fixture 's/device\${DEVICE_API_IMAGE:+_throwaway}_proxies:\/data\/proxies:rw/device_proxies:\/data\/proxies:rw/'
 expect_fails 'a branch run whose Worker keeps edge'"'"'s proxies' 'a branch run gives the API and Worker different proxies'
+
+fixture '' '' 's/^services:/services: [/'
+expect_fails 'a NAS override that does not parse' 'docker-compose.nas.yml does not resolve over the device file'
+
+fixture '' '' '/^  anichron-api:/,/^  anichron-worker:/s/propagation: rslave/propagation: rprivate/'
+expect_fails 'a NAS bind an unmount on the host never reaches' 'the NAS override gives anichron-api no read-only rslave bind at /data/originals/nas'
+
+fixture '' '' '/^  anichron-worker:/,$s/read_only: true/read_only: false/'
+expect_fails 'a NAS bind the Worker may write' 'the NAS override gives anichron-worker no read-only rslave bind at /data/originals/nas'
+
+fixture '' '' '/^  anichron-api:/,/^  anichron-worker:/s/^    volumes:$/    volumes: !override/'
+expect_fails "a NAS override replacing the API's volumes" "the NAS override drops anichron-api's bind at /data/originals"
+
+fixture '' '' '/restart: unless-stopped/d'
+expect_fails 'a NAS override without a restart policy' 'the NAS override gives the Worker no restart policy'
 
 finish_tests
