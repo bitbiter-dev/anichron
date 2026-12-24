@@ -34,6 +34,21 @@ public sealed class TestbedCliTests
         testbed.Path.Should().Be(Script);
     }
 
+    [Fact]
+    public async Task Cases_GiveTheirIds()
+    {
+        var (testbed, runner) = With(ScriptedRunner.Ok(/*lang=json,strict*/ """["undated","scenario-move"]"""));
+
+        (await testbed.CasesAsync(CancellationToken.None))!.ToJsonString().Should().Be(/*lang=json,strict*/ """["undated","scenario-move"]""");
+        runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new ScriptedRunner.Call(Script, ["cases"], "/repo", ""));
+    }
+
+    [Theory]
+    [InlineData(1, "[]")]
+    [InlineData(0, "{}")]
+    public async Task FailedOrGarbledCases_AreNone(int exitCode, string output)
+        => (await With(new ProcessResult(exitCode, output, "")).Testbed.CasesAsync(CancellationToken.None)).Should().BeNull();
+
     [Theory]
     [InlineData(1, /*lang=json,strict*/ """{"a":1}""")]
     [InlineData(0, "not json")]

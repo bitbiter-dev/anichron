@@ -45,6 +45,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var scripted = new ScriptedRunner(call => call switch
         {
             { Arguments: ["arities"] } => ScriptedRunner.Ok(arities),
+            { Arguments: ["cases"] } => ScriptedRunner.Ok("[]"),
             { Arguments: ["status"] } => ScriptedRunner.Ok(/*lang=json,strict*/ """{"build":{"api":{"image":"api:edge"},"worker":{"image":"worker:edge"}},"knobs":{}}"""),
             { Arguments: ["pull"] } => new ProcessResult(1, "", ""),
             _ => ScriptedRunner.Ok(""),
@@ -74,7 +75,8 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             (await RunInAsync("/repo", environment.GetValueOrDefault, false, "check")).Should().Be(1);
 
             log.ToString().Should().Be("hands-on: check session.a: [\"expire-session\",\"mira\"] is not a command a check may run (fast, normal, unlock)\n");
-            scripted.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(new ScriptedRunner.Call("/fake/testbed.sh", ["arities"], "/repo", ""));
+            scripted.Calls.Should().BeEquivalentTo(
+                [new ScriptedRunner.Call("/fake/testbed.sh", ["arities"], "/repo", ""), new ScriptedRunner.Call("/fake/testbed.sh", ["cases"], "/repo", "")]);
         }
         finally
         {
@@ -105,8 +107,9 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
             Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(redirected);
-            console.In.Returns(new StringReader("1\n"));
+            console.In.Returns(new StringReader("1\ns"));
             console.KeyAvailable.Returns(true);
+            console.ReadKey().Returns('s');
             console.ReadLine().Returns("1", (string?)null);
             var environment = HandsOnEnvironment(checks, folder.Path);
             environment["HANDS_ON_TICK"] = "0.5";

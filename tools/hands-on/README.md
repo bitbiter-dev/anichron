@@ -9,11 +9,12 @@ To resume a run on another day, run `scripts/testbed.sh` first (a branch run wit
 - `devices`: each device id and its name. A check names its devices by id.
 - `areas`: in risk order, so a run stopped early has covered what matters most. An area holds its `id`, `name`, a one-line `summary`, `startIn` (the state to be in, and what must exist, before its first check), a one-line `tapAround` prompt asked with "Anything else?", its `checks` in order, and an optional `setup` and `reset`.
 - A check holds a stable `id`, its one-line `text` (what to do, what to see), its `devices`, whether it is `blocking`, and its `refs` (the PRs or issues behind it).
-  - `text` names a testbed feature day by its case id (`cases()` in `tools/media/testbed.py`), never by its date or what it shows: `testbed/CHECKLIST.md` holds those.
+  - `text` names a testbed feature day or scenario by its case id in backticks (`scripts/testbed.sh cases`), never by its date or what it shows: `testbed/CHECKLIST.md` holds those. Nothing else in a `text` takes backticks.
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
   - `wait`: seconds the wizard's timer counts down (`t`); the `text` says "wait for the timer", never the duration.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
-- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/testbed.sh arities` lists (`checkable` in it).
+- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/testbed.sh arities` lists (`checkable` in it, and every scenario).
+  - A state a check needs comes from one of them, never from a step in `startIn`, so a second run or a second device answers the same. `scripts/testbed.sh --help` says what each does.
 
 An instruction that holds for a whole area goes in its `summary`; one for a single check, in that check's `text`.
 

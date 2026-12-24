@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status
 #                            | phone | logs <since> <until> | expire-session <user>
-#                            | unlock | due <kind> | arities [command]... | <scenario>]
+#                            | unlock | due <kind> | baseline | scratch | hide <user> <count>
+#                            | age-hides <user> <days> | unsee <user> | unvisit <user>
+#                            | default-settings <user> | outage <seconds> | outage-end
+#                            | cases | arities [command]... | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -31,9 +34,10 @@
 # them and prints {api, worker}, each {image, revision} of the image pulled
 # (api null when it isn't pulled). `reload` and `pull` leave the API image as
 # it is when DEVICE_API_IMAGE, or else the running API container, names
-# another one than edge. A scenario
-# changes the library on disk, runs mira's crawl at once and prints where to
-# look; `crawl` only runs the crawl. Either queues it as the admin and waits up
+# another one than edge. A scenario starts over from its Before state (its
+# folder, and the memories it hides or stars), changes the library on disk,
+# runs mira's crawl at once and prints where to look; one that acts on another
+# scenario's folder continues from it. `crawl` only runs the crawl. Either queues it as the admin and waits up
 # to crawl_deadline for it. `down` stops the containers, keeping the database
 # and the library, and ends `tailscale serve`. DEVICE_PORT moves the API's
 # loopback port (default 8090). `phone`, on a running testbed, does steps 7 and 8
@@ -64,6 +68,27 @@
 #                          interval, then waits up to due_tries polls for the
 #                          Worker's scheduler to queue it, and fails if it does not.
 #
+# Known states, on a running testbed, keeping every device signed in:
+#   baseline                 ends an outage, returns to normal mode, undoes every
+#                            scenario, unhides mira's and alice's memories, runs
+#                            unlock, unsee, unvisit and default-settings, and sets
+#                            the passphrases below where sign-in fails.
+#   scratch                  deletes the user scratch, once no work runs on it, and
+#                            leaves testbed/scratch an empty folder.
+#   hide <user> <count>      hides that many of the user's shown memories, now, from
+#                            outside features/.
+#   age-hides <user> <days>  moves the user's hides that many days back.
+#   unsee <user>             marks every day unseen.
+#   unvisit <user>           forgets the visits of the library's lists.
+#   default-settings <user>  puts the user's settings back to a new user's.
+#   outage <seconds>         stops the API and returns; the API starts again after
+#                            the seconds, or at `outage-end`. Another `outage`
+#                            starts the time again.
+#   outage-end               starts the API; does nothing without an outage.
+#
+# For scripts/hands-on.sh: `cases` prints the checklist's case ids and `arities`
+# the commands a check may run, both without the generator image.
+#
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
 
@@ -86,6 +111,7 @@ due_tries=30
 # The first request to a new Tailscale name waits for its certificate.
 health_timeout=30
 knobs="$testbed/knobs.env"
+outage_timer="$testbed/.outage"
 # 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
 fast_knobs=(
   Jwt__AccessTokenMinutes=1
@@ -228,8 +254,10 @@ build_image() {
   docker build --quiet --tag "$image" "$media" >/dev/null
 }
 
-scenarios() {
-  docker run --rm -v "$media:/tools:ro" "$image" python /tools/testbed.py scenarios
+# names <cases | scenarios>: the generator's ids as a JSON array, from the bare stage of its image.
+names() {
+  docker build --quiet --target names --tag "$image:names" "$media" >/dev/null
+  docker run --rm -v "$media:/tools:ro" "$image:names" python /tools/testbed.py "$1"
 }
 
 library() {
@@ -480,17 +508,17 @@ normal() {
   say "normal mode"
 }
 
-# sql <value> [since] < statement: runs the statement on the testbed's database, the value bound as
-# :'name' and since as :'since'; prints the row it selects.
+# sql <name> [value] < statement: runs the statement on the testbed's database, its arguments bound as
+# :'name' and :'value'; prints the row it selects.
 sql() {
-  compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1" -v since="${2:-}"
+  compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1" -v value="${2:-}"
 }
 
-# change <value> <message when nothing matches> < statement: the statement selects how many rows it
+# change <name> <message when nothing matches> [value] < statement: the statement selects how many rows it
 # matched and how many it changed; prints the second.
 change() {
   local matched changed
-  read -r matched changed < <(sql "$1") || die "cannot reach the testbed's database"
+  read -r matched changed < <(sql "$1" "${3:-}") || die "cannot reach the testbed's database"
   [ "${matched:-0}" -gt 0 ] || die "$2"
   printf '%s\n' "$changed"
 }
@@ -533,7 +561,7 @@ SQL
   for ((tries = 0; ; tries++)); do
     read -r queued _ < <(sql "$1" "$since" <<'SQL'
 SELECT count(*) FROM "WorkItems"
-WHERE "Kind" = :'name' AND "RequestedAt" >= :'since'::timestamptz;
+WHERE "Kind" = :'name' AND "RequestedAt" >= :'value'::timestamptz;
 SQL
     ) || die "cannot reach the testbed's database"
     [ "${queued:-0}" -gt 0 ] && break
@@ -541,6 +569,178 @@ SQL
     sleep 2
   done
   say "$1 is queued ($backdated finished items backdated)"
+}
+
+# above_0 <number>: exits with a usage error on anything but a whole number above 0.
+above_0() {
+  [[ "$1" =~ ^[1-9][0-9]*$ ]] || { echo "not a whole number above 0: $1" >&2; exit 2; }
+}
+
+unsee() {
+  local days
+  days="$(change "$1" "no user $1" <<'SQL'
+WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
+unseen AS (DELETE FROM "SeenDays" s USING u WHERE s."UserId" = u."Id" RETURNING 1)
+SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM unseen);
+SQL
+  )"
+  say "$days of $1's days are unseen again"
+}
+
+unvisit() {
+  local lists
+  lists="$(change "$1" "no user $1" <<'SQL'
+WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
+forgotten AS (DELETE FROM "LibraryVisits" v USING u WHERE v."UserId" = u."Id" RETURNING 1)
+SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM forgotten);
+SQL
+  )"
+  say "forgot $1's visits of $lists lists"
+}
+
+default_settings() {
+  change "$1" "no user $1" >/dev/null <<'SQL'
+WITH changed AS (
+  UPDATE "Users" SET "Language" = NULL, "Glass_Blur" = NULL, "Glass_Opacity" = NULL,
+    "StoryOpeningEnabled" = TRUE, "StoryReactionsEnabled" = TRUE, "StoryYearChangeEnabled" = TRUE
+  WHERE "Username" = lower(trim(:'name'))
+  RETURNING 1)
+SELECT count(*), count(*) FROM changed;
+SQL
+  say "$1 has the default settings"
+}
+
+hide() {
+  above_0 "$2"
+  local users shown hidden
+  read -r users shown hidden < <(sql "$1" "$2" <<'SQL'
+WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
+shown AS (
+  SELECT a."Id", a."FilePath", u."Id" AS "UserId"
+  FROM u
+  JOIN "StorageConfigs" c ON c."UserId" = u."Id" AND NOT c."IsDisabled"
+  JOIN "MediaAssets" a ON a."StorageConfigId" = c."Id"
+  WHERE NOT a."IsSoftDeleted" AND NOT a."IsLivePhotoVideo" AND a."BurstId" IS NULL
+    AND a."FilePath" NOT LIKE 'features/%'
+    AND NOT EXISTS (
+      SELECT 1 FROM "Interactions" i WHERE i."AssetId" = a."Id" AND i."UserId" = u."Id" AND i."HiddenAt" IS NOT NULL)),
+hidden AS (
+  INSERT INTO "Interactions" ("Id", "UserId", "AssetId", "IsStarred", "IsLiked", "HiddenAt", "ViewCount")
+  SELECT gen_random_uuid(), "UserId", "Id", FALSE, FALSE, now(), 0
+  FROM (SELECT * FROM shown WHERE (SELECT count(*) FROM shown) >= :'value'::int ORDER BY "FilePath" LIMIT :'value'::int) s
+  ON CONFLICT ("UserId", "AssetId") DO UPDATE SET "HiddenAt" = excluded."HiddenAt"
+  RETURNING 1)
+SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM shown), (SELECT count(*) FROM hidden);
+SQL
+  ) || die "cannot reach the testbed's database"
+  [ "$users" -gt 0 ] || die "no user $1"
+  [ "$hidden" -gt 0 ] || die "$1 has only $shown memories to hide"
+  say "hid $hidden of $1's memories"
+}
+
+unhide() {
+  local shown
+  shown="$(change "$1" "no user $1" <<'SQL'
+WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
+shown AS (
+  UPDATE "Interactions" i SET "HiddenAt" = NULL
+  FROM u WHERE i."UserId" = u."Id" AND i."HiddenAt" IS NOT NULL
+  RETURNING 1)
+SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM shown);
+SQL
+  )"
+  say "$shown of $1's hidden memories are shown again"
+}
+
+age_hides() {
+  above_0 "$2"
+  local aged
+  aged="$(change "$1" "$1 has hidden no memories" "$2" <<'SQL'
+WITH aged AS (
+  UPDATE "Interactions" i SET "HiddenAt" = i."HiddenAt" - make_interval(days => :'value'::int)
+  FROM "Users" u
+  WHERE u."Username" = lower(trim(:'name')) AND i."UserId" = u."Id" AND i."HiddenAt" IS NOT NULL
+  RETURNING 1)
+SELECT count(*), count(*) FROM aged;
+SQL
+  )"
+  say "moved $aged of $1's hides $2 days back"
+}
+
+# before_state <prepare's JSON>: hides and stars mira's memories at the paths, and nothing else about them.
+before_state() {
+  local paths wanted found
+  paths="$(jq -c '([.hide[] | {(.): "hide"}] + [.star[] | {(.): "star"}]) | add // {}' <<<"$1")"
+  [ "$paths" != '{}' ] || return 0
+  read -r wanted found < <(sql mira "$paths" <<'SQL'
+WITH wanted AS (SELECT key AS "FilePath", value AS "State" FROM jsonb_each_text(:'value'::jsonb)),
+done AS (
+  INSERT INTO "Interactions" ("Id", "UserId", "AssetId", "IsStarred", "IsLiked", "HiddenAt", "ViewCount")
+  SELECT gen_random_uuid(), u."Id", a."Id", w."State" = 'star', FALSE, CASE WHEN w."State" = 'hide' THEN now() END, 0
+  FROM wanted w
+  JOIN "MediaAssets" a ON a."FilePath" = w."FilePath" AND NOT a."IsSoftDeleted"
+  JOIN "StorageConfigs" c ON c."Id" = a."StorageConfigId" AND NOT c."IsDisabled"
+  JOIN "Users" u ON u."Id" = c."UserId" AND u."Username" = :'name'
+  ON CONFLICT ("UserId", "AssetId") DO UPDATE SET "IsStarred" = excluded."IsStarred", "HiddenAt" = excluded."HiddenAt"
+  RETURNING 1)
+SELECT (SELECT count(*) FROM wanted), (SELECT count(*) FROM done);
+SQL
+  ) || die "cannot reach the testbed's database"
+  [ "$wanted" = "$found" ] || die "only $found of the scenario's $wanted files are in mira's library: run scripts/testbed.sh crawl"
+}
+
+# scratch: the user is deleted through the admin API, which refuses while work runs on their configs.
+scratch() {
+  local admin id answer deadline=$((SECONDS + crawl_deadline))
+  existing
+  admin="$(admin_login)" || true
+  [ -n "$admin" ] || die "cannot sign in as the admin: run scripts/testbed.sh first"
+  id="$(user_id "$admin" scratch)"
+  if [ -n "$id" ]; then
+    until answer="$(api DELETE "/users/$id" "$admin")"; do
+      [ "$(jq -r '.code // empty' <<<"$answer")" = user_work_running ] || die "cannot delete the user scratch: $answer"
+      [ "$SECONDS" -lt "$deadline" ] || die "work still runs on scratch after ${crawl_deadline}s"
+      sleep 2
+    done
+    say "deleted the user scratch"
+  fi
+  mkdir -p "$testbed/scratch"
+  find "$testbed/scratch" -mindepth 1 -delete
+  say "testbed/scratch is empty"
+}
+
+start_api() {
+  compose start --wait anichron-api
+}
+
+# end_timer: ends the outage's timer, unless its pid is another program's by now.
+end_timer() {
+  local pid
+  pid="$(cat "$outage_timer" 2>/dev/null)" || return 0
+  [ -n "$pid" ] && [[ "$(ps -o command= -p "$pid")" == *"testbed.sh outage "* ]] || return 0
+  kill "$pid" 2>/dev/null || true
+}
+
+outage() {
+  above_0 "$1"
+  [ -f "$outage_timer" ] || [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
+  end_timer
+  : >"$outage_timer"
+  compose stop anichron-api
+  (trap '' HUP; sleep "$1"; start_api; rm -f "$outage_timer") </dev/null >/dev/null 2>&1 &
+  printf '%s\n' "$!" >"$outage_timer"
+  say "the API is stopped for $1 seconds"
+}
+
+outage_end() {
+  if [ ! -f "$outage_timer" ]; then
+    say "no outage"
+    return
+  fi
+  end_timer
+  start_api
+  rm -f "$outage_timer"
+  say "the API runs again"
 }
 
 # state_of <service>: {build, knobs} of the running container: its {image, revision}, and the fast_knobs
@@ -573,31 +773,72 @@ down() {
   [ -z "$cli" ] || "$cli" serve --https="$serve_port" off
 }
 
+# prepare [scenario]: puts the scenario's folder, or every one's that has run, back to its subjects, and
+# crawls what that changed, twice: undoing a swap can remove both files for one crawl
+# (docs/architecture/ingestion.md). Prints the generator's JSON.
+prepare() {
+  local before
+  before="$(generator prepare "$@")" || die "cannot put the scenarios' files back"
+  if [ "$(jq .changed <<<"$before")" = true ]; then
+    crawl >&2
+    crawl >&2
+  fi
+  printf '%s\n' "$before"
+}
+
 scenario() {
+  local before
   existing
+  before="$(prepare "$1")"
+  before_state "$before"
   generator scenario "$1" | sed 's/^/testbed: /'
   crawl
+}
+
+baseline() {
+  local name
+  existing
+  outage_end
+  normal
+  unlock
+  setup
+  build_image
+  prepare >/dev/null
+  : >"$testbed/.scenarios"
+  for name in mira alice; do
+    unhide "$name"
+    unsee "$name"
+    unvisit "$name"
+    default_settings "$name"
+  done
+}
+
+# usage: the header's first paragraph.
+usage() {
+  sed -n '2,/^#$/{/^#$/d;s/^# \{0,1\}//;p;}' "$0"
 }
 
 # arity <command>: how many arguments the command takes; a scenario takes none.
 arity() {
   case "$1" in
-    logs) echo 2 ;;
-    expire-session | due) echo 1 ;;
+    logs | hide | age-hides) echo 2 ;;
+    expire-session | due | unsee | unvisit | default-settings | outage) echo 1 ;;
     *) echo 0 ;;
   esac
 }
 
-# The commands a check in tools/hands-on/checks.json may run.
-checkable=(fast normal expire-session unlock due delete)
+# The commands a check in tools/hands-on/checks.json may run, besides every scenario.
+checkable=(fast normal crawl expire-session unlock due scratch hide age-hides unsee unvisit default-settings outage outage-end)
 
 # arities [command]...: each command's number of arguments, as one JSON object: every command a check may
 # run, or the ones named, failing on a name a check may not run.
 arities() {
-  local name
-  [ $# -gt 0 ] || set -- "${checkable[@]}"
+  local name scenarios known
+  scenarios="$(names scenarios | jq -r '.[]')"
+  mapfile -t known < <(printf '%s\n' "${checkable[@]}" "$scenarios")
+  [ $# -gt 0 ] || set -- "${known[@]}"
   for name in "$@"; do
-    grep -qxF -- "$name" < <(printf '%s\n' "${checkable[@]}") || { echo "not a command a check may run: $name" >&2; exit 2; }
+    grep -qxF -- "$name" < <(printf '%s\n' "${known[@]}") || { echo "not a command a check may run: $name" >&2; exit 2; }
   done
   for name in "$@"; do
     jq -n --arg name "$name" --argjson arity "$(arity "$name")" '{($name): $arity}'
@@ -624,15 +865,25 @@ case "${1:-}" in
   expire-session) expire_session "$2" ;;
   unlock) unlock ;;
   due) due "$2" ;;
+  baseline) baseline ;;
+  scratch) scratch ;;
+  hide) hide "$2" "$3" ;;
+  age-hides) age_hides "$2" "$3" ;;
+  unsee) unsee "$2" ;;
+  unvisit) unvisit "$2" ;;
+  default-settings) default_settings "$2" ;;
+  outage) outage "$2" ;;
+  outage-end) outage_end ;;
+  cases) names cases ;;
   arities) arities "${@:2}" ;;
   -h | --help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   *)
-    build_image
-    names="$(scenarios)"
-    if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | phone | logs <since> <until> | expire-session <user> | unlock | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+    scenarios="$(names scenarios)"
+    if ! jq -e --arg s "$1" 'index($s)' <<<"$scenarios" >/dev/null; then
+      { usage; echo "scenarios: $(jq -r 'join(", ")' <<<"$scenarios")"; } >&2
       exit 2
     fi
+    build_image
     scenario "$1"
     ;;
 esac

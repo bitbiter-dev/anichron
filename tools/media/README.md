@@ -4,18 +4,20 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 
 - `drawing.py`: the shared helpers, a scene, its label, EXIF and video metadata. The E2E generator (`src/Anichron.UI/e2e/media/make-media.py`) uses them too.
 - `testbed.py`: the testbed's case table, the library and checklist it writes, and the scenarios.
-- `Dockerfile`: the generator image. Its versions are pinned so a library comes out the same every time.
+- `Dockerfile`: the generator image, and its bare first stage `names`, which reads the case ids and scenario names. Its versions are pinned so a library comes out the same every time.
 - `test_*.py`: their tests (`unittest`), run in the generator image by `scripts/media.test.sh`, so CI's helper-script tests run them. The testbed's stamp leaves them out.
 - `samples/`: real files for the Apple-only cases (`samples/README.md`).
 - `showcase/`: public-domain nature photos for the README's screenshots (`showcase/README.md`). `showcase.py` copies them into a library dated around the shot day; `scripts/readme-screenshots.sh` runs it.
 
 ## The testbed
 
-`scripts/testbed.sh` runs everything; `scripts/testbed.sh --help` prints its usage and steps. The scenarios and what each should show are in `testbed/CHECKLIST.md`; a wrong name lists them. It writes the gitignored `testbed/`:
+`scripts/testbed.sh` runs everything; `scripts/testbed.sh --help` prints its usage and steps. The scenarios and what each should show are in `testbed/CHECKLIST.md`; a wrong name lists them. Run again, a scenario starts over from its Before state; `baseline` undoes them all and keeps the database. It writes the gitignored `testbed/`:
 
 - `mira/` and `alice/`: the libraries, mounted at `/data/originals` by `src/docker-compose.device.yml`.
 - `CHECKLIST.md`: what each feature day, page and scenario should show.
 - `.env`: `TZ` and the JWT secret. `.stamp`: the generator that last wrote the library. `.recipes.json`: each file's recipe (`recipe()` in `testbed.py`) and digest when it was last made.
+- `scratch/`: an empty folder for the user the admin checks make.
+- `.outage`: the timer that ends a running `outage`.
 - `stash/`: files a scenario took out of the library. `.scenarios`: the folders of the scenarios that have run.
 - `knobs.env`: fast mode's lifetimes, while `scripts/testbed.sh fast` is on.
 - `reports/`: the hands-on runs' reports (`tools/hands-on/README.md`).
