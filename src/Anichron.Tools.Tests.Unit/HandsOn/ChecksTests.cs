@@ -3,8 +3,88 @@ using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
-public sealed class ChecksTests
+public sealed class ChecksTests : IDisposable
 {
+    private readonly ScratchDirectory folder = new(Path.GetTempPath(), "hands-on-checks-");
+    private readonly FakeTestbed testbed = new();
+
+    public void Dispose() => folder.Dispose();
+
+    private string ChecksFile => Path.Combine(folder.Path, "checks.json");
+
+    private async Task<Checklist> ReadAsync(string text)
+    {
+        await File.WriteAllTextAsync(ChecksFile, text, TestContext.Current.CancellationToken);
+        return await Checks.ReadAsync(ChecksFile, testbed, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task AValidFile_IsReadInItsOrder_WithWhatACheckLeavesOut()
+    {
+        var checklist = await ReadAsync(HandsOnFixture.Text);
+
+        checklist.Devices.Should().Equal(new Device("phone", "Phone"), new Device("laptop", "Laptop"));
+        checklist.Areas.Should().BeEquivalentTo(
+            [
+                new Area("session", "Session", "Signing in and out.", "Signed out", "Sign in and out.")
+                {
+                    Setup = [["fast"]],
+                    Reset = [["normal"], ["unlock"]],
+                    Checks =
+                    [
+                        new Check("session.a", "Check A", Blocking: true) { Devices = ["phone", "laptop"], Refs = ["#1"], Command = ["expire-session", "mira"] },
+                        new Check("session.b", "Check B", Blocking: false) { Devices = ["phone"], Wait = 3 },
+                        new Check("session.c", "Check C", Blocking: true) { Devices = ["laptop"] },
+                        new Check("session.d", "Check D", Blocking: true) { Devices = ["phone"], NotCovered = true },
+                    ],
+                },
+                new Area("home", "Home", "Home's cards.", "Signed in, on Home", "Scroll.")
+                {
+                    Checks =
+                    [
+                        new Check("home.a", "Home A", Blocking: false) { Devices = ["phone", "laptop"], Refs = ["#2", "#3"] },
+                        new Check("home.b", "Home B", Blocking: true) { Devices = ["phone"] },
+                    ],
+                },
+            ],
+            options => options.WithStrictOrdering());
+    }
+
+    [Fact]
+    public async Task AFileThatBreaksRules_StopsWithEachOne()
+    {
+        var checks = HandsOnFixture.Checks();
+        checks["areas"]![1]!["id"] = "session";
+        checks["areas"]![0]!["checks"]![1]!.AsObject().Remove("blocking");
+
+        var read = () => ReadAsync(checks.ToJsonString());
+
+        (await read.Should().ThrowAsync<ToolStopException>())
+            .WithMessage("check session.b: blocking is missing or not a boolean\nduplicate area id session");
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData(null)]
+    public async Task AFileThatIsNotJson_OrNotThere_IsRefused(string? text)
+    {
+        var read = () => text is null ? Checks.ReadAsync(ChecksFile, testbed, TestContext.Current.CancellationToken) : ReadAsync(text);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{ChecksFile} is not valid JSON");
+    }
+
+    [Theory]
+    [InlineData("arities", "commands' arguments")]
+    [InlineData("cases", "cases' ids")]
+    public async Task WithoutTheTestbedsListings_NoFileIsRead(string listing, string said)
+    {
+        testbed.Failing.Add(listing);
+
+        var read = () => ReadAsync(HandsOnFixture.Text);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"cannot read the {said} from /repo/scripts/testbed.sh");
+    }
+
     private static JsonObject Commands => new() { ["fast"] = 0, ["normal"] = 0, ["expire-session"] = 1, ["unlock"] = 0, ["due"] = 1, ["delete"] = 0 };
 
     private static JsonArray Cases => ["undated", "scenario-move"];
