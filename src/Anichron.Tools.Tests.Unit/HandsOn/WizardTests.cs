@@ -96,6 +96,9 @@ public sealed class WizardTests : IAsyncDisposable
         File.WriteAllText(checks, changed.ToJsonString());
     }
 
+    private void AddFirstCheck()
+        => Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+
     [Fact]
     public async Task ARunOnThePhone_AsksEveryCheck_AndWritesTheReport()
     {
@@ -1118,10 +1121,38 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task U_AtACheckAddedAfterANote_TakesBackTheNote_AndStillAsksTheCheck()
+    {
+        await RunAsync(Reports("added-note"), NewRun() + "\nr\n\nnlater\n\nq");
+        AddFirstCheck();
+
+        await RunAsync(Reports("added-note"), Resume() + "\nu\n\nq");
+
+        output.Should().Contain("  took back session.anything-else: note\n\n[Session 1/3 · run 1/5] session.new\n");
+        var doc = Report(Path.Combine(Reports("added-note"), "phone"));
+        Answers(doc).Should().Be("session.a ok,session.b ok,session.new ok");
+        doc["areasDone"]!.ToJsonString().Should().Be("""["session"]""");
+    }
+
+    [Fact]
+    public async Task U_AtACheckAddedBeforeAnsweredOnes_TakesBackTheLast_AndAsksBoth()
+    {
+        await RunAsync(Reports("added-undo"), NewRun() + "\nr\n\nq");
+        AddFirstCheck();
+
+        await RunAsync(Reports("added-undo"), Resume() + "\nu\n\n\nq");
+
+        output.Should().Contain("  took back session.b: ok\n\n[Session 1/3 · run 1/5] session.new\n");
+        var doc = Report(Path.Combine(Reports("added-undo"), "phone"));
+        Answers(doc).Should().Be("session.a ok,session.new ok,session.b ok");
+        doc["areasDone"]!.ToJsonString().Should().Be("""["session"]""");
+    }
+
+    [Fact]
     public async Task ACheckAddedBeforeAnsweredOnes_IsAsked_AndTheAnsweredOnesAreNot()
     {
         await RunAsync(Reports("added"), NewRun() + "\nr\nq");
-        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+        AddFirstCheck();
 
         await RunAsync(Reports("added"), Resume() + "\n\nq");
 
@@ -1167,7 +1198,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task U_AfterAResume_TakesBackTheLatestAnswer_EvenOfAnEarlierCheck()
     {
         await RunAsync(Reports("undo-latest"), NewRun() + "\nr\nq");
-        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+        AddFirstCheck();
         await RunAsync(Reports("undo-latest"), Resume() + "\n\nq");
 
         await RunAsync(Reports("undo-latest"), Resume() + "\nuq");

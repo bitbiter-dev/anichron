@@ -4,10 +4,12 @@ A release promotes the images master already built and tested; it never rebuilds
 
 ## When a release comes
 
+Which issues must be closed first: `docs/agents/triage-labels.md`, "Release labels".
+
 - **`v1.0.0-alpha.1`** is a dry run of this path, a real pre-release that is not for use.
-- **`v1.0.0-beta.1`** comes when every `alpha` issue is closed.
+- **`v1.0.0-beta.1`** is the first release for real use.
 - **Each further beta** (`beta.2`, …) is the maintainer's decision, with no schedule.
-- **`v1.0.0`** comes when the wiki's phase table says beta ends.
+- **`v1.0.0`** also needs [ADR 0022](adr/0022-beta-keeps-what-people-made.md)'s conditions for 1.0.
 
 After 1.0, the number says what an upgrade asks of a self-hoster. The wizard's version menu explains major, minor and patch (`ReleaseVersion.Next`).
 
