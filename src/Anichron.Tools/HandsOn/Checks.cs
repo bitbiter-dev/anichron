@@ -4,14 +4,99 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.HandsOn;
 
-/// <summary>The rules of <c>tools/hands-on/checks.json</c> (tools/hands-on/README.md).</summary>
+/// <summary>What <c>tools/hands-on/checks.json</c> holds (tools/hands-on/README.md).</summary>
+/// <param name="Devices">The devices, in the file's order.</param>
+/// <param name="Areas">The areas, in the file's order.</param>
+internal sealed record Checklist(IReadOnlyList<Device> Devices, IReadOnlyList<Area> Areas);
+
+internal sealed record Device(string Id, string Name);
+
+internal sealed record Area(string Id, string Name, string Summary, string StartIn, string TapAround)
+{
+    public IReadOnlyList<Check> Checks { get; init; } = [];
+
+    public IReadOnlyList<IReadOnlyList<string>> Setup { get; init; } = [];
+
+    public IReadOnlyList<IReadOnlyList<string>> Reset { get; init; } = [];
+}
+
+internal sealed record Check(string Id, string Text, bool Blocking)
+{
+    public IReadOnlyList<string> Devices { get; init; } = [];
+
+    public IReadOnlyList<string> Refs { get; init; } = [];
+
+    public IReadOnlyList<string>? Command { get; init; }
+
+    /// <summary>The seconds its timer counts down; 0 without one.</summary>
+    public int Wait { get; init; }
+
+    /// <summary>It names why it can't be made fast, and is never asked.</summary>
+    public bool NotCovered { get; init; }
+}
+
+/// <summary>Reads <c>tools/hands-on/checks.json</c> and holds its rules (tools/hands-on/README.md).</summary>
 internal static partial class Checks
 {
+    private const string anythingElse = ".anything-else";
+
     private static (string Name, string Type)[] AreaFields
         => [("id", "string"), ("name", "string"), ("summary", "string"), ("startIn", "string"), ("tapAround", "string"), ("checks", "array")];
 
     private static (string Name, string Type)[] CheckFields
         => [("id", "string"), ("text", "string"), ("devices", "array"), ("blocking", "boolean"), ("refs", "array")];
+
+    /// <summary>What an area ends with, recorded as if it were a check.</summary>
+    /// <param name="areaId">The area.</param>
+    public static Check AnythingElse(string areaId) => new(areaId + anythingElse, "Anything else?", Blocking: false);
+
+    /// <summary>Reads the checks file, once it breaks no rule.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="testbed">Lists the commands and cases a check may name.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">It could not be read, or names each rule it breaks.</exception>
+    public static async Task<Checklist> ReadAsync(string path, ITestbed testbed, CancellationToken ct)
+    {
+        JsonNode? checks;
+        try
+        {
+            checks = JsonNode.Parse(await File.ReadAllTextAsync(path, ct));
+        }
+        catch (Exception e) when (e is JsonException or IOException)
+        {
+            throw new ToolStopException($"{path} is not valid JSON");
+        }
+
+        var commands = await testbed.CommandsAsync(ct)
+            ?? throw new ToolStopException($"cannot read the commands' arguments from {testbed.Path}");
+        var cases = await testbed.CasesAsync(ct)
+            ?? throw new ToolStopException($"cannot read the cases' ids from {testbed.Path}");
+        var errors = Validate(checks, commands, cases);
+        return errors.Count > 0
+            ? throw new ToolStopException(string.Join('\n', errors))
+            : new Checklist(
+                [.. checks!["devices"]!.AsObject().Select(device => new Device(device.Key, (string)device.Value!))],
+                [.. checks["areas"]!.AsArray().Select(area => AreaOf(area!))]);
+    }
+
+    private static Area AreaOf(JsonNode area)
+        => new((string)area["id"]!, (string)area["name"]!, (string)area["summary"]!, (string)area["startIn"]!, (string)area["tapAround"]!)
+        {
+            Checks = [.. area["checks"]!.AsArray().Select(check => CheckOf(check!.AsObject()))],
+            Setup = [.. Items(area["setup"]).Select(Words)],
+            Reset = [.. Items(area["reset"]).Select(Words)],
+        };
+
+    private static Check CheckOf(JsonObject check) => new((string)check["id"]!, (string)check["text"]!, (bool)check["blocking"]!)
+    {
+        Devices = Words(check["devices"]),
+        Refs = Words(check["refs"]),
+        Command = check["command"] is { } command ? Words(command) : null,
+        Wait = (int?)check["wait"] ?? 0,
+        NotCovered = check.ContainsKey("notCovered"),
+    };
+
+    private static IReadOnlyList<string> Words(JsonNode? list) => [.. Items(list).Select(word => (string)word!)];
 
     /// <summary>Every rule the checks break, one line each.</summary>
     /// <param name="checks">The parsed file.</param>
@@ -21,7 +106,7 @@ internal static partial class Checks
     {
         var errors = new List<string>();
         var devices = checks?["devices"] as JsonObject;
-        if (devices is not { Count: > 0 })
+        if (devices is not { Count: > 0 } || devices.Any(device => device.Value?.GetValueKind() != JsonValueKind.String))
             errors.Add("devices: an object of device id to name");
         if (checks?["areas"] is not JsonArray)
             errors.Add("areas: a list");
@@ -59,21 +144,23 @@ internal static partial class Checks
                 yield return $"{where}: unknown device {Text(device)}";
         }
 
+        foreach (var reference in Items(check?["refs"]).Where(reference => reference?.GetValueKind() != JsonValueKind.String))
+            yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
         foreach (var name in Backticked().Matches($"{Text(check?["text"])}").Select(match => match.Groups[1].Value).Where(name => !cases.Contains(name)))
             yield return $"{where}: unknown case {name}";
         if (check?["command"] is { } command && CommandError(where, command, commands) is { } commandError)
             yield return commandError;
         if (check is JsonObject fields && fields.TryGetPropertyValue("wait", out var wait) && !IsWholeSeconds(wait))
             yield return $"{where}: wait is not a positive whole number of seconds";
-        if (check?["id"] is JsonValue id && id.GetValueKind() == JsonValueKind.String && ((string)id!).EndsWith(".anything-else", StringComparison.Ordinal))
-            yield return $"{where}: ids ending in .anything-else are reserved for anything-else entries";
+        if (check?["id"] is JsonValue id && id.GetValueKind() == JsonValueKind.String && ((string)id!).EndsWith(anythingElse, StringComparison.Ordinal))
+            yield return $"{where}: ids ending in {anythingElse} are reserved for anything-else entries";
     }
 
     [GeneratedRegex("`([^`]*)`")]
     private static partial Regex Backticked();
 
     private static bool IsWholeSeconds(JsonNode? wait)
-        => wait?.GetValueKind() == JsonValueKind.Number && (decimal)wait is var seconds && seconds == decimal.Floor(seconds) && seconds > 0;
+        => wait?.GetValueKind() == JsonValueKind.Number && wait.AsValue().TryGetValue<int>(out var seconds) && seconds > 0;
 
     private static string? CommandError(string where, JsonNode? command, JsonObject commands)
     {
