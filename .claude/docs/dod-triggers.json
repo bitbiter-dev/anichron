@@ -150,7 +150,7 @@
     "lock-order": {
       "area": "backend",
       "lines": [
-        { "pattern": "FOR (NO KEY )?UPDATE|FOR (KEY )?SHARE|SKIP LOCKED|LockRequesterThenConfig", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }
+        { "pattern": "FOR (NO KEY )?UPDATE|FOR (KEY )?SHARE|SKIP LOCKED|LockRequesterThenConfig|LockUserThenConfigsOf", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }
       ]
     },
     "handler-contract": {
