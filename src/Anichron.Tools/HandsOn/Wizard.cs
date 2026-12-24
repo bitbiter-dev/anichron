@@ -152,9 +152,9 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         await ValidateAsync(ct);
         tick = Tick(settings.Tick ?? "1");
         var devices = checks["devices"]!.AsObject().ToList();
-        var picked = (await PickAsync("Device?", devices, device => $"{device.Value}", ct)).Key;
-        previous = Latest(picked);
-        await StartAsync(picked, ct);
+        var chosen = (await PickAsync("Device?", devices, device => $"{device.Value}", ct)).Key;
+        previous = Latest(chosen);
+        await StartAsync(chosen, ct);
         var areas = Areas.Count;
         for (var i = 0; i < areas; i++)
         {
@@ -237,12 +237,12 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         {
             var resumed = JsonNode.Parse(await File.ReadAllTextAsync(unfinished, ct))!;
             var name = (string?)resumed["scope"];
-            var scoped = Scopes.FirstOrDefault(known => known.Name == name) ?? throw new ToolStopException($"{unfinished} has an unknown scope: {name}");
-            var kept = resumed["areas"]?.AsArray().Select(area => (string)area!).ToList();
-            if (kept?.Find(id => Areas.All(area => (string)area!["id"]! != id)) is { } unknown)
+            var resumedScope = Scopes.FirstOrDefault(known => known.Name == name) ?? throw new ToolStopException($"{unfinished} has an unknown scope: {name}");
+            var resumedAreas = resumed["areas"]?.AsArray().Select(area => (string)area!).ToList();
+            if (resumedAreas?.Find(id => Areas.All(area => (string)area!["id"]! != id)) is { } unknown)
                 throw new ToolStopException($"{unfinished} has an unknown area: {unknown}");
-            run = new Run(unfinished, device, scoped, kept);
-            await SayAsync($"Resuming {unfinished} ({name}{(kept is null ? "" : $"; {string.Join(", ", kept)}")}).\n");
+            run = new Run(unfinished, device, resumedScope, resumedAreas);
+            await SayAsync($"Resuming {unfinished} ({name}{(resumedAreas is null ? "" : $"; {string.Join(", ", resumedAreas)}")}).\n");
             var now = await StatusAsync(ct);
             if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
                 await SayAsync($"The testbed runs another build than the report records: {Compact(now["build"])}\n");
