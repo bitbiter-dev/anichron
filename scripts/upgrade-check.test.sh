@@ -23,8 +23,11 @@ case "$1" in
     [ ! -e "$FAKE_STATE/inspect-fails" ] || exit 1
     cat "$FAKE_STATE/worker-user"; exit 0 ;;
   container)
-    [ "$2 ${!#}" = 'inspect db-container' ] || exit 9
-    [ -e "$FAKE_STATE/db-on-tmpfs" ] || echo anichron-upgrade_postgres_data
+    case "$2 ${!#}" in
+      'inspect db-container') [ -e "$FAKE_STATE/db-on-tmpfs" ] || echo anichron-upgrade_postgres_data ;;
+      'inspect db-recreated') if [ -e "$FAKE_STATE/db-moved" ]; then echo anichron-e2e_postgres_data; else echo anichron-upgrade_postgres_data; fi ;;
+      *) exit 9 ;;
+    esac
     exit 0 ;;
   volume)
     [ "$2" = ls ] || exit 9
@@ -332,8 +335,14 @@ assert_contains 'an unhealthy stack still lists the added ids' "- \`2_Second\`" 
 reset
 touch "$state/db-recreated"
 out=$(check 2>&1); status=$?
-assert_ran "a new stack that recreates the release's database is not a check result" 2 'recreated the database container' "$status" "$out"
-assert_lacks 'a recreated database reads nothing back' 'upgrade-read-back' "$(calls)"
+assert_ran "a new stack that recreates the release's database on its volume passes" 0 '' "$status" "$out"
+assert_contains 'a recreated database is read back' 'upgrade-read-back' "$(calls)"
+
+reset
+touch "$state/db-recreated" "$state/db-moved"
+out=$(check 2>&1); status=$?
+assert_ran "a new stack whose database is in another volume is not a check result" 2 'is not in the volume anichron-upgrade_postgres_data' "$status" "$out"
+assert_lacks 'a database in another volume reads nothing back' 'upgrade-read-back' "$(calls)"
 
 reset
 echo '  1) read-back.ts › each interaction is still on its asset: liked expected true' >"$state/read-back-out"
