@@ -12,8 +12,11 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
         var issue = await gh.JsonAsync<IssueJson>(
             ["issue", "view", Argument(number), "--json", "number,title,body,labels,comments"], CamelCase, ct);
         return new IssueView(
+            issue.Number,
             issue.Title,
-            new IssueText(issue.Number, issue.Body, [.. issue.Labels.Select(label => label.Name)], [.. issue.Comments.Select(comment => comment.Body)]));
+            issue.Body,
+            [.. issue.Labels.Select(label => label.Name)],
+            [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, comment.Body))]);
     }
 
     public Task EditLabelsAsync(int number, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken ct)
@@ -22,11 +25,7 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
             ct);
 
     public async Task<IReadOnlyList<DateTimeOffset>> LabelledAsync(int number, string label, CancellationToken ct)
-    {
-        var pages = await gh.PagesAsync<List<IssueEvent>>(
-            ["api", "--paginate", $"repos/{{owner}}/{{repo}}/issues/{Argument(number)}/events?per_page=100"], SnakeCase, ct);
-        return [.. pages.SelectMany(page => page).Where(e => e.Event == "labeled" && e.Label?.Name == label).Select(e => e.CreatedAt)];
-    }
+        => [.. (await IssueEvents.ReadAsync(gh, number, ct)).Where(e => e.Event == "labeled" && e.Label == label).Select(e => e.CreatedAt)];
 
     public async Task<IReadOnlyList<ReadinessRun>> ReadinessRunsAsync(DateTimeOffset since, CancellationToken ct)
     {
@@ -38,11 +37,11 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
 
     private sealed record Named(string Name);
 
-    private sealed record CommentJson(string Body);
+    private sealed record AuthorJson(string Login);
+
+    private sealed record CommentJson(string Body, AuthorJson? Author = null);
 
     private sealed record IssueJson(int Number, string Title, string Body, List<Named> Labels, List<CommentJson> Comments);
-
-    private sealed record IssueEvent(string Event, DateTimeOffset CreatedAt, Named? Label = null);
 
     private sealed record RunsJson(List<ReadinessRun> WorkflowRuns);
 }

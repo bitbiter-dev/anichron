@@ -44,6 +44,6 @@ jobs:
             echo
             sed 's/^/- /' <<<"$missing"
             echo
-            echo 'Add them, then run `scripts/mark-ready.sh <n>` again.'
+            echo "Add them, then run \`scripts/mark-ready.sh $NUMBER\` again."
           } > comment.md
           gh issue comment "$NUMBER" --body-file comment.md

@@ -58,14 +58,17 @@ public sealed class LabelScriptsTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task AScriptFailingWithoutParts_MissesItsError(int exitCode)
+    [InlineData(1, "")]
+    [InlineData(2, "")]
+    [InlineData(2, "First caller: missing\n")]
+    public async Task AReadinessScriptThatFails_StopsWithItsError(int exitCode, string printed)
     {
-        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "", "unreadable input\n"));
+        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, printed, "unreadable input\n"));
 
-        (await new LabelScripts(runner, Root).MissingPartsAsync(Issue(7, "", []), Ct))
-            .Should().Equal("/repo/scripts/issue-readiness.sh failed: unreadable input");
+        var read = () => new LabelScripts(runner, Root).MissingPartsAsync(Issue(7, "", []), Ct);
+
+        (await read.Should().ThrowAsync<ToolStopException>())
+            .Which.Should().Match<ToolStopException>(e => e.Message == "/repo/scripts/issue-readiness.sh failed: unreadable input" && e.ExitCode == 1);
     }
 
     [Fact]

@@ -23,7 +23,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns([]);
         issues.Labelled.Add([Before]);
         issues.Labelled.Add([Before, Labelled]);
-        issues.Runs.Add([Run("completed")]);
+        issues.Runs.Add([Run("completed", "success")]);
     }
 
     private static TimeSpan Poll => TimeSpan.FromSeconds(5);
@@ -35,16 +35,16 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         await log.DisposeAsync();
     }
 
-    private static IssueView Issue(IReadOnlyList<string> labels, params string[] comments)
-        => new(Title, new IssueText(5, "## Design", labels, comments));
+    private static IssueView Issue(IReadOnlyList<string> labels, params IssueViewComment[] comments)
+        => new(5, Title, "## Design", labels, comments);
 
-    private static ReadinessRun Run(string status, string title = Title) => new(title, status);
+    private static ReadinessRun Run(string status, string? conclusion, string title = Title) => new(title, status, conclusion);
 
-    private Task<int> MarkAsync(int timeoutSeconds = 600, params string[] arguments)
+    private Task<int> MarkAsync(IReadOnlyList<string>? arguments = null, int timeoutSeconds = 600)
         => Dispatched.RunAsync(
             "mark-ready",
             (seams, ct) => MarkReadyTool.RunAsync(
-                arguments.Length == 0 ? ["5"] : arguments,
+                arguments ?? ["5"],
                 new ReadyMarker(issues, scripts, timeline.Clock, new MarkReadySettings(Poll, TimeSpan.FromSeconds(timeoutSeconds)), output, seams.Say),
                 ct),
             log,
@@ -65,11 +65,11 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         issues.Runs.Clear();
         issues.Runs.AddRange([
             [],
-            [Run("completed"), Run("in_progress"), Run("queued", "Another issue")],
-            [Run("completed"), Run("completed"), Run("queued", "Another issue")],
+            [Run("completed", "success"), Run("in_progress", null), Run("queued", null, "Another issue")],
+            [Run("completed", "success"), Run("completed", "success"), Run("queued", null, "Another issue")],
         ]);
 
-        var marking = MarkAsync(600, "5", "--release", "alpha");
+        var marking = MarkAsync(["5", "--release", "alpha"]);
         await PollOnceAsync();
         await PollOnceAsync();
         await PollOnceAsync();
@@ -90,9 +90,38 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SkippedRuns_AreNoCheck_SoTheWaitGoesOn()
+    {
+        issues.Views.AddRange([Issue(["needs-triage"]), Issue(["ready-for-agent"])]);
+        issues.Runs.Clear();
+        issues.Runs.AddRange([[Run("completed", "skipped")], [Run("completed", "skipped"), Run("completed", "success")]]);
+
+        var marking = MarkAsync();
+        await PollOnceAsync();
+
+        (await marking).Should().Be(0);
+        issues.Calls.Count(call => call.StartsWith("runs", StringComparison.Ordinal)).Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("failure")]
+    [InlineData("cancelled")]
+    public async Task ARunThatFails_Stops(string conclusion)
+    {
+        issues.Views.Add(Issue(["needs-triage"]));
+        issues.Runs.Clear();
+        issues.Runs.Add([Run("completed", "success"), Run("completed", conclusion), Run("completed", "skipped")]);
+
+        (await MarkAsync()).Should().Be(1);
+
+        log.ToString().Should().EndWith($"mark-ready: an Issue readiness run on #5 ended {conclusion}; check the issue before reporting it ready{Environment.NewLine}");
+        issues.Calls.Should().ContainSingle(call => call == "view 5");
+    }
+
+    [Fact]
     public async Task TheReadinessCheck_ReadsTheIssueAsIfReady()
     {
-        issues.Views.Add(Issue(["needs-triage"], "## Agent Brief"));
+        issues.Views.Add(Issue(["needs-triage"], new IssueViewComment("mira", "## Agent Brief")));
         IssueText? asked = null;
         scripts.MissingPartsAsync(Arg.Do<IssueText>(text => asked = text), Arg.Any<CancellationToken>()).Returns([]);
 
@@ -112,9 +141,17 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AnIssueTheBotMovesBack_StopsWithItsLastComment()
+    public async Task AnIssueTheBotMovesBack_StopsWithTheBotsLastComment()
     {
-        issues.Views.AddRange([Issue(["needs-triage"], "an old comment"), Issue(["needs-triage"], "an old comment", MovedBack)]);
+        issues.Views.AddRange([
+            Issue(["needs-triage"]),
+            Issue(
+                ["needs-triage"],
+                new IssueViewComment("github-actions", "an old bounce"),
+                new IssueViewComment("github-actions", MovedBack),
+                new IssueViewComment("mira", "a person's comment"),
+                new IssueViewComment(null, "a deleted account's comment")),
+        ]);
 
         (await MarkAsync()).Should().Be(1);
 
@@ -124,13 +161,13 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AnIssueMovedBackWithoutAComment_StopsAllTheSame()
+    public async Task AnIssueMovedBackWithoutABotComment_StopsAllTheSame()
     {
-        issues.Views.AddRange([Issue(["needs-triage"]), Issue(["needs-triage"])]);
+        issues.Views.AddRange([Issue(["needs-triage"]), Issue(["needs-triage"], new IssueViewComment("mira", "a person's comment"))]);
 
         (await MarkAsync()).Should().Be(1);
 
-        log.ToString().Should().Contain("mark-ready: the bot moved #5 back");
+        log.ToString().Should().Contain("mark-ready: the bot moved #5 back").And.NotContain("a person's comment");
     }
 
     [Fact]
@@ -156,7 +193,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         issues.Views.Add(Issue(["needs-triage"]));
         issues.Labelled.RemoveAt(1);
 
-        var marking = MarkAsync(10);
+        var marking = MarkAsync(timeoutSeconds: 10);
         await PollOnceAsync();
         await PollOnceAsync();
 
@@ -166,15 +203,16 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("queued")]
-    [InlineData(null)]
-    public async Task ARunThatNeverFinishes_StopsAtTheTimeout(string? status)
+    [InlineData("queued", null, Title)]
+    [InlineData("completed", "skipped", Title)]
+    [InlineData("completed", "success", "Another issue")]
+    public async Task ARunThatNeverChecksTheIssue_StopsAtTheTimeout(string status, string? conclusion, string title)
     {
         issues.Views.Add(Issue(["needs-triage"]));
         issues.Runs.Clear();
-        issues.Runs.Add(status is null ? [Run("completed", "Another issue")] : [Run(status)]);
+        issues.Runs.Add([Run(status, conclusion, title)]);
 
-        var marking = MarkAsync(10);
+        var marking = MarkAsync(timeoutSeconds: 10);
         await PollOnceAsync();
         await PollOnceAsync();
 
@@ -193,16 +231,8 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     [InlineData("5", "--release", "alpha", "beta")]
     public async Task AnyOtherArguments_AreAUsageError(params string[] arguments)
     {
-        var run = Dispatched.RunAsync(
-            "mark-ready",
-            (seams, ct) => MarkReadyTool.RunAsync(
-                arguments,
-                new ReadyMarker(issues, scripts, timeline.Clock, MarkReadySettings.Default, output, seams.Say),
-                ct),
-            log,
-            timeline.Lifetime);
+        (await MarkAsync(arguments)).Should().Be(2);
 
-        (await run).Should().Be(2);
         log.ToString().Should().Be($"mark-ready: usage: scripts/mark-ready.sh <issue> [--release <label>]{Environment.NewLine}");
         issues.Calls.Should().BeEmpty();
     }

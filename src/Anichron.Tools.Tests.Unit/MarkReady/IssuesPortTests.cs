@@ -24,12 +24,14 @@ public sealed class IssuesPortTests
     {
         Answers(/*lang=json,strict*/ """
             {"number":5,"title":"Stars","body":"## Design","labels":[{"name":"bug","color":"d73a4a"},{"name":"needs-triage"}],
-             "comments":[{"body":"first","author":{"login":"mira"}},{"body":"second"}]}
+             "comments":[{"body":"first","author":{"login":"mira"}},{"body":"second","author":null},{"body":"third"}]}
             """);
 
         var issue = await gh.ViewAsync(5, Ct);
 
-        issue.Should().BeEquivalentTo(new IssueView("Stars", new IssueText(5, "## Design", ["bug", "needs-triage"], ["first", "second"])));
+        issue.Should().BeEquivalentTo(new IssueView(
+            5, "Stars", "## Design", ["bug", "needs-triage"], [new("mira", "first"), new(null, "second"), new(null, "third")]));
+        issue.Text().Should().BeEquivalentTo(new IssueText(5, "## Design", ["bug", "needs-triage"], ["first", "second", "third"]));
         arguments.Should().Equal("issue", "view", "5", "--json", "number,title,body,labels,comments");
     }
 
@@ -74,12 +76,12 @@ public sealed class IssuesPortTests
     public async Task ReadinessRuns_AreTheBotsRunsSinceTheTimeInUtc()
     {
         Answers(/*lang=json,strict*/ """
-            {"total_count":2,"workflow_runs":[{"id":1,"display_title":"Stars","status":"completed"},{"id":2,"display_title":"Other","status":"queued"}]}
+            {"total_count":2,"workflow_runs":[{"id":1,"display_title":"Stars","status":"completed","conclusion":"skipped"},{"id":2,"display_title":"Other","status":"queued","conclusion":null}]}
             """);
 
         var runs = await gh.ReadinessRunsAsync(new DateTimeOffset(2026, 1, 2, 4, 4, 5, TimeSpan.FromHours(1)), Ct);
 
-        runs.Should().Equal(new ReadinessRun("Stars", "completed"), new ReadinessRun("Other", "queued"));
+        runs.Should().Equal(new ReadinessRun("Stars", "completed", "skipped"), new ReadinessRun("Other", "queued", null));
         arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/workflows/issue-readiness.yml/runs?created=>=2026-01-02T03:04:05Z&per_page=100");
     }
 }

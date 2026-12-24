@@ -21,6 +21,7 @@ internal interface ILabelScripts
     /// <summary>What <paramref name="issue"/> lacks of a ready issue, one part a line; empty when it carries every part.</summary>
     /// <param name="issue">The issue.</param>
     /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">The script failed.</exception>
     Task<IReadOnlyList<string>> MissingPartsAsync(IssueText issue, CancellationToken ct);
 }
 
@@ -29,6 +30,9 @@ internal interface ILabelScripts
 /// <param name="root">The checkout's root.</param>
 internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelScripts
 {
+    /// <summary>The state of an issue an agent may implement.</summary>
+    internal const string Ready = "ready-for-agent";
+
     public async Task<IReadOnlyList<string>> StateLabelsAsync(CancellationToken ct)
     {
         var script = Path.Combine(root, "scripts", "state-labels.sh");
@@ -49,10 +53,12 @@ internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelS
         };
         var script = Path.Combine(root, "scripts", "issue-readiness.sh");
         var result = await runner.RunAsync(script, [], root, input.ToJsonString(), ct);
-        if (result.ExitCode == 0)
-            return [];
-        var missing = Lines(result.StandardOutput);
-        return missing.Length > 0 ? missing : [$"{script} failed: {result.StandardError.TrimEnd('\n')}"];
+        return (result.ExitCode, Lines(result.StandardOutput)) switch
+        {
+            (0, _) => [],
+            (1, { Length: > 0 } missing) => missing,
+            _ => throw new ToolStopException($"{script} failed: {result.StandardError.TrimEnd('\n')}"),
+        };
     }
 
     private static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries);

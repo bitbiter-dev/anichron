@@ -28,11 +28,24 @@ internal interface IIssues
 }
 
 /// <summary>An issue.</summary>
+/// <param name="Number">Its number.</param>
 /// <param name="Title">Its title.</param>
-/// <param name="Text">What the readiness check reads.</param>
-internal sealed record IssueView(string Title, IssueText Text);
+/// <param name="Body">Its body.</param>
+/// <param name="Labels">Its label names.</param>
+/// <param name="Comments">Its comments, oldest first.</param>
+internal sealed record IssueView(int Number, string Title, string Body, IReadOnlyList<string> Labels, IReadOnlyList<IssueViewComment> Comments)
+{
+    /// <summary>What the readiness check reads of it.</summary>
+    public IssueText Text() => new(Number, Body, Labels, [.. Comments.Select(comment => comment.Body)]);
+}
+
+/// <summary>A comment on an issue.</summary>
+/// <param name="Author">Its author's login, or <c>null</c> for a deleted account.</param>
+/// <param name="Body">Its body.</param>
+internal sealed record IssueViewComment(string? Author, string Body);
 
 /// <summary>A run of the bot.</summary>
 /// <param name="DisplayTitle">The title of the issue it ran on.</param>
 /// <param name="Status">Its status: <c>completed</c> once it has finished.</param>
-internal sealed record ReadinessRun(string DisplayTitle, string Status);
+/// <param name="Conclusion">How it finished: <c>success</c>, <c>skipped</c> when the issue was not ready, …; <c>null</c> until then.</param>
+internal sealed record ReadinessRun(string DisplayTitle, string Status, string? Conclusion);

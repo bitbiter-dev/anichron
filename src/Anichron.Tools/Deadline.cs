@@ -1,8 +1,8 @@
 namespace Anichron.Tools;
 
 /// <summary>
-/// The end of waits that poll, a timeout from its start. Time asleep or with <c>gh</c> failing does not count: a look
-/// later than the poll plus <see cref="Slack"/> after the previous one moves the end on by the excess.
+/// The end of waits that poll, a timeout from its start. Time asleep or in a slow look does not count: a look later
+/// than the poll plus <see cref="Slack"/> after the previous one moves the end on by the excess.
 /// </summary>
 internal sealed class Deadline
 {
