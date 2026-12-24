@@ -29,7 +29,7 @@ Status: accepted (decided and designed on #1078)
 ## Consequences
 
 - A tag on a commit without `sha-<hash>` fails. It is rerun once master's publish finishes, or moved to a master commit whose publish succeeded if that run was cancelled or failed.
-- `release.sh` reads the `sha-` tag's length from `docker-publish`'s metadata step, so `ci.yml` alone sets it.
+- `release-images.sh` reads the `sha-` tag's length from `docker-publish`'s metadata step, so `ci.yml` alone sets it.
 - An exact version, once pushed, never points elsewhere; the script refuses to move it.
 - A lost key is replaced through a PR.
 - **Accepted gap:** a tag runs the workflow and scripts of its own commit. An admin's unsigned `v*` tag on a master commit from before the check, or on a branch with an edited workflow, skips it.
