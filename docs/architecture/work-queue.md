@@ -76,7 +76,7 @@ An admin disables, enables or removes a config through `admin/storage-configs` (
 
 **Crawl result** (`CrawlResult`; a Live Photo is one item):
 
-- `found`: items the walk queued. `processed`: items handled without an error, unchanged ones included. `failed`: items whose ingestion failed, on the retry pass too unless the file was broken. Progress is `processed + failed` of `found`.
+- `found`: items the walk queued. `processed`: items handled without an error, unchanged ones included. `failed`: items whose ingestion failed, on the retry pass too unless the file was broken. `waitingForSpace`: items neither, whose proxies wait for space (`ingestion.md`, "Proxy space"). Progress is all three of `found`.
 - `skippedFailing`: items that keep failing and are not due again (`ingestion.md`, "Failing files"). The result carries counts only, never paths.
 - `ingested`: processed items whose content was read: classified `New`, `ContentChanged` or `AutoRestoredContentChanged`.
 - `skippedLinks` and `skippedUnsupported`: links and refused media files (`ingestion.md`, "Crawl"), and files with no media type, that the walk reached. Excluded entries are never counted.

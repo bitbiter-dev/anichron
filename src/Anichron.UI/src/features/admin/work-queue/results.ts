@@ -67,7 +67,7 @@ function presenters() {
       matched: nothing,
       notMatched: nothing,
     },
-    CompactPreview: { converted: count, failed: count, remaining: count },
+    CompactPreview: { converted: count, failed: count, remaining: count, waitingForSpace: count },
     ProxySweep: { orphans: count, bytes, temporaryFiles: count, configsGone: count },
     ProxyDeletion: {
       deleted: count,

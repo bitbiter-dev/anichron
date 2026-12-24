@@ -7,6 +7,7 @@ using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -536,6 +537,7 @@ public sealed class ClassificationMiddlewareTests
         Secondary = FakeOriginalFiles.SecondaryOf(item),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
+        Space = ProxySpaces.Roomy(),
         ContentHash = "b0b0",
         SecondaryHash = "b1b1",
     };
@@ -723,6 +725,7 @@ public sealed class ClassificationMiddlewareTests
         Original = FakeOriginalFiles.PrimaryOf(item),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
+        Space = ProxySpaces.Roomy(),
         ContentHash = contentHash,
     };
 

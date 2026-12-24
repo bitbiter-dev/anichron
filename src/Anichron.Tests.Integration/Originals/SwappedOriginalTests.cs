@@ -63,7 +63,7 @@ public sealed class SwappedOriginalTests(PostgresServer server) : IDisposable
         services.AddWorkerCoreServices().AddWorkerDataServices(configuration).AddIngestionServices();
         services.RemoveAll<IOriginalFiles>();
         services.AddSingleton<IOriginalFiles>(originals);
-        foreach (var proxies in services.Where(s => s.ImplementationType == typeof(ImageProxyMiddleware) || s.ImplementationType == typeof(VideoProxyMiddleware)).ToArray())
+        foreach (var proxies in services.Where(s => s.ImplementationType == typeof(ProxySpaceMiddleware) || s.ImplementationType == typeof(ImageProxyMiddleware) || s.ImplementationType == typeof(VideoProxyMiddleware)).ToArray())
             services.Remove(proxies);
         services.AddScoped<CrawlHandler>();
         return services.BuildServiceProvider();

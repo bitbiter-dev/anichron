@@ -7,6 +7,7 @@ using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -41,6 +42,7 @@ public sealed class KnownFileReconcilerTests
             Original = FakeOriginalFiles.PrimaryOf(Taken),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
         };
 
         public TestFixture()
@@ -77,7 +79,7 @@ public sealed class KnownFileReconcilerTests
                 new TwoLevelHexShardStrategy(),
                 new ProxyStagingWriter(FileSystem, clock, guids, new FakeLogger<ProxyStagingWriter>()),
                 Repository,
-                new FakeLogger<PairedMovProxyWriter>());
+                ProxySpaces.Admission(), new FakeLogger<PairedMovProxyWriter>());
             return new KnownFileReconciler(
                 new SeenInStorage(clock, FileSystem), Repository,
                 new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>()), guids, movProxyWriter, Logger);
@@ -96,6 +98,7 @@ public sealed class KnownFileReconcilerTests
             Secondary = FakeOriginalFiles.SecondaryOf(item),
             Config = new UserStorageConfig { Id = Guid.Parse("11111111-1111-1111-1111-111111111111"), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             ContentHash = "abc123",
             SecondaryHash = "cafebabe",
             Classification = new(

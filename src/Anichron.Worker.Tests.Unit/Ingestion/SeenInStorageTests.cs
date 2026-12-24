@@ -3,6 +3,7 @@ using Anichron.Testing.Data;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -36,6 +37,7 @@ public sealed class SeenInStorageTests
             Item = new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image),
             Config = config,
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.Held(fileSystem, "/abs/photo.jpg"),
         };
 
@@ -57,6 +59,7 @@ public sealed class SeenInStorageTests
             Item = new SingleFileItem("/abs/2019/photo.jpg", "2019/photo.jpg", MediaType.Image),
             Config = config,
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.Held(fileSystem, "/abs/2019/photo.jpg"),
         };
 

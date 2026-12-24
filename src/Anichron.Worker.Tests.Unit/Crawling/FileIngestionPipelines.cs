@@ -40,6 +40,8 @@ internal static class FileIngestionPipelines
         var runner = new IngestionPipelineRunner(
             middlewares, directoryStrategy, fileSystem, new FakeLogger<IngestionPipelineRunner>());
         var options = Options.Create(settings);
+        var guids = Substitute.For<IGuidFactory>();
+        guids.NewGuid().Returns(_ => Guid.NewGuid());
         return new FileIngestionPipeline(
             ScopeFactories.Providing(services => services.AddSingleton<IIngestionPipelineRunner>(runner)),
             crawlFileSystem ?? fileSystem,
@@ -47,7 +49,8 @@ internal static class FileIngestionPipelines
             new LivePhotoLinker(fileSystem),
             new CrawlExclusions(options),
             options,
-            Substitute.For<IGuidFactory>(),
+            guids,
+            new ProxyDisk(fileSystem, options),
             logger ?? new FakeLogger<FileIngestionPipeline>());
     }
 }

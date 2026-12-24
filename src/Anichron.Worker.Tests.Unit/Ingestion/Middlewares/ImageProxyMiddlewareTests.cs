@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
@@ -100,6 +101,7 @@ public sealed class ImageProxyMiddlewareTests
             Original = FakeOriginalFiles.AsFound(files, item?.AbsolutePath ?? "/data/originals/mira/photo.jpg"),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
             SecondaryHash = "fedcba9876543210",
@@ -632,6 +634,7 @@ public sealed class ImageProxyMiddlewareTests
             Original = FakeOriginalFiles.Held(fixture.FileSystem, "/data/originals/mira/photo.heic"),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
             SecondaryHash = "fedcba9876543210",

@@ -2,6 +2,7 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Extraction;
+using Anichron.Worker.Ingestion.Proxy;
 
 namespace Anichron.Worker.Ingestion.Pipeline;
 
@@ -17,6 +18,9 @@ internal sealed class IngestionContext
     public required UserStorageConfig Config { get; init; }
 
     public required Guid AttemptId { get; init; }
+
+    /// <summary>The work item's space on the proxy disk, which admits the item's proxies before they are made.</summary>
+    public required ProxySpace Space { get; init; }
 
     /// <summary>The item's primary file, held for the whole item.</summary>
     public required OriginalFile Original { get; init; }
