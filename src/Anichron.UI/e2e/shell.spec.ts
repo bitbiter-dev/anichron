@@ -34,6 +34,7 @@ test('a stored Dark choice paints dark from the first frame on a light device', 
   await page.reload();
 
   await expect(page.getByRole('heading', homeHeading)).toBeVisible();
+  await page.waitForFunction(() => 'firstFrame' in window);
   expect(await page.evaluate(() => Reflect.get(window, 'firstFrame') as unknown)).toEqual({
     theme: 'dark',
     background: surface.dark,
