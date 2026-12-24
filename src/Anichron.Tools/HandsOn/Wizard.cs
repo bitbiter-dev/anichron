@@ -42,7 +42,7 @@ internal sealed record WizardSeams(
 /// setup ran runs at its end and on every exit. The report is written after every answer and undo.
 /// </para>
 /// <para>
-/// A finished run ends with the report's path, the count of each answer, the blocking checks answered with an issue,
+/// A run walked to its end prints the report's path, the count of each answer, the blocking checks answered with an issue,
 /// and the <c>/hands-on-report</c> command for the report.
 /// </para>
 /// </remarks>
@@ -279,12 +279,12 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         return $"started {report["started"]}, {(ScopeNamed(name) is { } scope ? Counts(new Run(file, device, scope)) : $"{name}: unknown scope")}, {build}";
     }
 
-    private string Counts(Run asked)
+    private string Counts(Run target)
     {
-        var latest = Latest(asked);
-        var answered = AnsweredIds(asked);
-        var inScope = Enumerable.Range(0, Areas.Count).SelectMany(area => InScope(asked, latest, area)).ToList();
-        return $"{asked.Scope.Choice}: {inScope.Count(check => answered.Contains((string)check["id"]!))} of {inScope.Count} answered";
+        var latest = Latest(target);
+        var answered = AnsweredIds(target);
+        var inScope = Enumerable.Range(0, Areas.Count).SelectMany(area => InScope(target, latest, area)).ToList();
+        return $"{target.Scope.Choice}: {inScope.Count(check => answered.Contains((string)check["id"]!))} of {inScope.Count} answered";
     }
 
     private static string ShortRevision(JsonNode? image)
@@ -339,11 +339,11 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         }
     }
 
-    private Dictionary<string, string> Latest(Run asked)
+    private Dictionary<string, string> Latest(Run target)
     {
         var latest = new Dictionary<string, string>();
-        var results = DeviceReports(asked.Device)
-            .Where(file => file != asked.Report)
+        var results = DeviceReports(target.Device)
+            .Where(file => file != target.Report)
             .Select(Load)
             .Where(report => report["finished"] is not null)
             .SelectMany(report => report["results"]!.AsArray())
@@ -353,18 +353,18 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         return latest;
     }
 
-    private List<JsonNode> InScope(Run asked, Dictionary<string, string> latest, int area)
+    private List<JsonNode> InScope(Run target, Dictionary<string, string> latest, int area)
     {
         var all = Areas[area]!["checks"]!.AsArray().Select(check => check!);
         return
         [
             .. all.Where(check => !check.AsObject().ContainsKey("notCovered")
-                && check["devices"]!.AsArray().Any(d => (string?)d == asked.Device)
-                && asked.Scope.Asks(check, latest)),
+                && check["devices"]!.AsArray().Any(d => (string?)d == target.Device)
+                && target.Scope.Asks(check, latest)),
         ];
     }
 
-    private static HashSet<string> AnsweredIds(Run asked) => [.. Load(asked.Report)["results"]!.AsArray().Select(result => (string)result!["id"]!)];
+    private static HashSet<string> AnsweredIds(Run target) => [.. Load(target.Report)["results"]!.AsArray().Select(result => (string)result!["id"]!)];
 
     private int Next(List<JsonNode> list, int from)
     {

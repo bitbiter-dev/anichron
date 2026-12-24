@@ -56,7 +56,9 @@ public sealed class WizardTests : IAsyncDisposable
 
     private static string Read(string path) => File.ReadAllText(path);
 
-    private static JsonNode Report(string folder) => JsonNode.Parse(Read(Directory.GetFiles(folder, "*.json").Single()))!;
+    private static string ReportFile(string folder) => Directory.GetFiles(folder, "*.json").Single();
+
+    private static JsonNode Report(string folder) => JsonNode.Parse(Read(ReportFile(folder)))!;
 
     private static string Answers(JsonNode report)
         => string.Join(',', report["results"]!.AsArray().Select(r => $"{r!["id"]} {r["answer"]}"));
@@ -69,7 +71,16 @@ public sealed class WizardTests : IAsyncDisposable
         return copy.ToJsonString();
     }
 
-    private static string Stem(string folder) => Path.GetFileNameWithoutExtension(Directory.GetFiles(folder, "*.json").Single());
+    private static string Stem(string folder) => Path.GetFileNameWithoutExtension(ReportFile(folder));
+
+    private async Task<string> WriteReportAsync(string reports, string name, string text)
+    {
+        var phone = Path.Combine(Reports(reports), "phone");
+        Directory.CreateDirectory(phone);
+        var file = Path.Combine(phone, $"{name}.json");
+        await File.WriteAllTextAsync(file, text, TestContext.Current.CancellationToken);
+        return file;
+    }
 
     private void Variant(Action<JsonNode> change)
     {
@@ -148,7 +159,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("text"), "1\n2\niOS <26> \"é\"\nSafari & co\nq");
 
-        var text = Read(Directory.GetFiles(Path.Combine(Reports("text"), "phone"), "*.json").Single());
+        var text = Read(ReportFile(Path.Combine(Reports("text"), "phone")));
         text.Should().StartWith("{\n  \"device\": \"phone\",\n").And.EndWith("\n}\n")
             .And.Contain("\n  \"os\": \"iOS <26> \\\"é\\\"\",\n  \"browser\": \"Safari & co\",\n")
             .And.Contain("\n  \"finished\": null,\n");
@@ -191,13 +202,12 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task SinceTheLastReport_AsksIssuesSkipsAndNewChecks()
     {
         var phone = Path.Combine(Reports("since"), "phone");
-        Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+        await WriteReportAsync("since", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"skip","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"}]}
-            """, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), /*lang=json,strict*/ """
+            """);
+        await WriteReportAsync("since", "20260102T000000Z", /*lang=json,strict*/ """
             {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.anything-else","answer":"note","answeredAt":"2026-01-02T00:05:00Z"}]}
-            """, TestContext.Current.CancellationToken);
+            """);
         await File.WriteAllTextAsync(Path.Combine(phone, "notes.txt"), "not a report", TestContext.Current.CancellationToken);
 
         (await RunAsync(Reports("since"), "1\n3\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
@@ -221,12 +231,9 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AResumedReportWithAnUnknownScope_StopsTheRun()
     {
-        var phone = Path.Combine(Reports("unknown-scope"), "phone");
-        Directory.CreateDirectory(phone);
-        var file = Path.Combine(phone, "20260101T000000Z.json");
-        await File.WriteAllTextAsync(file, /*lang=json,strict*/ """
+        var file = await WriteReportAsync("unknown-scope", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"every","build":null,"finished":null,"results":[]}
-            """, TestContext.Current.CancellationToken);
+            """);
 
         (await RunAsync(Reports("unknown-scope"), Resume)).Should().Be(1);
 
@@ -236,27 +243,16 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task SinceTheLastReport_CountsOnlyFinishedReports()
     {
-        var phone = Path.Combine(Reports("since-unfinished"), "phone");
-        Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+        await WriteReportAsync("since-unfinished", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"all","build":null,"finished":null,"results":[{"id":"session.a","area":"session","answer":"ok"}]}
-            """, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), /*lang=json,strict*/ """
+            """);
+        await WriteReportAsync("since-unfinished", "20260102T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"since-last","build":null,"finished":null,"results":[]}
-            """, TestContext.Current.CancellationToken);
+            """);
 
         await RunAsync(Reports("since-unfinished"), Resume + "\nq");
 
         output.Should().Contain("Resuming ").And.Contain("[Session 1/2 · run 1/4] session.a");
-    }
-
-    private async Task<string> WriteReportAsync(string reports, string name, string text)
-    {
-        var phone = Path.Combine(Reports(reports), "phone");
-        Directory.CreateDirectory(phone);
-        var file = Path.Combine(phone, $"{name}.json");
-        await File.WriteAllTextAsync(file, text, TestContext.Current.CancellationToken);
-        return file;
     }
 
     [Fact]
@@ -304,7 +300,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AnOlderUnfinishedRun_CanBeResumed()
     {
         await RunAsync(Reports("older"), NewRun + "\nr\nq");
-        var older = Directory.GetFiles(Path.Combine(Reports("older"), "phone"), "*.json").Single();
+        var older = ReportFile(Path.Combine(Reports("older"), "phone"));
         await RunAsync(Reports("older"), "1\n2\n1\niOS\nSafari\nq");
 
         await RunAsync(Reports("older"), "1\n2\n\nq");
@@ -317,7 +313,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         var reports = Reports("start-new");
         await RunAsync(reports, NewRun + "\nr\nq");
-        var file = Directory.GetFiles(Path.Combine(reports, "phone"), "*.json").Single();
+        var file = ReportFile(Path.Combine(reports, "phone"));
         var before = Read(file);
 
         await RunAsync(reports, "1\n2\n1\niOS\nSafari\nq");
@@ -332,7 +328,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task B_ShowsTheMenuAgain_AndQStops()
     {
         await RunAsync(Reports("back"), NewRun + "q");
-        var file = Directory.GetFiles(Path.Combine(Reports("back"), "phone"), "*.json").Single();
+        var file = ReportFile(Path.Combine(Reports("back"), "phone"));
         var before = Read(file);
 
         (await RunAsync(Reports("back"), "1\n1\nb1\nq")).Should().Be(0);
@@ -347,7 +343,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         var reports = Reports("abandon");
         await RunAsync(reports, NewRun + "\nr\nq");
-        var file = Directory.GetFiles(Path.Combine(reports, "phone"), "*.json").Single();
+        var file = ReportFile(Path.Combine(reports, "phone"));
         var before = JsonNode.Parse(Read(file))!;
 
         await RunAsync(reports, "1\n1\na");
@@ -919,10 +915,9 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AReportWithoutAreasDone_IsResumed_AndGainsThem()
     {
         var phone = Path.Combine(Reports("old"), "phone");
-        Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+        await WriteReportAsync("old", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"blocking","build":{"api":{"image":"api:edge","revision":"abc"},"worker":null},"finished":null,"results":[]}
-            """, TestContext.Current.CancellationToken);
+            """);
 
         (await RunAsync(Reports("old"), Resume + "\nr\n\n\n\n\n")).Should().Be(0);
 
