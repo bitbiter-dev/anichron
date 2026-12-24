@@ -3,6 +3,7 @@ using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 
 namespace Anichron.API.Tests.Unit.Services;
 
@@ -40,15 +41,12 @@ public sealed class PasswordResetServiceTests
 
         public User WithUser()
         {
-            var user = new User
-            {
-                SecurityStamp = Guid.Empty,
-                Id = Guid.NewGuid(),
-                Username = "mira",
-                Email = "mira@example.com",
-                PasswordHash = "old_hash",
-                MustChangePassword = false,
-            };
+            var user = TestUsers.New(
+                id: Guid.NewGuid(),
+                username: "mira",
+                email: "mira@example.com",
+                passwordHash: "old_hash",
+                mustChangePassword: false);
             Lock = AccountLock.On<string?>(Users, user);
             return user;
         }

@@ -1,3 +1,4 @@
+using Anichron.Tools.Terminal;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -101,8 +102,7 @@ internal sealed class AreaAnswers
     /// Takes the last answer back, with its log; its images go back where they came from, unless they were moved before a
     /// resume or their place is taken.
     /// </summary>
-    /// <returns>The position to ask again from.</returns>
-    public async Task<int> UndoAsync()
+    public async Task UndoAsync()
     {
         var (result, images) = recorded.Pop();
         report.Remove(result);
@@ -118,7 +118,6 @@ internal sealed class AreaAnswers
         }
 
         await prompts.SayAsync($"  took back {result.Id}: {result.Answer}\n");
-        return Plan.PositionOf(result.Id);
     }
 
     private async Task<string> SaveLogAsync(Question question, string at, CancellationToken ct)

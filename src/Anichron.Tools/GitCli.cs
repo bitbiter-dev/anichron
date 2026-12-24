@@ -142,6 +142,75 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
     public Task<bool> PushAsync(string branch, CancellationToken ct) => ShownAsync(["push", "--quiet", "--set-upstream", "origin", branch], ct);
 
+    /// <summary>Whether <paramref name="sha"/> is on origin/master.</summary>
+    /// <param name="sha">The commit.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, originMaster], ct);
+
+    /// <summary>origin/master's last commits, newest first.</summary>
+    /// <param name="count">At most how many.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<IReadOnlyList<ListedCommit>> MasterCommitsAsync(int count, CancellationToken ct)
+        => CommitsAsync(["--first-parent", $"--max-count={count.ToString(CultureInfo.InvariantCulture)}", originMaster], ct);
+
+    /// <summary>origin's tags that match <paramref name="pattern"/>, each with the commit it tags.</summary>
+    /// <param name="pattern">Such as <c>v*</c>.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyDictionary<string, string>> RemoteTagsAsync(string pattern, CancellationToken ct)
+    {
+        var tags = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in Lines(await ReadAsync(["ls-remote", "--tags", "origin", $"refs/tags/{pattern}"], ct)))
+        {
+            var (sha, name) = (line.Split('\t')[0], line.Split('\t')[1]["refs/tags/".Length..]);
+            tags[name.Replace("^{}", "", StringComparison.Ordinal)] = sha;
+        }
+
+        return tags;
+    }
+
+    /// <summary>Fetches origin's <paramref name="tag"/> over the checkout's own.</summary>
+    /// <param name="tag">The tag.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> FetchTagAsync(string tag, CancellationToken ct)
+        => ShownAsync(["fetch", "--quiet", "--no-tags", "origin", $"+refs/tags/{tag}:refs/tags/{tag}"], ct);
+
+    /// <summary>What <paramref name="paths"/> changed from one commit to another.</summary>
+    /// <param name="from">The first commit or tag.</param>
+    /// <param name="to">The second.</param>
+    /// <param name="paths">The files, from the top level.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<string> DiffPathsAsync(string from, string to, IReadOnlyList<string> paths, CancellationToken ct)
+        => ReadAsync(["diff", "--no-color", "--no-renames", "--no-ext-diff", from, to, "--", .. paths], ct);
+
+    /// <summary>
+    /// Signs <paramref name="tag"/> on <paramref name="commit"/> with an SSH key, over the checkout's own tag of that name.
+    /// It runs attached to the terminal, where the key asks for its PIN and touch.
+    /// </summary>
+    /// <param name="tag">The tag, and its message.</param>
+    /// <param name="commit">The commit.</param>
+    /// <param name="publicKey">The key's <c>.pub</c> file.</param>
+    /// <param name="program">The <c>ssh-keygen</c> that signs.</param>
+    /// <param name="environment">Variables it is given.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<bool> SignTagAsync(
+        string tag, string commit, string publicKey, string program, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
+        => await runner.RunAttachedAsync(
+            "git",
+            [
+                "-c", "gpg.format=ssh", "-c", $"gpg.ssh.program={program}", "-c", $"user.signingKey={publicKey}",
+                "tag", "--force", "--sign", "--message", tag, tag, commit,
+            ],
+            await TopLevelAsync(ct),
+            environment,
+            ct) == 0;
+
+    /// <summary>Deletes the checkout's own <paramref name="tag"/>, not origin's.</summary>
+    /// <param name="tag">The tag.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> DeleteTagAsync(string tag, CancellationToken ct) => ShownAsync(["tag", "--delete", tag], ct);
+
+    public Task<bool> PushTagAsync(string tag, CancellationToken ct) => ShownAsync(["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
+
     public async Task<string> MainCheckoutAsync(CancellationToken ct)
         => (await ReadAsync(["worktree", "list", "--porcelain"], ct)).Split('\n')[0]["worktree ".Length..];
 

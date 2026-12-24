@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Tests.Unit.Data.Repository;
@@ -211,8 +212,8 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var userA = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
-        var userB = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "bob", Email = "bob@host", PasswordHash = "x" };
+        var userA = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@host", passwordHash: "x");
+        var userB = TestUsers.New(id: Guid.NewGuid(), username: "bob", email: "bob@host", passwordHash: "x");
         var active1 = MakeConfig(userA.Id, "/a/photos");
         var active2 = MakeConfig(userB.Id, "/b/photos");
         var active3 = MakeConfig(userA.Id, "/a/videos");
@@ -246,7 +247,7 @@ public sealed class UserStorageConfigRepositoryTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@host", PasswordHash = "x" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@host", passwordHash: "x");
         db.Users.Add(user);
         db.StorageConfigs.Add(MakeConfig(user.Id, "/a/archive", isDisabled: true));
         await db.SaveChangesAsync(ct);

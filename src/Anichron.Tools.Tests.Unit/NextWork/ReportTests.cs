@@ -448,6 +448,7 @@ public sealed class ReportTests
     [Theory]
     [InlineData("needs-info")]
     [InlineData("wontfix")]
+    [InlineData("release-record")]
     [InlineData("wayfinder:map")]
     public void SkippedLabels_LeaveAnIssueOut(string label)
     {
@@ -474,7 +475,7 @@ public sealed class ReportTests
             Issue(1, "ready-for-agent,v2.0"),
             Issue(2, "ready-for-agent,v1.10"),
             Issue(3, "ready-for-agent,v1.2"),
-            Issue(4, "ready-for-agent,rc"),
+            Issue(4, "ready-for-agent,v1.0"),
             Issue(5, "ready-for-agent,beta"),
             Issue(6, "ready-for-agent,v1.10,alpha"),
             Issue(7, "ready-for-agent,v1"),

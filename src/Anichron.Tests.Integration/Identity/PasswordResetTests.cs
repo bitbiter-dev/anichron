@@ -3,6 +3,7 @@ using Anichron.API.Services;
 using Anichron.Core;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
@@ -64,14 +65,11 @@ public sealed class PasswordResetTests(PostgresServer server)
     private static async Task<Guid> SeedUserWithASessionAsync(string connectionString, CancellationToken ct)
     {
         await using var db = PostgresServer.Context(connectionString);
-        var user = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = Guid.NewGuid(),
-            Username = "mira",
-            Email = "mira@example.com",
-            PasswordHash = "hash",
-        };
+        var user = TestUsers.New(
+            id: Guid.NewGuid(),
+            username: "mira",
+            email: "mira@example.com",
+            passwordHash: "hash");
         db.Users.Add(user);
         db.RefreshTokens.Add(new RefreshToken
         {

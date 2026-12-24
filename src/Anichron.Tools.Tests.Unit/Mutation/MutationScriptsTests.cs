@@ -33,16 +33,18 @@ public sealed class MutationScriptsTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public async Task TheUnitTests_RunUnderTheHeavyLockInSrc(int exitCode)
+    [InlineData(0, null, "--solution", "Anichron.slnx")]
+    [InlineData(1, null, "--solution", "Anichron.slnx")]
+    [InlineData(0, "App", "--project", "App.Tests.Unit")]
+    [InlineData(1, "App", "--project", "App.Tests.Unit")]
+    public async Task TheUnitTests_RunUnderTheHeavyLockInSrc(int exitCode, string? project, string option, string value)
     {
         var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "", ""));
 
-        (await new MutationScripts(runner).UnitTestsAsync(Root, Ct)).Should().Be(exitCode);
+        (await new MutationScripts(runner).UnitTestsAsync(Root, project, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("/repo/scripts/with-lock.sh", ["heavy", "dotnet", "test", "--solution", "Anichron.slnx"], "/repo/src", ""));
+            new ScriptedRunner.Call("/repo/scripts/with-lock.sh", ["heavy", "dotnet", "test", option, value], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().BeEmpty();
     }
 

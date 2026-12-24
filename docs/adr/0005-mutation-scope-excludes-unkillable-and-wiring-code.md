@@ -34,7 +34,7 @@ Exclusions are listed **one by one, by path**, never by wildcard. A wiring file 
 | `Anichron.API/Program.cs` | 2 | Host composition |
 | `Anichron.Worker/Program.cs` | 2 | Host composition |
 | `Anichron.Tools/Program.cs` | 2 | Builds the real seams and signal registrations; the dispatch is `ToolCommand`, in scope |
-| `Anichron.Tools/HandsOn/SystemConsole.cs` | 3 | `IConsole` over `System.Console` |
+| `Anichron.Tools/Terminal/SystemConsole.cs` | 3 | `IConsole` over `System.Console` |
 | `Anichron.Core/Data/AnichronDbContextFactory.cs` | 2 | EF design-time tools only |
 | `Anichron.Worker/Ingestion/Proxy/SystemProcessLauncher.cs` | 3 | `IProcessLauncher` over `System.Diagnostics.Process` |
 | `Anichron.API/Infrastructure/DatabaseStartupExtensions.cs` | 2 | The `migrate` command's host and sequencing; the retry is `DatabaseStartupRetry`, in scope |
@@ -62,7 +62,7 @@ The directive stays bare; its reason is a row here, naming the type it is in. Di
 | `FileIngestionPipeline`: channel capacity, the `BoundedChannelOptions` initialiser, `SingleWriter = true` | Throughput only. Any capacity, 0 included, gives the same results. |
 | `= string.Empty` on `User`, `Invite`, `MediaAsset`, `ProxyFile`, `RefreshToken`, `UserStorageConfig`, `JwtSettings`, `WorkerSettings.User` and `WorkerSettings.RootPath` | Placeholders for nullable analysis; every real instance assigns them. |
 | `Positions.Of`: the `catch` block | MetadataExtractor returns `null` instead of throwing. It stays as a guard against a library change. |
-| `ProxyStore.OpenRead` and `TestbedCli`'s JSON read: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
+| `ProxyStore.OpenRead`, `TestbedCli`'s JSON read, `ReleaseGitHubPort.ReleaseAsync` and `ReleaseRecord.Parse`: the `catch` block | Returns `null`, like an emptied block. The rewrite that avoids it breaks S108. |
 | `Frames.GetOrientation`: the `>= ExifOrientation.Upright` bound | `>` changes only tag 1, which falls back to `Upright`, also 1. |
 | `FileIngestionPipeline`: the `"*"` search pattern | .NET treats `""` as match-all too. |
 | `OriginalFile.Dispose`: `GC.SuppressFinalize` | No type that derives from it has a finalizer, so there is nothing to suppress. |
@@ -83,7 +83,8 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |
 | `EfWorkQueue.TryInsertAsync`, `SaveAndCommitAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and a transaction around the insert and its row locks; the item's scope is `NewItem`, in scope |
-| `WorkQueueLocks.LockRequesterThenConfigAsync` | `FOR KEY SHARE` on the requester and `FOR SHARE` on the config |
+| `LockOrder.LockRequesterThenConfigAsync`, `LockUserThenConfigsOfAsync`, `LockUserAsync` | `FOR KEY SHARE` on the user, then `FOR SHARE` on the item's config or `FOR KEY SHARE` on the configs holding the assets |
+| `EfInteractionTransaction.RunAsync` | A transaction around an interaction write and its row locks; the write is `EfAssetInteractionWriter`, in scope |
 | `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking; what to answer is `CancelStatuses`, in scope |
 | `EfStorageConfigStopper.StopAsync`, `EnableAsync`, `LockAsync` | A transaction and `FOR UPDATE` on the config; what to write and answer is `StopDecision`, in scope |
 | `EfStorageConfigStopper.StopUserAsync` | A transaction and `FOR UPDATE` on the user, its configs and those of every item it requested; what to answer is `StopDecision.UserWritten`, in scope |

@@ -1,4 +1,5 @@
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Tests.Integration.Data;
@@ -28,7 +29,7 @@ public sealed class BurstDeleteBehaviourTests(PostgresServer server)
         var (cover, other) = (Photo("a.heic"), Photo("b.heic"));
 
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(TestUsers.New(id: user, username: "mira", email: "mira@example.com", passwordHash: "hash"));
         db.StorageConfigs.Add(new UserStorageConfig { Id = config, UserId = user, RootPath = "/data/originals/mira" });
         db.Bursts.Add(new Burst { Id = burst, CreatedAt = Now });
         db.MediaAssets.AddRange(cover, other);

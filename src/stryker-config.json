@@ -10,7 +10,7 @@
       "!**/Anichron.API/Program.cs",
       "!**/Anichron.Worker/Program.cs",
       "!**/Anichron.Tools/Program.cs",
-      "!**/Anichron.Tools/HandsOn/SystemConsole.cs",
+      "!**/Anichron.Tools/Terminal/SystemConsole.cs",
       "!**/Anichron.Core/Data/AnichronDbContextFactory.cs",
       "!**/Anichron.Worker/Ingestion/Proxy/SystemProcessLauncher.cs",
       "!**/Anichron.API/Infrastructure/DatabaseStartupExtensions.cs",
@@ -43,7 +43,7 @@
       "break": 100
     },
     "reporters": [
-      "progress",
+      "dots",
       "html",
       "json",
       "markdown"

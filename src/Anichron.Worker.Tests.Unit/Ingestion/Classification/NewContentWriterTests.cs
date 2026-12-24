@@ -9,7 +9,6 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
@@ -102,23 +101,17 @@ public sealed class NewContentWriterTests
         var resolvedItem = item ?? new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image);
         var isPair = resolvedItem.SecondaryFile is not null;
         var movOutcome = storedMov is null ? FileOutcome.New : FileOutcome.Unchanged;
-        return new IngestionContext
-        {
-            Item = resolvedItem,
-            Original = FakeOriginalFiles.PrimaryOf(resolvedItem, files),
-            Secondary = FakeOriginalFiles.SecondaryOf(resolvedItem, files),
-            Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
-            AttemptId = Guid.NewGuid(),
-            Space = ProxySpaces.Roomy(),
-            AssetId = Guid.NewGuid(),
-            ContentHash = contentHash,
-            SecondaryHash = isPair ? "cafebabe" : null,
-            Classification = new IngestionClassification(
+        return IngestionContexts.Of(
+            resolvedItem,
+            files: files,
+            assetId: Guid.NewGuid(),
+            contentHash: contentHash,
+            secondaryHash: isPair ? "cafebabe" : null,
+            classification: new IngestionClassification(
                 new FileClassification(FileOutcome.New, null),
                 isPair ? new FileClassification(movOutcome, storedMov) : null,
                 PairingAction.None),
-            Extracted = extracted ?? DefaultExtracted,
-        };
+            extracted: extracted ?? DefaultExtracted);
     }
 
     [Fact]

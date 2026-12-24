@@ -53,7 +53,7 @@ public sealed class BurstDetectionTests : IAsyncDisposable
         reader.Read(Arg.Any<string>(), Arg.Any<string>()).Returns(OriginalPhotoFacts.Unknown);
         matcher.ScoreAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => scores.GetValueOrDefault((call.ArgAt<string>(0), call.ArgAt<string>(1))));
-        Seed(new User { SecurityStamp = Guid.Empty, Id = MiraId, Username = "mira", Email = "mira@example.com", PasswordHash = "h" });
+        Seed(TestUsers.New(id: MiraId, username: "mira", email: "mira@example.com", passwordHash: "h"));
         Seed(new UserStorageConfig { Id = ConfigId, UserId = MiraId, RootPath = Root });
         Seed(new UserStorageConfig { Id = OtherConfigId, UserId = MiraId, RootPath = "/data/originals/other" });
     }
