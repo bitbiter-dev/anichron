@@ -24,8 +24,8 @@ internal sealed class AssetLibrary
         MiraArchive = Config(Mira, "/data/originals/mira-archive", isDisabled: true);
     }
 
-    public User Mira { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
-    public User Alice { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
+    public User Mira { get; } = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com");
+    public User Alice { get; } = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@example.com");
     public UserStorageConfig MiraConfig { get; }
     public UserStorageConfig AliceConfig { get; }
     public UserStorageConfig MiraArchive { get; }

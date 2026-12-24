@@ -1,6 +1,6 @@
 using Anichron.API.Security;
 using Anichron.API.Settings;
-using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -62,7 +62,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_ReturnsWellFormedJwt()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var token = testee.Create(user);
@@ -74,7 +74,7 @@ public sealed class JwtFactoryTests
     public void Create_ValidUser_SubjectClaimIsUserId()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId, Username = "alice" };
+        var user = TestUsers.New(id: userId, username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -85,7 +85,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_UniqueNameClaimIsUsername()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -97,7 +97,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_SecurityStampClaimIsTheUsersStamp()
     {
-        var user = new User { Id = Guid.NewGuid(), Username = "alice", SecurityStamp = Guid.Parse("57a30000-0000-0000-0000-000000000001") };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice", securityStamp: Guid.Parse("57a30000-0000-0000-0000-000000000001"));
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -109,7 +109,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_JtiClaimIsFromGuidFactory()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -120,7 +120,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_IssuerAndAudienceMatchSettings()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -135,7 +135,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_ExpiryIsNowPlusAccessTokenMinutes()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -146,7 +146,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_MustChangePasswordTrue_IncludesMustChangePasswordClaim()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", MustChangePassword = true };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice", mustChangePassword: true);
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -158,7 +158,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_MustChangePasswordFalse_DoesNotIncludeMustChangePasswordClaim()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", MustChangePassword = false };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice", mustChangePassword: false);
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -169,7 +169,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_AdminUser_IncludesIsAdminClaim()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", IsAdmin = true };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice", isAdmin: true);
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -181,7 +181,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_NonAdminUser_DoesNotIncludeIsAdminClaim()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", IsAdmin = false };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice", isAdmin: false);
         var testee = new TestFixture().CreateTestee();
 
         var jwt = Decode(testee.Create(user));
@@ -192,7 +192,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_TokenSignatureValidatesWithConfiguredSecret()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var token = testee.Create(user);
@@ -204,7 +204,7 @@ public sealed class JwtFactoryTests
     [Fact]
     public void Create_ValidUser_TokenSignatureFailsWithWrongSecret()
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "alice");
         var testee = new TestFixture().CreateTestee();
 
         var token = testee.Create(user);
