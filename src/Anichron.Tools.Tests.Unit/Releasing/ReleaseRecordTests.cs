@@ -79,7 +79,7 @@ public sealed class ReleaseRecordTests
 
     [Theory]
     [InlineData(0, 0, true, "")]
-    [InlineData(1, 0, false, "an issue in issue-0")]
+    [InlineData(2, 0, false, "an issue in issue-0, issue-1")]
     [InlineData(0, 2, false, "no answer to check-0, check-1")]
     [InlineData(1, 1, false, "an issue in issue-0; no answer to check-0")]
     public void AFloorReport_NamesWhatKeepsItFromPassing(int issues, int unanswered, bool passed, string text)
