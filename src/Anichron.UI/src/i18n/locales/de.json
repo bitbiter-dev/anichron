@@ -432,7 +432,8 @@
       },
       "ProxyDeletion": {
         "deleted": "{{count, number}} gelöscht"
-      }
+      },
+      "waitingForSpace": "{{count, number}} warten auf Platz"
     },
     "steps": {
       "requested": "Angefordert",
@@ -483,7 +484,10 @@
             "skippedUnsupported": "Nicht unterstützt",
             "skippedLinks": "Links",
             "skippedFailing": "Wartet auf neuen Versuch",
-            "info": "Fehlgeschlagene Dateien konnten diesmal nicht gelesen werden. Übersprungene Dateien sind keine Fehler: Nicht unterstützte Dateien sind keine Fotos oder Videos, Links werden nicht verfolgt, und eine Datei, die schon einmal fehlschlug, wartet eine Weile, bevor sie erneut versucht wird."
+            "waitingForSpace": "Wartet auf Platz",
+            "shortOfSpace_one": "Auf dem Proxy-Datenträger ist zu wenig Platz: {{count, number}} neue oder geänderte Datei wartet auf den nächsten Crawl.",
+            "shortOfSpace_other": "Auf dem Proxy-Datenträger ist zu wenig Platz: {{count, number}} neue oder geänderte Dateien warten auf den nächsten Crawl.",
+            "info": "Fehlgeschlagene Dateien konnten diesmal nicht gelesen werden. Übersprungene Dateien sind keine Fehler: Nicht unterstützte Dateien sind keine Fotos oder Videos, Links werden nicht verfolgt, und eine Datei, die schon einmal fehlschlug, wartet eine Weile, bevor sie erneut versucht wird. Eine Datei, die auf Platz wartet, ist neu oder geändert, aber auf dem Datenträger für ihre kleineren Kopien ist zu wenig Platz; der nächste Crawl liest sie."
           },
           "duplicates": {
             "title": "Duplikate",
@@ -512,7 +516,8 @@
       "CompactPreview": {
         "converted": "Erstellt",
         "failed": "Fehlgeschlagen",
-        "remaining": "Verbleibend"
+        "remaining": "Verbleibend",
+        "waitingForSpace": "Wartet auf Platz"
       },
       "ProxySweep": {
         "orphans": "Verwaiste Dateien",

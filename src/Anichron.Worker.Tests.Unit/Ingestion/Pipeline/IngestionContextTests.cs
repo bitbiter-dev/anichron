@@ -2,6 +2,7 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Pipeline;
@@ -21,6 +22,7 @@ public sealed class IngestionContextTests
             Item = item,
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.PrimaryOf(item, files),
             Secondary = FakeOriginalFiles.SecondaryOf(item, files),
         };
@@ -36,6 +38,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
@@ -50,6 +53,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
@@ -66,6 +70,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };
@@ -87,6 +92,7 @@ public sealed class IngestionContextTests
             Item = new SingleFileItem("/abs/file.jpg", "file.jpg", MediaType.Image),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/file.jpg"),
             AssetId = Guid.NewGuid(),
         };

@@ -111,6 +111,8 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IThumbnailMatcher, OrbThumbnailMatcher>();
             services.AddSingleton<IProxyDirectoryStrategy, TwoLevelHexShardStrategy>();
             services.AddSingleton<ProxyStagingWriter>();
+            services.AddSingleton<ProxyDisk>();
+            services.AddSingleton<ProxyAdmission>();
             services.AddSingleton<ProxyFileRemover>();
             services.AddImageProxyServices();
             services.AddVideoProxyServices();
@@ -130,6 +132,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IIngestionMiddleware, ContentHashingMiddleware>();
             services.AddScoped<IIngestionMiddleware, ClassificationMiddleware>();
             services.AddScoped<IIngestionMiddleware, MetadataExtractionMiddleware>();
+            services.AddScoped<IIngestionMiddleware, ProxySpaceMiddleware>();
             services.AddScoped<IIngestionMiddleware, ImageProxyMiddleware>();
             services.AddScoped<IIngestionMiddleware, VideoProxyMiddleware>();
             services.AddScoped<IIngestionMiddleware, PersistenceMiddleware>();

@@ -41,7 +41,8 @@ internal sealed record WizardSeams(
 /// Each area opens with its summary and the state to start in; then the wizard runs its setup (a failed one is tried
 /// again, or the area skipped after its reset), asks each check and ends with "Anything else?", which the report then
 /// lists in <c>areasDone</c>. Each prompt shows its keys. An issue or note takes dragged-in images, moved into the report's
-/// folder, and every answer but ok saves the testbed's logs from when the check was shown. The reset of an area whose
+/// folder, and every answer but ok, and an ok to a check whose command ran, saves the commands' output and the testbed's
+/// logs from when the check was shown. The reset of an area whose
 /// setup ran runs at its end and on every exit. The report is written after every answer and undo.
 /// </para>
 /// <para>
@@ -761,7 +762,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         var status = await AnswerStatusAsync(ct);
         string? log = null;
         var moved = new List<(string? From, string To)>();
-        if ((string?)fields["answer"] != "ok")
+        if ((string?)fields["answer"] != "ok" || commandLog.Length > 0)
         {
             Directory.CreateDirectory(Path.Combine(reportDir, stem));
             log = $"{stem}/{name}.log";

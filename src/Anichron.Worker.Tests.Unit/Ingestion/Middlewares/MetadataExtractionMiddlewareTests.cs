@@ -5,6 +5,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -55,6 +56,7 @@ public sealed class MetadataExtractionMiddlewareTests
             Item = new SingleFileItem(path, "photo.jpg", mediaType),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/abs" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             ContentHash = contentHash,
             Original = FakeOriginalFiles.AsFound(fs, path),
         };
