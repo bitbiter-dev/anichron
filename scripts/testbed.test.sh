@@ -82,8 +82,19 @@ exit 0
 FAKE
 chmod +x "$work/bin/tailscale"
 
-# A fake curl: the admin, mira and alice sign in, both have their storage config, and a crawl succeeds at
-# once. Each call is recorded in $work/calls as `curl <method> <path>`. With $work/scratch-user there is a
+# A fake findmnt: prints $work/findmnt-out, the mount it finds, and fails without it, as the real one does
+# when nothing is mounted there. Records its arguments in $work/findmnt-calls.
+cat > "$work/bin/findmnt" <<FAKE
+#!/usr/bin/env bash
+echo "\$*" >> "$work/findmnt-calls"
+[ -s "$work/findmnt-out" ] || exit 1
+cat "$work/findmnt-out"
+FAKE
+chmod +x "$work/bin/findmnt"
+
+# A fake curl: the admin, mira, alice and nora sign in, each has their storage config, and a crawl succeeds at
+# once. Each call is recorded in $work/calls as `curl <method> <path>`. The finished work items are
+# $work/finished-out, or $work/finished-out-2 for the page after it; with $work/no-login, nobody signs in. With $work/scratch-user there is a
 # user scratch, whose deletion answers 409 once per line of $work/scratch-running and then removes the user.
 # A health check records its arguments in $work/health-calls, and fails with $work/unhealthy present.
 cat > "$work/bin/curl" <<FAKE
@@ -92,7 +103,7 @@ method="\$3" url="\${*: -1}" code=200
 printf '%s\n' curl "\$method" "\${url#*/api/v1}" '' >> "$work/calls"
 case "\$method \$url" in
   *'/healthz') echo "\$*" >> "$work/health-calls"; [ ! -f "$work/unhealthy" ] || exit 22; exit 0 ;;
-  *'/auth/login/mobile') body='{"accessToken":"token"}' ;;
+  *'/auth/login/mobile') body='{"accessToken":"token"}'; [ ! -f "$work/no-login" ] || { body='{}' code=401; } ;;
   'DELETE '*/users/s)
     if [ -s "$work/scratch-running" ]; then
       code="\$(head -n 1 "$work/scratch-running")"; sed -i.bak 1d "$work/scratch-running"
@@ -101,10 +112,13 @@ case "\$method \$url" in
       code=204 body=''; rm "$work/scratch-user"
     fi ;;
   *'/users')
-    body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"}]'
+    body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"},{"username":"nora","id":"n"}]'
     [ -f "$work/scratch-user" ] && body='[{"username":"mira","id":"m"},{"username":"scratch","id":"s"}]' ;;
   *userId=m) body='[{"rootPath":"/data/originals/mira","id":"c"}]' ;;
   *userId=a) body='[{"rootPath":"/data/originals/alice","id":"d"}]' ;;
+  *userId=n) body='[{"rootPath":"/data/originals/nas/nora","id":"e"}]' ;;
+  *'group=Finished'*'after='*) body="\$(cat "$work/finished-out-2")" ;;
+  *'group=Finished'*) body="\$(cat "$work/finished-out" 2>/dev/null || echo '{"items":[],"next":null}')" ;;
   *'/admin/work-items')
     body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}' ;;
   *) body='{}' ;;
@@ -113,9 +127,11 @@ printf '%s\n%s' "\$body" "\$code"
 FAKE
 chmod +x "$work/bin/curl"
 
-# run <args...>: runs the script; sets out and status.
+# run <args...>: runs the script; sets out and status. psql answers the lines of $work/next-queue first, when given.
 run() {
-  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/psql-queue" "$work/sleeps" "$work/tailscale-calls" "$work/health-calls"
+  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/psql-queue" "$work/sleeps" "$work/tailscale-calls" "$work/health-calls" \
+    "$work/findmnt-calls"
+  [ ! -f "$work/next-queue" ] || mv "$work/next-queue" "$work/psql-queue"
   out=$(PATH="$work/bin:$PATH" "$script" "$@" 2>&1); status=$?
 }
 
@@ -689,6 +705,227 @@ rm "$work/prepare-out"
 run baseline
 not_called "$crawl_call" && pass 'baseline with nothing to undo does not crawl' || fail 'baseline with nothing to undo does not crawl' "no $crawl_call" "$(cat "$work/calls")"
 
+echo "the NAS drill"
+
+nas_compose='-f '"$work/repo/src/docker-compose.nas.yml"
+mkdir -p "$work/nasdir/nora" "$testbed/mira/2024"
+echo still > "$testbed/mira/2024/a.jpg"
+canon="$(cd "$work/nasdir" && pwd -P)"
+share="$canon/nora"
+grep -v '^NAS_DIR=' "$testbed/.env" > "$work/env-before" || true
+cp "$work/env-before" "$testbed/.env"
+echo 'JWT_SECRET=kept' >> "$testbed/.env"
+
+run fast
+not_called "$nas_compose" && pass 'without NAS_DIR, compose leaves the NAS override out' \
+  || fail 'without NAS_DIR, compose leaves the NAS override out' "no $nas_compose" "$(cat "$work/calls")"
+run phone
+assert_lacks 'and the logins leave nora out' 'nora' "$out"
+
+# nas_fails <label> <findmnt line> <message>: nas on that mount fails with the message and leaves testbed/.env as it was.
+nas_fails() {
+  printf '%s' "$2" > "$work/findmnt-out"
+  cp "$testbed/.env" "$work/env-was"
+  run nas "$work/nasdir"
+  assert_ran "$1" 1 "$3" "$status" "$out"
+  assert_eq 'and leaves testbed/.env as it was' "$(cat "$work/env-was")" "$(cat "$testbed/.env")"
+}
+nas_fails 'nas on a folder that is no mount point fails' '' "$share is not a mount point: mount the NAS share there"
+nas_fails 'nas on a hard NFS mount fails' 'nfs4 rw,vers=4.2,hard,proto=tcp' "$share is mounted hard: remount it soft"
+nas_fails 'nas on a hard SMB mount fails' 'cifs rw,vers=3.1.1,hard' "$share is mounted hard: remount it soft"
+nas_fails 'nas on a local disk fails' 'ext4 rw,relatime' "$share is a ext4 mount, not NFS or SMB"
+assert_contains_file 'the mount is read without resolving the path' "-n -r -C -M $share -o FSTYPE,OPTIONS" "$work/findmnt-calls"
+echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
+touch "$work/no-api"
+nas_fails 'nas with no API running fails' 'nfs4 rw,soft,timeo=50' "the API isn't running"
+rm "$work/no-api"
+run nas "$work/missing"
+assert_ran 'nas on a missing folder fails' 1 "$work/missing is not a folder" "$status" "$out"
+mkdir -p "$work/with space/nora"
+run nas "$work/with space"
+assert_ran 'nas on a path a compose .env cannot hold fails' 1 "the folder's path may hold only" "$status" "$out"
+run nas
+assert_eq 'nas takes the folder' 2 "$status"
+
+printf '0 0\n10 4\n' > "$work/next-queue"
+run nas "$work/nasdir/"
+assert_eq 'nas on a soft NFS mount succeeds' 0 "$status"
+assert_eq 'and writes the canonical folder to testbed/.env, keeping the rest' \
+  "$(cat "$work/env-before"; echo 'JWT_SECRET=kept'; echo "NAS_DIR=$canon")" "$(cat "$testbed/.env")"
+assert_eq 'which only its owner reads' 600 "$(stat -c %a "$testbed/.env" 2>/dev/null || stat -f %Lp "$testbed/.env")"
+called "$nas_compose up --detach --wait --no-deps --force-recreate anichron-api anichron-worker" \
+  && pass 'and recreates the API and Worker under the NAS override' \
+  || fail 'and recreates the API and Worker under the NAS override' "$nas_compose up ... --force-recreate" "$(cat "$work/calls")"
+[ -d "$testbed/nas" ] && pass "and makes the override's mount point" || fail "and makes the override's mount point" "$testbed/nas" 'none'
+called 'curl GET /admin/storage-configs?userId=n' && pass "and sets nora up" \
+  || fail "and sets nora up" 'GET /admin/storage-configs?userId=n' "$(cat "$work/calls")"
+assert_eq "and copies mira's library to the share" still "$(cat "$share/2024/a.jpg" 2>/dev/null)"
+assert_file 'and marks it seeded' "$share/.anichron-seeded"
+called 'curl POST /admin/work-items' && pass "and crawls nora's library, which has no assets" \
+  || fail "and crawls nora's library, which has no assets" 'POST /admin/work-items' "$(cat "$work/calls")"
+assert_contains 'naming her' "crawling nora's library" "$out"
+assert_psql 'and likes, stars and hides her memories on strides' 'n % 5 = 1, n % 3 = 0, CASE WHEN n % 7 = 2 THEN now() END'
+assert_psql 'as an upsert' 'ON CONFLICT ("UserId", "AssetId") DO UPDATE'
+assert_psql 'leaving Live Photo videos out' 'NOT a."IsLivePhotoVideo"'
+assert_out 'and says how many' "liked, starred or hid 4 of nora's memories"
+assert_out 'and prints her login' 'nora   nora testbed passphrase'
+
+rm "$share/2024/a.jpg"
+printf '12 4\n' > "$work/next-queue"
+run
+assert_eq 'a plain run with NAS_DIR succeeds' 0 "$status"
+called "$nas_compose up --detach --wait --quiet-pull" && pass 'under the NAS override' \
+  || fail 'under the NAS override' "$nas_compose up" "$(cat "$work/calls")"
+assert_no_path 'and copies nothing again to a seeded share' "$share/2024/a.jpg"
+not_called 'curl POST /admin/work-items' && pass 'and does not crawl nora, who has assets' \
+  || fail 'and does not crawl nora, who has assets' 'no POST /admin/work-items' "$(cat "$work/calls")"
+grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing again' 'no INSERT' "$(cat "$work/psql-in")" \
+  || pass 'and marks nothing again'
+
+: > "$work/findmnt-out"
+run reload
+assert_eq 'a reload with the share dropped succeeds' 0 "$status"
+assert_out 'and says it leaves nora alone' "nora's library is left as it is: $share is not a mount point"
+[ ! -e "$work/psql-in" ] && pass 'and reads nothing of hers' || fail 'and reads nothing of hers' 'no psql' "$(cat "$work/psql-in")"
+
+echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
+rm "$share/.anichron-seeded"
+chmod 000 "$share"
+run reload
+chmod 755 "$share"
+assert_eq 'a reload while the soft share does not answer succeeds' 0 "$status"
+assert_out 'and says it leaves nora alone' "nora's library is left as it is: $share does not answer"
+assert_no_path 'and copies nothing to it' "$share/.anichron-seeded"
+chmod 000 "$share"
+nas_fails 'nas on a share that does not answer fails' 'nfs4 rw,soft,timeo=50' "$share does not answer"
+chmod 755 "$share"
+touch "$share/.anichron-seeded"
+
+echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
+assets='[{"id":"1","path":"2024/a.jpg","deleted":false,"liked":true,"starred":false,"hidden":false},
+{"id":"2","path":"2024/b.jpg","deleted":false,"liked":false,"starred":true,"hidden":false},
+{"id":"3","path":"2024/c.jpg","deleted":true,"liked":false,"starred":false,"hidden":true},
+{"id":"4","path":"2024/d.jpg","deleted":false,"liked":false,"starred":false,"hidden":true},
+{"id":"5","path":"2024/e.jpg","deleted":false,"liked":false,"starred":false,"hidden":false}]'
+echo "1 $(jq -c . <<<"$assets")" > "$work/psql-out"
+cat > "$work/finished-out" <<'JSON'
+{"items":[{"kind":"BurstDetection","storageConfigId":"e"},{"kind":"Crawl","storageConfigId":"c","status":"Failed"},
+{"kind":"Crawl","storageConfigId":"e","status":"Succeeded","finishedAt":"2026-12-24T10:00:00Z","resultIsPartial":false,"error":null,
+"result":{"found":5,"ingested":1,"failed":0,"reconciliation":{"softDeleted":0,"autoRestored":0,"skippedBecause":"IncompleteWalk"}}},
+{"kind":"Crawl","storageConfigId":"e","status":"Failed"}],"next":null}
+JSON
+rm -f "$testbed/.count-nora.json"
+run count nora
+assert_eq 'count succeeds' 0 "$status"
+assert_out "count prints the share's mount first" "testbed: share $share: nfs4 rw,soft,timeo=50"
+assert_out 'then the totals' 'nora: 4 active, 1 soft-deleted; 1 liked, 1 starred, 1 hidden'
+assert_out 'and that there is nothing to compare with yet' 'no earlier count to compare with'
+assert_out "and the latest finished crawl of nora's config" 'latest crawl: Succeeded at 2026-12-24T10:00:00Z'
+assert_out 'with what it found' '  found 5, ingested 1, failed 0'
+assert_out 'and its reconciliation' '  soft-deleted 0, restored 0, skipped because IncompleteWalk'
+assert_lacks 'and no error' 'error:' "$out"
+called "$psql_call name=nora" && pass 'count binds the user as a psql variable' \
+  || fail 'count binds the user as a psql variable' "$psql_call name=nora" "$(cat "$work/calls")"
+assert_eq 'and keeps the count' '5' "$(jq '.assets | length' "$testbed/.count-nora.json")"
+called 'curl GET /admin/work-items?group=Finished&pageSize=200' && pass 'reading the work queue as it lists finished items' \
+  || fail 'reading the work queue as it lists finished items' 'GET /admin/work-items?group=Finished&pageSize=200' "$(cat "$work/calls")"
+
+assets='[{"id":"1","path":"2024/a.jpg","deleted":true,"liked":true,"starred":false,"hidden":false},
+{"id":"2","path":"2025/b.jpg","deleted":false,"liked":false,"starred":true,"hidden":false},
+{"id":"3","path":"2024/c.jpg","deleted":false,"liked":false,"starred":false,"hidden":true},
+{"id":"4","path":"2024/d.jpg","deleted":false,"liked":true,"starred":false,"hidden":false},
+{"id":"6","path":"2024/f.jpg","deleted":false,"liked":false,"starred":false,"hidden":false}]'
+echo "1 $(jq -c . <<<"$assets")" > "$work/psql-out"
+before_at="$(jq -r .at "$testbed/.count-nora.json")"
+run count nora
+assert_out 'count again says what changed since the last' \
+  "since the count at $before_at: soft-deleted 1, restored 1, moved 1, new 1, gone 1, interactions changed 1"
+expected_changes="soft-deleted:
+  1 2024/a.jpg
+restored:
+  3 2024/c.jpg
+moved:
+  2 2024/b.jpg -> 2025/b.jpg
+new:
+  6 2024/f.jpg
+gone:
+  5 2024/e.jpg
+interactions changed:
+  4 2024/d.jpg: hidden -> liked"
+assert_out 'and lists each change by asset id' "$expected_changes"
+
+echo "1 $(jq -c . <<<"$assets")" > "$work/psql-out"
+run count nora
+assert_out 'count with nothing changed lists nothing' 'soft-deleted 0, restored 0, moved 0, new 0, gone 0, interactions changed 0'
+assert_lacks 'under any heading' 'moved:' "$out"
+
+echo '{"items":[{"kind":"Crawl","storageConfigId":"c"}],"next":"page 2"}' > "$work/finished-out"
+echo '{"items":[{"kind":"Crawl","storageConfigId":"e","status":"Cancelled","finishedAt":"2026-12-24T11:00:00Z","resultIsPartial":true,"error":"cancelled","result":null}],"next":null}' > "$work/finished-out-2"
+run count nora
+called 'curl GET /admin/work-items?group=Finished&pageSize=200&after=page%202' && pass 'count reads the next page while none is hers' \
+  || fail 'count reads the next page while none is hers' 'after=page%202' "$(cat "$work/calls")"
+assert_out 'and finds it there' 'latest crawl: Cancelled at 2026-12-24T11:00:00Z (partial)'
+assert_out 'with its error' '  error: cancelled'
+assert_out 'and a crawl without a result shows zeros' '  soft-deleted 0, restored 0, skipped because nothing'
+echo '{"items":[],"next":null}' > "$work/finished-out"
+run count nora
+assert_ran 'count with no finished crawl succeeds' 0 'latest crawl: none finished in the work queue' "$status" "$out"
+touch "$work/no-login"
+run count nora
+assert_ran 'count without the work queue succeeds' 0 'latest crawl: the work queue cannot be read' "$status" "$out"
+rm "$work/no-login"
+: > "$work/findmnt-out"
+run count nora
+assert_ran 'count with the share dropped succeeds' 0 "testbed: share $share: not mounted" "$status" "$out"
+echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
+
+run count mira
+assert_eq 'count of a user off the NAS succeeds' 0 "$status"
+assert_lacks 'and shows no share' 'share' "$out"
+jq -nc '[range(3000) | {id: "asset-\(.)", path: "2024/a folder with a long name/still number \(.).jpg",
+  deleted: false, liked: false, starred: false, hidden: false}]' | sed 's/^/1 /' > "$work/psql-out"
+rm -f "$testbed/.count-nora.json"
+run count nora
+run count nora
+assert_eq 'count of a library larger than one argument may hold succeeds' 0 "$status"
+assert_out 'and counts it whole' 'nora: 3000 active, 0 soft-deleted'
+assert_out 'and compares it with the last count' 'soft-deleted 0, restored 0, moved 0, new 0, gone 0, interactions changed 0'
+assert_eq 'and keeps it whole' 3000 "$(jq '.assets | length' "$testbed/.count-nora.json")"
+
+echo '0 []' > "$work/psql-out"
+run count nobody
+assert_ran 'count of an unknown user fails' 1 'no user nobody' "$status" "$out"
+for name in ../nora 'no ra' ''; do
+  run count "$name"
+  assert_eq "count of '$name' is a usage error" 2 "$status"
+done
+[ ! -e "$testbed/.count-.json" ] && pass 'and keeps no file for it' || fail 'and keeps no file for it' 'no file' 'one'
+
+run stage-video mira
+assert_ran 'stage-video for a user off the NAS fails' 1 "mira's storage root /data/originals/mira is not on the NAS" "$status" "$out"
+echo 'nfs4 rw,hard' > "$work/findmnt-out"
+run stage-video nora
+assert_ran 'stage-video on a hard mount fails' 1 "$share is mounted hard" "$status" "$out"
+echo 'nfs4 rw,soft,timeo=50' > "$work/findmnt-out"
+run stage-video nora
+assert_eq 'stage-video succeeds' 0 "$status"
+called "-v $share:/share anichron-media python /tools/testbed.py stage-video /share" \
+  && pass "and has the generator write into nora's share" \
+  || fail "and has the generator write into nora's share" "-v $share:/share ... stage-video /share" "$(cat "$work/calls")"
+not_called "-v $testbed:/testbed anichron-media python /tools/testbed.py stage-video" && pass 'never into the testbed' \
+  || fail 'never into the testbed' 'no testbed mount' "$(cat "$work/calls")"
+
+touch "$testbed/.count-nora.json"
+echo '5 3' > "$work/psql-out"
+run reset
+assert_eq 'reset succeeds' 0 "$status"
+assert_no_path 'and drops the counts, whose ids the wiped database no longer has' "$testbed/.count-nora.json"
+
+cp "$work/env-before" "$testbed/.env"
+run stage-video nora
+assert_ran 'stage-video without NAS_DIR fails' 1 'no NAS share yet: run scripts/testbed.sh nas <dir>' "$status" "$out"
+rm -f "$work/findmnt-out" "$work/finished-out" "$work/finished-out-2"
+
 echo "names"
 
 run cases
@@ -700,10 +937,10 @@ echo "arities"
 
 run arities
 assert_eq 'arities lists every command a check may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"move":0,"restore":0}' "$out"
+  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
 run arities due unlock restore
 assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
-for command in logs baseline; do
+for command in logs baseline nas; do
   run arities unlock "$command"
   assert_eq "$command, which a check may not run, fails arities" "2 not a command a check may run: $command" "$status $out"
 done
