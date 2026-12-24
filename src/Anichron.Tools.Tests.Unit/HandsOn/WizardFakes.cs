@@ -5,7 +5,7 @@ namespace Anichron.Tools.Tests.Unit.HandsOn;
 
 /// <summary>
 /// Keys typed ahead: <c>\n</c> is Enter, <see cref="Tick"/> a tick that passes with no key, and an action runs when the
-/// keys reach it. A read past the last key is the end of the input.
+/// keys reach it; one that signals ends the read it runs in. A read past the last key is the end of the input.
 /// </summary>
 /// <param name="steps">Strings of keys and actions, in order.</param>
 internal sealed class ScriptedKeys(params object[] steps) : IKeys
@@ -20,10 +20,14 @@ internal sealed class ScriptedKeys(params object[] steps) : IKeys
         while (queue.TryDequeue(out var next))
         {
             if (next is Action action)
+            {
                 action();
-            else if (next is Tick && timeout is not null)
+                ct.ThrowIfCancellationRequested();
+            }
+
+            if (next is Tick && timeout is not null)
                 return Task.FromResult(Keystroke.Timeout);
-            else if (next is char key and not Tick)
+            if (next is char key and not Tick)
                 return Task.FromResult(Keystroke.Of(key));
         }
 
@@ -84,7 +88,10 @@ internal sealed class FakeTestbed : ITestbed
     public Task<JsonObject?> StatusAsync(CancellationToken ct)
     {
         Calls.Add("status");
-        return Task.FromResult((JsonObject?)new JsonObject
+        if (Failing.Contains("status"))
+            return Task.FromResult<JsonObject?>(null);
+
+        return Task.FromResult<JsonObject?>(new JsonObject
         {
             ["build"] = JsonNode.Parse(Build),
             ["knobs"] = Fast ? Knobs.DeepClone() : new JsonObject(),
