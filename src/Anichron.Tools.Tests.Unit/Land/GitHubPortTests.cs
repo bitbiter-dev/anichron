@@ -87,7 +87,7 @@ public sealed class GitHubPortTests
 
         (await gh.ReadyEventsAsync(7, CancellationToken.None))
             .Should().Equal(At("2026-11-12T09:00:00Z"), At("2026-11-13T10:00:00Z"));
-        arguments.Should().Equal("api", "--paginate", "repos/{owner}/{repo}/issues/7/events");
+        arguments.Should().Equal("api", "--paginate", "repos/{owner}/{repo}/issues/7/events?per_page=100");
     }
 
     [Theory]

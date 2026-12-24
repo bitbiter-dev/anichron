@@ -22,7 +22,7 @@ namespace Anichron.Tools.Land;
 /// Every <c>gh</c> call that cannot reach GitHub is tried again every poll (<see cref="RetryAsync"/>): until it
 /// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
 /// too), and the calls that put the PR back within <see cref="StopBudget"/>. A wait for CI or the required checks ends
-/// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Slack"/>).
+/// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
 /// Anything else stops it and puts the PR back to draft, except when every required check passed at its head (it stays
 /// ready) or <c>## Done</c> was refused on the first round (it stays as it was).
 /// </para>
@@ -53,10 +53,7 @@ internal sealed class Lander(
     private bool draft;
     private bool armed;
     private DateTimeOffset? since;
-    private DateTimeOffset last;
-    private DateTimeOffset deadline;
-
-    private static TimeSpan Slack => TimeSpan.FromSeconds(120);
+    private Deadline deadline = null!;
 
     private static TimeSpan StopBudget => TimeSpan.FromSeconds(600);
 
@@ -106,8 +103,7 @@ internal sealed class Lander(
             if (!await git.MergesReviewedAsync(ct))
                 throw await StopAsync("a merge on this branch changes files its sides did not (above): restore them, commit, and run land.sh again");
 
-            last = clock.GetUtcNow();
-            deadline = last + TimeSpan.FromSeconds(settings.Timeout);
+            deadline = new Deadline(clock, Poll, TimeSpan.FromSeconds(settings.Timeout));
             sha = await git.HeadAsync(ct);
             var remote = await RemoteHeadAsync(ct);
             var open = await AskAsync(token => gitHub.OpenPullRequestsAsync(branch, token), ct);
@@ -243,7 +239,7 @@ internal sealed class Lander(
     }
 
     private Task<DateTimeOffset?> ReadySinceAsync(int seen, CancellationToken ct)
-        => PollAsync(
+        => deadline.PollAsync(
             async () =>
             {
                 var events = await AskAsync(token => gitHub.ReadyEventsAsync(number, token), ct);
@@ -257,7 +253,7 @@ internal sealed class Lander(
             ct);
 
     private Task<bool> AwaitStartedAsync(string workflow, string head, CancellationToken ct)
-        => PollAsync(
+        => deadline.PollAsync(
             async () =>
             {
                 var runs = await AskAsync(token => gitHub.RunsAsync(workflow, head, token), ct);
@@ -277,7 +273,7 @@ internal sealed class Lander(
         var skip = new HashSet<long>();
         var reported = new HashSet<string>();
         var name = Path.GetFileNameWithoutExtension(workflow);
-        return PollAsync(
+        return deadline.PollAsync(
             async () =>
             {
                 while ((id ??= await ReadyRunAsync(workflow, since, rootJob, skip, ct)) is { } current)
@@ -323,7 +319,7 @@ internal sealed class Lander(
     }
 
     private Task<string?> AwaitRequiredAsync(CancellationToken ct)
-        => PollAsync(
+        => deadline.PollAsync(
             async () =>
             {
                 var checks = await AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct);
@@ -448,34 +444,6 @@ internal sealed class Lander(
         return new ToolStopException($"not merged, PR #{number} is a draft again. {reason}");
     }
 
-    /// <summary>Polls until <paramref name="poll"/> ends or the wait for CI times out (<see cref="TimedOutAsync"/>).</summary>
-    /// <typeparam name="T">What the wait gives.</typeparam>
-    /// <param name="poll">One look.</param>
-    /// <param name="timedOut">What the wait gives when it times out.</param>
-    /// <param name="ct">A signal.</param>
-    private async Task<T> PollAsync<T>(Func<Task<Polled<T>>> poll, Func<Task<T>> timedOut, CancellationToken ct)
-    {
-        while (true)
-        {
-            var polled = await poll();
-            if (polled.Ended)
-                return polled.Value;
-            if (await TimedOutAsync(ct))
-                return await timedOut();
-        }
-    }
-
-    private async Task<bool> TimedOutAsync(CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        deadline += TimeSpan.FromTicks(Math.Max((now - last - Poll - Slack).Ticks, 0));
-        last = now;
-        if (last >= deadline)
-            return true;
-        await Task.Delay(Poll, clock, ct);
-        return false;
-    }
-
     private bool Since(DateTimeOffset created) => since is null || created >= since;
 
     private static async Task<object?> AnsweredAsync(Func<Task> call)
@@ -580,19 +548,6 @@ internal sealed class Lander(
         public sealed record Behind : MergeEnd;
 
         public sealed record Stopped(string Reason) : MergeEnd;
-    }
-
-    /// <summary>One look of a wait: <see cref="Value"/> once it has ended.</summary>
-    /// <typeparam name="T">What the wait gives.</typeparam>
-    /// <param name="Ended">Whether the wait is over.</param>
-    /// <param name="Value">What it gives.</param>
-    private readonly record struct Polled<T>(bool Ended, T Value);
-
-    private static class Polled
-    {
-        public static Polled<T> Ended<T>(T value) => new(true, value);
-
-        public static Polled<T> Pending<T>() => new(false, default!);
     }
 
     private sealed record RunOutcome(string Conclusion, string Detail)
