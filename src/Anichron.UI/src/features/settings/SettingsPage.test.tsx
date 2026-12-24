@@ -101,7 +101,6 @@ describe('the library stacks', () => {
     );
     await openSettings();
 
-    expect(document.querySelector('[data-empty]')).toBeNull();
     await waitFor(() => {
       expect(stacks()).toEqual(['Hidden, 2', 'Removed, 0', 'Undated, 0']);
     });
@@ -109,7 +108,7 @@ describe('the library stacks', () => {
     expect(stack(/^Hidden/).querySelector('[data-empty]')).toBeNull();
   });
 
-  it('show no count and no badge until the library arrives', async () => {
+  it('show no count, no badge and no empty shelf until the library arrives', async () => {
     const read = hold();
     server.use(
       libraryAnswers(async () => {
@@ -122,6 +121,7 @@ describe('the library stacks', () => {
     expect(stack(/^Hidden/)).toHaveTextContent(/^Hidden$/);
     expect(stacks()).toEqual(['Hidden', 'Removed', 'Undated']);
     expect(screen.getByRole('main').querySelector('.badge')).toBeNull();
+    expect(screen.getByRole('main').querySelector('[data-empty]')).toBeNull();
     read.release();
 
     await waitFor(() => {
