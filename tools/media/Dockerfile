@@ -1,7 +1,11 @@
 # The media generator: Python with Pillow, pillow-heif and NumPy, plus ffmpeg
 # and exiftool, at pinned versions.
 #   docker build -t anichron-media tools/media
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+# The stage `names` is the bare base: scripts/testbed.sh reads the cases' ids
+# and the scenarios' names in it, so CI installs nothing for them.
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS names
+
+FROM names
 
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \

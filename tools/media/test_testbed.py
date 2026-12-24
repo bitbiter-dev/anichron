@@ -387,6 +387,13 @@ class Checklist(unittest.TestCase):
         self.assertEqual([s.title for s in testbed.SCENARIOS], titles)
         self.assertIn("- [ ] `scripts/testbed.sh move`, then: the subject is on the same day", scenarios)
 
+    def test_a_scenarios_before_line_says_what_its_command_hides_and_stars(self):
+        scenarios = self.section(self.checklist(), "Scenarios")
+        self.assertIn("- [ ] Before: one subject; the command stars the subject.\n", scenarios)
+        self.assertIn("- [ ] Before: the subject, the Live Photo and an undated .bmp; the command hides the subject and"
+                      " the Live Photo.\n", scenarios)
+        self.assertIn("- [ ] Before: a and b.\n", scenarios)
+
     def test_a_zone_moves_only_the_text(self):
         self.assertIn("One video at 14:00: its movie header's 12:00 UTC, read in `TZ` (Europe/Zurich).",
                       self.checklist("Europe/Zurich"))
@@ -415,7 +422,24 @@ class Commands(InRoot):
     def test_scenarios_prints_their_names(self):
         result = self.run_testbed("scenarios")
         self.assertEqual(["move", "copy", "copy-over", "move-over", "edit", "delete", "restore", "restore-elsewhere",
-                          "swap", "live-delete-mov", "live-newer-mov", "incomplete-walk"], json.loads(result.stdout))
+                          "swap", "live-delete-mov", "live-newer-mov", "incomplete-walk", "incomplete-walk-end"],
+                         json.loads(result.stdout))
+
+    def test_cases_prints_every_case_id_a_scenarios_included(self):
+        ids = json.loads(self.run_testbed("cases").stdout)
+        self.assertEqual([c.id for c in testbed.cases(UTC)], ids)
+        self.assertLessEqual({"photo-formats", "undated", "iphone-heic", "scenario-delete", "scenario-incomplete-walk-end"},
+                             set(ids))
+
+    def test_the_names_need_only_the_standard_library(self):
+        code = ("import sys\n"
+                "for name in ('PIL', 'pillow_heif', 'numpy', 'drawing'): sys.modules[name] = None\n"
+                "import testbed\n"
+                "for command in ('cases', 'scenarios'):\n"
+                "    sys.argv = ['testbed.py', command]\n"
+                "    testbed.main()\n")
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=TESTBED.parent)
+        self.assertEqual(0, result.returncode, result.stderr)
 
     def test_checklist_writes_only_the_checklist(self):
         self.assertEqual(0, self.run_testbed("checklist").returncode)
@@ -444,6 +468,77 @@ class Commands(InRoot):
         self.run_testbed("scenario", "restore")
         self.assertTrue((self.root / folder / "subject.jpg").is_file())
         self.assertEqual({"undated.bmp"}, set(os.listdir(self.root / "stash" / folder)))
+
+    def contents(self, folder: str) -> dict[str, bytes]:
+        root = self.root / folder
+        return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    def test_prepare_puts_every_scenario_back_to_its_subjects(self):
+        for scenario in (s for s in testbed.SCENARIOS if s.subjects):
+            with self.subTest(scenario=scenario.name):
+                self.subjects(scenario.name)
+                before = self.contents(scenario.folder())
+                self.assertEqual(0, self.run_testbed("scenario", scenario.name).returncode)
+                result = self.run_testbed("prepare", scenario.name)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertTrue(json.loads(result.stdout)["changed"])
+                self.assertEqual(before, self.contents(scenario.folder()))
+                self.assertEqual({}, self.contents(f"stash/{scenario.folder()}"))
+                self.assertFalse(json.loads(self.run_testbed("prepare", scenario.name).stdout)["changed"])
+
+    def test_prepare_removes_the_folders_a_scenario_added(self):
+        self.subjects("delete")
+        self.run_testbed("scenario", "delete")
+        self.run_testbed("scenario", "restore-elsewhere")
+        self.run_testbed("prepare", "delete")
+        self.assertEqual({"subject.jpg", "IMG_0500.HEIC", "IMG_0500.MOV", "undated.bmp"},
+                         set(os.listdir(self.root / "mira/features/scenarios/delete")))
+
+    def test_prepare_gives_the_paths_the_before_state_hides_and_stars_in_miras_library(self):
+        def before(name: str) -> dict:
+            self.subjects(name)
+            return json.loads(self.run_testbed("prepare", name).stdout)
+
+        folder = "features/scenarios"
+        self.assertEqual({"changed": False, "star": [],
+                          "hide": [f"{folder}/delete/subject.jpg", f"{folder}/delete/IMG_0500.HEIC"]}, before("delete"))
+        self.assertEqual({"changed": False, "star": [f"{folder}/move/subject.jpg"], "hide": []}, before("move"))
+        self.assertEqual({"changed": False, "star": [f"{folder}/edit/subject.jpg"], "hide": []}, before("edit"))
+        self.assertEqual({"changed": False, "star": [], "hide": []}, before("copy"))
+
+    def test_prepare_leaves_a_scenario_that_acts_on_another_alone(self):
+        self.subjects("delete")
+        self.run_testbed("scenario", "delete")
+        result = self.run_testbed("prepare", "restore")
+        self.assertEqual({"changed": False, "hide": [], "star": []}, json.loads(result.stdout))
+        self.assertEqual({}, self.contents("mira/features/scenarios/delete"))
+
+    def test_prepare_without_a_name_undoes_every_scenario_that_ran_and_empties_the_marks(self):
+        for name in ("move", "delete", "incomplete-walk"):
+            self.subjects(name)
+            self.run_testbed("scenario", name)
+        self.run_testbed("scenario", "restore-elsewhere")
+        self.assertTrue(json.loads(self.run_testbed("prepare").stdout)["changed"])
+        folder = "mira/features/scenarios"
+        self.assertEqual({"subject.jpg"}, set(self.contents(f"{folder}/move")))
+        self.assertEqual({"subject.jpg", "IMG_0500.HEIC", "IMG_0500.MOV", "undated.bmp"},
+                         set(self.contents(f"{folder}/delete")))
+        self.assertEqual({"kept.jpg", "gone.jpg", "locked/inside.jpg"}, set(self.contents(f"{folder}/incomplete-walk")))
+        self.assertEqual("", (self.root / ".scenarios").read_text())
+        self.assertEqual({"changed": False, "hide": [], "star": []}, json.loads(self.run_testbed("prepare").stdout))
+
+    def test_incomplete_walk_locks_the_folder_and_its_end_unlocks_it(self):
+        self.subjects("incomplete-walk")
+        folder = self.root / "mira/features/scenarios/incomplete-walk"
+        for _ in range(2):
+            self.assertEqual(0, self.run_testbed("scenario", "incomplete-walk").returncode)
+            self.assertEqual(0, (folder / "locked").stat().st_mode & 0o777)
+            self.assertFalse((folder / "gone.jpg").exists())
+        self.assertEqual(0, self.run_testbed("scenario", "incomplete-walk-end").returncode)
+        self.assertEqual({"kept.jpg", "locked/inside.jpg"}, set(self.contents("mira/features/scenarios/incomplete-walk")))
+        result = self.run_testbed("scenario", "incomplete-walk-end")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("Nothing to unlock: run `scripts/testbed.sh incomplete-walk` first", result.stderr)
 
     def test_restore_with_nothing_stashed_fails(self):
         result = self.run_testbed("scenario", "restore")

@@ -2,8 +2,13 @@
 
     python testbed.py generate     the library, in place
     python testbed.py checklist    CHECKLIST.md only
+    python testbed.py cases        the cases' ids, as JSON
     python testbed.py scenarios    the scenarios' names, as JSON
+    python testbed.py prepare [<name>]   puts a scenario, or every one that has run, back to its subjects; prints as
+                                         JSON whether that changed anything, and the paths its Before state hides and stars
     python testbed.py scenario <name>
+
+`cases` and `scenarios` run on a bare Python: only the makers import the drawing tools.
 """
 
 import argparse
@@ -23,10 +28,6 @@ from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
 
-from PIL import Image
-
-from drawing import arrow_up, avi, burst_frame, exif, exif_clock, exiftool, labelled, save_image, scene, video
-
 ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
 SAMPLES = Path(__file__).parent / "samples"
 STASH = "stash"
@@ -45,17 +46,6 @@ FIRST, LAST = date(2021, 1, 1), date(2025, 12, 31)
 
 TOKYO = (35.6895, 139.6917)
 HONOLULU = (21.3069, -157.8583)
-
-INVERSE = {
-    1: None,
-    2: Image.Transpose.FLIP_LEFT_RIGHT,
-    3: Image.Transpose.ROTATE_180,
-    4: Image.Transpose.FLIP_TOP_BOTTOM,
-    5: Image.Transpose.TRANSPOSE,
-    6: Image.Transpose.ROTATE_90,
-    7: Image.Transpose.TRANSVERSE,
-    8: Image.Transpose.ROTATE_270,
-}
 
 
 @dataclass(frozen=True)
@@ -88,18 +78,21 @@ class Case:
 
 def _still(target: Path, seed: int, taken: datetime | None, lines: tuple[str, ...], size=FEATURE, offset=None,
            camera=CAMERA, orientation=None, gps=None) -> None:
+    from drawing import exif, exif_clock, labelled, save_image, scene
     image = labelled(scene(seed, size), *lines)
     make, model = camera or (None, None)
     save_image(image, target, exif(exif_clock(taken) if taken else None, offset, make, model, orientation, gps))
 
 
 def _tagged(target: Path, seed: int, lines: tuple[str, ...], tags: tuple[str, ...], camera=CAMERA) -> None:
+    from drawing import exiftool
     _still(target, seed, None, lines, camera=camera)
     exiftool(target, *tags)
 
 
 def _frame(target: Path, seed: int, frame: int, taken: datetime | None, lines: tuple[str, ...], size=FEATURE,
            camera=CAMERA, tags: tuple[str, ...] = ()) -> None:
+    from drawing import burst_frame, exif, exif_clock, exiftool, labelled, save_image
     image = labelled(burst_frame(seed, frame, size), *lines)
     make, model = camera or (None, None)
     save_image(image, target, exif(exif_clock(taken) if taken else None, None, make, model))
@@ -107,10 +100,26 @@ def _frame(target: Path, seed: int, frame: int, taken: datetime | None, lines: t
         exiftool(target, *tags)
 
 
+def _inverse(orientation: int):
+    """The transpose whose undoing an EXIF orientation asks for; None for upright."""
+    from PIL.Image import Transpose
+    return {
+        1: None,
+        2: Transpose.FLIP_LEFT_RIGHT,
+        3: Transpose.ROTATE_180,
+        4: Transpose.FLIP_TOP_BOTTOM,
+        5: Transpose.TRANSPOSE,
+        6: Transpose.ROTATE_90,
+        7: Transpose.TRANSVERSE,
+        8: Transpose.ROTATE_270,
+    }[orientation]
+
+
 def _oriented(target: Path, orientation: int, taken: datetime, lines: tuple[str, ...], exif_after: int | None = None,
               size=(1200, 800)):
+    from drawing import arrow_up, exif, exif_clock, exiftool, save_image
     upright = arrow_up(size, *lines)
-    method = INVERSE[orientation]
+    method = _inverse(orientation)
     stored = upright.transpose(method) if method is not None else upright
     save_image(stored, target, exif(exif_clock(taken), None, *CAMERA, orientation))
     if exif_after is not None:
@@ -118,16 +127,25 @@ def _oriented(target: Path, orientation: int, taken: datetime, lines: tuple[str,
 
 
 def _video(target: Path, seconds: float, lines: tuple[str, ...], size=(480, 360), **options) -> None:
+    from PIL import Image
+
+    from drawing import labelled, video
     label = labelled(Image.new("RGB", (size[0] * 3 // 4, size[1] // 2), (40, 40, 40)), *lines) if lines else None
     video(target, seconds, size=size, label=label, **options)
 
 
 def _rotated_video(target: Path, apple_date: str, lines: tuple[str, ...]) -> None:
+    from PIL import Image
+
+    from drawing import arrow_up, video
     card = arrow_up((360, 480), *lines).transpose(Image.Transpose.ROTATE_270)
     video(target, 3, size=card.size, label=card, apple_date=apple_date, rotation=90, source="color=c=black")
 
 
 def _avi(target: Path, taken: datetime, lines: tuple[str, ...]) -> None:
+    from PIL import Image
+
+    from drawing import avi, labelled
     avi(target, 2, taken, label=labelled(Image.new("RGB", (360, 180), (40, 40, 40)), *lines))
 
 
@@ -146,6 +164,7 @@ def _noise(target: Path, seed: int, size: int) -> None:
 
 
 def _sample(target: Path, name: str, day: date) -> None:
+    from drawing import exiftool
     shutil.copyfile(SAMPLES / name, target)
     taken = subprocess.run(
         ["exiftool", "-s3", "-d", "%Y-%m-%d", "-DateTimeOriginal", "-CreationDate", str(target)],
@@ -620,14 +639,22 @@ class Scenario:
     subjects: Callable[[str, date, int], list[File]] | None
     act: Callable[[str, date, int], None]
     acts_on: str | None = None
+    hides: tuple[str, ...] = ()
+    stars: tuple[str, ...] = ()
 
     def folder(self) -> str:
         return f"mira/features/scenarios/{self.acts_on or self.name}"
 
+    def before_line(self) -> str:
+        done = [f"the command {does} {' and '.join(LABELS[name] for name in names)}"
+                for does, names in (("hides", self.hides), ("stars", self.stars)) if names]
+        return f"Before: {'; '.join([self.before, *done])}."
+
     def case(self, day: date, seed: int) -> Case:
         files = self.subjects(self.folder(), day, seed) if self.subjects else []
         return Case(f"scenario-{self.name}", self.title, files, days=[day], scenario=self.name,
-                    group=self.acts_on and f"scenario-{self.acts_on}", see=[f"Before: {self.before}", f"`scripts/testbed.sh {self.name}`, then: {self.after}"])
+                    group=self.acts_on and f"scenario-{self.acts_on}", see=[
+                        self.before_line(), f"`scripts/testbed.sh {self.name}`, then: {self.after}"])
 
 
 def _mv(source: str, target: str) -> None:
@@ -684,18 +711,30 @@ def _newer_mov(folder: str, day: date, seed: int) -> None:
     write(clip(f"{folder}/b/IMG_0500.MOV", 2, "live-newer-mov", "NEWER video", apple_date=apple(at(day, "12:00:00"))))
 
 
-def _unreadable(folder: str, *_) -> None:
-    locked = ROOT / f"{folder}/locked"
-    if not os.access(locked, os.R_OK):
-        locked.chmod(0o755)
-        print("Unlocked: this crawl sweeps \"gone\".")
-        return
-    locked.chmod(0)
+def _lock(folder: str, *_) -> None:
+    (ROOT / f"{folder}/locked").chmod(0)
     if (ROOT / f"{folder}/gone.jpg").exists():
         _stash(f"{folder}/gone.jpg")
 
 
+def _unlock(folder: str) -> bool:
+    """Makes the folders inside the folder readable; whether any was not."""
+    unlocked = False
+    for here, folders, _ in os.walk(ROOT / folder):
+        for path in (Path(here, name) for name in folders):
+            if not os.access(path, os.R_OK | os.X_OK):
+                path.chmod(0o755)
+                unlocked = True
+    return unlocked
+
+
+def _end_lock(folder: str, *_) -> None:
+    if not _unlock(folder):
+        sys.exit("Nothing to unlock: run `scripts/testbed.sh incomplete-walk` first.")
+
+
 LIVE = ("IMG_0500.HEIC", "IMG_0500.MOV")
+LABELS = {"subject.jpg": "the subject", "IMG_0500.HEIC": "the Live Photo"}
 
 
 def _deleted(folder: str) -> list[str]:
@@ -720,51 +759,66 @@ def _restore(*names: str, elsewhere: bool = False) -> Callable[..., None]:
 
 
 SCENARIOS = [
-    Scenario("move", "Scenario: move", "star the subject.",
+    Scenario("move", "Scenario: move", "one subject",
              "the subject is on the same day, still starred: the move kept its id.",
-             _one, lambda f, *_: _mv(f"{f}/subject.jpg", f"{f}/moved/subject.jpg")),
-    Scenario("copy", "Scenario: copy", "one subject.",
+             _one, lambda f, *_: _mv(f"{f}/subject.jpg", f"{f}/moved/subject.jpg"), stars=("subject.jpg",)),
+    Scenario("copy", "Scenario: copy", "one subject",
              "still one subject; Work items, mira's crawl: `duplicates` lists its 2 paths.",
              _one, lambda f, *_: _cp(f"{f}/subject.jpg", f"{f}/subject copy.jpg")),
-    Scenario("copy-over", "Scenario: copy over another file", "a and b.",
+    Scenario("copy-over", "Scenario: copy over another file", "a and b",
              "only a; Removed shows b as Overwritten.",
              _two, lambda f, *_: _cp(f"{f}/a.jpg", f"{f}/b.jpg")),
-    Scenario("move-over", "Scenario: move over another file", "a and b.",
+    Scenario("move-over", "Scenario: move over another file", "a and b",
              "one memory, b, showing a's picture: b's row keeps its id and takes a's content (the path holder"
              " wins). Removed shows a's old row as Missing.",
              _two, lambda f, *_: _mv(f"{f}/a.jpg", f"{f}/b.jpg")),
-    Scenario("edit", "Scenario: edit in place", "star the subject.",
+    Scenario("edit", "Scenario: edit in place", "one subject",
              "the subject reads EDITED and is still starred: it kept its id.",
-             _one, _edit),
-    Scenario("delete", "Scenario: delete", "hide the subject and the Live Photo.",
+             _one, _edit, stars=("subject.jpg",)),
+    Scenario("delete", "Scenario: delete", "the subject, the Live Photo and an undated .bmp",
              "the day shows nothing. Removed shows the subject, the Live Photo (one row, its video folded in) and the"
              " undated .bmp, all Missing; the .bmp displays.",
-             _deletes, _delete),
-    Scenario("restore", "Scenario: restore at its path", "run `delete`.",
+             _deletes, _delete, hides=("subject.jpg", "IMG_0500.HEIC")),
+    Scenario("restore", "Scenario: restore at its path", "run `delete`",
              "the subject is off Removed and still hidden (Hidden page), at its old path.",
              None, _restore("subject.jpg"), acts_on="delete"),
-    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete`.",
+    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete`",
              "the Live Photo is off Removed and still hidden, restored from the `restored` folder.",
              None, _restore(*LIVE, elsewhere=True), acts_on="delete"),
-    Scenario("swap", "Scenario: swap two files", "a and b.",
+    Scenario("swap", "Scenario: swap two files", "a and b",
              "both may be on Removed; after `scripts/testbed.sh crawl`, a and b are both back, contents swapped.",
              _two, _swap),
-    Scenario("live-delete-mov", "Scenario: delete a Live Photo's video", "one Live Photo.",
+    Scenario("live-delete-mov", "Scenario: delete a Live Photo's video", "one Live Photo",
              "a plain photo with no Live. Removed doesn't list the video: a Live Photo's video stays behind its photo.",
              _live, lambda f, *_: _stash(f"{f}/IMG_0500.MOV")),
-    Scenario("live-newer-mov", "Scenario: a newer video for a Live Photo", "one Live Photo, \"first video\".",
+    Scenario("live-newer-mov", "Scenario: a newer video for a Live Photo", "one Live Photo, \"first video\"",
              "holding Live plays \"NEWER video\"; Removed shows the first video as Superseded.",
              partial(_live, prefix="a/"), _newer_mov),
-    Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo.",
+    Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo",
              "all 3 still shown: the walk was incomplete, so nothing was swept, here or by any other scenario. Work"
-             " items, mira's crawl: `reconciliation` names `IncompleteWalk`. Run it again to unlock the folder: the"
-             " crawl puts \"gone\" on Removed. Run it last, or unlock it before other scenarios.",
+             " items, mira's crawl: `reconciliation` names `IncompleteWalk`. Run `incomplete-walk-end` before any"
+             " other scenario.",
              lambda f, d, s: [still(f"{f}/kept.jpg", s, at(d, "09:00:00"), "incomplete-walk", "kept"),
                               still(f"{f}/gone.jpg", s + 1, at(d, "10:00:00"), "incomplete-walk", "gone"),
                               still(f"{f}/locked/inside.jpg", s + 2, at(d, "11:00:00"), "incomplete-walk", "locked")],
-             _unreadable),
+             _lock),
+    Scenario("incomplete-walk-end", "Scenario: the folder readable again", "run `incomplete-walk`",
+             "kept and the locked folder's photo are shown; Removed shows \"gone\" as Missing.",
+             None, _end_lock, acts_on="incomplete-walk"),
 ]
 SEEDS = {s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)}
+
+
+def prepare(scenario: Scenario, files: list[File]) -> bool:
+    """Puts the scenario's folder back to its files, its subjects; whether that changed anything."""
+    folder = scenario.folder()
+    changed = [_unlock(folder)]
+    stash = ROOT / STASH
+    for stashed in [p for p in (stash / folder).rglob("*") if p.is_file()]:
+        _unstash(str(stashed.relative_to(stash)))
+        changed.append(True)
+    changed += [write(file)[1] for file in files]
+    return any(changed) | (prune({f.path for f in files}, set(), (folder,)) > 0)
 
 
 # --- background --------------------------------------------------------------------------------------------------
@@ -981,11 +1035,11 @@ def inside(path: str, folders: set[str]) -> bool:
     return any(path.startswith(f"{folder}/") for folder in folders)
 
 
-def prune(paths: set[str], kept: set[str]) -> int:
-    """Removes every file, link and empty folder under the libraries that no case writes, outside the kept folders."""
+def prune(paths: set[str], kept: set[str], roots: tuple[str, ...] = LIBRARIES) -> int:
+    """Removes every file, link and empty folder under the roots that is not among the paths, outside the kept folders."""
     stale = []
-    for library in LIBRARIES:
-        for folder, folders, names in os.walk(ROOT / library):
+    for root in roots:
+        for folder, folders, names in os.walk(ROOT / root):
             here = Path(folder)
             folders[:] = [n for n in folders if not inside(f"{(here / n).relative_to(ROOT)}/", kept)]
             for name in [*names, *(n for n in folders if (here / n).is_symlink())]:
@@ -993,10 +1047,10 @@ def prune(paths: set[str], kept: set[str]) -> int:
                     stale.append(here / name)
     for file in stale:
         file.unlink()
-    for library in LIBRARIES:
-        for folder, folders, names in os.walk(ROOT / library, topdown=False):
+    for root in roots:
+        for folder, folders, names in os.walk(ROOT / root, topdown=False):
             here = Path(folder)
-            if here != ROOT / library and not os.listdir(here) and not inside(f"{here.relative_to(ROOT)}/", kept):
+            if here != ROOT / root and not os.listdir(here) and not inside(f"{here.relative_to(ROOT)}/", kept):
                 here.rmdir()
     return len(stale)
 
@@ -1041,8 +1095,9 @@ def checklist(zone: ZoneInfo) -> str:
         "",
         "## Scenarios",
         "",
-        "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. A plain"
-        " run keeps what a scenario changed (`scripts/testbed.sh --help`); `scripts/testbed.sh reset` undoes it.",
+        "`scripts/testbed.sh <scenario>` runs mira's crawl at once; `scripts/testbed.sh crawl` runs another. Run again,"
+        " a scenario starts over from its Before state. A plain run keeps what a scenario changed (`scripts/testbed.sh"
+        " --help`); `scripts/testbed.sh baseline` undoes it.",
         "",
     ]
     for case in table:
@@ -1073,7 +1128,10 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("generate")
     commands.add_parser("checklist")
+    commands.add_parser("cases")
     commands.add_parser("scenarios")
+    undo = commands.add_parser("prepare")
+    undo.add_argument("name", nargs="?", choices=[s.name for s in SCENARIOS])
     run = commands.add_parser("scenario")
     run.add_argument("name", choices=[s.name for s in SCENARIOS])
     args = parser.parse_args()
@@ -1083,6 +1141,21 @@ def main() -> None:
         generate(zone)
     if args.command in ("generate", "checklist"):
         (ROOT / "CHECKLIST.md").write_text(checklist(zone))
+    if args.command == "cases":
+        print(json.dumps([c.id for c in cases(zone)]))
+    if args.command == "prepare":
+        ran = kept_folders()
+        chosen = [s for s in SCENARIOS if s.subjects and (s.name == args.name if args.name else s.folder() in ran)]
+        files = {c.scenario: c.files for c in cases(zone)}
+        changed = [prepare(s, files[s.name]) for s in chosen]
+        if not args.name:
+            (ROOT / MARKS).write_text("")
+        named = chosen if args.name else []
+
+        def in_library(names: str) -> list[str]:
+            return [f"{s.folder().split('/', 1)[1]}/{name}" for s in named for name in getattr(s, names)]
+
+        print(json.dumps({"changed": any(changed), "hide": in_library("hides"), "star": in_library("stars")}))
     if args.command == "scenarios":
         print(json.dumps([s.name for s in SCENARIOS]))
     if args.command == "scenario":
