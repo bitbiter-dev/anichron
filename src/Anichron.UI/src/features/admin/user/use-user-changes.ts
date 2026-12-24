@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import type { AdminUserDetail, UserChange } from '../../../api/users';
+import type { AdminUserDetail, UserChange } from '../../../api/admin/users';
 import { useConfirmation } from '../../../shared/use-confirmation';
 import { useHeld } from '../../../shared/use-held';
 import {
@@ -15,9 +14,10 @@ import {
   type Asked,
   type Field,
 } from './users';
+import { useAdminContext } from '../use-admin-context';
 
 export function useUserChanges(user: AdminUserDetail) {
-  const { api, queryClient, back } = useRouter().options.context;
+  const { api, queryClient, back } = useAdminContext();
   const change = useMutation({
     mutationFn: (to: UserChange) => api.users.change(user.id, to),
     onSuccess: forgetIfGone(queryClient, user.id, (saved) => {

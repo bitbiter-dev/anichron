@@ -1,8 +1,8 @@
 import type { Client } from 'openapi-fetch';
-import type { Received } from './event-stream';
-import { answeredUnlessMissing, unlessGone, unlessMissing } from './gone';
-import type { components, paths } from './generated/v1';
-import type { Authorized, Call } from './session';
+import type { Received } from '../event-stream';
+import { answeredUnlessMissing, unlessGone, unlessMissing } from '../gone';
+import type { components, paths } from '../generated/v1';
+import type { Authorized, Call } from '../session';
 
 type Schemas = components['schemas'];
 export type WorkItem = Schemas['WorkItemDto'];
@@ -111,7 +111,7 @@ export function createWorkItems(client: Client<paths>, authorized: Authorized): 
       return answered && { item: answered.value, created: answered.status === 201 };
     },
     async follow(lastEventId, signal, following) {
-      const { follow } = await import('./event-stream');
+      const { follow } = await import('../event-stream');
       await follow(
         (id) =>
           unlessGone(authorized, (init) =>

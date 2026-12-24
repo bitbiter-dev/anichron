@@ -7,7 +7,7 @@ import type {
   NewUser,
   PasswordReset,
   UserChange,
-} from '../../api/users';
+} from '../../api/admin/users';
 import { adminSession } from './auth';
 import { answerOf } from './answer';
 

@@ -1,5 +1,5 @@
 import { queryOptions, skipToken, type QueryClient } from '@tanstack/react-query';
-import type { ApiClient } from '../../../api/client';
+import type { AdminClient } from '../../../api/admin/client';
 import {
   groupOf,
   instant,
@@ -7,7 +7,7 @@ import {
   type WorkItemGroup,
   type WorkItemPage,
   workItemGroups,
-} from '../../../api/work-items';
+} from '../../../api/admin/work-items';
 import { pagedQuery } from '../../../shared/paging';
 import { workItemsKey } from './route';
 
@@ -75,11 +75,11 @@ export function liveQuery() {
   });
 }
 
-export function listQuery(api: ApiClient, group: WorkItemGroup) {
+export function listQuery(api: AdminClient, group: WorkItemGroup) {
   return pagedQuery(listKey(group), (after, signal) => api.workItems.list(group, after, signal));
 }
 
-export function countsQuery(api: ApiClient) {
+export function countsQuery(api: AdminClient) {
   return queryOptions({
     queryKey: countsKey(),
     queryFn: ({ signal }) => api.workItems.counts(signal),

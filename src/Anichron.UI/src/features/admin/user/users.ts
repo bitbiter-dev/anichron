@@ -1,13 +1,13 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
-import type { ApiClient } from '../../../api/client';
-import { storageConfigsKey } from '../../../api/storage-configs';
+import type { AdminClient } from '../../../api/admin/client';
+import { storageConfigsKey } from '../../../api/admin/storage-configs';
 import {
   usersKey,
   type AdminUser,
   type AdminUserDetail,
   type UserChange,
-} from '../../../api/users';
+} from '../../../api/admin/users';
 import { shownMarks } from '../../../shared/marks';
 import { actionFailure, type Messages } from '../../../shared/messages';
 import type { Asking } from '../../../shared/use-confirmation';
@@ -16,7 +16,7 @@ function userKey(id: string) {
   return [...usersKey(), id] as const;
 }
 
-export function userQuery(api: ApiClient, id: string) {
+export function userQuery(api: AdminClient, id: string) {
   return queryOptions({
     queryKey: userKey(id),
     queryFn: ({ signal }) => api.users.get(id, signal),

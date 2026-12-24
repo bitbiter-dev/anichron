@@ -1,8 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
-import type { components, paths } from './generated/v1';
-import { unlessGone, unlessMissing } from './gone';
-import { type Authorized, noContent } from './session';
+import type { components, paths } from '../generated/v1';
+import { unlessGone, unlessMissing } from '../gone';
+import { type Authorized, noContent } from '../session';
 
 export type AdminUser = components['schemas']['AdminUserResponse'];
 export type AdminUserDetail = components['schemas']['AdminUserDetailResponse'];

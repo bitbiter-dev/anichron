@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
-import type { components, paths } from './generated/v1';
-import type { Authorized } from './session';
+import type { components, paths } from '../generated/v1';
+import type { Authorized } from '../session';
 
 export type Worker = components['schemas']['WorkerDto'];
 

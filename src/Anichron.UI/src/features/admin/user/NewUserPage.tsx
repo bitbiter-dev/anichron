@@ -1,6 +1,6 @@
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { CreatedUser } from '../../../api/users';
+import type { CreatedUser } from '../../../api/admin/users';
 import { ActionBar } from '../../../shared/ui/ActionBar';
 import { Button } from '../../../shared/ui/Button';
 import { Backdrop } from '../../../shared/ui/Backdrop';
