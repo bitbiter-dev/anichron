@@ -48,7 +48,7 @@ A `ready-for-agent` issue has three parts:
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`.
 
 - Label an issue `ready-for-agent` only when no design trigger applies, its note is approved, or the maintainer's `## Decision` settles the design; otherwise `needs-design`. This overrides any skill's own labelling.
-- `scripts/issue-readiness.sh` moves a `ready-for-agent` issue missing a part back to `needs-triage`.
+- Move an issue to `ready-for-agent` only with `scripts/mark-ready.sh <n>`, and report it ready only once that exits 0. It waits for the bot, which runs `scripts/issue-readiness.sh` and moves an issue missing a part back to `needs-triage`.
 
 ## When a design note is needed
 
