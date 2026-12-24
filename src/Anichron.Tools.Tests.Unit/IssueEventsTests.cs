@@ -17,7 +17,7 @@ public sealed class IssueEventsTests
     public async Task Events_AreEveryPagesEvents_WithTheLabelTheyName()
     {
         runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Root, Arg.Any<CancellationToken>())
-            .Returns(new ProcessResult(0, /*lang=json*/ """
+            .Returns(new ProcessResult(0, """
                 [{"event":"labeled","label":{"name":"ready-for-agent","color":"0e8a16"},"created_at":"2026-01-01T00:00:00Z"},
                  {"event":"closed","created_at":"2026-01-02T00:00:00Z","actor":{"login":"mira"}}]
                 [{"event":"unlabeled","label":{"name":"bug"},"created_at":"2026-01-03T00:00:00Z"}]

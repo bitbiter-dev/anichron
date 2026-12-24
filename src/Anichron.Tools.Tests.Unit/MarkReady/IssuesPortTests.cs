@@ -59,7 +59,7 @@ public sealed class IssuesPortTests
     [Fact]
     public async Task Labelled_IsWhenTheLabelWasPutOn_AcrossPages()
     {
-        Answers(/*lang=json,strict*/ """
+        Answers("""
             [{"event":"labeled","label":{"name":"ready-for-agent"},"created_at":"2026-01-01T00:00:00Z"},
              {"event":"unlabeled","label":{"name":"ready-for-agent"},"created_at":"2026-01-02T00:00:00Z"},
              {"event":"labeled","label":{"name":"bug"},"created_at":"2026-01-03T00:00:00Z"},
