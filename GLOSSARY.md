@@ -216,6 +216,10 @@ _Avoid_: Section, suite
 One pass through the hands-on checks on one device, in one scope. It can stop and resume.
 _Avoid_: Session, pass, test run
 
+**Baseline** (of the testbed):
+The state a hands-on run starts from: nothing hidden, no day seen, default settings, and every scenario undone. Reaching it keeps the database and every sign-in.
+_Avoid_: Reset, clean slate
+
 **Report** (hands-on):
 A run's results: each answer, with the build, the device and the knobs it was answered under.
 _Avoid_: Log, results file

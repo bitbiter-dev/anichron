@@ -1,10 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.HandsOn;
 
 /// <summary>The rules of <c>tools/hands-on/checks.json</c> (tools/hands-on/README.md).</summary>
-internal static class Checks
+internal static partial class Checks
 {
     private static (string Name, string Type)[] AreaFields
         => [("id", "string"), ("name", "string"), ("summary", "string"), ("startIn", "string"), ("tapAround", "string"), ("checks", "array")];
@@ -15,7 +16,8 @@ internal static class Checks
     /// <summary>Every rule the checks break, one line each.</summary>
     /// <param name="checks">The parsed file.</param>
     /// <param name="commands">The testbed commands a check may run, each with its number of arguments.</param>
-    public static IReadOnlyList<string> Validate(JsonNode? checks, JsonObject commands)
+    /// <param name="cases">The ids of the checklist's cases, which a check's text names in backticks.</param>
+    public static IReadOnlyList<string> Validate(JsonNode? checks, JsonObject commands, JsonArray cases)
     {
         var errors = new List<string>();
         var devices = checks?["devices"] as JsonObject;
@@ -24,6 +26,7 @@ internal static class Checks
         if (checks?["areas"] is not JsonArray)
             errors.Add("areas: a list");
         var areas = Items(checks?["areas"]);
+        var ids = cases.Select(Text).ToHashSet();
         foreach (var area in areas)
         {
             var where = $"area {Text(area?["id"]) ?? "?"}";
@@ -37,7 +40,7 @@ internal static class Checks
             }
 
             foreach (var check in Items(area?["checks"]))
-                errors.AddRange(CheckErrors(check, devices, commands));
+                errors.AddRange(CheckErrors(check, devices, commands, ids));
         }
 
         errors.AddRange(Duplicates("area", areas.Select(area => area?["id"])));
@@ -45,7 +48,7 @@ internal static class Checks
         return errors;
     }
 
-    private static IEnumerable<string> CheckErrors(JsonNode? check, JsonObject? devices, JsonObject commands)
+    private static IEnumerable<string> CheckErrors(JsonNode? check, JsonObject? devices, JsonObject commands, HashSet<string?> cases)
     {
         var where = $"check {Text(check?["id"]) ?? "?"}";
         foreach (var error in Missing(where, check, CheckFields))
@@ -56,6 +59,8 @@ internal static class Checks
                 yield return $"{where}: unknown device {Text(device)}";
         }
 
+        foreach (var name in Backticked().Matches(Text(check?["text"]) ?? "").Select(match => match.Groups[1].Value).Where(name => !cases.Contains(name)))
+            yield return $"{where}: unknown case {name}";
         if (check?["command"] is { } command && CommandError(where, command, commands) is { } commandError)
             yield return commandError;
         if (check is JsonObject fields && fields.TryGetPropertyValue("wait", out var wait) && !IsWholeSeconds(wait))
@@ -63,6 +68,9 @@ internal static class Checks
         if (check?["id"] is JsonValue id && id.GetValueKind() == JsonValueKind.String && ((string)id!).EndsWith(".anything-else", StringComparison.Ordinal))
             yield return $"{where}: ids ending in .anything-else are reserved for anything-else entries";
     }
+
+    [GeneratedRegex("`([^`]*)`")]
+    private static partial Regex Backticked();
 
     private static bool IsWholeSeconds(JsonNode? wait)
         => wait?.GetValueKind() == JsonValueKind.Number && (decimal)wait is var seconds && seconds == decimal.Floor(seconds) && seconds > 0;

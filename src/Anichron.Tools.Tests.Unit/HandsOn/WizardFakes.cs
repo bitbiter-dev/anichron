@@ -53,6 +53,8 @@ internal sealed class FakeTestbed : ITestbed
 {
     public static JsonObject Commands => new() { ["fast"] = 0, ["normal"] = 0, ["expire-session"] = 1, ["unlock"] = 0, ["due"] = 1, ["delete"] = 0 };
 
+    public static JsonArray Cases => ["undated"];
+
     public List<string> Calls { get; } = [];
 
     public HashSet<string> Failing { get; } = [];
@@ -72,6 +74,9 @@ internal sealed class FakeTestbed : ITestbed
 
     public Task<JsonObject?> CommandsAsync(CancellationToken ct)
         => Task.FromResult(Failing.Contains("arities") ? null : (JsonObject?)Commands);
+
+    public Task<JsonArray?> CasesAsync(CancellationToken ct)
+        => Task.FromResult(Failing.Contains("cases") ? null : (JsonArray?)Cases);
 
     public Task<JsonObject?> StatusAsync(CancellationToken ct)
     {

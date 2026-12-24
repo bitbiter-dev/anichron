@@ -7,8 +7,8 @@ namespace Anichron.Tools.Tests.Unit.HandsOn;
 
 public sealed class WizardTests : IAsyncDisposable
 {
-    /// <summary>The device, the scope and the versions of a new run on the phone, all checks.</summary>
-    private const string NewRun = "1\n2\niOS\nSafari\n";
+    /// <summary>The device, no baseline, the scope and the versions of a new run on the phone, all checks.</summary>
+    private const string NewRun = "1\ns2\niOS\nSafari\n";
 
     private readonly ScratchDirectory work = new(Path.GetTempPath(), "hands-on-");
     private readonly string root;
@@ -81,7 +81,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         var status = await RunAsync(
             Reports("all"),
-            "1\n2\niOS 26.1\nSafari 26.1\n\nriseen A\nexpected A\n\ns\nna remark\n\n\n\niseen H\nexpected H\n\nnfine\n\n\n");
+            "1\ns2\niOS 26.1\nSafari 26.1\n\nriseen A\nexpected A\n\ns\nna remark\n\n\n\niseen H\nexpected H\n\nnfine\n\n\n");
 
         status.Should().Be(0);
         testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock", "the setup, the command and the reset run in order, and an area without them runs none");
@@ -139,7 +139,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task TheReport_IsIndentedJson_KeepingTextAsTyped()
     {
-        await RunAsync(Reports("text"), "1\n2\niOS <26> \"é\"\nSafari & co\nq");
+        await RunAsync(Reports("text"), "1\ns2\niOS <26> \"é\"\nSafari & co\nq");
 
         var text = Read(Directory.GetFiles(Path.Combine(Reports("text"), "phone"), "*.json").Single());
         text.Should().StartWith("{\n  \"device\": \"phone\",\n").And.EndWith("\n}\n")
@@ -155,7 +155,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Build = running;
         testbed.Pulled = pulled;
 
-        await RunAsync(Reports("no-revision"), "1\ns2\niOS\nSafari\nq");
+        await RunAsync(Reports("no-revision"), "1\nss2\niOS\nSafari\nq");
 
         output.Should().Contain($"A newer build arrived:\n{said}\n");
     }
@@ -163,7 +163,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ABlockingRunOnTheLaptop_AsksOnlyItsBlockingChecks()
     {
-        (await RunAsync(Reports("blocking"), "2\n1\nmacOS 26\nFirefox 140\n\nr\n\n\n")).Should().Be(0);
+        (await RunAsync(Reports("blocking"), "2\ns1\nmacOS 26\nFirefox 140\n\nr\n\n\n")).Should().Be(0);
 
         var doc = Report(Path.Combine(Reports("blocking"), "laptop"));
         Answers(doc).Should().Be("session.a ok,session.c ok");
@@ -175,7 +175,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task O_NoLongerAnswersOk()
     {
-        await RunAsync(Reports("blocking-o"), "2\n1\nmacOS 26\nFirefox 140\n\nroq");
+        await RunAsync(Reports("blocking-o"), "2\ns1\nmacOS 26\nFirefox 140\n\nroq");
 
         Answers(Report(Path.Combine(Reports("blocking-o"), "laptop"))).Should().BeEmpty();
     }
@@ -193,7 +193,7 @@ public sealed class WizardTests : IAsyncDisposable
             """, TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(phone, "notes.txt"), "not a report", TestContext.Current.CancellationToken);
 
-        (await RunAsync(Reports("since"), "1\n3\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
+        (await RunAsync(Reports("since"), "1\ns3\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
 
         var doc = JsonNode.Parse(await File.ReadAllTextAsync(Directory.GetFiles(phone, "202603*.json").Single(), TestContext.Current.CancellationToken))!;
         string.Join(',', doc["results"]!.AsArray().Select(r => (string)r!["id"]!)).Should().Be("session.b,home.a,home.b");
@@ -206,7 +206,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task TheScopes_AreOfferedInOrder()
     {
-        await RunAsync(Reports("scopes"), "1\nq");
+        await RunAsync(Reports("scopes"), "1\nsq");
 
         output.Should().Contain("\n  1 blocking checks only\n  2 all checks\n  3 since the last report: issues, skips and new checks\nScope? ");
     }
@@ -256,13 +256,53 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ANewRun_OffersTheBaseline_AndEnterRunsIt()
+    {
+        await RunAsync(Reports("baseline"), "1\n\n2\niOS\nSafari\nq");
+
+        testbed.Changes.Should().Be("baseline");
+        output.Should().Contain("Pulling the latest build:\nEnter baseline  s skip> \n  $ scripts/testbed.sh baseline\n  1 blocking checks only");
+    }
+
+    [Fact]
+    public async Task AFailedBaseline_IsOfferedAgain()
+    {
+        testbed.Failing.Add("baseline");
+
+        await RunAsync(Reports("baseline-again"), "1\n\n", () => testbed.Failing.Clear(), "\n2\niOS\nSafari\nq");
+
+        testbed.Changes.Should().Be("baseline,baseline");
+        output.Should().Contain("baseline failed\n  the baseline failed\nEnter baseline  s skip> ");
+    }
+
+    [Fact]
+    public async Task AFailedBaseline_CanBeSkipped()
+    {
+        testbed.Failing.Add("baseline");
+
+        await RunAsync(Reports("baseline-skip"), "1\n\ns2\niOS\nSafari\nq");
+
+        testbed.Changes.Should().Be("baseline");
+        output.Should().Contain("Scope? ");
+    }
+
+    [Fact]
+    public async Task AResumedRun_OffersNoBaseline()
+    {
+        await RunAsync(Reports("baseline-resume"), NewRun + "q");
+        await RunAsync(Reports("baseline-resume"), "1\nq");
+
+        output.Should().Contain("Resuming ").And.NotContain("Enter baseline");
+    }
+
+    [Fact]
     public async Task ANewerBuild_IsOffered_AndEnterReloadsOntoIt()
     {
         testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
 
-        await RunAsync(Reports("newer"), "1\n\n2\niOS\nSafari\nq");
+        await RunAsync(Reports("newer"), "1\n\ns2\niOS\nSafari\nq");
 
-        output.Should().Contain("A newer build arrived:\n  api: abc running, new pulled\nEnter reload  s keep current> \n  $ scripts/testbed.sh reload\n  1 blocking checks only");
+        output.Should().Contain("A newer build arrived:\n  api: abc running, new pulled\nEnter reload  s keep current> \n  $ scripts/testbed.sh reload\nEnter baseline  s skip> s\n  1 blocking checks only");
         testbed.Changes.Should().Be("reload");
         ((string)Report(Path.Combine(Reports("newer"), "phone"))["build"]!["api"]!["revision"]!).Should().Be("new");
     }
@@ -272,7 +312,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"new"},"worker":null}""";
 
-        await RunAsync(Reports("keep"), "1\ns2\niOS\nSafari\nq");
+        await RunAsync(Reports("keep"), "1\nss2\niOS\nSafari\nq");
 
         testbed.Changes.Should().BeEmpty();
         ((string)Report(Path.Combine(Reports("keep"), "phone"))["build"]!["api"]!["revision"]!).Should().Be("abc");
@@ -956,8 +996,8 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("0\n9\nx\n1\n2\niOS\nSafari\nq", "phone")]
-    [InlineData("2\n0\n4\n2\nmac\nFF\nq", "laptop")]
+    [InlineData("0\n9\nx\n1\ns2\niOS\nSafari\nq", "phone")]
+    [InlineData("2\ns0\n4\n2\nmac\nFF\nq", "laptop")]
     public async Task AWrongDeviceOrScope_IsAskedAgain(string keys, string device)
     {
         await RunAsync(Reports("ask-again"), keys);
@@ -1050,6 +1090,17 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task CheckWithoutTheCases_Fails()
+    {
+        testbed.Failing.Add("cases");
+        await using var writer = new StringWriter();
+
+        (await Dispatched.RunAsync("hands-on", Wizard(Reports("check"), new ScriptedKeys(), writer).CheckAsync, writer, CancellationToken.None)).Should().Be(1);
+
+        writer.ToString().Should().Be("hands-on: cannot read the cases' ids from /repo/scripts/testbed.sh\n");
+    }
+
+    [Fact]
     public async Task ARunWithAnInvalidFile_AsksNothing()
     {
         Variant(c => c["areas"]![1]!["id"] = "session");
@@ -1066,6 +1117,8 @@ public sealed class WizardTests : IAsyncDisposable
         public string Path => inner.Path;
 
         public Task<JsonObject?> CommandsAsync(CancellationToken ct) => inner.CommandsAsync(ct);
+
+        public Task<JsonArray?> CasesAsync(CancellationToken ct) => inner.CasesAsync(ct);
 
         public Task<JsonObject?> StatusAsync(CancellationToken ct)
             => ++reads == failAt ? Task.FromResult<JsonObject?>(null) : inner.StatusAsync(ct);
