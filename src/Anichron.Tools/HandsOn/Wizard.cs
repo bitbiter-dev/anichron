@@ -31,7 +31,8 @@ internal sealed record WizardSeams(
 /// <para>
 /// A run asks for the device; when that device has an unfinished report, it resumes it at its next unanswered check,
 /// with its scope, its progress and the area's answers to undo. Otherwise it has the testbed pull the latest build and offers to reload onto it, then asks for the
-/// scope (<see cref="Scopes"/>) and the OS and browser versions.
+/// scope (<see cref="Scopes"/>) and the OS and browser versions. Either way, before the first check the testbed's API
+/// and Worker must run, fast mode left on is offered to be ended, and <c>scripts/testbed.sh phone</c> must succeed.
 /// </para>
 /// <para>
 /// Each area opens with its summary and the state to start in; then the wizard runs its setup (a failed one is tried
@@ -53,6 +54,8 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             "since the last report: issues, skips and new checks",
             (check, previous) => previous.GetValueOrDefault((string)check["id"]!, "issue") is "issue" or "skip"),
     ];
+
+    private static (string Key, string Name)[] Services => [("api", "API"), ("worker", "Worker")];
 
     private const string areaSkipped = "area skipped";
 
@@ -201,14 +204,16 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             var now = await StatusAsync(ct);
             if (!JsonNode.DeepEquals(now["build"], resumed["build"]))
                 await SayAsync($"The testbed runs another build than the report records: {Compact(now["build"])}\n");
+            await OpenAsync(now, ct);
             return;
         }
 
         await LatestBuildAsync(await StatusAsync(ct), ct);
+        var status = await StatusAsync(ct);
+        await OpenAsync(status, ct);
         var scope = await PickAsync("Scope?", Scopes, option => option.Choice, ct);
         var os = await AskAsync("OS and version?", ct);
         var browser = await AskAsync("Browser and version (or the app)?", ct);
-        var status = await StatusAsync(ct);
         var started = Now();
         Directory.CreateDirectory(Path.Combine(settings.Reports, device));
         run = new Run(
@@ -230,11 +235,48 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     }
 
     private async Task<JsonObject> StatusAsync(CancellationToken ct)
-        => await seams.Testbed.StatusAsync(ct)
+    {
+        var status = await seams.Testbed.StatusAsync(ct)
             ?? throw new ToolStopException("cannot read the testbed's status: run scripts/testbed.sh first");
+        string[] stopped = [.. Services.Where(service => status["build"]?[service.Key] is null).Select(service => service.Name)];
+        if (stopped.Length > 0)
+        {
+            throw new ToolStopException(
+                $"the testbed's {string.Join(" and ", stopped)} {(stopped.Length > 1 ? "aren't" : "isn't")} running: "
+                + "run scripts/testbed.sh first (a branch run with its DEVICE_API_IMAGE)");
+        }
 
-    private async Task<JsonNode?> KnobsAsync(CancellationToken ct)
-        => (await seams.Testbed.StatusAsync(ct) ?? throw new ToolStopException("cannot read the testbed's status"))["knobs"]?.DeepClone();
+        return status;
+    }
+
+    private async Task OpenAsync(JsonObject status, CancellationToken ct)
+    {
+        if (status["knobs"] is JsonObject { Count: > 0 } knobs)
+        {
+            await SayAsync($"The testbed is still in fast mode: {string.Join(", ", knobs.Select(knob => $"{knob.Key}={knob.Value}"))}\n");
+            var key = await ChooseAsync("Enter scripts/testbed.sh normal  s keep fast mode", "_s", 0, ct);
+            if (key.IsEnter && !await TestbedRunAsync(["normal"], ct))
+                throw new ToolStopException("fast mode could not be ended");
+        }
+
+        if (!await TestbedRunAsync(["phone"], ct))
+            throw new ToolStopException("the testbed's URL can't be opened");
+    }
+
+    private async Task<JsonObject?> AnswerStatusAsync(CancellationToken ct)
+    {
+        var status = await seams.Testbed.StatusAsync(ct);
+        if (status is null)
+            await SayAsync("  the testbed's status could not be read; recorded without its knobs and build\n");
+        return status;
+    }
+
+    private static void Stamp(JsonObject result, JsonObject? status, string at)
+    {
+        result["knobs"] = status?["knobs"]?.DeepClone();
+        result["build"] = status?["build"]?.DeepClone();
+        result["answeredAt"] = at;
+    }
 
     private async Task LatestBuildAsync(JsonObject status, CancellationToken ct)
     {
@@ -426,7 +468,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
     {
         var answered = AnsweredIds();
         var todo = list.Where(check => !answered.Contains((string)check["id"]!)).ToList();
-        var knobs = await KnobsAsync(ct);
+        var status = await AnswerStatusAsync(ct);
         var at = Now();
         Write(document =>
         {
@@ -435,8 +477,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
                 var result = Base(check, areaId);
                 result["answer"] = "skip";
                 result["reason"] = areaSkipped;
-                result["knobs"] = knobs?.DeepClone();
-                result["answeredAt"] = at;
+                Stamp(result, status, at);
                 document["results"]!.AsArray().Add(result);
             }
 
@@ -606,7 +647,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
         var (result, name, shown) = question;
         var (reportDir, stem) = (Current.Folder, Current.Stem);
         var at = Now();
-        var knobs = await KnobsAsync(ct);
+        var status = await AnswerStatusAsync(ct);
         string? log = null;
         var moved = new List<(string? From, string To)>();
         if ((string?)fields["answer"] != "ok")
@@ -634,8 +675,7 @@ internal sealed partial class Wizard(HandsOnSettings settings, WizardSeams seams
             result["log"] = log;
         if (moved.Count > 0)
             result["images"] = new JsonArray([.. moved.Select(m => JsonValue.Create(m.To))]);
-        result["knobs"] = knobs;
-        result["answeredAt"] = at;
+        Stamp(result, status, at);
         Write(document => document["results"]!.AsArray().Add(result.DeepClone()));
         answers.Add(new Answered(result, position, log, moved));
     }

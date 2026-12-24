@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status
-#                            | logs <since> <until> | expire-session <user> | unlock
-#                            | due <kind> | arities [command]... | <scenario>]
+#                            | phone | logs <since> <until> | expire-session <user>
+#                            | unlock | due <kind> | arities [command]... | <scenario>]
 #
 # The device compose (src/docker-compose.device.yml) on a made-up library,
 # ready to use (tools/media/README.md). A plain run skips each step already
@@ -20,7 +20,8 @@
 #      and alice with their storage configs, and gives them the passphrases
 #      below;
 #   7. runs `tailscale serve` when Tailscale is installed;
-#   8. prints the URL, the logins and the checklist.
+#   8. prints the URL (and its QR code when qrencode is installed), the logins
+#      and the checklist.
 # A plain run leaves the folder of every scenario that has run as it is (listed
 # in testbed/.scenarios) and prunes every other file under mira/ and alice/
 # that no case writes. `reset` wipes the database and the proxies, takes back
@@ -35,7 +36,9 @@
 # look; `crawl` only runs the crawl. Either queues it as the admin and waits up
 # to crawl_deadline for it. `down` stops the containers, keeping the database
 # and the library, and ends `tailscale serve`. DEVICE_PORT moves the API's
-# loopback port (default 8090).
+# loopback port (default 8090). `phone`, on a running testbed, does steps 7 and 8
+# again for the port the API runs on, then fails when the URL's health check
+# doesn't answer this machine; it doesn't tell whether the phone is on the tailnet.
 #
 # A branch run: an API image other than edge's, from DEVICE_API_IMAGE or the
 # running API. It runs on throwaway state (src/docker-compose.device.yml):
@@ -51,7 +54,8 @@
 #            stay signed in. The knobs stay until `normal` or `reset`.
 #   normal   deletes testbed/knobs.env and recreates the API and Worker the same way.
 #   status   prints {build, knobs}: each running container's image and revision
-#            label, and knobs.env as an object ({} in normal mode).
+#            label, and as an object the fast_knobs either container's
+#            environment sets ({} in normal mode).
 #   logs <since> <until>   prints the API's and Worker's logs between the two UTC
 #                          times (YYYY-MM-DDTHH:MM:SSZ), both included.
 #   expire-session <user>  moves the user's live refresh tokens' expiry into the past.
@@ -79,6 +83,8 @@ alice_passphrase="alice testbed passphrase"
 crawl_deadline=600
 migrate_tail=30
 due_tries=30
+# The first request to a new Tailscale name waits for its certificate.
+health_timeout=30
 knobs="$testbed/knobs.env"
 # 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
 fast_knobs=(
@@ -379,17 +385,34 @@ up() {
   announce
 }
 
-announce() {
-  local url
-  url="$(serve)"
+# show <url>: the URL to open, the logins and the checklist.
+show() {
   cat <<EOF
 
-Anichron testbed: $url
+Anichron testbed: $1
   admin  $admin_passphrase
   mira   $mira_passphrase
   alice  $alice_passphrase
 Checklist: $testbed/CHECKLIST.md
 EOF
+  if command -v qrencode >/dev/null; then
+    qrencode -t ANSIUTF8 "$1"
+  fi
+}
+
+announce() {
+  local url
+  url="$(serve)"
+  show "$url"
+}
+
+phone() {
+  local url
+  need_api
+  local_url="http://127.0.0.1:$(running_port)"
+  url="$(serve)"
+  show "$url"
+  curl -fsS --max-time "$health_timeout" -o /dev/null "$url/api/v1/healthz" || die "$url/api/v1/healthz doesn't answer"
 }
 
 existing() {
@@ -422,18 +445,29 @@ running() {
   compose ps -q "$1"
 }
 
+need_api() {
+  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
+}
+
+# running_port: the loopback port the running API is published on.
+running_port() {
+  local address
+  address="$(compose port anichron-api 8080)"
+  printf '%s\n' "${address##*:}"
+}
+
 # recreate: the API and Worker, on the image and port the API runs on now.
 recreate() {
   local image port
-  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
+  need_api
   image="$(api_image)"
-  port="$(compose port anichron-api 8080)"
-  DEVICE_API_IMAGE="$(device_image "$image")" DEVICE_PORT="${port##*:}" \
+  port="$(running_port)"
+  DEVICE_API_IMAGE="$(device_image "$image")" DEVICE_PORT="$port" \
     compose up --detach --wait --no-deps --force-recreate anichron-api anichron-worker
 }
 
 fast() {
-  [ -n "$(running anichron-api)" ] || die "the API isn't running: run scripts/testbed.sh first"
+  need_api
   printf '%s\n' "${fast_knobs[@]}" >"$knobs"
   recreate
   say "fast mode: $(paste -sd ' ' "$knobs")"
@@ -508,23 +542,27 @@ SQL
   say "$1 is queued ($backdated finished items backdated)"
 }
 
-# build_of <service>: {image, revision} of the running container, or null.
-build_of() {
+# state_of <service>: {build, knobs} of the running container: its {image, revision}, and the fast_knobs
+# its environment sets. build is null when it isn't running.
+state_of() {
   local id
   id="$(running "$1")"
   if [ -z "$id" ]; then
-    echo null
+    echo '{"build": null, "knobs": {}}'
     return
   fi
-  docker inspect "$id" | jq '.[0].Config | {image: .Image, revision: (.Labels["org.opencontainers.image.revision"] // null)}'
+  docker inspect "$id" | jq -c --args '.[0].Config
+    | {build: {image: .Image, revision: (.Labels["org.opencontainers.image.revision"] // null)},
+       knobs: ([.Env[]? | capture("^(?<key>[^=]+)=(?<value>.*)$") | select(.key | IN($ARGS.positional[]))] | from_entries)}' \
+    "${fast_knobs[@]%%=*}"
 }
 
 status() {
-  local knob_lines=""
-  [ -f "$knobs" ] && knob_lines="$(cat "$knobs")"
-  jq -nc --argjson api "$(build_of anichron-api)" --argjson worker "$(build_of anichron-worker)" --arg knobs "$knob_lines" \
-    '{build: {api: $api, worker: $worker},
-      knobs: ($knobs | split("\n") | map(select(length > 0) | capture("^(?<key>[^=]+)=(?<value>.*)$")) | from_entries)}'
+  local api worker
+  api="$(state_of anichron-api)"
+  worker="$(state_of anichron-worker)"
+  jq -nc --argjson api "$api" --argjson worker "$worker" \
+    '{build: {api: $api.build, worker: $worker.build}, knobs: ($api.knobs + $worker.knobs)}'
 }
 
 down() {
@@ -581,6 +619,7 @@ case "${1:-}" in
   fast) fast ;;
   normal) normal ;;
   status) status ;;
+  phone) phone ;;
   expire-session) expire_session "$2" ;;
   unlock) unlock ;;
   due) due "$2" ;;
@@ -590,7 +629,7 @@ case "${1:-}" in
     build_image
     names="$(scenarios)"
     if ! jq -e --arg s "$1" 'index($s)' <<<"$names" >/dev/null; then
-      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | logs <since> <until> | expire-session <user> | unlock | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
+      echo "usage: scripts/testbed.sh [reset | reload | pull | crawl | down | fast | normal | status | phone | logs <since> <until> | expire-session <user> | unlock | due <kind> | <scenario>]; scenarios: $(jq -r 'join(", ")' <<<"$names")" >&2
       exit 2
     fi
     scenario "$1"

@@ -21,6 +21,8 @@ Each result is a **finding**, a **listed skip**, or neither:
 - **Listed skip:** every `skip`, with its `reason` or "no reason given". A skipped area (`tools/hands-on/README.md`, `shownAt`) is listed once. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
 - `ok` is neither.
 
+A finding's build is its result's `build`: "unknown" when that is `null`, and the report's only when the result has no `build` field.
+
 Number the findings F1, F2, … in report order. For each finding, resolve its `images` and `log` against the report's folder, as given. Look at the images (a HEIC first converted with `sips -s format jpeg` into `<dir>`), and read the log: the wizard's testbed commands, then the API's and Worker's logs from `shownAt` to `answeredAt`. They inform the cause and the size. Done when every result is placed and every finding's attachments are read.
 
 ## 2. Find what open issues already cover
@@ -74,14 +76,14 @@ Images and logs stay in the report's folder: an issue or comment names the repor
 
 In this order, one write at a time, keeping each new issue's number and database id:
 
-1. **Issues,** parents first. Each body has the requirement with its acceptance criteria, `## First caller` and `## Design` (design-process.md, "What every issue carries"), and links its findings by check id, the report's file, device and build.
+1. **Issues,** parents first. Each body has the requirement with its acceptance criteria, `## First caller` and `## Design` (design-process.md, "What every issue carries"), and links its findings by check id, the report's file, the device and the finding's build.
    - **Type:** `bug` for a failure, `enhancement` for a change request.
    - **Priority:** `high-priority` on every issue of a blocking failure; a parent's children carry it too.
    - **State:** by design-process.md's labelling rule; `needs-triage` when the grilling left a question open.
    - **Milestone:** `--milestone` as confirmed.
    - **Readiness:** `gh issue view <n> --json number,labels,body,comments | scripts/issue-readiness.sh` exits 0 for a `ready-for-agent` issue before the next one is created. On a failure, fix the body.
 2. **Children:** each one a sub-issue of its parent: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`. Where one child needs another first, a native edge (`docs/agents/issue-tracker.md`, "Blocking").
-3. **Comments** on the covering issues, one per finding: its check id, device, build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, and a covered blocking failure adds `high-priority`.
+3. **Comments** on the covering issues, one per finding: its check id, device, the finding's build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, and a covered blocking failure adds `high-priority`.
 4. **Orders:** insert each new issue into its milestone description's order at the confirmed place (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
 
 Done when every confirmed row exists on GitHub.
