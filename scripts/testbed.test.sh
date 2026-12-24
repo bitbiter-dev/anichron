@@ -48,7 +48,7 @@ case "\$args" in
   *' psql '*)
     cat >> "$work/psql-in"
     if [ -s "$work/psql-queue" ]; then
-      head -n 1 "$work/psql-queue"; sed -i.bak 1d "$work/psql-queue"
+      answer="\$(head -n 1 "$work/psql-queue")"; sed -i.bak 1d "$work/psql-queue"; echo "\$answer"
     else
       cat "$work/psql-out"
     fi ;;

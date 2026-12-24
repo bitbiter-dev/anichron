@@ -81,20 +81,7 @@ public sealed class EfWorkQueue(AnichronDbContext db, IClock clock, IGuidFactory
             return await TrySaveAsync(item, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (item.RequestedBy is { } userId)
-        {
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR KEY SHARE
-                """, ct);
-        }
-
-        if (item.StorageConfigId is not { } configId)
-            return await SaveAndCommitAsync(item, tx, ct);
-
-        var enabled = await db.Database.SqlQuery<bool>($"""
-            SELECT NOT "IsDisabled" AS "Value" FROM "StorageConfigs" WHERE "Id" = {configId} FOR SHARE
-            """).ToListAsync(ct);
-        if (enabled is not [true])
+        if (!await db.LockRequesterThenConfigAsync(item.RequestedBy, item.StorageConfigId, ct))
             return new Insert(Settled: true, Enqueued: null);
 
         return await SaveAndCommitAsync(item, tx, ct);
