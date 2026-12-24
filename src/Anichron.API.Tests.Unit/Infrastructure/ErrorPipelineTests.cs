@@ -113,6 +113,21 @@ public sealed class ErrorPipelineTests
     }
 
     [Fact]
+    public async Task ADeadlock_IsAServiceUnavailableProblemLoggedWithItsSqlStateAsync()
+    {
+        await using var app = await StartThrowingAsync(new DbUpdateException(
+            "An error occurred while saving", new PostgresException("deadlock detected", "ERROR", "ERROR", "40P01")));
+
+        using var response = await GetBoomAsync(app);
+
+        await ProblemAssertions.AssertProblemAsync(response, 503, "service_unavailable", Unavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(5));
+        var record = logs.GetSnapshot().Should().ContainSingle(entry => entry.Level >= LogLevel.Warning).Which;
+        (record.Level, record.Exception).Should().Be((LogLevel.Warning, null));
+        record.Message.Should().Be("GET /api/v1/boom answered 503: the database answered 40P01 (deadlock detected).");
+    }
+
+    [Fact]
     public async Task AServerError_LogsAnErrorWithTheExceptionAsync()
     {
         var exception = new InvalidOperationException("boom");

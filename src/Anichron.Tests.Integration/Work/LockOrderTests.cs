@@ -1,3 +1,4 @@
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Time;
@@ -346,5 +347,65 @@ public sealed class LockOrderTests(PostgresServer server)
 
         deleted.Should().Be(1);
         (await work.ItemsAsync(Ct)).Should().ContainSingle().Which.Id.Should().Be(locked);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_FirstStarWhileTheOwnersDeletionHoldsThem_AnswersNullAndTheUserIsDeletedAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        var asset = await work.AssetAsync(configs[0], "beach.jpg", Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+
+        var stopping = work.StopUserAsync(user, Ct);
+        var stopper = await gate.BlockedByAsync(gate.Backend, stopping, Ct);
+        var starring = work.ApplyAsync(user, asset, new InteractionChange(Starred: true, null, null), Ct);
+        await gate.BlockedByAsync(stopper, starring, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(stopping, starring).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping, await starring).Should().Be((UserStopOutcome.Deleted, null));
+        (await work.UserExistsAsync(user, Ct)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SetHiddenAsync_TwoNewRowsWhileTheirConfigsRemovalHoldsIt_AppliesNothingAndTheConfigIsDeletedAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        Guid[] assets = [await work.AssetAsync(configs[0], "beach.jpg", Ct), await work.AssetAsync(configs[0], "sunset.jpg", Ct)];
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+
+        var removing = work.StopAsync(configs[0], StopAction.Remove, Ct);
+        var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
+        var hiding = work.SetHiddenAsync(user, assets, Ct);
+        await gate.BlockedByAsync(remover, hiding, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(removing, hiding).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await removing).Should().Be(StopOutcome.Removed);
+        (await hiding).Should().BeEmpty();
+        (await work.FindConfigAsync(configs[0], Ct)).Should().BeNull();
+        (await work.InteractionsAsync(Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ExistingRowWhileItsConfigsRemovalHoldsIt_AnswersNullAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        var asset = await work.AssetAsync(configs[0], "beach.jpg", Ct);
+        await work.ApplyAsync(user, asset, new InteractionChange(null, Liked: true, null), Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+
+        var removing = work.StopAsync(configs[0], StopAction.Remove, Ct);
+        var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
+        var starring = work.ApplyAsync(user, asset, new InteractionChange(Starred: true, null, null), Ct);
+        await gate.BlockedByAsync(remover, starring, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(removing, starring).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await removing, await starring).Should().Be((StopOutcome.Removed, null));
+        (await work.InteractionsAsync(Ct)).Should().BeEmpty();
     }
 }

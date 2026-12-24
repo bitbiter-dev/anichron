@@ -1,5 +1,6 @@
 using Anichron.Core;
 using Anichron.Core.Data;
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Work;
@@ -149,12 +150,13 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
         await owner.Database.ExecuteSqlRawAsync("""VACUUM "WorkItems" """, ct);
     }
 
-    public async Task AssetAsync(Guid storageConfigId, string name, CancellationToken ct)
+    public async Task<Guid> AssetAsync(Guid storageConfigId, string name, CancellationToken ct)
     {
         await using var db = CreateDbContext();
+        var id = Guid.NewGuid();
         db.MediaAssets.Add(new MediaAsset
         {
-            Id = Guid.NewGuid(),
+            Id = id,
             StorageConfigId = storageConfigId,
             FilePath = name,
             FileName = name,
@@ -162,6 +164,25 @@ internal sealed class WorkDatabase(string connectionString) : IDbContextFactory<
             MediaType = MediaType.Image,
         });
         await db.SaveChangesAsync(ct);
+        return id;
+    }
+
+    public async Task<InteractionState?> ApplyAsync(Guid userId, Guid assetId, InteractionChange change, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await new EfAssetInteractionWriter(db, TimeProvider.System).ApplyAsync(userId, assetId, change, ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> SetHiddenAsync(Guid userId, IReadOnlyCollection<Guid> assetIds, CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await new EfAssetInteractionWriter(db, TimeProvider.System).SetHiddenAsync(userId, assetIds, true, ct);
+    }
+
+    public async Task<List<AssetInteraction>> InteractionsAsync(CancellationToken ct)
+    {
+        await using var db = CreateDbContext();
+        return await db.Interactions.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
     }
 
     public async Task<bool> UserExistsAsync(Guid id, CancellationToken ct)
