@@ -10,6 +10,9 @@ public sealed class WizardTests : IAsyncDisposable
     /// <summary>The device, the scope and the versions of a new run on the phone, all checks.</summary>
     private const string NewRun = "1\n2\niOS\nSafari\n";
 
+    /// <summary>The device, its newest unfinished run, and Enter to resume it.</summary>
+    private const string Resume = "1\n1\n\n";
+
     private readonly ScratchDirectory work = new(Path.GetTempPath(), "hands-on-");
     private readonly string root;
     private readonly FakeTestbed testbed = new();
@@ -53,7 +56,9 @@ public sealed class WizardTests : IAsyncDisposable
 
     private static string Read(string path) => File.ReadAllText(path);
 
-    private static JsonNode Report(string folder) => JsonNode.Parse(Read(Directory.GetFiles(folder, "*.json").Single()))!;
+    private static string ReportFile(string folder) => Directory.GetFiles(folder, "*.json").Single();
+
+    private static JsonNode Report(string folder) => JsonNode.Parse(Read(ReportFile(folder)))!;
 
     private static string Answers(JsonNode report)
         => string.Join(',', report["results"]!.AsArray().Select(r => $"{r!["id"]} {r["answer"]}"));
@@ -66,7 +71,16 @@ public sealed class WizardTests : IAsyncDisposable
         return copy.ToJsonString();
     }
 
-    private static string Stem(string folder) => Path.GetFileNameWithoutExtension(Directory.GetFiles(folder, "*.json").Single());
+    private static string Stem(string folder) => Path.GetFileNameWithoutExtension(ReportFile(folder));
+
+    private async Task<string> WriteReportAsync(string reports, string name, string text)
+    {
+        var phone = Path.Combine(Reports(reports), "phone");
+        Directory.CreateDirectory(phone);
+        var file = Path.Combine(phone, $"{name}.json");
+        await File.WriteAllTextAsync(file, text, TestContext.Current.CancellationToken);
+        return file;
+    }
 
     private void Variant(Action<JsonNode> change)
     {
@@ -145,7 +159,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("text"), "1\n2\niOS <26> \"é\"\nSafari & co\nq");
 
-        var text = Read(Directory.GetFiles(Path.Combine(Reports("text"), "phone"), "*.json").Single());
+        var text = Read(ReportFile(Path.Combine(Reports("text"), "phone")));
         text.Should().StartWith("{\n  \"device\": \"phone\",\n").And.EndWith("\n}\n")
             .And.Contain("\n  \"os\": \"iOS <26> \\\"é\\\"\",\n  \"browser\": \"Safari & co\",\n")
             .And.Contain("\n  \"finished\": null,\n");
@@ -188,13 +202,12 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task SinceTheLastReport_AsksIssuesSkipsAndNewChecks()
     {
         var phone = Path.Combine(Reports("since"), "phone");
-        Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue"},{"id":"session.b","answer":"skip"},{"id":"home.a","answer":"ok"}]}
-            """, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), /*lang=json,strict*/ """
-            {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"ok"},{"id":"home.a","answer":"issue"},{"id":"home.anything-else","answer":"note"}]}
-            """, TestContext.Current.CancellationToken);
+        await WriteReportAsync("since", "20260101T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"skip","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"}]}
+            """);
+        await WriteReportAsync("since", "20260102T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.anything-else","answer":"note","answeredAt":"2026-01-02T00:05:00Z"}]}
+            """);
         await File.WriteAllTextAsync(Path.Combine(phone, "notes.txt"), "not a report", TestContext.Current.CancellationToken);
 
         (await RunAsync(Reports("since"), "1\n3\niOS\nSafari\n\n\n\n\n\n\n\n")).Should().Be(0);
@@ -218,33 +231,177 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AResumedReportWithAnUnknownScope_StopsTheRun()
     {
-        var phone = Path.Combine(Reports("unknown-scope"), "phone");
-        Directory.CreateDirectory(phone);
-        var file = Path.Combine(phone, "20260101T000000Z.json");
-        await File.WriteAllTextAsync(file, /*lang=json,strict*/ """
+        var file = await WriteReportAsync("unknown-scope", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"every","build":null,"finished":null,"results":[]}
-            """, TestContext.Current.CancellationToken);
+            """);
 
-        (await RunAsync(Reports("unknown-scope"), "1\nq")).Should().Be(1);
+        (await RunAsync(Reports("unknown-scope"), Resume)).Should().Be(1);
 
-        output.Should().EndWith($"Device? hands-on: {file} has an unknown scope: every\n");
+        output.Should().EndWith($"Enter resume  a abandon  b back  q stop> \nhands-on: {file} has an unknown scope: every\n");
     }
 
     [Fact]
     public async Task SinceTheLastReport_CountsOnlyFinishedReports()
     {
-        var phone = Path.Combine(Reports("since-unfinished"), "phone");
-        Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+        await WriteReportAsync("since-unfinished", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"all","build":null,"finished":null,"results":[{"id":"session.a","area":"session","answer":"ok"}]}
-            """, TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260102T000000Z.json"), /*lang=json,strict*/ """
+            """);
+        await WriteReportAsync("since-unfinished", "20260102T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"since-last","build":null,"finished":null,"results":[]}
-            """, TestContext.Current.CancellationToken);
+            """);
 
-        await RunAsync(Reports("since-unfinished"), "1\n\nq");
+        await RunAsync(Reports("since-unfinished"), Resume + "\nq");
 
         output.Should().Contain("Resuming ").And.Contain("[Session 1/2 · run 1/4] session.a");
+    }
+
+    [Fact]
+    public async Task UnfinishedRuns_AreListedNewestFirst_WithTheirCountsStartAndBuild()
+    {
+        await WriteReportAsync("menu", "20260101T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"all","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
+            """);
+        await WriteReportAsync("menu", "20260102T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"every","started":"2026-01-02T00:00:00Z","build":null,"finished":null,"results":[{"id":"session.a","answer":"ok"}]}
+            """);
+        await WriteReportAsync("menu", "20260103T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"since-last","started":"2026-01-03T00:00:00Z","build":{"api":{"image":"api:edge","revision":null},"worker":null},"finished":null,"results":[{"id":"home.b","answer":"ok"}]}
+            """);
+        await WriteReportAsync("menu", "20260104T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"blocking","started":"2026-01-04T00:00:00Z","build":{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"1234567"}},"finished":null,"results":[]}
+            """);
+        await WriteReportAsync("menu", "20260105T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"all","started":"2026-01-05T00:00:00Z","build":{"api":{"image":"api:edge","revision":"62ded76abcdef"},"worker":{"image":"worker:edge","revision":"0123456789"}},"finished":null,"results":[{"id":"session.a","answer":"skip","reason":"area skipped"},{"id":"session.b","answer":"skip","reason":"area skipped"},{"id":"session.gone","answer":"ok"},{"id":"session.anything-else","answer":"note"}]}
+            """);
+
+        (await RunAsync(Reports("menu"), "1\n")).Should().Be(0);
+
+        output.Should().EndWith(
+            "Device? Unfinished runs:\n"
+            + "  1 started 2026-01-05T00:00:00Z, all checks: 2 of 4 answered, api 62ded76, worker 0123456\n"
+            + "  2 started 2026-01-04T00:00:00Z, blocking checks only: 0 of 2 answered, api abc, worker 1234567\n"
+            + "  3 started 2026-01-03T00:00:00Z, since the last report: issues, skips and new checks: 1 of 2 answered, api none, worker none\n"
+            + "  4 started 2026-01-02T00:00:00Z, every: unknown scope, api none, worker none\n"
+            + "  5 start a new run\n"
+            + "Which run? \nStopped.\n");
+    }
+
+    [Fact]
+    public async Task WithNoUnfinishedRun_NoMenuIsShown()
+    {
+        await RunAsync(Reports("no-menu"), NewRun + "s\n\n\n\n");
+
+        await RunAsync(Reports("no-menu"), "1\nq");
+
+        output.Should().Contain("Device? Pulling the latest build:\n").And.NotContain("Unfinished runs");
+    }
+
+    [Fact]
+    public async Task AnOlderUnfinishedRun_CanBeResumed()
+    {
+        await RunAsync(Reports("older"), NewRun + "\nr\nq");
+        var older = ReportFile(Path.Combine(Reports("older"), "phone"));
+        await RunAsync(Reports("older"), "1\n2\n1\niOS\nSafari\nq");
+
+        await RunAsync(Reports("older"), "1\n2\n\nq");
+
+        output.Should().Contain($"Enter resume  a abandon  b back  q stop> \nResuming {older} (all).\n").And.Contain("== Session (area 1 of 2) ==");
+    }
+
+    [Fact]
+    public async Task ANewRun_LeavesTheUnfinishedOneAsItIs()
+    {
+        var reports = Reports("start-new");
+        await RunAsync(reports, NewRun + "\nr\nq");
+        var file = ReportFile(Path.Combine(reports, "phone"));
+        var before = Read(file);
+
+        await RunAsync(reports, "1\n2\n1\niOS\nSafari\nq");
+
+        Read(file).Should().Be(before);
+        output.Should().Contain("Which run? Pulling the latest build:\n");
+        var started = Directory.GetFiles(Path.Combine(reports, "phone"), "*.json").Single(other => other != file);
+        ((string)JsonNode.Parse(Read(started))!["scope"]!).Should().Be("blocking");
+    }
+
+    [Fact]
+    public async Task B_ShowsTheMenuAgain_AndQStops()
+    {
+        await RunAsync(Reports("back"), NewRun + "q");
+        var file = ReportFile(Path.Combine(Reports("back"), "phone"));
+        var before = Read(file);
+
+        (await RunAsync(Reports("back"), "1\n1\nb1\nq")).Should().Be(0);
+
+        output.Split("Unfinished runs:\n").Should().HaveCount(3);
+        output.Should().EndWith("Enter resume  a abandon  b back  q stop> q\n\nStopped.\n");
+        Read(file).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task AnAbandonedRun_IsMarkedFinished_WithNothingElseChanged_AndANewRunStarts()
+    {
+        var reports = Reports("abandon");
+        await RunAsync(reports, NewRun + "\nr\nq");
+        var file = ReportFile(Path.Combine(reports, "phone"));
+        var before = JsonNode.Parse(Read(file))!;
+
+        await RunAsync(reports, "1\n1\na");
+
+        var after = JsonNode.Parse(Read(file))!;
+        ((string)after["finished"]!).Should().MatchRegex(@"^2026-03-01T10:\d\d:\d\dZ$");
+        ((bool)after["abandoned"]!).Should().BeTrue();
+        Without(after, "finished", "abandoned").Should().Be(Without(before, "finished"));
+        output.Should().Contain($"q stop> a\nAbandoned {file}.\nPulling the latest build:\n", "with nothing left, a new run starts");
+        testbed.Changes.Should().BeEmpty("an abandon runs no reset");
+    }
+
+    [Fact]
+    public async Task AfterAnAbandon_TheMenuShowsWhatIsLeft()
+    {
+        await WriteReportAsync("left", "20260101T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"all","started":"2026-01-01T00:00:00Z","build":null,"finished":null,"results":[]}
+            """);
+        var unknown = await WriteReportAsync("left", "20260102T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"every","started":"2026-01-02T00:00:00Z","build":null,"finished":null,"results":[]}
+            """);
+
+        await RunAsync(Reports("left"), "1\n1\na");
+
+        output.Should().EndWith(
+            $"Abandoned {unknown}.\nUnfinished runs:\n"
+            + "  1 started 2026-01-01T00:00:00Z, all checks: 0 of 4 answered, api none, worker none\n"
+            + "  2 start a new run\nWhich run? \nStopped.\n");
+    }
+
+    [Fact]
+    public async Task SinceTheLastReport_TakesAnAbandonedRunsAnswers_AndKeepsEarlierOnesForTheRest()
+    {
+        await WriteReportAsync("since-abandoned", "20260101T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","finished":"2026-01-01T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
+            """);
+        await WriteReportAsync("since-abandoned", "20260102T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","scope":"all","started":"2026-01-02T00:00:00Z","build":null,"finished":null,"results":[{"id":"session.a","area":"session","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}]}
+            """);
+
+        await RunAsync(Reports("since-abandoned"), "1\n1\na3\niOS\nSafari\n\n\nq");
+
+        output.Should().NotContain("== Session").And.Contain("[Home 1/2 · run 1/2] home.a").And.Contain("[Home 2/2 · run 2/2] home.b");
+    }
+
+    [Fact]
+    public async Task SinceTheLastReport_TakesTheLatestAnswer_NotTheLatestStartedReports()
+    {
+        await WriteReportAsync("since-answered", "20260101T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","finished":"2026-01-03T00:10:00Z","results":[{"id":"session.a","answer":"ok","answeredAt":"2026-01-03T00:05:00Z"},{"id":"session.b","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}]}
+            """);
+        await WriteReportAsync("since-answered", "20260102T000000Z", /*lang=json,strict*/ """
+            {"device":"phone","finished":"2026-01-02T00:10:00Z","results":[{"id":"session.a","answer":"issue","answeredAt":"2026-01-02T00:05:00Z"},{"id":"session.b","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"},{"id":"home.a","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}]}
+            """);
+
+        await RunAsync(Reports("since-answered"), "1\n3\niOS\nSafari\n\nq");
+
+        output.Should().NotContain("== Session").And.Contain("[Home 1/1 · run 1/1] home.b");
     }
 
     [Theory]
@@ -271,7 +428,7 @@ public sealed class WizardTests : IAsyncDisposable
         var before = Report(Path.Combine(reports, "phone")).ToJsonString();
         testbed.Build = /*lang=json,strict*/ """{"api":null,"worker":null}""";
 
-        (await RunAsync(reports, "1\n")).Should().Be(1);
+        (await RunAsync(reports, Resume)).Should().Be(1);
 
         output.Should().Contain("the testbed's API and Worker aren't running").And.NotContain("another build");
         Report(Path.Combine(reports, "phone")).ToJsonString().Should().Be(before);
@@ -302,7 +459,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("phone-resume"), NewRun + "q");
 
-        await RunAsync(Reports("phone-resume"), "1\nq");
+        await RunAsync(Reports("phone-resume"), Resume + "q");
 
         testbed.Calls.Should().Equal("status", "phone");
         output.Should().Contain("  $ scripts/testbed.sh phone\n\n== Session");
@@ -337,7 +494,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Fast = true;
         testbed.Knobs["Worker__WorkLeaseSeconds"] = "15";
 
-        await RunAsync(Reports("knobs-resume"), "1\nsq");
+        await RunAsync(Reports("knobs-resume"), Resume + "sq");
 
         output.Should().Contain("fast mode: JWT__ACCESSTOKENMINUTES=1, Worker__WorkLeaseSeconds=15\n").And.Contain("keep fast mode> s\n  $ scripts/testbed.sh phone\n");
         testbed.Changes.Should().BeEmpty();
@@ -363,8 +520,8 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(reports, NewRun + "\nr\nq");
         testbed.Build = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"later"},"worker":{"image":"worker:edge","revision":null}}""";
 
-        await RunAsync(reports, "1\n\n\nq");
-        await RunAsync(reports, "1\n\ns");
+        await RunAsync(reports, Resume + "\n\nq");
+        await RunAsync(reports, Resume + "\ns");
 
         var doc = Report(Path.Combine(reports, "phone"));
         string.Join(',', doc["results"]!.AsArray().Select(r => $"{r!["id"]} {r["build"]!["api"]!["revision"]}"))
@@ -501,7 +658,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task ARunStoppedAfterAnAreaSkip_ResumesWithoutAskingThatArea()
     {
         await RunAsync(Reports("skip-resume"), NewRun + "sq");
-        await RunAsync(Reports("skip-resume"), "1\n\n\n\n\n");
+        await RunAsync(Reports("skip-resume"), Resume + "\n\n\n\n");
 
         output.Should().NotContain("== Session");
         Answers(Report(Path.Combine(Reports("skip-resume"), "phone"))).Should().Be("session.a skip,session.b skip,home.a ok,home.b ok");
@@ -731,7 +888,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task U_AfterAResume_TakesBackTheResumedAreasAnswers_AndAsksAgain()
     {
         await RunAsync(Reports("undo-resume"), NewRun + "\nr\nq");
-        await RunAsync(Reports("undo-resume"), "1\n\nuq");
+        await RunAsync(Reports("undo-resume"), Resume + "\nuq");
 
         Answers(Report(Path.Combine(Reports("undo-resume"), "phone"))).Should().BeEmpty();
         output.Should().Contain("[Session 2/2 · run 2/4] session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> u\n  took back session.a: ok\n")
@@ -742,7 +899,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task U_AfterAResume_TakesBackTheLastAnswered_NotTheReportsFirst()
     {
         await RunAsync(Reports("undo-order"), NewRun + "\nr\niX\nY\n\nq");
-        await RunAsync(Reports("undo-order"), "1\nu");
+        await RunAsync(Reports("undo-order"), Resume + "u");
 
         output.Should().Contain("took back session.b: issue\n  $ scripts/testbed.sh fast\n\n[Session 2/2 · run 2/4] session.b", "an undo back into a check runs the setup first");
     }
@@ -753,7 +910,7 @@ public sealed class WizardTests : IAsyncDisposable
         timeline.Clock.AutoAdvanceAmount = TimeSpan.Zero;
         await RunAsync(Reports("undo-tie"), NewRun + "\nr\n\nq");
         timeline.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
-        await RunAsync(Reports("undo-tie"), "1\nu");
+        await RunAsync(Reports("undo-tie"), Resume + "u");
 
         output.Should().Contain("took back session.b: ok");
     }
@@ -766,7 +923,7 @@ public sealed class WizardTests : IAsyncDisposable
         await File.WriteAllTextAsync(Path.Combine(drop, "shot.png"), "", TestContext.Current.CancellationToken);
         await RunAsync(Reports("undo-image"), NewRun + $"\nrnx\n{drop}/shot.png\n\nq");
 
-        await RunAsync(Reports("undo-image"), "1\n\nuq");
+        await RunAsync(Reports("undo-image"), Resume + "\nuq");
 
         var phone = Path.Combine(Reports("undo-image"), "phone");
         var kept = Path.Combine(phone, Stem(phone), "session.a-1.png");
@@ -781,7 +938,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("skip-new"), NewRun + "sq");
         Variant(c => c["areas"]![0]!["checks"]!.AsArray().Add(JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
 
-        await RunAsync(Reports("skip-new"), "1\n\nq");
+        await RunAsync(Reports("skip-new"), Resume + "\nq");
 
         output.Should().Contain("[Session 3/3 · run 3/5] session.new\nNew\nEnter ok  i issue  s skip  n note  q stop> q");
     }
@@ -792,7 +949,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("added"), NewRun + "\nr\nq");
         Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
 
-        await RunAsync(Reports("added"), "1\n\n\nq");
+        await RunAsync(Reports("added"), Resume + "\n\nq");
 
         output.Should().Contain("[Session 1/3 · run 1/5] session.new").And.Contain("[Session 3/3 · run 3/5] session.b")
             .And.NotContain("] session.a");
@@ -802,7 +959,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AnAreaWhoseAnythingElseEnded_IsNotAskedAgainOnResume()
     {
         await RunAsync(Reports("ended"), NewRun + "\nr\n\n\nq");
-        await RunAsync(Reports("ended"), "1\n\n\n\n\n");
+        await RunAsync(Reports("ended"), Resume + "\n\n\n\n");
 
         output.Should().NotContain("== Session").And.Contain("[Home 1/2 · run 3/4] home.a");
         var doc = Report(Path.Combine(Reports("ended"), "phone"));
@@ -814,8 +971,8 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task APartlyAnsweredAreaSkippedOnResume_KeepsItsAnswers_AndIsNotAskedAgain()
     {
         await RunAsync(Reports("partly"), NewRun + "\nr\nq");
-        await RunAsync(Reports("partly"), "1\nsq");
-        await RunAsync(Reports("partly"), "1\nq");
+        await RunAsync(Reports("partly"), Resume + "sq");
+        await RunAsync(Reports("partly"), Resume + "q");
 
         output.Should().NotContain("== Session").And.Contain("== Home (area 2 of 2) ==");
         var doc = Report(Path.Combine(Reports("partly"), "phone"));
@@ -827,7 +984,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task ARunStoppedAtALaterAreasAnythingElse_AsksItAgainOnResume()
     {
         await RunAsync(Reports("else-home"), NewRun + "\nr\n\n\n\n\n\nq");
-        await RunAsync(Reports("else-home"), "1\n");
+        await RunAsync(Reports("else-home"), Resume);
 
         output.Should().NotContain("== Session").And.Contain("== Home ==\nTap around: Scroll.\nAnything else?");
     }
@@ -837,9 +994,9 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("undo-latest"), NewRun + "\nr\nq");
         Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
-        await RunAsync(Reports("undo-latest"), "1\n\n\nq");
+        await RunAsync(Reports("undo-latest"), Resume + "\n\nq");
 
-        await RunAsync(Reports("undo-latest"), "1\n\nuq");
+        await RunAsync(Reports("undo-latest"), Resume + "\nuq");
 
         output.Should().Contain("took back session.new: ok\n\n[Session 1/3 · run 1/5] session.new");
     }
@@ -849,7 +1006,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("else-old-note"), NewRun + "\nr\n\nnearly\n\nq");
 
-        await RunAsync(Reports("else-old-note"), "1\nu\nq");
+        await RunAsync(Reports("else-old-note"), Resume + "u\nq");
 
         Answers(Report(Path.Combine(Reports("else-old-note"), "phone"))).Should().Be("session.a ok,session.b ok");
         output.Should().Contain("took back session.anything-else: note\nAnything else? i issue  n note  u undo  Enter done  q stop> \n\n== Home (area 2 of 2) ==");
@@ -861,7 +1018,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("gone"), NewRun + "\nr\n\nq");
         Variant(c => c["areas"]![0]!["checks"] = new JsonArray());
 
-        await RunAsync(Reports("gone"), "1\nuuse\nq");
+        await RunAsync(Reports("gone"), Resume + "uuse\nq");
 
         output.Should().Contain("took back session.a: ok\nAnything else? i issue  n note  Enter done  q stop> \n\n== Home (area 1 of 1) ==");
         Answers(Report(Path.Combine(Reports("gone"), "phone"))).Should().BeEmpty();
@@ -871,12 +1028,11 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AReportWithoutAreasDone_IsResumed_AndGainsThem()
     {
         var phone = Path.Combine(Reports("old"), "phone");
-        Directory.CreateDirectory(phone);
-        await File.WriteAllTextAsync(Path.Combine(phone, "20260101T000000Z.json"), /*lang=json,strict*/ """
+        await WriteReportAsync("old", "20260101T000000Z", /*lang=json,strict*/ """
             {"device":"phone","scope":"blocking","build":{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":null}},"finished":null,"results":[]}
-            """, TestContext.Current.CancellationToken);
+            """);
 
-        (await RunAsync(Reports("old"), "1\n\nr\n\n\n\n\n")).Should().Be(0);
+        (await RunAsync(Reports("old"), Resume + "\nr\n\n\n\n\n")).Should().Be(0);
 
         Report(phone)["areasDone"]!.ToJsonString().Should().Be("""["session","home"]""");
     }
@@ -909,7 +1065,7 @@ public sealed class WizardTests : IAsyncDisposable
         stopped["results"]!.AsArray().Should().HaveCount(1);
         output.Should().EndWith($"\nStopped. Run scripts/hands-on.sh again to resume {Directory.GetFiles(phone).Single()}.\n  $ scripts/testbed.sh normal\n  $ scripts/testbed.sh unlock\n");
 
-        (await RunAsync(reports, "1\n\nsno time\n\n\n\n\n\n")).Should().Be(0);
+        (await RunAsync(reports, Resume + "\nsno time\n\n\n\n\n\n")).Should().Be(0);
 
         testbed.Changes.Should().Be("fast,normal,unlock", "the resumed run reruns the area's setup");
         output.Should().Contain("Resuming ").And.Contain("[Session 2/2 · run 2/4] session.b")
@@ -937,7 +1093,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(reports, NewRun + "q");
         testbed.Build = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"later"},"worker":{"image":"worker:edge","revision":null}}""";
 
-        await RunAsync(reports, "1\nq");
+        await RunAsync(reports, Resume + "q");
 
         output.Should().Contain("The testbed runs another build than the report records: {\"api\":{\"image\":\"api:edge\",\"revision\":\"later\"},\"worker\":{\"image\":\"worker:edge\",\"revision\":null}}\n");
     }
@@ -946,7 +1102,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task ARunStoppedAtAnythingElse_AsksItAgainOnResume_WithoutTheSetup()
     {
         await RunAsync(Reports("else"), NewRun + "\nr\n\nq");
-        await RunAsync(Reports("else"), "1\nenlater\n\n\n\n\n\n\n");
+        await RunAsync(Reports("else"), Resume + "enlater\n\n\n\n\n\n\n");
 
         Answers(Report(Path.Combine(Reports("else"), "phone"))).Should().Be("session.a ok,session.b ok,session.anything-else note,home.a ok,home.b ok");
         testbed.Changes.Should().BeEmpty();
@@ -967,7 +1123,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task UAtAResumedAnythingElse_TakesBackItsNote()
     {
         await RunAsync(Reports("else-undo"), NewRun + "\nr\n\nq");
-        await RunAsync(Reports("else-undo"), "1\nnlater\n\nu\n\n\n\n\n");
+        await RunAsync(Reports("else-undo"), Resume + "nlater\n\nu\n\n\n\n\n");
 
         Answers(Report(Path.Combine(Reports("else-undo"), "phone"))).Should().Be("session.a ok,session.b ok,home.a ok,home.b ok");
     }
