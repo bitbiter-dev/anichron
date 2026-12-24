@@ -13,6 +13,17 @@ namespace Anichron.Core.Tests.Unit.Data.Repository;
 
 public sealed class AssetInteractionWriterTests
 {
+    private sealed class RecordingTransaction : IInteractionTransaction
+    {
+        public List<(Guid UserId, Guid[] AssetIds)> Runs { get; } = [];
+
+        public Task<T> RunAsync<T>(Guid userId, IReadOnlyCollection<Guid> assetIds, Func<Task<T>> write, CancellationToken ct)
+        {
+            Runs.Add((userId, [.. assetIds]));
+            return write();
+        }
+    }
+
     private sealed class Library : IAsyncDisposable
     {
         private readonly Timeline timeline = new();
@@ -43,12 +54,13 @@ public sealed class AssetInteractionWriterTests
         }
 
         public DbContextOptions<AnichronDbContext> Options { get; } = AnichronDbContexts.InMemoryOptions();
-        public User Mira { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
-        public User Alice { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
+        public User Mira { get; } = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com");
+        public User Alice { get; } = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@example.com");
         public UserStorageConfig MiraConfig { get; }
         public MediaAsset Photo { get; }
         public MediaAsset Sunset { get; }
         public FakeTimeProvider Clock => timeline.Clock;
+        public RecordingTransaction Transactions { get; } = new();
 
         public ValueTask DisposeAsync() => timeline.DisposeAsync();
 
@@ -69,7 +81,7 @@ public sealed class AssetInteractionWriterTests
                 ? Options
                 : new DbContextOptionsBuilder<AnichronDbContext>(Options).AddInterceptors(interceptor).Options;
             await using var db = new AnichronDbContext(options);
-            return await new EfAssetInteractionWriter(db, Clock)
+            return await new EfAssetInteractionWriter(db, Clock, Transactions)
                 .ApplyAsync(caller.Id, assetId ?? Photo.Id, change, TestContext.Current.CancellationToken);
         }
 
@@ -80,7 +92,7 @@ public sealed class AssetInteractionWriterTests
                 ? Options
                 : new DbContextOptionsBuilder<AnichronDbContext>(Options).AddInterceptors(interceptor).Options;
             await using var db = new AnichronDbContext(options);
-            return await new EfAssetInteractionWriter(db, Clock)
+            return await new EfAssetInteractionWriter(db, Clock, Transactions)
                 .SetHiddenAsync(caller.Id, assetIds, hidden, TestContext.Current.CancellationToken);
         }
 
@@ -236,6 +248,19 @@ public sealed class AssetInteractionWriterTests
     }
 
     [Fact]
+    public async Task ApplyAsync_RunsInOneTransactionLockingTheCallerAndTheAsset()
+    {
+        await using var library = new Library();
+        await library.SeedAsync();
+
+        await library.ApplyAsync(library.Mira, new InteractionChange(Starred: true, Liked: null, Hidden: null));
+
+        var (userId, assetIds) = library.Transactions.Runs.Should().ContainSingle().Which;
+        userId.Should().Be(library.Mira.Id);
+        assetIds.Should().Equal(library.Photo.Id);
+    }
+
+    [Fact]
     public void Query_FiltersVisibilityAndTheInteractionOnTheCaller()
     {
         using var db = AnichronDbContexts.NpgsqlModel();
@@ -290,6 +315,7 @@ public sealed class AssetInteractionWriterTests
         var row = (await library.StoredAsync()).Should().ContainSingle().Which;
         (row.IsStarred, row.IsLiked, row.HiddenAt is not null).Should().Be((true, true, false));
         race.Saves.Should().Be(2);
+        library.Transactions.Runs.Should().HaveCount(2, "the retry restarts the whole transaction, locks included");
     }
 
     [Fact]
@@ -495,5 +521,20 @@ public sealed class AssetInteractionWriterTests
         rows.Should().HaveCount(2).And.OnlyContain(row => row.HiddenAt != null);
         rows.Should().ContainSingle(row => row.AssetId == library.Photo.Id).Which.IsLiked.Should().BeTrue();
         race.Saves.Should().Be(2);
+        library.Transactions.Runs.Should().HaveCount(2).And.OnlyContain(run => run.UserId == library.Mira.Id);
+    }
+
+    [Fact]
+    public async Task SetHiddenAsync_RunsInOneTransactionLockingTheCallerAndEveryRequestedAsset()
+    {
+        await using var library = new Library();
+        await library.SeedAsync();
+        var unknown = Guid.NewGuid();
+
+        await library.SetHiddenAsync(library.Mira, [library.Photo.Id, library.Sunset.Id, unknown], hidden: true);
+
+        var (userId, assetIds) = library.Transactions.Runs.Should().ContainSingle().Which;
+        userId.Should().Be(library.Mira.Id);
+        assetIds.Should().Equal(library.Photo.Id, library.Sunset.Id, unknown);
     }
 }

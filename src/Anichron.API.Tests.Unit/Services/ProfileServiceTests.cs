@@ -2,6 +2,7 @@ using Anichron.API.Services;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 
 namespace Anichron.API.Tests.Unit.Services;
 
@@ -17,7 +18,8 @@ public sealed class ProfileServiceTests
     [InlineData("de", null)]
     public async Task SetLanguageAsync_UserFound_StoresTheLanguageAndSaves(string? before, string? after)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Language = before };
+        var user = TestUsers.New(id: Guid.NewGuid());
+        user.Language = before;
         users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => user.Language == after ? 1 : throw new InvalidOperationException("Saved before the change."));
@@ -43,7 +45,8 @@ public sealed class ProfileServiceTests
     [InlineData(false, true)]
     public async Task SetYearChangeAsync_UserFound_StoresTheChoiceAndSaves(bool before, bool after)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), StoryYearChangeEnabled = before };
+        var user = TestUsers.New(id: Guid.NewGuid());
+        user.StoryYearChangeEnabled = before;
         users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => user.StoryYearChangeEnabled == after ? 1 : throw new InvalidOperationException("Saved before the change."));
@@ -60,7 +63,8 @@ public sealed class ProfileServiceTests
     [InlineData(false, true)]
     public async Task SetOpeningAsync_UserFound_StoresTheChoiceAndSaves(bool before, bool after)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), StoryOpeningEnabled = before };
+        var user = TestUsers.New(id: Guid.NewGuid());
+        user.StoryOpeningEnabled = before;
         users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => user.StoryOpeningEnabled == after ? 1 : throw new InvalidOperationException("Saved before the change."));
@@ -86,7 +90,8 @@ public sealed class ProfileServiceTests
     [InlineData(false, true)]
     public async Task SetReactionsAsync_UserFound_StoresTheChoiceAndSaves(bool before, bool after)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), StoryReactionsEnabled = before };
+        var user = TestUsers.New(id: Guid.NewGuid());
+        user.StoryReactionsEnabled = before;
         users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => user.StoryReactionsEnabled == after ? 1 : throw new InvalidOperationException("Saved before the change."));
@@ -118,7 +123,8 @@ public sealed class ProfileServiceTests
 
     private async Task SetsGlassAsync(Glass? before, Glass? after)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Glass = before };
+        var user = TestUsers.New(id: Guid.NewGuid());
+        user.Glass = before;
         users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => user.Glass == after ? 1 : throw new InvalidOperationException("Saved before the change."));

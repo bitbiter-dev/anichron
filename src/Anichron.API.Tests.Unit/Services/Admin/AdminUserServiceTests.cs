@@ -3,6 +3,7 @@ using Anichron.API.Services.Admin;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 
 namespace Anichron.API.Tests.Unit.Services.Admin;
 
@@ -48,7 +49,7 @@ public sealed class AdminUserServiceTests
     public async Task GetAllAsync_ReturnsAllUsersFromRepository()
     {
         var fixture = new TestFixture();
-        var expected = new List<User> { new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid() }, new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid() } };
+        var expected = new List<User> { TestUsers.New(id: Guid.NewGuid()), TestUsers.New(id: Guid.NewGuid()) };
         fixture.Users.GetAllAsync(Arg.Any<CancellationToken>()).Returns(expected);
 
         var result = await fixture.CreateTestee().GetAllAsync(CancellationToken.None);
@@ -65,7 +66,7 @@ public sealed class AdminUserServiceTests
     {
         var fixture = new TestFixture();
         var userId = Guid.NewGuid();
-        var user = new User { SecurityStamp = Guid.Empty, Id = userId };
+        var user = TestUsers.New(id: userId);
         fixture.Users.FindByIdWithConfigsAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         fixture.Users.CountAssetsAsync(userId, Arg.Any<CancellationToken>()).Returns(42);
 
@@ -94,7 +95,7 @@ public sealed class AdminUserServiceTests
     public async Task UpdateAsync_BothParamsNull_ReturnsUserWithoutRenewing()
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), storageConfigs: []);
         var accountLock = fixture.Holding(user);
 
         var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: null, CancellationToken.None);
@@ -108,7 +109,7 @@ public sealed class AdminUserServiceTests
     {
         var id = Guid.NewGuid();
         var fixture = new TestFixture();
-        var accountLock = fixture.Holding(new User { SecurityStamp = Guid.Empty, Id = id });
+        var accountLock = fixture.Holding(TestUsers.New(id: id));
 
         var result = await fixture.CreateTestee().UpdateAsync(id, id, isAdmin: false, isDisabled: null, CancellationToken.None);
 
@@ -133,7 +134,7 @@ public sealed class AdminUserServiceTests
     public async Task UpdateAsync_SetIsAdmin_ChangesTheLockedUserAndReturnsIt()
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), IsAdmin = false, StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), isAdmin: false, storageConfigs: []);
         var accountLock = fixture.Holding(user);
 
         var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: true, isDisabled: null, CancellationToken.None);
@@ -148,7 +149,7 @@ public sealed class AdminUserServiceTests
     public async Task UpdateAsync_SetIsDisabledTrue_RevokesSessionsUnderTheLock()
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), IsDisabled = false, StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), isDisabled: false, storageConfigs: []);
         fixture.Holding(user);
 
         await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: true, CancellationToken.None);
@@ -164,7 +165,7 @@ public sealed class AdminUserServiceTests
     public async Task UpdateAsync_ValuesItAlreadyHas_ChangesNothing(bool? isAdmin, bool? isDisabled)
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), IsAdmin = true, IsDisabled = true, StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), isAdmin: true, isDisabled: true, storageConfigs: []);
         var accountLock = fixture.Holding(user);
 
         var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin, isDisabled, CancellationToken.None);
@@ -185,7 +186,7 @@ public sealed class AdminUserServiceTests
         bool wasAdmin, bool wasDisabled, bool? isAdmin, bool? isDisabled)
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), IsAdmin = wasAdmin, IsDisabled = wasDisabled, StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), isAdmin: wasAdmin, isDisabled: wasDisabled, storageConfigs: []);
         var accountLock = fixture.Holding(user);
 
         var result = await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin, isDisabled, CancellationToken.None);
@@ -202,7 +203,7 @@ public sealed class AdminUserServiceTests
     public async Task UpdateAsync_DemotesADisabledUser_DoesNotRevokeSessions()
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), IsAdmin = true, IsDisabled = true, StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), isAdmin: true, isDisabled: true, storageConfigs: []);
         fixture.Holding(user);
 
         await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: false, isDisabled: true, CancellationToken.None);
@@ -214,7 +215,7 @@ public sealed class AdminUserServiceTests
     public async Task UpdateAsync_SetIsDisabledFalse_DoesNotRevokeSessions()
     {
         var fixture = new TestFixture();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), IsDisabled = true, StorageConfigs = [] };
+        var user = TestUsers.New(id: Guid.NewGuid(), isDisabled: true, storageConfigs: []);
         fixture.Holding(user);
 
         await fixture.CreateTestee().UpdateAsync(Guid.NewGuid(), user.Id, isAdmin: null, isDisabled: false, CancellationToken.None);

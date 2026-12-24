@@ -1,3 +1,4 @@
+using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Time;
@@ -261,7 +262,7 @@ public sealed class LockOrderTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task EnqueueAsync_UnscopedWhileTheRequestersDeletionWaitsForARelease_NoDeadlockAsync()
+    public async Task EnqueueAsync_UnscopedWhileTheRequestersDeletionWaitsForARelease_GoesThroughWithoutWaitingAsync()
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
@@ -272,16 +273,15 @@ public sealed class LockOrderTests(PostgresServer server)
         var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
         var releaser = await gate.BlockedByAsync(gate.Backend, releasing, Ct);
         var stopping = work.StopUserAsync(admin, Ct);
-        var stopper = await gate.BlockedByAsync(releaser, stopping, Ct);
-        var enqueuing = work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin);
-        await gate.BlockedOrDoneAsync(stopper, enqueuing, Ct);
+        await gate.BlockedByAsync(releaser, stopping, Ct);
+        var enqueued = await work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
         await gate.OpenAsync(Ct);
-        await Task.WhenAll(releasing, stopping, enqueuing).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+        await Task.WhenAll(releasing, stopping).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
         (await stopping).Should().Be(UserStopOutcome.Deleted);
         var released = await work.ItemAsync(running.Attempt.Id, Ct);
         (released.Status, released.Error).Should().Be((WorkItemStatus.Cancelled, EfWorkItemStore.SupersededError));
-        var waiting = await work.ItemAsync((await enqueuing)!.Id, Ct);
+        var waiting = await work.ItemAsync(enqueued!.Id, Ct);
         (waiting.Status, waiting.RequestedBy).Should().Be((WorkItemStatus.Queued, null));
     }
 
@@ -292,7 +292,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var user = await work.UserWithConfigsInOrderAsync("mira", [FirstById, LastById], Ct);
         var onLast = await work.EnqueueAsync(new ScopedPayload(LastById), Ct);
         work.Clock.Now = At(1);
-        var onLow = await work.EnqueueAsync(new ScopedPayload(FirstById), Ct);
+        var onFirst = await work.EnqueueAsync(new ScopedPayload(FirstById), Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await using var gate = await WorkGate.HoldingAsync(server, work, $"""
@@ -308,7 +308,7 @@ public sealed class LockOrderTests(PostgresServer server)
 
         (await stopping).Should().Be(UserStopOutcome.Stopping);
         (await work.ItemAsync(onLast, Ct)).Status.Should().Be(WorkItemStatus.Failed);
-        (await work.ItemAsync(onLow, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
+        (await work.ItemAsync(onFirst, Ct)).Status.Should().Be(WorkItemStatus.Cancelled);
     }
 
     [Fact]
@@ -346,5 +346,65 @@ public sealed class LockOrderTests(PostgresServer server)
 
         deleted.Should().Be(1);
         (await work.ItemsAsync(Ct)).Should().ContainSingle().Which.Id.Should().Be(locked);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_FirstStarWhileTheOwnersDeletionHoldsThem_AnswersNullAndTheUserIsDeletedAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        var asset = await work.AssetAsync(configs[0], "beach.jpg", Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+
+        var stopping = work.StopUserAsync(user, Ct);
+        var stopper = await gate.BlockedByAsync(gate.Backend, stopping, Ct);
+        var starring = work.ApplyAsync(user, asset, new InteractionChange(Starred: true, null, null), Ct);
+        await gate.BlockedByAsync(stopper, starring, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(stopping, starring).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await stopping, await starring).Should().Be((UserStopOutcome.Deleted, null));
+        (await work.UserExistsAsync(user, Ct)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SetHiddenAsync_TwoNewRowsWhileTheirConfigsRemovalHoldsIt_AppliesNothingAndTheConfigIsDeletedAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        Guid[] assets = [await work.AssetAsync(configs[0], "beach.jpg", Ct), await work.AssetAsync(configs[0], "sunset.jpg", Ct)];
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+
+        var removing = work.StopAsync(configs[0], StopAction.Remove, Ct);
+        var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
+        var hiding = work.SetHiddenAsync(user, assets, Ct);
+        await gate.BlockedByAsync(remover, hiding, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(removing, hiding).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await removing).Should().Be(StopOutcome.Removed);
+        (await hiding).Should().BeEmpty();
+        (await work.FindConfigAsync(configs[0], Ct)).Should().BeNull();
+        (await work.InteractionsAsync(Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ExistingRowWhileItsConfigsRemovalHoldsIt_AnswersNullAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
+        var asset = await work.AssetAsync(configs[0], "beach.jpg", Ct);
+        await work.ApplyAsync(user, asset, new InteractionChange(null, Liked: true, null), Ct);
+        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+
+        var removing = work.StopAsync(configs[0], StopAction.Remove, Ct);
+        var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
+        var starring = work.ApplyAsync(user, asset, new InteractionChange(Starred: true, null, null), Ct);
+        await gate.BlockedByAsync(remover, starring, Ct);
+        await gate.OpenAsync(Ct);
+        await Task.WhenAll(removing, starring).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+
+        (await removing, await starring).Should().Be((StopOutcome.Removed, null));
+        (await work.InteractionsAsync(Ct)).Should().BeEmpty();
     }
 }

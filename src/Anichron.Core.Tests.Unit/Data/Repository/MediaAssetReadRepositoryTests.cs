@@ -2,6 +2,7 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Core.Tests.Unit.Data.Repository;
@@ -14,7 +15,7 @@ public sealed class MediaAssetReadRepositoryTests
 
         public Library()
         {
-            var alice = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "alice", Email = "alice@example.com" };
+            var alice = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@example.com");
             var miraConfig = Config(Mira, "/data/originals/mira");
             var miraArchive = Config(Mira, "/data/originals/mira-archive", isDisabled: true);
             var aliceConfig = Config(alice, "/data/originals/alice");
@@ -26,8 +27,8 @@ public sealed class MediaAssetReadRepositoryTests
             Users = [Mira, Admin, alice];
         }
 
-        public User Mira { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com" };
-        public User Admin { get; } = new() { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "admin", Email = "admin@example.com", IsAdmin = true };
+        public User Mira { get; } = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com");
+        public User Admin { get; } = TestUsers.New(id: Guid.NewGuid(), username: "admin", email: "admin@example.com", isAdmin: true);
         public MediaAsset MirasPhoto { get; }
         public MediaAsset MirasTrashedPhoto { get; }
         public MediaAsset MirasArchivedPhoto { get; }

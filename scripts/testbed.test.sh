@@ -48,7 +48,7 @@ case "\$args" in
   *' psql '*)
     cat >> "$work/psql-in"
     if [ -s "$work/psql-queue" ]; then
-      head -n 1 "$work/psql-queue"; sed -i.bak 1d "$work/psql-queue"
+      answer="\$(head -n 1 "$work/psql-queue")"; sed -i.bak 1d "$work/psql-queue"; echo "\$answer"
     else
       cat "$work/psql-out"
     fi ;;
@@ -670,6 +670,7 @@ rm "$work/prepare-out"
 run nonsense
 assert_eq 'an unknown command is a usage error' 2 "$status"
 assert_out 'and lists the scenarios' 'scenarios: move, restore'
+assert_out "and prints the header's commands" 'arities [command]...'
 
 echo "baseline"
 

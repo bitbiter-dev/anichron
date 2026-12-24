@@ -1,6 +1,6 @@
 import { notifyManager } from '@tanstack/react-query';
 import { cleanup } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
+import { afterAll, afterEach, aroundEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import * as matchers from 'vitest-axe/matchers';
 import { inAct } from './act';
@@ -15,7 +15,7 @@ import { forgetSources } from './object-urls';
 import { forgetPictures } from './pictures';
 import { forgetQueryClients, settleRequests } from './query-clients';
 import { server } from './server';
-import { forgetUnhandled } from './unhandled';
+import { asTest, forgetUnhandled } from './unhandled';
 
 expect.extend(matchers);
 
@@ -31,6 +31,8 @@ notifyManager.setNotifyFunction(inAct);
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
 });
+
+aroundEach((runTest, { task }) => asTest(task.fullTestName, runTest));
 
 beforeEach(() => {
   vi.useFakeTimers();

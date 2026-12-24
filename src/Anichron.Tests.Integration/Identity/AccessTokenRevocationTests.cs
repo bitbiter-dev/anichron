@@ -5,8 +5,8 @@ using Anichron.API.Settings;
 using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -207,16 +207,13 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
             passwordHash = hashing.Hash(OldPassphrase);
 
         await using var db = PostgresServer.Context(connectionString);
-        var user = new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = Guid.NewGuid(),
-            Username = "mira",
-            Email = "mira@example.com",
-            PasswordHash = passwordHash,
-            IsAdmin = isAdmin,
-            IsDisabled = isDisabled,
-        };
+        var user = TestUsers.New(
+            id: Guid.NewGuid(),
+            username: "mira",
+            email: "mira@example.com",
+            passwordHash: passwordHash,
+            isAdmin: isAdmin,
+            isDisabled: isDisabled);
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
         user.SecurityStamp.Should().NotBeEmpty("the database gives every new user a stamp");

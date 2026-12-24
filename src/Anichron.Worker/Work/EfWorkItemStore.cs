@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace Anichron.Worker.Work;
 
-public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> contexts) : IWorkItemStore
+public sealed partial class EfWorkItemStore(IDbContextFactory<AnichronDbContext> contexts, ILogger<EfWorkItemStore> logger) : IWorkItemStore
 {
     internal const string StalledError = "Stalled: the lease expired without a heartbeat too many times.";
     internal const string SupersededError = "Superseded by the queued item with the same dedup key.";
@@ -129,7 +129,11 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     public async Task ReleaseAsync(WorkAttempt attempt, Instant now, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
-        await ReturnToQueueAsync(db, attempt, recovery: null, now, ct);
+        if (!await TryReturnToQueueAsync(db, attempt, recovery: null, now, ct))
+        {
+            throw new InvalidOperationException(
+                $"Work item {attempt.Id} kept colliding with a queued item while returning to the queue.");
+        }
     }
 
     // Stryker disable all
@@ -141,11 +145,14 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
             .Select(w => new WorkAttempt(w.Id, w.Attempt))
             .ToListAsync(ct);
         foreach (var attempt in expired)
-            await ReturnToQueueAsync(db, attempt, new Recovery(now, maxStalls), now, ct);
+        {
+            if (!await TryReturnToQueueAsync(db, attempt, new Recovery(now, maxStalls), now, ct))
+                Log.NotRecovered(logger, attempt.Id);
+        }
     }
 
     // Stryker disable all
-    private static async Task ReturnToQueueAsync(
+    private static async Task<bool> TryReturnToQueueAsync(
         AnichronDbContext db, WorkAttempt attempt, Recovery? recovery, Instant now, CancellationToken ct)
     {
         var running = Running(db, attempt);
@@ -155,11 +162,10 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         for (var tries = 0; tries < 3; tries++)
         {
             if (await TryReturnToQueueOnceAsync(running, db, recovery, now, ct))
-                return;
+                return true;
         }
 
-        throw new InvalidOperationException(
-            $"Work item {attempt.Id} kept colliding with a queued item while returning to the queue.");
+        return false;
     }
 
     // Stryker disable all
@@ -170,7 +176,7 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         if (await running.Select(w => new Scope(w.RequestedBy, w.StorageConfigId)).ToListAsync(ct) is not [var scope])
             return true;
 
-        await LockScopeAsync(db, scope, ct);
+        _ = await db.LockRequesterThenConfigAsync(scope.RequestedBy, scope.StorageConfigId, ct);
         var stall = recovery is null ? 0 : 1;
         try
         {
@@ -206,24 +212,6 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
         catch (Exception ex) when (IsViolationOf(ex, WorkItemIndexNames.QueuedDedupKeyUnique))
         {
             return false;
-        }
-    }
-
-    // Stryker disable all
-    private static async Task LockScopeAsync(AnichronDbContext db, Scope scope, CancellationToken ct)
-    {
-        if (scope.RequestedBy is { } userId)
-        {
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR KEY SHARE
-                """, ct);
-        }
-
-        if (scope.StorageConfigId is { } configId)
-        {
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT 1 FROM "StorageConfigs" WHERE "Id" = {configId} FOR SHARE
-                """, ct);
         }
     }
 
@@ -270,4 +258,10 @@ public sealed class EfWorkItemStore(IDbContextFactory<AnichronDbContext> context
     // Stryker disable all
     private static IQueryable<WorkItem> Expired(AnichronDbContext db, Instant now)
         => db.WorkItems.Where(w => w.Status == WorkItemStatus.Running && w.LeaseUntil < now);
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Work item {Id} kept colliding with a queued item while its expired lease was recovered; the next tick tries again.")]
+        public static partial void NotRecovered(ILogger logger, Guid id);
+    }
 }

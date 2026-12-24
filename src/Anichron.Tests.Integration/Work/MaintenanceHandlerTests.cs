@@ -1,6 +1,7 @@
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Anichron.Worker.Maintenance;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
@@ -23,7 +24,7 @@ public sealed class MaintenanceHandlerTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         await using (var db = work.CreateDbContext())
         {
-            var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+            var user = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: "hash");
             db.Users.Add(user);
             db.RefreshTokens.AddRange(
                 new RefreshToken { Id = Guid.NewGuid(), UserId = user.Id, TokenHash = "expired", ExpiresAt = WorkDatabase.Start - Duration.FromDays(1) },

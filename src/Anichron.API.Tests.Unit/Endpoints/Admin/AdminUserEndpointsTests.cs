@@ -3,6 +3,7 @@ using Anichron.API.Services;
 using Anichron.API.Services.Admin;
 using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.AspNetCore.Http;
 
 namespace Anichron.API.Tests.Unit.Endpoints.Admin;
@@ -38,7 +39,7 @@ public sealed class AdminUserEndpointsTests
         var service = Substitute.For<IAdminUserService>();
         var mapper = Substitute.For<IAdminResponseMapper>();
         var userId = Guid.NewGuid();
-        var user = new AdminUserDetail(new User { SecurityStamp = Guid.Empty, Id = userId }, 3);
+        var user = new AdminUserDetail(TestUsers.New(id: userId), 3);
         var expected = Results.Ok(user);
         service.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         mapper.GetUserResult(user).Returns(expected);
@@ -60,7 +61,7 @@ public sealed class AdminUserEndpointsTests
         var callerId = Guid.NewGuid();
         var targetId = Guid.NewGuid();
         var req = new PatchAdminUserRequest(IsAdmin: true, IsDisabled: null);
-        ServiceResult<User, IUpdateUserError> serviceResult = new User { SecurityStamp = Guid.Empty, Id = targetId, StorageConfigs = [] };
+        ServiceResult<User, IUpdateUserError> serviceResult = TestUsers.New(id: targetId, storageConfigs: []);
         var expected = Results.Ok();
         service.UpdateAsync(callerId, targetId, true, null, Arg.Any<CancellationToken>()).Returns(serviceResult);
         mapper.GetPatchUserResult(serviceResult).Returns(expected);

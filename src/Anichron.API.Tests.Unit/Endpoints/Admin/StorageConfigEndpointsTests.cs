@@ -6,6 +6,7 @@ using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Anichron.API.Tests.Unit.Endpoints.Admin;
@@ -94,7 +95,7 @@ public sealed class StorageConfigEndpointsTests
     [Fact]
     public async Task ListAsync_KnownUser_ListsOnlyThatUsersConfigsAsync()
     {
-        users.FindByIdAsync(MiraId, Ct).Returns(new User { SecurityStamp = Guid.Empty, Id = MiraId });
+        users.FindByIdAsync(MiraId, Ct).Returns(TestUsers.New(id: MiraId));
         configs.ListWithOwnersAsync(MiraId, Ct).Returns([Config()]);
 
         var result = await StorageConfigEndpoints.ListAsync(MiraId, users, Rows, Ct);

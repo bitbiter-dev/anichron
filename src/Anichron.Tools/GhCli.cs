@@ -46,17 +46,26 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     public async Task<bool> SucceedsAsync(IReadOnlyList<string> arguments, CancellationToken ct)
         => (await runner.RunAsync("gh", arguments, workingDirectory, ct)).ExitCode == 0;
 
-    /// <summary>The call with <c>--body-file</c> and a file holding <paramref name="body"/>, removed afterwards.</summary>
+    /// <summary>What the call printed, with <c>--body-file</c> and a file holding <paramref name="body"/>, removed afterwards.</summary>
     /// <param name="arguments">The call, before the body file.</param>
     /// <param name="body">The text.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="GitHubException">The call failed.</exception>
-    public async Task RunWithBodyAsync(IReadOnlyList<string> arguments, string body, CancellationToken ct)
+    public Task<string> RunWithBodyAsync(IReadOnlyList<string> arguments, string body, CancellationToken ct)
+        => RunWithFileAsync(arguments, "--body-file", body, ct);
+
+    /// <summary>What the call printed, with <paramref name="flag"/> and a file holding <paramref name="body"/>, removed afterwards.</summary>
+    /// <param name="arguments">The call, before the file.</param>
+    /// <param name="flag">The option that takes the file.</param>
+    /// <param name="body">The text.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="GitHubException">The call failed.</exception>
+    public async Task<string> RunWithFileAsync(IReadOnlyList<string> arguments, string flag, string body, CancellationToken ct)
     {
         using var scratch = new ScratchDirectory();
         var file = Path.Combine(scratch.Path, "body.md");
         await File.WriteAllTextAsync(file, body, ct);
-        await RunAsync([.. arguments, "--body-file", file], ct);
+        return await RunAsync([.. arguments, flag, file], ct);
     }
 
     /// <summary>The call's answer, one JSON value read as <typeparamref name="T"/>.</summary>

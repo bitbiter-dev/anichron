@@ -1,3 +1,5 @@
+using Anichron.Tools.Terminal;
+
 namespace Anichron.Tools.HandsOn;
 
 /// <summary>The <c>hands-on</c> tool, <see cref="HandsOnCommand"/>.</summary>
@@ -25,6 +27,7 @@ internal static class HandsOnTool
         var settings = new HandsOnSettings(
             seams.Environment("HANDS_ON_CHECKS") ?? Path.Combine(root, "tools", "hands-on", "checks.json"),
             seams.Environment("HANDS_ON_REPORTS") ?? Path.Combine(root, "testbed", "reports"),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             seams.Environment("HANDS_ON_TICK"));
         var testbed = new TestbedCli(seams.Runner, seams.Environment("HANDS_ON_TESTBED") ?? Path.Combine(root, "scripts", "testbed.sh"), root);
         return HandsOnCommand.RunAsync(arguments, settings, new HandsOnSeams(console, seams.Output, seams.Say, testbed, git, seams.Clock), ct);

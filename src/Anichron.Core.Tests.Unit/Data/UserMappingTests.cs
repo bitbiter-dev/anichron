@@ -1,5 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
+using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -14,7 +15,9 @@ public sealed class UserMappingTests
         var id = Guid.NewGuid();
         await using (var db = AnichronDbContexts.InMemory(name))
         {
-            db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = id, Username = "mira", Email = "mira@example.com", Glass = glass });
+            var user = TestUsers.New(id: id, username: "mira", email: "mira@example.com");
+            user.Glass = glass;
+            db.Users.Add(user);
             await db.SaveChangesAsync(ct);
         }
 
@@ -72,7 +75,7 @@ public sealed class UserMappingTests
         var renewed = Guid.Parse("57a30000-0000-0000-0000-000000000003");
         await using (var seed = AnichronDbContexts.InMemory(name))
         {
-            seed.Users.Add(new User { SecurityStamp = Guid.Empty, Id = id, Username = "mira", Email = "mira@example.com" });
+            seed.Users.Add(TestUsers.New(id: id, username: "mira", email: "mira@example.com"));
             await seed.SaveChangesAsync(ct);
         }
 

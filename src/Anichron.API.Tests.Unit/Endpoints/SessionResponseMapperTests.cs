@@ -3,6 +3,7 @@ using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,7 +75,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetRegistrationResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }),
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), TestUsers.New()),
             http);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
@@ -100,7 +101,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetLoginResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http, setCookie: true);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), TestUsers.New()), http, setCookie: true);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
         var setCookie = http.Response.Headers.SetCookie.ToString();
@@ -121,7 +122,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetLoginResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http, setCookie: false);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), TestUsers.New()), http, setCookie: false);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
 
@@ -145,7 +146,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetRefreshResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), TestUsers.New()), http);
         await result.ExecuteAsync(http);
 
         Assert.Multiple(() =>
@@ -162,7 +163,7 @@ public sealed class SessionResponseMapperTests
         var testee = new TestFixture().CreateTestee();
 
         var result = await testee.GetRefreshResultAsync(
-            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), new User { SecurityStamp = Guid.Empty }), http);
+            new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), TestUsers.New()), http);
         await result.ExecuteAsync(http);
         var body = await ReadBodyAsync(http.Response);
 
@@ -232,7 +233,7 @@ public sealed class SessionResponseMapperTests
 
     private static async Task<HttpContext> SignInAsync(SessionResponseMapper testee, string kind, bool setCookie, User? user = null)
     {
-        var tokens = new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), user ?? new User { SecurityStamp = Guid.Empty });
+        var tokens = new AuthTokens("acc_token", "ref_token", TimeSpan.FromMinutes(15), user ?? TestUsers.New());
         var http = NewHttp(withRefreshCookie: setCookie);
         var result = kind switch
         {
@@ -293,7 +294,7 @@ public sealed class SessionResponseMapperTests
     [MemberData(nameof(SignInsWithAndWithoutAStorageConfig))]
     public async Task SignIn_SaysInTheUserProfileWhetherTheUserHasAStorageConfig(string kind, bool hasStorageConfig)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("33333333-3333-3333-3333-333333333333") };
+        var user = TestUsers.New(id: Guid.Parse("33333333-3333-3333-3333-333333333333"));
         var fixture = new TestFixture();
         fixture.StorageConfigs.AnyEnabledByUserIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(hasStorageConfig);
 
@@ -310,7 +311,8 @@ public sealed class SessionResponseMapperTests
     [InlineData("refresh", null, "\"language\":null")]
     public async Task SignIn_CarriesTheUsersLanguageInTheProfile(string kind, string? language, string expected)
     {
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.Parse("33333333-3333-3333-3333-333333333333"), Language = language };
+        var user = TestUsers.New(id: Guid.Parse("33333333-3333-3333-3333-333333333333"));
+        user.Language = language;
 
         var http = await SignInAsync(new TestFixture().CreateTestee(), kind, setCookie: true, user);
 

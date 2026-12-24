@@ -73,6 +73,30 @@ const snippets = {
     "export function f(api: { bursts: { frames: (id: string) => unknown } }) { return api.bursts.frames('b'); }",
     'shown-memory.ts',
   ],
+  burstFramesDestructured: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const { bursts } = api; return bursts.frames('b'); }",
+    'shown-memory.ts',
+  ],
+  burstFramesRenamed: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const { bursts: b } = api; return b.frames('b'); }",
+    'shown-memory.ts',
+  ],
+  burstFramesNested: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const { bursts: { frames } } = api; return frames('b'); }",
+    'shown-memory.ts',
+  ],
+  burstFramesFromBursts: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const { frames } = api.bursts; return frames('b'); }",
+    'shown-memory.ts',
+  ],
+  burstFramesAliased: [
+    "export function f(api: { bursts: { frames: (id: string) => unknown } }) { const b = api.bursts; return b.frames('b'); }",
+    'shown-memory.ts',
+  ],
+  burstFramesOfAlias: [
+    "export function f(bursts: { frames: (id: string) => unknown }) { return bursts.frames('b'); }",
+    'shown-memory.ts',
+  ],
   focusRing: [
     "export function f() { return 'outline-none focus-visible:outline-focus'; }",
     'focus-ring utility',
@@ -542,8 +566,18 @@ const adminContext: readonly Snippet[] = [
 
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
 
-const everywhere: readonly Snippet[] = [
+const burstFrames: readonly Snippet[] = [
   'burstFrames',
+  'burstFramesDestructured',
+  'burstFramesRenamed',
+  'burstFramesNested',
+  'burstFramesFromBursts',
+  'burstFramesAliased',
+  'burstFramesOfAlias',
+];
+
+const everywhere: readonly Snippet[] = [
+  ...burstFrames,
   ...effects,
   ...selection,
   ...motion,
@@ -756,10 +790,10 @@ check(
     'viewerCaption',
   ],
 );
-check('src/design/x.ts', [...effects, 'burstFrames'], ['importTime']);
+check('src/design/x.ts', [...effects, ...burstFrames], ['importTime']);
 for (const file of ['src/x.d.ts', 'src/i18n/locales/x.ts'])
   check(file, ['eventTarget'], ['importTime']);
-check('src/features/on-this-day/shown-memory.ts', [...effects, 'importTime'], ['burstFrames']);
+check('src/features/on-this-day/shown-memory.ts', [...effects, 'importTime'], burstFrames);
 for (const file of ['src/shared/animations.ts', 'src/features/settings/use-animation-switches.ts'])
   check(file, [...effects, 'importTime', 'focusRing', 'networkGlobal'], animations);
 for (const file of ['src/features/x/x.ts', 'src/features/x/X.tsx', 'src/api/x.ts', 'src/app/x.ts'])

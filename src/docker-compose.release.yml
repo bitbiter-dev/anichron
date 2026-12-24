@@ -1,0 +1,72 @@
+# ============================================================
+# Anichron — a release's last look (docs/releasing.md)
+#
+# The images a release would promote, on docker-compose.yml as
+# a self-hoster runs it, holding the e2e photos of
+# Anichron.UI/e2e/media/mira as the bootstrap admin's library.
+# It differs from that file only as scripts/compose-guard.sh
+# lists. Started and removed by scripts/release-stack.sh, with
+# secrets made for the one run. Its images are the host's own
+# architecture, and it has no render node.
+# ============================================================
+
+name: anichron-release
+
+services:
+  anichron-db:
+    extends:
+      file: docker-compose.yml
+      service: anichron-db
+    container_name: !reset null
+    restart: !reset null
+    volumes: !override
+      - postgres:/var/lib/postgresql/data
+
+  anichron-migrate:
+    extends:
+      file: docker-compose.yml
+      service: anichron-migrate
+    container_name: !reset null
+
+  anichron-api:
+    extends:
+      file: docker-compose.yml
+      service: anichron-api
+    container_name: !reset null
+    restart: !reset null
+    ports: !override
+      - "127.0.0.1:8091:8080"
+    volumes: !override
+      - &library
+        type: bind
+        source: ./Anichron.UI/e2e/media/mira
+        target: /data/originals/mira
+        read_only: true
+        bind:
+          create_host_path: false
+      - proxies:/data/proxies:ro
+
+  anichron-worker:
+    extends:
+      file: docker-compose.yml
+      service: anichron-worker
+    container_name: !reset null
+    restart: !reset null
+    devices: !reset []
+    group_add: !reset []
+    environment:
+      - WORKER__USER=admin
+      - WORKER__ROOTPATH=/data/originals/mira
+    volumes: !override
+      - *library
+      - proxies:/data/proxies:rw
+
+secrets:
+  db_pw:
+    environment: DB_PW
+  db_runtime_pw:
+    environment: DB_RUNTIME_PW
+
+volumes:
+  postgres:
+  proxies:

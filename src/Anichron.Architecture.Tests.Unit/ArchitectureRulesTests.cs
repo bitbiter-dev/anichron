@@ -1,4 +1,6 @@
 using ArchUnitNET.Domain;
+using ArchUnitNET.Fluent;
+using System.Text.RegularExpressions;
 
 namespace Anichron.Architecture.Tests.Unit;
 
@@ -6,8 +8,12 @@ public sealed class ArchitectureRulesTests
 {
     public static TheoryData<string> RuleNames => [.. ArchitectureRules.All.Select(rule => rule.Name)];
 
-    private static HashSet<string> Violators(string rule)
-        => ArchitectureRules.Named(rule).Rule.Evaluate(ArchitectureModel.Instance)
+    public static TheoryData<string> FileOpeners => [.. ArchitectureRules.MayOpenByPath];
+
+    private static HashSet<string> Violators(string rule) => Violators(ArchitectureRules.Named(rule).Rule);
+
+    private static HashSet<string> Violators(IArchRule rule)
+        => rule.Evaluate(ArchitectureModel.Instance)
             .Where(result => !result.Passed)
             .Select(result => ((IHasName)result.EvaluatedObject).FullName)
             .ToHashSet();
@@ -40,4 +46,28 @@ public sealed class ArchitectureRulesTests
             exception.Issue.Should().BePositive();
             exception.Reason.Should().NotBeNullOrWhiteSpace();
         });
+
+    [Theory]
+    [MemberData(nameof(FileOpeners))]
+    public void EachTypeThatMayOpenAFileByPath_WouldBreakTheRule(string opener)
+        => Violators(ArchitectureRules.WorkerOpensNoFileByPathBeyond([]))
+            .Should().Contain(name => Regex.IsMatch(name, opener), "an exemption that excuses nothing hides a rule that matches nothing");
+
+    [Theory]
+    [InlineData("Anichron.API.Endpoints.WorkerEndpoints")]
+    [InlineData("Anichron.API.Endpoints.WorkItemEndpoints")]
+    [InlineData("Anichron.API.Endpoints.StorageConfigEndpoints")]
+    public void AnEndpointThatRequiresAdmin_ServesAdmins_WhateverItsName(string endpoint)
+        => ArchitectureModel.Instance.Types.Where(ArchitectureRules.ServesAdmins).Select(type => type.FullName)
+            .Should().Contain(endpoint);
+
+    [Theory]
+    [InlineData("Anichron.API.Endpoints.BurstEndpoints")]
+    [InlineData("Anichron.API.Endpoints.FlashbackEndpoints")]
+    [InlineData("Anichron.API.Endpoints.LibraryEndpoints")]
+    [InlineData("Anichron.API.Endpoints.MediaEndpoints")]
+    [InlineData("Anichron.API.Endpoints.ProxyEndpoints")]
+    public void AnEndpointThatReadsMedia_WouldBreakAdminReadsNoMedia(string endpoint)
+        => Violators(ArchitectureRules.ReadsNoMedia(type => !ArchitectureRules.ServesAdmins(type), "serve a user"))
+            .Should().Contain(endpoint);
 }

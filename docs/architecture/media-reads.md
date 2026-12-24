@@ -54,5 +54,6 @@ How the API reads a user's assets. Code: `Anichron.Core/Data/Repository/AssetVie
 
 - **hidden:** `HiddenAt` is set; every hide stamps it anew and an unhide clears it. Left out of that user's shown set at query level, not a global filter, and listed by `GET /api/v1/assets/hidden`, each asset alone (no burst).
 - `PATCH /api/v1/assets/interactions` hides or unhides up to `MaxInteractedAssets` ids in one save (`SetHiddenAsync`), one `HiddenAt` for the batch, and answers with the ids it applied. Ids not visible to the caller are left out without a trace. An unhide creates no row.
+- Every write, one asset or a batch, runs in one transaction that first locks the caller's user row, then the caller's configs holding the assets (`EfInteractionTransaction`, the lock order in `work-queue.md`). A write that waits on the user's deletion or a config's removal then finds the asset gone and answers `404`; a batch skips it.
 - **starred:** always included, and sorted first within its year.
 - **liked:** `DisplayWeight` 2.0 instead of 1.0. It is computed by `FlashbackWeight.For`, never stored.
