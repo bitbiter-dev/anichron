@@ -8,6 +8,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -53,6 +54,7 @@ public sealed class PersistenceMiddlewareTests
         Item = new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image),
         Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
         AttemptId = Guid.NewGuid(),
+        Space = ProxySpaces.Roomy(),
         Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/photo.jpg"),
         AssetId = AssetId,
         Classification = Classifications.Of(outcome),

@@ -1,5 +1,4 @@
 using Anichron.Core;
-using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Proxy;
 using System.IO.Abstractions;
 
@@ -61,7 +60,7 @@ internal sealed partial class ProxyRootCheck(
         {
             await fileSystem.File.Create(probe).DisposeAsync();
         }
-        catch (IOException ex) when (LinuxFileCodes.IsOutOfSpace(ex.HResult))
+        catch (IOException ex) when (NoSpace.Is(ex))
         {
             return false;
         }

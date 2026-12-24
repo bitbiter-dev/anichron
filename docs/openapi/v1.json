@@ -6000,7 +6000,8 @@
           "kind",
           "converted",
           "failed",
-          "remaining"
+          "remaining",
+          "waitingForSpace"
         ],
         "type": "object",
         "properties": {
@@ -6021,6 +6022,11 @@
           "remaining": {
             "type": "integer",
             "format": "int32"
+          },
+          "waitingForSpace": {
+            "type": "integer",
+            "description": "Assets still without a compact preview when the item stopped, because the proxy disk is short of space;\n            the next scheduled run makes them.",
+            "format": "int32"
           }
         }
       },
@@ -6035,7 +6041,8 @@
           "duplicates",
           "reconciliation",
           "skippedLinks",
-          "skippedFailing"
+          "skippedFailing",
+          "waitingForSpace"
         ],
         "type": "object",
         "properties": {
@@ -6100,6 +6107,11 @@
             "type": "integer",
             "description": "Items the walk skipped because they keep failing and are not due again; not counted in found.",
             "format": "int32"
+          },
+          "waitingForSpace": {
+            "type": "integer",
+            "description": "Found items neither processed nor failed: their proxies were not made, because the proxy disk is short of\n            space.",
+            "format": "int64"
           }
         },
         "description": "A crawl's results summary. A Live Photo pair counts as one item."

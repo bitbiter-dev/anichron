@@ -18,13 +18,14 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - Files flow through a bounded `Channel<T>` to `Worker:MaxConcurrentFiles` consumers. Processing is idempotent.
 - A file whose bytes a decoder rejects (`BrokenFile`) logs one `Warning` with the reason and no stack trace; metadata extraction logs it only at `Debug`. It counts in `failed` at once.
 - Any other failure logs at `Debug` and the item runs once more after the walk, through the same consumers. Only a second failure counts in `failed`, logged at `Error` with its exception.
+- An item whose proxies do not fit waits for space ("Proxy space"): it counts in `waitingForSpace`, neither processed nor failed, and is not tried again in the crawl.
 
 ### Failing files
 
 `IngestionFailureLedger` is the one home of the fingerprint and the backoff. Its rows (`IngestionFailure`) are keyed by config and primary path.
 
 - **Load:** the crawl loads the config's rows once. The walk skips an item whose row is not due (`RetryAfter`) and whose fingerprint as the walk read it (`FileFingerprint`) still matches. A skip logs a `Warning` and counts in `skippedFailing`, not `found`; its paths still go into `FoundPaths`.
-- **Record:** after `MissingFileSweep`, in one save. A failed item's row counts one more failure on the same fingerprint, or starts again at 1. A succeeded item's row goes.
+- **Record:** after `MissingFileSweep`, in one save. A failed item's row counts one more failure on the same fingerprint, or starts again at 1. A succeeded item's row goes. A waiting item's row stays as it was, and a waiting item gets none.
 - **Prune:** only when the sweep ran and the walk reached something, rows whose path is no item's primary path go. A cancelled crawl writes nothing.
 - **Backoff:** `IngestionFailureLedger.Backoff`, scaled by the stored crawl interval and relative to the crawl's finish, so the first failure retries at the next crawl.
 
@@ -34,7 +35,7 @@ An item is one file, or both halves of a Live Photo.
 
 1. **Hash** the content (XXHash64).
 2. **Classify.** `IngestionClassifier` loads every relevant row in one query (`FindByHashesOrPathsAsync`) and gives each half a `FileOutcome`, the `Stored` row it acts on, the `Retired` row it soft-deletes, and a `PairingAction`. Nothing else asks the database whether content is known.
-3. **Process new content** (`New`, `ContentChanged`, `AutoRestoredContentChanged`): metadata, proxies, then the `IOutcomeWriter` for that outcome. Every other outcome stops after `LivePhotoPairer` and `KnownFileReconciler`.
+3. **Process new content** (`New`, `ContentChanged`, `AutoRestoredContentChanged`): metadata, admission to the proxy space (`ProxySpaceMiddleware`), proxies, then the `IOutcomeWriter` for that outcome. Every other outcome stops after `LivePhotoPairer` and `KnownFileReconciler`.
 4. **Save once.** Steps only stage changes; `IngestionSaver.TrySaveItemAsync` commits the item in one save, so an item is atomic and a failed one is redone whole: after the walk, then by a later crawl ("Failing files"). A lost uniqueness race (`LostIngestionRace`) skips the item until the next crawl.
 
 One home per rule: a row takes new content only through `StoredContent.TakeAsync`, is auto-restored only through `ReactivateAsync` (which clears its reason), and is retired only through `RetireAsync`.
@@ -101,10 +102,21 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 - A changed `Worker:VideoShortEdge` or `Worker:CompactPreviewLongEdge` does not resize existing proxies. The files, `video.mp4` and `compact-preview.jxl`, name no size.
 - Proxy paths derive from content (CLAUDE.md, "Storage Layout").
 
+### Proxy space
+
+The proxy disk is short of space when it has no more free than `Worker:ProxyReserveGigabytes` (`GLOSSARY.md`, "Reserve"). `ProxyDiskSpace.Fits` is the one home of that rule; `ProxyDisk.Measure` reads the figures.
+
+- **Admission:** a work item's `ProxySpace` admits each file before its proxies are made and holds its estimate until the file finishes. A file that does not fit beside what is held throws `WaitingForSpaceException`.
+- **Where:** `ProxySpaceMiddleware` admits a processed item's files before the first decode; `PairedMovProxyWriter` admits a Live Photo's video before it transcodes. An item that makes no proxy never asks.
+- **Estimate** (`ProxyAdmission`): a photo is 0; a video is its length at the video and audio proxy bitrates, or its original's size when its length is unknown.
+- **A real no-space or quota error** (`NoSpace.Is`, from a file write or ffmpeg) counts the same, and latches the work item's space short, so every later file waits.
+- **Compact previews** admit each asset at 0. The first that waits ends the chunk: no next chunk is queued, and the next periodic pass tries again.
+- Each handler logs one `Warning` per work item with waiting files: the free space, the reserve and the waiting count.
+
 ## Failure ownership
 
 - `ProxyStagingWriter` is the only place a proxy reaches its final name: it writes a per-attempt `.tmp`, renames it, then registers the proxy on the item.
-- When a step fails, `IngestionPipelineRunner` deletes only the proxies this attempt created and its temporary files. It removes a directory only when it is empty, never recursively, because other rows and attempts share content-derived paths.
+- When a step fails, waiting for space included, `IngestionPipelineRunner` deletes only the proxies this attempt created and its temporary files. It removes a directory only when it is empty, never recursively, because other rows and attempts share content-derived paths.
 - On a lost race, the item releases the MOV proxies it staged, because the winner owns them.
 - A clean shutdown drops the in-flight temporary file, keeps completed proxies and re-throws the cancellation.
 - Not reclaimable in-process: a hard kill, a storage config's cascade delete, and the old directory of a file edited in place. A proxy sweep reclaims them (`work-queue.md`, "Proxy sweeps").

@@ -40,6 +40,7 @@ internal sealed class CrawlTally(IWorkProgress progress)
     private long found;
     private long processed;
     private long failed;
+    private long waiting;
     private long ingested;
     private int duplicateCopies;
     private int softDeleted;
@@ -62,6 +63,7 @@ internal sealed class CrawlTally(IWorkProgress progress)
                     SkippedLinks = skippedLinks,
                     SkippedUnsupported = skippedUnsupported,
                     SkippedFailing = skippedFailing,
+                    WaitingForSpace = waiting,
                 };
                 return new CrawlRun(result, duplicateCopies)
                 {
@@ -134,12 +136,14 @@ internal sealed class CrawlTally(IWorkProgress progress)
         failures.Add(failure);
     });
 
+    public void Waited() => Update(() => waiting++);
+
     private void Update(Action change)
     {
         lock (gate)
         {
             change();
-            progress.Report(processed + failed, walked ? found : null);
+            progress.Report(processed + failed + waiting, walked ? found : null);
         }
     }
 }

@@ -4,8 +4,11 @@ using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Settings;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -47,10 +50,11 @@ public sealed class PairedMovProxyWriterTests
                        Substitute.For<IGuidFactory>(),
                        Substitute.For<ILogger<ProxyStagingWriter>>()),
                    Repository,
+                   new ProxyAdmission(Options.Create(new WorkerSettings())),
                    Substitute.For<ILogger<PairedMovProxyWriter>>());
     }
 
-    private static IngestionContext MakePairContext()
+    private static IngestionContext MakePairContext(ProxySpace? space = null)
     {
         var item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov");
         return new()
@@ -58,6 +62,7 @@ public sealed class PairedMovProxyWriterTests
             Item = item,
             Config = new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Space = space ?? ProxySpaces.Roomy(),
             AssetId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
             ContentHash = "deadbeef",
             SecondaryHash = "cafebabe",
@@ -75,6 +80,50 @@ public sealed class PairedMovProxyWriterTests
         MediaType = MediaType.Video,
         ProxyFiles = [.. existing.Select(type => new ProxyFile { AssetId = MovId, ProxyType = type })],
     };
+
+    // The held video is one unreadable byte, so its estimate is its size: 1 byte.
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public async Task WriteMissingAsync_VideoThatDoesNotFit_WaitsBeforeItTranscodesAsync(long free, bool fits)
+    {
+        var fixture = new TestFixture();
+        var space = new ProxySpace(() => new ProxyDiskSpace(free, 0));
+
+        var write = () => fixture.Build().WriteMissingAsync(MakePairContext(space), Mov(), CancellationToken.None);
+
+        if (fits)
+            await write.Should().NotThrowAsync();
+        else
+            await write.Should().ThrowAsync<WaitingForSpaceException>();
+        fixture.TranscodedSources.Should().HaveCount(fits ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task WriteForNewContentAsync_VideoThatDoesNotFit_WaitsBeforeItTranscodesAsync()
+    {
+        var fixture = new TestFixture();
+        var space = new ProxySpace(() => new ProxyDiskSpace(1, 0));
+
+        var write = () => fixture.Build().WriteForNewContentAsync(MakePairContext(space), Mov(), CancellationToken.None);
+
+        await write.Should().ThrowAsync<WaitingForSpaceException>();
+        fixture.TranscodedSources.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WriteMissingAsync_VideoAlreadyAdmitted_IsNotMeasuredAgainAsync()
+    {
+        var fixture = new TestFixture();
+        var measured = 0;
+        var space = new ProxySpace(() => new ProxyDiskSpace(++measured == 1 ? 2 : 0, 0));
+        var context = MakePairContext(space);
+        space.Admit(context.AttemptId, ProxyPart.Video, 1);
+
+        await fixture.Build().WriteMissingAsync(context, Mov(), CancellationToken.None);
+
+        fixture.TranscodedSources.Should().ContainSingle();
+    }
 
     [Fact]
     public async Task WriteMissingAsync_MovWithoutVideoProxy_TranscodesTheMovIntoItsOwnDirectoryAsync()

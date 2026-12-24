@@ -9,6 +9,7 @@ internal sealed partial class PairedMovProxyWriter(
     IProxyDirectoryStrategy proxyDirectoryStrategy,
     ProxyStagingWriter stagingWriter,
     IMediaAssetRepository repository,
+    ProxyAdmission admission,
     ILogger<PairedMovProxyWriter> logger)
 {
     internal async Task<bool> WriteMissingAsync(IngestionContext context, MediaAsset mov, CancellationToken ct)
@@ -39,6 +40,7 @@ internal sealed partial class PairedMovProxyWriter(
     private async Task WriteAsync(
         IngestionContext context, MediaAsset mov, string contentHash, IVideoProxyGenerator[] pending, CancellationToken ct)
     {
+        admission.AdmitVideo(context);
         var video = context.Secondary!;
         var source = VideoInput.Of(video.Original, video.File.AbsolutePath);
         var directory = proxyDirectoryStrategy.GetDirectory(context.Config.Id, contentHash);

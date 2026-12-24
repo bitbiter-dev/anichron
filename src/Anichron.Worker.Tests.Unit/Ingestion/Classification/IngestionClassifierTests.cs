@@ -4,6 +4,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 using static Anichron.Worker.Tests.Unit.Ingestion.Middlewares.ClassificationFixture;
@@ -42,6 +43,7 @@ public sealed class IngestionClassifierTests
         Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Image),
         Config = Config,
         AttemptId = Guid.NewGuid(),
+        Space = ProxySpaces.Roomy(),
         Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{relativePath}"),
         ContentHash = "abc123",
     };
@@ -51,6 +53,7 @@ public sealed class IngestionClassifierTests
         Item = new SingleFileItem($"/abs/{relativePath}", relativePath, MediaType.Video),
         Config = Config,
         AttemptId = Guid.NewGuid(),
+        Space = ProxySpaces.Roomy(),
         Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{relativePath}"),
         ContentHash = "cafebabe",
     };
@@ -60,6 +63,7 @@ public sealed class IngestionClassifierTests
         Item = new LivePhotoPairItem($"/abs/{heicPath}", heicPath, $"/abs/{movPath}", movPath),
         Config = Config,
         AttemptId = Guid.NewGuid(),
+        Space = ProxySpaces.Roomy(),
         Original = FakeOriginalFiles.AsFound(new MockFileSystem(), $"/abs/{heicPath}"),
         ContentHash = "abc123",
         SecondaryHash = "cafebabe",

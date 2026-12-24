@@ -10,6 +10,6 @@ public sealed class LinuxFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (!OperatingSystem.IsLinux())
-            Skip = "The Worker reads originals through /proc, which only Linux has.";
+            Skip = "It pins how Linux's file system behaves.";
     }
 }

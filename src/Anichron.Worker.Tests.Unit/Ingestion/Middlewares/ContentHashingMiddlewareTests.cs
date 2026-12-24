@@ -3,6 +3,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
@@ -21,6 +22,7 @@ public sealed class ContentHashingMiddlewareTests
             Item = new SingleFileItem($"/abs/{name}", name, MediaType.Image),
             Config = Config,
             AttemptId = Guid.Empty,
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.Held(fileSystem, $"/abs/{name}"),
         };
     }
@@ -80,6 +82,7 @@ public sealed class ContentHashingMiddlewareTests
             Item = item,
             Config = Config,
             AttemptId = Guid.Empty,
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.Held(fileSystem, "/abs/photo.heic"),
             Secondary = new(item.SecondaryFile!, FakeOriginalFiles.Held(fileSystem, "/abs/photo.mov")),
         };

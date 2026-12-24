@@ -124,6 +124,18 @@ _Avoid_: Thumbnail (for every kind), cache
 The disk that holds the proxies: the host side of the Worker's proxy folder, apart from storage, which Anichron only reads. When it is full, no new proxies can be made.
 _Avoid_: Cache disk, proxy cache
 
+**Reserve**:
+The free space a Worker leaves on the proxy disk.
+_Avoid_: Headroom, buffer, margin
+
+**Short of space**:
+The proxy disk has no more free than the reserve.
+_Avoid_: Disk full, out of space
+
+**Waiting for space**:
+A new or changed file whose proxies were not made because the proxy disk is short of space. It is not a failure.
+_Avoid_: Failed, skipped, deferred
+
 **Library**:
 The three lists of a user's memories kept out of their stories, as Settings shows them: Hidden, Removed (the soft-deleted ones) and Undated. Removed and Undated are marked new when something arrived in them since the user last opened that list.
 _Avoid_: Back rooms, archive, trash

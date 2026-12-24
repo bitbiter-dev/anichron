@@ -5,6 +5,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
@@ -64,6 +65,7 @@ public sealed class VideoProxyMiddlewareTests
             Item = new SingleFileItem("/data/originals/mira/video.mp4", "video.mp4", mediaType),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             AssetId = Guid.NewGuid(),
             ContentHash = "0123456789abcdef",
             SecondaryHash = "fedcba9876543210",
@@ -337,6 +339,7 @@ public sealed class VideoProxyMiddlewareTests
             Item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov"),
             Config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), RootPath = "/data/originals/mira" },
             AttemptId = Guid.NewGuid(),
+            Space = ProxySpaces.Roomy(),
             Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/data/originals/mira/photo.heic"),
             AssetId = Guid.NewGuid(),
         };

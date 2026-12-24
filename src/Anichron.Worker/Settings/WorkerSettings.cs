@@ -96,6 +96,10 @@ public sealed record WorkerSettings : IValidatableObject
     [Range(1, int.MaxValue)]
     public int VideoBitrateKbps { get; init; } = 2000;
 
+    /// <summary>The space, in gigabytes of 10^9 bytes, the Worker leaves free on the proxy disk.</summary>
+    [Range(0.0, double.MaxValue)]
+    public double ProxyReserveGigabytes { get; init; } = 5;
+
     public IReadOnlyList<string> ExcludedDirectoryNames()
         => ConfigurationList.Parse(ExcludedDirectories, static name => name);
 

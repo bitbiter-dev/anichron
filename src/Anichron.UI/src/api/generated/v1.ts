@@ -4540,6 +4540,12 @@ export interface components {
             failed: number;
             /** Format: int32 */
             remaining: number;
+            /**
+             * Format: int32
+             * @description Assets still without a compact preview when the item stopped, because the proxy disk is short of space;
+             *                 the next scheduled run makes them.
+             */
+            waitingForSpace: number;
         };
         /** @description A crawl's results summary. A Live Photo pair counts as one item. */
         WorkResultCrawlResult: {
@@ -4582,6 +4588,12 @@ export interface components {
              * @description Items the walk skipped because they keep failing and are not due again; not counted in found.
              */
             skippedFailing: number;
+            /**
+             * Format: int64
+             * @description Found items neither processed nor failed: their proxies were not made, because the proxy disk is short of
+             *                 space.
+             */
+            waitingForSpace: number;
         };
         WorkResultProxyDeletionResult: {
             /** @enum {string} */

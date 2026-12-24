@@ -4,10 +4,12 @@ using Anichron.Core.Work;
 using Anichron.Worker.Crawling;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
 using NodaTime;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -27,12 +29,14 @@ public sealed class CrawlTests
     private readonly FailingFiles failing = FileIngestionPipelines.NoFailures();
     private readonly FakeLogger<CrawlHandler> logger = new();
     private readonly FakeLogger<EnabledStorageConfigs> activeLogger = new();
+    private readonly MockFileSystem proxyFileSystem = new();
 
     public CrawlTests()
     {
         sweep.SweepAsync(Arg.Any<UserStorageConfig>(), Arg.Any<CrawlRun>(), Arg.Any<CancellationToken>())
             .Returns(new MissingFiles(0, null));
         ledger.LoadAsync(Arg.Any<UserStorageConfig>(), Arg.Any<CancellationToken>()).Returns(failing);
+        proxyFileSystem.AddDrive("/", new MockDriveData { AvailableFreeSpace = 4_200_000_000 });
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -45,8 +49,19 @@ public sealed class CrawlTests
         IsDisabled = isDisabled,
     };
 
+    private ProxyDisk Disk() => new(proxyFileSystem, Options.Create(new WorkerSettings()));
+
     private Task<CrawlResult?> RunAsync(Guid configId)
-        => new CrawlHandler(new EnabledStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger).RunAsync(new CrawlPayload(configId), new WorkRun(Guid.NewGuid(), progress), Ct);
+        => new CrawlHandler(
+                new EnabledStorageConfigs(configs, activeLogger),
+                configs,
+                pipeline,
+                sweep,
+                ledger,
+                reporter,
+                queue,
+                Disk(),
+                logger).RunAsync(new CrawlPayload(configId), new WorkRun(Guid.NewGuid(), progress), Ct);
 
     // ==========================================================================
     // CrawlHandler
@@ -79,6 +94,22 @@ public sealed class CrawlTests
         await queue.Received(1).EnqueueAsync(new BurstDetectionPayload(config.Id), null, Ct);
         logger.Collector.GetSnapshot().Should().ContainSingle(e =>
             e.Level == LogLevel.Information && e.Message.Contains("/data/originals/mira"));
+        logger.Collector.GetSnapshot().Should().NotContain(e => e.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task RunAsync_FilesWaitingForSpace_LogsOneWarningWithTheFreeSpaceAndTheirCountAsync()
+    {
+        var config = Config();
+        configs.FindByIdAsync(config.Id, Ct).Returns(config);
+        pipeline.RunAsync(config, failing, progress, Ct).Returns(new CrawlRun(new CrawlResult(5, 2, 1) { WaitingForSpace = 2 }, 0));
+
+        var result = await RunAsync(config.Id);
+
+        result!.WaitingForSpace.Should().Be(2);
+        logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level >= LogLevel.Warning).Which.Should().Match<FakeLogRecord>(e =>
+            e.Level == LogLevel.Warning
+            && e.Message == $"The proxy disk is short of space (4200000000 bytes free, 5000000000 kept in reserve): 2 files of storage config {config.Id} wait for the next crawl.");
     }
 
     [Fact]
@@ -217,7 +248,16 @@ public sealed class CrawlTests
             throw new OperationCanceledException(shutdown.Token);
         });
 
-        var act = () => new CrawlHandler(new EnabledStorageConfigs(configs, activeLogger), configs, pipeline, sweep, ledger, reporter, queue, logger)
+        var act = () => new CrawlHandler(
+                new EnabledStorageConfigs(configs, activeLogger),
+                configs,
+                pipeline,
+                sweep,
+                ledger,
+                reporter,
+                queue,
+                Disk(),
+                logger)
             .RunAsync(new CrawlPayload(config.Id), new WorkRun(Guid.NewGuid(), progress), shutdown.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
@@ -301,7 +341,7 @@ public sealed class CrawlTests
         var handler = new CrawlHandler(
             new EnabledStorageConfigs(configs, activeLogger), configs, realPipeline, sweep, ledger,
             new SharedContentReporter(Substitute.For<IMediaAssetRepository>(), new FakeLogger<SharedContentReporter>()),
-            queue, logger);
+            queue, Disk(), logger);
 
         var cancelled = () => handler.RunAsync(new CrawlPayload(config.Id), new WorkRun(Guid.NewGuid(), progress), cancel.Token);
         await cancelled.Should().ThrowAsync<OperationCanceledException>();
@@ -340,7 +380,7 @@ public sealed class CrawlTests
             new MissingFileSweep(repository, new Arrival(Substitute.For<IClock>()), new FakeLogger<MissingFileSweep>()),
             ledger,
             new SharedContentReporter(Substitute.For<IMediaAssetRepository>(), new FakeLogger<SharedContentReporter>()),
-            queue, logger);
+            queue, Disk(), logger);
 
         var result = await handler.RunAsync(new CrawlPayload(config.Id), new WorkRun(Guid.NewGuid(), progress), Ct);
 
@@ -388,7 +428,7 @@ public sealed class CrawlTests
             new MissingFileSweep(repository, new Arrival(Substitute.For<IClock>()), new FakeLogger<MissingFileSweep>()),
             ledger,
             new SharedContentReporter(Substitute.For<IMediaAssetRepository>(), new FakeLogger<SharedContentReporter>()),
-            queue, logger);
+            queue, Disk(), logger);
 
         var result = await handler.RunAsync(new CrawlPayload(config.Id), new WorkRun(Guid.NewGuid(), progress), Ct);
 
@@ -402,6 +442,11 @@ public sealed class CrawlTests
     public void Result_NamesTheSkippedLinksInItsJson()
         => WorkJson.SerializeResult(new CrawlResult(0, 0, 0) { SkippedLinks = 3 })
             .Should().Contain("\"skippedLinks\":3");
+
+    [Fact]
+    public void Result_NamesTheWaitingForSpaceCountInItsJson()
+        => WorkJson.SerializeResult(new CrawlResult(0, 0, 0) { WaitingForSpace = 3 })
+            .Should().Contain("\"waitingForSpace\":3");
 
     [Fact]
     public void Result_NamesTheSkippedFailingCountInItsJson()

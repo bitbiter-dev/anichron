@@ -40,6 +40,10 @@ public sealed record CrawlResult(long Found, long Processed, long Failed) : Work
 
     /// <summary>Items the walk skipped because they keep failing and are not due again; not counted in found.</summary>
     public int SkippedFailing { get; init; }
+
+    /// <summary>Found items neither processed nor failed: their proxies were not made, because the proxy disk is short of
+    /// space.</summary>
+    public long WaitingForSpace { get; init; }
 }
 
 /// <summary>Duplicate content found by one config's crawl.</summary>
@@ -79,6 +83,10 @@ public sealed record CompactPreviewResult : WorkResult
     public int Converted { get; init; }
     public int Failed { get; init; }
     public int Remaining { get; init; }
+
+    /// <summary>Assets still without a compact preview when the item stopped, because the proxy disk is short of space;
+    /// the next scheduled run makes them.</summary>
+    public int WaitingForSpace { get; init; }
 }
 
 /// <summary>What a sweep reported.</summary>
