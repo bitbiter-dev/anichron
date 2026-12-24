@@ -43,6 +43,12 @@ expect_fails 'a base file publishing the API on every interface' "docker-compose
 fixture '' 's/"127.0.0.1:8080:8080"/"0.0.0.0:8080:8080"/'
 expect_fails 'a base file publishing the API on 0.0.0.0' "docker-compose.yml publishes anichron-api's port 8080 on 0.0.0.0"
 
+fixture '' '/^  anichron-migrate:$/,/^  anichron-api:$/{/logging: \*logging/d;}'
+expect_fails 'a base service without a log limit' 'docker-compose.yml sets no log limit on anichron-migrate'
+
+fixture '' '/^    max-size:/d'
+expect_fails 'a log setting without a size' 'docker-compose.yml sets no log limit on anichron-db'
+
 fixture '' 's/"127.0.0.1:8080:8080"/"[::1]:8080:8080"/'
 out=$("$script" "$work/src" 2>&1); status=$?
 if [ "$status" -eq 0 ]; then pass 'a base file publishing on IPv6 loopback passes'; else fail 'a base file publishing on IPv6 loopback passes' 'exit 0' "$status: $out"; fi

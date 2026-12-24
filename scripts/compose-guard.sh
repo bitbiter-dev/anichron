@@ -6,11 +6,13 @@
 # a placeholder and no .env read. Then checks:
 #   - every port either file publishes binds loopback (127.0.0.1 or ::1), never
 #     every interface;
+#   - every service of docker-compose.yml sets a log size limit (max-size);
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
 #     volume; the API and Worker share one proxies volume, and not edge's.
 #
-# Exit 0: both resolve, publish on loopback only, and a branch run is throwaway.
+# Exit 0: both resolve, publish on loopback only, limit every base service's
+# logs, and a branch run is throwaway.
 # Exit 1: the reasons on stderr.
 set -uo pipefail
 
@@ -51,6 +53,7 @@ checks='
   | proxies($branch; "anichron-worker") as $worker
   | [proxies($edge; "anichron-api"), proxies($edge; "anichron-worker")] as $edges
   | published($main; "docker-compose.yml"),
+    ($main.services | to_entries[] | select(.value.logging.options["max-size"] == null) | "docker-compose.yml sets no log limit on \(.key)"),
     published($edge; "docker-compose.device.yml"),
     (if ($kept | length) == 0 then "an edge run keeps no database volume" else empty end),
     (if any(db($branch)[]; .type == "volume") then "a branch run mounts a volume on the database" else empty end),
@@ -67,4 +70,4 @@ if [ "${#problems[@]}" -gt 0 ]; then
   printf 'compose-guard: %s\n' "${problems[@]}" >&2
   exit 1
 fi
-echo 'compose-guard: both compose files resolve, publish on loopback only, and a branch run is throwaway'
+echo 'compose-guard: both compose files resolve, publish on loopback only, limit every log, and a branch run is throwaway'
