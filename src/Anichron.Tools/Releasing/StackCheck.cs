@@ -21,17 +21,17 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
         finally
         {
             await prompts.SayAsync(await seams.Scripts.StopStackAsync(CancellationToken.None)
-                ? "The stack is gone.\n"
-                : "The stack is still there: run scripts/release-stack.sh stop.\n");
+                ? "The test site is removed.\n"
+                : $"{seams.Ink.Error("The test site is still running. Remove it with scripts/release-stack.sh stop.")}\n");
         }
     }
 
     private async Task<bool> StartedAsync(string imageTag, CancellationToken ct)
     {
-        await prompts.SayAsync($"Starting the images at {imageTag}, as a self-hoster runs them:\n");
+        await prompts.SayAsync($"Starting a test site from the images {imageTag}, as a self-hoster runs them. This takes a while.\n");
         while (!await seams.Scripts.StartStackAsync(imageTag, ct))
         {
-            if (!(await prompts.ChooseAsync("The stack didn't start. ", [Choice.Enter("try again"), new Choice('f', "fail the release"), Choice.Stop], ct)).IsEnter)
+            if (!(await prompts.ChooseAsync($"{seams.Ink.Error("The test site didn't start.")} ", [Choice.Enter("try again"), new Choice('f', "fail the release"), Choice.Stop], ct)).IsEnter)
                 return false;
         }
 
@@ -41,12 +41,12 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
     private async Task<string?> LookAsync(CancellationToken ct)
     {
         await prompts.SayAsync(
-            "Sign in there and set a new password. Its photos were taken in June: open a June day from the recent days, then a photo.\n"
-            + "If Safari doesn't stay signed in on http://localhost, use Chrome or Firefox.\n");
-        var answer = await prompts.ChooseAsync("Does it work? ", [new Choice('y', "yes"), new Choice('n', "no, fail the release"), Choice.Stop], ct);
+            "Sign in, open a day in June from the recent days, then one of its photos.\n"
+            + "If Safari doesn't keep you signed in, use Chrome or Firefox.\n");
+        var answer = await prompts.ChooseAsync("Did all of that work? ", [new Choice('y', "yes"), new Choice('n', "no, fail the release"), Choice.Stop], ct);
         return answer.Key == 'y' ? null : await ProblemAsync(ct);
     }
 
     private Task<string> ProblemAsync(CancellationToken ct)
-        => prompts.AskAsync("What is wrong? It is public, in the release's issue:", ct);
+        => prompts.AskAsync("What is wrong? Your answer is public, in the release's issue:", ct);
 }

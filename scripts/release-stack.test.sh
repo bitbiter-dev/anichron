@@ -13,7 +13,8 @@ state="$work/state"
 # A fake docker: each call is a line of $state/calls, its compose options left out. `up` records its
 # environment. $state/<command>-fails makes a command fail, $state/ps is what `ps --format json` prints, and
 # psql answers with the lines of $state/answers in turn, the last one again and again; with $state/slow-end
-# it goes on for a moment after its answer.
+# it goes on for a moment after its answer. A fake curl is the API: each request's path, token and body is
+# a line of $state/requests. $state/clipboard and $state/opened are what pbcopy and open were given.
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 args=" $* "
@@ -50,6 +51,24 @@ cat >"$work/bin/sleep" <<'FAKE'
 #!/usr/bin/env bash
 echo "$*" >>"$FAKE_STATE/sleeps"
 FAKE
+cat >"$work/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+token='' url=''
+for word in "$@"; do
+  case "$word" in 'Authorization: '*) token="${word#*: }" ;; http://*) url="$word" ;; esac
+done
+echo "${url#http://127.0.0.1:8091/api/v1/}|$token|$(jq -c .)" >>"$FAKE_STATE/requests"
+[ ! -e "$FAKE_STATE/${url##*/}-fails" ] || { echo 'curl: refused' >&2; exit 22; }
+echo '{"accessToken":"a-token"}'
+FAKE
+cat >"$work/bin/pbcopy" <<'FAKE'
+#!/usr/bin/env bash
+[ ! -e "$FAKE_STATE/no-desktop" ] && cat >"$FAKE_STATE/clipboard"
+FAKE
+cat >"$work/bin/open" <<'FAKE'
+#!/usr/bin/env bash
+[ ! -e "$FAKE_STATE/no-desktop" ] && echo "$*" >"$FAKE_STATE/opened"
+FAKE
 chmod +x "$work/bin"/*
 
 fresh() {
@@ -72,9 +91,16 @@ echo 'release-stack.sh'
 fresh
 out=$(run start sha-0123456 2>"$work/err"); status=$?
 assert_ran 'a stack that comes up exits 0' 0 '' "$status" "$out$(cat "$work/err")"
-assert_eq 'it prints the URL, the user and the password' 'URL:                http://localhost:8091
-User:               admin
-Temporary password: made-up-words' "$out"
+password=$(cat "$state/clipboard")
+if [[ "$password" =~ ^[0-9a-f]{32}$ ]]; then pass 'it copies a new password'; else fail 'it copies a new password' 'random hex' "$password"; fi
+assert_eq 'it prints the URL, the user and the password' "URL:      http://localhost:8091
+User:     admin
+Password: $password
+The password is on your clipboard.
+The site opens in your browser." "$out"
+assert_eq 'it opens the site' 'http://localhost:8091' "$(cat "$state/opened")"
+assert_eq 'it changes the temporary password as the admin' "auth/login/mobile||{\"usernameOrEmail\":\"admin\",\"password\":\"made-up-words\"}
+users/me/password|Bearer a-token|{\"currentPassword\":\"made-up-words\",\"newPassword\":\"$password\"}" "$(cat "$state/requests")"
 assert_contains 'it first removes what an earlier run left, then pulls' 'down pull up ' "$(commands)"
 assert_contains 'it removes the volumes' 'down --volumes --remove-orphans' "$(cat "$state/calls")"
 assert_contains 'it waits for the services' 'up --detach --wait --wait-timeout' "$(cat "$state/calls")"
@@ -94,21 +120,21 @@ if [ "$first" != "$(setting DB_PW)" ]; then pass 'the next run has other secrets
 fresh
 printf '%s\n' '|0' 'Running|0' 'Running|3' 'Succeeded|0' 'Succeeded|8' >"$state/answers"
 out=$(run start sha-0123456 2>&1); status=$?
-assert_ran 'it waits for the crawl and its thumbnails' 0 'made-up-words' "$status" "$out"
+assert_ran 'it waits for the crawl and its thumbnails' 0 'Password: ' "$status" "$out"
 assert_eq 'one pause for each answer that is not there yet' 4 "$(wc -l <"$state/sleeps" | tr -d ' ')"
 
 fresh
 touch "$state/slow-end"
 printf '%s\n' '|0' 'Running|0' 'Succeeded|8' >"$state/answers"
 out=$(run start sha-0123456 2>&1); status=$?
-assert_ran 'a query ends before the next one starts' 0 'made-up-words' "$status" "$out"
+assert_ran 'a query ends before the next one starts' 0 'Password: ' "$status" "$out"
 assert_eq 'so each answer is read once' 2 "$(wc -l <"$state/sleeps" | tr -d ' ')"
 
 # refuses <label> <needle>: start fails with <needle>.
 refuses() {
   out=$(run start sha-0123456 2>&1); status=$?
   assert_ran "$1" 1 "$2" "$status" "$out"
-  assert_lacks "$1: gives no password" 'Temporary password:' "$out"
+  assert_lacks "$1: gives no password" 'Password: ' "$out"
 }
 
 fresh
@@ -170,6 +196,25 @@ assert_contains 'its log is the database'"'"'s' 'log of anichron-db' "$out"
 fresh
 touch "$state/no-password"
 refuses 'a stack without a temporary password' 'cannot read the temporary password'
+
+fresh
+touch "$state/mobile-fails"
+refuses 'a sign-in that fails' 'cannot sign in'
+assert_contains 'its log is the API'"'"'s' 'log of anichron-api' "$out"
+
+fresh
+touch "$state/password-fails"
+refuses 'a password that cannot be changed' 'cannot change the temporary password'
+
+fresh
+touch "$state/port-fails"
+refuses 'an API without a port' 'cannot read the port of the API'
+
+fresh
+touch "$state/no-desktop"
+out=$(run start sha-0123456 2>&1); status=$?
+assert_ran 'without a clipboard it says so' 0 'Copy the password yourself' "$status" "$out"
+assert_contains 'without a browser too' 'Open the URL yourself' "$out"
 
 fresh
 out=$(run stop 2>&1); status=$?

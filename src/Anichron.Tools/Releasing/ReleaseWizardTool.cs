@@ -31,10 +31,11 @@ internal static class ReleaseWizardTool
             new ReleaseSeams(
                 new TerminalKeys(console, seams.Clock),
                 seams.Output,
-                new ReleaseGitPort(new GitCli(seams.Runner, root, seams.Log)),
+                new ReleaseGitPort(new GitCli(seams.Runner, root, seams.Log), seams.Ink),
                 new ReleaseGitHubPort(new GhCli(seams.Runner, root)),
                 new ReleaseScripts(seams.Runner, root, seams.Output),
-                seams.Clock),
+                seams.Clock,
+                seams.Ink),
             ct);
     }
 }
