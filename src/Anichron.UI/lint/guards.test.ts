@@ -33,17 +33,33 @@ async function messages(filePath: string, code: string) {
 }
 
 const snippets = {
-  adminCall: [
-    'export function f(api: { flashbacks: () => void }) { return api.flashbacks(); }',
-    'reads no media',
+  adminContextMember: [
+    'export function f(r: { options: { context: unknown } }) { return r.options.context; }',
+    'useAdminContext',
   ],
-  adminCallDestructured: [
-    'export function f(api: { assets: number }) { const { assets } = api; return assets; }',
-    'reads no media',
+  adminContextDestructured: [
+    'export function f(o: { context: unknown }) { const { context } = o; return context; }',
+    'useAdminContext',
   ],
-  adminOwnCall: [
-    'export function f(api: { users: () => void }) { return api.users(); }',
-    'reads no media',
+  adminContextNested: [
+    'export function f(r: { options: { context: { api: unknown } } }) { const { options: { context: { api } } } = r; return api; }',
+    'useAdminContext',
+  ],
+  adminContextParameter: [
+    'export function f({ context }: { context: unknown }) { return context; }',
+    'useAdminContext',
+  ],
+  adminRouteContextMember: [
+    'export function f(r: { useRouteContext: () => unknown }) { return r.useRouteContext(); }',
+    'useAdminContext',
+  ],
+  adminRouteContextImport: [
+    "import { useRouteContext } from '@tanstack/react-router';\nexport const f = useRouteContext;",
+    'useAdminContext',
+  ],
+  adminContextHook: [
+    "import { useAdminContext } from './use-admin-context';\nexport function f() { return useAdminContext().api.users; }",
+    'useAdminContext',
   ],
   visibilityEvent: [
     "export function f(g: () => void) { document.addEventListener('visibilitychange', g); }",
@@ -543,6 +559,15 @@ const page: readonly Snippet[] = [
   'pagePress',
 ];
 
+const adminContext: readonly Snippet[] = [
+  'adminContextMember',
+  'adminContextDestructured',
+  'adminContextNested',
+  'adminContextParameter',
+  'adminRouteContextMember',
+  'adminRouteContextImport',
+];
+
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
 
 const burstFrames: readonly Snippet[] = [
@@ -606,11 +631,16 @@ check(
 for (const file of ['src/features/admin/x.ts', 'src/features/admin/x/X.tsx'])
   check(
     file,
-    ['adminCall', 'adminCallDestructured', 'visibilityState', 'networkProperty', 'timers'],
-    ['adminOwnCall'],
+    [...adminContext, 'visibilityState', 'networkProperty', 'timers'],
+    ['adminContextHook'],
   );
-check('src/features/x/x.ts', [], ['adminCall', 'adminCallDestructured']);
-check('src/features/admin/x.test.ts', ['timers'], ['adminCall']);
+check(
+  'src/features/admin/use-admin-context.ts',
+  ['visibilityState', 'networkProperty'],
+  adminContext,
+);
+check('src/features/x/x.ts', [], adminContext);
+check('src/features/admin/x.test.ts', ['timers'], adminContext);
 check(
   'src/features/x/X.tsx',
   [

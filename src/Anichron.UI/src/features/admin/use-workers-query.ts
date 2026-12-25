@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { workersQuery } from '../../api/workers';
+import { workersQuery } from '../../api/admin/workers';
 import { pollEvery } from './work-queue/view';
+import { useAdminContext } from './use-admin-context';
 
 export function useWorkersQuery() {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   return useQuery({ ...workersQuery(api.workers), refetchInterval: pollEvery() });
 }

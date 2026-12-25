@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { type CrawlCard, crawlCards } from './crawl';
 import { type Info, infoOf, type Row, rowsOf } from './results';
 

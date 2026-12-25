@@ -1,6 +1,6 @@
 import { KeyRound, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { AdminUserDetail } from '../../../api/users';
+import type { AdminUserDetail } from '../../../api/admin/users';
 import { ActionBar } from '../../../shared/ui/ActionBar';
 import { Alert } from '../../../shared/ui/Alert';
 import { Band } from '../../../shared/ui/Band';

@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch';
+import { type AdminClient, createAdminClient } from './admin/client';
 import { createAssets, type Assets } from './assets';
 import { createBursts, type Bursts } from './bursts';
 import { showsCompactPreviews, type Display } from './display';
@@ -11,13 +12,8 @@ import { createShowMemories } from './memories';
 import { createProfile, type Profile } from './profile';
 import { createSession, type Session } from './session';
 import { createSoftDeleted, type SoftDeleted } from './soft-deleted';
-import { createStorageConfigs, type StorageConfigs } from './storage-configs';
 import type { Tabs } from './tabs';
 import { createUndated, type Undated } from './undated';
-import { createUsers, type Users } from './users';
-import { createWorkers, type Workers } from './workers';
-import { createWorkItems, type WorkItems } from './work-items';
-import { createWorkSchedules, type WorkSchedules } from './work-schedules';
 
 export interface ApiClient {
   session: Session;
@@ -29,11 +25,7 @@ export interface ApiClient {
   softDeleted: SoftDeleted;
   library: Library;
   media: Media;
-  workItems: WorkItems;
-  storageConfigs: StorageConfigs;
-  workers: Workers;
-  workSchedules: WorkSchedules;
-  users: Users;
+  admin: AdminClient;
   profile: Profile;
 }
 
@@ -51,11 +43,7 @@ export function createApiClient(tabs: Tabs, display: Display, objectUrls?: Objec
     softDeleted: createSoftDeleted(client, authorized, show, session),
     library: createLibrary(client, authorized),
     media: createMedia(() => session.renewMedia(), objectUrls),
-    workItems: createWorkItems(client, authorized),
-    storageConfigs: createStorageConfigs(client, authorized),
-    workers: createWorkers(client, authorized),
-    workSchedules: createWorkSchedules(client, authorized),
-    users: createUsers(client, authorized),
+    admin: createAdminClient(client, authorized),
     profile: createProfile(client, authorized),
   };
 }

@@ -42,7 +42,7 @@ const hubRow = tv({
 
 function Workers({ workers }: { workers: HubScreen['workers'] }) {
   return (
-    <WorkersBand total={workers.total}>
+    <WorkersBand total={workers.total} warning={workers.warning}>
       <RouteLink
         to="/admin/work-items"
         aria-label={workers.label}

@@ -262,6 +262,8 @@ refuses 'a tag origin does not have is refused' v1.0.0 'cannot fetch v1.0.0'
 
 assert_exit 'the signature check without a tag is a usage error' 2 'usage' "$checkout/scripts/release-signature.sh"
 assert_exit 'the signature check of a tag that is not there fails' 1 'there is no tag v9.0.0' "$checkout/scripts/release-signature.sh" v9.0.0
+out=$(ANICHRON_COLOR=1 "$checkout/scripts/release-signature.sh" v9.0.0 2>&1)
+assert_eq 'asked to, it colours the reason' $'\033[31mrelease-signature: there is no tag v9.0.0\033[0m' "$out"
 
 for compare in behind diverged; do
   fresh

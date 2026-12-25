@@ -48,4 +48,4 @@ Status: accepted (decided and designed on #938)
 - `lib` does not move with the floor: widening it is a PR under the Definition of Done's `browser-floor` row.
 - Chrome at the floor stands in for Safari only partially: the floor's Safari is checked at runtime only by hand, before each release.
 - The CSS lowering depends on `build.cssMinify` staying on (`docs/architecture/ui-design-system.md`, "Stack").
-- Every e2e spec takes `test` from `e2e/test.ts`, and CI installs the floor Chrome before the suite (`.github/workflows/ci.yml`, `E2E`).
+- Every e2e spec takes `test` from `e2e/test.ts`, and CI's Chromium job installs the floor Chrome before the suite (`.github/workflows/ci.yml`, `e2e`).

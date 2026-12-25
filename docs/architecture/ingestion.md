@@ -104,7 +104,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 
 ### Proxy space
 
-The proxy disk is short of space when it has no more free than `Worker:ProxyReserveGigabytes` (`GLOSSARY.md`, "Reserve"). `ProxyDiskSpace.Fits` is the one home of that rule; `ProxyDisk.Measure` reads the figures.
+The proxy disk is short of space when it has no more free than `Worker:ProxyReserveGigabytes` (`GLOSSARY.md`, "Reserve"). `ProxyDiskSpace.Fits` is the one home of that rule, which `IsShort` asks; `ProxyDisk.Measure` reads the figures. Each Worker reports a short disk with its presence beat (`work-queue.md`, "Presence").
 
 - **Admission:** a work item's `ProxySpace` admits each file before its proxies are made and holds its estimate until the file finishes. A file that does not fit beside what is held throws `WaitingForSpaceException`.
 - **Where:** `ProxySpaceMiddleware` admits a processed item's files before the first decode; `PairedMovProxyWriter` admits a Live Photo's video before it transcodes. An item that makes no proxy never asks.

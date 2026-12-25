@@ -31,7 +31,7 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
             if (seams.Clock.GetUtcNow() >= deadline)
                 throw new ToolStopException($"no draft of {record.Tag} yet: look at the Release workflow on GitHub, then run this again");
             if (!waiting)
-                await prompts.SayAsync("Waiting for the release workflow, which takes minutes.\n");
+                await prompts.SayAsync("Waiting for the release workflow to publish the images and draft the release. This takes a few minutes.\n");
             waiting = true;
             await Task.Delay(Poll, seams.Clock, ct);
         }
@@ -53,7 +53,7 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
         while (true)
         {
             var top = Top(release.Record);
-            await prompts.SayAsync(top.Length == 0 ? "The notes stay as GitHub generated them.\n" : $"Above the generated notes:\n\n{top}");
+            await prompts.SayAsync(top.Length == 0 ? "The release notes are GitHub's list of changes alone.\n" : $"The release notes start with this, above GitHub's list of changes:\n\n{top}");
             if ((await prompts.ChooseAsync([Choice.Enter($"publish {release.Record.Tag}"), new Choice('e', "answer again"), Choice.Stop], ct)).IsEnter)
                 break;
             await AskNoteAsync(release, ct);
@@ -97,21 +97,21 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
 
         var changes = await seams.Git.ConfigurationChangesAsync(previous, record.Commit, ct);
         await prompts.SayAsync(changes.Length == 0
-            ? $"What a self-hoster configures hasn't changed since {previous}.\n"
-            : $"What a self-hoster configures, as it changed since {previous}:\n\n{changes}\n");
+            ? $"The files a self-hoster configures haven't changed since {previous}.\n"
+            : $"The files a self-hoster configures have changed since {previous} (- old line, + new line):\n\n{changes}\n");
     }
 
     private async Task AskNoteAsync(ReleaseIssue release, CancellationToken ct)
     {
         var answer = await prompts.ChooseAsync(
-            "Does an upgrade need an upgrade note (ADR 0022)? ", [new Choice('w', "write it"), new Choice('n', "none needed"), Choice.Stop], ct);
+            "Must a self-hoster do anything by hand to upgrade? ", [new Choice('w', "yes, write an upgrade note"), new Choice('n', "no"), Choice.Stop], ct);
         var note = new UpgradeNote(answer.Key == 'w' ? await LinesAsync(ct) : null);
         await release.KeepAsync(release.Record with { Note = note }, ct);
     }
 
     private async Task<string> LinesAsync(CancellationToken ct)
     {
-        await prompts.SayAsync("The note, in Markdown; a line with only a full stop ends it.\n");
+        await prompts.SayAsync("Type the note in Markdown. A line with only a full stop ends it.\n");
         while (true)
         {
             var note = new StringBuilder();

@@ -12,7 +12,7 @@
 #   4. It is no WebAuthn signature, which ssh-keygen takes for an ecdsa key's and
 #      which ends in other fields. The signature says the key saw its user: bit 0x01 of its flags, the fifth
 #      byte from its end. ssh-keygen verifies a signature without it.
-# Needs git, ssh-keygen and openssl.
+# Needs git, ssh-keygen and openssl. With ANICHRON_COLOR set, the reason is red.
 #
 # Exit: 0 signed; 1 not, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -22,7 +22,10 @@ tag="$1"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 signers="$root/.github/release-signers"
 
-die() { printf 'release-signature: %s\n' "$*" >&2; exit 1; }
+die() {
+  if [ -n "${ANICHRON_COLOR:-}" ]; then printf '\033[31mrelease-signature: %s\033[0m\n' "$*" >&2; else printf 'release-signature: %s\n' "$*" >&2; fi
+  exit 1
+}
 
 key='^(touch-id|hardware) namespaces="git" (sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+=*( .*)?$'
 [ -f "$signers" ] || die 'there is no .github/release-signers'

@@ -19,6 +19,13 @@ public sealed class ProxyDiskTests
     public void Fits_IsTrueOnlyWhenFreeLessReserveIsAboveTheBytes(long free, long reserve, long bytes, bool fits)
         => new ProxyDiskSpace(free, reserve).Fits(bytes).Should().Be(fits);
 
+    [Theory]
+    [InlineData(1_001, 1_000, false)]
+    [InlineData(1_000, 1_000, true)]
+    [InlineData(999, 1_000, true)]
+    public void IsShort_IsTrueOnceNoMoreThanTheReserveIsFree(long free, long reserve, bool isShort)
+        => new ProxyDiskSpace(free, reserve).IsShort.Should().Be(isShort);
+
     [Fact]
     public void Measure_ReadsTheProxyRootsFreeSpaceAndTheReserveInDecimalGigabytes()
     {
