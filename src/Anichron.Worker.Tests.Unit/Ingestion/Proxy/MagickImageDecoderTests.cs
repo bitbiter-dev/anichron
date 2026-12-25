@@ -443,6 +443,8 @@ public sealed class MagickImageDecoderTests
         "heic" => WithEveryCodedSize("exif-image.heif", 30000, 30000),
         "avif" => WithEveryCodedSize("exif-image.avif", 30000, 30000),
         "avif-grid" => WithEveryCodedSize("avif-grid.avif", 30000, 30000),
+        "avif-grid-canvas" => Patched(EmbeddedFixtures.Read("avif-grid.avif"), b =>
+            Convert.FromHexString("C350C350").CopyTo(b, b.AsSpan().IndexOf(Convert.FromHexString("0000040004000302")) + 4)),
         "avif-cropped" => WithEveryCodedSize("avif-clap-irot90-imir1.avif", 30000, 30000),
         _ => throw new InvalidOperationException($"Not a kind: {kind}."),
     };
@@ -503,6 +505,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("heic", 900000000)]
     [InlineData("avif", 900000000)]
     [InlineData("avif-grid", 900000000)]
+    [InlineData("avif-grid-canvas", 2500000000)]
     [InlineData("avif-cropped", 900000000)]
     public async Task DecodeAsync_HeaderDeclaresMoreThanTheBudget_ThrowsUnreadableWithoutDecodingAsync(string kind, long pixels)
     {

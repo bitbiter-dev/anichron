@@ -58,10 +58,13 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
             => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp),
         [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffTileSize.Pixels),
         [(byte)'B', (byte)'M', ..] => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
-        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifCodedSize.LargestPixels),
-        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifCodedSize.LargestPixels),
+        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),
+        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
+
+    private static ulong HeifPixels(ReadOnlySpan<byte> heif)
+        => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));
 
     private static bool IsHeicStill(byte[] original)
         => MajorBrand(original) is [(byte)'h', (byte)'e', (byte)'i', (byte)'c']
