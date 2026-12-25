@@ -615,12 +615,14 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         var timeout = WallClock("src/shared/a.ts", 4);
         var reused = UiReports.Mutant("src/shared/b.ts", "Killed", 6);
         var killed = UiReports.Mutant("src/shared/a.ts", "Killed", 4);
-        timeout.Mutant["duration"] = 7;
-        killed.Mutant["duration"] = 8;
+        var slow = WallClock("src/shared/a.ts", 12);
+        var slowKilled = UiReports.Mutant("src/shared/a.ts", "Killed", 12);
+        foreach (var (_, mutant) in new[] { timeout, killed, slow, slowKilled })
+            mutant["duration"] = 7;
         var carried = UiReports.Mutant("src/shared/a.ts", "Killed", 9);
         carried.Mutant["duration"] = 9;
         scripts.Logs = "INFO DryRunExecutor Starting initial test run (vitest test runner).\nINFO DryRunExecutor Initial test run succeeded. Ran 2 tests\n";
-        Passes((UiReports.Of("src/**/*.ts", timeout, carried, reused), 1), (UiReports.Of("src/shared/a.ts:4:2-4:8", killed, carried, reused), 0));
+        Passes((UiReports.Of("src/**/*.ts", timeout, slow, carried, reused), 1), (UiReports.Of("src/shared/a.ts:4:2-4:8", killed, slowKilled, carried, reused), 0));
 
         (await RunAsync("changed", "--base", "base")).Should().Be(1);
 
@@ -631,9 +633,9 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         run.Steps.Should().OnlyContain(step => step.Project == "Anichron.UI" && step.Whole == null);
         run.Steps.Select(step => (step.Kind, step.ExitCode)).Should().Equal(("mutation", 1), ("re-run", 0));
         run.Steps.Select(step => string.Join(' ', step.Files)).Should().Equal(
-            "src/Anichron.UI/src/shared/a.ts src/Anichron.UI/src/shared/a.test.ts", "src/Anichron.UI/src/shared/a.ts:4:2-4:8");
-        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, 0, TimedOut: 1, 0, 0));
-        run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, 0, 0, 0, 0));
+            "src/Anichron.UI/src/shared/a.ts src/Anichron.UI/src/shared/a.test.ts", "src/Anichron.UI/src/shared/a.ts:4:2-4:8 src/Anichron.UI/src/shared/a.ts:12:2-12:8");
+        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, 0, TimedOut: 2, 0, 0));
+        run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 2, 0, 0, 0, 0, 0));
         run.Steps[0].Phases.Select(phase => phase.Name).Should().Equal("start", "initial test run", "mutants");
         recorded.Fingerprinted.Should().AllSatisfy(paths => paths.Should().Equal("src/Anichron.UI"));
         recorded.Said.Should().BeEmpty();
@@ -643,7 +645,9 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
     public async Task ARunOfEveryMutantThatWritesNoReport_IsRecordedAsWholeWithNoResults()
     {
         recorded.Environment.Remove("CI");
-        checkout.Baseline(UiReports.Of("src/**/*.ts", UiReports.Mutant("src/shared/a.ts", "Killed", 4)).ToJsonString());
+        var earlier = UiReports.Mutant("src/shared/a.ts", "Killed", 4);
+        earlier.Mutant["duration"] = 7;
+        checkout.Baseline(UiReports.Of("src/**/*.ts", earlier).ToJsonString());
         scripts.Status = 1;
 
         (await RunAsync("changed", "--all")).Should().Be(1);

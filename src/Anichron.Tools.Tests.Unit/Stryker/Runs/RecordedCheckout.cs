@@ -29,6 +29,9 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
     /// <summary>What the machine's thermal pressure is, by number.</summary>
     public int Thermal { get; set; }
 
+    /// <summary>Whether reading the machine fails.</summary>
+    public bool MachineFails { get; set; }
+
     /// <summary>Whether git finds no repository.</summary>
     public bool NoRepository { get; set; }
 
@@ -93,6 +96,7 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
             Timeline.Record(call.FileName);
         return call.FileName switch
         {
+            "notifyutil" when MachineFails => throw new IOException("no answer"),
             "notifyutil" => ScriptedRunner.Ok($"com.apple.system.thermalpressurelevel {Thermal}\n"),
             "uptime" => ScriptedRunner.Ok("load averages: 2.50 2.00 1.50\n"),
             "pmset" => ScriptedRunner.Ok(" lowpowermode         1\n"),

@@ -100,10 +100,16 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await ReportAsync("earlier", ("Old.cs", ["Survived"]));
+        ws.Prints = async (_, _) =>
+        {
+            await ws.WriteAsync("src/App/StrykerOutput/now/reports/mutation-report.html", "<html>");
+            await ws.WriteAsync("src/App/bin/mutation-report.json", "{}");
+        };
 
         await ws.RunAsync("--base", "base");
 
         ws.Recorded.Run.Steps[1].Results.Should().BeEmpty();
+        ws.Recorded.Said.Should().BeEmpty();
     }
 
     [Fact]

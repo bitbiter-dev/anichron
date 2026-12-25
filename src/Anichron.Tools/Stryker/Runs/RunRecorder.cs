@@ -45,7 +45,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
 
     /// <summary>
     /// Runs <paramref name="command"/> as a step of the open run, and returns its exit code. Its output goes through the
-    /// writer it is given, or to this process's own when that is <c>null</c>: outside a recorded run.
+    /// writer it is given, or outside a recorded run to the step's <see cref="RecordedStep.Unrecorded"/>.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="command">Runs it.</param>
@@ -53,7 +53,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
     public async Task<int> StepAsync(RecordedStep step, Func<TextWriter?, Task<int>> command, CancellationToken ct)
     {
         if (recording is not { } open)
-            return await command(null);
+            return await command(step.Unrecorded);
 
         var before = await TryAsync(() => git.FingerprintAsync(step.Inputs, step.Files, ct));
         var usedBefore = processorTime();

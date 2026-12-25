@@ -35,19 +35,20 @@ internal sealed class RunStore(string commonDirectory)
     {
         if (!Directory.Exists(Folder))
             return new RecordedRuns([], 0);
-        var read = Directory.EnumerateFiles(Folder, "*.json").Order(StringComparer.Ordinal).Select(Parse).ToList();
-        return new RecordedRuns([.. read.OfType<MutationRun>()], read.Count(run => run is null));
-    }
+        var runs = new List<MutationRun>();
+        var unreadable = 0;
+        foreach (var file in Directory.EnumerateFiles(Folder, "*.json").Order(StringComparer.Ordinal))
+        {
+            try
+            {
+                runs.Add(JsonSerializer.Deserialize<MutationRun>(File.ReadAllText(file), Format) ?? throw new JsonException());
+            }
+            catch (JsonException)
+            {
+                unreadable++;
+            }
+        }
 
-    private static MutationRun? Parse(string file)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<MutationRun>(File.ReadAllText(file), Format);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return new RecordedRuns(runs, unreadable);
     }
 }

@@ -25,13 +25,13 @@ internal sealed partial class Machine(IProcessRunner runner, string queue)
     public async Task<MachineSample> SampleAsync(TimeSpan at, CancellationToken ct)
         => new(
             Math.Round(at.TotalSeconds),
-            Named(ThermalLevels, ThermalLevel().Match(await AskAsync("notifyutil", ["-g", thermal], ct))),
-            Load().Match(await AskAsync("uptime", [], ct)) is { Success: true } load
+            Named(ThermalLevels, await AskAsync(ThermalLevel(), "notifyutil", ["-g", thermal], ct)),
+            await AskAsync(Load(), "uptime", [], ct) is { Success: true } load
                 ? double.Parse(load.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture)
                 : null,
             Others());
 
-    public async Task<string?> PowerAsync(CancellationToken ct) => Named(PowerModes, PowerMode().Match(await AskAsync("pmset", ["-g"], ct)));
+    public async Task<string?> PowerAsync(CancellationToken ct) => Named(PowerModes, await AskAsync(PowerMode(), "pmset", ["-g"], ct));
 
     private static string? Named(IReadOnlyList<string> names, Match number)
         => number.Success ? names.ElementAtOrDefault(int.Parse(number.Groups[1].Value, CultureInfo.InvariantCulture)) : null;
@@ -58,15 +58,15 @@ internal sealed partial class Machine(IProcessRunner runner, string queue)
         }
     }
 
-    private async Task<string> AskAsync(string command, IReadOnlyList<string> arguments, CancellationToken ct)
+    private async Task<Match> AskAsync(Regex answer, string command, IReadOnlyList<string> arguments, CancellationToken ct)
     {
         try
         {
-            return (await runner.RunAsync(command, arguments, anywhere, ct)).StandardOutput;
+            return answer.Match((await runner.RunAsync(command, arguments, anywhere, ct)).StandardOutput);
         }
         catch (Win32Exception)
         {
-            return "";
+            return Match.Empty;
         }
     }
 

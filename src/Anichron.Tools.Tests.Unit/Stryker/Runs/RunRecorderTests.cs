@@ -177,6 +177,21 @@ public sealed class RunRecorderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AMachineThatCannotBeRead_IsSaidAndLeftOut()
+    {
+        checkout.MachineFails = true;
+
+        (await RunAsync(output =>
+        {
+            Pass(15);
+            return TestsMutantsAsync(output);
+        })).Should().Be(3);
+
+        checkout.Said.Should().Be("not recorded: no answer\n");
+        checkout.Run.Steps.Should().ContainSingle().Which.Machine.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task InputsThatChangeWhileTheStepWaitsOrRuns_AreLeftOut()
     {
         await RunAsync(output =>

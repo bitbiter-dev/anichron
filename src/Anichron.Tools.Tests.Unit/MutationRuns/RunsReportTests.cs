@@ -48,11 +48,11 @@ public sealed class RunsReportTests
                 Run(3, Mutation("App", 30, 60, Killed("a.cs", 4)) with
                 {
                     ProcessorSeconds = 275,
-                    Phases = [new Phase("lock wait", 50), new Phase("build", 30), new Phase("mutants", 60)],
+                    Phases = [new Phase("lock wait", 35), new Phase("build", 30), new Phase("mutants", 60)],
                 }))
             .Should().Equal(
                 "project|step|times|time|mutants tested|cores used|phases",
-                "App|mutation|2|3m 20s|7|2.5|mutants 55%, lock wait 25%, build 20%",
+                "App|mutation|2|3m 05s|7|2.5|mutants 59%, build 22%, lock wait 19%",
                 "App|unit tests|1|0m 30s|0|0.0|build 67%, tests 33%");
 
     [Fact]
@@ -92,8 +92,8 @@ public sealed class RunsReportTests
         => Table(
                 "The 15 files",
                 Run(2, Mutation("App", 10, 100, Killed("a.cs", 5, 25), Killed("b.cs", 10, 60), new FileResult("none.cs", 0, 0, 4, 0, 0, 0))),
-                Run(3, Mutation("App", 10, 60, Killed("a.cs", 5, 0)), Mutation("Other", 9, 0)))
-            .Should().Equal("file|times|time|mutants tested|tests per mutant", "a.cs|2|1m 30s|10|2.5", "b.cs|1|1m 10s|10|6.0");
+                Run(3, Mutation("App", 10, 60, Killed("a.cs", 5, 5)), Mutation("Other", 9, 0)))
+            .Should().Equal("file|times|time|mutants tested|tests per mutant", "a.cs|2|1m 30s|10|3.0", "b.cs|1|1m 10s|10|6.0");
 
     [Fact]
     public void OnlyFifteenFiles_AreNamed()
@@ -115,13 +115,15 @@ public sealed class RunsReportTests
                 }),
                 Run(4, step with { Machine = Samples((15, "nominal", 1, 0), (30, "heavy", 1, 1)) }) with { Power = "low" },
                 Run(5, step, step with { Results = [] }, step with { Kind = MutationStep.Rerun }),
-                Run(6, step with { Project = "Aardvark", Phases = [new Phase("build", 10), new Phase("mutants", 20)] }))
+                Run(6, step with { Project = "Aardvark", Phases = [new Phase("build", 10), new Phase("mutants", 20)] }),
+                Run(7, step with { Machine = Samples((15, "nominal", 2, 1)) }))
             .Should().Equal(
                 "project|thermal pressure|other heavy commands|power|times|before the mutants, each|seconds per mutant|cores used|load",
                 "Aardvark|-|-|-|1|0m 10s|0.5|9.0|-",
                 "App|-|-|-|1|0m 30s|1.5|3.0|-",
                 "App|nominal|no|-|1|0m 30s|1.5|3.0|4.0",
                 "App|nominal|no|low|1|0m 30s|1.5|3.0|1.0",
+                "App|nominal|yes|-|1|0m 30s|1.5|3.0|2.0",
                 "App|raised|yes|-|1|0m 50s|2.5|1.8|5.0");
     }
 

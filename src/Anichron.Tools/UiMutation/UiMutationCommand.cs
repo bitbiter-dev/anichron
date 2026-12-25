@@ -108,7 +108,7 @@ internal static class UiMutationCommand
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
         await using var logged = new StringWriter();
         var status = await stryker.MeasureAsync(
-            StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), stryker.Pass, new TeeWriter(output, logged));
+            StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), stryker.Pass with { Unrecorded = new TeeWriter(output, logged) });
         measurement.Baseline.RecordReTests(StrykerLog.ReTests(logged.ToString()));
         if (measurement.Baseline.WrittenSincePinned)
         {
@@ -203,10 +203,9 @@ internal static class UiMutationCommand
         /// <param name="arguments">The first pass's arguments.</param>
         /// <param name="owns">Whether the run owns a file's results.</param>
         /// <param name="pass">The first pass, as its record keeps it.</param>
-        /// <param name="output">Where the first pass's output goes as it comes, or <c>null</c> for this process's own.</param>
-        public async Task<int> MeasureAsync(IReadOnlyList<string> arguments, Func<string, bool> owns, RecordedStep pass, TextWriter? output = null)
+        public async Task<int> MeasureAsync(IReadOnlyList<string> arguments, Func<string, bool> owns, RecordedStep pass)
         {
-            var status = await PassAsync(arguments, pass, output);
+            var status = await PassAsync(arguments, pass);
             if (!measurement.Baseline.WrittenSincePinned)
                 return status;
             var first = StrykerReport.Read(measurement.Baseline.Report);
@@ -221,8 +220,7 @@ internal static class UiMutationCommand
                     Kind = MutationStep.Rerun,
                     Files = [.. timeouts.Select(timeout => UiPaths.InCheckout(timeout.Span))],
                     Results = () => Results((file, mutant) => timeouts.Any(timeout => timeout.Covers(file, mutant))),
-                },
-                null);
+                });
             var report = StrykerReport.Read(measurement.Baseline.Report);
             var whole = Mutants(report).SetEquals(Mutants(first));
             var kept = whole ? report.Json : first.Json;
@@ -250,10 +248,10 @@ internal static class UiMutationCommand
                     .Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
                 .ToHashSet(StringComparer.Ordinal);
 
-        private Task<int> PassAsync(IReadOnlyList<string> arguments, RecordedStep pass, TextWriter? output)
+        private Task<int> PassAsync(IReadOnlyList<string> arguments, RecordedStep pass)
         {
             measurement.Baseline.Pin();
-            return recorder.StepAsync(pass, shown => scripts.StrykerAsync(paths, arguments, output ?? shown, ct), ct);
+            return recorder.StepAsync(pass, shown => scripts.StrykerAsync(paths, arguments, shown, ct), ct);
         }
     }
 

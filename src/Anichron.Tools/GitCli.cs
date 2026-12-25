@@ -134,7 +134,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var top = await TopLevelAsync(ct);
         var listed = Split(await ReadAsync(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", .. pathspecs], ct), '\0');
         var entries = new List<string>();
-        foreach (var file in listed.Order(StringComparer.Ordinal).Where(file => File.Exists(Path.Combine(top, file))))
+        foreach (var file in new SortedSet<string>(listed, StringComparer.Ordinal).Where(file => File.Exists(Path.Combine(top, file))))
             entries.Add($"{file} {Hash(await File.ReadAllBytesAsync(Path.Combine(top, file), ct))}");
         return Hash(Encoding.UTF8.GetBytes(string.Join('\n', [.. entries, .. appended])))[..16];
     }
