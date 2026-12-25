@@ -34,7 +34,7 @@ public sealed class SessionEndTests(PostgresServer server) : IDisposable
         await using (var db = PostgresServer.Context(connectionString))
         {
             var access = await new EfUserRepository(db).FindAccessAsync(userId, ct);
-            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, access!.Value.SecurityStamp, Now), OldPassphrase, NewPassphrase, ct);
+            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, access!.Value.SecurityStamp, Now, IsAdmin: false, MustChangePassword: false), OldPassphrase, NewPassphrase, ct);
             changed = result.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
         }
 

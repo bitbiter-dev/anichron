@@ -558,15 +558,25 @@ public sealed class TokenServiceTests : IAsyncDisposable
         token.ReplacedBy.RevokedAt.Should().Be(successorRevokedAt);
     }
 
+    [Fact]
+    public async Task RevokeAsync_AnotherUsersActiveToken_ChangesNothing()
+    {
+        var token = ActiveToken(TestUsers.New(id: OtherUserId));
+        var fixture = new TestFixture().WithTokenByHash(token);
+        var testee = fixture.CreateTestee();
+
+        await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
+
+        token.RevokedAt.Should().BeNull();
+        await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+    }
+
     [Theory]
-    [InlineData(0)]
     [InlineData(1)]
     [InlineData(31)]
-    public async Task RevokeAsync_AnotherUsersToken_ChangesNothing(int rotatedSecondsAgo)
+    public async Task RevokeAsync_AnotherUsersRotatedToken_ChangesNothing(int rotatedSecondsAgo)
     {
-        var owner = TestUsers.New(id: OtherUserId);
-        var token = rotatedSecondsAgo == 0 ? ActiveToken(owner) : RotatedToken(owner, FixedNow - Duration.FromSeconds(rotatedSecondsAgo));
-        var revokedAt = token.RevokedAt;
+        var token = RotatedToken(TestUsers.New(id: OtherUserId), FixedNow - Duration.FromSeconds(rotatedSecondsAgo));
         var fixture = new TestFixture().WithTokenByHash(token);
         var testee = fixture.CreateTestee();
 
@@ -574,8 +584,8 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         Assert.Multiple(() =>
         {
-            token.RevokedAt.Should().Be(revokedAt);
-            (token.ReplacedBy?.RevokedAt).Should().BeNull();
+            token.RevokedAt.Should().Be(FixedNow - Duration.FromSeconds(rotatedSecondsAgo));
+            token.ReplacedBy!.RevokedAt.Should().BeNull();
         });
         await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }

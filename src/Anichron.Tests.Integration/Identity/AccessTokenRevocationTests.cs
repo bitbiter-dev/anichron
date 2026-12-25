@@ -191,7 +191,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         }
     }
 
-    private static AccessToken Token(Guid userId, Guid stamp) => new(userId, stamp, Now + Duration.FromMinutes(15));
+    private static AccessToken Token(Guid userId, Guid stamp) => new(userId, stamp, Now + Duration.FromMinutes(15), IsAdmin: false, MustChangePassword: false);
 
     private static async Task<bool> IsCurrentAsync(string connectionString, Guid userId, Guid stamp)
     {

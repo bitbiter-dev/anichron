@@ -56,7 +56,7 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
         var events = new WorkItemEvents(
             reader, check, timeline.Clock, Options.Create(new WorkItemEventsSettings { IntervalSeconds = intervalSeconds }));
         var expiresAt = Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow()) + Duration.FromSeconds(expiresInSeconds);
-        var token = new AccessToken(UserId, Stamp, expiresAt, IsAdmin: true);
+        var token = new AccessToken(UserId, Stamp, expiresAt, IsAdmin: true, MustChangePassword: false);
         streamed = token with { };
         timeline.Watch(Task.Run(async () =>
         {

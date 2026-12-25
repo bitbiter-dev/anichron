@@ -19,7 +19,7 @@ public sealed class AuthServiceTests
     private static readonly Guid NewStamp = Guid.Parse("57a30000-0000-0000-0000-00000000000a");
     private static readonly Guid OtherStamp = Guid.Parse("57a30000-0000-0000-0000-00000000000b");
 
-    private static AccessToken Token(Guid userId) => new(userId, Guid.Empty, Instant.MaxValue);
+    private static AccessToken Token(Guid userId) => new(userId, Guid.Empty, Instant.MaxValue, IsAdmin: false, MustChangePassword: false);
 
     private sealed class TestFixture
     {

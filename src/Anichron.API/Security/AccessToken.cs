@@ -13,7 +13,7 @@ namespace Anichron.API.Security;
 /// <param name="ExpiresAt">When the token expires.</param>
 /// <param name="IsAdmin">Whether the token says its holder is an admin.</param>
 /// <param name="MustChangePassword">Whether the token says its holder's password must change.</param>
-public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt, bool IsAdmin = false, bool MustChangePassword = false)
+public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt, bool IsAdmin, bool MustChangePassword)
     : IBindableFromHttpContext<AccessToken>
 {
     static ValueTask<AccessToken?> IBindableFromHttpContext<AccessToken>.BindAsync(HttpContext context, ParameterInfo parameter)

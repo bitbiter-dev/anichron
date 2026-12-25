@@ -25,7 +25,7 @@ public sealed class AccessTokenTests
     {
         var token = AccessToken.From(SignedIn.As(UserId, Guid.Parse("57a30000-0000-0000-0000-000000000009"), Instant.FromUnixTimeSeconds(1_800_000_000)));
 
-        token.Should().Be(new AccessToken(UserId, Guid.Parse("57a30000-0000-0000-0000-000000000009"), Instant.FromUnixTimeSeconds(1_800_000_000)));
+        token.Should().Be(new AccessToken(UserId, Guid.Parse("57a30000-0000-0000-0000-000000000009"), Instant.FromUnixTimeSeconds(1_800_000_000), IsAdmin: false, MustChangePassword: false));
     }
 
     [Theory]
@@ -75,7 +75,7 @@ public sealed class AccessTokenTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
-            .Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ValidForever).ToString());
+            .Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ValidForever, IsAdmin: false, MustChangePassword: false).ToString());
     }
 
     [Fact]
