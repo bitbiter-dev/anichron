@@ -23,7 +23,8 @@ public sealed class MachineTests : IDisposable
 
     private Task<MachineSample> SampleAsync() => machine.SampleAsync(TimeSpan.FromSeconds(30), Ct);
 
-    private void Ticket(string name) => File.CreateSymbolicLink(Path.Combine(queue.Path, name), "7@gone");
+    private void Ticket(string name, int? process = null)
+        => File.CreateSymbolicLink(Path.Combine(queue.Path, name), $"{process ?? Environment.ProcessId}@start");
 
     [Theory]
     [InlineData(0, "nominal")]
@@ -59,6 +60,17 @@ public sealed class MachineTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(queue.Path, "7.command"), "sleep 1", Ct);
 
         (await SampleAsync()).Others.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ATicketNoLiveProcessHolds_IsNoOther()
+    {
+        Ticket("0000000007");
+        Ticket("0000000008");
+        Ticket("0000000009", int.MaxValue);
+        await File.WriteAllTextAsync(Path.Combine(queue.Path, "0000000010"), "", Ct);
+
+        (await SampleAsync()).Others.Should().Be(1);
     }
 
     [Fact]

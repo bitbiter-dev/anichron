@@ -83,10 +83,10 @@ Every local run of either script records what it did, so a change to the scope o
 
 - `scripts/mutation-runs.sh` reports on every recorded run (its header); a run prints its own times at the end.
 - A record is one JSON file under the common git directory (`RunStore`), so all worktrees share it and no commit can hold it. It names the branch, files and machine state of its run: quote nothing from it in an issue, a PR or a commit.
-- **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`): each step's scope, phases, processor time, machine state and mutants by file. Raw reports are not kept.
+- **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
-- **`Inputs`** is a fingerprint of the files a step reads, so a repeat that could only measure the same again shows.
+- **`Inputs`** is a fingerprint of the files a step reads and its scope, so a repeat that could only measure the same again shows.
 - Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
 ## CI

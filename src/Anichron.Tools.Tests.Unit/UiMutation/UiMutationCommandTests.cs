@@ -617,8 +617,10 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         var killed = UiReports.Mutant("src/shared/a.ts", "Killed", 4);
         timeout.Mutant["duration"] = 7;
         killed.Mutant["duration"] = 8;
+        var carried = UiReports.Mutant("src/shared/a.ts", "Killed", 9);
+        carried.Mutant["duration"] = 9;
         scripts.Logs = "INFO DryRunExecutor Starting initial test run (vitest test runner).\nINFO DryRunExecutor Initial test run succeeded. Ran 2 tests\n";
-        Passes((UiReports.Of("src/**/*.ts", timeout, reused), 1), (UiReports.Of("src/shared/a.ts:4:2-4:8", killed, reused), 0));
+        Passes((UiReports.Of("src/**/*.ts", timeout, carried, reused), 1), (UiReports.Of("src/shared/a.ts:4:2-4:8", killed, carried, reused), 0));
 
         (await RunAsync("changed", "--base", "base")).Should().Be(1);
 
@@ -630,10 +632,10 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         run.Steps.Select(step => (step.Kind, step.ExitCode)).Should().Equal(("mutation", 1), ("re-run", 0));
         run.Steps.Select(step => string.Join(' ', step.Files)).Should().Equal(
             "src/Anichron.UI/src/shared/a.ts src/Anichron.UI/src/shared/a.test.ts", "src/Anichron.UI/src/shared/a.ts:4:2-4:8");
-        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", 0, 0, 0, TimedOut: 1, 0, 0));
+        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, 0, TimedOut: 1, 0, 0));
         run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, 0, 0, 0, 0));
         run.Steps[0].Phases.Select(phase => phase.Name).Should().Equal("start", "initial test run", "mutants");
-        recorded.Asked.Should().Contain(line => line.EndsWith("ls-files -z --cached --others --exclude-standard -- src/Anichron.UI", StringComparison.Ordinal));
+        recorded.Fingerprinted.Should().AllSatisfy(paths => paths.Should().Equal("src/Anichron.UI"));
         recorded.Said.Should().BeEmpty();
     }
 

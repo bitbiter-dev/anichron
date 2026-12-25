@@ -23,9 +23,9 @@ internal sealed record MutationRun(
 /// <param name="Kind"><see cref="UnitTests"/>, <see cref="Mutation"/> or <see cref="Rerun"/>.</param>
 /// <param name="Whole">Why it mutates the whole project, or <c>null</c> when it does not.</param>
 /// <param name="Files">The files it was scoped to.</param>
-/// <param name="Inputs">A fingerprint of what it reads and its scope, or <c>null</c> when it could not be taken.</param>
+/// <param name="Inputs">A fingerprint of what it reads and its scope, or <c>null</c> when it could not be taken, or changed while the step waited or ran.</param>
 /// <param name="Phases">Where its time went.</param>
-/// <param name="ProcessorSeconds">The processor time of the processes it started, on every core.</param>
+/// <param name="ProcessorSeconds">The processor time of the processes it started, on every core; build servers that outlive it are not in it.</param>
 /// <param name="Machine">The machine's state while it ran.</param>
 /// <param name="Results">What came of its mutants, by file.</param>
 /// <param name="ExitCode">Its exit code, or <c>null</c> when it was stopped.</param>

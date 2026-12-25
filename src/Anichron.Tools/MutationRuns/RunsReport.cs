@@ -6,7 +6,7 @@ namespace Anichron.Tools.MutationRuns;
 /// <summary>Where the time of the recorded runs went, and what a change could save of it.</summary>
 internal static class RunsReport
 {
-    private const int costliest = 15;
+    private const int filesShown = 15;
     private const string unknown = "-";
 
     /// <summary>The report's lines.</summary>
@@ -22,7 +22,7 @@ internal static class RunsReport
             .. NothingNew(steps),
             .. Whole(steps),
             .. Files(steps),
-            .. Machine(steps),
+            .. MachineStates(steps),
         ];
     }
 
@@ -76,10 +76,10 @@ internal static class RunsReport
 
     private static IEnumerable<string> Files(IReadOnlyList<RanStep> steps)
         => TextTable.Of(
-            $"The {costliest} files whose mutants took longest: each step's time shared out by mutants and the tests that cover them",
+            $"The {filesShown} files whose mutants took longest: each step's time shared out by mutants and the tests that cover them",
             ["file", "times", "time", "mutants tested", "tests per mutant"],
             Costliest(steps.SelectMany(ran => FileCost.In(ran.Step)).GroupBy(cost => cost.Result.File), cost => cost.Seconds)
-                .Take(costliest)
+                .Take(filesShown)
                 .Select(IReadOnlyList<string> (group) =>
                 [
                     group.Key,
@@ -89,14 +89,14 @@ internal static class RunsReport
                     Tenths(group.Sum(cost => cost.Result.Tests), group.Sum(cost => cost.Result.Tested)),
                 ]));
 
-    private static IEnumerable<string> Machine(IReadOnlyList<RanStep> steps)
+    private static IEnumerable<string> MachineStates(IReadOnlyList<RanStep> steps)
         => TextTable.Of(
             "Mutation by the state of the machine through most of the step",
             ["project", "thermal pressure", "other heavy commands", "power", "times", "before the mutants, each", "seconds per mutant", "cores used", "load"],
             steps.Where(ran => ran.Step.Kind == MutationStep.Mutation && ran.Step.Tested > 0)
                 .GroupBy(ran => (
                     ran.Step.Project,
-                    Thermal: Mostly(ran, sample => sample.Thermal is { } level ? level != Stryker.Runs.Machine.ThermalLevels[0] : null),
+                    Thermal: Mostly(ran, sample => sample.Thermal is { } level ? level != Machine.ThermalLevels[0] : null),
                     Others: Mostly(ran, sample => sample.Others > 0),
                     Power: ran.Run.Power ?? unknown))
                 .OrderBy(group => group.Key.Project, StringComparer.Ordinal)

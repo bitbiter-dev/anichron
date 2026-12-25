@@ -49,8 +49,7 @@ public sealed class RunRecorderTests : IAsyncDisposable
         run.Should().BeEquivalentTo(
             new MutationRun(MutationRun.Backend, started, "feature", "c0ffee", "low", 10, 3, []), options => options.Excluding(actual => actual.Steps));
         run.Steps.Should().ContainSingle().Which.Should().BeEquivalentTo(new MutationStep(
-            "App", MutationStep.Mutation, null, ["src/App/Foo.cs"], run.Steps[0].Inputs, [new Phase("build", 4), new Phase("mutants", 6)], 30, [], [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)], 3));
-        run.Steps[0].Inputs.Should().NotBeNull();
+            "App", MutationStep.Mutation, null, ["src/App/Foo.cs"], "f00d", [new Phase("build", 4), new Phase("mutants", 6)], 30, [], [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)], 3));
         checkout.Said.Should().BeEmpty();
     }
 
@@ -132,7 +131,7 @@ public sealed class RunRecorderTests : IAsyncDisposable
         (await RunAsync(output => Task.FromResult(output is null ? 5 : 0))).Should().Be(5);
 
         checkout.Runs.Should().BeEmpty();
-        checkout.Asked.Should().BeEmpty();
+        checkout.MachineAsked.Should().BeFalse();
         checkout.Text.Should().BeEmpty();
     }
 
@@ -147,11 +146,11 @@ public sealed class RunRecorderTests : IAsyncDisposable
     [Fact]
     public async Task ARunThatCannotBeOpened_SaysSoAndRunsUnrecorded()
     {
-        checkout.FailingGit = "--git-common-dir";
+        checkout.NoRepository = true;
 
         (await RunAsync(output => Task.FromResult(output is null ? 5 : 0))).Should().Be(5);
 
-        checkout.Said.Should().Be("not recorded: git rev-parse failed: fatal: made up\n");
+        checkout.Said.Should().Be("not recorded: no repository\n");
         checkout.Text.Should().BeEmpty();
     }
 
@@ -169,12 +168,43 @@ public sealed class RunRecorderTests : IAsyncDisposable
     [Fact]
     public async Task InputsOrResultsThatCannotBeRead_AreSaidAndLeftOut()
     {
-        checkout.FailingGit = "ls-files";
+        checkout.Fingerprint = null;
 
         (await RunAsync(step with { Results = () => throw new ToolStopException("report.json is not a Stryker report") }, TestsMutantsAsync)).Should().Be(3);
 
-        checkout.Said.Should().Be("not recorded: git ls-files failed: fatal: made up\nnot recorded: report.json is not a Stryker report\n");
+        checkout.Said.Should().Be("not recorded: no files\nnot recorded: report.json is not a Stryker report\n");
         checkout.Run.Steps.Should().ContainSingle().Which.Should().Match<MutationStep>(recorded => recorded.Inputs == null && recorded.Results.Count == 0 && recorded.ExitCode == 3);
+    }
+
+    [Fact]
+    public async Task InputsThatChangeWhileTheStepWaitsOrRuns_AreLeftOut()
+    {
+        await RunAsync(output =>
+        {
+            checkout.Fingerprint = "beef";
+            return TestsMutantsAsync(output);
+        });
+
+        checkout.Run.Steps.Should().ContainSingle().Which.Inputs.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, null)]
+    public async Task ARunTheToolStops_IsRecordedWithItsExitCode_UnlessASignalStoppedIt(bool signalled, int? exitCode)
+    {
+        using var stop = new CancellationTokenSource();
+        var run = () => recorder.RunAsync(
+            async () =>
+            {
+                if (signalled)
+                    await stop.CancelAsync();
+                throw new ToolStopException("refused", 2);
+            },
+            stop.Token);
+
+        await run.Should().ThrowAsync<ToolStopException>();
+        checkout.Run.ExitCode.Should().Be(exitCode);
     }
 
     [Fact]

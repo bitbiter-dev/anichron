@@ -37,8 +37,9 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         }
     }
 
-    private string[] PathspecsOf(int step)
-        => ws.Recorded.Asked.Where(line => line.Contains("ls-files", StringComparison.Ordinal)).ElementAt(step).Split(" -- ")[1].Split(' ');
+    /// <summary>What step <paramref name="step"/> was fingerprinted by, before it ran.</summary>
+    /// <param name="step">Its place in the run.</param>
+    private IReadOnlyList<string> PathspecsOf(int step) => ws.Recorded.Fingerprinted[step * 2];
 
     [Fact]
     public async Task AScopedRun_IsRecordedWithItsFilesPhasesAndTheReportItWrote()
@@ -143,9 +144,11 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
 
         await ws.RunAsync("--base", "base");
 
-        string[] app = [":(glob)src/*", "src/App", "src/App.Tests.Unit", "src/Lib", ":(glob)src/../docs/*.sql", ":(literal)src/../docs/one.md"];
+        string[] tools = [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh"];
+        string[] app = [.. tools, ":(glob)src/*", "src/App", "src/App.Tests.Unit", "src/Lib", ":(glob)src/../docs/*.sql", ":(literal)src/../docs/one.md"];
         PathspecsOf(0).Should().Equal(app);
-        PathspecsOf(1).Should().Equal(":(glob)src/*", "src/Other");
+        string[] other = [.. tools, ":(glob)src/*", "src/Other"];
+        PathspecsOf(1).Should().Equal(other);
         PathspecsOf(2).Should().Equal(app);
     }
 

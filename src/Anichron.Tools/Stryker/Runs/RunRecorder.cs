@@ -10,7 +10,7 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="git">The checkout.</param>
 /// <param name="seams">What the tool runs against.</param>
 /// <param name="processorTime">The processor time of the processes this one started (<see cref="ChildProcesses.ProcessorTime"/>).</param>
-internal sealed class RunRecorder(string stack, GitCli git, ToolSeams seams, Func<TimeSpan> processorTime)
+internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Func<TimeSpan> processorTime)
 {
     private Recording? recording;
 
@@ -31,6 +31,11 @@ internal sealed class RunRecorder(string stack, GitCli git, ToolSeams seams, Fun
             exitCode = await run();
             return exitCode.Value;
         }
+        catch (ToolStopException stop) when (!ct.IsCancellationRequested)
+        {
+            exitCode = stop.ExitCode;
+            throw;
+        }
         finally
         {
             await SaveAsync(opened, opened.Run with { ExitCode = exitCode });
@@ -50,7 +55,7 @@ internal sealed class RunRecorder(string stack, GitCli git, ToolSeams seams, Fun
         if (recording is not { } open)
             return await command(null);
 
-        var inputs = await TryAsync(() => git.WorkingFingerprintAsync(step.Inputs, step.Files, ct));
+        var before = await TryAsync(() => git.FingerprintAsync(step.Inputs, step.Files, ct));
         var usedBefore = processorTime();
         using var ended = new CancellationTokenSource();
         var samples = TryAsync(() => SampleAsync(open.Machine, ended.Token));
@@ -66,6 +71,8 @@ internal sealed class RunRecorder(string stack, GitCli git, ToolSeams seams, Fun
             var spent = phases.End();
             var used = Math.Round((processorTime() - usedBefore).TotalSeconds, 1);
             await ended.CancelAsync();
+            var inputs = before is not null && exitCode is not null
+                && await TryAsync(() => git.FingerprintAsync(step.Inputs, step.Files, CancellationToken.None)) == before ? before : null;
             var results = await TryAsync(() => Task.FromResult(step.Results()));
             var recorded = new MutationStep(
                 step.Project, step.Kind, step.Whole, step.Files, inputs, spent, used, await samples ?? [], results ?? [], exitCode);

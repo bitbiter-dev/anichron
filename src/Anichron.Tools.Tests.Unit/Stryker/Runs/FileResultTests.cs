@@ -23,7 +23,7 @@ public sealed class FileResultTests
             ("App/Foo.cs", [Mutant("Killed", "a", "b"), Mutant("Killed", "a"), Mutant("Survived", "c"), Mutant("NoCoverage"), Mutant("Timeout", "a"), Mutant("RuntimeError", "b")]),
             ("App/Bar.cs", [Mutant("Killed", "a")]));
 
-        FileResult.Of(report, file => $"src/{file}", _ => true).Should().Equal(
+        FileResult.Of(report, file => $"src/{file}", (_, _) => true).Should().Equal(
             new FileResult("src/App/Foo.cs", Killed: 2, Survived: 1, Uncovered: 1, TimedOut: 1, Errored: 1, Tests: 6),
             new FileResult("src/App/Bar.cs", 1, 0, 0, 0, 0, 1));
     }
@@ -33,7 +33,7 @@ public sealed class FileResultTests
     {
         var report = Report(("App/Foo.cs", [Mutant("Ignored", "a"), Mutant("CompileError"), Mutant("Pending")]), ("App/Bar.cs", [Mutant("NoCoverage"), Mutant("Ignored", "a")]));
 
-        FileResult.Of(report, file => file, _ => true).Should().Equal(new FileResult("App/Bar.cs", 0, 0, 1, 0, 0, 0));
+        FileResult.Of(report, file => file, (_, _) => true).Should().Equal(new FileResult("App/Bar.cs", 0, 0, 1, 0, 0, 0));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class FileResultTests
         var reused = Mutant("Survived", "a");
         reused["reused"] = true;
 
-        FileResult.Of(Report(("a.ts", [Mutant("Killed", "a"), reused])), file => file, mutant => mutant["reused"] is null)
+        FileResult.Of(Report(("a.ts", [Mutant("Killed", "a"), reused])), file => file, (file, mutant) => file == "a.ts" && mutant["reused"] is null)
             .Should().Equal(new FileResult("a.ts", 1, 0, 0, 0, 0, 1));
     }
 
@@ -52,7 +52,7 @@ public sealed class FileResultTests
         var mutant = Mutant("Killed");
         mutant.Remove("coveredBy");
 
-        FileResult.Of(Report(("a.ts", [mutant])), file => file, _ => true).Should().Equal(new FileResult("a.ts", 1, 0, 0, 0, 0, 0));
+        FileResult.Of(Report(("a.ts", [mutant])), file => file, (_, _) => true).Should().Equal(new FileResult("a.ts", 1, 0, 0, 0, 0, 0));
     }
 
     [Fact]

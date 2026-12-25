@@ -19,10 +19,10 @@ internal sealed record FileResult(string File, int Killed, int Survived, int Unc
     /// <summary>The files of <paramref name="report"/> with a mutant the step tested or found uncovered.</summary>
     /// <param name="report">The step's report.</param>
     /// <param name="name">A reported file's path from the checkout.</param>
-    /// <param name="ran">Whether the step, not an earlier one, gave a mutant its result.</param>
-    public static IReadOnlyList<FileResult> Of(StrykerReport report, Func<string, string> name, Func<JsonNode, bool> ran)
+    /// <param name="ran">Whether the step, not an earlier one, gave a mutant of a reported file its result.</param>
+    public static IReadOnlyList<FileResult> Of(StrykerReport report, Func<string, string> name, Func<string, JsonNode, bool> ran)
         => [.. report.Files
-            .Select(file => Of(name(file.Key), StrykerReport.Mutants(file.Value).Where(ran)))
+            .Select(file => Of(name(file.Key), StrykerReport.Mutants(file.Value).Where(mutant => ran(file.Key, mutant))))
             .Where(result => result.Tested + result.Uncovered > 0)];
 
     private static FileResult Of(string file, IEnumerable<JsonNode> mutants)

@@ -44,7 +44,7 @@ internal static class UiMutationCommand
             ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output, ct),
             ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
             ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
-            ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, output, log, ct),
+            ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, seams.Recorder, output, log, ct),
             ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log, ct),
             ["plan", ..] => await PlanAsync(
                 Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths, ct), output),
@@ -58,7 +58,7 @@ internal static class UiMutationCommand
     private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output, CancellationToken ct)
         => await Lines.WriteAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(ct), options.PullRequest));
 
-    private static async Task<int> ChangedAsync(Options options, Run stryker, TextWriter output, TextWriter log, CancellationToken ct)
+    private static async Task<int> ChangedAsync(Options options, Run stryker, RunRecorder recorder, TextWriter output, TextWriter log, CancellationToken ct)
     {
         var measurement = stryker.Measurement;
         var pass = stryker.Pass with { Whole = MutationStep.AskedForAll };
@@ -74,7 +74,7 @@ internal static class UiMutationCommand
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
             return await Lines.WriteAsync(output, arguments);
-        return await stryker.Recorder.RunAsync(() => MeasureChangedAsync(options, stryker, arguments, pass, log), ct);
+        return await recorder.RunAsync(() => MeasureChangedAsync(options, stryker, arguments, pass, log), ct);
     }
 
     private static async Task<int> MeasureChangedAsync(
@@ -177,16 +177,20 @@ internal static class UiMutationCommand
 
         public Measurement Measurement => measurement;
 
-        public RunRecorder Recorder => recorder;
-
-        /// <summary>A pass as <see cref="Recorder"/> takes it, its scope left out.</summary>
+        /// <summary>A pass as the recorder takes it, its scope left out.</summary>
         public RecordedStep Pass => new(UiPaths.Project, MutationStep.Mutation, StrykerLog.Phases)
         {
             Inputs = [UiPaths.UiDirectory],
-            Results = () => measurement.Baseline.WrittenSincePinned
-                ? FileResult.Of(StrykerReport.Read(measurement.Baseline.Report), UiPaths.InCheckout, KillerHints.IsRetested)
-                : [],
+            Results = () => Results((_, _) => true),
         };
+
+        private IReadOnlyList<FileResult> Results(Func<string, JsonNode, bool> mutated)
+            => measurement.Baseline.WrittenSincePinned
+                ? FileResult.Of(
+                    StrykerReport.Read(measurement.Baseline.Report),
+                    UiPaths.InCheckout,
+                    (file, mutant) => KillerHints.IsRetested(mutant) && mutated(file, mutant))
+                : [];
 
         /// <summary>
         /// Runs StrykerJS with <paramref name="arguments"/>, then re-runs once the wall-clock timeouts the report holds
@@ -212,7 +216,12 @@ internal static class UiMutationCommand
             await log.WriteLineAsync($"re-running the wall-clock timeouts once: {WallClockTimeout.Names(timeouts)}");
             var rerun = await PassAsync(
                 StrykerArguments.Rerun(timeouts),
-                Pass with { Kind = MutationStep.Rerun, Files = [.. timeouts.Select(timeout => UiPaths.InCheckout(timeout.Span))] },
+                Pass with
+                {
+                    Kind = MutationStep.Rerun,
+                    Files = [.. timeouts.Select(timeout => UiPaths.InCheckout(timeout.Span))],
+                    Results = () => Results((file, mutant) => timeouts.Any(timeout => timeout.Covers(file, mutant))),
+                },
                 null);
             var report = StrykerReport.Read(measurement.Baseline.Report);
             var whole = Mutants(report).SetEquals(Mutants(first));

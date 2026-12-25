@@ -19,7 +19,7 @@ internal static class MutationChangedTool
             seams.Output,
             seams.Log,
             Path.GetTempPath(),
-            new RunRecorder(MutationRun.Backend, git, seams, ChildProcesses.ProcessorTime))
+            new RunRecorder(MutationRun.Backend, new RunGitPort(git), seams, ChildProcesses.ProcessorTime))
             .RunAsync(arguments, ct);
     }
 }

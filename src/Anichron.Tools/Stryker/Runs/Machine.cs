@@ -1,5 +1,6 @@
 using Anichron.Tools.Processes;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -37,8 +38,25 @@ internal sealed partial class Machine(IProcessRunner runner, string queue)
 
     private int? Others()
         => Directory.Exists(queue)
-            ? Math.Max(0, Directory.EnumerateFileSystemEntries(queue).Count(entry => Path.GetFileName(entry).All(char.IsAsciiDigit)) - 1)
+            ? Math.Max(0, new DirectoryInfo(queue).EnumerateFileSystemInfos().Count(entry => entry.Name.All(char.IsAsciiDigit) && IsHeld(entry)) - 1)
             : null;
+
+    /// <summary>Whether the process a ticket names, <c>&lt;pid&gt;@&lt;start&gt;</c>, still runs.</summary>
+    /// <param name="ticket">The ticket.</param>
+    private static bool IsHeld(FileSystemInfo ticket)
+    {
+        if (!int.TryParse(ticket.LinkTarget?.Split('@')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            return false;
+        try
+        {
+            using var holder = Process.GetProcessById(id);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private async Task<string> AskAsync(string command, IReadOnlyList<string> arguments, CancellationToken ct)
     {

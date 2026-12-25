@@ -10,7 +10,7 @@ namespace Anichron.Tools.Tests.Unit.Stryker.Runs;
 /// time is <see cref="Timeline"/>'s.
 /// </summary>
 /// <param name="root">Its top level.</param>
-internal sealed class RecordedCheckout(string root) : IAsyncDisposable
+internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
 {
     private readonly ScratchDirectory common = new(Path.GetTempPath(), "common-git-");
 
@@ -29,10 +29,16 @@ internal sealed class RecordedCheckout(string root) : IAsyncDisposable
     /// <summary>What the machine's thermal pressure is, by number.</summary>
     public int Thermal { get; set; }
 
-    /// <summary>The git argument that fails.</summary>
-    public string? FailingGit { get; set; }
+    /// <summary>Whether git finds no repository.</summary>
+    public bool NoRepository { get; set; }
 
-    /// <summary>Whether git and the machine record each question on <see cref="Timeline"/>.</summary>
+    /// <summary>The fingerprint of any files, or <c>null</c> when git cannot take one.</summary>
+    public string? Fingerprint { get; set; } = "f00d";
+
+    /// <summary>The pathspecs of each fingerprint taken, in order.</summary>
+    public List<IReadOnlyList<string>> Fingerprinted { get; } = [];
+
+    /// <summary>Whether the machine records each question on <see cref="Timeline"/>.</summary>
     public bool Watched { get; set; }
 
     public string CommonDirectory => common.Path;
@@ -48,12 +54,28 @@ internal sealed class RecordedCheckout(string root) : IAsyncDisposable
 
     private ScriptedRunner Runner => field ??= new ScriptedRunner(Answer);
 
-    public IReadOnlyList<string> Asked => [.. Runner.Calls.Select(call => call.Line)];
+    public bool MachineAsked => Runner.Calls.Count > 0;
+
+    public Task<string> CommonDirectoryAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return NoRepository ? throw new GitException("no repository") : Task.FromResult(common.Path);
+    }
+
+    public Task<string?> BranchAsync(CancellationToken ct) => Task.FromResult<string?>("feature");
+
+    public Task<string> HeadAsync(CancellationToken ct) => Task.FromResult("c0ffee");
+
+    public Task<string> FingerprintAsync(IReadOnlyList<string> pathspecs, IReadOnlyList<string> appended, CancellationToken ct)
+    {
+        Fingerprinted.Add(pathspecs);
+        return Task.FromResult(Fingerprint ?? throw new GitException("no files"));
+    }
 
     public RunRecorder Recorder(string stack)
         => new(
             stack,
-            new GitCli(Runner, root, TextWriter.Null),
+            this,
             new ToolSeams(Runner, root, Timeline.Clock, name => Environment.GetValueOrDefault(name), Output, Log),
             () => ProcessorTime);
 
@@ -67,16 +89,10 @@ internal sealed class RecordedCheckout(string root) : IAsyncDisposable
 
     private ProcessResult Answer(ScriptedRunner.Call call)
     {
-        if (Watched && call.FileName != "git")
+        if (Watched)
             Timeline.Record(call.FileName);
         return call.FileName switch
         {
-            "git" when FailingGit is { } failing && call.Arguments.Contains(failing) => new ProcessResult(128, "", "fatal: made up\n"),
-            "git" when call.Arguments.Contains("--show-toplevel") => ScriptedRunner.Ok($"{root}\n"),
-            "git" when call.Arguments.Contains("--git-common-dir") => ScriptedRunner.Ok($"{common.Path}\n"),
-            "git" when call.Arguments.Contains("symbolic-ref") => ScriptedRunner.Ok("feature\n"),
-            "git" when call.Arguments.Contains("rev-parse") => ScriptedRunner.Ok("c0ffee\n"),
-            "git" when call.Arguments.Contains("ls-files") => ScriptedRunner.Ok(""),
             "notifyutil" => ScriptedRunner.Ok($"com.apple.system.thermalpressurelevel {Thermal}\n"),
             "uptime" => ScriptedRunner.Ok("load averages: 2.50 2.00 1.50\n"),
             "pmset" => ScriptedRunner.Ok(" lowpowermode         1\n"),
