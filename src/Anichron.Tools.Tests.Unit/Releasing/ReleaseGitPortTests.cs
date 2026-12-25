@@ -1,5 +1,6 @@
 using Anichron.Tools.Processes;
 using Anichron.Tools.Releasing;
+using Anichron.Tools.Terminal;
 using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Releasing;
@@ -15,7 +16,7 @@ public sealed class ReleaseGitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new ReleaseGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log));
+        git = new ReleaseGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log), new Ink(false));
         (await git.FetchMasterAsync(Ct)).Should().BeTrue();
     }
 
@@ -89,6 +90,30 @@ public sealed class ReleaseGitPortTests : IAsyncLifetime
         changes.Should().NotContain("deleted");
     }
 
+    [Theory]
+    [InlineData(true, "--color=always")]
+    [InlineData(false, "--color=never")]
+    public async Task ConfigurationChanges_AreColouredByGit_OnATerminal(bool coloured, string option)
+    {
+        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok("/top\n"));
+
+        await new ReleaseGitPort(new GitCli(runner, "/top/src", log), new Ink(coloured)).ConfigurationChangesAsync("v1.0.0", "abc", Ct);
+
+        runner.Calls[^1].Arguments.Should().ContainInOrder("diff", option, "v1.0.0", "abc");
+    }
+
+    [Theory]
+    [InlineData(0, true, "")]
+    [InlineData(1, false, "remote: refused\n")]
+    public async Task WhatGitSaysOfAPush_IsShownOnlyWhenItFails(int exitCode, bool pushed, string shown)
+    {
+        var runner = new ScriptedRunner(call => call.Arguments.Contains("push") ? new ProcessResult(exitCode, "", "remote: refused\n") : ScriptedRunner.Ok("/top\n"));
+
+        (await new ReleaseGitPort(new GitCli(runner, "/top/src", log), new Ink(false)).PushTagAsync("v1.0.0", Ct)).Should().Be(pushed);
+
+        log.ToString().Should().Be(shown);
+    }
+
     [Fact]
     public async Task ConfigurationChanges_SinceATagOriginLacks_Stop()
         => await FluentActions.Awaiting(() => git.ConfigurationChangesAsync("v9.9.9", "HEAD", Ct))
@@ -127,7 +152,7 @@ public sealed class ReleaseGitPortTests : IAsyncLifetime
         var runner = new ScriptedRunner(call => call.Arguments.Contains("rev-parse") ? ScriptedRunner.Ok("/top\n") : new ProcessResult(exitCode, "", ""));
         var key = new SigningKey("touch-id", "/home/mira/.ssh/touch.pub");
 
-        (await new ReleaseGitPort(new GitCli(runner, "/top/src", log)).SignTagAsync("v1.0.0", "abc", key, Ct)).Should().Be(succeeded);
+        (await new ReleaseGitPort(new GitCli(runner, "/top/src", log), new Ink(false)).SignTagAsync("v1.0.0", "abc", key, Ct)).Should().Be(succeeded);
 
         runner.Calls[^1].FileName.Should().Be("git");
         runner.Calls[^1].Arguments.Should().Equal(

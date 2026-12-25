@@ -16,7 +16,7 @@ import {
   type WorkItemGroup,
   type WorkKind,
   workItemGroups,
-} from '../../../api/work-items';
+} from '../../../api/admin/work-items';
 
 export function pollEvery() {
   return 15_000;

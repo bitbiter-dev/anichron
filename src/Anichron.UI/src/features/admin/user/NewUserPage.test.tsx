@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { AdminUser, CreatedUser, NewUser } from '../../../api/users';
+import type { AdminUser, CreatedUser, NewUser } from '../../../api/admin/users';
 import { axeResults } from '../../../test/axe';
 import { browserBack, browserHistoryAt, unloadIsHeld } from '../../../test/browser-history';
 import {

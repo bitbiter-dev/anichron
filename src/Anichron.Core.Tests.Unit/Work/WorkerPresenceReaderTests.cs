@@ -27,7 +27,12 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
     private static Instant At(int seconds) => Now + Duration.FromSeconds(seconds);
 
     private static WorkerPresence Presence(
-        string name, Guid? userId, int expiresIn, WorkKind? abandonedKind = null, string? abandonedOwnerName = null)
+        string name,
+        Guid? userId,
+        int expiresIn,
+        WorkKind? abandonedKind = null,
+        string? abandonedOwnerName = null,
+        long? shortOfSpaceFreeBytes = null)
         => new()
         {
             Name = name,
@@ -36,6 +41,7 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
             ExpiresAt = At(expiresIn),
             AbandonedKind = abandonedKind,
             AbandonedOwnerName = abandonedOwnerName,
+            ShortOfSpaceFreeBytes = shortOfSpaceFreeBytes,
         };
 
     private static WorkItem Claimed(
@@ -90,7 +96,7 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
 
         var workers = await Reader.ListAsync(Now, Ct);
 
-        workers.Should().Equal(new WorkerView("mira@host", true, At(-30), "mira", null, null));
+        workers.Should().Equal(new WorkerView("mira@host", true, At(-30), "mira", null, null, null));
     }
 
     [Fact]
@@ -265,6 +271,62 @@ public sealed class WorkerPresenceReaderTests : IAsyncDisposable
         var workers = await Reader.ListAsync(Now, Ct);
 
         workers.Should().ContainSingle().Which.Abandoned.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(1, 3_000_000_000L)]
+    [InlineData(0, null)]
+    [InlineData(-1, null)]
+    public async Task ListAsync_ReadsTheShortDisksFreeBytesOnlyWhileTheWorkerRunsAsync(int expiresIn, long? read)
+    {
+        await SeedAsync(Presence("mira@host", Mira, expiresIn, shortOfSpaceFreeBytes: 3_000_000_000));
+
+        var workers = await Reader.ListAsync(Now, Ct);
+
+        workers.Should().ContainSingle().Which.ShortOfSpaceFreeBytes.Should().Be(read);
+    }
+
+    [Fact]
+    public async Task ListAsync_ARunningWorkerWithEnoughSpace_ReadsNoFreeBytesAsync()
+    {
+        await SeedAsync(Presence("mira@host", Mira, expiresIn: 30));
+
+        var workers = await Reader.ListAsync(Now, Ct);
+
+        workers.Should().ContainSingle().Which.ShortOfSpaceFreeBytes.Should().BeNull();
+    }
+
+    // ==========================================================================
+    // IsProxyDiskShortAsync
+    // ==========================================================================
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    public async Task IsProxyDiskShortAsync_CountsAShortWorkerOnlyWhileItRunsAsync(int expiresIn, bool isShort)
+    {
+        await SeedAsync(
+            Presence("alice@host", Alice, expiresIn: 30),
+            Presence("mira@host", Mira, expiresIn, shortOfSpaceFreeBytes: 0));
+
+        (await Reader.IsProxyDiskShortAsync(Now, Ct)).Should().Be(isShort);
+    }
+
+    [Fact]
+    public async Task IsProxyDiskShortAsync_WithOnlyRunningWorkersThatHaveEnoughSpace_IsFalseAsync()
+    {
+        await SeedAsync(Presence("alice@host", Alice, expiresIn: 30), Presence("mira@host", Mira, expiresIn: 30));
+
+        (await Reader.IsProxyDiskShortAsync(Now, Ct)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task IsProxyDiskShortAsync_WithNoWorkers_IsFalseAsync()
+    {
+        await SeedAsync();
+
+        (await Reader.IsProxyDiskShortAsync(Now, Ct)).Should().BeFalse();
     }
 
     // ==========================================================================

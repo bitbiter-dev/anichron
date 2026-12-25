@@ -345,7 +345,8 @@
       "signInCooldown": "Too many wrong current passwords. Wait for the countdown, then try again.",
       "tooShort": "This password is too short.",
       "tooLong": "This password is too long.",
-      "pwned": "This password has appeared in a data breach. Choose another."
+      "pwned": "This password has appeared in a data breach. Choose another.",
+      "unchanged": "The new password is the current one. Choose another."
     }
   },
   "startFailed": {
@@ -594,6 +595,7 @@
       "serves": "Serves",
       "allUsers": "All users",
       "lastSeen": "Last seen",
+      "shortOfSpace": "Proxy disk almost full: {{free, number(maximumFractionDigits: 1)}} GB free. New photos and videos wait until there's more space.",
       "none": "No Worker has reported yet.",
       "failed": "Couldn't load the Workers.",
       "openFailed": "Couldn't open the Worker's item.",

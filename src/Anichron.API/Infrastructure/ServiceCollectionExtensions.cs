@@ -1,6 +1,7 @@
-using Anichron.API.Endpoints;
+using Anichron.API.Endpoints.Admin;
 using Anichron.API.Security;
 using Anichron.API.Services;
+using Anichron.API.Services.Admin;
 using Anichron.API.Settings;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
@@ -27,7 +28,7 @@ public static class ServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         public IServiceCollection AddApiProblems()
-            => services.AddProblemDetails()
+            => services.AddProblemDetails(options => options.CustomizeProblemDetails = RequestRefusals.DescribeTooLarge)
                 .AddExceptionHandler<DatabaseUnavailableHandler>()
                 .AddExceptionHandler<PasswordHashingBusyHandler>();
 

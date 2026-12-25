@@ -106,12 +106,26 @@ public sealed class PayloadsTests
     }
 
     [Fact]
-    public void AssetPurge_IsScopedToItsConfigAndNeverCoalesced()
+    public void AssetPurge_IsScopedToItsConfigAndCoalescedByItsAssets()
     {
         var configId = Guid.Parse("77777777-7777-7777-7777-777777777777");
-        var purge = new AssetPurgePayload(configId, [Guid.NewGuid()]);
+        var purge = new AssetPurgePayload(configId, [Guid.Parse("00000000-0000-0000-0000-000000000001")]);
 
-        (Describe(purge), ScopeOf(purge)).Should().Be(((WorkKind.AssetPurge, null), configId));
+        (Describe(purge), ScopeOf(purge)).Should().Be((
+            (WorkKind.AssetPurge,
+                "asset-purge:77777777-7777-7777-7777-777777777777:7ac1b8d7010bb6cd3a3e84e7f90136b880bbc899e428ece49333372911ab9052"),
+            configId));
+    }
+
+    [Fact]
+    public void AssetPurge_KeyIgnoresTheOrderAndRepeatsOfItsAssets()
+    {
+        var configId = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var second = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+        Describe(new AssetPurgePayload(configId, [second, first, second])).DedupKey.Should().Be(
+            "asset-purge:77777777-7777-7777-7777-777777777777:3095786201b3c4d5737d255f7d0004d292a4bc40e4c0a20bc829f1e04b5c5f26");
     }
 
     [Fact]

@@ -69,7 +69,7 @@ internal sealed partial class CompactPreviewHandler(
 
     private async Task<Conversion> ConvertAsync(MediaAsset asset, Guid attemptId, CancellationToken ct)
     {
-        if (!disk.Measure().Fits(0))
+        if (disk.Measure().IsShort)
             return Conversion.WaitingForSpace;
 
         ProxyFile proxy;

@@ -11,8 +11,17 @@ namespace Anichron.Core.Work;
 /// <param name="ServedUser">The username whose configs it serves, or null for every user's.</param>
 /// <param name="Current">The running item it has claimed, or null when it runs none or is not running.</param>
 /// <param name="Abandoned">The item it stopped for because the item did not stop when cancelled; null while it runs.</param>
+/// <param name="ShortOfSpaceFreeBytes">
+/// The proxy disk's free bytes while it is short of space for this Worker; null while there is enough or it is not running.
+/// </param>
 public sealed record WorkerView(
-    string Name, bool Running, Instant LastSeenAt, string? ServedUser, WorkerItem? Current, WorkerAbandoned? Abandoned);
+    string Name,
+    bool Running,
+    Instant LastSeenAt,
+    string? ServedUser,
+    WorkerItem? Current,
+    WorkerAbandoned? Abandoned,
+    long? ShortOfSpaceFreeBytes);
 
 /// <summary>The item a Worker is running.</summary>
 /// <param name="Id">The item.</param>
@@ -46,6 +55,11 @@ public interface IWorkerPresenceReader
     /// <param name="now">The instant a Worker's expiry is compared with.</param>
     /// <param name="ct">Cancels the read.</param>
     Task<WorkerCoverage> CoverageAsync(Instant now, CancellationToken ct);
+
+    /// <summary>Whether the proxy disk is short of space for any Worker running at <paramref name="now"/>.</summary>
+    /// <param name="now">The instant a Worker's expiry is compared with.</param>
+    /// <param name="ct">Cancels the read.</param>
+    Task<bool> IsProxyDiskShortAsync(Instant now, CancellationToken ct);
 }
 
 public sealed class EfWorkerPresenceReader(AnichronDbContext db, IWorkItemReader items) : IWorkerPresenceReader
@@ -62,7 +76,8 @@ public sealed class EfWorkerPresenceReader(AnichronDbContext db, IWorkItemReader
                 null,
                 w.ExpiresAt <= now && w.AbandonedKind != null
                     ? new WorkerAbandoned(w.AbandonedKind.Value, w.AbandonedOwnerName)
-                    : null))
+                    : null,
+                w.ExpiresAt > now ? w.ShortOfSpaceFreeBytes : null))
             .ToListAsync(ct);
         var current = await items.CurrentByClaimantAsync(now, ct);
         return [.. workers.Select(w => w.Running && current.TryGetValue(w.Name, out var item)
@@ -79,4 +94,7 @@ public sealed class EfWorkerPresenceReader(AnichronDbContext db, IWorkItemReader
             .ToListAsync(ct);
         return new WorkerCoverage(served.Contains(null), served.OfType<Guid>().ToHashSet());
     }
+
+    public Task<bool> IsProxyDiskShortAsync(Instant now, CancellationToken ct)
+        => db.WorkerPresences.AnyAsync(w => w.ExpiresAt > now && w.ShortOfSpaceFreeBytes != null, ct);
 }

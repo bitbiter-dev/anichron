@@ -1,4 +1,5 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Endpoints.Admin;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Anichron.API.Tests.Unit.Endpoints;

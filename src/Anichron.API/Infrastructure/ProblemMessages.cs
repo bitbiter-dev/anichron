@@ -6,6 +6,7 @@ internal static class ProblemMessages
     internal const string EmailTaken = "An account with this email already exists.";
     internal const string InvalidEmail = "The provided email address is not valid.";
     internal const string PasswordPwned = "This password has appeared in a known data breach. Please choose a different one.";
+    internal const string PasswordUnchanged = "The new password must differ from the current one.";
     private const string invalidCredentials = "The username, email, or password is incorrect.";
     internal const string AccountDisabled = "This account has been disabled. Please contact an administrator.";
     internal const string MustChangePassword = "Password change required before continuing.";
@@ -25,5 +26,7 @@ internal static class ProblemMessages
     internal const string PathInvalid = $"The root path must be an absolute path to a folder inside {StoragePath.OriginalsRoot}.";
     internal const string PathOverlaps = "The root path contains, or is contained by, an existing storage config.";
     internal const string StorageConfigStopping = "The storage config is stopping; try again once its running work has ended.";
+    internal const string RequestBodyTooLarge = "The request body is larger than the API takes.";
+    internal const string CrossSiteRequest = "The API takes no request from another site's page.";
     internal const string UserWorkRunning = "The user's storage configs still have running work; try again once it has ended.";
 }

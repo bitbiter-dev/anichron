@@ -8,9 +8,10 @@
 #   - no workflow or script passes --with-baseline or a threshold flag, and
 #     --concurrency appears only in mutation-divergence.yml;
 #   - --since and --mutate/-m come only from mutation-changed.sh's plan
-#     (Anichron.Tools.Mutation; --since for a run of changed tests), and
-#     --project only from there (CI's jobs take it from that plan) and
-#     stryker-sweep.sh, which
+#     (Anichron.Tools.Mutation; --since for a run of changed tests), except
+#     the spans of the errored mutants stryker-sweep.sh retests, which come
+#     from Anichron.Tools.Stryker.ReportRetest; --project comes only from that
+#     plan, which CI's jobs take it from, and from stryker-sweep.sh, which
 #     requires it. These count on every line but a comment of a unit
 #     (stryker-callers.sh) that runs Stryker: `dotnet stryker`,
 #     stryker-sweep.sh, or a "stryker" argument in JSON; elsewhere, on each

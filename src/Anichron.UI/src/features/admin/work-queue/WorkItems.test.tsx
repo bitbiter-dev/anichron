@@ -3,7 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../../api/generated/v1';
-import { storageConfigsKey } from '../../../api/storage-configs';
+import { storageConfigsKey } from '../../../api/admin/storage-configs';
 import { axeResults } from '../../../test/axe';
 import { holdExits } from '../../../test/exits';
 import {

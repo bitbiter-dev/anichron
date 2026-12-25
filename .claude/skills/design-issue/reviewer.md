@@ -5,7 +5,7 @@ You are the other session that approves a design note (`.claude/docs/design-proc
 Check every point of "Approving", then two more:
 
 - **Constraints match the code:** every claim about the current system is true on the current checkout.
-- **Nothing inferred is a requirement:** scope, edge cases and priorities come from the issue body or its `## Decision` comments.
+- **Nothing inferred is a requirement:** scope, edge cases and priorities come from the issue body or its `## Decision` comments that count ("Whose comments count").
 
 A straw-man option is not a real one. A part of the interface no first caller uses is a building block without a caller. Hard to reverse lists everything the recommendation commits us to, not only what the writer noticed.
 

@@ -345,7 +345,8 @@
       "signInCooldown": "Zu viele falsche aktuelle Passwörter. Warte den Countdown ab und versuche es dann erneut.",
       "tooShort": "Dieses Passwort ist zu kurz.",
       "tooLong": "Dieses Passwort ist zu lang.",
-      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes."
+      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes.",
+      "unchanged": "Das neue Passwort ist das aktuelle. Wähle ein anderes."
     }
   },
   "startFailed": {
@@ -594,6 +595,7 @@
       "serves": "Bedient",
       "allUsers": "Alle Benutzer",
       "lastSeen": "Zuletzt gesehen",
+      "shortOfSpace": "Proxy-Datenträger fast voll: {{free, number(maximumFractionDigits: 1)}} GB frei. Neue Fotos und Videos warten, bis wieder mehr Platz ist.",
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",

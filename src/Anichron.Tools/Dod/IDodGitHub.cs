@@ -25,9 +25,10 @@ internal sealed record PullRequest(
 
 /// <summary>A PR or issue comment.</summary>
 /// <param name="Author">The author's login.</param>
+/// <param name="ByOwner">Whether the repository owner's account wrote it.</param>
 /// <param name="Body">The text.</param>
 /// <param name="Url">Its link.</param>
-internal sealed record Comment(string Author, string Body, string Url);
+internal sealed record Comment(string Author, bool ByOwner, string Body, string Url);
 
 /// <summary>An issue the PR closes.</summary>
 /// <param name="Number">The number.</param>

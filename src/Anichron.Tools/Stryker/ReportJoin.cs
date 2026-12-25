@@ -3,8 +3,9 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.Stryker;
 
 /// <summary>
-/// What joining Stryker reports into one checks and renumbers, whichever runs wrote them: the backend's per-project
-/// reports (<see cref="ReportMerge"/>) and a split UI run's shards (<c>UiMutation/ShardMerge.cs</c>).
+/// What joining Stryker reports checks and renumbers, whichever runs wrote them: the backend's per-project reports
+/// (<see cref="ReportMerge"/>), a run and its retest (<see cref="ReportRetest"/>) and a split UI run's shards
+/// (<c>UiMutation/ShardMerge.cs</c>).
 /// </summary>
 internal static class ReportJoin
 {
@@ -47,6 +48,27 @@ internal static class ReportJoin
         }
 
         return renumbered;
+    }
+
+    /// <summary>Each test file of <paramref name="report"/>: its path and its object.</summary>
+    /// <param name="report">The report.</param>
+    public static IEnumerable<KeyValuePair<string, JsonNode?>> TestFiles(StrykerReport report) => report.Json["testFiles"] as JsonObject ?? [];
+
+    /// <summary>The tests of <paramref name="file"/>.</summary>
+    /// <param name="file">A test file's object.</param>
+    public static IEnumerable<JsonNode> Tests(JsonNode? file) => (file?["tests"] as JsonArray ?? []).Select(test => test!);
+
+    /// <summary>Why the tests of <paramref name="reports"/> do not go together: the ids that name different tests, or <c>null</c>.</summary>
+    /// <param name="reports">The reports.</param>
+    public static string? TestIdConflict(IEnumerable<StrykerReport> reports)
+    {
+        var renamed = reports.SelectMany(TestFiles).SelectMany(file => Tests(file.Value))
+            .GroupBy(test => test["id"]!.ToString())
+            .Where(group => group.Select(test => test["name"]?.ToJsonString()).Distinct().Count() > 1)
+            .Select(group => group.Key)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return renamed.Count > 0 ? $"test id {string.Join(", ", renamed)} has more than one name" : null;
     }
 
     /// <summary>A refused merge.</summary>

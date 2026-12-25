@@ -89,6 +89,7 @@ internal static class ErrorCodes
     public const string PasswordTooLong = "password_too_long";
     public const string CredentialTooLong = "credential_too_long";
     public const string PasswordPwned = "password_pwned";
+    public const string PasswordUnchanged = "password_unchanged";
     public const string InviteTokenInvalid = "invite_token_invalid";
     public const string KindNotQueueable = "kind_not_queueable";
     public const string PasswordChangeRequired = "password_change_required";
@@ -113,4 +114,6 @@ internal static class ErrorCodes
     public const string UserWorkRunning = "user_work_running";
     public const string SignInCooldown = "sign_in_cooldown";
     public const string ServiceUnavailable = "service_unavailable";
+    public const string RequestBodyTooLarge = "request_body_too_large";
+    public const string CrossSiteRequest = "cross_site_request";
 }

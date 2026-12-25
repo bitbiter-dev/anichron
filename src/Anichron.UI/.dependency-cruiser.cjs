@@ -47,13 +47,12 @@ module.exports = {
     {
       name: 'admin-calls-no-media',
       comment:
-        'The admin role reads no media (ADR 0033): an admin screen imports only the listed api/ modules.',
+        'The admin role reads no media (ADR 0033): an admin screen imports only api/admin/, problem and the generated types, so it cannot name the full ApiClient.',
       severity: 'error',
       from: { path: '^src/features/admin/', pathNot: testCode },
       to: {
         path: '^src/api/',
-        pathNot:
-          '^src/api/(client|problem|storage-configs|users|work-items|work-schedules|workers|generated/(limits|v1))(\\.d)?\\.ts$',
+        pathNot: '^src/api/(admin/[^/]+|problem|generated/(limits|v1))(\\.d)?\\.ts$',
       },
     },
     {

@@ -126,6 +126,58 @@ describe('the Workers section', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('warns above the Workers while the proxy disk is short of space, with the lowest free space', async () => {
+    server.use(
+      workersAnswers([
+        worker('a@worker', { shortOfSpaceFreeBytes: 4_560_000_000 }),
+        worker('b@worker', { shortOfSpaceFreeBytes: 3_000_000_000 }),
+        worker('c@worker'),
+        worker('d@worker'),
+      ]),
+    );
+    const { container } = await openCollapsed();
+
+    const warning = within(section()).getByText(
+      "Proxy disk almost full: 3 GB free. New photos and videos wait until there's more space.",
+    );
+    expect(warning).toBeVisible();
+    expect(warning).toHaveClass('text-danger');
+    expect(
+      warning.compareDocumentPosition(rows()[0] as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    [4_560_000_000, '4.6 GB free'],
+    [4_949_999_999, '4.9 GB free'],
+    [12_000_000_000, '12 GB free'],
+    [0, '0 GB free'],
+  ])('shows %d free bytes as %s', async (shortOfSpaceFreeBytes, shown) => {
+    server.use(workersAnswers([worker('a@worker', { shortOfSpaceFreeBytes })]));
+    await openCollapsed();
+
+    expect(within(section()).getByText(/^Proxy disk almost full/)).toHaveTextContent(
+      `Proxy disk almost full: ${shown}.`,
+    );
+  });
+
+  it('says nothing about the proxy disk while there is enough space, and drops the warning once there is again', async () => {
+    let workers = [
+      worker('a@worker', { shortOfSpaceFreeBytes: 1_000_000_000 }),
+      worker('b@worker'),
+    ];
+    server.use(workersAnswers(() => workers));
+    await openCollapsed();
+    expect(within(section()).getByText(/^Proxy disk almost full/)).toBeVisible();
+
+    workers = [worker('a@worker'), worker('b@worker')];
+    await advance(15_100);
+
+    expect(screen.queryByText(/proxy disk/i)).toBeNull();
+    expect(names()).toEqual(['a@worker', 'b@worker']);
+  });
+
   it('pulses a Working title, or shows it in the accent colour under reduced motion', async () => {
     server.use(
       workersAnswers([worker('busy@worker', { current: crawl('item-1') }), worker('idle@worker')]),
