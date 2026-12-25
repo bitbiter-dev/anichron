@@ -14,7 +14,7 @@ public sealed class ApiPipelineTests
     [Fact]
     public async Task ACrossSiteRequest_IsRefusedBeforeItSpendsARateLimitPermitAsync()
     {
-        await using var factory = ApiWebHost.WithUnreachableDatabase();
+        await using var factory = new ApiWebHost();
         using var client = factory.CreateClient();
 
         var refused = new List<HttpStatusCode>();
@@ -35,7 +35,7 @@ public sealed class ApiPipelineTests
     [Fact]
     public async Task ABodyOverTheLimit_IsTooLargeAsync()
     {
-        await using var factory = ApiWebHost.WithUnreachableDatabase();
+        await using var factory = new ApiWebHost();
         using var client = factory.CreateClient();
 
         using var response = await client.PostAsync(
