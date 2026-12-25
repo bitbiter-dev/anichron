@@ -10,6 +10,9 @@ namespace Anichron.Tests.Integration.Work;
 public sealed class LockOrderTests(PostgresServer server)
 {
     private static readonly Duration Lease = Duration.FromSeconds(60);
+    private const string Claimant = "held";
+    private const string Claims = $"""BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (NEW."ClaimedBy" = '{Claimant}')""";
+    private const string Inserts = """BEFORE INSERT ON "WorkItems" FOR EACH ROW""";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -20,7 +23,7 @@ public sealed class LockOrderTests(PostgresServer server)
     private async Task<Race<TOutcome>> RaceAClaimAsync<TOutcome>(
         WorkDatabase work, Guid config, Guid? requestedBy, Func<Task<TOutcome>> stop)
     {
-        await using var gate = await WriteGate.HoldingClaimsAsync(server, work.ConnectionString, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Claims, Ct);
         var running = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
         await using var rival = work.CreateDbContext();
         await using var transaction = await rival.Database.BeginTransactionAsync(Ct);
@@ -28,7 +31,7 @@ public sealed class LockOrderTests(PostgresServer server)
             $"""UPDATE "WorkItems" SET "Status" = 'Running', "Attempt" = 1 WHERE "Id" = {running}""", Ct);
         var queued = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
 
-        var claiming = work.Store.ClaimAsync(WriteGate.Claimant, null, At(2), Lease, Ct);
+        var claiming = work.Store.ClaimAsync(Claimant, null, At(2), Lease, Ct);
         var claimer = await gate.BlockedByAsync(gate.Backend, claiming, Ct);
         await transaction.CommitAsync(Ct);
         var stopping = stop();
@@ -88,7 +91,7 @@ public sealed class LockOrderTests(PostgresServer server)
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
-        await using var gate = await WriteGate.HoldingInsertsAsync(server, work.ConnectionString, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Inserts, Ct);
 
         var enqueuing = work.TryEnqueueAsync(new ScopedPayload(configs[0]), Ct, user);
         var enqueuer = await gate.BlockedByAsync(gate.Backend, enqueuing, Ct);

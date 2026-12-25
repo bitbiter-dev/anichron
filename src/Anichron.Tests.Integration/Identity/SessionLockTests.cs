@@ -152,15 +152,20 @@ public sealed class SessionLockTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task RefreshAsync_TwoRefreshesWithOneTokenAtOnce_OneRotatesItAndTheOtherItsSuccessorAsync()
+    public async Task RefreshAsync_WithATokenWhoseRotationIsHeldBeforeItsCommit_WaitsForItAndRotatesItsSuccessorAsync()
     {
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         await SeedMiraAsync(connectionString);
         var presented = await SignInAsync(connectionString, "mira");
 
-        var refreshes = await Task.WhenAll(
-            Task.Run(() => RefreshAsync(connectionString, presented), Ct),
-            Task.Run(() => RefreshAsync(connectionString, presented), Ct)).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, connectionString, Rotations, Ct);
+
+        var first = RefreshAsync(connectionString, presented);
+        var rotator = await gate.BlockedByAsync(gate.Backend, first, Ct);
+        var second = RefreshAsync(connectionString, presented);
+        await gate.BlockedByAsync(rotator, second, Ct);
+        await gate.OpenAsync(Ct);
+        var refreshes = await Task.WhenAll(first, second).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
         await using var check = PostgresServer.Context(connectionString);
         var stored = await check.RefreshTokens.ToListAsync(Ct);

@@ -10,8 +10,8 @@ Status: accepted (designed on #1185; sign-out's reach decided there and on #1301
 - **A sign-out refuses every access token the user holds,** on every device. It ends only the session of the refresh token it presents, when that token is the caller's, by refresh's rule for a rotated one (ADR 0017); the other refresh tokens stay valid, so the UI's refresh-and-retry renews them.
 - **Claims stay true while a token is accepted:** `is_admin` and `must_change_password` cannot change without a renewal, and a token whose claims differ from the row is refused.
 - **Account changes queue on the user's row:** each runs through `IUserRepository.ChangeAccountAsync`, which takes `FOR NO KEY UPDATE` on it and starts from the committed row. Only it can renew a stamp; a new user's first stamp is set when it is made.
-- **A session starts, rotates or ends under the same lock:** a sign-in, a refresh, a sign-out and the replayed-token response (ADR 0017) run through it, so ending every session misses none in flight. Registration and `TokenCleanup` stay outside: nobody else sees a new user, and an expired token is no live session.
-- **A sign-in checks the password hash again under the lock:** a hash that moved, or a user gone, answers as a wrong password and clears no tries. It compares the hash, not the stamp, because a sign-out elsewhere refutes no password. Verifying runs before the lock.
+- **A session starts, rotates or ends under the same lock:** a sign-in, a refresh, a sign-out and the replayed-token response (ADR 0017) run through it, and registration and `TokenCleanup` stay outside it.
+- **A sign-in checks the password hash again under the lock:** a hash that moved, or a user gone, answers as a wrong password and clears no tries. Verifying runs before the lock.
 - **A password change checks the stamp again under the lock:** one that moved since the token was issued answers `401`. Hashing and the breached-password check run before the lock.
 - **The admin work-item stream** runs the same check every turn and ends when its token expires (`WorkItemEvents`).
 
@@ -20,6 +20,8 @@ Status: accepted (designed on #1185; sign-out's reach decided there and on #1301
 - Without a per-request check, a token's claims hold until it expires: a disabled account keeps renewing itself through a password change, and a demoted admin keeps admin.
 - One stamp covers every change with one primary-key read per request, and needs no list of issued tokens.
 - Comparing the claims in the same read makes a leaked signing key worth no more than the account it signs for.
+- With every session write under the lock, ending every session misses none in flight. Registration needs none, since nobody else sees a new user, and an expired token is no live session.
+- A sign-in compares the hash, not the stamp: a sign-out elsewhere renews the stamp and refutes no password.
 
 ## Rejected
 

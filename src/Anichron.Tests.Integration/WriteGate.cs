@@ -6,11 +6,6 @@ namespace Anichron.Tests.Integration;
 /// <summary>Holds matching writes at an advisory lock until it is opened, to force one interleaving.</summary>
 internal sealed class WriteGate : IAsyncDisposable
 {
-    public const string Claimant = "held";
-
-    private const string Claims = $"""BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (NEW."ClaimedBy" = '{Claimant}')""";
-    private const string Inserts = """BEFORE INSERT ON "WorkItems" FOR EACH ROW""";
-
     private static int gates;
 
     private readonly NpgsqlConnection connection;
@@ -18,12 +13,6 @@ internal sealed class WriteGate : IAsyncDisposable
     private WriteGate(NpgsqlConnection connection) => this.connection = connection;
 
     public int Backend => connection.ProcessID;
-
-    public static Task<WriteGate> HoldingClaimsAsync(PostgresServer server, string connectionString, CancellationToken ct)
-        => HoldingAsync(server, connectionString, Claims, ct);
-
-    public static Task<WriteGate> HoldingInsertsAsync(PostgresServer server, string connectionString, CancellationToken ct)
-        => HoldingAsync(server, connectionString, Inserts, ct);
 
     /// <summary>Holds the writes that fire a row trigger declared as given, such as <c>BEFORE DELETE ON "WorkItems" FOR EACH ROW</c>.</summary>
     /// <param name="server">The test server.</param>
