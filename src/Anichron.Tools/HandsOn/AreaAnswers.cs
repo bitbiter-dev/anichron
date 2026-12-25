@@ -64,8 +64,12 @@ internal sealed class AreaAnswers
 
     private string FreeName(Question question, int number, string extension)
     {
-        var name = $"{report.Stem}/{question.Name}-{number}{extension}";
-        return File.Exists(Path.Combine(report.Folder, name)) ? FreeName(question, number + 1, extension) : name;
+        for (; ; number++)
+        {
+            var name = $"{report.Stem}/{question.Name}-{number}{extension}";
+            if (!File.Exists(Path.Combine(report.Folder, name)))
+                return name;
+        }
     }
 
     public async Task RecordAsync(Question question, Answer answer, IReadOnlyList<string> images, CancellationToken ct)
