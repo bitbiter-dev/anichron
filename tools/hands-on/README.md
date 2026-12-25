@@ -4,6 +4,8 @@ What the automated suites cannot check, looked at by hand on a real device again
 
 To resume a run on another day, run `scripts/testbed.sh` first (a branch run with its `DEVICE_API_IMAGE`), then `scripts/hands-on.sh`. Starting the testbed pulls, so the run may go on with a newer build; the wizard says so, and each result records its own.
 
+The device `ios-floor-simulator` is a simulator on this Mac: `scripts/floor-simulator.sh` opens the running testbed in it, before `scripts/hands-on.sh`.
+
 `checks.json` is the one home of the checks. A change to a feature adds, updates or deletes that feature's checks.
 
 - `devices`: each device id and its name. A check names its devices by id.
