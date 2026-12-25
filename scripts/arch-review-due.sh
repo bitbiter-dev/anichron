@@ -4,7 +4,8 @@
 # Counts the first-parent commits on HEAD since the latest `refs/arch-review/*` ref,
 # leaving out bot authors (`*[bot]`). At <threshold> or more, opens
 # an "Architecture review due" issue labelled ready-for-agent and high-priority,
-# or updates the count in the title of the one already open. Needs `gh`
+# or updates the count in the title of the one GitHub Actions already has open,
+# never another account's of that title. Needs `gh`
 # authenticated (GH_TOKEN in CI) and the refs fetched (as the workflow
 # .github/workflows/arch-review-due.yml does). The review procedure is in
 # .claude/docs/design-process.md, "Architecture review".
@@ -32,8 +33,8 @@ if [ "$count" -lt "$threshold" ]; then
   exit 0
 fi
 
-open=$(gh issue list --state open --limit 1000 --json number,title \
-  --jq "[.[] | select(.title | startswith(\"$title_prefix\"))][0].number // empty")
+open=$(gh issue list --state open --limit 1000 --json number,title,author \
+  | jq -r --arg prefix "$title_prefix" '[.[] | select((.title | startswith($prefix)) and .author.login == "app/github-actions")][0].number // empty')
 
 if [ -n "$open" ]; then
   gh issue edit "$open" --title "$title"

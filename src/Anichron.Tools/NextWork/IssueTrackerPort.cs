@@ -6,6 +6,8 @@ namespace Anichron.Tools.NextWork;
 /// <param name="gh">Runs <c>gh</c>.</param>
 internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
 {
+    private const string commentFields = "body createdAt authorAssociation";
+
     private const string issueQuery =
         "query($owner: String!, $repo: String!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
         + "issues(states: OPEN, first: 50, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { "
@@ -13,7 +15,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         + "labels(first: 100) { pageInfo { hasNextPage } nodes { name } } "
         + "assignees(first: 100) { pageInfo { hasNextPage } nodes { login } } "
         + "subIssues(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
-        + "comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt } } } } } }";
+        + "comments(first: 100) { pageInfo { hasNextPage } nodes { " + commentFields + " } } } } } }";
 
     public async Task<IReadOnlyList<OpenIssue>> OpenIssuesAsync(CancellationToken ct)
     {
@@ -25,6 +27,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
             var labels = await AllNodesAsync(issue.Number, "labels", "name", issue.Labels, ct);
             var assignees = await AllNodesAsync(issue.Number, "assignees", "login", issue.Assignees, ct);
             var subIssues = await AllNodesAsync(issue.Number, "subIssues", "number state", issue.SubIssues, ct);
+            var comments = await AllNodesAsync(issue.Number, "comments", commentFields, issue.Comments, ct);
             issues.Add(new OpenIssue(
                 issue.Number,
                 issue.Title,
@@ -37,7 +40,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
                 issue.IssueDependenciesSummary.Blocking,
                 issue.Parent?.Number,
                 [.. subIssues.Where(subIssue => subIssue.State == "OPEN").Select(subIssue => subIssue.Number)],
-                await AllNodesAsync(issue.Number, "comments", "body createdAt", issue.Comments, ct)));
+                [.. comments.Where(comment => comment.AuthorAssociation == OwnerAssociation).Select(comment => new IssueComment(comment.Body, comment.CreatedAt))]));
         }
 
         return issues;
@@ -102,7 +105,9 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         Connection<LabelNode> Labels,
         Connection<AuthorJson> Assignees,
         Connection<SubIssueNode> SubIssues,
-        Connection<IssueComment> Comments);
+        Connection<CommentNode> Comments);
+
+    private sealed record CommentNode(string Body, DateTimeOffset CreatedAt, string AuthorAssociation);
 
     private sealed record MilestoneNode(string Title);
 

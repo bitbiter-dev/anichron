@@ -9,7 +9,11 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
     private const string pullRequestFields = "state,isDraft,headRefOid,mergeStateStatus";
 
     public async Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct)
-        => await gh.JsonAsync<List<OpenPullRequest>>(["pr", "list", "--head", branch, "--state", "open", "--json", "number,isDraft"], CamelCase, ct);
+    {
+        var pullRequests = await gh.JsonAsync<List<ListedPullRequest>>(
+            ["pr", "list", "--head", branch, "--state", "open", "--limit", "1000", "--json", "number,isDraft,baseRefName,isCrossRepository"], CamelCase, ct);
+        return [.. pullRequests.Where(pr => !pr.IsCrossRepository).Select(pr => new OpenPullRequest(pr.Number, pr.IsDraft, pr.BaseRefName))];
+    }
 
     public async Task<string> BodyAsync(int number, CancellationToken ct)
         => (await gh.JsonAsync<PullRequestBody>(["pr", "view", Argument(number), "--json", "body"], CamelCase, ct)).Body;
@@ -53,4 +57,5 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
 
     private sealed record PullRequestTitle(string Title);
 
+    private sealed record ListedPullRequest(int Number, bool IsDraft, string BaseRefName, bool IsCrossRepository);
 }
