@@ -56,7 +56,8 @@ public sealed class IssueTrackerPortTests
         """;
 
     private const string PullRequests = /*lang=json,strict*/ """
-        [{"number":401,"title":"feat: x (#7)","headRefName":"feat/7-x","closingIssuesReferences":[{"number":8}]}]
+        [{"number":401,"title":"feat: x (#7)","headRefName":"feat/7-x","isCrossRepository":false,"closingIssuesReferences":[{"number":8}]},
+         {"number":402,"title":"feat: y (#10)","headRefName":"feat/10-y","isCrossRepository":true,"closingIssuesReferences":[{"number":10}]}]
         """;
 
     private static Func<Call, ProcessResult> Answers(Func<Call, ProcessResult?>? overrides = null) => call =>
@@ -161,13 +162,13 @@ public sealed class IssueTrackerPortTests
     }
 
     [Fact]
-    public async Task OpenPullRequests_AreRead()
+    public async Task OpenPullRequests_AreRead_AndNoForks()
     {
         var (snapshot, runner) = await ReadAsync();
 
         snapshot.OpenPullRequests.Should().BeEquivalentTo([new PullRequestRef(401, "feat: x (#7)", "feat/7-x", [8])]);
         runner.Calls.Single(c => c.Arguments is ["pr", ..]).Arguments.Should().Equal(
-            "pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences");
+            "pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,isCrossRepository,closingIssuesReferences");
     }
 
     [Theory]
