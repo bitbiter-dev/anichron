@@ -203,6 +203,9 @@ public sealed class AuthService(
 
         await signInFailures.ClearAsync([loaded.Username], ct);
 
+        if (newPassword == currentPassword)
+            return new PasswordUnchanged();
+
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)
             return rejected;

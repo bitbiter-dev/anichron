@@ -13,6 +13,7 @@ public interface IServiceErrorVisitor<out TResult>
     TResult Visit(UsernameTaken error);
     TResult Visit(EmailTaken error);
     TResult Visit(PasswordRejected error);
+    TResult Visit(PasswordUnchanged error);
     TResult Visit(InvalidCredentials error);
     TResult Visit(CurrentPasswordWrong error);
     TResult Visit(AccountDisabled error);
@@ -96,6 +97,12 @@ public sealed record PasswordTooLong : PasswordRejected
 public sealed record PasswordPwned : PasswordRejected
 {
     public override TResult Match<TResult>(Func<TResult> tooShort, Func<TResult> tooLong, Func<TResult> pwned) => pwned();
+}
+
+/// <summary>The new password of a password change is the current one.</summary>
+public sealed record PasswordUnchanged : IChangePasswordError
+{
+    public TResult Accept<TResult>(IServiceErrorVisitor<TResult> visitor) => visitor.Visit(this);
 }
 
 /// <summary>A wrong passphrase or an unknown name.</summary>

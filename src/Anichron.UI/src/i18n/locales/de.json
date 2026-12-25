@@ -345,7 +345,8 @@
       "signInCooldown": "Zu viele falsche aktuelle Passwörter. Warte den Countdown ab und versuche es dann erneut.",
       "tooShort": "Dieses Passwort ist zu kurz.",
       "tooLong": "Dieses Passwort ist zu lang.",
-      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes."
+      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes.",
+      "unchanged": "Das neue Passwort ist das aktuelle. Wähle ein anderes."
     }
   },
   "startFailed": {

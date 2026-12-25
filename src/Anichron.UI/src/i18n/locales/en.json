@@ -345,7 +345,8 @@
       "signInCooldown": "Too many wrong current passwords. Wait for the countdown, then try again.",
       "tooShort": "This password is too short.",
       "tooLong": "This password is too long.",
-      "pwned": "This password has appeared in a data breach. Choose another."
+      "pwned": "This password has appeared in a data breach. Choose another.",
+      "unchanged": "The new password is the current one. Choose another."
     }
   },
   "startFailed": {
