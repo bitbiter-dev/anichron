@@ -430,7 +430,7 @@ public sealed class MagickImageDecoderTests
     private static byte[] DeclaringTooMuch(string kind) => kind switch
     {
         "jpeg" => JpegDeclaring(50000, 50000),
-        "png" => [.. Convert.FromHexString("89504E470D0A1A0A0000000D494844520000C3500000C3500802000000C4CDAA9D"), .. EmbeddedFixtures.Read("exif-image.png")[33..]],
+        "png" => [.. Convert.FromHexString("89504E470D0A1A0A0000000D49484452000061A90000271008020000007932862F"), .. EmbeddedFixtures.Read("exif-image.png")[33..]],
         "gif" => Convert.FromHexString("474946383961FFFFFFFF800000000000FFFFFF2C00000000FFFFFFFF0002024401003B"),
         "webp" => Convert.FromHexString("524946461A000000574542505650384C0D0000002FFFFFFF0F000000000000000000"),
         "bmp" => Patched(EmbeddedFixtures.Read("exif-image.bmp"), b =>
@@ -438,8 +438,8 @@ public sealed class MagickImageDecoderTests
             BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(18), 50000);
             BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(22), 50000);
         }),
-        "tiff" => TiffDeclaring(50000, 50000),
-        "tiff-tile" => Convert.FromHexString("49492A00080000000A00000103000100000008000000010103000100000008000000020103000100000008000000030103000100000001000000060103000100000001000000150103000100000001000000420104000100000060EA0000430104000100000060EA0000440104000100000086000000450104000100000008000000000000000000000000000000"),
+        "tiff" => TiffDeclaring(25001, 10000),
+        "tiff-tile" => Convert.FromHexString("49492A00080000000A000001030001000000080000000101030001000000080000000201030001000000080000000301030001000000010000000601030001000000010000001501030001000000010000004201040001000000903E00004301040001000000903E0000440104000100000086000000450104000100000008000000000000000000000000000000"),
         "heic" => WithEveryCodedSize("exif-image.heif", 30000, 30000),
         "avif" => WithEveryCodedSize("exif-image.avif", 30000, 30000),
         "avif-grid" => WithEveryCodedSize("avif-grid.avif", 30000, 30000),
@@ -496,12 +496,12 @@ public sealed class MagickImageDecoderTests
 
     [Theory]
     [InlineData("jpeg", 2500000000)]
-    [InlineData("png", 2500000000)]
+    [InlineData("png", 250010000)]
     [InlineData("gif", 4294836225)]
     [InlineData("webp", 268435456)]
     [InlineData("bmp", 2500000000)]
-    [InlineData("tiff", 2500000000)]
-    [InlineData("tiff-tile", 3600000000)]
+    [InlineData("tiff", 250010000)]
+    [InlineData("tiff-tile", 256512256)]
     [InlineData("heic", 900000000)]
     [InlineData("avif", 900000000)]
     [InlineData("avif-grid", 900000000)]
