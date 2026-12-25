@@ -114,4 +114,6 @@ internal static class ErrorCodes
     public const string UserWorkRunning = "user_work_running";
     public const string SignInCooldown = "sign_in_cooldown";
     public const string ServiceUnavailable = "service_unavailable";
+    public const string RequestBodyTooLarge = "request_body_too_large";
+    public const string CrossSiteRequest = "cross_site_request";
 }

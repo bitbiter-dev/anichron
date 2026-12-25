@@ -108,6 +108,12 @@ public interface IFlashbackReader
     /// <summary>How many days before <c>before</c> the recent days reach back at most.</summary>
     const int MostRecentDays = 366;
 
+    /// <summary>The latest date <see cref="ReadDayAsync"/> takes.</summary>
+    static LocalDate LatestDay => LocalDate.MaxIsoValue.PlusDays(-1);
+
+    /// <summary>The earliest <c>before</c> <see cref="ReadRecentDaysAsync"/> takes.</summary>
+    static LocalDate EarliestBefore => LocalDate.MinIsoValue.PlusDays(MostRecentDays);
+
     /// <summary>
     /// The day's memories, years newest first, each year starred first and then by capture time, and whether the
     /// caller has seen it.

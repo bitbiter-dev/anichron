@@ -22,6 +22,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseForwardedHeadersSupport();
 app.UseApiProblems();
+app.UseRequestRefusals();
 app.UseCors();
 app.UseUi();
 app.UseRateLimiter();

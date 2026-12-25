@@ -28,7 +28,7 @@ public static class ServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         public IServiceCollection AddApiProblems()
-            => services.AddProblemDetails()
+            => services.AddProblemDetails(options => options.CustomizeProblemDetails = RequestRefusals.DescribeTooLarge)
                 .AddExceptionHandler<DatabaseUnavailableHandler>()
                 .AddExceptionHandler<PasswordHashingBusyHandler>();
 

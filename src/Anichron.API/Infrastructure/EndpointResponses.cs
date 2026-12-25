@@ -46,23 +46,23 @@ internal static class EndpointResponses
     }
 
     /// <summary>
-    /// Adds the 503 every endpoint answers while the database is unreachable and the 400 and 415 a
-    /// request body can fail to bind with, then describes every error response still declared
-    /// without a body as Problem Details.
+    /// Adds the 503 every endpoint answers while the database is unreachable, the 403 that refuses a
+    /// request from another site, and the 400, 413 and 415 a request body can fail with, then describes
+    /// every error response still declared without a body as Problem Details.
     /// </summary>
     /// <param name="endpoint">The endpoint, after all its other conventions.</param>
     internal static void DescribeErrorsAsProblems(EndpointBuilder endpoint)
     {
         var metadata = endpoint.Metadata;
         metadata.Add(new ProducesResponseTypeMetadata(StatusCodes.Status503ServiceUnavailable));
-        if (metadata.OfType<IAcceptsMetadata>().Any())
-        {
-            var undeclared = new[] { StatusCodes.Status400BadRequest, StatusCodes.Status415UnsupportedMediaType }
-                .Where(status => !metadata.OfType<IProducesResponseTypeMetadata>().Any(declared => declared.StatusCode == status))
-                .ToList();
-            foreach (var status in undeclared)
-                metadata.Add(new ProducesResponseTypeMetadata(status));
-        }
+        int[] refusals = metadata.OfType<IAcceptsMetadata>().Any()
+            ? [StatusCodes.Status403Forbidden, StatusCodes.Status400BadRequest, StatusCodes.Status413PayloadTooLarge, StatusCodes.Status415UnsupportedMediaType]
+            : [StatusCodes.Status403Forbidden];
+        var undeclared = refusals
+            .Where(status => !metadata.OfType<IProducesResponseTypeMetadata>().Any(declared => declared.StatusCode == status))
+            .ToList();
+        foreach (var status in undeclared)
+            metadata.Add(new ProducesResponseTypeMetadata(status));
 
         var bodiless = metadata.OfType<IProducesResponseTypeMetadata>()
             .GroupBy(declared => declared.StatusCode)
