@@ -12,6 +12,9 @@ internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 
 internal sealed class MagickImageDecoder : IUprightImageDecoder
 {
+    /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
+    internal const ulong PixelBudget = 250_000_000;
+
     private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete);
 
     public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
@@ -71,8 +74,10 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         try
         {
             var settings = new MagickReadSettings { Format = format };
+            var header = new MagickImageInfo(original, settings);
+            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, HeifCodedSize.LargestPixels(original)));
             if (format == MagickFormat.Jpeg && bounds.Count > 0)
-                settings.SetDefines(new JpegReadDefines { Size = DecodeSize(original, bounds) });
+                settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
             return new MagickImage(original, settings);
         }
         catch (MagickCorruptImageErrorException ex)
@@ -81,9 +86,14 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         }
     }
 
-    private static MagickGeometry DecodeSize(byte[] original, IReadOnlyCollection<ProxyBound> bounds)
+    private static void EnsureWithinBudget(ulong pixels)
     {
-        var header = new MagickImageInfo(original, new MagickReadSettings { Format = MagickFormat.Jpeg });
+        if (pixels > PixelBudget)
+            throw new UnreadableImageException($"The picture declares {pixels} pixels, more than the {PixelBudget} the Worker decodes.");
+    }
+
+    private static MagickGeometry DecodeSize(MagickImageInfo header, IReadOnlyCollection<ProxyBound> bounds)
+    {
         var stored = new PixelSize((int)header.Width, (int)header.Height);
         var largest = bounds.Select(b => b.FitTo(stored)).MaxBy(t => (long)t.Width * t.Height);
         return new MagickGeometry((uint)largest.Width, (uint)largest.Height);
