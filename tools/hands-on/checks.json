@@ -1745,7 +1745,7 @@
     {
       "id": "browser-floor",
       "name": "Browser floor",
-      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the Simulator's Features, Toggle Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the simulator's Settings app, Developer, Dark Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
       "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
       "tapAround": "Go through the app as mira in light and dark: open stories, videos and bursts, scroll the lists, change settings.",
       "setup": [
