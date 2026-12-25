@@ -57,7 +57,8 @@ cat "$state/safari"'
 
 fake open 'echo "open $*" >> "$calls"'
 
-xcode() { mkdir -p "$work/apps/$1/Contents/Developer"; printf '%s\n' "$2" > "$work/apps/$1/Contents/Developer/version"; }
+# xcode <app> <version>: one that shows simulators in Simulator.app.
+xcode() { mkdir -p "$work/apps/$1/Contents/Developer/Applications/Simulator.app"; printf '%s\n' "$2" > "$work/apps/$1/Contents/Developer/version"; }
 
 # a_mac: one Xcode, no floor runtime or simulator yet, Apple offering 17.5, the testbed running over HTTPS.
 a_mac() {
@@ -183,8 +184,10 @@ a_mac
 rm "$work/state/offered"
 xcode Xcode_26.app 26.3
 run
-assert_ran "a version Apple does not offer fails" 1 'Apple offers no such simulator' "$status" "$out"
+assert_ran "a version Apple does not offer fails" 1 'download "iOS 17.5 Simulator Runtime"' "$status" "$out"
 assert_contains "with xcodebuild's own words" 'not available for download' "$out"
+assert_contains "and how to import it with the newest Xcode" \
+  "DEVELOPER_DIR='$apps/Xcode.app/Contents/Developer' xcodebuild -importPlatform" "$out"
 assert_eq "after every Xcode tried" 'download 17.5 with 27.1
 download 17.5 with 26.3' "$calls"
 
@@ -192,6 +195,12 @@ a_mac
 rm -r "$apps/Xcode.app"
 run
 assert_ran "no Xcode fails" 1 "no usable Xcode in $apps" "$status" "$out"
+
+a_mac
+rm -r "$apps/Xcode.app/Contents/Developer/Applications"
+run
+assert_contains "an Xcode without Simulator.app shows the simulator in DeviceHub" \
+  "open -a $apps/Xcode.app/Contents/Developer/../Applications/DeviceHub.app --args -CurrentDeviceUDID NEW" "$calls"
 
 echo "the testbed"
 
