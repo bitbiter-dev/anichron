@@ -118,8 +118,9 @@ public sealed class TokenService(
             return;
         }
 
-        for (Guid? next = ending.Id; next is { } id;)
-            next = await tokens.RevokeUnlessRotatedAsync(id, now, ct);
+        Guid? next = ending.Id;
+        while (next is { } id)
+            next = await tokens.RevokeIfActiveAsync(id, now, ct);
     }
 
     private static string GenerateRefreshToken()

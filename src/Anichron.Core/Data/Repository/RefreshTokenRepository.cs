@@ -15,8 +15,8 @@ public interface IRefreshTokenRepository
     /// <param name="tokenId">The token to revoke.</param>
     /// <param name="revokedAt">When it is revoked.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>Null once it is revoked; otherwise the successor a rotation already gave it, if any.</returns>
-    Task<Guid?> RevokeUnlessRotatedAsync(Guid tokenId, Instant revokedAt, CancellationToken ct);
+    /// <returns>The successor a rotation gave it when it was no longer active; otherwise null.</returns>
+    Task<Guid?> RevokeIfActiveAsync(Guid tokenId, Instant revokedAt, CancellationToken ct);
     Task<int> DeleteExpiredAsync(Instant before, CancellationToken ct);
 }
 
@@ -72,7 +72,7 @@ public sealed class EfRefreshTokenRepository(AnichronDbContext db) : IRefreshTok
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, revokedAt), ct);
 
     // Stryker disable all
-    public async Task<Guid?> RevokeUnlessRotatedAsync(Guid tokenId, Instant revokedAt, CancellationToken ct)
+    public async Task<Guid?> RevokeIfActiveAsync(Guid tokenId, Instant revokedAt, CancellationToken ct)
     {
         var revoked = await db.RefreshTokens
             .Where(t => t.Id == tokenId && t.RevokedAt == null)

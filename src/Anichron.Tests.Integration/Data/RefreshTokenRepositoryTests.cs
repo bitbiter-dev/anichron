@@ -137,7 +137,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task RevokeUnlessRotatedAsync_ActiveToken_RevokesItAsync()
+    public async Task RevokeIfActiveAsync_ActiveToken_RevokesItAsync()
     {
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await server.CreateMigratedDatabaseAsync(ct);
@@ -145,7 +145,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
         var presented = await TokenAsync(connectionString, "presented", ct);
 
         await using (var db = PostgresServer.Context(connectionString))
-            (await new EfRefreshTokenRepository(db).RevokeUnlessRotatedAsync(presented.Id, Now, ct)).Should().BeNull();
+            (await new EfRefreshTokenRepository(db).RevokeIfActiveAsync(presented.Id, Now, ct)).Should().BeNull();
 
         await using var check = PostgresServer.Context(connectionString);
         (await check.RefreshTokens.ToDictionaryAsync(t => t.TokenHash, t => t.RevokedAt, ct))
@@ -153,7 +153,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task RevokeUnlessRotatedAsync_TokenRotatedSinceItWasRead_RevokesNothingAndReturnsItsSuccessorAsync()
+    public async Task RevokeIfActiveAsync_TokenRotatedSinceItWasRead_RevokesNothingAndReturnsItsSuccessorAsync()
     {
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await server.CreateMigratedDatabaseAsync(ct);
@@ -165,7 +165,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
 
         await using (var db = PostgresServer.Context(connectionString))
         {
-            (await new EfRefreshTokenRepository(db).RevokeUnlessRotatedAsync(presented.Id, Now + Duration.FromSeconds(1), ct))
+            (await new EfRefreshTokenRepository(db).RevokeIfActiveAsync(presented.Id, Now + Duration.FromSeconds(1), ct))
                 .Should().Be(successor.Id);
         }
 
@@ -175,7 +175,7 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task RevokeUnlessRotatedAsync_TokenRevokedWithoutASuccessor_KeepsWhenItWasRevokedAndReturnsNullAsync()
+    public async Task RevokeIfActiveAsync_TokenRevokedWithoutASuccessor_KeepsWhenItWasRevokedAndReturnsNullAsync()
     {
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await server.CreateMigratedDatabaseAsync(ct);
@@ -185,14 +185,38 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
         var revoked = await TokenAsync(connectionString, "revoked", ct);
 
         await using (var db = PostgresServer.Context(connectionString))
-            (await new EfRefreshTokenRepository(db).RevokeUnlessRotatedAsync(revoked.Id, Now, ct)).Should().BeNull();
+            (await new EfRefreshTokenRepository(db).RevokeIfActiveAsync(revoked.Id, Now, ct)).Should().BeNull();
 
         await using var check = PostgresServer.Context(connectionString);
         (await check.RefreshTokens.SingleAsync(ct)).RevokedAt.Should().Be(Now - Duration.FromMinutes(1));
     }
 
     [Fact]
-    public async Task RevokeUnlessRotatedAsync_AtOnceWithARotation_EitherRevokesItOrReturnsTheSuccessorAsync()
+    public async Task RevokeIfActiveAsync_InATransactionARotationWaitsOn_WinsAndTheRotationIsLostAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await server.CreateMigratedDatabaseAsync(ct);
+        await SeedAsync(connectionString, ct, ("presented", Now + Duration.FromDays(7)));
+        var presented = await TokenAsync(connectionString, "presented", ct);
+
+        await using var signingOut = PostgresServer.Context(connectionString);
+        await using var refreshing = PostgresServer.Context(connectionString);
+        Task<TokenRotation> rotating;
+        await using (var tx = await signingOut.Database.BeginTransactionAsync(ct))
+        {
+            (await new EfRefreshTokenRepository(signingOut).RevokeIfActiveAsync(presented.Id, Now + Duration.FromSeconds(1), ct)).Should().BeNull();
+            rotating = new EfRefreshTokenRepository(refreshing).RotateAsync(presented.Id, Successor(presented.UserId, "refreshed"), ct);
+            await tx.CommitAsync(ct);
+        }
+
+        (await rotating).Should().Be(TokenRotation.Lost);
+        await using var check = PostgresServer.Context(connectionString);
+        (await check.RefreshTokens.ToDictionaryAsync(t => t.TokenHash, t => t.RevokedAt, ct))
+            .Should().Equal(new Dictionary<string, Instant?> { ["presented"] = Now + Duration.FromSeconds(1) });
+    }
+
+    [Fact]
+    public async Task RevokeIfActiveAsync_WaitingOnARotationThatCommits_ReturnsItsSuccessorAsync()
     {
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await server.CreateMigratedDatabaseAsync(ct);
@@ -200,24 +224,24 @@ public sealed class RefreshTokenRepositoryTests(PostgresServer server)
         var presented = await TokenAsync(connectionString, "presented", ct);
         var successor = Successor(presented.UserId, "refreshed");
 
-        await using var signingOut = PostgresServer.Context(connectionString);
         await using var refreshing = PostgresServer.Context(connectionString);
-        var revoking = new EfRefreshTokenRepository(signingOut).RevokeUnlessRotatedAsync(presented.Id, Now + Duration.FromSeconds(1), ct);
-        var rotating = new EfRefreshTokenRepository(refreshing).RotateAsync(presented.Id, successor, ct);
-        await Task.WhenAll(revoking, rotating);
+        await using var signingOut = PostgresServer.Context(connectionString);
+        Task<Guid?> revoking;
+        await using (var tx = await refreshing.Database.BeginTransactionAsync(ct))
+        {
+            refreshing.RefreshTokens.Add(successor);
+            await refreshing.SaveChangesAsync(ct);
+            await refreshing.RefreshTokens
+                .Where(t => t.Id == presented.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, Now).SetProperty(t => t.ReplacedById, successor.Id), ct);
+            revoking = new EfRefreshTokenRepository(signingOut).RevokeIfActiveAsync(presented.Id, Now + Duration.FromSeconds(1), ct);
+            await tx.CommitAsync(ct);
+        }
 
+        (await revoking).Should().Be(successor.Id);
         await using var check = PostgresServer.Context(connectionString);
-        var stored = await check.RefreshTokens.ToDictionaryAsync(t => t.TokenHash, t => t.RevokedAt, ct);
-        if (await rotating == TokenRotation.Rotated)
-        {
-            (await revoking).Should().Be(successor.Id);
-            stored.Should().Equal(new Dictionary<string, Instant?> { ["presented"] = Now, ["refreshed"] = null });
-        }
-        else
-        {
-            (await revoking).Should().BeNull();
-            stored.Should().Equal(new Dictionary<string, Instant?> { ["presented"] = Now + Duration.FromSeconds(1) });
-        }
+        (await check.RefreshTokens.ToDictionaryAsync(t => t.TokenHash, t => t.RevokedAt, ct))
+            .Should().Equal(new Dictionary<string, Instant?> { ["presented"] = Now, ["refreshed"] = null });
     }
 
     private static async Task<RefreshToken> TokenAsync(string connectionString, string hash, CancellationToken ct)

@@ -78,7 +78,8 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | Member | Needs |
 | --- | --- |
 | `AnichronDbContext.ExecuteInTransactionAsync` | Real transactions |
-| `EfRefreshTokenRepository.RevokeAllActiveByUserIdAsync`, `RevokeUnlessRotatedAsync`, `DeleteExpiredAsync` | `ExecuteUpdate`/`ExecuteDelete` |
+| `EfRefreshTokenRepository.RevokeAllActiveByUserIdAsync`, `DeleteExpiredAsync` | `ExecuteUpdate`/`ExecuteDelete` |
+| `EfRefreshTokenRepository.RevokeIfActiveAsync` | `ExecuteUpdate` on the `RevokedAt IS NULL` guard, ordered by the row lock `RotateAsync` takes, then a read of the successor it lost to |
 | `EfRefreshTokenRepository.RotateAsync` | A transaction, and row locking on the `RevokedAt IS NULL` guard, so two refreshes cannot both rotate a token (ADR 0017); what to rotate is `TokenService`, in scope |
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |

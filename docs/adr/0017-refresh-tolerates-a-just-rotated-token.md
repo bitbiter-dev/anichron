@@ -12,7 +12,7 @@ Status: accepted (decided on #345)
 - Two simultaneous refreshes with one token cannot both rotate it. The second counts as reuse, which the window covers.
 - The web UI serialises refreshes across tabs with a Web Lock. The window covers what the lock cannot: a response that never arrived.
 - **A sign-out presenting a rotated token follows the same rule** (`TokenService.RevokeAsync`): within the window it revokes only the successor, outside it every session of the user. It acts only on the caller's own token, and one revoked without a successor revokes nothing.
-- **A sign-out never loses to a refresh of the same token:** it revokes only a token still active (`RevokeUnlessRotatedAsync`), and when a refresh rotated it first, it revokes that successor instead.
+- **A sign-out never loses to a refresh of the same token:** it revokes only a token still active (`RevokeIfActiveAsync`), and when a refresh rotated it first, it revokes that successor instead.
 
 ## Why
 
