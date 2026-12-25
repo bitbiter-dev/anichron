@@ -7,7 +7,7 @@
 # terminal. How a release goes: Anichron.Tools.Releasing.Wizard
 # (src/Anichron.Tools), run by scripts/tools.sh.
 #
-# Needs git, gh signed in as a repository admin, docker, jq, yq, openssl and a
+# Needs git, gh signed in as a repository admin, docker, curl, jq, yq, openssl and a
 # key of .github/release-signers.
 #
 # Exit: 0 released, or stopped by the maintainer; 1 the release can't go on, the

@@ -18,7 +18,6 @@ RUN pnpm build
 # $BUILDPLATFORM = CI runner arch (amd64). dotnet publish produces arch-neutral IL,
 # so compiling natively avoids QEMU emulation overhead without affecting the output.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
-ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
 # Copy projects to handle shared dependencies
@@ -40,12 +39,11 @@ RUN dotnet restore "Anichron.API/Anichron.API.csproj"
 # Copy remaining source code
 COPY . .
 WORKDIR "/src/Anichron.API"
-RUN dotnet build "Anichron.API.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 # 4. Publish Stage
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "Anichron.API.csproj" -c $BUILD_CONFIGURATION -o /app/publish
+RUN dotnet publish "Anichron.API.csproj" -c $BUILD_CONFIGURATION -o /app/publish -p:RunAnalyzers=false
 
 # 5. Final Production Stage
 FROM base AS final
