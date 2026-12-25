@@ -26,76 +26,38 @@ public sealed class RefreshTokenRepositoryTests
         };
 
     // ==========================================================================
-    // FindByHashWithUserAsync
+    // FindUserIdByHashAsync
     // ==========================================================================
 
     [Fact]
-    public async Task FindByHashWithUserAsync_KnownHash_ReturnsTokenWithUserLoaded()
+    public async Task FindUserIdByHashAsync_KnownHash_ReturnsItsUserWithoutTrackingTheToken()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var user = MakeUser();
-        db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
-        db.RefreshTokens.Add(MakeToken(user.Id, "tok1"));
-        await db.SaveChangesAsync(ct);
-
-        var result = await new EfRefreshTokenRepository(db).FindByHashWithUserAsync("tok1", ct);
-
-        result.Should().NotBeNull();
-        result.User.Should().NotBeNull();
-        result.User.Id.Should().Be(user.Id);
-    }
-
-    [Fact]
-    public async Task FindByHashWithUserAsync_RotatedToken_ReturnsItWithItsSuccessorLoaded()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = AnichronDbContexts.InMemory();
-        var user = MakeUser();
-        db.Users.Add(user);
-        var successor = MakeToken(user.Id, "tok2");
-        var rotated = MakeToken(user.Id, "tok1", revokedAt: Epoch);
-        rotated.ReplacedById = successor.Id;
-        db.RefreshTokens.AddRange(successor, rotated);
+        var owner = MakeUser();
+        var other = MakeUser("mira");
+        db.Users.AddRange(owner, other);
+        db.RefreshTokens.AddRange(MakeToken(other.Id, "tok0"), MakeToken(owner.Id, "tok1"));
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
 
-        var result = await new EfRefreshTokenRepository(db).FindByHashWithUserAsync("tok1", ct);
+        var result = await new EfRefreshTokenRepository(db).FindUserIdByHashAsync("tok1", ct);
 
-        result.Should().NotBeNull();
-        result.ReplacedBy.Should().NotBeNull().And.Subject.As<RefreshToken>().TokenHash.Should().Be("tok2");
+        result.Should().Be(owner.Id);
+        db.ChangeTracker.Entries().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task FindByHashWithUserAsync_TokenChangedElsewhereSinceThisContextSawIt_ReturnsItAsItIsNow()
+    public async Task FindUserIdByHashAsync_UnknownHash_ReturnsNull()
     {
         var ct = TestContext.Current.CancellationToken;
-        var databaseName = Guid.NewGuid().ToString();
-        await using var db = AnichronDbContexts.InMemory(databaseName);
+        await using var db = AnichronDbContexts.InMemory();
         var user = MakeUser();
         db.Users.Add(user);
         db.RefreshTokens.Add(MakeToken(user.Id, "tok1"));
         await db.SaveChangesAsync(ct);
-        await using (var elsewhere = AnichronDbContexts.InMemory(databaseName))
-        {
-            (await elsewhere.RefreshTokens.SingleAsync(ct)).RevokedAt = Epoch;
-            await elsewhere.SaveChangesAsync(ct);
-        }
 
-        var result = await new EfRefreshTokenRepository(db).FindByHashWithUserAsync("tok1", ct);
-
-        result.Should().NotBeNull();
-        result.RevokedAt.Should().Be(Epoch);
-    }
-
-    [Fact]
-    public async Task FindByHashWithUserAsync_UnknownHash_ReturnsNull()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = AnichronDbContexts.InMemory();
-
-        var result = await new EfRefreshTokenRepository(db).FindByHashWithUserAsync("nope", ct);
+        var result = await new EfRefreshTokenRepository(db).FindUserIdByHashAsync("nope", ct);
 
         result.Should().BeNull();
     }

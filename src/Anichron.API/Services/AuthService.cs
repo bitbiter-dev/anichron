@@ -147,14 +147,18 @@ public sealed class AuthService(
         if (user is null || !passwordValid)
             return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
-        if (user.IsDisabled)
-            return new AccountDisabled();
+        var verifiedHash = user.PasswordHash;
+        return await users.ChangeAccountAsync(user.Id, async (locked, _) =>
+        {
+            if (locked is null || locked.PasswordHash != verifiedHash)
+                return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
-        await signInFailures.ClearAsync([name], ct);
-        var tokens = await tokenService.IssueAsync(user, ct);
-        await unitOfWork.SaveChangesAsync(ct);
+            if (locked.IsDisabled)
+                return new AccountDisabled();
 
-        return tokens;
+            await signInFailures.ClearAsync([name], ct);
+            return await tokenService.IssueAsync(locked, ct);
+        }, ct);
     }
 
     public Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct)
