@@ -49,6 +49,23 @@ internal static class ReportJoin
         return renumbered;
     }
 
+    /// <summary>Each test file of <paramref name="report"/>: its path and its object.</summary>
+    /// <param name="report">The report.</param>
+    public static IEnumerable<KeyValuePair<string, JsonNode?>> TestFiles(StrykerReport report) => report.Json["testFiles"] as JsonObject ?? [];
+
+    /// <summary>The tests of <paramref name="file"/>.</summary>
+    /// <param name="file">A test file's object.</param>
+    public static IEnumerable<JsonNode> Tests(JsonNode? file) => (file?["tests"] as JsonArray ?? []).Select(test => test!);
+
+    /// <summary>The ids that name different tests across <paramref name="reports"/>, in order.</summary>
+    /// <param name="reports">The reports.</param>
+    public static IReadOnlyList<string> RenamedTests(IEnumerable<StrykerReport> reports)
+        => [.. reports.SelectMany(TestFiles).SelectMany(file => Tests(file.Value))
+            .GroupBy(test => test["id"]!.ToString())
+            .Where(group => group.Select(test => test["name"]?.ToJsonString()).Distinct().Count() > 1)
+            .Select(group => group.Key)
+            .Order(StringComparer.Ordinal)];
+
     /// <summary>A refused merge.</summary>
     /// <param name="reason">Why.</param>
     public static ToolStopException Refused(string reason) => new($"merge refused: {reason}");

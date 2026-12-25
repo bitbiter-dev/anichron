@@ -14,7 +14,7 @@ namespace Anichron.Tools.Reports;
 internal sealed class MutationReportCommand(ICheckout checkout, TextWriter output, TextWriter log)
 {
     private const string usage =
-        "usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | artifacts";
+        "usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | retest-args <report> -- <argument>... | retest <report> <retest-report> | artifacts";
 
     private const string noMutants = "### Mutation: the changed files hold no mutants";
 
@@ -32,14 +32,16 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
             ["compare", var a, var b] => await CompareAsync(StrykerReport.Read(a), StrykerReport.Read(b)),
             ["merge", _, ..] => await LinesAsync(Merged(arguments.Skip(1)).ToJsonString(Indented)),
             ["merge-parts", var projects, var parts, var into] => await MergePartsAsync(projects, parts, into, ct),
+            ["retest-args", var report, "--", ..] => await LinesAsync(ReportRetest.Arguments(StrykerReport.Read(report), [.. arguments.Skip(3)])),
+            ["retest", var report, var retest] => await RetestAsync(StrykerReport.Read(report), retest, ct),
             ["artifacts"] => await LinesAsync([.. ProjectReports.Lines()]),
             _ => throw new ToolStopException(usage, 2),
         };
 
     private static JsonSerializerOptions Indented => new() { WriteIndented = true };
 
-    private static string Summary(Tally tally)
-        => $"### Mutation score, all projects: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)";
+    private static string Summary(Tally tally, string scope = "all projects")
+        => $"### Mutation score, {scope}: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)";
 
     private static string AllowingEmpty(StrykerReport report)
         => report.Statuses.Values.All(Tally.IsUntested) ? noMutants : Summary(Tally.Of(report));
@@ -137,6 +139,66 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         File.Copy(Path.Combine(root, "scripts", "mutation-viewer.html"), Path.Combine(into, "mutation-report.html"), overwrite: true);
         return 0;
     }
+
+    /// <summary>
+    /// Splices the results of <paramref name="retest"/> into <paramref name="report"/>'s file
+    /// (<see cref="ReportRetest.Splice"/>), prints each retested mutant, and writes the project's score with them over
+    /// the report's <c>.md</c>, where Stryker's summary of the first pass was. A refusal stands there in the score's place.
+    /// </summary>
+    /// <param name="report">The run's report.</param>
+    /// <param name="retest">The path of the retest's report.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">A refusal, or a retested mutant that is not detected.</exception>
+    private async Task<int> RetestAsync(StrykerReport report, string retest, CancellationToken ct)
+    {
+        var summary = Path.ChangeExtension(report.Path, ".md");
+        IReadOnlyList<RetestedMutant> retested;
+        try
+        {
+            retested = ReportRetest.Splice(report, StrykerReport.Read(retest));
+        }
+        catch (ToolStopException refusal)
+        {
+            await File.WriteAllTextAsync(summary, $"{refusal.Message}\n", ct);
+            throw;
+        }
+
+        await File.WriteAllTextAsync(report.Path, $"{report.Json.ToJsonString(Indented)}\n", ct);
+        var table = RetestTable(retested);
+        await LinesAsync(table);
+        var (score, refused) = ProjectScore(report);
+        await File.WriteAllTextAsync(summary, $"{score}\n\n{table}\n", ct);
+
+        var undetected = retested.Where(mutant => !Tally.IsDetected(StrykerReport.Status(mutant.Mutant))).ToList();
+        if (undetected.Count > 0)
+        {
+            throw new ToolStopException(
+                $"{report.Path} has {undetected.Count} retested mutant(s) no test detected:\n{string.Join('\n', undetected.Select(mutant => $"  {Tally.Named(mutant.File, mutant.Mutant)} ({StrykerReport.Status(mutant.Mutant)})"))}");
+        }
+
+        return refused is null ? 0 : throw refused;
+    }
+
+    private static (string Text, ToolStopException? Refused) ProjectScore(StrykerReport report)
+    {
+        try
+        {
+            return (Summary(Tally.Of(report), Path.GetFileName(report.Json["projectRoot"]!.ToString())), null);
+        }
+        catch (ToolStopException refusal)
+        {
+            return (refusal.Message, refusal);
+        }
+    }
+
+    private static string RetestTable(IEnumerable<RetestedMutant> retested)
+        => string.Join('\n',
+        [
+            "| Retested mutant | Mutator | Result | Reason |",
+            "|---|---|---|---|",
+            .. retested.Select(mutant => $"| {mutant.File}:{mutant.Mutant["location"]!["start"]!["line"]} | {mutant.Mutant["mutatorName"]} "
+                + $"| {StrykerReport.Status(mutant.Mutant)} | {Tally.Reason(mutant.Mutant)?.Replace("|", "\\|", StringComparison.Ordinal) ?? "—"} |"),
+        ]);
 
     private static List<string> Names(string projects)
     {

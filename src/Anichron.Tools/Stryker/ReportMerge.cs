@@ -29,13 +29,8 @@ internal static class ReportMerge
         if (shared.Count > 0)
             throw ReportJoin.Refused($"{string.Join(", ", shared)} is tested in more than one report");
 
-        var testFiles = reports.SelectMany(report => report.Json["testFiles"] as JsonObject ?? []).ToList();
-        var renamed = testFiles.SelectMany(file => Tests(file.Value))
-            .GroupBy(test => test["id"]!.ToString())
-            .Where(group => group.Select(test => test["name"]?.ToJsonString()).Distinct().Count() > 1)
-            .Select(group => group.Key)
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        var testFiles = reports.SelectMany(ReportJoin.TestFiles).ToList();
+        var renamed = ReportJoin.RenamedTests(reports);
         if (renamed.Count > 0)
             throw ReportJoin.Refused($"test id {string.Join(", ", renamed)} has more than one name");
 
@@ -55,12 +50,10 @@ internal static class ReportMerge
 
     private static bool Tested(JsonNode file) => StrykerReport.Mutants(file).Any(mutant => !Tally.IsUntested(StrykerReport.Status(mutant)));
 
-    private static IEnumerable<JsonNode> Tests(JsonNode? file) => (file?["tests"] as JsonArray ?? []).Select(test => test!);
-
     private static JsonNode JoinedTests(IReadOnlyList<JsonNode> files)
     {
         var joined = files[0].DeepClone();
-        joined["tests"] = new JsonArray([.. files.SelectMany(Tests)
+        joined["tests"] = new JsonArray([.. files.SelectMany(ReportJoin.Tests)
             .DistinctBy(test => test["id"]!.ToString())
             .OrderBy(test => test["id"]!.ToString(), StringComparer.Ordinal)
             .Select(test => test.DeepClone())]);

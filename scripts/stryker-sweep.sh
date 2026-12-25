@@ -10,13 +10,22 @@
 # The dots reporter's line, a character per tested mutant, is shown as a count
 # at most every STRYKER_PROGRESS_SECONDS (default 30) and once at its end.
 #
+# Without --output the report goes where Stryker would put it, a new
+# src/<Name>/StrykerOutput/<time>. When it holds errored mutants (a
+# RuntimeError: the test host crashed), Stryker runs once more over their spans
+# alone, and their new results replace them in the report's JSON and Markdown
+# (`mutation-report retest-args` and `retest`,
+# Anichron.Tools.Stryker.ReportRetest). The HTML stays the first run's.
+#
 # Exit: Stryker's own status, or 1 when --project is missing, the project has
 # no unit test project, the restore fails, or Stryker logged that it could not
 # analyse a project (it then leaves that project unmutated and still reports a
-# score).
+# score). After a retest, the first run's status, or, when that is 0, 1 unless
+# every retested mutant is detected.
 set -uo pipefail
 
 suffix=.Tests.Unit
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root/src" || exit 1
@@ -38,11 +47,21 @@ if [ ! -f "$tests" ]; then
   echo "::error::$project has no unit test project ($tests)"
   exit 1
 fi
+output=''
 for ((i = 0; i < ${#args[@]}; i++)); do
-  if [ "${args[i]}" = --output ] && [ $((i + 1)) -lt ${#args[@]} ] && [[ "${args[i + 1]}" != /* ]]; then
-    args[i + 1]="../${args[i + 1]}"
+  if [ "${args[i]}" = --output ] && [ $((i + 1)) -lt ${#args[@]} ]; then
+    output="${args[i + 1]}"
+    if [[ "$output" != /* ]]; then
+      args[i + 1]="../$output"
+      output="$PWD/$output"
+    fi
   fi
 done
+if [ -z "$output" ]; then
+  output="$PWD/$project/StrykerOutput/$(date +%Y-%m-%d.%H-%M-%S)"
+  args+=(--output "$output")
+fi
+report="$output/reports/mutation-report.json"
 args+=(--config-file ../stryker-config.json --solution ../Anichron.slnx --test-project "../$tests")
 
 # say_count: shows show_dots' counts.
@@ -109,10 +128,30 @@ show_output() {
   done
 }
 
+# has_errored: whether the first run's report holds an errored mutant.
+has_errored() {
+  [ -f "$report" ] && jq -e 'any(.files[].mutants[]; .status == "RuntimeError")' "$report" >/dev/null
+}
+
+# retest: tests the report's errored mutants once more and splices their
+# results into it.
+retest() {
+  local lines line retest_args=()
+  echo 'mutation retest: the report holds errored mutants; testing them once more'
+  lines=$("$here/tools.sh" mutation-report retest-args "$report" -- "${args[@]}") || return 1
+  while IFS= read -r line; do
+    retest_args+=("$line")
+  done <<<"$lines"
+  retested=$(mktemp -d "${TMPDIR:-/tmp}/stryker-retest.XXXXXXXX") || return 1
+  (cd "$project" && dotnet stryker "${retest_args[@]}" --output "$retested") 2>&1 | show_output
+  "$here/tools.sh" mutation-report retest "$report" "$retested/reports/mutation-report.json"
+}
+
 dotnet restore Anichron.slnx || exit 1
 
 log=$(mktemp "${TMPDIR:-/tmp}/stryker-sweep.XXXXXXXX")
-trap 'rm -f "$log"' EXIT
+retested=''
+trap 'rm -rf "$log" ${retested:+"$retested"}' EXIT
 
 (cd "$project" && dotnet stryker "${args[@]}") 2>&1 | tee "$log" | show_output
 status=${PIPESTATUS[0]}
@@ -122,5 +161,8 @@ if dropped=$(grep -oE 'Analysis of project [^ ]+ failed' "$log"); then
     echo "::error::Stryker left a project unmutated: $line"
   done <<<"$dropped"
   exit 1
+fi
+if has_errored; then
+  retest || [ "$status" -ne 0 ] || status=1
 fi
 exit "$status"
