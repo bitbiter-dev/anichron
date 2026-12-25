@@ -93,6 +93,7 @@ services:
       Jwt__Audience: anichron
       RateLimit__SensitivePermitLimit: 10000
       RateLimit__RefreshPermitLimit: 10000
+      Login__FailureFloorMilliseconds: 0
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
