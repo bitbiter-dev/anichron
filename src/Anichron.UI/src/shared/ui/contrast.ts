@@ -17,15 +17,6 @@ export function contrastRatio(a: string, b: string) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-// `top` at `opacity` composited over `bottom`.
-export function blend(top: string, bottom: string, opacity: number) {
-  const mixed = [1, 3, 5].map((offset) => {
-    const byte = (hex: string) => Number.parseInt(hex.slice(offset, offset + 2), 16);
-    return Math.round(byte(top) * opacity + byte(bottom) * (1 - opacity));
-  });
-  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
 export type Theme = 'light' | 'dark';
 export type ThemeColours = Record<Theme, Record<string, string>>;
 
@@ -35,8 +26,8 @@ function byteOf(value: number) {
   return distances.indexOf(Math.min(...distances));
 }
 
-// The OKLab matrices of CSS Color 4.
-function hexOfOklch(lightness: number, chroma: number, hue: number) {
+// The OKLab matrices of CSS Color 4, clipped to sRGB.
+function bytesOfOklch(lightness: number, chroma: number, hue: number) {
   const radians = (hue * Math.PI) / 180;
   const a = chroma * Math.cos(radians);
   const b = chroma * Math.sin(radians);
@@ -48,44 +39,142 @@ function hexOfOklch(lightness: number, chroma: number, hue: number) {
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ];
-  return `#${rgb.map((value) => byteOf(value).toString(16).padStart(2, '0')).join('')}`;
+  return rgb.map(byteOf);
 }
 
-type RegexMatch<T extends string[]> = [string, ...T];
+type RegexMatch<T extends (string | undefined)[]> = [string, ...T];
 
 export function declarations(css: string) {
   const matches = css.matchAll(/--([\w-]+):\s*([^;]+);/g) as Iterable<RegexMatch<[string, string]>>;
   return new Map([...matches].map(([, name, value]) => [name, value]));
 }
 
-// Reads the semantic colours (`--color-<name>`) of a token stylesheet, through its
-// `light-dark()` and `var()` references, down to their `#rrggbb` values, `oklch()` clipped to sRGB.
-export function themeColours(css: string): ThemeColours {
-  const declared = declarations(css);
-  const resolve = (value: string, theme: Theme): string => {
-    const lightDark = /^light-dark\((.+?),\s*(.+)\)$/.exec(value) as RegexMatch<
-      [string, string]
-    > | null;
-    if (lightDark) return resolve({ light: lightDark[1], dark: lightDark[2] }[theme], theme);
-    const reference = /^var\(--([\w-]+)\)$/.exec(value) as RegexMatch<[string]> | null;
-    if (reference) {
-      const target = declared.get(reference[1]);
-      if (target === undefined) throw new Error(`--${reference[1]} is not declared`);
-      return resolve(target, theme);
+// Red, green and blue in bytes, each multiplied by the alpha that follows them.
+type Paint = readonly number[];
+
+function paintOf(bytes: readonly number[], alpha: number): Paint {
+  return [...bytes.map((byte) => byte * alpha), alpha];
+}
+
+function mixed(top: Paint, share: number, bottom: Paint, rest: number): Paint {
+  return top.map((value, at) => value * share + (bottom[at] ?? 0) * rest);
+}
+
+function hexOf(paint: Paint) {
+  const bytes = paint.slice(0, 3).map((value) => Math.round(value));
+  return `#${bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
+// A paint as text without brackets or commas, so that it can stand in a function's arguments.
+function written(paint: Paint) {
+  return `paint ${paint.join(' ')}`;
+}
+
+function parsed<T extends (string | undefined)[]>(pattern: RegExp, text: string) {
+  const match = pattern.exec(text) as RegexMatch<T> | null;
+  if (!match) throw new Error(`cannot read ${text}`);
+  return match;
+}
+
+function paintIn(text: string): Paint {
+  if (text === 'transparent') return paintOf([0, 0, 0], 0);
+  if (text === 'white') return paintOf([255, 255, 255], 1);
+  const paint = /^paint (\S+ \S+ \S+ \S+)$/.exec(text) as RegexMatch<[string]> | null;
+  if (paint) return paint[1].split(' ').map(Number);
+  const [, ...channels] = parsed<[string, string, string]>(
+    /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/,
+    text,
+  );
+  return paintOf(
+    channels.map((byte) => Number.parseInt(byte, 16)),
+    1,
+  );
+}
+
+function calculated(text: string) {
+  const [, left, operator, right, unit] = parsed<[string, string, string, string]>(
+    /^([\d.]+) ([*/]) ([\d.]+)(%?)$/,
+    text,
+  );
+  const value = operator === '*' ? Number(left) * Number(right) : Number(left) / Number(right);
+  return `${String(value)}${unit}`;
+}
+
+function called(name: string, text: string, theme: Theme, declared: Map<string, string>): string {
+  const parts = text.split(',').map((part) => part.trim());
+  const [first = '', second = '', third = ''] = parts;
+  switch (name) {
+    case 'var': {
+      const value = declared.get(first.slice('--'.length));
+      if (value === undefined) throw new Error(`${first} is not declared`);
+      return value;
     }
-    const oklch = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value) as RegexMatch<
-      [string, string, string]
-    > | null;
-    if (oklch) return hexOfOklch(Number(oklch[1]), Number(oklch[2]), Number(oklch[3]));
-    if (!/^#[0-9a-f]{6}$/.test(value))
-      throw new Error(`${value} is not a #rrggbb or oklch() colour`);
-    return value;
-  };
+    case 'light-dark':
+      return { light: first, dark: second }[theme];
+    case 'calc':
+      return calculated(first);
+    case 'min':
+      return String(
+        Math.min(...parts.map((part) => Number(part.includes('/') ? calculated(part) : part))),
+      );
+    case 'rgb': {
+      const [, red, green, blue, alpha = '1'] = parsed<[string, string, string, string?]>(
+        /^(\d+) (\d+) (\d+)(?: \/ ([\d.]+))?$/,
+        first,
+      );
+      return written(paintOf([red, green, blue].map(Number), Number(alpha)));
+    }
+    case 'oklch': {
+      const [, lightness, chroma, hue] = parsed<[string, string, string]>(
+        /^([\d.]+) ([\d.]+) ([\d.]+)$/,
+        first,
+      );
+      return written(paintOf(bytesOfOklch(Number(lightness), Number(chroma), Number(hue)), 1));
+    }
+    case 'color-mix': {
+      parsed(/^in srgb$/, first);
+      const [, top, percent] = parsed<[string, string]>(/^(.+) ([\d.]+)%$/, second);
+      const share = Number(percent) / 100;
+      return written(mixed(paintIn(top), share, paintIn(third), 1 - share));
+    }
+    default:
+      throw new Error(`cannot read ${name}()`);
+  }
+}
+
+// The paint of a CSS colour: its innermost function call becomes its value until none is left.
+function evaluated(value: string, theme: Theme, declared: Map<string, string>): Paint {
+  const call = /([\w-]+)\(([^()]*)\)/.exec(value) as RegexMatch<[string, string]> | null;
+  if (!call) return paintIn(value);
+  const [whole, name, text] = call;
+  return evaluated(value.replace(whole, called(name, text, theme, declared)), theme, declared);
+}
+
+// The `#rrggbb` that shows where the CSS colours of `layers` lie over each other, topmost first,
+// read through the tokens of a stylesheet. `set` holds the tokens a script sets, without `--`.
+export function shownColour(
+  css: string,
+  theme: Theme,
+  layers: readonly string[],
+  set: Record<string, string> = {},
+) {
+  const declared = new Map([...declarations(css), ...Object.entries(set)]);
+  const shown = layers
+    .map((layer) => evaluated(layer, theme, declared))
+    .reduceRight((under, layer) => mixed(layer, 1, under, 1 - (layer[3] ?? 0)));
+  if (shown[3]?.toFixed(3) !== '1.000') throw new Error(`${layers.join(' over ')} is see-through`);
+  return hexOf(shown);
+}
+
+// The semantic colours (`--color-<name>`) of a token stylesheet as `#rrggbb`.
+export function themeColours(css: string): ThemeColours {
+  const names = [...declarations(css).keys()].filter((name) => name.startsWith('color-'));
   const forTheme = (theme: Theme) =>
     Object.fromEntries(
-      [...declared]
-        .filter(([name]) => name.startsWith('color-'))
-        .map(([name, value]) => [name.slice('color-'.length), resolve(value, theme)]),
+      names.map((name) => [
+        name.slice('color-'.length),
+        shownColour(css, theme, [`var(--${name})`]),
+      ]),
     );
   return { light: forTheme('light'), dark: forTheme('dark') };
 }
