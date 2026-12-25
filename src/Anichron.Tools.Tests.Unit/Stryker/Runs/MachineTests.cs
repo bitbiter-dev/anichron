@@ -74,6 +74,15 @@ public sealed class MachineTests : IDisposable
     }
 
     [Fact]
+    public async Task TheSystemsCommands_RunOutsideTheCheckout()
+    {
+        await SampleAsync();
+        await machine.PowerAsync(Ct);
+
+        runner.Calls.Should().HaveCount(3).And.OnlyContain(call => call.WorkingDirectory == "/");
+    }
+
+    [Fact]
     public async Task AnEmptyQueue_HoldsNoOthers() => (await SampleAsync()).Others.Should().Be(0);
 
     [Fact]

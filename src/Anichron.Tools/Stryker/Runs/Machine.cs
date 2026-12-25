@@ -38,7 +38,7 @@ internal sealed partial class Machine(IProcessRunner runner, string queue)
 
     private int? Others()
         => Directory.Exists(queue)
-            ? Math.Max(0, new DirectoryInfo(queue).EnumerateFileSystemInfos().Count(entry => entry.Name.All(char.IsAsciiDigit) && IsHeld(entry)) - 1)
+            ? Math.Max(0, new DirectoryInfo(queue).EnumerateFileSystemInfos().Count(IsHeld) - 1)
             : null;
 
     /// <summary>Whether the process a ticket names, <c>&lt;pid&gt;@&lt;start&gt;</c>, still runs.</summary>

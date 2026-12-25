@@ -68,6 +68,16 @@ public sealed class RunStoreTests : IDisposable
     }
 
     [Fact]
+    public void ARecordWithoutAValueItNeeds_IsPassedOver()
+    {
+        store.Save(Run(4));
+        var file = Directory.EnumerateFiles(Folder).Single();
+        File.WriteAllText(file, File.ReadAllText(file).Replace("\"c0ffee\"", "null", StringComparison.Ordinal));
+
+        store.Read().Should().BeEquivalentTo(new RecordedRuns([], 1));
+    }
+
+    [Fact]
     public void ARecord_HoldsNoValueThatFollowsFromItsOthers()
     {
         store.Save(Run(4));

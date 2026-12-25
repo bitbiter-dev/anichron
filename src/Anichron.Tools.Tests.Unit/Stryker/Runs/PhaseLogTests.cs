@@ -58,6 +58,15 @@ public sealed class PhaseLogTests : IAsyncDisposable
     }
 
     [Fact]
+    public void ALineThatEnded_IsNotReadAgain()
+    {
+        After(1, "mutants will be tested\n");
+        After(2, "Tests started\n");
+
+        EndAfter(4).Should().Equal(new Phase("build", 1), new Phase("mutants", 2), new Phase("tests", 4));
+    }
+
+    [Fact]
     public void TheWaitForTheLock_IsAPhaseOfItsOwn_AfterWhichTheFirstPhaseGoesOn()
     {
         After(1, $"{HeavyLock.Waits}, behind 2, held by process 7: sleep 1\n");
