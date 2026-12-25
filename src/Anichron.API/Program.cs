@@ -18,12 +18,13 @@ var app = builder.Build();
 app.UseSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 
 app.UseForwardedHeadersSupport();
 app.UseApiProblems();
 app.UseCors();
 app.UseUi();
+app.UseUnroutedAnswers();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

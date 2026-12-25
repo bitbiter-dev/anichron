@@ -44,6 +44,7 @@ internal static class ApiTestHost
         configure(builder);
         var app = builder.Build();
         app.UseApiProblems();
+        app.UseUnroutedAnswers();
         if (rateLimited)
             app.UseRateLimiter();
         app.UseAuthentication();

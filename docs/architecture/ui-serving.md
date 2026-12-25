@@ -24,6 +24,7 @@ How the API serves `Anichron.UI` on the same origin as `/api/v1` (ADR 0012). Cod
 | A known `/api` route with the wrong method | `405` |
 
 - The fallbacks are middleware, not `MapFallback`: a catch-all endpoint would answer every method, so a known route could no longer return `405`.
+- Every request no route matched, routing's own `405` and `415` included, is answered before authentication (`UnroutedRequests`), so the fallback authorization policy, a signed-in user, sees only routes.
 - `/api` is matched as a path segment (`/apiary` is an app path). A dot in the last segment counts as an extension, so client routes never end in one.
 - The web root is read through ASP.NET Core's file provider (ADR 0007).
 

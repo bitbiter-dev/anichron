@@ -61,7 +61,7 @@ public sealed class AccessTokenTests
             routes =>
             {
                 routes.MapGet("/signed-in", (AccessToken caller) => caller.ToString()).RequireUser();
-                routes.MapGet("/anonymous", (AccessToken caller) => caller.ToString());
+                routes.MapGet("/anonymous", (AccessToken caller) => caller.ToString()).AllowAnonymous();
             },
             _ => { });
 
