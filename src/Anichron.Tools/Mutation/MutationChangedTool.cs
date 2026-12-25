@@ -1,3 +1,6 @@
+using Anichron.Tools.Processes;
+using Anichron.Tools.Stryker.Runs;
+
 namespace Anichron.Tools.Mutation;
 
 /// <summary>The <c>mutation-changed</c> tool (<c>scripts/mutation-changed.sh</c>), <see cref="MutationChanged"/>.</summary>
@@ -8,7 +11,15 @@ internal static class MutationChangedTool
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal.</param>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
-        => new MutationChanged(
-            new MutationGitPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)), new MutationScripts(seams.Runner), seams.Output, seams.Log, Path.GetTempPath())
+    {
+        var git = new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log);
+        return new MutationChanged(
+            new MutationGitPort(git),
+            new MutationScripts(seams.Runner),
+            seams.Output,
+            seams.Log,
+            Path.GetTempPath(),
+            new RunRecorder(MutationRun.Backend, git, seams, ChildProcesses.ProcessorTime))
             .RunAsync(arguments, ct);
+    }
 }

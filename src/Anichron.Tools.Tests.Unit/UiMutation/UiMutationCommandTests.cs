@@ -1,10 +1,12 @@
+using Anichron.Tools.Stryker.Runs;
 using Anichron.Tools.Tests.Unit.Stryker;
+using Anichron.Tools.Tests.Unit.Stryker.Runs;
 using Anichron.Tools.UiMutation;
 using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
 
-public sealed class UiMutationCommandTests : IDisposable
+public sealed class UiMutationCommandTests : IAsyncDisposable
 {
     private readonly UiCheckout checkout = new();
     private readonly FakeRepository repository;
@@ -12,18 +14,22 @@ public sealed class UiMutationCommandTests : IDisposable
     private readonly FakeScripts scripts = new();
     private readonly StringWriter output = new();
     private readonly StringWriter log = new();
+    private readonly RecordedCheckout recorded;
 
     public UiMutationCommandTests()
     {
+        recorded = new RecordedCheckout(checkout.Paths.Root);
+        recorded.Environment["CI"] = "true";
         repository = new FakeRepository(checkout.Paths.Root);
         checkout.Write("src/shared/a.ts", "export const a = 1;\n");
         checkout.Write("src/shared/b.ts", "export const b = 1;\n");
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        output.Dispose();
-        log.Dispose();
+        await output.DisposeAsync();
+        await log.DisposeAsync();
+        await recorded.DisposeAsync();
         checkout.Dispose();
     }
 
@@ -38,7 +44,12 @@ public sealed class UiMutationCommandTests : IDisposable
     private Task<int> RunAsync(params string[] arguments) => RunAsync(CancellationToken.None, arguments);
 
     private Task<int> RunAsync(CancellationToken ct, params string[] arguments)
-        => Dispatched.RunAsync("ui-mutation", token => UiMutationCommand.RunAsync(arguments, new UiMutationSeams(repository, actions, scripts), output, log, token), log, ct);
+        => Dispatched.RunAsync(
+            "ui-mutation",
+            token => UiMutationCommand.RunAsync(
+                arguments, new UiMutationSeams(repository, actions, scripts, recorded.Recorder(MutationRun.Ui)), output, log, token),
+            log,
+            ct);
 
     /// <summary>A local baseline measured on <c>base</c>, and a changed UI file since.</summary>
     private void ChangedSinceALocalBaseline()
@@ -594,6 +605,74 @@ public sealed class UiMutationCommandTests : IDisposable
 
     private static string Hint(int line, string killer)
         => $$"""{"file":"src/shared/a.ts","start":{"line":{{line - 1}},"column":2},"end":{"line":{{line - 1}},"column":8},"mutatorName":"BooleanLiteral","replacement":"false","killer":"src/shared/a.test.ts#{{killer}}"}""";
+
+    [Fact]
+    public async Task AChangedRun_IsRecordedWithTheMutantsItTestedAndItsRerunAsAStepOfItsOwn()
+    {
+        recorded.Environment.Remove("CI");
+        ChangedSinceALocalBaseline();
+        repository.ChangedInUi("base", "src/shared/a.test.ts");
+        var timeout = WallClock("src/shared/a.ts", 4);
+        var reused = UiReports.Mutant("src/shared/b.ts", "Killed", 6);
+        var killed = UiReports.Mutant("src/shared/a.ts", "Killed", 4);
+        timeout.Mutant["duration"] = 7;
+        killed.Mutant["duration"] = 8;
+        scripts.Logs = "INFO DryRunExecutor Starting initial test run (vitest test runner).\nINFO DryRunExecutor Initial test run succeeded. Ran 2 tests\n";
+        Passes((UiReports.Of("src/**/*.ts", timeout, reused), 1), (UiReports.Of("src/shared/a.ts:4:2-4:8", killed, reused), 0));
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(1);
+
+        var run = recorded.Run;
+        run.Stack.Should().Be("ui");
+        run.ExitCode.Should().Be(1);
+        run.Steps.Should().HaveCount(2);
+        run.Steps.Should().OnlyContain(step => step.Project == "Anichron.UI" && step.Whole == null);
+        run.Steps.Select(step => (step.Kind, step.ExitCode)).Should().Equal(("mutation", 1), ("re-run", 0));
+        run.Steps.Select(step => string.Join(' ', step.Files)).Should().Equal(
+            "src/Anichron.UI/src/shared/a.ts src/Anichron.UI/src/shared/a.test.ts", "src/Anichron.UI/src/shared/a.ts:4:2-4:8");
+        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", 0, 0, 0, TimedOut: 1, 0, 0));
+        run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, 0, 0, 0, 0));
+        run.Steps[0].Phases.Select(phase => phase.Name).Should().Equal("start", "initial test run", "mutants");
+        recorded.Asked.Should().Contain(line => line.EndsWith("ls-files -z --cached --others --exclude-standard -- src/Anichron.UI", StringComparison.Ordinal));
+        recorded.Said.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ARunOfEveryMutantThatWritesNoReport_IsRecordedAsWholeWithNoResults()
+    {
+        recorded.Environment.Remove("CI");
+        checkout.Baseline(UiReports.Of("src/**/*.ts", UiReports.Mutant("src/shared/a.ts", "Killed", 4)).ToJsonString());
+        scripts.Status = 1;
+
+        (await RunAsync("changed", "--all")).Should().Be(1);
+
+        var step = recorded.Run.Steps.Should().ContainSingle().Subject;
+        step.Whole.Should().Be("asked for with --all");
+        step.Files.Should().BeEmpty();
+        step.Results.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AShard_IsNotRecorded()
+    {
+        recorded.Environment.Remove("CI");
+
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
+
+        recorded.Runs.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--print", "--all")]
+    public async Task AChangedRunThatStartsNoStryker_IsNotRecorded(params string[] arguments)
+    {
+        recorded.Environment.Remove("CI");
+
+        (await RunAsync(["changed", "--base", "base", .. arguments])).Should().Be(0);
+
+        recorded.Runs.Should().BeEmpty();
+    }
 
     private static bool SameJson(string actual, string expected) => JsonNode.DeepEquals(JsonNode.Parse(actual), JsonNode.Parse(expected));
 
