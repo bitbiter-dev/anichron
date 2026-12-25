@@ -1,6 +1,6 @@
 import type { Client } from 'openapi-fetch';
-import type { paths } from '../generated/v1';
 import type { Authorized } from '../session';
+import type { AdminPaths } from './paths';
 import { createStorageConfigs, type StorageConfigs } from './storage-configs';
 import { createUsers, type Users } from './users';
 import { createWorkers, type Workers } from './workers';
@@ -15,7 +15,7 @@ export interface AdminClient {
   users: Users;
 }
 
-export function createAdminClient(client: Client<paths>, authorized: Authorized): AdminClient {
+export function createAdminClient(client: Client<AdminPaths>, authorized: Authorized): AdminClient {
   return {
     workItems: createWorkItems(client, authorized),
     storageConfigs: createStorageConfigs(client, authorized),

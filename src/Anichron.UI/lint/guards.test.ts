@@ -33,33 +33,53 @@ async function messages(filePath: string, code: string) {
 }
 
 const snippets = {
-  adminContextMember: [
+  routerContextMember: [
     'export function f(r: { options: { context: unknown } }) { return r.options.context; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminContextDestructured: [
+  routerContextDestructured: [
     'export function f(o: { context: unknown }) { const { context } = o; return context; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminContextNested: [
+  routerContextNested: [
     'export function f(r: { options: { context: { api: unknown } } }) { const { options: { context: { api } } } = r; return api; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminContextParameter: [
+  routerContextParameter: [
     'export function f({ context }: { context: unknown }) { return context; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminRouteContextMember: [
+  routeContextMember: [
     'export function f(r: { useRouteContext: () => unknown }) { return r.useRouteContext(); }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminRouteContextImport: [
+  routeContextImport: [
     "import { useRouteContext } from '@tanstack/react-router';\nexport const f = useRouteContext;",
-    'useAdminContext',
+    '(ADR 0033)',
   ],
   adminContextHook: [
     "import { useAdminContext } from './use-admin-context';\nexport function f() { return useAdminContext().api.users; }",
-    'useAdminContext',
+    '(ADR 0033)',
+  ],
+  ownClient: [
+    "import createClient from 'openapi-fetch';\nexport const f = createClient;",
+    'the client it is handed',
+  ],
+  ownClientNamed: [
+    "import { default as createClient } from 'openapi-fetch';\nexport const f = createClient;",
+    'the client it is handed',
+  ],
+  everyPath: [
+    "import type { Client } from 'openapi-fetch';\nimport type { components, paths } from '../generated/v1';\nexport type F = [Client<paths>, components];",
+    'the client it is handed',
+  ],
+  everyPathNamespace: [
+    "import type * as v1 from '../generated/v1';\nexport type F = v1.paths;",
+    'the client it is handed',
+  ],
+  handedClient: [
+    "import type { Client } from 'openapi-fetch';\nimport type { components } from '../generated/v1';\nimport type { AdminPaths } from './paths';\nexport type F = [Client<AdminPaths>, components];",
+    'the client it is handed',
   ],
   visibilityEvent: [
     "export function f(g: () => void) { document.addEventListener('visibilitychange', g); }",
@@ -559,13 +579,20 @@ const page: readonly Snippet[] = [
   'pagePress',
 ];
 
-const adminContext: readonly Snippet[] = [
-  'adminContextMember',
-  'adminContextDestructured',
-  'adminContextNested',
-  'adminContextParameter',
-  'adminRouteContextMember',
-  'adminRouteContextImport',
+const routerContext: readonly Snippet[] = [
+  'routerContextMember',
+  'routerContextDestructured',
+  'routerContextNested',
+  'routerContextParameter',
+  'routeContextMember',
+  'routeContextImport',
+];
+
+const adminCalls: readonly Snippet[] = [
+  'ownClient',
+  'ownClientNamed',
+  'everyPath',
+  'everyPathNamespace',
 ];
 
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
@@ -631,16 +658,47 @@ check(
 for (const file of ['src/features/admin/x.ts', 'src/features/admin/x/X.tsx'])
   check(
     file,
-    [...adminContext, 'visibilityState', 'networkProperty', 'timers'],
+    [...routerContext, 'visibilityState', 'networkProperty', 'timers'],
     ['adminContextHook'],
   );
 check(
   'src/features/admin/use-admin-context.ts',
   ['visibilityState', 'networkProperty'],
-  adminContext,
+  routerContext,
 );
-check('src/features/x/x.ts', [], adminContext);
-check('src/features/admin/x.test.ts', ['timers'], adminContext);
+check('src/features/x/x.ts', [], routerContext);
+check('src/features/admin/x.test.ts', ['timers'], routerContext);
+for (const file of [
+  'src/shared/x.ts',
+  'src/shared/listen.ts',
+  'src/shared/paging.ts',
+  'src/shared/use-problem-form.ts',
+  'src/shared/ui/tv.ts',
+  'src/shared/ui/X.tsx',
+])
+  check(file, routerContext, []);
+for (const hook of [
+  'use-browsing',
+  'use-hidden-several',
+  'use-hide-toggle',
+  'use-paging',
+  'use-recovering',
+  'use-sign-out',
+  'use-user',
+])
+  check(
+    `src/shared/${hook}.ts`,
+    ['visibilityState', 'networkProperty', 'zodClassic'],
+    routerContext,
+  );
+check('src/shared/x.test.ts', ['timers'], routerContext);
+check(
+  'src/api/admin/x.ts',
+  [...adminCalls, 'networkGlobal', 'networkProperty', 'visibilityState'],
+  ['handedClient'],
+);
+check('src/api/admin/paths.ts', ['networkGlobal', 'networkProperty', 'zodClassic'], adminCalls);
+check('src/api/x.ts', [], adminCalls);
 check(
   'src/features/x/X.tsx',
   [

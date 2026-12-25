@@ -69,6 +69,7 @@ internal static class ArchitectureRules
         + @"|Core\.Domain\.(Invite|ProxyDeletionOutcome|RefreshToken|User|UserStorageConfig|WorkItemStatus|WorkKind)"
         + @"|Core\.Work\..*)$";
     private const string AdminNamespace = "Anichron.API.Endpoints.Admin";
+    private const string InAdminFolder = @"^Anichron\.API\.Endpoints\.Admin\.";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -264,13 +265,13 @@ internal static class ArchitectureRules
     private static bool CallsRequireAdmin(IType type)
         => type.GetCalledMethods().Any(method => method.FullNameMatches(RequireAdmin));
 
-    private static readonly Lazy<HashSet<IType>> AdminTypes = new(FindAdminTypes);
+    private static readonly Lazy<HashSet<IType>> AdminTypes = new(() => AdminTypesAmong([.. Types().That().ResideInAssembly(ApiAssembly).GetObjects(Instance)]));
 
-    private static HashSet<IType> FindAdminTypes()
+    public static HashSet<IType> AdminTypesAmong(IReadOnlyCollection<IType> api)
     {
-        var api = Types().That().ResideInAssembly(ApiAssembly).GetObjects(Instance).ToList();
         var found = new HashSet<IType>();
         var next = api.Where(type => type.FullNameMatches(AdminNamed)
+            || type.FullNameMatches(InAdminFolder)
             || CallsRequireAdmin(type)).ToHashSet();
         while (next.Count > 0)
         {
