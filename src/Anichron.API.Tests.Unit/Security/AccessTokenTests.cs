@@ -25,7 +25,19 @@ public sealed class AccessTokenTests
     {
         var token = AccessToken.From(SignedIn.As(UserId, Guid.Parse("57a30000-0000-0000-0000-000000000009"), Instant.FromUnixTimeSeconds(1_800_000_000)));
 
-        token.Should().Be(new AccessToken(UserId, Guid.Parse("57a30000-0000-0000-0000-000000000009"), Instant.FromUnixTimeSeconds(1_800_000_000)));
+        token.Should().Be(new AccessToken(UserId, Guid.Parse("57a30000-0000-0000-0000-000000000009"), Instant.FromUnixTimeSeconds(1_800_000_000), IsAdmin: false, MustChangePassword: false));
+    }
+
+    [Theory]
+    [InlineData("is_admin", "true", true, false)]
+    [InlineData("must_change_password", "true", false, true)]
+    [InlineData("is_admin", "True", false, false)]
+    [InlineData("must_change_password", "false", false, false)]
+    public void From_AFlagClaim_IsTrueOnlyWhenItSaysTrue(string claimType, string value, bool isAdmin, bool mustChangePassword)
+    {
+        var token = AccessToken.From(Without(claimType, value));
+
+        token.Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ExpiresAt, isAdmin, mustChangePassword));
     }
 
     [Theory]
@@ -49,7 +61,7 @@ public sealed class AccessTokenTests
             routes =>
             {
                 routes.MapGet("/signed-in", (AccessToken caller) => caller.ToString()).RequireUser();
-                routes.MapGet("/anonymous", (AccessToken caller) => caller.ToString());
+                routes.MapGet("/anonymous", (AccessToken caller) => caller.ToString()).AllowAnonymous();
             },
             _ => { });
 
@@ -63,7 +75,7 @@ public sealed class AccessTokenTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
-            .Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ValidForever).ToString());
+            .Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ValidForever, IsAdmin: false, MustChangePassword: false).ToString());
     }
 
     [Fact]

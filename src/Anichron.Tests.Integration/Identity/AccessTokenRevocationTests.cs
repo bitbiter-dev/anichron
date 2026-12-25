@@ -107,7 +107,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         {
             await using var admin = PostgresServer.Context(connectionString);
             await ApplyAsync(admin, change, userId, issued);
-            adminStamp = await new EfUserRepository(admin).FindSecurityStampAsync(userId, Ct);
+            adminStamp = (await new EfUserRepository(admin).FindAccessAsync(userId, Ct))?.SecurityStamp;
         });
 
         IChangePasswordError? refused;
@@ -142,7 +142,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         {
             await using var admin = PostgresServer.Context(connectionString);
             await ApplyAsync(admin, Change.Reset, userId, issued);
-            resetStamp = await new EfUserRepository(admin).FindSecurityStampAsync(userId, Ct);
+            resetStamp = (await new EfUserRepository(admin).FindAccessAsync(userId, Ct))?.SecurityStamp;
         });
 
         IChangePasswordError? refused;
@@ -192,12 +192,12 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         }
     }
 
-    private static AccessToken Token(Guid userId, Guid stamp) => new(userId, stamp, Now + Duration.FromMinutes(15));
+    private static AccessToken Token(Guid userId, Guid stamp) => new(userId, stamp, Now + Duration.FromMinutes(15), IsAdmin: false, MustChangePassword: false);
 
     private static async Task<bool> IsCurrentAsync(string connectionString, Guid userId, Guid stamp)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return await new AccessTokenCheck(new EfUserRepository(db)).IsCurrentAsync(userId, stamp, Ct);
+        return await new AccessTokenCheck(new EfUserRepository(db)).IsCurrentAsync(Token(userId, stamp), Ct);
     }
 
     private async Task<(Guid UserId, Guid Stamp)> SeedUserAsync(string connectionString, bool isAdmin = false, bool isDisabled = false)

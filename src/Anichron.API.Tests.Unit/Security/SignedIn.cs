@@ -13,7 +13,7 @@ internal static class SignedIn
     internal static readonly Instant ValidForever = Instant.FromUtc(2100, 1, 1, 0, 0);
 
     internal static AccessToken Token(Guid userId, Guid? stamp = null)
-        => new(userId, stamp ?? Stamp, ExpiresAt);
+        => new(userId, stamp ?? Stamp, ExpiresAt, IsAdmin: false, MustChangePassword: false);
 
     internal static ClaimsPrincipal As(Guid userId, Guid? stamp = null, Instant? expiresAt = null)
         => new(new ClaimsIdentity(
