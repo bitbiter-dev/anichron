@@ -153,8 +153,9 @@ internal static class HeifCanvasSize
         {
             var version = reader.GetByte();
             reader.Skip(3);
-            var sizes = reader.GetUInt16();
-            return new(version, sizes >> 12, (sizes >> 8) & 15, (sizes >> 4) & 15, version == 0 ? 0 : sizes & 15);
+            var (offset, length) = Math.DivRem(reader.GetByte(), (byte)16);
+            var (start, index) = Math.DivRem(reader.GetByte(), (byte)16);
+            return new(version, offset, length, start, version == 0 ? 0 : index);
         }
 
         public uint ReadItemNumber(SequentialByteArrayReader reader) => Version < 2 ? reader.GetUInt16() : reader.GetUInt32();
