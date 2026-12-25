@@ -286,14 +286,9 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
         => Find("GET", "/api/v1/healthz").Anonymous.Should().BeTrue();
 
     [Fact]
-    public void EveryRouteButHealthz_DeclaresAResponseOfItsOwn()
-    {
-        int[] crossCutting = [400, 401, 403, 415, 429];
-
-        Routes.Where(r => r.Pattern != "/api/v1/healthz" && r.Statuses.All(crossCutting.Contains))
-            .Select(r => $"{r.Method} {r.Pattern}")
-            .Should().BeEmpty();
-    }
+    public void EveryRouteButHealthz_DeclaresASuccess()
+        => Routes.Where(r => r.Pattern != "/api/v1/healthz" && r.Statuses.All(status => status >= 400))
+            .Select(r => $"{r.Method} {r.Pattern}").Should().BeEmpty();
 
     [Fact]
     public void EveryProtectedRoute_DeclaresTheUnauthorizedItCauses()
