@@ -81,6 +81,18 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **CI drives the patched runner both ways** (`stryker/vitest-runner.test.ts`): a mutant no test fails survives, and a filtered test inside a `describe` kills (stryker-js#6265). After a runner upgrade, recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
 - Don't use `--logLevel debug`: it crashes the Vitest runner (stryker-js#6272).
 
+## The record of local runs
+
+Every local run of either script records what it did, so a change to the scope or the setup starts from data.
+
+- `scripts/mutation-runs.sh` reports on every recorded run (its header); a run prints its own times at the end.
+- A record is one JSON file under the common git directory (`RunStore`), so all worktrees share it and no commit can hold it. It names the branch, files and machine state of its run: quote nothing from it in an issue, a PR or a commit.
+- **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
+- **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
+- **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
+- **`Inputs`** is a fingerprint of the files a step reads and its scope, so a repeat that could only measure the same again shows.
+- Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
+
 ## CI
 
 - `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`ReportMerge.cs`) and fails in its **last** step, so the summary and report still upload.

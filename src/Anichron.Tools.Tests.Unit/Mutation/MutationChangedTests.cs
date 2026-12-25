@@ -11,11 +11,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync() => ws = await MutationWorkspace.CreateAsync();
 
-    public ValueTask DisposeAsync()
-    {
-        ws.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => ws.DisposeAsync();
 
     private static string Whole(string project, string reason)
         => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj"],"artifact":"mutation-part-{{project}}","reason":"{{reason}}"}""";
@@ -1079,7 +1075,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await using var error = new StringWriter();
 
         var code = await Dispatched.RunAsync(
-            "mutation-changed", ct => new MutationChanged(ws.Git, ws, TextWriter.Null, error, ws.TemporaryRoot).RunAsync(["--base", "base"], ct), error, stop.Token);
+            "mutation-changed", ct => new MutationChanged(ws.Git, ws, TextWriter.Null, error, ws.TemporaryRoot, ws.Recorder).RunAsync(["--base", "base"], ct), error, stop.Token);
 
         code.Should().Be(Dispatched.SignalCode);
         error.ToString().Should().Be("mutation-changed: stopped by a signal\n");

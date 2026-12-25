@@ -22,6 +22,15 @@ internal sealed record WallClockTimeout(string File, JsonNode Location)
     /// </summary>
     public string Span => $"{File}:{Position("start", 1)}-{Position("end", 1)}";
 
+    /// <summary>Whether a run of <see cref="Span"/> mutates <paramref name="mutant"/>: it lies within the location.</summary>
+    /// <param name="file">The mutant's file, as the report names it.</param>
+    /// <param name="mutant">The mutant's object.</param>
+    public bool Covers(string file, JsonNode mutant)
+        => file == File && At(mutant["location"]!, "start").CompareTo(At(Location, "start")) >= 0 && At(mutant["location"]!, "end").CompareTo(At(Location, "end")) <= 0;
+
+    private static (int Line, int Column) At(JsonNode location, string end)
+        => (location[end]!["line"]!.GetValue<int>(), location[end]!["column"]!.GetValue<int>());
+
     /// <summary>The wall-clock timeouts of <paramref name="report"/> in the files <paramref name="owns"/> takes.</summary>
     /// <param name="report">The report.</param>
     /// <param name="owns">Whether a file's timeouts are wanted.</param>

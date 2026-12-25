@@ -424,6 +424,28 @@ public sealed class ApiServiceRegistrationTests
         => (await StartAuthServices(new() { [key] = value }).Should().ThrowAsync<OptionsValidationException>())
             .Which.Failures.Should().Equal(failure);
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-0.25")]
+    [InlineData("NaN")]
+    public async Task AddAuthServices_AccessTokenMinutesNotAboveZero_FailsAtStart(string minutes)
+        => (await StartAuthServices(new() { ["Jwt:AccessTokenMinutes"] = minutes }).Should().ThrowAsync<OptionsValidationException>())
+            .Which.Failures.Should().Equal("Jwt:AccessTokenMinutes must be above 0.");
+
+    [Fact]
+    public async Task AddAuthServices_FractionOfAMinute_IsTheLifetimeOfTheTokenAndTheMediaCookie()
+    {
+        var jwt = new Dictionary<string, string?> { ["Jwt:AccessTokenMinutes"] = "0.25" };
+        await StartAuthServices(jwt).Should().NotThrowAsync();
+        await using var provider = AuthServices(Configuration(jwt)).BuildServiceProvider();
+
+        Assert.Multiple(() =>
+        {
+            provider.GetRequiredService<IOptions<JwtSettings>>().Value.AccessTokenLifetime.Should().Be(TimeSpan.FromSeconds(15));
+            provider.GetRequiredService<AuthCookieSettings>().AccessTokenMinutes.Should().Be(0.25);
+        });
+    }
+
     [Fact]
     public void JwtSettingsValidator_CompleteSettings_Succeeds()
         => new JwtSettingsValidator()

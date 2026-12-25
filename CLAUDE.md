@@ -82,6 +82,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 ```bash
 scripts/mutation-changed.sh                        # changed files only, one Stryker run per project
 scripts/mutation-changed.sh --all                  # full sweep, every target project
+scripts/mutation-runs.sh                           # where the time of the recorded local runs went
 ```
 
 - ⚠️ **Never run `dotnet stryker` directly**: `mutation-changed.sh` runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
