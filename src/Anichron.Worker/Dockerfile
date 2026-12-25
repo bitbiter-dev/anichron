@@ -20,7 +20,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # $BUILDPLATFORM = CI runner arch (amd64). dotnet publish produces arch-neutral IL,
 # so compiling natively avoids QEMU emulation overhead without affecting the output.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
-ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 ENV RestoreLockedMode=true
 
@@ -40,14 +39,13 @@ COPY ["Anichron.Infrastructure/packages.lock.json", "Anichron.Infrastructure/"]
 RUN dotnet restore "./Anichron.Worker/Anichron.Worker.csproj"
 COPY . .
 WORKDIR "/src/Anichron.Worker"
-RUN dotnet build "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 # 3. Publish Stage
 # The publish output carries native libraries for every platform; keep only the target's runtimes folder.
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
 ARG TARGETARCH
-RUN dotnet publish "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false \
+RUN dotnet publish "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/publish -p:UseAppHost=false -p:RunAnalyzers=false \
     && case "$TARGETARCH" in \
          amd64) target=linux-x64 ;; \
          arm64) target=linux-arm64 ;; \

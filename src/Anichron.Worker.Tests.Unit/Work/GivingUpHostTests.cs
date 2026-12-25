@@ -1,5 +1,6 @@
 using Anichron.Core.Work;
 using Anichron.Testing.Time;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +9,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using NodaTime;
+using System.IO.Abstractions;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Work;
 
@@ -94,6 +97,8 @@ public sealed class GivingUpHostTests : IAsyncDisposable
             .AddSingleton<ProcessExit>(exits.Add)
             .AddSingleton(store)
             .AddSingleton(presences)
+            .AddSingleton<IFileSystem>(new MockFileSystem())
+            .AddSingleton<ProxyDisk>()
             .AddSingleton(handler)
             .AddSingleton(WorkExecutorTests.Registry())
             .AddHostedService<WorkerPresenceBeat>()

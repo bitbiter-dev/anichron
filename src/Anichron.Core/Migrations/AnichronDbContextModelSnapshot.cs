@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223081656_UserSecurityStampLock";
+    public override string LastMigrationId => "20261225072315_WorkerPresenceShortOfSpace";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -810,6 +810,10 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
                 b.Property<Instant>("LastSeenAt")
                     .HasColumnType("timestamp with time zone")
                     .HasComment("The Worker's last beat, or its graceful stop.");
+
+                b.Property<long?>("ShortOfSpaceFreeBytes")
+                    .HasColumnType("bigint")
+                    .HasComment("The proxy disk's free bytes at the last beat, while no more than this Worker's reserve was free; null while there is enough, or when the measurement failed. Only the Worker knows its reserve, so it applies the rule and the API reads the outcome. Read only while the Worker runs.");
 
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")

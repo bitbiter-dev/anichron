@@ -1,4 +1,6 @@
+using Anichron.Core;
 using Anichron.Testing.Time;
+using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
 using Anichron.Worker.Work;
 using Microsoft.Extensions.Hosting;
@@ -6,6 +8,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using NodaTime;
+using System.IO.Abstractions;
+using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Work;
 
@@ -21,6 +25,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
     private readonly WorkerState workerState = new();
     private readonly WorkerStop workerStop;
     private readonly FakeLogger<WorkerPresenceBeat> logger = new();
+    private readonly MockFileSystem fileSystem = new();
     private readonly List<WorkerBeat> beats = [];
     private readonly List<(Instant At, Guid? GivenUp)> stops = [];
     private WorkerPresenceBeat? service;
@@ -29,6 +34,8 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
     {
         workerStop = new WorkerStop(
             Substitute.For<IHostApplicationLifetime>(), timeline.Clock, Options.Create(new WorkerSettings()), _ => { });
+        fileSystem.AddDirectory(StoragePath.ProxiesRoot);
+        Free(50_000_000_000);
         Beats(_ => Task.CompletedTask);
         store.StopAsync(Arg.Any<string>(), Arg.Any<Instant>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -51,6 +58,9 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
 
     private Instant Now => Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow());
 
+    private void Free(long bytes)
+        => fileSystem.AddDrive("/", new MockDriveData { AvailableFreeSpace = bytes, TotalSize = 100_000_000_000 });
+
     private void Beats(Func<CancellationToken, Task> beat)
         => store.BeatAsync(Arg.Any<WorkerBeat>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
@@ -61,9 +71,12 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
                 await beat(call.Arg<CancellationToken>());
             });
 
-    private async Task StartAsync(WorkerSettings? settings = null)
+    private Task StartAsync(WorkerSettings? settings = null) => StartAsync(fileSystem, settings);
+
+    private async Task StartAsync(IFileSystem proxies, WorkerSettings? settings = null)
     {
-        service = new WorkerPresenceBeat(store, workerState, workerStop, timeline.Clock, Options.Create(settings ?? new WorkerSettings()), logger);
+        var options = Options.Create(settings ?? new WorkerSettings());
+        service = new WorkerPresenceBeat(store, new ProxyDisk(proxies, options), workerState, workerStop, timeline.Clock, options, logger);
         await service.StartAsync(Ct);
         timeline.Watch(service.ExecuteTask!, () => service.StopAsync(CancellationToken.None));
     }
@@ -86,8 +99,8 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
         var later = started + Duration.FromTimeSpan(Poll);
         beats.Should().Equal(
-            new WorkerBeat(Name("mira"), null, started, started + Duration.FromSeconds(45)),
-            new WorkerBeat(Name("mira"), null, later, later + Duration.FromSeconds(45)));
+            new WorkerBeat(Name("mira"), null, started, started + Duration.FromSeconds(45), null),
+            new WorkerBeat(Name("mira"), null, later, later + Duration.FromSeconds(45), null));
     }
 
     [Fact]
@@ -126,6 +139,78 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         logger.Collector.GetSnapshot().Select(e => (e.Level, e.Message, e.Exception?.Message)).Should().Equal(
             (LogLevel.Error, "Recording that this Worker runs failed; will retry at the next poll.", "db down"),
             (LogLevel.Information, "Recording that this Worker runs works again.", null));
+    }
+
+    // ==========================================================================
+    // The proxy disk
+    // ==========================================================================
+
+    [Theory]
+    [InlineData(2_000_000_001, null)]
+    [InlineData(2_000_000_000, 2_000_000_000L)]
+    [InlineData(1_234_567_890, 1_234_567_890L)]
+    [InlineData(0, 0L)]
+    public async Task ExecuteAsync_ReportsTheFreeBytesOnlyWhileNoMoreThanTheReserveIsFreeAsync(long free, long? reported)
+    {
+        Free(free);
+        await StartAsync(new WorkerSettings { ProxyReserveGigabytes = 2 });
+
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+        beats.Should().ContainSingle().Which.ShortOfSpaceFreeBytes.Should().Be(reported);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_MeasuresTheProxyDiskAtEachBeatAsync()
+    {
+        Free(1_000_000_000);
+        await StartAsync(new WorkerSettings { ProxyReserveGigabytes = 4 });
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+
+        Free(50_000_000_000);
+        timeline.Clock.Advance(Poll);
+        await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
+        Free(3_000_000_000);
+        timeline.Clock.Advance(Poll);
+
+        await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
+        beats.Select(b => b.ShortOfSpaceFreeBytes).Should().Equal(1_000_000_000, null, 3_000_000_000);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TheMeasurementFails_BeatsWithoutAFigureAndLogsThatOutageOnceAsync()
+    {
+        var drives = Substitute.For<IDriveInfoFactory>();
+        var calls = 0;
+        drives.New(StoragePath.ProxiesRoot).Returns(_ => ++calls <= 2
+            ? throw new IOException("stale handle")
+            : fileSystem.DriveInfo.New(StoragePath.ProxiesRoot));
+        var broken = Substitute.For<IFileSystem>();
+        broken.DriveInfo.Returns(drives);
+        Free(1_000_000_000);
+        await StartAsync(broken, new WorkerSettings { ProxyReserveGigabytes = 4 });
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+        timeline.Clock.Advance(Poll);
+        await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
+
+        timeline.Clock.Advance(Poll);
+
+        await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
+        beats.Select(b => b.ShortOfSpaceFreeBytes).Should().Equal(null, null, 1_000_000_000);
+        logger.Collector.GetSnapshot().Select(e => (e.Level, e.Message, e.Exception?.Message)).Should().Equal(
+            (LogLevel.Error, "Measuring the proxy disk failed; will retry at the next poll.", "stale handle"),
+            (LogLevel.Debug, "Measuring the proxy disk failed again; will retry at the next poll.", null),
+            (LogLevel.Information, "Measuring the proxy disk works again.", null));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TheBeatFailsWhileTheMeasurementWorks_LogsOnlyTheBeatsOutageAsync()
+    {
+        Beats(_ => throw new InvalidOperationException("db down"));
+        await StartAsync();
+
+        await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
+        logger.Collector.GetSnapshot().Select(e => e.Message).Should().Equal(
+            "Recording that this Worker runs failed; will retry at the next poll.");
     }
 
     // ==========================================================================

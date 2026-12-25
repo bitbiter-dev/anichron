@@ -5547,7 +5547,8 @@
           "lastSeenAt",
           "servedUser",
           "current",
-          "abandoned"
+          "abandoned",
+          "shortOfSpaceFreeBytes"
         ],
         "type": "object",
         "properties": {
@@ -5591,6 +5592,14 @@
                 "$ref": "#/components/schemas/WorkerAbandonedDto"
               }
             ]
+          },
+          "shortOfSpaceFreeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The proxy disk's free bytes while it is short of space for this Worker; null while there is enough or it is not running.",
+            "format": "int64"
           }
         },
         "description": "A Worker as the admin sees it."

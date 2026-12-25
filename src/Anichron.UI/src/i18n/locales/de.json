@@ -594,6 +594,7 @@
       "serves": "Bedient",
       "allUsers": "Alle Benutzer",
       "lastSeen": "Zuletzt gesehen",
+      "shortOfSpace": "Proxy-Datenträger fast voll: {{free, number(maximumFractionDigits: 1)}} GB frei. Neue Fotos und Videos warten, bis wieder mehr Platz ist.",
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",
