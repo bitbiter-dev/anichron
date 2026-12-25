@@ -60,7 +60,7 @@ config_nas --quiet || problems+=("$(basename "$nas") does not resolve over the d
 
 if [ "${#problems[@]}" -eq 0 ]; then
   main="$(config "$base" --format json)" && edge="$(config "$device" --format json)" && branch="$(DEVICE_API_IMAGE=anichron-api:branch config "$device" --format json)" \
-    && share="$(config_nas --format json)" && last="$(config "$release" --format json)" && tests="$(config "$e2e" --format json)" \
+    && share="$(config_nas --format json)" && last="$(config "$release" --format json)" && e2e_run="$(config "$e2e" --format json)" \
     && run_as="$(WORKER_RUN_AS=1026:100 config "$base" --format json)" \
     || problems+=('the compose files do not resolve as JSON')
 fi
@@ -75,7 +75,8 @@ checks='
     | $c.services[$s]
     | (if any(.cap_drop[]?; . == "ALL") and (.cap_add // []) == [] and .privileged != true then empty
        else "\($file) lets \($s) keep capabilities" end),
-      (if any(.security_opt[]?; IN("no-new-privileges", "no-new-privileges:true")) then empty
+      ([.security_opt[]? | select(startswith("no-new-privileges"))]
+        | if length > 0 and all(IN("no-new-privileges", "no-new-privileges:true")) then empty
        else "\($file) lets \($s) gain privileges" end);
   def db($c): $c.services["anichron-db"].volumes // [];
   def proxies($c; $s): [$c.services[$s].volumes[]? | select(.target == "/data/proxies") | .source][0];
@@ -89,11 +90,12 @@ checks='
     (if ($main.services["anichron-worker"].user // "") != "" then "docker-compose.yml sets the Worker'"'"'s user without WORKER_RUN_AS" else empty end),
     (if $run_as.services["anichron-worker"].user != "1026:100" then "docker-compose.yml'"'"'s Worker does not run as WORKER_RUN_AS" else empty end),
     published($edge; "docker-compose.device.yml"),
-    published($tests; "docker-compose.e2e.yml"),
+    published($e2e_run; "docker-compose.e2e.yml"),
     restricted($main; "docker-compose.yml"),
     restricted($edge; "docker-compose.device.yml"),
+    restricted($branch; "docker-compose.device.yml'"'"'s branch run"),
     restricted($share; "docker-compose.nas.yml"),
-    restricted($tests; "docker-compose.e2e.yml"),
+    restricted($e2e_run; "docker-compose.e2e.yml"),
     (if ($kept | length) == 0 then "an edge run keeps no database volume" else empty end),
     (if any(db($branch)[]; .type == "volume") then "a branch run mounts a volume on the database" else empty end),
     ($kept[] | select(. as $t | any($tmpfs[]; . == $t) | not) | "a branch run has no tmpfs at \(.) on the database"),
@@ -135,7 +137,7 @@ release_checks='
      then "the release file gives the API and Worker different proxies" else empty end)'
 
 if [ "${#problems[@]}" -eq 0 ]; then
-  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" --argjson tests "$tests" "$checks")" || found='the resolved device file could not be checked'
+  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" --argjson e2e_run "$e2e_run" "$checks")" || found='the resolved compose files could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
   found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson last "$last" "$release_checks")" || found='the resolved release file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"

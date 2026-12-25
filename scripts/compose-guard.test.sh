@@ -115,7 +115,7 @@ for service in anichron-api anichron-migrate anichron-worker; do
   fixture '' "$(in_service "$service" '/^    security_opt:$/,/- no-new-privileges:true$/d')"
   expect_fails "a base $service that may gain privileges" "docker-compose.yml lets $service gain privileges"
 
-  for loss in 'cap_drop: !reset []|keep capabilities' 'cap_add: [CHOWN]|keep capabilities' 'privileged: true|keep capabilities' 'security_opt: !reset []|gain privileges'; do
+  for loss in 'cap_drop: !reset []|keep capabilities' 'cap_add: [CHOWN]|keep capabilities' 'privileged: true|keep capabilities' 'security_opt: !reset []|gain privileges' 'security_opt: ["no-new-privileges:false"]|gain privileges'; do
     edit="$(in_service "$service" "s/^    image: /    ${loss%|*}\\
 &/")"
     fixture "$edit"
@@ -127,6 +127,10 @@ done
 
 fixture '' "$(in_service anichron-api 's/no-new-privileges:true/no-new-privileges:false/')"
 expect_fails 'a base API with no-new-privileges off' 'docker-compose.yml lets anichron-api gain privileges'
+
+fixture "$(in_service anichron-api 's/^    image: /    security_opt: ["${DEVICE_API_IMAGE:+no-new-privileges:false}"]\
+&/')"
+expect_fails 'a branch run whose API may gain privileges' "docker-compose.device.yml's branch run lets anichron-api gain privileges"
 
 fixture '' '' 's/^    restart: unless-stopped$/&\
     cap_add: [SYS_ADMIN]/'
