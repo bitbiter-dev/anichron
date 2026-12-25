@@ -22,7 +22,7 @@ public interface IUserRepository
     Task<int> CountAssetsAsync(Guid userId, CancellationToken ct);
     void Add(User user);
 
-    /// <summary>Changes a user under a lock on their row, so two account changes queue instead of overwriting each other.</summary>
+    /// <summary>Changes a user or their sessions under a lock on their row, so account changes and session writes queue instead of missing each other.</summary>
     /// <typeparam name="T">The change's result.</typeparam>
     /// <param name="userId">The user to change.</param>
     /// <param name="change">Gets the committed user with their storage configs, or <see langword="null"/> when gone, and the only way to renew their stamp. Saved and committed when it returns.</param>

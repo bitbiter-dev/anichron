@@ -58,13 +58,13 @@ internal static class ArchitectureRules
     private const string ApiSecurity = "Anichron.API.Security";
     private const string AdminNamed = @"^Anichron\.API\.(.+\.)?I?Admin[^.]*$";
     private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
-    private const string AdminMayReach =
+    internal const string AdminMayReach =
         @"^Anichron\.(API\.(Infrastructure|Security|Services|Settings)\..*"
         + @"|API\.Endpoints\.(Admin\.)?(I?Admin\w*|(Create|Patch)AdminUserRequest|(Add)?StorageConfig\w*"
         + @"|Proxy(Deletion|Orphan|Sweep)\w*|(Queue|Set)?Work\w*|KeysetCursors|ServiceProblems)(\+.*)?"
         + @"|Core\.(IGuidFactory|IdentityNormalizer|StoragePath)"
         + @"|Core\.Data\.(IUnitOfWork|UniqueViolations)"
-        + @"|Core\.Data\.Repository\.(Keyset(Cursor|Page`1)|I?ProxyOrphan\w*|IInviteRepository|IRefreshTokenRepository|TokenRotation"
+        + @"|Core\.Data\.Repository\.(Keyset(Cursor|Page`1)|I?ProxyOrphan\w*|IInviteRepository|IRefreshTokenRepository"
         + @"|I?SignInFailure\w*|IUserRepository|IUserStorageConfigRepository|(Enabled|Storage)ConfigWithOwner)"
         + @"|Core\.Domain\.(Invite|ProxyDeletionOutcome|RefreshToken|User|UserStorageConfig|WorkItemStatus|WorkKind)"
         + @"|Core\.Work\..*)$";

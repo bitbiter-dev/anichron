@@ -1110,6 +1110,25 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnImageAddedAgainAfterAnUndo_TakesTheNextFreeNumber()
+    {
+        var drop = Path.Combine(root, "drop");
+        Directory.CreateDirectory(drop);
+        await File.WriteAllTextAsync(Path.Combine(drop, "shot.png"), "first", TestContext.Current.CancellationToken);
+        await RunAsync(Reports("again"), NewRun() + $"\nrnx\n{drop}/shot.png\n\nq");
+        await File.WriteAllTextAsync(Path.Combine(drop, "shot.png"), "second", TestContext.Current.CancellationToken);
+
+        await RunAsync(Reports("again"), Resume() + $"\nu\nrnx\n{drop}/shot.png\n\nq");
+
+        var phone = Path.Combine(Reports("again"), "phone");
+        var folder = Path.Combine(phone, Stem(phone));
+        (await File.ReadAllTextAsync(Path.Combine(folder, "session.a-1.png"), TestContext.Current.CancellationToken)).Should().Be("first");
+        (await File.ReadAllTextAsync(Path.Combine(folder, "session.a-2.png"), TestContext.Current.CancellationToken)).Should().Be("second");
+        Report(phone)["results"]!.AsArray().Single(r => (string)r!["id"]! == "session.a")!["images"]!.ToJsonString()
+            .Should().Be($"[\"{Stem(phone)}/session.a-2.png\"]");
+    }
+
+    [Fact]
     public async Task AResumedArea_DoesNotOfferToTakeBackItsAreaSkip()
     {
         await RunAsync(Reports("skip-new"), NewRun() + "sq");

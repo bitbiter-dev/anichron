@@ -104,9 +104,11 @@ internal sealed class Wizard
         var passed = (await seams.Scripts.FloorAsync(ct)).Where(report => report.Passed).Select(report => report.Commit).ToHashSet(StringComparer.Ordinal);
         var commits = (await seams.Git.MasterCommitsAsync(searched, ct)).Where((commit, i) => i < offered || passed.Contains(commit.Sha)).ToList();
         var images = await Task.WhenAll(commits.Select(commit => seams.Scripts.ImagesAsync(commit.Sha, null, ct)));
-        var published = commits.Where((_, i) => images[i].Tag is not null).ToList();
+        var published = commits.Where((_, i) => images[i].Images is not null).ToList();
         if (published.Count == 0)
             throw new ToolStopException($"none of master's last commits has its images published: {images.FirstOrDefault()?.Problem}");
+        if (published.Count < commits.Count)
+            await prompts.SayAsync($"Left out, as their images can't be released:\n{string.Concat(commits.Zip(images).Where(pair => pair.Second.Images is null).Select(pair => $"  - {pair.First.Short} {pair.First.Subject}: {pair.Second.Problem}\n"))}");
         return await prompts.PickAsync(
             "Which commit?",
             published,
@@ -120,10 +122,12 @@ internal sealed class Wizard
         if (release.Record.Stack is { Problem: not null })
             await FailAsync(release, ct);
         var keys = await signedTag.KeysAsync(release.Record.Commit, ct);
-        var imageTag = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
-        if (release.Record.Stack is null)
+        var images = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
+        if (release.Record.Stack?.Digests != images.Digests)
         {
-            await release.KeepAsync(release.Record with { Stack = await new StackCheck(prompts, seams).RunAsync(imageTag, ct) }, ct);
+            if (release.Record.Stack is not null)
+                await prompts.SayAsync($"The images at {images.Tag} are no longer the ones you looked at, so look again.\n");
+            await release.KeepAsync(release.Record with { Stack = await new StackCheck(prompts, seams).RunAsync(images, ct) }, ct);
             if (release.Record.Stack is { Problem: not null })
                 await FailAsync(release, ct);
         }

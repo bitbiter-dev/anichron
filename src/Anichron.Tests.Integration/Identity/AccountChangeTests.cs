@@ -1,15 +1,9 @@
-using Anichron.API.Security;
-using Anichron.API.Services;
-using Anichron.API.Settings;
-using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Npgsql;
-using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
@@ -133,27 +127,6 @@ public sealed class AccountChangeTests(PostgresServer server)
         (saved.Language, saved.SecurityStamp).Should().Be(("de-CH", FirstStamp));
     }
 
-    [Fact]
-    public async Task IssueAsync_WhileAChangeHoldsTheUser_StartsASessionWithoutWaitingAsync()
-    {
-        var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
-        var userId = await SeedUserAsync(connectionString);
-
-        await using var change = PostgresServer.Context(connectionString);
-        await new EfUserRepository(change).ChangeAccountAsync(userId, async (_, renew) =>
-        {
-            renew(FirstStamp);
-            await using var signIn = await WithoutWaitingForLocksAsync(connectionString);
-            var user = await signIn.Users.AsNoTracking().SingleAsync(u => u.Id == userId, Ct);
-            await TokenService(signIn).IssueAsync(user, Ct);
-            await signIn.SaveChangesAsync(Ct);
-            return true;
-        }, Ct);
-
-        await using var check = PostgresServer.Context(connectionString);
-        (await check.RefreshTokens.CountAsync(t => t.UserId == userId, Ct)).Should().Be(1);
-    }
-
     private static async Task<AnichronDbContext> WithoutWaitingForLocksAsync(string connectionString)
     {
         var db = PostgresServer.Context(connectionString);
@@ -175,15 +148,5 @@ public sealed class AccountChangeTests(PostgresServer server)
         db.Users.Add(user);
         await db.SaveChangesAsync(Ct);
         return user.Id;
-    }
-
-    private static TokenService TokenService(AnichronDbContext db)
-    {
-        var clock = Substitute.For<IClock>();
-        clock.GetCurrentInstant().Returns(Instant.FromUtc(2026, 12, 23, 9, 0));
-        return new(
-            new EfRefreshTokenRepository(db), clock, Substitute.For<IGuidFactory>(),
-            Options.Create(new JwtSettings { AccessTokenMinutes = 15, RefreshTokenDays = 30 }),
-            Substitute.For<IJwtFactory>());
     }
 }

@@ -10,15 +10,15 @@ namespace Anichron.Tools.Releasing;
 /// <param name="seams">What it reads.</param>
 internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
 {
-    /// <summary>Checks them all, and returns the tag of the images to look at.</summary>
+    /// <summary>Checks them all, and returns the images to look at.</summary>
     /// <param name="release">The release, which keeps each answer.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">One that can't be overridden doesn't hold.</exception>
     /// <exception cref="QuitException">The maintainer gave no reason to go on.</exception>
-    public async Task<string> CheckAsync(ReleaseIssue release, CancellationToken ct)
+    public async Task<PublishedImages> CheckAsync(ReleaseIssue release, CancellationToken ct)
     {
         await prompts.SayAsync($"Checking whether {release.Record.Tag} can be released:\n");
-        var imageTag = await BlockingAsync(release, ct);
+        var images = await BlockingAsync(release, ct);
         var version = release.Record.Version();
         if (version.GateLabel is { } label)
             await GateAsync(release, label, ct);
@@ -26,10 +26,10 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
             await PromiseAsync(release, ct);
         await FloorAsync(release, ct);
         await release.KeepAsync(release.Record with { Checked = seams.Clock.GetUtcNow() }, ct);
-        return imageTag;
+        return images;
     }
 
-    private async Task<string> BlockingAsync(ReleaseIssue release, CancellationToken ct)
+    private async Task<PublishedImages> BlockingAsync(ReleaseIssue release, CancellationToken ct)
     {
         var (tag, commit) = (release.Record.Tag, release.Record.Commit);
         var problems = new List<string>();
@@ -39,17 +39,17 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
             problems.Add("CI has not passed on the commit");
         if (await seams.GitHub.ReleaseAsync(tag, ct) is { } taken)
             problems.Add($"GitHub already has a release {tag}, though its tag doesn't exist: {taken.Url}");
-        var images = await seams.Scripts.ImagesAsync(commit, release.Record.Version().Images, ct);
-        if (images.Tag is null)
-            problems.Add(images.Problem);
-        if (problems.Count > 0 || images.Tag is not { } imageTag)
+        var answer = await seams.Scripts.ImagesAsync(commit, release.Record.Version().Images, ct);
+        if (answer.Images is null)
+            problems.Add(answer.Problem);
+        if (problems.Count > 0 || answer.Images is not { } images)
         {
             await prompts.SayAsync(string.Concat(problems.Select(problem => $"  - {seams.Ink.Error(problem)}\n")));
             throw new ToolStopException($"{tag} can't be released yet (above). Solve that and run this again, or close {release.Url} to give it up");
         }
 
         await prompts.SayAsync("  the commit is on master, CI passed, its images are published and the version is free\n");
-        return imageTag;
+        return images;
     }
 
     private async Task GateAsync(ReleaseIssue release, string label, CancellationToken ct)
