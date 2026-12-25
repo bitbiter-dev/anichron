@@ -69,7 +69,6 @@ internal static class ArchitectureRules
         + @"|Core\.Domain\.(Invite|ProxyDeletionOutcome|RefreshToken|User|UserStorageConfig|WorkItemStatus|WorkKind)"
         + @"|Core\.Work\..*)$";
     private const string AdminNamespace = "Anichron.API.Endpoints.Admin";
-    private const string InAdminFolder = @"^Anichron\.API\.Endpoints\.Admin\.";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -271,7 +270,7 @@ internal static class ArchitectureRules
     {
         var found = new HashSet<IType>();
         var next = api.Where(type => type.FullNameMatches(AdminNamed)
-            || type.FullNameMatches(InAdminFolder)
+            || type.FullName.StartsWith(AdminNamespace + ".", StringComparison.Ordinal)
             || CallsRequireAdmin(type)).ToHashSet();
         while (next.Count > 0)
         {

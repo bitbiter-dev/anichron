@@ -8,8 +8,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - `src/api/session.ts`: every call that issues, renews or ends a session (`restore`, `login`, `logout`, `changePassword`), the timer, visibility and tab handling, and the signed-in state.
 - `src/api/<area>.ts`: data calls, one module per area, created by its first caller. A data call is never a session method. A query two features share keeps its key and options there too (`storageConfigsQuery`, `usersQuery`).
 - `src/api/admin/`: the admin areas, composed by `client.ts` there into `AdminClient`, the `api.admin` member. An admin screen reaches it only through `useAdminContext` (`features/admin/use-admin-context.ts`), never the full client (ADR 0033).
-  - Its modules take a `Client<AdminPaths>` (`admin/paths.ts`): the admin's own API paths, never `/users/me`. ESLint refuses them the full `paths`, a client of their own and `fetch`; `admin-api-stays-admin` (`.dependency-cruiser.cjs`) refuses another area's module.
-- A shared hook takes its data calls as parameters. ESLint refuses it the router context unless `lint/context-readers.json` names it.
+  - Its modules take a `Client<AdminPaths>` (`admin/paths.ts`). What else holds them and the shared hooks (`admin-api-stays-admin`, `lint/context-readers.json`): ADR 0033, "Consequences".
 
 ## Data calls
 

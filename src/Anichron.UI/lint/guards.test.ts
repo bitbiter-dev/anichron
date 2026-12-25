@@ -668,16 +668,8 @@ check(
 );
 check('src/features/x/x.ts', [], routerContext);
 check('src/features/admin/x.test.ts', ['timers'], routerContext);
-for (const file of [
-  'src/shared/x.ts',
-  'src/shared/listen.ts',
-  'src/shared/paging.ts',
-  'src/shared/use-problem-form.ts',
-  'src/shared/ui/tv.ts',
-  'src/shared/ui/X.tsx',
-])
-  check(file, routerContext, []);
-for (const hook of [
+for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx']) check(file, routerContext, []);
+const contextReaders = [
   'use-browsing',
   'use-hidden-several',
   'use-hide-toggle',
@@ -685,7 +677,28 @@ for (const hook of [
   'use-recovering',
   'use-sign-out',
   'use-user',
-])
+];
+void test('no shared file but the named readers may read the router context', async () => {
+  const allowed = new Set<string>();
+  for (const file of globSync('src/shared/**/*.{ts,tsx}').filter(
+    (path) => !path.includes('.test.'),
+  ))
+    for (const snippet of routerContext) if (!(await fires(file, snippet))) allowed.add(file);
+  assert.deepEqual(
+    [...allowed].toSorted(),
+    contextReaders.map((hook) => `src/shared/${hook}.ts`),
+  );
+});
+for (const [file, home] of [
+  ['src/features/admin/x.ts', 'src/features/admin/use-admin-context.ts'],
+  ['src/shared/x.ts', 'lint/context-readers.json'],
+] as const)
+  void test(`${file} is pointed to ${home} for the router context`, async () => {
+    for (const snippet of routerContext)
+      for (const message of await messages(file, snippets[snippet][0]))
+        assert.ok(message.includes(home), message);
+  });
+for (const hook of contextReaders)
   check(
     `src/shared/${hook}.ts`,
     ['visibilityState', 'networkProperty', 'zodClassic'],

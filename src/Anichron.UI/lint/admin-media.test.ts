@@ -10,8 +10,14 @@ const importing = (folder: string, modules: string[]) =>
     ]),
   );
 
-async function refused(rule: string, modules: string[], folder = 'src/features/admin') {
-  const broken = await violations(importing(folder, modules), ['src/api', 'src/shared']);
+async function refused(
+  rule: string,
+  modules: string[],
+  folder = 'src/features/admin',
+  others: Record<string, string> = {},
+) {
+  const files = { ...importing(folder, modules), ...others };
+  const broken = await violations(files, ['src/api', 'src/shared']);
   return modules.filter((_, index) =>
     broken.some((line) => line.startsWith(`${rule}: ${folder}/planted-${String(index)}.ts ->`)),
   );
@@ -31,6 +37,16 @@ void test('an admin screen importing a media data call or the full client fails'
     'api/undated',
   ];
   assert.deepEqual(await refused('admin-calls-no-media', media), media);
+});
+
+void test('an admin screen importing from app/ fails', async () => {
+  const app = ['app/planted-hook'];
+  assert.deepEqual(
+    await refused('admin-calls-no-media', app, 'src/features/admin', {
+      'src/app/planted-hook.ts': 'export const planted = 1;',
+    }),
+    app,
+  );
 });
 
 void test('an admin screen importing a viewer, a tile or a hook that calls for media fails', async () => {
