@@ -399,10 +399,8 @@ jobs:
       publish: true
 
   # The API and Worker images built from this PR, started with PostgreSQL and
-  # the made-up media library, one job per browser engine. Each runs every
-  # Playwright project on its engine (playwright.config.ts); Chromium's
-  # includes Chrome at the supported browsers' floor (src/Anichron.UI/e2e,
-  # ADR 0027). The browsers install in the background while the images build.
+  # the made-up media library, one job per browser engine; Chromium's includes
+  # Chrome at the supported browsers' floor (src/Anichron.UI/e2e, ADR 0027).
   e2e:
     name: E2E — ${{ matrix.engine }}
     needs: changes
@@ -430,16 +428,23 @@ jobs:
           require-lockfile: true
           cache: true
 
-      - name: Start installing the browser
+      - name: Start installing the browsers
         working-directory: src/Anichron.UI
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
-          (
+          install() {
+            pnpm exec playwright install --with-deps "$ENGINE" || return
+            [ "$ENGINE" = chromium ] || return 0
+            version=$(pnpm --silent floor-chrome) || return
+            pnpm --silent exec browsers install "chrome@$version" --path "$RUNNER_TEMP/browsers" \
+              --format '{{path}}' --retry 3 > "$RUNNER_TEMP/floor-chrome.path"
+          }
+          {
             status=0
-            timeout 300 pnpm exec playwright install --with-deps "$ENGINE" || status=$?
-            echo "$status" > "$RUNNER_TEMP/browser-install.status"
-          ) > "$RUNNER_TEMP/browser-install.log" 2>&1 &
+            install || status=$?
+            echo "$status" > "$RUNNER_TEMP/browsers.status"
+          } > "$RUNNER_TEMP/browsers.log" 2>&1 &
 
       - uses: ./.github/actions/e2e-images
         with:
@@ -449,22 +454,16 @@ jobs:
         timeout-minutes: 3
         run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
 
-      - name: Wait for the browser
+      - name: Wait for the browsers
         timeout-minutes: 5
         run: |
-          until [ -s "$RUNNER_TEMP/browser-install.status" ]; do sleep 1; done
-          cat "$RUNNER_TEMP/browser-install.log"
-          exit "$(cat "$RUNNER_TEMP/browser-install.status")"
-
-      - name: Install the floor Chrome
-        if: matrix.engine == 'chromium'
-        timeout-minutes: 5
-        working-directory: src/Anichron.UI
-        run: |
-          version=$(pnpm --silent floor-chrome)
-          path=$(pnpm --silent exec browsers install "chrome@$version" \
-            --path "$RUNNER_TEMP/browsers" --format '{{path}}' --retry 3)
-          echo "E2E_FLOOR_CHROME=$path" >> "$GITHUB_ENV"
+          trap 'cat "$RUNNER_TEMP/browsers.log"' EXIT
+          until [ -s "$RUNNER_TEMP/browsers.status" ]; do sleep 1; done
+          status=$(cat "$RUNNER_TEMP/browsers.status")
+          [ "$status" = 0 ] || exit "$status"
+          if [ -f "$RUNNER_TEMP/floor-chrome.path" ]; then
+            echo "E2E_FLOOR_CHROME=$(cat "$RUNNER_TEMP/floor-chrome.path")" >> "$GITHUB_ENV"
+          fi
 
       - name: End-to-end tests
         timeout-minutes: 15

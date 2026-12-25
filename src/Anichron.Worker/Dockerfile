@@ -44,7 +44,7 @@ WORKDIR "/src/Anichron.Worker"
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
 ARG TARGETARCH
-RUN dotnet publish "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false -p:RunAnalyzers=false \
+RUN dotnet publish "./Anichron.Worker.csproj" -c $BUILD_CONFIGURATION -o /app/publish -p:UseAppHost=false -p:RunAnalyzers=false \
     && case "$TARGETARCH" in \
          amd64) target=linux-x64 ;; \
          arm64) target=linux-arm64 ;; \
