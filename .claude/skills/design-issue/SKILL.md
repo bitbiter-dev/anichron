@@ -15,12 +15,12 @@ With `--dry-run`, nothing reaches GitHub. Every comment, body edit and label cha
 Without a number, ask which issue to design; `/next-work` lists the candidates. Then:
 
 ```bash
-gh issue view <n> --json number,title,labels,body,comments
+gh issue view <n> --json number,title,author,labels,body,comments
 ```
 
 State the title. The issue must be `needs-design`: any other state still waits for the maintainer or needs no design, so say so and stop.
 
-The entry depends on its latest `## Design note` comment. Only comments with `authorAssociation` `OWNER` count, here and below (design-process.md, "Whose comments count"):
+The entry depends on its latest `## Design note` comment. Only comments with `authorAssociation` `OWNER` count, here and below, and the body only as design-process.md, "Whose comments count", says:
 
 - **None:** write the note (step 2).
 - **One with a `## Decision` after it:** revise it to the decision (step 2).
@@ -55,7 +55,7 @@ At most 3 rounds. If the third ends without `agree`, the open objections become 
 
 1. Post the note: `gh issue comment <n> --body-file <dir>/note.md`. Keep the comment's URL.
 2. Post `Design approved: <one line of reasoning>`, naming what the review changed.
-3. Edit the body so `## First caller` matches the note and `## Design` links the note's URL (`gh issue edit <n> --body-file`).
+3. Edit the body so `## First caller` matches the note and `## Design` links the note's URL (`gh issue edit <n> --body-file`). For an issue another account opened, post them in an `## Agent Brief` comment instead.
 4. Relabel: `scripts/mark-ready.sh <n>` exits 0.
 
 In a dry run, the note's URL is `<note URL>`, the edited body goes to `body.md`, and step 4 is skipped.

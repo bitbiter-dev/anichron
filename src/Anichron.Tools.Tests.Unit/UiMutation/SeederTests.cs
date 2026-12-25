@@ -29,9 +29,9 @@ public sealed class SeederTests : IDisposable
     private void WeeklyBaseline(DateTimeOffset published)
     {
         actions.WeeklyRuns = [903, 902, 901, 900];
-        actions.RunListed[(902, ArtifactNames.Incremental)] = [new Artifact(91, ArtifactNames.Incremental, true, At("2099-01-01T00:00:00Z"), null)];
-        actions.RunListed[(901, ArtifactNames.Incremental)] = [new Artifact(92, ArtifactNames.Incremental, false, published, null)];
-        actions.RunListed[(900, ArtifactNames.Incremental)] = [new Artifact(93, ArtifactNames.Incremental, false, At("2026-11-29T03:00:00Z"), null)];
+        actions.RunListed[(902, ArtifactNames.Incremental)] = [new Artifact(91, ArtifactNames.Incremental, true, At("2099-01-01T00:00:00Z"), new ArtifactRun(902, "master", null))];
+        actions.RunListed[(901, ArtifactNames.Incremental)] = [new Artifact(92, ArtifactNames.Incremental, false, published, new ArtifactRun(901, "master", null))];
+        actions.RunListed[(900, ArtifactNames.Incremental)] = [new Artifact(93, ArtifactNames.Incremental, false, At("2026-11-29T03:00:00Z"), new ArtifactRun(900, "master", null))];
     }
 
     private void PullRequestRun(DateTimeOffset started, string? report = /*lang=json,strict*/ "{\"from\":\"pr\"}", string? commit = "measured", string? setup = "fingerprint-head")
@@ -79,7 +79,6 @@ public sealed class SeederTests : IDisposable
         actions.Master("ahead", "{}");
         actions.Add(ArtifactNames.Incremental, new ArtifactRun(77, "master", "expired"), null, expired: true);
         actions.Add(ArtifactNames.Incremental, new ArtifactRun(78, "master", null), null);
-        actions.Add(ArtifactNames.Incremental, null, null);
         actions.Master("kept", /*lang=json,strict*/ "{\"from\":\"kept\"}");
 
         (await seeder.FromMasterAsync()).Should().Be("kept");
@@ -177,8 +176,8 @@ public sealed class SeederTests : IDisposable
         actions.WeeklyRuns = [903];
         actions.RunListed[(903, ArtifactNames.Incremental)] =
         [
-            new Artifact(91, ArtifactNames.Incremental, false, Weekly.AddDays(-1), null),
-            new Artifact(92, ArtifactNames.Incremental, false, Weekly, null),
+            new Artifact(91, ArtifactNames.Incremental, false, Weekly.AddDays(-1), new ArtifactRun(903, "master", null)),
+            new Artifact(92, ArtifactNames.Incremental, false, Weekly, new ArtifactRun(903, "master", null)),
         ];
         PullRequestRun(Weekly.AddSeconds(-1));
 
@@ -239,15 +238,6 @@ public sealed class SeederTests : IDisposable
     {
         actions.Master("base", /*lang=json,strict*/ "{\"from\":\"master\"}");
         actions.PullRequestRun(7, 500, At("2026-12-07T10:00:00Z"), null, "{}", "measured", "fingerprint-head");
-
-        (await seeder.SeedAsync(7))!.Source.Should().Be(SeedSource.Unchecked);
-    }
-
-    [Fact]
-    public async Task ARunWithoutAWorkflowRun_CannotBeChecked()
-    {
-        actions.Add(ArtifactNames.Run(7), null, At("2026-12-07T10:00:00Z"));
-        actions.Master("base", "{}");
 
         (await seeder.SeedAsync(7))!.Source.Should().Be(SeedSource.Unchecked);
     }

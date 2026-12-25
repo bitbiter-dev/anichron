@@ -36,7 +36,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     private static IssueView Issue(IReadOnlyList<string> labels, params IssueViewComment[] comments)
-        => new(5, Title, "## Design", labels, comments);
+        => new(5, "https://github.com/o/r/issues/5", "mira", Title, "## Design", labels, comments);
 
     private static ReadinessRun Run(string status, string? conclusion, string title = Title) => new(title, status, conclusion);
 
@@ -130,7 +130,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
 
         await MarkAsync();
 
-        asked.Should().BeEquivalentTo(new IssueText(5, "## Design", ["needs-triage", "ready-for-agent"], ["## Agent Brief"]));
+        asked.Should().BeEquivalentTo(new IssueText(5, "https://github.com/o/r/issues/5", "mira", "## Design", ["needs-triage", "ready-for-agent"], ["## Agent Brief"]));
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         (await MarkAsync()).Should().Be(1);
 
         log.ToString().Should().EndWith(
-            $"mark-ready: the bot moved #5 back; fix the body and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {MovedBack}{Environment.NewLine}");
+            $"mark-ready: the bot moved #5 back; add what it lacks and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {MovedBack}{Environment.NewLine}");
         output.ToString().Should().BeEmpty();
     }
 
@@ -225,7 +225,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         (await MarkAsync()).Should().Be(1);
 
         log.ToString().Should().EndWith(
-            $"mark-ready: the bot moved #5 back; fix the body and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {Environment.NewLine}");
+            $"mark-ready: the bot moved #5 back; add what it lacks and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {Environment.NewLine}");
     }
 
     [Fact]

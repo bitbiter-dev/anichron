@@ -16,7 +16,7 @@ internal sealed class GitHubSnapshot(IIssueTracker gitHub, IWorktrees git, ILabe
         var ready = new HashSet<int>();
         foreach (var issue in issues)
         {
-            var text = new IssueText(issue.Number, issue.Body, issue.Labels, [.. issue.Comments.Select(comment => comment.Body)]);
+            var text = new IssueText(issue.Number, issue.Url, issue.Author, issue.Body, issue.Labels, [.. issue.Comments.Select(comment => comment.Body)]);
             if ((await scripts.MissingPartsAsync(text, ct)).Count == 0)
                 ready.Add(issue.Number);
         }

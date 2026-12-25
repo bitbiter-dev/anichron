@@ -76,7 +76,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
         using var fetched = await FetchAsync(best);
         if (fetched is null)
             return null;
-        var commit = best.WorkflowRun!.HeadSha!;
+        var commit = best.WorkflowRun.HeadSha;
         Reports.Place(fetched.Files, commit);
         return commit;
     }
@@ -101,7 +101,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
         DateTimeOffset cutoff;
         try
         {
-            started = run.WorkflowRun is { } workflowRun ? await actions.RunStartedAsync(workflowRun.Id, ct) : null;
+            started = await actions.RunStartedAsync(run.WorkflowRun.Id, ct);
             cutoff = await WeeklyCutoffAsync();
         }
         catch (GitHubException)
