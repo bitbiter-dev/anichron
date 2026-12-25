@@ -1723,7 +1723,7 @@
     {
       "id": "browser-floor",
       "name": "Browser floor",
-      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. Do each check in light and again in dark (the Simulator's Features, Toggle Appearance): the screen looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the Simulator's Features, Toggle Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
       "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
       "tapAround": "Go through the app as mira in light and dark: open stories, videos and bursts, scroll the lists, change settings.",
       "setup": [
@@ -1797,7 +1797,7 @@
         },
         {
           "id": "browser-floor.removed",
-          "text": "Removed shows its memories in a grid, each with its reason, and one opens in the viewer.",
+          "text": "Removed lists its memories, each with its picture and reason, and one opens in the viewer.",
           "devices": ["ios-floor-simulator"],
           "blocking": true,
           "refs": ["#1246"]
@@ -1818,7 +1818,7 @@
         },
         {
           "id": "browser-floor.new-user",
-          "text": "Admin, Add a person: the form shows; create scratch, and its temporary password shows. Keep it for the last check.",
+          "text": "Admin, Add a person: the form shows; create scratch, and its temporary password shows.",
           "devices": ["ios-floor-simulator"],
           "blocking": true,
           "refs": ["#1246"]
@@ -1839,7 +1839,7 @@
         },
         {
           "id": "browser-floor.change-password",
-          "text": "Sign out and sign in as scratch with its temporary password: Choose a new password shows; save a new one, and Home shows.",
+          "text": "As admin, add scratch, or reset its password when People lists it. Sign out and sign in as scratch with the temporary password: Choose a new password shows; save a new one, and Home shows.",
           "devices": ["ios-floor-simulator"],
           "blocking": true,
           "refs": ["#1246"]

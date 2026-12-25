@@ -55,25 +55,28 @@ runtime_in() {
       | select(.platform == "iOS" and .isAvailable and (.version == $floor or (.version | startswith($floor + ".")))))'
 }
 
-# choose_xcode: sets developer and runtime.
+# find_runtime <developer folder>...: sets developer to the first Xcode that runs the floor, and runtime.
+find_runtime() {
+  for developer in "$@"; do
+    runtime="$(runtime_in "$developer")" || runtime=''
+    [ -z "$runtime" ] || return 0
+  done
+  return 1
+}
+
+# choose_xcode: sets developer and runtime, downloading the runtime when no Xcode has it.
 choose_xcode() {
-  local found downloaded=false
+  local found folder
   mapfile -t found < <(installed_xcodes)
   [ "${#found[@]}" -gt 0 ] || die "no usable Xcode in $xcodes: install it from the App Store or developer.apple.com, and open it once"
-  for developer in "${found[@]}"; do
-    runtime="$(runtime_in "$developer")" || runtime=''
-    [ -z "$runtime" ] || return 0
+  ! find_runtime "${found[@]}" || return 0
+  for folder in "${found[@]}"; do
+    say "downloading iOS $floor with $folder"
+    DEVELOPER_DIR="$folder" xcodebuild -downloadPlatform iOS -buildVersion "$floor" >&2 || continue
+    find_runtime "${found[@]}" \
+      || die "iOS $floor is downloaded, but no Xcode in $xcodes runs it: install an older Xcode beside it"
+    return 0
   done
-  for developer in "${found[@]}"; do
-    if ! $downloaded; then
-      say "downloading iOS $floor with $developer"
-      DEVELOPER_DIR="$developer" xcodebuild -downloadPlatform iOS -buildVersion "$floor" >&2 || continue
-      downloaded=true
-    fi
-    runtime="$(runtime_in "$developer")" || runtime=''
-    [ -z "$runtime" ] || return 0
-  done
-  ! $downloaded || die "iOS $floor is downloaded, but no Xcode in $xcodes runs it: install an older Xcode beside it"
   die "no Xcode in $xcodes could download iOS $floor (above): Apple offers no such simulator, or the download failed"
 }
 
@@ -81,10 +84,12 @@ choose_xcode() {
 simulator() {
   local id type
   id="$(xcrun simctl list devices -j | jq -r --arg runtime "$(jq -r .identifier <<<"$runtime")" --arg name "$name" '
-    first(.devices[$runtime][]? | select(.name == $name and .isAvailable) | .udid)')"
+    first(.devices[$runtime][]? | select(.name == $name and .isAvailable) | .udid)')" \
+    || die 'could not list the simulators'
   if [ -z "$id" ]; then
     type="$(jq -r '[.supportedDeviceTypes[] | select(.name | test("^iPhone [0-9]+$"))]
-      | max_by(.name | ltrimstr("iPhone ") | tonumber) | .identifier // empty' <<<"$runtime")"
+      | max_by(.name | ltrimstr("iPhone ") | tonumber) | .identifier // empty' <<<"$runtime")" \
+      || die "could not read the iPhones iOS $floor supports"
     [ -n "$type" ] || die "iOS $floor supports no plain iPhone"
     id="$(xcrun simctl create "$name" "$type" "$(jq -r .identifier <<<"$runtime")")" || die "could not create the simulator"
   fi
@@ -95,8 +100,8 @@ floor="$(pnpm --dir "$root/src/Anichron.UI" --silent browser-floor | awk '$1 == 
 floor="${floor%%-*}"
 [ -n "$floor" ] || die 'the browserslist query resolves to no ios_saf version'
 
-testbed="$("${TESTBED:-$root/scripts/testbed.sh}" phone)" || die 'the testbed is not ready (above): run scripts/testbed.sh first'
-url="$(sed -n 's/^Anichron testbed: //p' <<<"$testbed")"
+shown="$("${TESTBED:-$root/scripts/testbed.sh}" phone)" || die 'the testbed is not ready (above): run scripts/testbed.sh first'
+url="$(sed -n 's/^Anichron testbed: //p' <<<"$shown")"
 case "$url" in
   https://*) ;;
   *) die "the testbed is at ${url:-no URL}: signing in needs HTTPS, so install Tailscale and run scripts/testbed.sh again" ;;

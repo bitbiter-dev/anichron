@@ -29,7 +29,7 @@ Status: accepted (decided and designed on #938)
 - **A weekly old Firefox/WebKit runtime job:** a hand-kept Playwright-to-browser table, and Playwright's WebKit is not Safari.
 - **A weekly automated run on real iOS Safari at the floor:** revisited when a hosted runner's `safaridriver` drives the floor.
   - The hosted runner's `safaridriver`, from a newer Safari, doesn't attach to a simulator at the floor.
-  - Appium never opened a session there.
+  - Appium opens no session there.
   - The Worker runs only on Linux, and hosted Apple-silicon runners have no Docker.
   - macOS runner capacity is short.
 - **A paid real-Safari service:** the check takes only free routes.

@@ -113,6 +113,13 @@ assert_eq "it downloads and creates nothing, and boots the simulator it made on 
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID OLD
 openurl OLD https://laptop.example.ts.net" "$calls"
 
+a_mac
+echo '17.5 any' >> "$work/state/runtimes"
+rm "$work/state/devices"
+run
+assert_ran "simulators that can't be listed fail" 1 'could not list the simulators' "$status" "$out"
+assert_eq "rather than creating another" '' "$calls"
+
 echo "the floor"
 
 a_mac
