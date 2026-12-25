@@ -142,7 +142,7 @@ services:
     volumes:
       - next-build:/srv/next:ro
     ports:
-      - "${E2E_PORT:-8443}:8443"
+      - "127.0.0.1:${E2E_PORT:-8443}:8443"
     healthcheck:
       test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://localhost:8443/api/v1/healthz || exit 1"]
       interval: 2s

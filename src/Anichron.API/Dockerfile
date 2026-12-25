@@ -20,6 +20,7 @@ RUN pnpm build
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
+ENV RestoreLockedMode=true
 
 # Copy projects to handle shared dependencies
 COPY ["Directory.Packages.props", "."]

@@ -209,7 +209,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 ## Conventions
 
 - **Enforced by the build** (`TreatWarningsAsErrors`, `src/.editorconfig`, central package management, `dotnet format`): file-scoped namespaces matching the folder, `camelCase` private fields without underscore in production code, `I`-prefixed interfaces, 4 spaces, LF, `AnalysisMode=Recommended`, package versions only in `Directory.Packages.props`. Fix the code, don't suppress the rule.
-- **Lock files:** CI restores in locked mode. After a package bump, run `dotnet restore src --force-evaluate` and commit every changed `packages.lock.json`, the test projects that reach a package through a project reference included. Renovate does this itself (`renovate.json5`).
+- **Lock files:** CI and the image builds restore in locked mode. After a package bump, run `dotnet restore src --force-evaluate` and commit every changed `packages.lock.json`, the test projects that reach a package through a project reference included. Renovate does this itself (`renovate.json5`).
 - **XML doc comments** only when they add information beyond the name. A summary needs a `<param>` per parameter (RCS1141); short ones are fine.
 
 ## Multi-User Design

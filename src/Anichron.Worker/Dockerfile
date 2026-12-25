@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
+ENV RestoreLockedMode=true
 
 # Copy both projects (Worker depends on Core)
 COPY ["Directory.Packages.props", "."]

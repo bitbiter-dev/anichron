@@ -2,12 +2,15 @@
 # Usage: scripts/compose-guard.sh [dir]
 #
 # Resolves docker-compose.yml, docker-compose.device.yml, the device file under
-# docker-compose.nas.yml, and docker-compose.release.yml, in <dir> (default:
-# src/) with `docker compose config`, every variable that has no default set to
-# a placeholder and no .env read. Then checks:
-#   - every port the base, device or release file publishes binds loopback
+# docker-compose.nas.yml, docker-compose.release.yml and docker-compose.e2e.yml,
+# in <dir> (default: src/) with `docker compose config`, every variable that has
+# no default set to a placeholder and no .env read. Then checks:
+#   - every port the base, device, release or E2E file publishes binds loopback
 #     (127.0.0.1 or ::1), never every interface;
 #   - every service of docker-compose.yml sets a log size limit (max-size);
+#   - the API, migrate and Worker drop every capability, add none back, are not
+#     privileged and set no-new-privileges, in every file (the release file's
+#     by matching the base file's);
 #   - WORKER_RUN_AS sets docker-compose.yml's Worker user, its image's when empty;
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
@@ -22,8 +25,8 @@
 #     proxies and mount one library, read-only at the Worker's root path.
 #
 # Exit 0: all resolve, publish on loopback only, limit every base service's
-# logs, a branch run is throwaway, and the NAS override and the release file are
-# as above.
+# logs, restrict the hosts, a branch run is throwaway, and the NAS override and
+# the release file are as above.
 # Exit 1: the reasons on stderr.
 set -uo pipefail
 
@@ -32,12 +35,13 @@ base="$dir/docker-compose.yml"
 device="$dir/docker-compose.device.yml"
 nas="$dir/docker-compose.nas.yml"
 release="$dir/docker-compose.release.yml"
+e2e="$dir/docker-compose.e2e.yml"
 problems=()
 
 unset DEVICE_API_IMAGE WORKER_RUN_AS
 while read -r name; do
   export "$name=/placeholder"
-done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" "$release" | tr -d '${}' | sort -u)
+done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" "$release" "$e2e" | tr -d '${}' | sort -u)
 
 # config <file> [args...]
 config() {
@@ -49,14 +53,14 @@ config_nas() {
   docker compose --env-file /dev/null -f "$device" -f "$nas" config "$@"
 }
 
-for file in "$base" "$device" "$release"; do
+for file in "$base" "$device" "$release" "$e2e"; do
   config "$file" --quiet || problems+=("$(basename "$file") does not resolve")
 done
 config_nas --quiet || problems+=("$(basename "$nas") does not resolve over the device file")
 
 if [ "${#problems[@]}" -eq 0 ]; then
   main="$(config "$base" --format json)" && edge="$(config "$device" --format json)" && branch="$(DEVICE_API_IMAGE=anichron-api:branch config "$device" --format json)" \
-    && share="$(config_nas --format json)" && last="$(config "$release" --format json)" \
+    && share="$(config_nas --format json)" && last="$(config "$release" --format json)" && tests="$(config "$e2e" --format json)" \
     && run_as="$(WORKER_RUN_AS=1026:100 config "$base" --format json)" \
     || problems+=('the compose files do not resolve as JSON')
 fi
@@ -66,6 +70,13 @@ checks='
     $c.services | to_entries[] | .key as $s | .value.ports[]?
     | select((.host_ip // "") | IN("127.0.0.1", "::1") | not)
     | "\($file) publishes \($s)'"'"'s port \(.target) on \(.host_ip // "every interface")";
+  def restricted($c; $file):
+    ("anichron-api", "anichron-migrate", "anichron-worker") as $s
+    | $c.services[$s]
+    | (if any(.cap_drop[]?; . == "ALL") and (.cap_add // []) == [] and .privileged != true then empty
+       else "\($file) lets \($s) keep capabilities" end),
+      (if any(.security_opt[]?; IN("no-new-privileges", "no-new-privileges:true")) then empty
+       else "\($file) lets \($s) gain privileges" end);
   def db($c): $c.services["anichron-db"].volumes // [];
   def proxies($c; $s): [$c.services[$s].volumes[]? | select(.target == "/data/proxies") | .source][0];
   ([db($edge)[] | select(.type == "volume") | .target]) as $kept
@@ -78,6 +89,11 @@ checks='
     (if ($main.services["anichron-worker"].user // "") != "" then "docker-compose.yml sets the Worker'"'"'s user without WORKER_RUN_AS" else empty end),
     (if $run_as.services["anichron-worker"].user != "1026:100" then "docker-compose.yml'"'"'s Worker does not run as WORKER_RUN_AS" else empty end),
     published($edge; "docker-compose.device.yml"),
+    published($tests; "docker-compose.e2e.yml"),
+    restricted($main; "docker-compose.yml"),
+    restricted($edge; "docker-compose.device.yml"),
+    restricted($share; "docker-compose.nas.yml"),
+    restricted($tests; "docker-compose.e2e.yml"),
     (if ($kept | length) == 0 then "an edge run keeps no database volume" else empty end),
     (if any(db($branch)[]; .type == "volume") then "a branch run mounts a volume on the database" else empty end),
     ($kept[] | select(. as $t | any($tmpfs[]; . == $t) | not) | "a branch run has no tmpfs at \(.) on the database"),
@@ -119,7 +135,7 @@ release_checks='
      then "the release file gives the API and Worker different proxies" else empty end)'
 
 if [ "${#problems[@]}" -eq 0 ]; then
-  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" "$checks")" || found='the resolved device file could not be checked'
+  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" --argjson tests "$tests" "$checks")" || found='the resolved device file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
   found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson last "$last" "$release_checks")" || found='the resolved release file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
@@ -129,4 +145,4 @@ if [ "${#problems[@]}" -gt 0 ]; then
   printf 'compose-guard: %s\n' "${problems[@]}" >&2
   exit 1
 fi
-echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, a branch run is throwaway, the NAS override binds the share, and the release file is the base file on throwaway state'
+echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, restrict the hosts, a branch run is throwaway, the NAS override binds the share, and the release file is the base file on throwaway state'
