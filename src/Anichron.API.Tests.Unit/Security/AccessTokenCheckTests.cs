@@ -192,6 +192,17 @@ public sealed class AccessTokenCheckTests
     }
 
     [Fact]
+    public async Task IsCurrentAsync_NoToken_ThrowsWithoutReadingTheRowAsync()
+    {
+        var users = Substitute.For<IUserRepository>();
+
+        var check = () => new AccessTokenCheck(users).IsCurrentAsync(null!, Ct);
+
+        await check.Should().ThrowAsync<ArgumentNullException>().WithParameterName("token");
+        users.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task FailUnlessCurrentAsync_ARenewedStamp_FailsSayingTheTokenIsNoLongerCurrentAsync()
     {
         var check = Substitute.For<IAccessTokenCheck>();
