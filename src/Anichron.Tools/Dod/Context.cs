@@ -10,7 +10,7 @@ namespace Anichron.Tools.Dod;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>mode: full</c> prints the PR (title, body), each comment with its link (another account's marked and quoted), each issue it closes with its comments,
+/// <c>mode: full</c> prints the PR (title, body), each comment with its link (another account's marked and quoted), each issue it closes (its body quoted) with its comments,
 /// the changed paths, the rows to decide with why each triggered and its rule sections read at the head, the diff
 /// (whole up to <see cref="DiffLines"/>, else only the files that triggered a row), and a draft <c>## Done</c>: the
 /// author's rows, then each triggered row left out (claim —), with rulings and a current look applied.
@@ -166,7 +166,7 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         {
             var issue = await gitHub.IssueAsync(number, ct);
             Section($"Issue #{issue.Number}: {issue.Title}");
-            Line(issue.Body.TrimEnd());
+            Line(Quoted(issue.Body));
             PrintComments(issue.Comments);
         }
 
@@ -175,13 +175,14 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
             Line(file.Path);
     }
 
+    private static string Quoted(string body) => $"> {body.TrimEnd().ReplaceLineEndings("\n> ")}";
+
     private void PrintComments(IReadOnlyList<Comment> comments)
     {
         foreach (var comment in comments)
         {
-            var body = comment.Body.TrimEnd();
             Line($"### {comment.Author} {comment.Url}{(comment.ByOwner ? "" : " (not the owner)")}");
-            Line(comment.ByOwner ? body : $"> {body.ReplaceLineEndings("\n> ")}");
+            Line(comment.ByOwner ? comment.Body.TrimEnd() : Quoted(comment.Body));
         }
     }
 

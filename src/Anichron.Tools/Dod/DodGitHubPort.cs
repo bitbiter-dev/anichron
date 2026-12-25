@@ -23,7 +23,7 @@ internal sealed class DodGitHubPort(GhCli gh) : IDodGitHub
     public Task EditBodyAsync(int number, string body, CancellationToken ct) => gh.RunWithBodyAsync(["pr", "edit", Argument(number)], body, ct);
 
     private static List<Comment> ToComments(List<CommentJson> comments)
-        => [.. comments.Select(comment => new Comment(comment.Author?.Login ?? "", comment.AuthorAssociation == Owner, comment.Body, comment.Url))];
+        => [.. comments.Select(comment => new Comment(comment.Author?.Login ?? "", comment.AuthorAssociation == OwnerAssociation, comment.Body, comment.Url))];
 
     private sealed record PullRequestJson(
         string HeadRefOid, string Title, string Body, List<CommentJson> Comments, List<IssueReference> ClosingIssuesReferences);

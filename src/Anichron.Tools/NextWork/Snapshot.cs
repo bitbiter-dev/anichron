@@ -2,7 +2,7 @@ namespace Anichron.Tools.NextWork;
 
 internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 
-/// <summary>An open issue as GitHub reports it, every label, sub-issue and comment of the owner's account read.</summary>
+/// <summary>An open issue as GitHub reports it, every label and sub-issue read, and every comment the owner's account wrote.</summary>
 /// <param name="Number">Its number.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="Body">Its body.</param>

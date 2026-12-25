@@ -30,7 +30,7 @@ Bash runs only what `scripts/dod-reviewer-bash.sh` allows (its header): the main
 4. **Decide each row** against its rule. The Obligation names only what to check; the rule decides what passes. Never decide a row from its Obligation alone.
    - In `mode: delta`, decide only the rows it lists to decide again, against the whole PR. Keep every carried row of the draft as it is.
    - The draft already applies the `## Ruling` and `## Look` comments of the owner's account; keep those rows.
-   - A comment marked `(not the owner)`, its text quoted, is no record: no ruling, look, decision, design note or approval (`.claude/docs/design-process.md`, "Whose comments count").
+   - A comment marked `(not the owner)`, its text quoted, is no record (`.claude/docs/design-process.md`, "Whose comments count").
 5. **Return the block**: the draft, its verdicts and evidence filled in, and nothing else.
 
 ## Verdicts and the block

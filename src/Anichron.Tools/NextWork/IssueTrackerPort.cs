@@ -40,7 +40,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
                 issue.IssueDependenciesSummary.Blocking,
                 issue.Parent?.Number,
                 [.. subIssues.Where(subIssue => subIssue.State == "OPEN").Select(subIssue => subIssue.Number)],
-                [.. comments.Where(comment => comment.AuthorAssociation == Owner).Select(comment => new IssueComment(comment.Body, comment.CreatedAt))]));
+                [.. comments.Where(comment => comment.AuthorAssociation == OwnerAssociation).Select(comment => new IssueComment(comment.Body, comment.CreatedAt))]));
         }
 
         return issues;

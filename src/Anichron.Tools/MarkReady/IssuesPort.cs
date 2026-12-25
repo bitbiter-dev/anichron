@@ -16,7 +16,7 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
             issue.Title,
             issue.Body,
             [.. issue.Labels.Select(label => label.Name)],
-            [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, comment.AuthorAssociation == Owner, comment.Body))]);
+            [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, comment.AuthorAssociation == OwnerAssociation, comment.Body))]);
     }
 
     public Task EditLabelsAsync(int number, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken ct)

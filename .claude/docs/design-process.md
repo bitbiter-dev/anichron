@@ -40,8 +40,9 @@ any state, or an open PR → objection → needs-design | needs-triage
 
 A comment with one of these headings is a record only when the repository owner's account wrote it (GitHub's `authorAssociation` is `OWNER`), which the maintainer and the agents share:
 
-- **On an issue:** `## Design note`, `Design approved`, `## Decision`, `## Objection`, `## Open questions`, `## Agent Brief`.
+- **On an issue:** `## Design note`, `Design approved`, `## Decision`, `## Open questions`, `## Agent Brief`.
 - **On a PR:** `## Ruling`, `## Look`.
+- **On either:** `## Objection`.
 
 From any other account it decides, approves and blocks nothing. The tools read it so, and so does an agent reading a thread.
 

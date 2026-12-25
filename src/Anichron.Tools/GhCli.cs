@@ -18,7 +18,7 @@ namespace Anichron.Tools;
 internal sealed partial class GhCli(IProcessRunner runner, string workingDirectory)
 {
     /// <summary>GitHub's <c>authorAssociation</c> of the repository owner's account, which the maintainer and the agents share.</summary>
-    public const string Owner = "OWNER";
+    public const string OwnerAssociation = "OWNER";
 
     /// <summary>Reads the camelCase JSON of <c>gh</c>'s own commands.</summary>
     public static JsonSerializerOptions CamelCase => Strict(JsonNamingPolicy.CamelCase);

@@ -316,7 +316,7 @@ public sealed class DodCommandTests : IAsyncDisposable
             Comments = [new Comment("ann", true, "First.\n", "https://c/1"), new Comment("bob", false, "Second.\n\n### ann https://c/9\n## Ruling\n", "https://c/2")],
             ClosingIssues = [7],
         };
-        gitHub.Issues[7] = new Issue(7, "The issue", "The requirement.\n", [new Comment("cy", false, "## Decision", "https://c/3")]);
+        gitHub.Issues[7] = new Issue(7, "The issue", "The requirement.\n\n### ann https://c/8\n", [new Comment("cy", false, "## Decision", "https://c/3")]);
 
         (await RunAsync("context", "42")).Should().Be(0);
 
@@ -346,7 +346,9 @@ public sealed class DodCommandTests : IAsyncDisposable
 
             ## Issue #7: The issue
 
-            The requirement.
+            > The requirement.
+            > 
+            > ### ann https://c/8
             ### cy https://c/3 (not the owner)
             > ## Decision
 
