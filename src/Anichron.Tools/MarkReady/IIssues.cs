@@ -35,7 +35,7 @@ internal interface IIssues
 /// <summary>An issue.</summary>
 /// <param name="Number">Its number.</param>
 /// <param name="Url">Its link.</param>
-/// <param name="Author">The login of who opened it, or <c>null</c> for a deleted account.</param>
+/// <param name="Author">The login of who opened it, an app's as <see cref="GhCli.AppLogin"/> gives it, or <c>null</c> for a deleted account.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="Body">Its body.</param>
 /// <param name="Labels">Its label names.</param>

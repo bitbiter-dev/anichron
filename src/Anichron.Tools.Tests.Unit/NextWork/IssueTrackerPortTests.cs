@@ -52,7 +52,7 @@ public sealed class IssueTrackerPortTests
 
     private const string Milestones = """
         [{"number":6,"title":"Epic 6","description":"Order: #7 → #8"}]
-        [{"number":7,"url":"https://github.com/o/r/issues/7","title":"Epic 7","description":null}]
+        [{"number":7,"title":"Epic 7","description":null}]
         """;
 
     private const string PullRequests = /*lang=json,strict*/ """
