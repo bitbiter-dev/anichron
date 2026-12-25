@@ -439,6 +439,7 @@ public sealed class MagickImageDecoderTests
             BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(22), 50000);
         }),
         "tiff" => TiffDeclaring(50000, 50000),
+        "tiff-tile" => Convert.FromHexString("49492A00080000000A00000103000100000008000000010103000100000008000000020103000100000008000000030103000100000001000000060103000100000001000000150103000100000001000000420104000100000060EA0000430104000100000060EA0000440104000100000086000000450104000100000008000000000000000000000000000000"),
         "heic" => WithEveryCodedSize("exif-image.heif", 30000, 30000),
         "avif" => WithEveryCodedSize("exif-image.avif", 30000, 30000),
         "avif-grid" => WithEveryCodedSize("avif-grid.avif", 30000, 30000),
@@ -498,6 +499,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("webp", 268435456)]
     [InlineData("bmp", 2500000000)]
     [InlineData("tiff", 2500000000)]
+    [InlineData("tiff-tile", 3600000000)]
     [InlineData("heic", 900000000)]
     [InlineData("avif", 900000000)]
     [InlineData("avif-grid", 900000000)]

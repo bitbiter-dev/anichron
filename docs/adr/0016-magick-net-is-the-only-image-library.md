@@ -26,11 +26,12 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 ## Consequences
 
 - **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. AVIF stills (major brand `avif`) are read as `MagickFormat.Avif`. Anything else, an animated AVIF (`avis`) and every vector or script format included, is `UnreadableImageException` before a coder sees it.
-- **A pixel budget:** a picture whose header declares more than `MagickImageDecoder.PixelBudget` is `UnreadableImageException` before it is decoded. A HEIF counts its coded size too (`HeifCodedSize`), which a crop hides.
+- **A pixel budget:** a picture whose header declares more than `MagickImageDecoder.PixelBudget` is `UnreadableImageException` before it is decoded. A HEIF counts its coded size too (`HeifCodedSize`), which a crop hides, and a TIFF its tile size (`TiffTileSize`).
+  - A HEIF grid whose own canvas contradicts its declared size is held only by libheif's cap, and libheif then rejects it. That takes no more memory than a picture within the budget.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
 - **Upright exactly once:** every image goes through `AutoOrient`. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, and Magick reads the HEIF as top-left, so its EXIF orientation turns nothing.
 - **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none. A grayscale source keeps its gray profile, which still describes its pixels.
-- **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position. A video proxy takes none of its source's container tags, chapters, subtitles or data streams (`FfmpegVideoProcessor`).
+- **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position. A video proxy takes none of its source's container tags, chapters, subtitles, closed captions or data streams (`FfmpegVideoProcessor`, `VideoCodec`).
 - **A JPEG decodes scaled:** at the smallest libjpeg scale that still covers every proxy's bound (`jpeg:size`), so its full resolution is never held. Each proxy's bounded edge stays exact. Other formats decode at full size.
 - **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF or multi-page TIFF is kept.
 - A large native library in the Worker image. The publish stage keeps only the target platform's copy.

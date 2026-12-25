@@ -61,6 +61,41 @@ public sealed class ProxyMetadataTests(WorkerImage image) : IClassFixture<Worker
         pixels.GetPixel(135, 240).ToColor()!.R.Should().BeLessThan(50);
     }
 
+    [Fact]
+    public async Task WebVideo_OfAClipWithClosedCaptionsInItsPicture_CarriesNoneAsync()
+    {
+        var plain = image.PathOf("plain.h264");
+        await FfmpegAsync("-f", "lavfi", "-i", "testsrc=s=320x180:r=10:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "h264", "-y", plain);
+        var captioned = image.PathOf("captioned.h264");
+        await File.WriteAllBytesAsync(captioned, WithCaptions(await File.ReadAllBytesAsync(plain, Ct)), Ct);
+        var clip = image.PathOf("captioned.mov");
+        await FfmpegAsync("-r", "10", "-f", "h264", "-i", captioned, "-c", "copy", "-y", clip);
+        (await FrameSideDataAsync(clip)).Should().Contain("Closed Captions");
+
+        var proxy = await TranscodeAsync(clip, "captioned-proxy.mp4");
+
+        (await FrameSideDataAsync(proxy)).Should().Contain("frames").And.NotContain("Closed Captions");
+    }
+
+    // An ATSC A/53 caption message before every coded picture.
+    private static byte[] WithCaptions(byte[] h264)
+    {
+        var message = Convert.FromHexString("0000000106040EB500314741393403C1FFFC9420FF80");
+        var result = new List<byte>();
+        for (var at = 0; at < h264.Length; at++)
+        {
+            if (at + 3 < h264.Length && h264.AsSpan(at, 3).SequenceEqual((byte[])[0, 0, 1]) && (h264[at + 3] & 0x1F) is 1 or 5)
+                result.AddRange(message);
+            result.Add(h264[at]);
+        }
+
+        return [.. result];
+    }
+
+    private async Task<string> FrameSideDataAsync(string path)
+        => Encoding.UTF8.GetString(await image.Launcher.RunFfmpegQuietlyAsync(
+            "ffprobe", ["-select_streams", "v:0", "-show_frames", "-of", "json", path], Ct));
+
     private async Task<string> TaggedClipAsync()
     {
         await File.WriteAllTextAsync(

@@ -21,7 +21,7 @@ internal sealed record VideoCodec(
     internal string Bt709Output => $"zscale=t=bt709:m=bt709:r=tv,format={PixelFormat}";
 
     internal IReadOnlyList<string> EncodeArguments(string encoder)
-        => ["-c:v", encoder, "-pix_fmt", PixelFormat, "-profile:v", Profile, "-level:v", Level, .. ColourTags];
+        => ["-c:v", encoder, "-pix_fmt", PixelFormat, "-profile:v", Profile, "-level:v", Level, .. ColourTags, "-a53cc", "0"];
 }
 
 internal static class H264Encoder

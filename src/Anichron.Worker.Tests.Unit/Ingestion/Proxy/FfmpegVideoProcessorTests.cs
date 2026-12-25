@@ -180,6 +180,7 @@ public sealed class FfmpegVideoProcessorTests
             "-color_primaries", "bt709",
             "-color_trc", "bt709",
             "-colorspace", "bt709",
+            "-a53cc", "0",
             "-f", "mp4",
             "/dev/null",
             "-y");
@@ -211,6 +212,7 @@ public sealed class FfmpegVideoProcessorTests
             "-color_primaries", "bt709",
             "-color_trc", "bt709",
             "-colorspace", "bt709",
+            "-a53cc", "0",
             "-b:v", "4000k",
             "-c:a", "aac",
             "-b:a", "128k",

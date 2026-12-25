@@ -1,17 +1,12 @@
 using Anichron.Worker.Ingestion.Proxy;
 using System.Buffers.Binary;
 using System.Text;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
 public sealed class HeifCodedSizeTests
 {
-    private static byte[] Box(string type, params byte[][] content)
-    {
-        byte[] body = [.. content.SelectMany(part => part)];
-        return [.. BigEndian((uint)(8 + body.Length)), .. Encoding.ASCII.GetBytes(type), .. body];
-    }
-
     private static byte[] LargeBox(string type, ulong size, byte[] body)
     {
         var length = new byte[8];
@@ -19,16 +14,9 @@ public sealed class HeifCodedSizeTests
         return [0, 0, 0, 1, .. Encoding.ASCII.GetBytes(type), .. length, .. body];
     }
 
-    private static byte[] BigEndian(uint value)
-    {
-        var bytes = new byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
-        return bytes;
-    }
-
     private static byte[] Version => [0, 0, 0, 0];
 
-    private static byte[] Ispe(uint width, uint height) => Box("ispe", Version, BigEndian(width), BigEndian(height));
+    private static byte[] Ispe(uint width, uint height) => Box("ispe", Version, UInt32(width), UInt32(height));
 
     private static byte[] Heif(params byte[][] properties)
         => [.. Box("ftyp", "heic"u8.ToArray()), .. Box("meta", Version, Box("iprp", Box("ipco", properties)))];
@@ -61,7 +49,7 @@ public sealed class HeifCodedSizeTests
     public void LargestPixels_LastBoxRunningToTheEnd_IsRead()
     {
         var meta = Box("meta", Version, Box("iprp", Box("ipco", Ispe(30, 20))));
-        BigEndian(0).CopyTo(meta, 0);
+        UInt32(0).CopyTo(meta, 0);
 
         HeifCodedSize.LargestPixels(meta).Should().Be(600);
     }
@@ -81,11 +69,11 @@ public sealed class HeifCodedSizeTests
 
     [Fact]
     public void LargestPixels_BrokenBoxAfterAnImage_KeepsTheImage()
-        => HeifCodedSize.LargestPixels([.. Heif(Ispe(30, 20)), .. BigEndian(500), .. "free"u8]).Should().Be(600);
+        => HeifCodedSize.LargestPixels([.. Heif(Ispe(30, 20)), .. UInt32(500), .. "free"u8]).Should().Be(600);
 
     [Fact]
     public void LargestPixels_IspeCutShort_IsZero()
-        => HeifCodedSize.LargestPixels(Heif(Box("ispe", Version, BigEndian(30), [0, 0, 20]))).Should().Be(0);
+        => HeifCodedSize.LargestPixels(Heif(Box("ispe", Version, UInt32(30), [0, 0, 20]))).Should().Be(0);
 
     [Fact]
     public void LargestPixels_BoxesNestedWithoutEnd_AreNotFollowed()
@@ -93,7 +81,7 @@ public sealed class HeifCodedSizeTests
         var nested = new byte[1_200_000];
         for (var at = 0; at < nested.Length; at += 12)
         {
-            BigEndian((uint)(nested.Length - at)).CopyTo(nested, at);
+            UInt32((uint)(nested.Length - at)).CopyTo(nested, at);
             "meta"u8.CopyTo(nested.AsSpan(at + 4));
         }
 
