@@ -145,6 +145,8 @@ The UI supports the browsers its browserslist query resolves to, at full fidelit
 2. **A fallback** keeps the floor at full fidelity: it looks and works the same there.
 3. **The PR argues for raising the floor:** why the feature is needed, and why build lowering and a fallback do not do. The `dod-reviewer` rejects it unless fully convinced, and only the maintainer overrules that, through the Definition of Done's "Overturning a verdict" (row `browser-floor`).
 
+The floor's Safari is checked at runtime by hand, in the hands-on "Browser floor" area before each release (`docs/releasing.md`, "Prerequisites").
+
 No other way past the floor: never a `compat` suppression or a `lib` change without the third path.
 
 ## Adding an architecture rule

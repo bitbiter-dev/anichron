@@ -13,6 +13,12 @@ Which issues must be closed first: `docs/agents/triage-labels.md`, "Release labe
 
 After 1.0, the number says what an upgrade asks of a self-hoster. The wizard's version menu explains major, minor and patch (`ReleaseVersion.Next`).
 
+## Prerequisites
+
+`scripts/release-wizard.sh` checks these (`Prerequisites` in `src/Anichron.Tools/Releasing/`). One is the maintainer's to do first:
+
+- **The browser floor** ([ADR 0027](adr/0027-the-ui-supports-baseline-widely-available.md)): a finished `ios-floor-simulator` report on the commit being tagged, with no blocking check failed. On a testbed running that commit, run `scripts/floor-simulator.sh`, then `scripts/hands-on.sh`, looking at every screen of its "Browser floor" area.
+
 ## Release
 
 ```bash
