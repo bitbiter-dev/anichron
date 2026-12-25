@@ -80,13 +80,13 @@ public sealed class HeifCodedSizeTests
     [MemberData(nameof(Levels))]
     public void LargestPixels_BoxSmallerThanItsHeaderBeforeTheImage_IsUnreadable(string level)
     {
-        byte[] small = [0, 0, 0, 7, (byte)'f', (byte)'r', (byte)'e'];
+        var small = SevenByteBox;
         var properties = Box("ipco", level == "ipco" ? small : [], Ispe(30, 20));
         var iprp = Box("iprp", level == "iprp" ? small : [], properties);
         var meta = Box("meta", Version, level == "meta" ? small : [], iprp);
 
         Reading([.. level.Length == 0 ? small : [], .. meta]).Should().Throw<UnreadableImageException>()
-            .WithMessage("A HEIF box is smaller than its header.");
+            .WithMessage(SmallerThanItsHeader);
     }
 
     [Fact]

@@ -9,7 +9,8 @@ internal static class HeifCodedSize
 
     /// <summary>The pixels of the largest image any <c>ispe</c> property declares.</summary>
     /// <param name="file">The whole file.</param>
-    /// <exception cref="UnreadableImageException">No property declares a size.</exception>
+    /// <exception cref="UnreadableImageException">No property declares a size, or a box is smaller than its header.</exception>
+    /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
     public static ulong LargestPixels(ReadOnlySpan<byte> file)
     {
         var largest = LargestPixels(file, "metaiprpipcoispe"u8);

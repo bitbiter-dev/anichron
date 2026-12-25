@@ -1,12 +1,11 @@
 using Anichron.Worker.Ingestion.Proxy;
 using System.Text;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
 public sealed class IsoBoxTests
 {
-    private static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));
-
     private static string Walk(string hex)
     {
         ReadOnlySpan<byte> boxes = Hex(hex);
@@ -63,7 +62,7 @@ public sealed class IsoBoxTests
     {
         var act = () => Walk(hex);
 
-        act.Should().Throw<UnreadableImageException>().WithMessage("A HEIF box is smaller than its header.");
+        act.Should().Throw<UnreadableImageException>().WithMessage(SmallerThanItsHeader);
     }
 
     [Theory]

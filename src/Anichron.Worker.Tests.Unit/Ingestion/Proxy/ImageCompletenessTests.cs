@@ -1,4 +1,5 @@
 using Anichron.Worker.Ingestion.Proxy;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -10,8 +11,6 @@ public sealed class ImageCompletenessTests
     private const string PngEndsEarly = "The image data is incomplete: the file ends before the PNG's IEND chunk.";
     private const string GifEndsEarly = "The image data is incomplete: the file ends before the GIF's trailer.";
     private const string BmpEndsEarly = "The image data is incomplete: the file ends before the size its BMP header gives.";
-
-    private static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));
 
     // ==========================================================================
     // HEIF
@@ -61,7 +60,7 @@ public sealed class ImageCompletenessTests
     [Fact]
     public void EnsureHeif_BoxSmallerThanItsHeader_IsUnreadable()
         => CheckHeif(Hex("00000008 66726565 00000007 667265 00000008 66726565"))
-            .Should().Throw<UnreadableImageException>().WithMessage("A HEIF box is smaller than its header.");
+            .Should().Throw<UnreadableImageException>().WithMessage(SmallerThanItsHeader);
 
     // ==========================================================================
     // JPEG

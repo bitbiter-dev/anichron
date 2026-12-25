@@ -7,8 +7,6 @@ public sealed class HeifCanvasSizeTests
 {
     private const string unreadable = "The canvas of a composed HEIF image cannot be read.";
 
-    private static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));
-
     private static byte[] Infe(string idAndProtection, string type, byte version = 2)
         => Box("infe", [version, 0, 0, 0], Hex(idAndProtection), System.Text.Encoding.ASCII.GetBytes(type), [0]);
 
@@ -155,6 +153,20 @@ public sealed class HeifCanvasSizeTests
         act.Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
     }
 
+    [Theory]
+    [InlineData(1000, 600)]
+    [InlineData(1001, null)]
+    public void LargestPixels_LocationCount_IsHeldToWhatTheDecoderReads(int items, int? pixels)
+    {
+        var locations = string.Concat(Enumerable.Repeat("0001 0001 0000 0001 00000000 00000008", items));
+        var act = () => Pixels(Grid, Iloc($"01000000 4400 {items:X4} {locations}"), Idat("00000101 001E 0014"));
+
+        if (pixels is null)
+            act.Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
+        else
+            act().Should().Be((ulong)pixels);
+    }
+
     [Fact]
     public void LargestPixels_ItemsOfSeveralMetaBoxes_AreCountedApart()
     {
@@ -166,9 +178,9 @@ public sealed class HeifCanvasSizeTests
     [Fact]
     public void LargestPixels_BoxSmallerThanItsHeaderBeforeTheItems_IsUnreadable()
     {
-        var act = () => Pixels([0, 0, 0, 7, (byte)'f', (byte)'r', (byte)'e'], Grid, Iloc(inItemData), Idat("00000101 C350 C350"));
+        var act = () => Pixels(SevenByteBox, Grid, Iloc(inItemData), Idat("00000101 C350 C350"));
 
-        act.Should().Throw<UnreadableImageException>().WithMessage("A HEIF box is smaller than its header.");
+        act.Should().Throw<UnreadableImageException>().WithMessage(SmallerThanItsHeader);
     }
 
     [Fact]

@@ -17,7 +17,11 @@ internal static class HeifCanvasSize
 
     /// <summary>The pixels of the largest canvas; 0 when no image is composed.</summary>
     /// <param name="file">The whole file.</param>
-    /// <exception cref="UnreadableImageException">A composed image's canvas cannot be found.</exception>
+    /// <exception cref="UnreadableImageException">
+    /// A composed image's canvas cannot be found, the file lists more items than <see cref="ItemLimit"/>, or a box is smaller
+    /// than its header.
+    /// </exception>
+    /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
     public static ulong LargestPixels(ReadOnlySpan<byte> file)
     {
         try
@@ -59,7 +63,11 @@ internal static class HeifCanvasSize
         {
             var reader = new SequentialByteArrayReader(locations);
             var layout = LocationLayout.Read(reader);
-            for (var items = layout.ReadItemNumber(reader); items > 0; items--)
+            var items = layout.ReadItemNumber(reader);
+            if (items > ItemLimit)
+                throw TooManyItems();
+
+            for (; items > 0; items--)
             {
                 var item = layout.ReadItemNumber(reader);
                 var sizesAt = kinds.Where(sizeAt => composed.Contains((item, sizeAt))).ToArray();
@@ -101,7 +109,7 @@ internal static class HeifCanvasSize
             var entries = Boxes(list.AsSpan(4 + countSize), "infe"u8);
             left -= Math.Max(declared, entries.Count);
             if (left < 0)
-                throw new UnreadableImageException($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
+                throw TooManyItems();
 
             foreach (var entry in entries)
             {
@@ -148,6 +156,9 @@ internal static class HeifCanvasSize
         reader.Skip(sizeAt - 2);
         return wide ? (ulong)reader.GetUInt32() * reader.GetUInt32() : (ulong)reader.GetUInt16() * reader.GetUInt16();
     }
+
+    private static UnreadableImageException TooManyItems()
+        => new($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
 
     private static UnreadableImageException Unreadable(Exception? cause = null)
         => new("The canvas of a composed HEIF image cannot be read.", cause!);

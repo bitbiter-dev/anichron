@@ -41,7 +41,6 @@ internal static class TiffDirectory
         return largest;
     }
 
-    // A type the format does not allow here counts as the largest value.
     private static uint Value(ReadOnlySpan<byte> entry, bool bigEndian) => UInt16(entry[2..], bigEndian) switch
     {
         3 => UInt16(entry[8..], bigEndian),

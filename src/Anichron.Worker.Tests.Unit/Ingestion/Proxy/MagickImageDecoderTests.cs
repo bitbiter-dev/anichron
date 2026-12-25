@@ -1,6 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using ImageMagick;
 using System.Buffers.Binary;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -531,16 +532,32 @@ public sealed class MagickImageDecoderTests
     {
         var heif = EmbeddedFixtures.Read(fixture);
         var afterFileType = (int)BinaryPrimitives.ReadUInt32BigEndian(heif);
-        byte[] crafted = [.. heif[..afterFileType], 0, 0, 0, 7, (byte)'f', (byte)'r', (byte)'e', .. heif[afterFileType..]];
+        byte[] crafted = [.. heif[..afterFileType], .. SevenByteBox, .. heif[afterFileType..]];
 
-        return ShouldBeRefusedAsync(crafted, "A HEIF box is smaller than its header.");
+        return ShouldBeRefusedAsync(crafted, SmallerThanItsHeader);
+    }
+
+    [Theory]
+    [InlineData("exif-image.heif")]
+    [InlineData("exif-image.avif")]
+    public async Task DecodeAsync_HeifWithABoxEndingAfterTheBoxThatHoldsIt_ThrowsThatItsDataIsIncompleteAsync(string fixture)
+    {
+        var heif = Patched(EmbeddedFixtures.Read(fixture), b =>
+        {
+            var properties = b.AsSpan().IndexOf("iprp"u8) - 4;
+            BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(properties), (uint)(b.Length - properties));
+        });
+
+        var act = () => DecodeAsync(heif, Preview);
+
+        await act.Should().ThrowAsync<IncompleteImageException>();
     }
 
     [Theory]
     [InlineData("00000018667479706865696300000000686569636D696631")]
     [InlineData("0000001866747970617669660000000061766966 6D696631")]
     public Task DecodeAsync_HeifWithoutAPicture_ThrowsUnreadableWithoutDecodingAsync(string hex)
-        => ShouldBeRefusedAsync(Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal)), "The HEIF declares no coded size.");
+        => ShouldBeRefusedAsync(Hex(hex), "The HEIF declares no coded size.");
 
     [Theory]
     [InlineData("exif-image.heif")]
