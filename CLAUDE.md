@@ -73,6 +73,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 - **Logging:** `FakeLogger<T>`.
 - **EF:** `AnichronDbContexts.InMemory(...)` for data, `NpgsqlModel()` for model and SQL assertions; `freshModel: true` wherever a test asserts on the model.
 - **DI scopes:** `ScopeFactories.Providing(...)`, a real container.
+- **Users:** `TestUsers.New(...)`; name only the fields the test is about.
 
 **Architecture rules** live in `Anichron.Architecture.Tests.Unit` (ArchUnitNET). Adding one: `.claude/docs/design-process.md`, "Adding an architecture rule".
 
