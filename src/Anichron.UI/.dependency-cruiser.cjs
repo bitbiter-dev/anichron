@@ -1,3 +1,5 @@
+const contextReaders = require('./lint/context-readers.json');
+
 const testCode = ['^src/test/', '\\.test\\.tsx?$'];
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -47,12 +49,24 @@ module.exports = {
     {
       name: 'admin-calls-no-media',
       comment:
-        'The admin role reads no media (ADR 0033): an admin screen imports only api/admin/, problem and the generated types, so it cannot name the full ApiClient.',
+        'The admin role reads no media (ADR 0033): an admin screen imports only api/admin/, problem and the generated types, so it cannot name the full ApiClient, and nothing of app/, whose hooks hold it.',
       severity: 'error',
       from: { path: '^src/features/admin/', pathNot: testCode },
       to: {
-        path: '^src/api/',
+        path: '^src/(api|app)/',
         pathNot: '^src/api/(admin/[^/]+|problem|generated/(limits|v1))(\\.d)?\\.ts$',
+      },
+    },
+    {
+      name: 'admin-api-stays-admin',
+      comment:
+        'The admin role reads no media (ADR 0033): an admin data call imports only its own area and what every data call shares.',
+      severity: 'error',
+      from: { path: '^src/api/admin/', pathNot: testCode },
+      to: {
+        path: '^src/',
+        pathNot:
+          '^src/api/(admin/[^/]+|event-stream|gone|problem|session|generated/(limits|v1))\\.ts$',
       },
     },
     {
@@ -62,7 +76,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/features/admin/', pathNot: testCode },
       to: {
-        path: '^src/shared/((library-visit|media|use-browsing|use-hidden-several|use-hide-toggle|use-recovering)\\.ts|ui/(BlurhashCanvas|DayCircle|PlayerControls|PlayerDialog|PopFrame|ProxyImage|ThumbnailLink)\\.tsx)$',
+        path: `^src/shared/((library-visit|media|${contextReaders.media.join('|')})\\.ts|ui/(BlurhashCanvas|DayCircle|PlayerControls|PlayerDialog|PopFrame|ProxyImage|ThumbnailLink)\\.tsx)$`,
         reachable: true,
       },
     },

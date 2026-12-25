@@ -1,8 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
-import type { components, paths } from '../generated/v1';
+import type { components } from '../generated/v1';
 import { unlessGone, unlessMissing } from '../gone';
 import { type Authorized, noContent } from '../session';
+import type { AdminPaths } from './paths';
 
 export type AdminUser = components['schemas']['AdminUserResponse'];
 export type AdminUserDetail = components['schemas']['AdminUserDetailResponse'];
@@ -20,7 +21,7 @@ export interface Users {
   reset(id: string): Promise<PasswordReset | null>;
 }
 
-export function createUsers(client: Client<paths>, authorized: Authorized): Users {
+export function createUsers(client: Client<AdminPaths>, authorized: Authorized): Users {
   const path = (id: string) => ({ params: { path: { userId: id } } });
   return {
     list: (signal) => authorized((init) => client.GET('/api/v1/users', { ...init, signal })),

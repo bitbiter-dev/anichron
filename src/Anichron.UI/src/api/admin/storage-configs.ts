@@ -1,8 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Client } from 'openapi-fetch';
-import type { components, paths } from '../generated/v1';
+import type { components } from '../generated/v1';
 import { unlessMissing } from '../gone';
 import { noContent, type Authorized } from '../session';
+import type { AdminPaths } from './paths';
 
 type Schemas = components['schemas'];
 export type StorageConfig = Schemas['StorageConfigDto'];
@@ -17,7 +18,7 @@ export interface StorageConfigs {
 }
 
 export function createStorageConfigs(
-  client: Client<paths>,
+  client: Client<AdminPaths>,
   authorized: Authorized,
 ): StorageConfigs {
   const path = (id: string) => ({ params: { path: { configId: id } } });

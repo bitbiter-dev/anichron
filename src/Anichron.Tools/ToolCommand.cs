@@ -3,6 +3,7 @@ using Anichron.Tools.HandsOn;
 using Anichron.Tools.Land;
 using Anichron.Tools.MarkReady;
 using Anichron.Tools.Mutation;
+using Anichron.Tools.MutationRuns;
 using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Releasing;
@@ -43,6 +44,7 @@ internal static class ToolCommand
             ("land", LandTool.RunAsync),
             ("mutation-changed", MutationChangedTool.RunAsync),
             ("mutation-report", MutationReportTool.RunAsync),
+            ("mutation-runs", MutationRunsTool.RunAsync),
             ("ui-mutation", UiMutationTool.RunAsync),
             ("dod", DodTool.RunAsync),
             ("next-work", NextWorkTool.RunAsync),

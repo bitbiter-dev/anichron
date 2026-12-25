@@ -54,6 +54,17 @@ public sealed class ProcessRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task StreamAsync_GivesTheProcessTheEnvironmentOnTopOfItsOwn()
+    {
+        await using var output = new StringWriter();
+
+        await BoundedAsync(runner.StreamAsync(
+            "sh", ["-c", "echo \"$GREETING ${PATH:+and a path}\""], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken));
+
+        output.ToString().Should().Be("hello and a path\n");
+    }
+
+    [Fact]
     public async Task StreamAsync_RunsInTheWorkingDirectory_AndReadsBeyondAPipesBuffer()
     {
         await using var output = new StringWriter();

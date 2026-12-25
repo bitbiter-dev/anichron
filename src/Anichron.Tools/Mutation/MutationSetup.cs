@@ -18,6 +18,31 @@ internal sealed partial record MutationSetup(
     IReadOnlyList<string> SolutionFolders,
     IReadOnlyDictionary<string, IReadOnlyList<string>> TestInputs)
 {
+    /// <summary>The folders under <c>src/</c> that <paramref name="folder"/>'s project and its unit tests are built from, their own included.</summary>
+    /// <param name="src">The checkout's <c>src/</c>.</param>
+    /// <param name="folder">The project's folder.</param>
+    public static IReadOnlyList<string> BuiltFrom(string src, string folder)
+    {
+        var folders = new List<string>();
+        var open = new Queue<string>([folder, TestSubjects.TestsOf(folder)]);
+        while (open.TryDequeue(out var next))
+        {
+            var project = Path.Combine(src, next, $"{next}.csproj");
+            if (folders.Contains(next) || !File.Exists(project))
+                continue;
+            folders.Add(next);
+            foreach (var reference in XDocument.Load(project).Descendants("ProjectReference"))
+                open.Enqueue(Path.GetFileNameWithoutExtension(((string)reference.Attribute("Include")!).Replace('\\', '/')));
+        }
+
+        return folders;
+    }
+
+    /// <summary>The git pathspec of <paramref name="include"/>, a path or MSBuild glob under <c>src/</c>.</summary>
+    /// <param name="include">A key of <see cref="TestInputs"/>.</param>
+    public static string Pathspec(string include)
+        => $":({(include.Contains('*', StringComparison.Ordinal) ? "glob" : "literal")}){MutationOptions.Src}{include}";
+
     public static MutationSetup Read(string src)
     {
         using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(src, "stryker-config.json")));
