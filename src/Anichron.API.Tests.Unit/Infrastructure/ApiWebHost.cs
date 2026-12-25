@@ -27,6 +27,7 @@ internal sealed class ApiWebHost(Action<IWebHostBuilder>? configure = null) : We
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        Directory.Delete(contentRoot, recursive: true);
+        if (Directory.Exists(contentRoot))
+            Directory.Delete(contentRoot, recursive: true);
     }
 }

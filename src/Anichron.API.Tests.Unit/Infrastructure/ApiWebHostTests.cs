@@ -32,4 +32,13 @@ public sealed class ApiWebHostTests
 
         Directory.Exists(root).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task AHost_DisposedTwice_DisposesQuietlyAsync()
+    {
+        var host = new ApiWebHost();
+        await host.DisposeAsync();
+
+        await FluentActions.Awaiting(() => host.DisposeAsync().AsTask()).Should().NotThrowAsync();
+    }
 }
