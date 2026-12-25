@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -273,6 +274,15 @@ class Writing(InRoot):
         tags = subprocess.run(["exiftool", "-s3", "-DateTimeOriginal", "-Make", "-Model", "-ImageSize",
                                str(self.root / "mira/a.jpg")], check=True, capture_output=True, text=True).stdout
         self.assertEqual("2023:04:03 09:30:00\nAnichron\nTestbed Camera\n64x48\n", tags)
+
+    def test_an_oversized_png_declares_its_side_in_a_valid_header(self):
+        make = partial(testbed._still, seed=1, taken=None, lines=("a",), size=(64, 48))
+        testbed.write(File("mira/a.png", partial(testbed._oversized, make=make, side=50_000)))
+        result = subprocess.run(["exiftool", "-s3", "-validate", "-warning", "-ImageSize", str(self.root / "mira/a.png")],
+                                check=True, capture_output=True, text=True)
+        self.assertEqual("OK\n50000x50000\n", result.stdout)
+        header = (self.root / "mira/a.png").read_bytes()[12:33]
+        self.assertEqual(zlib.crc32(header[:17]), int.from_bytes(header[17:], "big"))
 
     def test_unchanged_only_when_its_recipe_and_its_bytes_are_as_last_made(self):
         _, _, digest = testbed.write(text("mira/notes.txt", "one\n"))

@@ -10,15 +10,22 @@ internal interface IUprightImageDecoder
 
 internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 
+/// <summary>The pixels a format can make its decoder hold beyond the picture's own size.</summary>
+/// <param name="original">The whole file.</param>
+internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
+
 internal sealed class MagickImageDecoder : IUprightImageDecoder
 {
-    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete);
+    /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
+    internal const ulong PixelBudget = 250_000_000;
+
+    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete, HiddenPixels? HiddenPixels = null);
 
     public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
         kind.EnsureComplete?.Invoke(original);
-        var image = Read(original, kind.Format, bounds);
+        var image = Read(original, kind, bounds);
         Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }
@@ -49,12 +56,15 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp),
-        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null),
+        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffTileSize.Pixels),
         [(byte)'B', (byte)'M', ..] => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
-        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif),
-        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif),
+        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),
+        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
+
+    private static ulong HeifPixels(ReadOnlySpan<byte> heif)
+        => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));
 
     private static bool IsHeicStill(byte[] original)
         => MajorBrand(original) is [(byte)'h', (byte)'e', (byte)'i', (byte)'c']
@@ -66,13 +76,15 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
     private static ReadOnlySpan<byte> MajorBrand(byte[] original)
         => original is [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p', _, _, _, _, ..] ? original.AsSpan(8, 4) : [];
 
-    private static MagickImage Read(byte[] original, MagickFormat format, IReadOnlyCollection<ProxyBound> bounds)
+    private static MagickImage Read(byte[] original, Kind kind, IReadOnlyCollection<ProxyBound> bounds)
     {
         try
         {
-            var settings = new MagickReadSettings { Format = format };
-            if (format == MagickFormat.Jpeg && bounds.Count > 0)
-                settings.SetDefines(new JpegReadDefines { Size = DecodeSize(original, bounds) });
+            var settings = new MagickReadSettings { Format = kind.Format };
+            var header = new MagickImageInfo(original, settings);
+            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, kind.HiddenPixels?.Invoke(original) ?? 0));
+            if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
+                settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
             return new MagickImage(original, settings);
         }
         catch (MagickCorruptImageErrorException ex)
@@ -81,9 +93,14 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         }
     }
 
-    private static MagickGeometry DecodeSize(byte[] original, IReadOnlyCollection<ProxyBound> bounds)
+    private static void EnsureWithinBudget(ulong pixels)
     {
-        var header = new MagickImageInfo(original, new MagickReadSettings { Format = MagickFormat.Jpeg });
+        if (pixels > PixelBudget)
+            throw new UnreadableImageException($"The picture declares {pixels} pixels, more than the {PixelBudget} the Worker decodes.");
+    }
+
+    private static MagickGeometry DecodeSize(MagickImageInfo header, IReadOnlyCollection<ProxyBound> bounds)
+    {
         var stored = new PixelSize((int)header.Width, (int)header.Height);
         var largest = bounds.Select(b => b.FitTo(stored)).MaxBy(t => (long)t.Width * t.Height);
         return new MagickGeometry((uint)largest.Width, (uint)largest.Height);

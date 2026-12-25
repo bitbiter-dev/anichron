@@ -79,6 +79,9 @@ internal sealed partial class FfmpegVideoProcessor(
         string[] arguments =
         [
             .. source.Arguments,
+            "-map_metadata", "-1",
+            "-map_chapters", "-1",
+            "-sn", "-dn",
             "-vf", bt709 is null ? scale : $"{scale},{bt709}",
             .. codec.EncodeArguments(encoder),
             "-b:v", $"{options.Value.VideoBitrateKbps}k",

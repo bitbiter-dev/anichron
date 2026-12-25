@@ -1,5 +1,6 @@
 using Anichron.Worker.Ingestion.Proxy;
 using ImageMagick;
+using System.Buffers.Binary;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -420,6 +421,117 @@ public sealed class MagickImageDecoderTests
         var thrown = (await act.Should().ThrowAsync<UnreadableImageException>()).Which;
         thrown.InnerException.Should().BeAssignableTo<MagickException>()
             .Which.Message.Should().Be(thrown.Message);
+    }
+
+    // ==========================================================================
+    // Pixel budget
+    // ==========================================================================
+
+    private static byte[] DeclaringTooMuch(string kind) => kind switch
+    {
+        "jpeg" => JpegDeclaring(50000, 50000),
+        "png" => [.. Convert.FromHexString("89504E470D0A1A0A0000000D49484452000061A90000271008020000007932862F"), .. EmbeddedFixtures.Read("exif-image.png")[33..]],
+        "gif" => Convert.FromHexString("474946383961FFFFFFFF800000000000FFFFFF2C00000000FFFFFFFF0002024401003B"),
+        "webp" => Convert.FromHexString("524946461A000000574542505650384C0D0000002FFFFFFF0F000000000000000000"),
+        "bmp" => Patched(EmbeddedFixtures.Read("exif-image.bmp"), b =>
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(18), 50000);
+            BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(22), 50000);
+        }),
+        "tiff" => TiffDeclaring(25001, 10000),
+        "tiff-tile" => Convert.FromHexString("49492A00080000000A000001030001000000080000000101030001000000080000000201030001000000080000000301030001000000010000000601030001000000010000001501030001000000010000004201040001000000903E00004301040001000000903E0000440104000100000086000000450104000100000008000000000000000000000000000000"),
+        "heic" => WithEveryCodedSize("exif-image.heif", 30000, 30000),
+        "avif" => WithEveryCodedSize("exif-image.avif", 30000, 30000),
+        "avif-grid" => WithEveryCodedSize("avif-grid.avif", 30000, 30000),
+        "avif-grid-canvas" => Patched(EmbeddedFixtures.Read("avif-grid.avif"), b =>
+            Convert.FromHexString("C350C350").CopyTo(b, b.AsSpan().IndexOf(Convert.FromHexString("0000040004000302")) + 4)),
+        "avif-cropped" => WithEveryCodedSize("avif-clap-irot90-imir1.avif", 30000, 30000),
+        _ => throw new InvalidOperationException($"Not a kind: {kind}."),
+    };
+
+    private static byte[] Patched(byte[] original, Action<byte[]> patch)
+    {
+        patch(original);
+        return original;
+    }
+
+    private static byte[] JpegDeclaring(ushort width, ushort height)
+    {
+        using var source = new MagickImage(MagickColors.Red, 8, 8);
+        return Patched(source.ToByteArray(MagickFormat.Jpeg), jpeg =>
+        {
+            var frame = jpeg.AsSpan().IndexOf([(byte)0xFF, (byte)0xC0]);
+            BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(frame + 5), height);
+            BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(frame + 7), width);
+        });
+    }
+
+    private static byte[] TiffDeclaring(ushort width, ushort height)
+    {
+        using var source = new MagickImage(MagickColors.Red, 3, 2);
+        source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
+        return Patched(source.ToByteArray(MagickFormat.Tiff), tiff =>
+        {
+            var directory = (int)BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4));
+            for (var entry = directory + 2; entry < directory + 2 + (12 * tiff[directory]); entry += 12)
+            {
+                var tag = BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(entry));
+                if (tag is 256 or 257)
+                    BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(entry + 8), tag == 256 ? width : height);
+            }
+        });
+    }
+
+    private static byte[] WithEveryCodedSize(string fixture, uint width, uint height)
+        => Patched(EmbeddedFixtures.Read(fixture), heif =>
+        {
+            for (var at = heif.AsSpan().IndexOf("ispe"u8); at < heif.Length - 16; at++)
+            {
+                if (!heif.AsSpan(at, 4).SequenceEqual("ispe"u8))
+                    continue;
+                BinaryPrimitives.WriteUInt32BigEndian(heif.AsSpan(at + 8), width);
+                BinaryPrimitives.WriteUInt32BigEndian(heif.AsSpan(at + 12), height);
+            }
+        });
+
+    [Theory]
+    [InlineData("jpeg", 2500000000)]
+    [InlineData("png", 250010000)]
+    [InlineData("gif", 4294836225)]
+    [InlineData("webp", 268435456)]
+    [InlineData("bmp", 2500000000)]
+    [InlineData("tiff", 250010000)]
+    [InlineData("tiff-tile", 256512256)]
+    [InlineData("heic", 900000000)]
+    [InlineData("avif", 900000000)]
+    [InlineData("avif-grid", 900000000)]
+    [InlineData("avif-grid-canvas", 2500000000)]
+    [InlineData("avif-cropped", 900000000)]
+    public async Task DecodeAsync_HeaderDeclaresMoreThanTheBudget_ThrowsUnreadableWithoutDecodingAsync(string kind, long pixels)
+    {
+        var act = () => DecodeAsync(DeclaringTooMuch(kind), Preview);
+
+        (await act.Should().ThrowAsync<UnreadableImageException>()
+            .WithMessage($"The picture declares {pixels} pixels, more than the 250000000 the Worker decodes."))
+            .Which.InnerException.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(25000, 10000, 3125, 1250)]
+    [InlineData(16320, 12240, 2040, 1530)]
+    public async Task DecodeAsync_JpegWithinTheBudget_DecodesAsync(ushort width, ushort height, int decodedWidth, int decodedHeight)
+    {
+        using var image = await DecodeAsync(JpegDeclaring(width, height), Preview);
+
+        image.Size.Should().Be(new PixelSize(decodedWidth, decodedHeight));
+    }
+
+    [Fact]
+    public async Task DecodeAsync_JpegOneColumnOverTheBudget_ThrowsUnreadableAsync()
+    {
+        var act = () => DecodeAsync(JpegDeclaring(25001, 10000), Preview);
+
+        await act.Should().ThrowAsync<UnreadableImageException>().WithMessage("The picture declares 250010000 pixels*");
     }
 
     private static void ShouldBeClose(IMagickColor<byte> colour, int red, int green, int blue)
