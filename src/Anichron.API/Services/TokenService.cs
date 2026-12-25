@@ -15,7 +15,7 @@ public interface ITokenService
     /// <summary>
     /// Ends the session of <paramref name="rawToken"/> when it is <paramref name="userId"/>'s, as a refresh would treat it:
     /// an active token is marked revoked, a token rotated last within the window has its successor marked revoked, for the
-    /// caller to save; any other rotated token revokes every session of the user at once.
+    /// caller to save; a replayed token revokes every session of the user at once. Runs under the user's lock.
     /// </summary>
     /// <param name="userId">The signed-in caller.</param>
     /// <param name="rawToken">The refresh token.</param>
@@ -24,6 +24,7 @@ public interface ITokenService
 }
 
 public sealed class TokenService(
+    IUserRepository users,
     IRefreshTokenRepository tokens,
     IClock clock,
     IGuidFactory guidFactory,
@@ -42,48 +43,44 @@ public sealed class TokenService(
     }
 
     public async Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct)
-        => TryHashPresentedToken(rawToken) is { } tokenHash
-            ? await RefreshAsync(tokenHash, retryALostRotation: true, ct)
-            : new RefreshTokenInvalid();
+    {
+        if (TryHashPresentedToken(rawToken) is not { } tokenHash || await tokens.FindUserIdByHashAsync(tokenHash, ct) is not { } userId)
+            return new RefreshTokenInvalid();
 
-    private async Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(
-        string tokenHash, bool retryALostRotation, CancellationToken ct)
+        return await users.ChangeAccountAsync(userId, (user, _) => RefreshLockedAsync(user, tokenHash, ct), ct);
+    }
+
+    private async Task<ServiceResult<AuthTokens, IRefreshError>> RefreshLockedAsync(User? user, string tokenHash, CancellationToken ct)
     {
         var now = clock.GetCurrentInstant();
-
-        var stored = await tokens.FindByHashWithUserAsync(tokenHash, ct);
-
-        if (stored is null or { RevokedAt: not null, ReplacedById: null })
+        if (user is null || await tokens.FindByHashAsync(tokenHash, ct) is not { } stored)
             return new RefreshTokenInvalid();
 
-        var rotating = stored.RevokedAt is { } revokedAt ? JustRotatedInto(stored, revokedAt, now) : stored;
-        if (rotating is null)
-            return await RevokeEverySessionAsync(stored.UserId, now, ct);
+        var (live, replayed) = Presented(stored, now);
+        if (replayed)
+            await tokens.RevokeAllActiveByUserIdAsync(user.Id, now, ct);
 
-        if (stored.ExpiresAt <= now)
+        if (live is null || stored.ExpiresAt <= now)
             return new RefreshTokenInvalid();
 
-        if (stored.User.IsDisabled)
+        if (user.IsDisabled)
             return new AccountDisabled();
 
-        var (successor, issued) = NewSession(stored.User);
-        if (await tokens.RotateAsync(rotating.Id, successor, ct) == TokenRotation.Rotated)
-            return issued;
-
-        if (retryALostRotation && rotating == stored)
-            return await RefreshAsync(tokenHash, retryALostRotation: false, ct);
-
-        return await RevokeEverySessionAsync(stored.UserId, now, ct);
+        var (successor, issued) = NewSession(user);
+        tokens.Add(successor);
+        live.RevokedAt = successor.CreatedAt;
+        live.ReplacedById = successor.Id;
+        return issued;
     }
 
-    private static RefreshToken? JustRotatedInto(RefreshToken stored, Instant revokedAt, Instant now)
-        => stored.ReplacedBy is { RevokedAt: null } successor && now - revokedAt <= JustRotatedWindow ? successor : null;
-
-    private async Task<ServiceResult<AuthTokens, IRefreshError>> RevokeEverySessionAsync(Guid userId, Instant now, CancellationToken ct)
-    {
-        await tokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
-        return new RefreshTokenInvalid();
-    }
+    private static (RefreshToken? Live, bool Replayed) Presented(RefreshToken stored, Instant now)
+        => stored switch
+        {
+            { RevokedAt: null } => (stored, false),
+            { ReplacedById: null } or { ReplacedBy: { RevokedAt: not null, ReplacedById: null } } => (null, false),
+            { ReplacedBy: { RevokedAt: null } successor } when now - stored.RevokedAt <= JustRotatedWindow => (successor, false),
+            _ => (null, true),
+        };
 
     private (RefreshToken Stored, AuthTokens Issued) NewSession(User user)
     {
@@ -107,15 +104,15 @@ public sealed class TokenService(
         if (TryHashPresentedToken(rawToken) is not { } tokenHash)
             return;
         var stored = await tokens.FindByHashAsync(tokenHash, ct);
-        if (stored is null || stored.UserId != userId || stored is { RevokedAt: not null, ReplacedById: null })
+        if (stored is null || stored.UserId != userId)
             return;
 
         var now = clock.GetCurrentInstant();
-        var ending = stored.RevokedAt is { } revokedAt ? JustRotatedInto(stored, revokedAt, now) : stored;
-        if (ending is null)
+        var (live, replayed) = Presented(stored, now);
+        if (replayed)
             await tokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
-        else
-            ending.RevokedAt = now;
+
+        live?.RevokedAt = now;
     }
 
     private static string GenerateRefreshToken()

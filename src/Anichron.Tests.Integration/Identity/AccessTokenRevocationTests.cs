@@ -246,7 +246,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         => new(new EfUserRepository(db), Clock(), Guids(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db));
 
     private static TokenService TokenService(AnichronDbContext db) => new(
-        new EfRefreshTokenRepository(db), Clock(), Guids(),
+        new EfUserRepository(db), new EfRefreshTokenRepository(db), Clock(), Guids(),
         Options.Create(new JwtSettings { AccessTokenMinutes = 15, RefreshTokenDays = 30 }),
         Substitute.For<IJwtFactory>());
 

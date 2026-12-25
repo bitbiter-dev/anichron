@@ -1,26 +1,14 @@
-using Anichron.API.Services;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
 
 /// <summary>The API's own pipeline, from <c>Program</c>, answering a caller that is not signed in.</summary>
-[Collection(ProgramHosts.Name)]
 public sealed class SignedOutPipelineTests
 {
-    private static WebApplicationFactory<AuthService> Factory()
-        => new WebApplicationFactory<AuthService>().WithWebHostBuilder(web => web
-            .UseEnvironment("Development")
-            .UseSetting("Jwt:Secret", "signed-out-pipeline-test-secret-at-least-32-bytes")
-            .UseSetting("POSTGRES_CONNECTION:HOST", "unreachable.invalid")
-            .UseSetting("POSTGRES_CONNECTION:DBNAME", "anichron")
-            .UseSetting("POSTGRES_CONNECTION:USER", "anichron")
-            .UseSetting("POSTGRES_CONNECTION:PASSWORD", "anichron"));
-
     private static async Task<HttpStatusCode> SendAsync(HttpMethod method, string path, HttpContent? content = null)
     {
-        await using var factory = Factory();
+        await using var factory = new ApiWebHost(web => web.UseEnvironment("Development"));
         using var client = factory.CreateClient();
         using var request = new HttpRequestMessage(method, path) { Content = content };
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);

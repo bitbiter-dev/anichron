@@ -15,9 +15,16 @@ state="$work/state"
 # psql answers with the lines of $state/answers in turn, the last one again and again; with $state/slow-end
 # it goes on for a moment after its answer. A fake curl is the API: each request's path, token and body is
 # a line of $state/requests. $state/clipboard and $state/opened are what pbcopy and open were given.
+# $state/left-ps, left-volume and left-network are what an earlier run left.
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 args=" $* "
+if [ "$1" != compose ]; then
+  [[ "$args" = *' --filter label=com.docker.compose.project=anichron-release '* ]] || exit 9
+  [ ! -e "$FAKE_STATE/list-$1-fails" ] || { echo "$1: no" >&2; exit 1; }
+  [ ! -e "$FAKE_STATE/left-$1" ] || echo left
+  exit 0
+fi
 [ "$1 $2 $3" = 'compose --progress quiet' ] || { [ "$1" = compose ] && [ "$2" = --env-file ]; } || exit 9
 command=''
 for word in "$@"; do
@@ -74,6 +81,7 @@ chmod +x "$work/bin"/*
 fresh() {
   rm -rf "$state"
   mkdir "$state"
+  touch "$state/left-ps"
   echo 'Succeeded|8' >"$state/answers"
   cat >"$state/ps" <<'PS'
 {"Service":"anichron-api","State":"running","Health":"healthy","ExitCode":0}
@@ -226,6 +234,27 @@ fresh
 out=$(run stop 2>&1); status=$?
 assert_ran 'stop removes the stack' 0 '' "$status" "$out"
 assert_eq 'stop does nothing else' 'down ' "$(commands)"
+
+for kind in volume network; do
+  fresh
+  rm "$state/left-ps"
+  touch "$state/left-$kind"
+  run stop >/dev/null 2>&1
+  assert_eq "stop removes a $kind alone" 'down ' "$(commands)"
+done
+
+fresh
+rm "$state/left-ps"
+out=$(run stop 2>&1); status=$?
+assert_ran 'with nothing left, stop exits 0' 0 '' "$status" "$out"
+assert_no_path 'and asks for no removal' "$state/calls"
+
+for kind in ps volume network; do
+  fresh
+  touch "$state/list-$kind-fails"
+  out=$(run stop 2>&1); status=$?
+  assert_ran "a docker that cannot list what is left ($kind) says so" 1 'cannot remove the stack' "$status" "$out"
+done
 
 fresh
 touch "$state/down-fails"
