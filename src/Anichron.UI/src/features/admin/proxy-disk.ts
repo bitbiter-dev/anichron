@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Worker } from '../../api/workers';
+import type { Worker } from '../../api/admin/workers';
 
 const bytesPerGigabyte = 1_000_000_000;
 
