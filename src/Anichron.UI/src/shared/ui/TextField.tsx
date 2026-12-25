@@ -13,7 +13,7 @@ import { usePinned } from './pinned';
 import { focusVariant, tv } from './tv';
 
 export const inputStyles = tv({
-  base: 'min-h-11 rounded-field border border-border bg-surface px-3 text-fg',
+  base: 'min-h-11 rounded-field border border-border px-3 text-fg field-well',
   variants: {
     isHovered: { true: 'border-fg-muted' },
     ...focusVariant,

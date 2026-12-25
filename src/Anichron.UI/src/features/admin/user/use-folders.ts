@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import { type StorageConfig, storageConfigsKey } from '../../../api/storage-configs';
+import { type StorageConfig, storageConfigsKey } from '../../../api/admin/storage-configs';
 import { useOpenRow } from '../../../shared/use-swipe-row';
 import { useConfirmation } from '../../../shared/use-confirmation';
 import { useCount } from '../../../shared/use-count';
 import { actFailure, actionOf, askingOf, type Action, type Prompt } from './storage';
+import { useAdminContext } from '../use-admin-context';
 
 interface Question {
   prompt: Prompt;
@@ -14,7 +14,7 @@ interface Question {
 }
 
 export function useFolders() {
-  const { api, queryClient } = useRouter().options.context;
+  const { api, queryClient } = useAdminContext();
   const swiped = useOpenRow();
   const act = useMutation({
     mutationFn: ({ action, id }: { action: Action; id: string }) =>

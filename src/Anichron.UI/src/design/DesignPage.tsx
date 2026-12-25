@@ -38,6 +38,8 @@ import { Band } from '../shared/ui/Band';
 import { FoldAction, Folded } from '../shared/ui/Folded';
 import { Headline, HubPage } from '../shared/ui/HubPage';
 import { PillAction } from '../shared/ui/PillAction';
+import { StackFace } from '../features/settings/StackFace';
+import { blurhashOf } from '../shared/blurhash';
 import { Switch } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
@@ -75,6 +77,7 @@ import {
   SampleCard,
   SamplePicture,
   SwipeDemo,
+  SwipeRowsDemo,
   Tile,
   ToastSample,
 } from './samples';
@@ -421,13 +424,41 @@ function Components({ theme }: { theme: Theme }) {
       <States title="Recent day">
         <State name="on the band: unseen, seen, earlier" wide>
           <span className="no-scrollbar flex w-full gap-4 overflow-x-auto px-4 py-3 glass-band">
-            <DayCircle unseen picture={<SamplePicture />} />
+            <DayCircle unseen picture={<SamplePicture />} blurhash={tileMemory.blurhash} />
             <DayCircle unseen={false} picture={<SamplePicture />} />
             <EarlierButton label="Earlier" disabled={false} loading={false} onPress={nothing} />
           </span>
         </State>
         <State name="on the surface: unseen">
           <DayCircle unseen picture={<SamplePicture />} />
+        </State>
+      </States>
+      <States title="Library stack">
+        <State name="with memories, new">
+          <div className="flex w-24 flex-col gap-2">
+            <StackFace
+              name="Removed"
+              total="3"
+              empty={false}
+              fresh
+              covers={Array.from({ length: 3 }, () => ({
+                thumbnail: null,
+                hash: blurhashOf(tileMemory),
+              }))}
+              state={{}}
+            />
+          </div>
+        </State>
+        <State name="empty">
+          <div className="flex w-24 flex-col gap-2">
+            <StackFace
+              name="Undated"
+              total="0"
+              empty
+              covers={[{ thumbnail: null, hash: null }]}
+              state={{}}
+            />
+          </div>
         </State>
       </States>
       <States title="Player focus" />
@@ -596,6 +627,9 @@ function Components({ theme }: { theme: Theme }) {
         </State>
         <State name="open, busy">
           <SwipeDemo open busy />
+        </State>
+        <State name="several, the first and last open">
+          <SwipeRowsDemo />
         </State>
       </States>
       <States title="Two-sided switch">

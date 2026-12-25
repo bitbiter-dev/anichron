@@ -7,7 +7,7 @@ export const tabLook =
   'relative flex min-h-11 w-(--tab-width) shrink-0 items-center justify-center rounded-full text-fg';
 
 const pillStyles = tv({
-  base: 'flex h-(--pill-height) w-(--pill-width) rounded-full p-(--pill-padding) glass-card touch-pan-y [--pill-width:calc(var(--tabs)*var(--tab-width)+2*var(--pill-padding))]',
+  base: 'flex h-(--pill-height) w-(--pill-width) rounded-full p-(--pill-padding) glass-float touch-pan-y [--pill-width:calc(var(--tabs)*var(--tab-width)+2*var(--pill-padding))]',
 });
 
 const knobStyles =

@@ -131,8 +131,9 @@ services:
   # - Set WORKER__USER to the email or username of the user.
   # - Mount only that user's storage folder, at /data/originals/<user>, and
   #   set WORKER__ROOTPATH to the same container path.
-  # - The worker runs as its image's user, which must own the proxy folder
-  #   (docs/self-hosting.md, "Storage").
+  # - The worker runs as WORKER_RUN_AS, a uid:gid pair, or as its image's user
+  #   when that is empty. That user must own the proxy folder and be able to
+  #   read every user's originals (docs/self-hosting.md, "Storage").
   # - Remove the `devices` and `group_add` blocks if you have no Intel GPU.
   #   With one, set RENDER_GID to the group of its render node:
   #     stat -c %g /dev/dri/renderD128
@@ -146,6 +147,7 @@ services:
     container_name: anichron-worker
     hostname: anichron-worker
     restart: unless-stopped
+    user: "${WORKER_RUN_AS:-}"
     devices:
       - /dev/dri:/dev/dri  # Intel QuickSync passthrough — remove if no Intel GPU
     group_add:
@@ -161,6 +163,7 @@ services:
       POSTGRES_CONNECTION__USER: *runtime_role
       POSTGRES_CONNECTION__PASSWORD_FILE: /run/secrets/db_runtime_pw
       TZ: ${TZ}
+      WORKER_RUN_AS: ${WORKER_RUN_AS:-}  # Read by the command that gives away the proxy folder
       WORKER__USER: ${WORKER_USER}  # Email or username of the user this worker processes
       WORKER__ROOTPATH: /data/originals/alice  # Container path, must match the mount below
       # Optional overrides (defaults shown):

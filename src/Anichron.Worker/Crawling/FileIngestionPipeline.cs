@@ -6,6 +6,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Startup;
 using Microsoft.Extensions.Options;
 using NodaTime;
 using System.Collections.Concurrent;
@@ -28,6 +29,7 @@ internal sealed partial class FileIngestionPipeline(
     IOptions<WorkerSettings> workerOptions,
     IGuidFactory guidFactory,
     ProxyDisk proxyDisk,
+    ProcessUserId processUserId,
     ILogger<FileIngestionPipeline> logger) : IFileIngestionPipeline
 {
     private readonly WorkerSettings settings = workerOptions.Value;
@@ -133,6 +135,13 @@ internal sealed partial class FileIngestionPipeline(
                 [.. fileSystem.Directory.EnumerateDirectories(directory)
                     .Where(subdirectory => !exclusions.IsExcludedDirectory(fileSystem.Path.GetFileName(subdirectory))
                         && !SkipsAsLink(subdirectory, rootPath, tally))]);
+        }
+        catch (UnauthorizedAccessException ex) when (directory == rootPath)
+        {
+            throw new UnauthorizedAccessException(
+                $"The Worker runs as uid {processUserId()}, which may not read the storage root {rootPath}. "
+                + "docs/self-hosting.md, \"Storage\", says how to give it access.",
+                ex);
         }
         catch (Exception ex) when (directory != rootPath && ex is UnauthorizedAccessException or IOException)
         {

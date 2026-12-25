@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import type { WorkItem } from '../../../api/work-items';
-import type { WorkSchedule, WorkScheduleLine } from '../../../api/work-schedules';
+import type { WorkItem } from '../../../api/admin/work-items';
+import type { WorkSchedule, WorkScheduleLine } from '../../../api/admin/work-schedules';
 import { loadFailure } from '../../../shared/failure';
 import { daysAndHours, schedulesKey, stateOf, timeOf } from './schedule';
 import { useOpen } from './use-open';
 import { kindLabel, pollEvery, soonOf } from './view';
+import { useAdminContext } from '../use-admin-context';
 
 function tierOf(line: WorkScheduleLine) {
   return line.served === false ? 0 : stateOf(line).tier;
@@ -79,7 +79,7 @@ function rowOf(t: TFunction, schedule: WorkSchedule) {
 }
 
 export function useSchedules(show: (item: WorkItem) => void) {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const { t } = useTranslation();
   const schedules = useQuery({
     queryKey: schedulesKey(),

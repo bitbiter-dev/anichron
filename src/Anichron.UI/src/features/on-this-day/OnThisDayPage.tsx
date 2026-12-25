@@ -81,7 +81,7 @@ function DayScreen({ today }: { today: string }) {
   const tray = useRecentDays(today);
   return (
     <>
-      <ul className="-mx-4 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-1">
+      <ul className="-mx-4 -mb-8 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-9">
         <Today date={today} firstScreenShown={!tray.loading} />
       </ul>
       <RecentDays tray={tray} />
@@ -128,7 +128,7 @@ function Day({ date, view, retry, firstScreenShown }: DayProps) {
   );
 }
 
-const cardPlace = 'flex w-[72%] shrink-0 snap-start flex-col justify-center sm:w-64';
+const cardPlace = 'flex w-3/4 max-w-78 shrink-0 snap-start flex-col justify-center';
 
 function CardSkeleton() {
   return (

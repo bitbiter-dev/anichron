@@ -10,7 +10,7 @@ import { usePinned } from './pinned';
 import { focusVariant, tv } from './tv';
 
 const sliderThumbStyles = tv({
-  base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--shadow-glass)',
+  base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--elevation-resting)',
   variants: { ...focusVariant },
 });
 

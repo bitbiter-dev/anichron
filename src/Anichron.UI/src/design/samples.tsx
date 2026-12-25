@@ -42,37 +42,60 @@ export function SampleCard({ busy, state }: { busy?: boolean; state?: Interactio
       busy={busy}
       state={state}
       name="On This Day"
-      pictures={[{ key: 0, source: snow, date: '11 Dec 2021', shown: true }]}
+      pictures={[
+        {
+          key: 0,
+          source: snow,
+          blurhash: tileMemory.blurhash,
+          date: '11 Dec 2021',
+          shown: true,
+        },
+      ]}
     />
   );
 }
 
-export function SwipeDemo({
-  open: initial = false,
-  busy = false,
-}: {
+interface SwipeDemoProps {
   open?: boolean;
   busy?: boolean;
-}) {
+}
+
+export function SwipeDemo(props: SwipeDemoProps) {
+  return (
+    <Band layout="flush">
+      <SwipeDemoRow {...props} />
+    </Band>
+  );
+}
+
+export function SwipeRowsDemo() {
+  return (
+    <Band layout="flush">
+      <SwipeDemoRow open />
+      <SwipeDemoRow />
+      <SwipeDemoRow open />
+    </Band>
+  );
+}
+
+function SwipeDemoRow({ open: initial = false, busy = false }: SwipeDemoProps) {
   const [open, setOpen] = useState(initial);
   return (
-    <Band>
-      <SwipeRow
-        open={open}
-        onOpenChange={setOpen}
-        isDisabled={false}
-        busy={busy}
-        actions={[
-          { label: 'Disable', icon: PowerOff, tone: 'neutral', onPress: nothing },
-          { label: 'Remove', icon: Trash2, tone: 'danger', onPress: nothing },
-        ]}
-      >
-        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
-          <span>/holidays</span>
-          <span className="text-small text-fg-muted">1,204 photos and videos</span>
-        </div>
-      </SwipeRow>
-    </Band>
+    <SwipeRow
+      open={open}
+      onOpenChange={setOpen}
+      isDisabled={false}
+      busy={busy}
+      actions={[
+        { label: 'Disable', icon: PowerOff, tone: 'neutral', onPress: nothing },
+        { label: 'Remove', icon: Trash2, tone: 'danger', onPress: nothing },
+      ]}
+    >
+      <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5">
+        <span>/holidays</span>
+        <span className="text-small text-fg-muted">1,204 photos and videos</span>
+      </div>
+    </SwipeRow>
   );
 }
 

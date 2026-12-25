@@ -4,16 +4,25 @@
       var(--color-surface) calc(env(safe-area-inset-top) + 1rem),
       transparent calc(env(safe-area-inset-top) + 5rem)
     ),
-    radial-gradient(60% 50% at 15% 20%, var(--color-backdrop-accent), transparent),
-    radial-gradient(60% 50% at 90% 85%, var(--color-backdrop-warm), transparent),
-    radial-gradient(50% 40% at 85% 15%, var(--color-backdrop-cool), transparent),
+    radial-gradient(
+      60% 50% at 15% 20%,
+      light-dark(var(--color-backdrop-accent), var(--tint-accent)),
+      transparent
+    ),
+    radial-gradient(
+      60% 50% at 90% 85%,
+      light-dark(var(--color-backdrop-warm), var(--tint-warm)),
+      transparent
+    ),
+    radial-gradient(
+      50% 40% at 85% 15%,
+      light-dark(var(--color-backdrop-cool), var(--tint-cool)),
+      transparent
+    ),
     var(--color-surface);
 }
 
 @utility settings-backdrop {
-  --tint-accent: color-mix(in srgb, var(--color-backdrop-accent) 55%, var(--color-surface));
-  --tint-cool: color-mix(in srgb, var(--color-backdrop-cool) 50%, var(--color-surface));
-  --tint-warm: color-mix(in srgb, var(--color-backdrop-warm) 45%, var(--color-surface));
   background: linear-gradient(
     135deg,
     var(--tint-accent) 0%,
@@ -31,13 +40,18 @@
   box-shadow: var(--shadow-glass);
 
   @supports not (backdrop-filter: blur(1px)) {
-    background: var(--color-surface-raised);
+    background: var(--glass-solid);
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    background: var(--color-surface-raised);
+    background: var(--glass-solid);
     backdrop-filter: none;
   }
+}
+
+@utility glass-float {
+  @apply glass-card;
+  box-shadow: var(--shadow-float);
 }
 
 @utility glass-band {
@@ -47,23 +61,19 @@
   box-shadow: var(--shadow-band);
 
   @supports not (backdrop-filter: blur(1px)) {
-    --badge-ring: var(--color-surface-raised);
-    background: var(--color-surface-raised);
+    --badge-ring: var(--glass-solid);
+    background: var(--glass-solid);
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    --badge-ring: var(--color-surface-raised);
-    background: var(--color-surface-raised);
+    --badge-ring: var(--glass-solid);
+    background: var(--glass-solid);
     backdrop-filter: none;
   }
 }
 
 @utility band-stripe {
-  background: color-mix(
-    in srgb,
-    var(--color-fg) calc(var(--band-stripe-opacity) * 100%),
-    transparent
-  );
+  background: var(--band-stripe);
 }
 
 @utility tab-knob {
@@ -78,8 +88,38 @@
   }
 }
 
-@utility lift-accent {
-  box-shadow: var(--shadow-accent);
+@utility dome {
+  background-image: var(--dome);
+  box-shadow: var(--shadow-dome);
+}
+
+@utility track-well {
+  background: var(--track);
+  box-shadow:
+    inset 0 1px 2px var(--well-shade),
+    var(--well-rim);
+}
+
+@utility segment-knob {
+  background: var(--color-segment);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--elevation-resting);
+}
+
+@utility field-well {
+  background: var(--field);
+  box-shadow:
+    inset 0 1px 2px var(--well-shade),
+    var(--well-lip);
+}
+
+@utility shelf-well {
+  background: var(--shelf);
+  box-shadow:
+    inset 0 1px 3px var(--well-shade),
+    var(--well-rim),
+    var(--well-lip);
 }
 
 @utility player-glass {

@@ -7,6 +7,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 - `src/api/client.ts`: `createApiClient(tabs)` composes the router context's `api`, the session plus one module per area. Only `src/api/` touches the network (ESLint).
 - `src/api/session.ts`: every call that issues, renews or ends a session (`restore`, `login`, `logout`, `changePassword`), the timer, visibility and tab handling, and the signed-in state.
 - `src/api/<area>.ts`: data calls, one module per area, created by its first caller. A data call is never a session method. A query two features share keeps its key and options there too (`storageConfigsQuery`, `usersQuery`).
+- `src/api/admin/`: the admin areas, composed by `client.ts` there into `AdminClient`, the `api.admin` member. An admin screen reaches it only through `useAdminContext` (`features/admin/use-admin-context.ts`), never the full client (ADR 0033).
 
 ## Data calls
 
@@ -31,7 +32,7 @@ How the UI (`src/Anichron.UI`) calls the API.
 
 ## The event stream
 
-- `src/api/event-stream.ts` reads a Server-Sent Events response with `fetch`, so the request carries the bearer token through `authorized`. An area module imports it lazily (`work-items.ts`).
+- `src/api/event-stream.ts` reads a Server-Sent Events response with `fetch`, so the request carries the bearer token through `authorized`. An area module imports it lazily (`admin/work-items.ts`).
 - It reconnects from the last event id after a clean end, a network failure or a refusal, waiting `Retry-After` or its backoff (`createBackoff`, `src/shared/backoff.ts`, shared with the session and the start screen's retry). A `403` or `404` ends it for good.
 - The caller owns the `AbortSignal`: the work queue closes its stream on unmount and while the tab is hidden (`features/admin/work-queue/stream.ts`).
 

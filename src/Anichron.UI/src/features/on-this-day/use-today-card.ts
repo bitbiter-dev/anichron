@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
-import { dayLabel, memoryDate, type MemoryDay, seenName } from './day';
+import { dayLabel, memoryDate, seenName } from './day';
 import { type CardPicture, cardThumbnails } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
@@ -19,13 +19,13 @@ export function useTodayCard(
 ) {
   const { t } = useTranslation();
   const { downloads } = useRouter().options.context.api.media;
-  const [{ first, others, days }] = useState(() => {
+  const [{ first, others, shownWith }] = useState(() => {
     const [first, ...rest] = cardThumbnails(years) as [CardPicture, ...CardPicture[]];
     const kept = rest.filter((picture): picture is CardPicture<string> => picture.url !== null);
     return {
       first: first.url,
       others: kept.map(({ url }) => url),
-      days: [first, ...kept].map(({ day }) => day),
+      shownWith: [first, ...kept],
     };
   });
   const [turning] = useState(() => createTurning(others, downloads));
@@ -52,16 +52,17 @@ export function useTodayCard(
   const sources = [first, ...others.map(sourceOf)];
   return {
     spoken: t('onThisDay.cardDetail', {
-      day: seenName(t, dayLabel(t, date, 'onThisDay.today'), seen),
+      day: seenName(t, dayLabel(t, date), seen),
     }),
     newestYear: newest.year,
     ...thumbnail,
     tap: useTap(date, newest.year, sources[shown] as string | null),
     focusProps: ring.focusProps as DOMAttributes<Element>,
-    pictures: sources.map((source, place) => ({
+    pictures: shownWith.map(({ blurhash, day }, place) => ({
       key: place,
-      source,
-      date: memoryDate(t, days[place] as MemoryDay),
+      source: sources[place] as string | null,
+      blurhash,
+      date: memoryDate(t, day),
       shown: place === shown || undefined,
     })),
   };

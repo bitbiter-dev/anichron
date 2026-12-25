@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { mainCounts, type ResultOf, type Walked, type WorkResult } from './results';
 
 type Summarise<R> = (t: TFunction, result: R) => string[];

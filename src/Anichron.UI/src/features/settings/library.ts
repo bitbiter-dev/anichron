@@ -23,23 +23,9 @@ function shelves() {
   ] as const;
 }
 
-function layers() {
-  return [
-    'z-3',
-    'z-2 translate-x-1 -translate-y-1 scale-95 opacity-85',
-    'z-1 translate-x-2 -translate-y-2 scale-90 opacity-60',
-  ] as const;
-}
-
-export function layerState<S extends object>(front: boolean, state: S): Partial<S> {
-  return front ? state : {};
-}
-
 function coversOf(shelf: Shelf | undefined) {
   const covers: readonly (Cover | undefined)[] = shelf?.covers.length ? shelf.covers : [undefined];
-  return covers.slice(0, layers().length).map((cover, at) => ({
-    layer: layers()[at] as string,
-    front: at === 0,
+  return covers.slice(0, 3).map((cover) => ({
     thumbnail: cover?.thumbnail ?? null,
     hash: blurhashOf({ blurhash: cover?.blurhash ?? null, width: null, height: null }),
   }));
@@ -63,6 +49,7 @@ function stackOf(
     label: labelOf(shown),
     count: shown?.total ?? 0,
     counted: shown !== undefined,
+    empty: shown?.total === 0,
     fresh,
     blurred,
     covers: coversOf(shown),
