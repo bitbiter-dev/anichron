@@ -88,14 +88,17 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
             return;
         }
 
-        await prompts.SayAsync($"  {seams.Ink.Warning($"hands-on checks on the floor simulator: {ReleaseRecord.Describe(report)}")}\n");
+        var missing = report is null
+            ? "nobody has finished the hands-on checks for this commit on the floor simulator (scripts/hands-on.sh)"
+            : $"hands-on checks on the floor simulator: {ReleaseRecord.Describe(report)}";
+        await prompts.SayAsync($"  {seams.Ink.Warning(missing)}\n");
         if (release.Record.Floor is null)
             await release.KeepAsync(release.Record with { Floor = new FloorOverride(report, await ReasonAsync(ct)) }, ct);
     }
 
     private async Task<string> ReasonAsync(CancellationToken ct)
     {
-        var reason = (await prompts.AskAsync("Why release anyway? Your answer is public, in the release's issue. Enter alone stops:", ct)).Trim();
+        var reason = (await prompts.AskAsync("Your answer is public, in the release's issue. Enter alone stops.\nWhy release anyway?", ct)).Trim();
         return reason.Length > 0 ? reason : throw new QuitException();
     }
 }
