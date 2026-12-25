@@ -62,7 +62,6 @@ internal sealed class AreaAnswers
         return new(check, $"{check.Id}-{report.Results.Count(result => result.Id == check.Id) + 1}", RunReport.Now(clock));
     }
 
-    // An undone answer of an earlier session leaves its images beside the report.
     private string FreeName(Question question, int number, string extension)
     {
         var name = $"{report.Stem}/{question.Name}-{number}{extension}";

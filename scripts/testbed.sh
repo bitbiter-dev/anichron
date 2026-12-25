@@ -35,9 +35,10 @@
 # another one than edge. A scenario starts over from its Before state (its
 # folder, and the memories it hides or stars), changes the library on disk,
 # runs mira's crawl at once and prints where to look; one that acts on another
-# scenario's folder continues from it. `crawl` only runs the crawl. Either queues it as the admin and waits up
-# to crawl_deadline for it. `down` stops the containers, keeping the database
-# and the library, and ends `tailscale serve`. DEVICE_PORT moves the API's
+# scenario's folder continues from it. `crawl` only runs the crawl. Either
+# queues it as the admin and waits up to crawl_deadline for it. `down` stops
+# the containers, keeping the database and the library, and ends
+# `tailscale serve`. DEVICE_PORT moves the API's
 # loopback port (default 8090). `phone`, on a running testbed, does steps 7 and 8
 # again for the port the API runs on, then fails when the URL's health check
 # doesn't answer this machine; it doesn't tell whether the phone is on the tailnet.
@@ -115,8 +116,8 @@ due_tries=30
 health_timeout=30
 knobs="$testbed/knobs.env"
 outage_timer="$testbed/.outage"
-# While it exists, a scenario's files were put back and no crawl has read them yet.
-uncrawled="$testbed/.uncrawled"
+# The ids of mira's storage configs, one per database, whose crawl has read what the scenarios last changed.
+crawled="$testbed/.crawled"
 # 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
 fast_knobs=(
   Jwt__AccessTokenMinutes=1
@@ -254,8 +255,8 @@ stack() {
   fi
 }
 
-# pull_for [API image]: every image, but the API's when another image than edge is given.
-pull_for() {
+# pull_stack_images [API image]: every image, but the API's when another image than edge is given.
+pull_stack_images() {
   if [ -n "${1:-}" ] && [ "$1" != "$(image_of anichron-api)" ]; then
     compose pull --quiet anichron-db anichron-worker
   else
@@ -272,7 +273,7 @@ pull() {
   local image edge api=null
   image="$(api_image)"
   edge="$(image_of anichron-api)"
-  pull_for "$image"
+  pull_stack_images "$image"
   if [ -z "$image" ] || [ "$image" = "$edge" ]; then
     api="$(pulled "$edge")"
   fi
@@ -396,6 +397,29 @@ admin_login() {
   login admin "$admin_passphrase"
 }
 
+# need_admin: the admin's token.
+need_admin() {
+  local admin
+  admin="$(admin_login)" || true
+  [ -n "$admin" ] || die "cannot sign in as the admin: run scripts/testbed.sh first"
+  printf '%s\n' "$admin"
+}
+
+# config_of <admin token> <user>: the id of the user's config at their root.
+config_of() {
+  local config
+  config="$(storage_config "$1" "$(user_id "$1" "$2")" "$2")"
+  [ -n "$config" ] || die "$2 has no storage config: run scripts/testbed.sh first"
+  printf '%s\n' "$config"
+}
+
+# mira_config: the id of mira's storage config in the database in use.
+mira_config() {
+  local admin
+  admin="$(need_admin)" || exit
+  config_of "$admin" mira
+}
+
 setup() {
   local admin
   admin="$(admin_login)" || true
@@ -437,10 +461,8 @@ serve() {
 # the seconds for it to finish. A crawl already queued is the one it waits on.
 crawl_of() {
   local name="$1" limit="$2" admin config item id status deadline=$((SECONDS + $2))
-  admin="$(admin_login)" || true
-  [ -n "$admin" ] || die "cannot sign in as the admin: run scripts/testbed.sh first"
-  config="$(storage_config "$admin" "$(user_id "$admin" "$name")" "$name")"
-  [ -n "$config" ] || die "$name has no storage config: run scripts/testbed.sh first"
+  admin="$(need_admin)" || exit
+  config="$(config_of "$admin" "$name")" || exit
   item="$(api POST /admin/work-items "$admin" "$(jq -nc --arg c "$config" '{kind: "Crawl", storageConfigId: $c}')")" \
     || die "cannot queue $name's crawl: $item"
   id="$(jq -r .id <<<"$item")"
@@ -466,7 +488,7 @@ crawl() {
 
 up() {
   env_file
-  pull_for "${DEVICE_API_IMAGE:-}"
+  pull_stack_images "${DEVICE_API_IMAGE:-}"
   library
   stack "${DEVICE_API_IMAGE:-}"
   setup
@@ -518,7 +540,7 @@ reset() {
   for library in mira alice; do
     [ -d "$testbed/$library" ] && chmod -R go+rX "$testbed/$library"
   done
-  rm -rf "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios" "$uncrawled" "$knobs" "$testbed"/.count-*.json "$nora_crawled"
+  rm -rf "$testbed/stash" "$testbed/.stamp" "$testbed/.scenarios" "$crawled" "$knobs" "$testbed"/.count-*.json "$nora_crawled"
   up
 }
 
@@ -526,7 +548,7 @@ reload() {
   existing
   local image
   image="$(api_image)"
-  pull_for "$image"
+  pull_stack_images "$image"
   stack "$image"
   setup
   [ -z "$(nas_dir)" ] || nora_step
@@ -757,8 +779,7 @@ SQL
 scratch() {
   local admin id answer deadline=$((SECONDS + crawl_deadline))
   existing
-  admin="$(admin_login)" || true
-  [ -n "$admin" ] || die "cannot sign in as the admin: run scripts/testbed.sh first"
+  admin="$(need_admin)" || exit
   id="$(user_id "$admin" scratch)"
   if [ -n "$id" ]; then
     until answer="$(api DELETE "/users/$id" "$admin")"; do
@@ -839,28 +860,32 @@ down() {
 
 # prepare [scenario]: puts the scenario's folder, or every one's that has run, back to its subjects, and
 # crawls what that changed, twice: undoing a swap can remove both files for one crawl
-# (docs/architecture/ingestion.md). A failure leaves the mark, so the next call crawls. Prints the
-# generator's JSON.
+# (docs/architecture/ingestion.md). It crawls too when this database owes a crawl. Prints the generator's JSON.
 prepare() {
-  local before pending=false
-  [ ! -e "$uncrawled" ] || pending=true
-  : >"$uncrawled"
+  local config before known
+  config="$(mira_config)" || exit
+  known="$(cat "$crawled" 2>/dev/null)" || true
+  : >"$crawled"
   before="$(generator prepare "$@")" || die "cannot put the scenarios' files back"
-  if "$pending" || [ "$(jq .changed <<<"$before")" = true ]; then
+  [ "$(jq .changed <<<"$before")" = true ] || printf '%s\n' "$known" >"$crawled"
+  if ! grep -qxF -- "$config" "$crawled"; then
     crawl >&2
     crawl >&2
+    printf '%s\n' "$config" >>"$crawled"
   fi
-  rm "$uncrawled"
   printf '%s\n' "$before"
 }
 
 scenario() {
-  local before
+  local before config
   existing
   before="$(prepare "$1")"
   before_state "$before"
+  config="$(mira_config)" || exit
+  : >"$crawled"
   generator scenario "$1" | sed 's/^/testbed: /'
   crawl
+  printf '%s\n' "$config" >"$crawled"
 }
 
 baseline() {

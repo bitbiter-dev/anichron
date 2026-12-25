@@ -637,7 +637,10 @@ echo "scenarios"
 
 crawl_call='curl POST /admin/work-items'
 move_call='python /tools/testbed.py scenario move'
+crawls() { grep -c '^/admin/work-items$' "$work/calls"; }
 echo '1 1' > "$work/psql-out"
+run move
+assert_eq 'a scenario on a library no crawl is known to have read crawls it twice, then what it did' '0 3' "$status $(crawls)"
 run move
 assert_eq 'a scenario on its Before state succeeds' 0 "$status"
 before 'python /tools/testbed.py prepare move' "$move_call" && before "$move_call" "$crawl_call" \
@@ -678,7 +681,19 @@ rm "$work/crawl-fails" "$work/prepare-out"
 run move
 assert_eq 'and the next run crawls the folder it finds restored' '0 3' "$status $(grep -c '^/admin/work-items$' "$work/calls")"
 run move
-assert_eq 'and the one after that only what it did' '0 1' "$status $(grep -c '^/admin/work-items$' "$work/calls")"
+assert_eq 'and the one after that only what it did' '0 1' "$status $(crawls)"
+
+echo another-database > "$testbed/.crawled"
+run restore
+assert_eq "a crawl of another database's library is not this one's" '0 3' "$status $(crawls)"
+
+touch "$work/crawl-fails"
+run move
+assert_eq 'a scenario whose own crawl fails fails' 1 "$status"
+called "$move_call" && pass 'after it ran' || fail 'after it ran' "$move_call" "$(cat "$work/calls")"
+rm "$work/crawl-fails"
+run restore
+assert_eq 'and the one that continues from it crawls first' '0 3' "$status $(crawls)"
 
 run move now
 assert_ran 'a scenario takes no argument' 2 'usage: scripts/testbed.sh move' "$status" "$out"
@@ -961,13 +976,13 @@ called "-v $share:/share anichron-media python /tools/testbed.py stage-video /sh
 not_called "-v $testbed:/testbed anichron-media python /tools/testbed.py stage-video" && pass 'never into the testbed' \
   || fail 'never into the testbed' 'no testbed mount' "$(cat "$work/calls")"
 
-touch "$testbed/.count-nora.json" "$testbed/.uncrawled"
+touch "$testbed/.count-nora.json" "$testbed/.crawled"
 echo '5 3' > "$work/psql-out"
 echo config-1 > "$testbed/.nora-crawled"
 run reset
 assert_eq 'reset succeeds' 0 "$status"
 assert_no_path 'and drops the counts, whose ids the wiped database no longer has' "$testbed/.count-nora.json"
-assert_no_path 'and the crawl a scenario was owed' "$testbed/.uncrawled"
+assert_no_path "and mira's old crawls" "$testbed/.crawled"
 assert_eq "and nora's old crawl, recording the new one" 5 "$(cat "$testbed/.nora-crawled")"
 
 cp "$work/env-before" "$testbed/.env"
