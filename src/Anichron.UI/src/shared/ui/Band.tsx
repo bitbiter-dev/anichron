@@ -6,7 +6,7 @@ import { tv } from './tv';
 const bodyStyles = tv({
   base: '-mx-4 flex flex-col glass-band',
   variants: {
-    layout: { rows: 'py-1', inset: 'px-4 py-1', form: 'gap-3 px-8 py-4' },
+    layout: { rows: 'py-1', flush: '', inset: 'px-4 py-1', form: 'gap-3 px-8 py-4' },
     striped: { true: '*:even:band-stripe' },
   },
   defaultVariants: { layout: 'rows' },
@@ -16,7 +16,7 @@ interface BandProps {
   title?: string;
   about?: string;
   end?: ReactNode;
-  layout?: 'rows' | 'inset' | 'form';
+  layout?: 'rows' | 'flush' | 'inset' | 'form';
   striped?: boolean;
   className?: string;
   children: ReactNode;

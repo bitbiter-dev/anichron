@@ -59,6 +59,36 @@
     0 0 0 var(--badge-cutout) var(--color-surface);
 }
 
+@utility photo-lit {
+  box-shadow:
+    0 1px 2px var(--elevation-contact),
+    var(--photo-cast)
+      color-mix(in oklab, var(--photo-tint, var(--photo-shade)) var(--photo-strength), transparent);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.12),
+      inset 0 1px 0 rgb(255 255 255 / 0.28);
+    pointer-events: none;
+  }
+}
+
+@utility photo-card {
+  --photo-cast: 0 18px 34px -12px;
+  --photo-strength: 70%;
+  @apply photo-lit;
+}
+
+@utility photo-circle {
+  --photo-cast: 0 7px 14px -6px;
+  --photo-strength: 75%;
+  @apply photo-lit;
+}
+
 @utility photo-scrim {
   background: linear-gradient(
     to top,

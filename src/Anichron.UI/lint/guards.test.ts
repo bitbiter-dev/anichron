@@ -125,6 +125,10 @@ const snippets = {
     "export function f() { return 'rounded-card glass-card'; }",
     'Card (src/shared/ui/Card.tsx)',
   ],
+  glassFloat: [
+    "export function f() { return 'rounded-full glass-float'; }",
+    'Card (src/shared/ui/Card.tsx)',
+  ],
   scalePressed: ["export const f = 'motion-safe:scale-(--scale-pressed)';", 'pressVariant ('],
   interactionData: [
     "export function f() { return 'rounded data-pressed:opacity-50'; }",

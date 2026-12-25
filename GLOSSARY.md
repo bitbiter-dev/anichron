@@ -224,6 +224,10 @@ _Avoid_: Stopped, dead, not running
 How long a cancelled work item may keep running before its Worker gives it up and restarts. The item then ends as an ordinary cancelled item.
 _Avoid_: Timeout, kill delay, force end
 
+**Browser floor**:
+The lowest version of each supported browser, which the UI must fully support.
+_Avoid_: Minimum browser, oldest browser
+
 **Hands-on check**:
 One thing to look at by hand on a real device, which the automated suites cannot check.
 _Avoid_: Manual test, QA step, device check
