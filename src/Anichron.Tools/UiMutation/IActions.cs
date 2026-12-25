@@ -3,12 +3,12 @@ namespace Anichron.Tools.UiMutation;
 /// <summary>The GitHub Actions reads the UI baseline needs. Each throws <see cref="GitHubException"/> when the call fails.</summary>
 internal interface IActions
 {
-    /// <summary>The repository's artifacts named <paramref name="name"/>, newest first, up to a hundred.</summary>
+    /// <summary>The artifacts named <paramref name="name"/> of runs on the repository's own branches, never a fork's, newest first, of up to a hundred listed.</summary>
     /// <param name="name">The artifact name.</param>
     /// <param name="ct">A signal.</param>
     Task<IReadOnlyList<Artifact>> ArtifactsAsync(string name, CancellationToken ct);
 
-    /// <summary>Run <paramref name="run"/>'s artifacts named <paramref name="name"/>.</summary>
+    /// <summary>Run <paramref name="run"/>'s artifacts named <paramref name="name"/>, none when it ran on a fork's branch.</summary>
     /// <param name="run">The workflow run.</param>
     /// <param name="name">The artifact name.</param>
     /// <param name="ct">A signal.</param>
@@ -31,6 +31,6 @@ internal interface IActions
     Task<bool> DownloadAsync(Artifact artifact, string directory, CancellationToken ct);
 }
 
-internal sealed record Artifact(long Id, string Name, bool Expired, DateTimeOffset? CreatedAt, ArtifactRun? WorkflowRun);
+internal sealed record Artifact(long Id, string Name, bool Expired, DateTimeOffset? CreatedAt, ArtifactRun WorkflowRun);
 
 internal sealed record ArtifactRun(long Id, string? HeadBranch, string? HeadSha);

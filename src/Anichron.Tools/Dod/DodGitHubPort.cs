@@ -16,8 +16,8 @@ internal sealed class DodGitHubPort(GhCli gh) : IDodGitHub
 
     public async Task<Issue> IssueAsync(int number, CancellationToken ct)
     {
-        var view = await gh.JsonAsync<IssueJson>(["issue", "view", Argument(number), "--json", "number,title,body,comments"], CamelCase, ct);
-        return new Issue(view.Number, view.Title, view.Body, ToComments(view.Comments));
+        var view = await gh.JsonAsync<IssueJson>(["issue", "view", Argument(number), "--json", "number,author,title,body,comments"], CamelCase, ct);
+        return new Issue(view.Number, view.Author?.Login ?? "", view.Title, view.Body, ToComments(view.Comments));
     }
 
     public Task EditBodyAsync(int number, string body, CancellationToken ct) => gh.RunWithBodyAsync(["pr", "edit", Argument(number)], body, ct);
@@ -28,7 +28,7 @@ internal sealed class DodGitHubPort(GhCli gh) : IDodGitHub
     private sealed record PullRequestJson(
         string HeadRefOid, string Title, string Body, List<CommentJson> Comments, List<IssueReference> ClosingIssuesReferences);
 
-    private sealed record IssueJson(int Number, string Title, string Body, List<CommentJson> Comments);
+    private sealed record IssueJson(int Number, string Title, string Body, List<CommentJson> Comments, AuthorJson? Author = null);
 
     private sealed record CommentJson(string Body, string Url, string AuthorAssociation, AuthorJson? Author = null);
 

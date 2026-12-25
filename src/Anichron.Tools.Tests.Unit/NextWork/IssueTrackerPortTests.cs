@@ -15,7 +15,7 @@ public sealed class IssueTrackerPortTests
 
     private const string FirstPage = /*lang=json,strict*/ """
         {"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"c1"},"nodes":[
-          {"number":7,"title":"Seven","body":"## First caller\n\nThe screen.","author":{"login":"mira"},
+          {"number":7,"url":"https://github.com/o/r/issues/7","title":"Seven","body":"## First caller\n\nThe screen.","author":{"__typename":"User","login":"mira"},
            "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ready-for-agent"},{"name":"alpha"}]},
            "milestone":{"title":"Epic 6"},
            "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[{"login":"alice"}]},
@@ -31,7 +31,7 @@ public sealed class IssueTrackerPortTests
 
     private const string SecondPage = /*lang=json,strict*/ """
         {"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":"c2"},"nodes":[
-          {"number":8,"title":"Eight","body":"Wanted.","author":null,
+          {"number":8,"url":"https://github.com/o/r/issues/8","title":"Eight","body":"Wanted.","author":null,
            "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ready-for-agent"}]},
            "milestone":null,
            "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[]},
@@ -39,7 +39,7 @@ public sealed class IssueTrackerPortTests
            "parent":null,
            "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "comments":{"pageInfo":{"hasNextPage":false},"nodes":[]}},
-          {"number":10,"title":"Ten","body":"","author":{"login":"mira"},
+          {"number":10,"url":"https://github.com/o/r/issues/10","title":"Ten","body":"","author":{"__typename":"Bot","login":"github-actions"},
            "labels":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "milestone":null,
            "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[]},
@@ -88,10 +88,10 @@ public sealed class IssueTrackerPortTests
         snapshot.Issues.Should().BeEquivalentTo(
             [
                 new OpenIssue(
-                    7, "Seven", "## First caller\n\nThe screen.", "mira", ["ready-for-agent", "alpha"], "Epic 6", ["alice"], 1, 2, 3, [8],
+                    7, "https://github.com/o/r/issues/7", "Seven", "## First caller\n\nThe screen.", "mira", ["ready-for-agent", "alpha"], "Epic 6", ["alice"], 1, 2, 3, [8],
                     [new IssueComment("## Decision", new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero))]),
-                new OpenIssue(8, "Eight", "Wanted.", null, ["ready-for-agent"], null, [], 0, 0, null, [], []),
-                new OpenIssue(10, "Ten", "", "mira", [], null, [], 0, 0, null, [], []),
+                new OpenIssue(8, "https://github.com/o/r/issues/8", "Eight", "Wanted.", null, ["ready-for-agent"], null, [], 0, 0, null, [], []),
+                new OpenIssue(10, "https://github.com/o/r/issues/10", "Ten", "", "app/github-actions", [], null, [], 0, 0, null, [], []),
             ],
             options => options.WithStrictOrdering());
     }
@@ -105,6 +105,7 @@ public sealed class IssueTrackerPortTests
         call.Arguments.Should().HaveCount(9).And.StartWith(
             ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f"]);
         call.Arguments[^1].Should().StartWith("query=").And.Contain("issues(states: OPEN, first: 50, after: $endCursor)")
+            .And.Contain("nodes { number url title body author { __typename login } ")
             .And.Contain("labels(first: 100) { pageInfo { hasNextPage } nodes { name } }")
             .And.Contain("comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt authorAssociation } }");
         call.WorkingDirectory.Should().Be(Root);
