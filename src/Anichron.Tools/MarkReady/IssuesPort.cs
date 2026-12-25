@@ -19,6 +19,10 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
             [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, comment.AuthorAssociation == OwnerAssociation, comment.Body))]);
     }
 
+    public async Task<bool> LabelExistsAsync(string label, CancellationToken ct)
+        => (await gh.JsonAsync<List<Named>>(["label", "list", "--limit", "1000", "--json", "name"], CamelCase, ct))
+            .Exists(existing => existing.Name.Equals(label, StringComparison.OrdinalIgnoreCase));
+
     public Task EditLabelsAsync(int number, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken ct)
         => gh.RunAsync(
             ["issue", "edit", Argument(number), .. add.SelectMany(label => new[] { "--add-label", label }), .. remove.SelectMany(label => new[] { "--remove-label", label })],

@@ -133,7 +133,7 @@ The proxy disk has no more free than the reserve.
 _Avoid_: Disk full, out of space
 
 **Waiting for space**:
-A new or changed file whose proxies were not made because the proxy disk is short of space. It is not a failure.
+A new or changed file whose proxies were not made because they don't fit on the proxy disk above the reserve: the disk is short of space, or the file is a video too long for what is left. It is not a failure.
 _Avoid_: Failed, skipped, deferred
 
 **Library**:
