@@ -57,7 +57,7 @@ internal static class ArchitectureRules
     private const string ApiSecurity = "Anichron.API.Security";
     private const string AdminNamed = @"^Anichron\.API\.(.+\.)?I?Admin[^.]*$";
     private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
-    private const string AdminMayReach =
+    internal const string AdminMayReach =
         @"^Anichron\.(API\.(Infrastructure|Security|Services|Settings)\..*"
         + @"|API\.Endpoints\.(I?Admin\w*|(Create|Patch)AdminUserRequest|(Add)?StorageConfig\w*"
         + @"|Proxy(Deletion|Orphan|Sweep)\w*|(Queue|Set)?Work\w*|KeysetCursors|ServiceProblems)(\+.*)?"

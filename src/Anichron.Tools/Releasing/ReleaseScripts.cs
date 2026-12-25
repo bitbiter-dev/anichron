@@ -13,9 +13,10 @@ internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWri
     {
         string[] free = version is null ? [] : ["--version", version];
         var result = await runner.RunAsync(Script("release-images.sh"), [.. free, commit], root, ct);
-        return result.ExitCode == 0
-            ? new ImagesAnswer(result.StandardOutput.Split('\t')[1], "")
-            : new ImagesAnswer(null, result.StandardError.TrimEnd());
+        if (result.ExitCode != 0)
+            return new ImagesAnswer(null, result.StandardError.TrimEnd());
+        var images = result.StandardOutput.TrimEnd().Split('\n').Select(line => line.Split('\t')).ToList();
+        return new ImagesAnswer(new PublishedImages(images[0][1], string.Join(", ", images.Select(image => $"{image[0]}@{image[2]}"))), "");
     }
 
     public async Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct)

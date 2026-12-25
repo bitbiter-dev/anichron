@@ -62,6 +62,13 @@ internal sealed class AreaAnswers
         return new(check, $"{check.Id}-{report.Results.Count(result => result.Id == check.Id) + 1}", RunReport.Now(clock));
     }
 
+    // An undone answer of an earlier session leaves its images beside the report.
+    private string FreeName(Question question, int number, string extension)
+    {
+        var name = $"{report.Stem}/{question.Name}-{number}{extension}";
+        return File.Exists(Path.Combine(report.Folder, name)) ? FreeName(question, number + 1, extension) : name;
+    }
+
     public async Task RecordAsync(Question question, Answer answer, IReadOnlyList<string> images, CancellationToken ct)
     {
         var at = RunReport.Now(clock);
@@ -74,7 +81,7 @@ internal sealed class AreaAnswers
             log = await SaveLogAsync(question, at, ct);
             foreach (var image in images)
             {
-                moved.Add(new MovedImage(image, $"{report.Stem}/{question.Name}-{moved.Count + 1}{ExtensionOf(Path.GetFileName(image))}"));
+                moved.Add(new MovedImage(image, FreeName(question, moved.Count + 1, ExtensionOf(Path.GetFileName(image)))));
                 File.Move(image, Path.Combine(report.Folder, moved[^1].To));
             }
         }

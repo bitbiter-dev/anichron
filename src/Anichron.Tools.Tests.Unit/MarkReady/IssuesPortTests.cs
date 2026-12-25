@@ -35,6 +35,19 @@ public sealed class IssuesPortTests
         arguments.Should().Equal("issue", "view", "5", "--json", "number,title,body,labels,comments");
     }
 
+    [Theory]
+    [InlineData("alpha", true)]
+    [InlineData("Alpha", true)]
+    [InlineData("alph", false)]
+    public async Task LabelExists_ComparesWholeNamesInAnyCase(string label, bool exists)
+    {
+        Answers(/*lang=json,strict*/ """[{"name":"bug"},{"name":"alpha"}]""");
+
+        (await gh.LabelExistsAsync(label, Ct)).Should().Be(exists);
+
+        arguments.Should().Equal("label", "list", "--limit", "1000", "--json", "name");
+    }
+
     [Fact]
     public async Task EditLabels_AddsAndRemovesInOneCall()
     {

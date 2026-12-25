@@ -1,10 +1,11 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Releasing;
 using Anichron.Tools.Tests.Unit.Terminal;
 using static Anichron.Tools.Tests.Unit.Releasing.FakeRepository;
 
 namespace Anichron.Tools.Tests.Unit.Releasing;
 
-public sealed class WizardTests : IDisposable
+public sealed class WizardTests : IAsyncDisposable
 {
     private const string Alpha2 = "v1.0.0-alpha.2";
     private const string FirstVersion = "1\n";
@@ -18,17 +19,31 @@ public sealed class WizardTests : IDisposable
 
     private readonly ScratchDirectory home = new(Path.GetTempPath(), "release-");
     private readonly FakeRepository repository = new();
-    private readonly JumpingClock clock = new();
+    private readonly Timeline timeline = new();
     private string output = "";
 
     public WizardTests()
     {
-        clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 5, 0, TimeSpan.Zero));
+        timeline.Clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 5, 0, TimeSpan.Zero));
         Signers("hardware namespaces=\"git\" sk-ssh-ed25519@openssh.com AAAAhard mira");
         Key("id_hardware", "sk-ssh-ed25519@openssh.com AAAAhard mira");
     }
 
-    public void Dispose() => home.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        await timeline.DisposeAsync();
+        home.Dispose();
+    }
+
+    private async Task PollAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await timeline.ExpectAsync(new TimerArmed(Publication.Poll));
+            timeline.Clock.Advance(Publication.Poll);
+            await timeline.ExpectAsync(new TimerFired(Publication.Poll));
+        }
+    }
 
     private void Signers(params string[] lines) => repository.DefaultSigners = $"# keys\n{string.Join('\n', lines)}\n";
 
@@ -40,12 +55,12 @@ public sealed class WizardTests : IDisposable
         File.WriteAllText(Path.Combine(SshFolder, $"{name}.pub"), text + "\n");
     }
 
-    private Task<int> RunAsync(params object[] keys) => RunSignalledAsync(CancellationToken.None, keys);
+    private Task<int> RunAsync(params object[] keys) => RunSignalledAsync(timeline.Lifetime, keys);
 
     private async Task<int> RunSignalledAsync(CancellationToken signal, params object[] keys)
     {
         await using var writer = new StringWriter();
-        var seams = new ReleaseSeams(new ScriptedKeys(keys), writer, repository, repository, repository, clock);
+        var seams = new ReleaseSeams(new ScriptedKeys(keys), writer, repository, repository, repository, timeline.Clock);
         var code = await Dispatched.RunAsync(
             "release-wizard", ct => Wizard.RunAsync(home.Path, seams, ct), writer, signal);
         output = writer.ToString().ReplaceLineEndings("\n");
@@ -56,7 +71,7 @@ public sealed class WizardTests : IDisposable
 
     private static ReleaseRecord Release(string tag = Alpha2, int commit = 2) => new(tag, Sha(commit), $"change {commit}");
 
-    private static StackResult Passed => new(DateTimeOffset.UnixEpoch, null);
+    private static StackResult Passed => new(DateTimeOffset.UnixEpoch, null, "api@sha256:1");
 
     [Fact]
     public async Task ARelease_GoesFromTheVersionToThePublishedRelease()
@@ -199,7 +214,8 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync(FirstVersion, Preselected);
 
-        output.Should().Contain("  1 c3 change 3  (passed on the floor simulator)\n  2 c4 change 4\n").And.Contain("Which commit? [1] ").And.NotContain("c2 ");
+        output.Should().Contain("  1 c3 change 3  (passed on the floor simulator)\n  2 c4 change 4\n").And.Contain("Which commit? [1] ")
+            .And.Contain($"Left out, as their images can't be released:\n  - c1 change 1: no image of {Sha(1)}\n  - c2 change 2: no image of {Sha(2)}\n  1 c3");
         repository.Record.Commit.Should().Be(Sha(3));
     }
 
@@ -586,6 +602,19 @@ public sealed class WizardTests : IDisposable
         output.Should().EndWith($"release-wizard: {Alpha2} was not pushed\n");
     }
 
+    [Fact]
+    public async Task ImagesOverwrittenSinceTheLook_AreLookedAtAgain()
+    {
+        Interrupted(Release() with { Stack = Passed });
+        repository.Digests = "api@sha256:2";
+
+        await RunAsync(Works);
+
+        repository.Changes.Should().Equal("start sha-002", "stop");
+        repository.Record.Stack!.Digests.Should().Be("api@sha256:2");
+        output.Should().Contain("The images at sha-002 are no longer the ones you looked at, so look again.\nStarting the images at sha-002");
+    }
+
     private void Tagged(params Func<ReleaseRun?>[] runs)
     {
         Interrupted(Release());
@@ -610,9 +639,10 @@ public sealed class WizardTests : IDisposable
                 return Run("completed", "success");
             });
 
-        (await RunAsync(NoNote, Publish)).Should().Be(0);
+        var releasing = RunAsync(NoNote, Publish);
+        await PollAsync(times: 3);
 
-        clock.Waits.Should().Equal(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+        (await releasing).Should().Be(0);
         output.Split("Waiting for the release workflow, which takes minutes.\n").Should().HaveCount(2);
     }
 
@@ -660,10 +690,11 @@ public sealed class WizardTests : IDisposable
         repository.Runs.Enqueue(() => Run("completed", "failure", 4));
         repository.Runs.Enqueue(() => Run("completed", "success", 5));
 
-        (await RunAsync(Sign)).Should().Be(1);
+        var releasing = RunAsync(Sign);
+        await PollAsync(times: 1);
 
+        (await releasing).Should().Be(1);
         output.Should().EndWith("opened no draft of v1.0.0-alpha.2: https://github.test/runs/5\n");
-        clock.Waits.Should().ContainSingle();
         repository.Record.EarlierRun.Should().Be(4, "a run interrupted after the push must know it too");
     }
 
@@ -676,7 +707,10 @@ public sealed class WizardTests : IDisposable
         repository.Runs.Enqueue(() => Run("completed", "failure", 4));
         repository.Runs.Enqueue(() => Run("completed", "success", 5));
 
-        (await RunAsync()).Should().Be(1);
+        var releasing = RunAsync();
+        await PollAsync(times: 1);
+
+        (await releasing).Should().Be(1);
 
         output.Should().EndWith("opened no draft of v1.0.0-alpha.2: https://github.test/runs/5\n");
     }
@@ -686,11 +720,16 @@ public sealed class WizardTests : IDisposable
     {
         Tagged(() => Run("queued", ""));
 
-        (await RunAsync()).Should().Be(1);
+        var releasing = RunAsync();
+        await PollAsync(times: 360);
+
+        (await releasing).Should().Be(1);
 
         output.Should().EndWith($"release-wizard: no draft of {Alpha2} yet: look at the Release workflow on GitHub, then run this again\n");
-        clock.Waits.Should().HaveCount(360);
     }
+
+    [Fact]
+    public void TheWorkflow_IsLookedAtEveryTenSeconds() => Publication.Poll.Should().Be(TimeSpan.FromSeconds(10));
 
     private void Drafted(string tag = "v1.0.0-beta.1")
     {

@@ -5,7 +5,7 @@
       "paths": [
         "^scripts/[a-z-]*guard[a-z-]*(\\.test)?\\.sh$",
         "^scripts/(ui-)?(mutation|stryker)-[a-z-]+(\\.test)?\\.(sh|mjs)$",
-        "^scripts/(dod|dod-reviewer-bash|command-words|graph|graph-hint|ci-gate|changed-areas|state-labels|merge-review|lfs-pointers|tool-versions|node-pins|land|with-lock|tools-build|hands-on|testbed|migrate-passphrase|upgrade-check|worker-user-check|doc-commands|release|release-images|release-signature|release-stack|release-version|release-wizard|published-images|browser-support|derive|tools|tested-on-pr|script-tests|test-lib|full-run-report|publish-badges|assemble-pages|arch-review-due|issue-readiness|mark-ready|next-work)(\\.test)?\\.sh$",
+        "^scripts/(dod|dod-reviewer-bash|command-words|graph|graph-hint|ci-gate|changed-areas|state-labels|merge-review|lfs-pointers|tool-versions|node-pins|land|with-lock|tools-build|hands-on|testbed|testbed-nas|migrate-passphrase|upgrade-check|worker-user-check|doc-commands|release|release-images|release-signature|release-stack|release-version|release-wizard|published-images|browser-support|derive|tools|tested-on-pr|script-tests|test-lib|full-run-report|publish-badges|assemble-pages|arch-review-due|issue-readiness|mark-ready|next-work)(\\.test)?\\.sh$",
         "^scripts/(\\.shellcheckrc$|mutation-viewer\\.html$|fixtures/)",
         "^\\.claude/(agents/dod-reviewer\\.md|docs/definition-of-done\\.md|docs/dod-triggers\\.json)$",
         "^\\.github/(workflows|actions)/",
@@ -150,7 +150,7 @@
     "lock-order": {
       "area": "backend",
       "lines": [
-        { "pattern": "FOR (NO KEY )?UPDATE|FOR (KEY )?SHARE|SKIP LOCKED|LockRequesterThenConfig|LockUserThenConfigsOf", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }
+        { "pattern": "FOR (NO KEY )?UPDATE|FOR (KEY )?SHARE|SKIP LOCKED|\\bLock[A-Z]\\w*Async\\(", "paths": ["^src/Anichron\\.(API|Worker|Core|Infrastructure)/"] }
       ]
     },
     "handler-contract": {

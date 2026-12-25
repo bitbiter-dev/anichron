@@ -1,3 +1,8 @@
+using Anichron.API.Endpoints;
+using Anichron.Core.Data;
+using Anichron.Core.Data.Repository;
+using Anichron.Core.Domain;
+using Anichron.Infrastructure.Storage;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Fluent;
 using System.Text.RegularExpressions;
@@ -70,4 +75,44 @@ public sealed class ArchitectureRulesTests
     public void AnEndpointThatReadsMedia_WouldBreakAdminReadsNoMedia(string endpoint)
         => Violators(ArchitectureRules.ReadsNoMedia(type => !ArchitectureRules.ServesAdmins(type), "serve a user"))
             .Should().Contain(endpoint);
+
+    [Theory]
+    [InlineData(typeof(IAssetViewReader))]
+    [InlineData(typeof(IAssetSelection))]
+    [InlineData(typeof(AssetView))]
+    [InlineData(typeof(AssetMedia))]
+    [InlineData(typeof(IMediaAssetReadRepository))]
+    [InlineData(typeof(OwnedProxy))]
+    [InlineData(typeof(IMediaAssetRepository))]
+    [InlineData(typeof(IBurstRepository))]
+    [InlineData(typeof(IFlashbackReader))]
+    [InlineData(typeof(FlashbackDay))]
+    [InlineData(typeof(RecentDay))]
+    [InlineData(typeof(ILibraryReader))]
+    [InlineData(typeof(Library))]
+    [InlineData(typeof(ISoftDeletedAssetReader))]
+    [InlineData(typeof(SoftDeletedAssetView))]
+    [InlineData(typeof(IIngestionFailureRepository))]
+    [InlineData(typeof(IAssetInteractionWriter))]
+    [InlineData(typeof(ILibraryVisitWriter))]
+    [InlineData(typeof(ISeenDayWriter))]
+    [InlineData(typeof(AnichronDbContext))]
+    [InlineData(typeof(MediaAsset))]
+    [InlineData(typeof(Metadata))]
+    [InlineData(typeof(ProxyFile))]
+    [InlineData(typeof(Burst))]
+    [InlineData(typeof(AssetInteraction))]
+    [InlineData(typeof(IProxyStore))]
+    [InlineData(typeof(IOriginalStore))]
+    [InlineData(typeof(AssetDto))]
+    [InlineData(typeof(ListedAssetDto))]
+    [InlineData(typeof(AssetProxyUrls))]
+    [InlineData(typeof(HiddenAssetsPageDto))]
+    [InlineData(typeof(UndatedAssetsPageDto))]
+    [InlineData(typeof(SoftDeletedAssetsPageDto))]
+    [InlineData(typeof(OnThisDayDto))]
+    [InlineData(typeof(RecentDaysDto))]
+    [InlineData(typeof(LibraryDto))]
+    public void AnAdminEndpoint_MayNotReachMedia(Type media)
+        => media.FullName.Should().NotMatchRegex(ArchitectureRules.AdminMayReach);
 }

@@ -8,6 +8,11 @@ internal interface IIssues
     /// <param name="ct">A signal.</param>
     Task<IssueView> ViewAsync(int number, CancellationToken ct);
 
+    /// <summary>Whether the repository has <paramref name="label"/>, in any case, as GitHub matches one.</summary>
+    /// <param name="label">The label.</param>
+    /// <param name="ct">A signal.</param>
+    Task<bool> LabelExistsAsync(string label, CancellationToken ct);
+
     /// <summary>Adds <paramref name="add"/> and removes <paramref name="remove"/> in one edit.</summary>
     /// <param name="number">The issue.</param>
     /// <param name="add">The labels added.</param>
