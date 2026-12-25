@@ -147,6 +147,9 @@ public sealed class MutationReportCommandTests : IDisposable
     [InlineData("merge")]
     [InlineData("merge-parts", "[]", "parts")]
     [InlineData("artifacts", "now")]
+    [InlineData("retest-args", "a.json")]
+    [InlineData("retest-args", "a.json", "--project")]
+    [InlineData("retest", "a.json")]
     public async Task AnUnknownCommandOrArguments_IsAUsageError(params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(2);
@@ -344,6 +347,113 @@ public sealed class MutationReportCommandTests : IDisposable
         (await RunAsync("summary", Write("r.json", StrykerReports.Of()))).Should().Be(1);
 
         Log.Should().StartWith("no detectable mutants");
+    }
+
+    // Retest
+
+    private const string Crash = "The test host crashed | while testing this mutant.\n   at Host";
+
+    private static JsonObject Project(params JsonObject[] mutants)
+    {
+        var report = WithMutants([.. mutants.Select(mutant => With(mutant, named => named["replacement"] = "false"))]);
+        report["projectRoot"] = "/repo/src/Anichron.API";
+        return report;
+    }
+
+    private static JsonObject Errored(int line = 7) => Mutant("2", "RuntimeError", line, "Negate expression", Crash);
+
+    private string Retested => Write("reports/r.json", Project(Mutant("1", "Killed", 3, "Boolean mutation"), Errored()));
+
+    private string MarkdownSummary => File.ReadAllText(Path.Combine(root.Path, "reports", "r.md"));
+
+    private string Status(string report, int index)
+        => JsonNode.Parse(File.ReadAllText(Path.Combine(root.Path, report)))!["files"]!["src/a.ts"]!["mutants"]![index]!["status"]!.ToString();
+
+    [Fact]
+    public async Task RetestArgs_PrintsTheRetestsArguments_OnePerLine()
+    {
+        var source = Write("a.cs", "a && b;\n");
+        var report = StrykerReports.Of();
+        report["files"] = new JsonObject { [source] = new JsonObject { ["mutants"] = new JsonArray(Mutant("1", "RuntimeError", 1, "Negate expression")) } };
+
+        (await RunAsync("retest-args", Write("r.json", report), "--", "--project", "Anichron.API.csproj", "-m", "**/a.cs", "--concurrency", "1")).Should().Be(0);
+
+        Output.Should().Be($"--project\nAnichron.API.csproj\n--concurrency\n1\n-m\n{source}{{4..8}}\n");
+    }
+
+    [Fact]
+    public async Task ARetestedKill_IsSpliced_AndNamedBesideTheProjectsScore()
+    {
+        var report = Retested;
+
+        (await RunAsync("retest", report, Write("retest.json", Project(Mutant("9", "Killed", 7, "Negate expression"))))).Should().Be(0, Log);
+
+        const string table = "| Retested mutant | Mutator | Result | Reason |\n|---|---|---|---|\n| src/a.ts:7 | Negate expression | Killed | — |\n";
+        Output.Should().Be(table);
+        MarkdownSummary.Should().Be($"### Mutation score, Anichron.API: 100% (2 of 2 detected)\n\n{table}");
+        Status(report, 0).Should().Be("Killed");
+        Status(report, 1).Should().Be("Killed");
+        (await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken)).Should().StartWith("{\n  \"").And.EndWith("}\n");
+    }
+
+    [Fact]
+    public async Task ARetestedTimeout_IsDetected()
+    {
+        (await RunAsync("retest", Retested, Write("retest.json", Project(Mutant("2", "Timeout", 7, "Negate expression"))))).Should().Be(0, Log);
+    }
+
+    [Theory]
+    [InlineData("Survived")]
+    [InlineData("NoCoverage")]
+    public async Task ARetestedMutantNoTestDetects_FailsByName(string status)
+    {
+        var report = Retested;
+
+        (await RunAsync("retest", report, Write("retest.json", Project(Mutant("2", status, 7, "Negate expression"))))).Should().Be(1);
+
+        Log.Should().Be($"{report} has 1 retested mutant(s) no test detected:\n  src/a.ts:7 Negate expression: no reason given ({status})\n");
+        MarkdownSummary.Should().StartWith("### Mutation score, Anichron.API: 50% (1 of 2 detected)\n").And.Contain($"| Negate expression | {status} |");
+        Status(report, 1).Should().Be(status);
+    }
+
+    [Fact]
+    public async Task MutantsThatErrorAgain_FailByName_AndTheRefusalStandsInTheScoresPlace()
+    {
+        var report = Write("reports/r.json", Project(Errored(), With(Errored(9), mutant => mutant["id"] = "3")));
+
+        (await RunAsync("retest", report, Write("retest.json", Project(Errored(), Errored(9))))).Should().Be(1);
+
+        Log.Should().Be(
+            $"{report} has 2 retested mutant(s) no test detected:\n"
+            + "  src/a.ts:7 Negate expression: The test host crashed | while testing this mutant. (RuntimeError)\n"
+            + "  src/a.ts:9 Negate expression: The test host crashed | while testing this mutant. (RuntimeError)\n");
+        MarkdownSummary.Should().StartWith($"{report} has 2 errored mutant(s)")
+            .And.Contain("| src/a.ts:7 | Negate expression | RuntimeError | The test host crashed \\| while testing this mutant. |\n");
+    }
+
+    [Fact]
+    public async Task ARetestOfAnUnfinishedRun_IsRefused()
+    {
+        var report = Write("reports/r.json", Project(Mutant("1", "Pending", 3, "Boolean mutation"), Errored()));
+
+        (await RunAsync("retest", report, Write("retest.json", Project(Mutant("2", "Killed", 7, "Negate expression"))))).Should().Be(1);
+
+        Log.Should().StartWith($"{report} has 1 pending mutant(s)");
+        MarkdownSummary.Should().StartWith($"{report} has 1 pending mutant(s)");
+    }
+
+    [Fact]
+    public async Task ARetestWithoutAReport_IsRefused_AndSaidInTheSummary()
+    {
+        var missing = Path.Combine(root.Path, "missing.json");
+        var report = Retested;
+
+        (await RunAsync("retest", report, missing)).Should().Be(1);
+
+        MarkdownSummary.Should().StartWith($"report not found: {missing}\n{report} has 1 errored mutant(s)")
+            .And.EndWith("  src/a.ts:7 Negate expression: The test host crashed | while testing this mutant.\n");
+        Log.Should().Be(MarkdownSummary);
+        Status(report, 1).Should().Be("RuntimeError");
     }
 
     // Badge

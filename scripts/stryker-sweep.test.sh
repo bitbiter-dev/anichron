@@ -8,13 +8,36 @@ script="$here/stryker-sweep.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/stryker-sweep-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/bin"
+# Stryker's run <n>, counted from 1, reports $FAKE_REPORTS/<n>.json, if any. The
+# tool answers with FAKE_RETEST_ARGS and the statuses FAKE_ARGS_STATUS and
+# FAKE_RETEST_STATUS.
+mkdir -p "$work/bin" "$work/reports" "$work/tmp"
 cat >"$work/bin/dotnet" <<'EOF'
 #!/usr/bin/env bash
+case "$1" in
+  build) exit 0 ;;
+  */Anichron.Tools.dll)
+    shift
+    echo "tools $*" >>"$FAKE_CALLS"
+    case "$2" in
+      retest-args) printf '%b' "$FAKE_RETEST_ARGS"; exit "${FAKE_ARGS_STATUS:-0}" ;;
+      retest) [ ! -f "$4" ] || echo 'the retest left its report'; exit "${FAKE_RETEST_STATUS:-0}" ;;
+    esac ;;
+esac
 echo "$*" >>"$FAKE_CALLS"
 case "$1" in
   restore) exit "${FAKE_RESTORE_STATUS:-0}" ;;
-  stryker) echo "in $(basename "$PWD")" >>"$FAKE_CALLS"; printf '%b' "${FAKE_LOG:-}"; exit "${FAKE_STRYKER_STATUS:-0}" ;;
+  stryker)
+    echo "in $(basename "$PWD")" >>"$FAKE_CALLS"
+    number=$(grep -c '^stryker ' "$FAKE_CALLS")
+    while [ "$#" -gt 0 ] && [ "$1" != --output ]; do shift; done
+    if [ -f "$FAKE_REPORTS/$number.json" ]; then
+      mkdir -p "$2/reports"
+      cp "$FAKE_REPORTS/$number.json" "$2/reports/mutation-report.json"
+    fi
+    printf '%b' "${FAKE_LOG:-}"
+    [ "$number" = 1 ] || exit "${FAKE_SECOND_STATUS:-0}"
+    exit "${FAKE_STRYKER_STATUS:-0}" ;;
 esac
 EOF
 chmod +x "$work/bin/dotnet"
@@ -25,7 +48,7 @@ test_project_log='[01:31:24 WRN] Analysis of project Anichron.Worker.Tests.Unit/
 
 run() {
   : >"$work/calls"
-  out=$(PATH="$work/bin:$PATH" FAKE_CALLS="$work/calls" "$script" "$@" 2>&1); status=$?
+  out=$(PATH="$work/bin:$PATH" TMPDIR="$work/tmp" FAKE_CALLS="$work/calls" FAKE_REPORTS="$work/reports" "$script" "$@" 2>&1); status=$?
   calls=$(cat "$work/calls")
 }
 
@@ -46,6 +69,15 @@ want=$'restore Anichron.slnx\nstryker --project Anichron.Core.csproj -m **/Anich
 FAKE_LOG="$clean_log" run --project Anichron.Core.csproj --output /abs/mutation
 [[ "$calls" == *"--output /abs/mutation "* ]] && pass 'an absolute output path is kept' \
   || fail 'an absolute output path is kept' '--output /abs/mutation' "$calls"
+
+FAKE_LOG="$clean_log" run --project Anichron.Core.csproj
+default_output="$(git rev-parse --show-toplevel)/src/Anichron.Core/StrykerOutput/"
+output=$(sed -n 's/^stryker .*--output \([^ ]*\) .*/\1/p' <<<"$calls")
+if [[ "${output#"$default_output"}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]]; then
+  pass "without --output the report goes in a new folder where Stryker's default is"
+else
+  fail "without --output the report goes in a new folder where Stryker's default is" "$default_output<time>" "$output"
+fi
 
 run --project Anichron.Testing.Tests.Unit.csproj
 expect 'a project without a unit test project fails' 1 'has no unit test project'
@@ -107,6 +139,54 @@ assert_eq "Stryker's status is kept past the count" 134 "$status"
 
 FAKE_LOG="$dropped_log$to_test\n.....\n\n$done_log\n" run --project Anichron.Core.csproj
 expect 'a project Stryker could not analyse fails the sweep past the count' 1 'left a project unmutated'
+
+killed='{"files":{"a.cs":{"mutants":[{"id":"1","status":"Killed"}]}}}'
+crashed='{"files":{"a.cs":{"mutants":[{"id":"1","status":"Killed"}]},"b.cs":{"mutants":[{"id":"2","status":"RuntimeError"}]}}}'
+
+printf '%s' "$killed" >"$work/reports/1.json"
+FAKE_LOG="$clean_log" run --project Anichron.Core.csproj --output "$work/mutation"
+expect 'a run without errored mutants passes' 0 'final mutation score'
+assert_lacks 'a run without errored mutants never calls the tool' tools "$calls"
+assert_eq 'a run without errored mutants runs Stryker once' 1 "$(grep -c '^stryker ' <<<"$calls")"
+
+printf '%s' "$crashed" >"$work/reports/1.json"
+printf '%s' "$killed" >"$work/reports/2.json"
+export FAKE_RETEST_ARGS='--project\nAnichron.Core.csproj\n-m\n/a b/B.cs{4..8}\n'
+
+FAKE_LOG="$clean_log" FAKE_SECOND_STATUS=2 run --project Anichron.Core.csproj --output "$work/mutation"
+expect 'a retest that detects its mutants passes, whatever its own score' 0 'the retest left its report'
+common='--config-file ../stryker-config.json --solution ../Anichron.slnx --test-project ../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj'
+retested=$(sed -n 's/^tools mutation-report retest [^ ]* //p' <<<"$calls")
+retested=${retested%/reports/mutation-report.json}
+assert_eq 'an errored mutant is retested with the arguments the tool gives, into a folder of its own' \
+  "restore Anichron.slnx
+stryker --project Anichron.Core.csproj --output $work/mutation $common
+in Anichron.Core
+tools mutation-report retest-args $work/mutation/reports/mutation-report.json -- --project Anichron.Core.csproj --output $work/mutation $common
+stryker --project Anichron.Core.csproj -m /a b/B.cs{4..8} --output $retested
+in Anichron.Core
+tools mutation-report retest $work/mutation/reports/mutation-report.json $retested/reports/mutation-report.json" "$calls"
+assert_contains "the retest's folder is under TMPDIR" "$work/tmp/" "$retested"
+assert_no_path "the retest's folder goes with the run" "$retested"
+
+FAKE_LOG="$clean_log" FAKE_RETEST_STATUS=1 run --project Anichron.Core.csproj --output "$work/mutation"
+expect 'a retested mutant that is not detected fails the run' 1 'testing them once more'
+
+FAKE_LOG="$clean_log" FAKE_STRYKER_STATUS=2 run --project Anichron.Core.csproj --output "$work/mutation"
+expect "a passing retest keeps the first run's failure" 2 'testing them once more'
+
+FAKE_LOG="$clean_log" FAKE_STRYKER_STATUS=2 FAKE_RETEST_STATUS=1 run --project Anichron.Core.csproj --output "$work/mutation"
+expect "a failing retest keeps the first run's status" 2 'testing them once more'
+
+FAKE_LOG="$clean_log" FAKE_ARGS_STATUS=1 run --project Anichron.Core.csproj --output "$work/mutation"
+expect 'a retest that cannot be planned fails the run' 1 'testing them once more'
+assert_contains_file "a retest that cannot be planned says so in place of the first run's summary" 'could not be planned' "$work/mutation/reports/mutation-report.md"
+assert_eq 'a retest that cannot be planned runs no Stryker' 1 "$(grep -c '^stryker ' <<<"$calls")"
+
+from_root=$(printf '../%.0s' {1..40})${work#/}
+FAKE_LOG="$clean_log" run --project Anichron.Core.csproj --output "$from_root/relative"
+assert_contains 'the report of a relative output is found' "tools mutation-report retest-args $(git rev-parse --show-toplevel)/src/$from_root/relative/reports/mutation-report.json" "$calls"
+rm -f "$work/reports"/*.json
 
 FAKE_RESTORE_STATUS=1 run --project Anichron.Core.csproj
 expect 'a failed restore fails the sweep' 1 ''

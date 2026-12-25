@@ -54,11 +54,7 @@ internal sealed record Tally(int Detected, int Total)
                 $"{report.Path} has {pending} pending mutant(s) — the run did not finish, so any score would read better than reality");
         }
 
-        var errored = report.Files
-            .SelectMany(file => StrykerReport.Mutants(file.Value)
-                .Where(mutant => IsErrored(StrykerReport.Status(mutant)))
-                .Select(mutant => $"  {file.Key}:{mutant["location"]!["start"]!["line"]} {mutant["mutatorName"]}: {FirstLine(mutant["statusReason"])}"))
-            .ToList();
+        var errored = report.AllMutants.Where(mutant => IsErrored(mutant.Status)).Select(mutant => $"  {mutant.Named}").ToList();
         if (errored.Count > 0)
         {
             throw new ToolStopException(
@@ -70,8 +66,6 @@ internal sealed record Tally(int Detected, int Total)
             ? new Tally(statuses.Count(IsDetected), total)
             : throw new ToolStopException($"no detectable mutants in {report.Path} — refusing to report a number");
     }
-
-    private static string FirstLine(JsonNode? reason) => reason?.GetValue<string>().Split('\n')[0] ?? "no reason given";
 
     /// <summary>The tally as one JSON object: <c>{"detected", "total", "score"}</c>.</summary>
     public string Json() => new JsonObject { ["detected"] = Detected, ["total"] = Total, ["score"] = Score }.ToJsonString();
