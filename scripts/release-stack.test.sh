@@ -31,8 +31,9 @@ echo "$command${args#* "$command"}" >>"$FAKE_STATE/calls"
 case "$args" in
   *' up '*) env | grep -E '^(ANICHRON_VERSION|DOCKERHUB_USERNAME|DB_PW|DB_RUNTIME_PW|JWT_SECRET|TZ)=' | sort >"$FAKE_STATE/env" ;;
   *' psql '*)
-    head -n 1 "$FAKE_STATE/answers"
-    [ "$(wc -l <"$FAKE_STATE/answers")" -eq 1 ] || sed -i.bak 1d "$FAKE_STATE/answers" ;;
+    answer=$(head -n 1 "$FAKE_STATE/answers")
+    [ "$(wc -l <"$FAKE_STATE/answers")" -eq 1 ] || sed -i.bak 1d "$FAKE_STATE/answers"
+    echo "$answer" ;;
   *' ps --all '*) cat "$FAKE_STATE/ps" ;;
   *' ps --quiet '*) [ -e "$FAKE_STATE/worker-stopped" ] || echo container ;;
   *' port anichron-api 8080 '*) echo 127.0.0.1:8091 ;;
