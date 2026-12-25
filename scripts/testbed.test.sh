@@ -122,7 +122,8 @@ case "\$method \$url" in
   *'group=Finished'*'after='*) body="\$(cat "$work/finished-out-2")" ;;
   *'group=Finished'*) body="\$(cat "$work/finished-out" 2>/dev/null || echo '{"items":[],"next":null}')" ;;
   *'/admin/work-items')
-    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}' ;;
+    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}'
+    [ -f "$work/crawl-incomplete" ] && body='{"id":"w","status":"Succeeded","result":{"reconciliation":{"skippedBecause":"IncompleteWalk"}}}' ;;
   *) body='{}' ;;
 esac
 printf '%s\n%s' "\$body" "\$code"
@@ -683,6 +684,12 @@ assert_eq 'and the next run crawls the folder it finds restored' '0 3' "$status 
 run move
 assert_eq 'and the one after that only what it did' '0 1' "$status $(crawls)"
 
+rm "$testbed/.stamp"
+run
+assert_eq 'a plain run that generates the library again succeeds' 0 "$status"
+run move
+assert_eq 'and the next scenario crawls what it wrote first' '0 3' "$status $(crawls)"
+
 echo another-database > "$testbed/.crawled"
 run restore
 assert_eq "a crawl of another database's library is not this one's" '0 3' "$status $(crawls)"
@@ -794,6 +801,18 @@ assert_eq "nas whose crawl of nora's library fails, fails" 1 "$status"
 grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing' 'no INSERT' "$(cat "$work/psql-in")" \
   || pass 'and marks nothing'
 rm "$work/crawl-fails" "$share/.anichron-seeded"
+cp "$work/env-before" "$testbed/.env"
+echo 'JWT_SECRET=kept' >> "$testbed/.env"
+
+touch "$work/crawl-incomplete"
+echo 'config-1 0' > "$work/next-queue"
+run nas "$work/nasdir/"
+assert_eq "nas whose crawl read only part of nora's library succeeds" 0 "$status"
+assert_out 'and says why it marks nothing' "her crawl read only part of her library (IncompleteWalk)"
+grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing' 'no INSERT' "$(cat "$work/psql-in")" \
+  || pass 'and marks nothing'
+[ ! -s "$testbed/.nora-crawled" ] && pass 'and records no crawl' || fail 'and records no crawl' 'none' "$(cat "$testbed/.nora-crawled")"
+rm "$work/crawl-incomplete" "$share/.anichron-seeded"
 cp "$work/env-before" "$testbed/.env"
 echo 'JWT_SECRET=kept' >> "$testbed/.env"
 

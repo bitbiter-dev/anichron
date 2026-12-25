@@ -10,7 +10,7 @@
 #                       Then, unless the share is unmounted or mounted hard, it
 #                       copies mira's library there once (marked by
 #                       .anichron-seeded), crawls it until one crawl of her storage
-#                       config has succeeded (its id is then in
+#                       config has read all of it (its id is then in
 #                       testbed/.nora-crawled), waiting up to first_crawl_deadline,
 #                       and only then likes, stars and hides her memories on
 #                       strides, while she has none of them.
@@ -28,7 +28,7 @@ first_crawl_deadline=3600
 work_page_size=200
 work_pages=10
 seeded=.anichron-seeded
-# The ids of nora's storage configs a crawl has succeeded for; a new database gives her a new one.
+# The ids of nora's storage configs a crawl has read the whole library of; a new database gives her a new one.
 nora_crawled="$testbed/.nora-crawled"
 
 # mount_of <path>: "<type> <options>" of the topmost mount at exactly the path; empty when none. It never
@@ -133,6 +133,10 @@ nora_step() {
   read -r config interactions <<<"$state"
   if ! grep -qsxF -- "$config" "$nora_crawled"; then
     crawl_of nora "$first_crawl_deadline"
+    if [ -n "$crawl_skipped" ]; then
+      say "nora's memories are left unmarked, as her crawl read only part of her library ($crawl_skipped): make every folder on $share readable, then run scripts/testbed.sh"
+      return
+    fi
     printf '%s\n' "$config" >>"$nora_crawled"
   fi
   [ "${interactions:-0}" -gt 0 ] || mark nora
