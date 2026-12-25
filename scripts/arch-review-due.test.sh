@@ -29,7 +29,7 @@ repo() {
 run() {
   : >"$work/calls"
   : >"$work/body"
-  printf '%s' "${1:-}" >"$work/open"
+  printf '%s' "${1:-[]}" >"$work/open"
   (cd "$work/repo" && GH_CALLS="$work/calls" GH_OPEN="$work/open" GH_BODY="$work/body" PATH="$here/fixtures/fake-gh:$PATH" "$script" 3 2>&1)
 }
 
@@ -37,6 +37,9 @@ expect() {
   assert_ran "$1" "$2" "$3" "$6" "$5"
   assert_contains "$1: its gh calls" "$4" "$(cat "$work/calls")"
 }
+
+others='{"number":5,"title":"Architecture review due (9 PRs)","author":{"login":"someone"}}'
+ours='{"number":6,"title":"Another issue","author":{"login":"app/github-actions"}},{"number":7,"title":"Architecture review due (3 PRs since arch-review/2026-10-16)","author":{"login":"app/github-actions"}}'
 
 echo 'arch-review-due.sh'
 
@@ -66,10 +69,14 @@ else
 fi
 
 repo 4 0 arch-review/2026-10-16
-out=$(run 7); status=$?
+out=$(run "[$others,$ours]"); status=$?
 expect 'above it with one open, the count is updated' 0 'updated #7' \
   'issue edit 7 --title Architecture review due (4 PRs since arch-review/2026-10-16)' "$out" "$status"
 [[ "$(cat "$work/calls")" == *'issue create'* ]] && fail 'an open issue is not duplicated' 'no issue create' "$(cat "$work/calls")"
+
+out=$(run "[$others]"); status=$?
+expect "another account's issue is not the open one" 0 'opened' 'issue create --title Architecture review due (4 PRs' "$out" "$status"
+[[ "$(cat "$work/calls")" == *'issue edit'* ]] && fail "another account's issue is not edited" 'no issue edit' "$(cat "$work/calls")"
 
 repo 1 0 arch-review/2026-01-01
 git -C "$work/repo" update-ref refs/arch-review/2026-10-16 HEAD

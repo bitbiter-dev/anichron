@@ -3,6 +3,9 @@ namespace Anichron.Tools.Land;
 /// <summary>The GitHub calls landing makes. Each throws <see cref="GitHubException"/> when the call fails.</summary>
 internal interface IGitHub
 {
+    /// <summary>The open PRs from this repository's own <paramref name="branch"/>, whatever they merge into; never a fork's.</summary>
+    /// <param name="branch">The branch.</param>
+    /// <param name="ct">Stops the call.</param>
     Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct);
 
     Task<string> BodyAsync(int number, CancellationToken ct);
@@ -36,7 +39,7 @@ internal interface IGitHub
     Task MergeAsync(int number, string sha, CancellationToken ct);
 }
 
-internal sealed record OpenPullRequest(int Number, bool IsDraft);
+internal sealed record OpenPullRequest(int Number, bool IsDraft, string BaseRefName);
 
 internal sealed record PullRequestView(string State, bool IsDraft, string HeadRefOid, string MergeStateStatus);
 

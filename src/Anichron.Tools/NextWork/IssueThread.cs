@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.NextWork;
 
-/// <summary>What an issue's comments settle about it.</summary>
+/// <summary>What the owner's comments on an issue settle about it.</summary>
 internal static partial class IssueThread
 {
     public static DesignNote? Note(IReadOnlyList<IssueComment> comments)

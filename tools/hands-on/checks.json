@@ -168,10 +168,10 @@
         },
         {
           "id": "session.forced-password-change",
-          "text": "As admin, reset alice's passphrase; sign in as alice with the temporary one: a new passphrase is asked for before anything else. Set it back to her testbed one.",
+          "text": "As admin, reset alice's passphrase; sign in as alice with the temporary one: a new passphrase is asked for before anything else, and the temporary one is refused as the new one, with the reason on its field. Set it back to her testbed one.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
-          "refs": []
+          "refs": ["#1302"]
         },
         {
           "id": "session.sign-out-forgets",
@@ -1288,6 +1288,14 @@
           "devices": ["laptop"],
           "blocking": false,
           "refs": ["#1251"],
+          "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve."
+        },
+        {
+          "id": "admin.proxy-disk-warning",
+          "text": "With the proxy disk short of space, the Admin page's Workers and the work queue's Workers section, folded too, warn how many GB are free and that new photos and videos wait; a user who is no admin sees nothing; free space, and within half a minute the warning is gone from both.",
+          "devices": ["laptop", "iphone-safari"],
+          "blocking": false,
+          "refs": ["#1255"],
           "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve."
         },
         {

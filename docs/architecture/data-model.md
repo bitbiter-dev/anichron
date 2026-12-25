@@ -24,7 +24,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `Glass` | Owned by `User`, optional: the user's glass blur and opacity, two nullable columns on `Users`; null follows the UI's default |
 | `WorkItem` | One unit of Worker work (`work-queue.md`) |
 | `ProxyOrphan` | A file a proxy sweep found with no `ProxyFile` row |
-| `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves, its lease, and the item it last gave up (`work-queue.md`, "Presence") |
+| `WorkerPresence` | A Worker, keyed by its claimant name, with whose configs it serves, its lease, the item it last gave up, and its proxy disk's free bytes while short of space (`work-queue.md`, "Presence") |
 | `WorkScheduleInterval` | One periodic kind's interval in whole hours, for every storage config alike; a missing row is inserted by the `migrate` command (`DatabaseStartupExtensions.MigrateDatabaseAsync`) and read by both hosts (ADR 0023) |
 | `SignInFailure` | Sign-in tries per typed name, each counted before its check, keyed by a hash of the normalised name, whether or not an account has it; written only by the API, through `ISignInFailures` (ADR 0025) |
 | `IngestionFailure` | A file whose ingestion failed on its last attempted crawl, with its backoff; written only by the crawl, never read by the API (`ingestion.md`, "Failing files") |

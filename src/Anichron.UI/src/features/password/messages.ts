@@ -8,6 +8,7 @@ export function passwordMessages(): Messages {
     ['password_too_short', 'password.errors.tooShort'],
     ['password_too_long', 'password.errors.tooLong'],
     ['password_pwned', 'password.errors.pwned'],
+    ['password_unchanged', 'password.errors.unchanged'],
   ]);
 }
 
