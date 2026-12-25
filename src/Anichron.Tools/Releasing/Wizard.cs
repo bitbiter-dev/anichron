@@ -109,10 +109,16 @@ internal sealed class Wizard
             throw new ToolStopException($"none of master's last commits has its images published: {images.FirstOrDefault()?.Problem}");
         if (published.Count < commits.Count)
             await prompts.SayAsync($"Left out, as their images can't be released:\n{string.Concat(commits.Zip(images).Where(pair => pair.Second.Images is null).Select(pair => $"  - {pair.First.Short} {pair.First.Subject}: {pair.Second.Problem}\n"))}");
+        var keys = await Task.WhenAll(published.Select(commit => signedTag.KeysAsync(commit.Sha, ct)));
+        var signable = published.Where((_, i) => keys[i].Count > 0).ToList();
+        if (signable.Count == 0)
+            throw new ToolStopException($"this machine can sign none of master's last commits: {signedTag.NoKey}");
+        if (signable.Count < published.Count)
+            await prompts.SayAsync($"Left out, as this machine can't sign them ({signedTag.NoKey}):\n{string.Concat(published.Except(signable).Select(commit => $"  - {commit.Short} {commit.Subject}\n"))}");
         return await prompts.PickAsync(
             "Which commit?",
-            published,
-            published.FindIndex(commit => passed.Contains(commit.Sha)),
+            signable,
+            signable.FindIndex(commit => passed.Contains(commit.Sha)),
             commit => $"{commit.Short} {ReleaseRecord.Title(commit.Subject)}{(passed.Contains(commit.Sha) ? "  (passed on the floor simulator)" : "")}",
             ct);
     }
@@ -122,6 +128,8 @@ internal sealed class Wizard
         if (release.Record.Stack is { Problem: not null })
             await FailAsync(release, ct);
         var keys = await signedTag.KeysAsync(release.Record.Commit, ct);
+        if (keys.Count == 0)
+            throw new ToolStopException($"this machine has none of the keys that may sign this commit: {signedTag.NoKey}. Close {release.Url} to give the release up");
         var images = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
         if (release.Record.Stack?.Digests != images.Digests)
         {

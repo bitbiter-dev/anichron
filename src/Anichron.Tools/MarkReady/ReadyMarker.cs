@@ -9,7 +9,7 @@ namespace Anichron.Tools.MarkReady;
 /// on a missing part, or on a release label the repository does not have.</item>
 /// <item>Swaps the issue's state labels (<c>scripts/state-labels.sh</c>) for <see cref="Ready"/>, adding a release
 /// label if one is given. An issue already ready has the label taken off first, so the bot checks it again,
-/// and put back when the swap then fails.</item>
+/// and put back when that or the swap fails.</item>
 /// <item>Waits for the new label event, then until every bot run on the issue since it has finished and one of them
 /// checked it, neither skipped nor cancelled (<see cref="Deadline"/>). A run that did not succeed stops it; otherwise it ends ready only
 /// if the issue still carries <see cref="Ready"/>, and prints the bot's last comment if not.</item>
@@ -83,16 +83,16 @@ internal sealed class ReadyMarker(IIssues issues, ILabelScripts scripts, TimePro
         return 0;
     }
 
-    /// <summary>Takes <see cref="Ready"/> off and edits the labels, and puts it back when that edit fails or is stopped.</summary>
+    /// <summary>Takes <see cref="Ready"/> off and edits the labels, and puts it back when either edit fails or is stopped.</summary>
     /// <param name="number">The issue.</param>
     /// <param name="added">The labels added, <see cref="Ready"/> among them.</param>
     /// <param name="removed">The labels removed.</param>
     /// <param name="ct">A signal.</param>
     private async Task RelabelAsync(int number, IReadOnlyList<string> added, IReadOnlyList<string> removed, CancellationToken ct)
     {
-        await issues.EditLabelsAsync(number, [], [Ready], ct);
         try
         {
+            await issues.EditLabelsAsync(number, [], [Ready], ct);
             await issues.EditLabelsAsync(number, added, removed, ct);
         }
         catch (Exception failed)
@@ -110,7 +110,7 @@ internal sealed class ReadyMarker(IIssues issues, ILabelScripts scripts, TimePro
         }
         catch (GitHubException e)
         {
-            throw new ToolStopException($"{failed.Message}\n#{number} has lost {Ready}, and putting it back failed too, so add it by hand: {e.Message}");
+            throw new ToolStopException($"{failed.Message}\n#{number} may have lost {Ready}, and putting it back failed too, so add it by hand: {e.Message}");
         }
     }
 }
