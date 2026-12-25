@@ -40,7 +40,8 @@ export function useHub() {
   const workers = useWorkersQuery();
   const viewerId = useSignedInUser().id;
   const { t } = useTranslation();
-  const counts = workerCountsOf(workers.data ?? []);
+  const reported = workers.data ?? [];
+  const counts = workerCountsOf(reported);
   const loaded =
     users.data && configs.data ? { users: users.data, configs: configs.data } : undefined;
   return {
@@ -56,7 +57,7 @@ export function useHub() {
     },
     workers: {
       total: workers.data?.length,
-      warning: proxyDiskWarning(t, workers.data),
+      warning: proxyDiskWarning(t, reported),
       counts,
       label: listed(t, [
         t('workItems.title'),

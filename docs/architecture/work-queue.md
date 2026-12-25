@@ -20,11 +20,11 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
   - A Worker claims only the kinds it knows.
 - **Presence:** each Worker upserts its `WorkerPresences` row every poll (`WorkerPresenceBeat`), keyed by its claimant name (`WorkerName`), with its user, or null for all, and a lease. A graceful stop ends the lease after the beat loop.
   - Giving up an item ends the beat loop, which then snapshots that item's kind and owner on the row instead, unless the exit deadline comes first (`WorkerPresenceBeat`); the next beat clears them. `GET admin/workers` sends them as `abandoned` while the Worker is not running, and the Workers card says to restart it.
-  - Each beat carries the proxy disk's free bytes while it is short of space for that Worker (`ProxyDiskSpace.IsShort`), else null. A measurement that fails costs only the figure, never the beat.
-  - `GET admin/workers` sends it as `shortOfSpaceFreeBytes` while the Worker runs, and the Workers band warns with the lowest (`features/admin/proxy-disk.ts`). `healthz` reports `proxyStorage` as `degraded` while any running Worker has one (`IsProxyDiskShortAsync`).
   - It counts as running while the lease holds, so it stops counting when its items' leases become recoverable. The API compares the lease with its own clock: Workers and API need synchronised clocks, as lease recovery already does.
   - `GET /api/v1/admin/workers` lists them (`IWorkerPresenceReader`). The picker's `served` is `WorkerCoverage.Serves`, the claim's scope rule restated over the running Workers.
   - A running Worker's `current` item is the `Running` item whose `ClaimedBy` is its name and whose lease holds, the latest started first. `ClaimedBy` and the presence name both come from `WorkerName.Of`.
+  - Each beat carries the proxy disk's free bytes while it is short of space for that Worker (`ProxyDiskSpace.IsShort`), else null. A measurement that fails costs only the figure, never the beat.
+  - `GET admin/workers` sends it as `shortOfSpaceFreeBytes` while the Worker runs, and the Workers band warns with the lowest (`features/admin/proxy-disk.ts`). `healthz` reports `proxyStorage` as `degraded` while any running Worker has one (`IsProxyDiskShortAsync`).
   - A stable `hostname:` keeps the name across a container recreate. `WorkItemRetention` forgets rows expired past retention.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
 - **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an enabled storage config through `POST /api/v1/admin/work-items`; the picker leaves disabled configs out.

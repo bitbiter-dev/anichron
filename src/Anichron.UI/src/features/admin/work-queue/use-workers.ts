@@ -65,11 +65,12 @@ export function useWorkers(show: (item: WorkItem) => void) {
     gone: 'workItems.workers.gone',
     failed: 'workItems.workers.openFailed',
   });
-  const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
+  const reported = workers.data ?? [];
+  const rows = sorted(reported.map((worker) => rowOf(t, worker)));
   return {
     rows,
     total: workers.data?.length,
-    warning: proxyDiskWarning(t, workers.data),
+    warning: proxyDiskWarning(t, reported),
     empty: workers.data?.length === 0,
     failure: loadFailure(workers.error, 'workItems.workers.failed') ?? opening.failure,
     open: opening.open,

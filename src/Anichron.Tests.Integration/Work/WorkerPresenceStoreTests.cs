@@ -99,13 +99,20 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     public async Task StopAsync_EndsTheWorkersLeaseAtTheStopAndKeepsTheRestAsync()
     {
         var work = await DatabaseAsync();
-        await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65), null), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65), 1_000), Ct);
         await work.Presences.BeatAsync(new WorkerBeat("two@host", Alice, At(5), At(65), null), Ct);
 
         await work.Presences.StopAsync("one@host", At(20), null, Ct);
 
         (await RowsAsync(work)).Should().BeEquivalentTo([
-            new WorkerPresence { Name = "one@host", UserId = Mira, LastSeenAt = At(20), ExpiresAt = At(20) },
+            new WorkerPresence
+            {
+                Name = "one@host",
+                UserId = Mira,
+                LastSeenAt = At(20),
+                ExpiresAt = At(20),
+                ShortOfSpaceFreeBytes = 1_000,
+            },
             new WorkerPresence { Name = "two@host", UserId = Alice, LastSeenAt = At(5), ExpiresAt = At(65) },
         ]);
     }

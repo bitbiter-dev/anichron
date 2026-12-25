@@ -163,7 +163,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
     public async Task ExecuteAsync_MeasuresTheProxyDiskAtEachBeatAsync()
     {
         Free(1_000_000_000);
-        await StartAsync();
+        await StartAsync(new WorkerSettings { ProxyReserveGigabytes = 4 });
         await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
 
         Free(50_000_000_000);
@@ -187,7 +187,7 @@ public sealed class WorkerPresenceBeatTests : IAsyncDisposable
         var broken = Substitute.For<IFileSystem>();
         broken.DriveInfo.Returns(drives);
         Free(1_000_000_000);
-        await StartAsync(broken);
+        await StartAsync(broken, new WorkerSettings { ProxyReserveGigabytes = 4 });
         await timeline.ExpectAsync(new Called("beat"), new TimerArmed(Poll));
         timeline.Clock.Advance(Poll);
         await timeline.ExpectAsync(new TimerFired(Poll), new Called("beat"), new TimerArmed(Poll));
