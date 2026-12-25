@@ -1240,6 +1240,65 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
+    public async Task ChangePasswordAsync_TheCurrentPasswordAsTheNewOne_IsRefusedUncheckedAndChangesNothing()
+    {
+        var fixture = SignedInMira();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(MiraId), RightPassphrase, RightPassphrase, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new PasswordUnchanged());
+            fixture.Lock.Locked.Should().BeEmpty();
+            fixture.PasswordHasher.Reservations.Should().Be(1);
+            fixture.Hashing.DidNotReceive().Hash(Arg.Any<string>());
+        });
+        _ = fixture.Validator.DidNotReceive().ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TheTemporaryPasswordAsTheNewOne_IsRefusedAndThePasswordMustStillChange()
+    {
+        var user = TestUsers.New(id: UserId, passwordHash: "stored_hash", mustChangePassword: true);
+        var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "temporary_password", "temporary_password", CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new PasswordUnchanged());
+            (user.PasswordHash, user.MustChangePassword).Should().Be(("stored_hash", true));
+            fixture.Lock.Saved.Should().Be(0);
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TheCurrentPasswordAsTheNewOne_CountsNoTry()
+    {
+        var fixture = SignedInMira();
+        await ChangeWrongAsync(fixture, times: 9);
+
+        var refused = await fixture.CreateTestee().ChangePasswordAsync(Token(MiraId), RightPassphrase, RightPassphrase, CancellationToken.None);
+        var answers = await TryWrongAsync(fixture, "mira", times: 8);
+
+        Assert.Multiple(() =>
+        {
+            refused.Error().Should().Be(new PasswordUnchanged());
+            answers.Skip(6).Should().Equal(new InvalidCredentials(), new InvalidCredentials(2));
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_AWrongCurrentPasswordAsTheNewOne_IsAWrongCurrentPassword()
+    {
+        var fixture = SignedInMira();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(MiraId), "wrong passphrase", "wrong passphrase", CancellationToken.None);
+
+        result.Error().Should().Be(new CurrentPasswordWrong());
+    }
+
+    [Fact]
     public async Task ChangePasswordAsync_ValidPasswords_ChecksAndHashesUnderTwoReservationsAroundTheNewPasswordCheck()
     {
         var fixture = SignedInMira();

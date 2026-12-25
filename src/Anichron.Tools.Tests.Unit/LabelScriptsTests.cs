@@ -45,7 +45,7 @@ public sealed class LabelScriptsTests
             "/repo/scripts/issue-readiness.sh",
             [],
             Root,
-            /*lang=json,strict*/ """{"number":7,"body":"## First caller","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision"}]}"""));
+            /*lang=json,strict*/ """{"number":7,"body":"## First caller","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision","authorAssociation":"OWNER"}]}"""));
     }
 
     [Fact]

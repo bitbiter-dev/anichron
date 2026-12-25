@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next';
 import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { WorkItem } from '../../../api/work-items';
-import type { Worker } from '../../../api/workers';
+import type { WorkItem } from '../../../api/admin/work-items';
+import type { Worker } from '../../../api/admin/workers';
 import { loadFailure } from '../../../shared/failure';
 import { useOpen } from './use-open';
 import { stateOf, type WorkerState, workerStates } from './worker-state';
+import { proxyDiskWarning } from '../proxy-disk';
 import { useWorkersQuery } from '../use-workers-query';
 import { instantOf, kindLabel } from './view';
 
@@ -64,10 +65,12 @@ export function useWorkers(show: (item: WorkItem) => void) {
     gone: 'workItems.workers.gone',
     failed: 'workItems.workers.openFailed',
   });
-  const rows = sorted((workers.data ?? []).map((worker) => rowOf(t, worker)));
+  const reported = workers.data ?? [];
+  const rows = sorted(reported.map((worker) => rowOf(t, worker)));
   return {
     rows,
     total: workers.data?.length,
+    warning: proxyDiskWarning(t, reported),
     empty: workers.data?.length === 0,
     failure: loadFailure(workers.error, 'workItems.workers.failed') ?? opening.failure,
     open: opening.open,

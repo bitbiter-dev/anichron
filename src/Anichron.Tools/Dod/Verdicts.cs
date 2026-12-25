@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Dod;
 
-/// <summary>What <c>## Ruling</c> and <c>## Look</c> comments make of a PR's <c>## Done</c> rows.</summary>
+/// <summary>What <c>## Ruling</c> and <c>## Look</c> comments of the owner's account make of a PR's <c>## Done</c> rows.</summary>
 internal static partial class Verdicts
 {
     /// <summary>The rows each <c>## Ruling</c> comment names, with its link; a later ruling wins.</summary>
@@ -11,7 +11,7 @@ internal static partial class Verdicts
     public static Dictionary<string, string> Rulings(IReadOnlyList<Comment> comments)
     {
         var rulings = new Dictionary<string, string>();
-        foreach (var comment in comments)
+        foreach (var comment in comments.Where(comment => comment.ByOwner))
         {
             var table = comment.Body.Split('\n')
                 .SkipWhile(line => line.TrimEnd() != "## Ruling")
@@ -35,7 +35,7 @@ internal static partial class Verdicts
     /// <param name="comments">The PR's comments, oldest first.</param>
     public static (Comment Comment, string Shown)? Look(IReadOnlyList<Comment> comments)
     {
-        foreach (var comment in comments.Reverse())
+        foreach (var comment in comments.Where(comment => comment.ByOwner).Reverse())
         {
             if (!comment.Body.Split('\n').Any(line => line.TrimEnd() == "## Look"))
                 continue;

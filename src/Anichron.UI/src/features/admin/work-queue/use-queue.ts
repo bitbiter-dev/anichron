@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
-import { storageConfigsKey, storageConfigsQuery } from '../../../api/storage-configs';
-import type { QueueableWorkKind, WorkItem } from '../../../api/work-items';
+import { storageConfigsKey, storageConfigsQuery } from '../../../api/admin/storage-configs';
+import type { QueueableWorkKind, WorkItem } from '../../../api/admin/work-items';
 import { loadedFailure } from '../../../shared/failure';
 import { actionFailure } from '../../../shared/messages';
 import { merge } from './cache';
+import { useAdminContext } from '../use-admin-context';
 
 function confirms() {
   return {
@@ -21,7 +21,7 @@ function firstKind(): QueueableWorkKind {
 }
 
 export function useQueue(show: (item: WorkItem) => void) {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState(firstKind);

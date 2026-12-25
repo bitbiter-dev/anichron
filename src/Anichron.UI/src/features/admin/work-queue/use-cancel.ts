@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { actionFailure } from '../../../shared/messages';
 import { merge } from './cache';
+import { useAdminContext } from '../use-admin-context';
 
 export function useCancel(item: WorkItem) {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => api.workItems.cancel(item.id),

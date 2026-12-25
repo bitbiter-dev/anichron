@@ -34,6 +34,9 @@ internal sealed class ServiceProblems(UsernamePolicy usernamePolicy, PasswordPol
             () => PasswordProblem(ErrorCodes.PasswordTooLong, passwordPolicy.TooLongMessage),
             () => PasswordProblem(ErrorCodes.PasswordPwned, ProblemMessages.PasswordPwned));
 
+    public IResult Visit(PasswordUnchanged error)
+        => PasswordProblem(ErrorCodes.PasswordUnchanged, ProblemMessages.PasswordUnchanged);
+
     public IResult Visit(InvalidCredentials error)
         => ApiProblems.Problem(
             StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, ProblemMessages.InvalidCredentials(error.TriesLeft), error.TriesLeft);

@@ -6,13 +6,13 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/issue-readiness.sh"
 
-# issue <number> <labels-csv> <body> [comment ...]
+# issue <number> <labels-csv> <body> [comment ...]; the comments are by $association, else the owner
 issue() {
   local number="$1" labels="$2" body="$3"
   shift 3
-  jq -n --argjson number "$number" --arg labels "$labels" --arg body "$body" \
+  jq -n --argjson number "$number" --arg association "${association:-OWNER}" --arg labels "$labels" --arg body "$body" \
     '{number: $number, labels: ($labels | split(",") | map(select(. != "") | {name: .})), body: $body,
-      comments: ($ARGS.positional | map({body: .}))}' --args "$@"
+      comments: ($ARGS.positional | map({body: ., authorAssociation: $association}))}' --args "$@"
 }
 
 check() {
@@ -71,6 +71,10 @@ check 'an ADR link counts as the design' 0 '' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\nSee docs/adr/0006-design-before-implementation.md')"
 check 'a comment that is not an agent brief does not count' 1 'First caller' \
   "$(issue 300 ready-for-agent 'Original report.' $'**First caller:** someone\n**Design:** Design: not needed because reasons given.')"
+brief=$'## Agent Brief\n\n**First caller:** CI\n**Design:** not needed because it is docs only.'
+check "another account's agent brief does not count" 1 'First caller' "$(association=NONE issue 300 ready-for-agent 'Original report.' "$brief")"
+check "a comment of no known author does not count" 1 'First caller' \
+  "$(issue 300 ready-for-agent 'Original report.' "$brief" | jq 'del(.comments[].authorAssociation)')"
 check 'a low issue number exempts nothing' 1 'First caller' "$(issue 125 ready-for-agent 'Just a body.')"
 check 'an issue without ready-for-agent is skipped' 0 '' "$(issue 300 needs-design 'Just a body.')"
 check 'a ready-for-human issue is skipped' 0 '' "$(issue 300 ready-for-human 'Just a body.')"

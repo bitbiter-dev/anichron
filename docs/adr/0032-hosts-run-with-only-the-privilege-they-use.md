@@ -6,6 +6,7 @@ Status: accepted (decided on #1187)
 
 - **The API and Worker connect as a runtime role, not the owner.** `anichron-migrate` makes it after every migration, from `POSTGRES_RUNTIME__*`, with only `LOGIN` and DML on the tables (`RuntimeRole`). Only `migrate` connects as the owner, which keeps the schema.
 - **`migrate` refuses without the runtime role's settings,** exiting 1 and naming the setting, on every setup, development and tests included. It refuses the user it connects as too, and an existing role that is a superuser or owns anything.
+- **The API, `migrate` and the Worker drop every capability and set `no-new-privileges`** in every compose file (`scripts/compose-guard.sh`).
 - **The Worker runs as the base image's `APP_UID` by default.** The final stage of its Dockerfile pins the uid: the build fails on a base image with another.
 - **The operator may set another uid for the Worker,** as `WORKER_RUN_AS`, which compose passes as `user:`. One uid serves the whole installation. The Worker refuses to start as uid 0 (`NotRoot`). The API opens no original and keeps its image's uid.
 - **The Worker's user owns `/data/proxies`.** Only a Worker denied the write there stops at start. No host starts as root to fix the owner: the operator gives the folder to that user (`docs/self-hosting.md`, "Storage").

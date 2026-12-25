@@ -10,7 +10,8 @@ namespace Anichron.Worker.Work;
 /// <param name="UserId">The user it serves, or null for every user.</param>
 /// <param name="SeenAt">When it beat.</param>
 /// <param name="ExpiresAt">When it stops counting as running without another beat.</param>
-public sealed record WorkerBeat(string Name, Guid? UserId, Instant SeenAt, Instant ExpiresAt);
+/// <param name="ShortOfSpaceFreeBytes">The proxy disk's free bytes while it is short of space for this Worker, else null.</param>
+public sealed record WorkerBeat(string Name, Guid? UserId, Instant SeenAt, Instant ExpiresAt, long? ShortOfSpaceFreeBytes);
 
 public interface IWorkerPresenceStore
 {
@@ -44,12 +45,13 @@ public sealed class EfWorkerPresenceStore(IDbContextFactory<AnichronDbContext> c
         await using var db = await contexts.CreateDbContextAsync(ct);
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO "WorkerPresences" ("Name", "UserId", "LastSeenAt", "ExpiresAt")
-            VALUES ({beat.Name}, {beat.UserId}, {beat.SeenAt}, {beat.ExpiresAt})
+            INSERT INTO "WorkerPresences" ("Name", "UserId", "LastSeenAt", "ExpiresAt", "ShortOfSpaceFreeBytes")
+            VALUES ({beat.Name}, {beat.UserId}, {beat.SeenAt}, {beat.ExpiresAt}, {beat.ShortOfSpaceFreeBytes})
             ON CONFLICT ("Name") DO UPDATE SET
                 "UserId" = EXCLUDED."UserId",
                 "LastSeenAt" = EXCLUDED."LastSeenAt",
                 "ExpiresAt" = EXCLUDED."ExpiresAt",
+                "ShortOfSpaceFreeBytes" = EXCLUDED."ShortOfSpaceFreeBytes",
                 "AbandonedKind" = NULL,
                 "AbandonedOwnerName" = NULL
             """,

@@ -65,7 +65,7 @@ internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, s
             ],
             null =>
             [
-                (new(newest.Major + 1, 0, 0), "major: an upgrade needs manual action, a configuration change or a break in ADR 0022's data promise"),
+                (new(newest.Major + 1, 0, 0), "major: an upgrade needs manual action, a configuration change, or gives up something people made"),
                 (new(newest.Major, newest.Minor + 1, 0), "minor: new features"),
                 (newest with { Patch = newest.Patch + 1 }, "patch: fixes only"),
             ],

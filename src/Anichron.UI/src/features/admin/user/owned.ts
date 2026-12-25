@@ -1,4 +1,4 @@
-import type { StorageConfig } from '../../../api/storage-configs';
+import type { StorageConfig } from '../../../api/admin/storage-configs';
 import { countOf, shareOf } from '../share';
 
 function segmentsOf(path: string) {

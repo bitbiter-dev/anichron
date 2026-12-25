@@ -81,6 +81,11 @@ internal static class AppDefaults
         }
     }
 
+    internal static class RequestBody
+    {
+        internal const int MaxBytes = 64 * 1024;
+    }
+
     internal static class Login
     {
         internal const int FailureFloorMilliseconds = 1_000;

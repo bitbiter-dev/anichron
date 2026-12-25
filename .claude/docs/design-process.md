@@ -36,6 +36,16 @@ any state, or an open PR → objection → needs-design | needs-triage
 - An issue leaves `needs-triage` only once the grilling's answers are on it: a `## Decision` comment, or folded into the body's requirement. What is not written down was never asked.
 - A `needs-design` issue is picked only to write or approve its note.
 
+## Whose comments count
+
+A comment with one of these headings is a record only when the repository owner's account wrote it (GitHub's `authorAssociation` is `OWNER`), which the maintainer and the agents share:
+
+- **On an issue:** `## Design note`, `Design approved`, `## Decision`, `## Open questions`, `## Agent Brief`.
+- **On a PR:** `## Ruling`, `## Look`.
+- **On either:** `## Objection`.
+
+From any other account it decides, approves and blocks nothing. The tools read it so, and so does an agent reading a thread.
+
 ## What every issue carries
 
 A `ready-for-agent` issue has three parts:

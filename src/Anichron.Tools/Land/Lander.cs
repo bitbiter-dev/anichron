@@ -10,8 +10,8 @@ namespace Anichron.Tools.Land;
 /// it reviewed again and lands again; a merge on the branch that changes a file only its other side changed, or neither
 /// did, stops it (<c>scripts/merge-review.sh</c>).</item>
 /// <item>Checks the PR's <c>## Done</c> (<see cref="DoneBlock"/>): every verdict DONE, at a reviewed sha that is an
-/// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's open PR ready, waits for the
-/// runs that starts on the old head, and pushes (with no open PR it stops; with nothing to push, or an old head that
+/// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's one open PR into master ready, waits for the
+/// runs that starts on the old head, and pushes (with no such PR, or more than one open, it stops; with nothing to push, or an old head that
 /// conflicts with master, it pushes first and then marks the PR ready).</item>
 /// <item>Waits for both runs and every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
 /// nothing to merge in or push whose head already passed every required check is merged without a new run. When
@@ -107,6 +107,8 @@ internal sealed class Lander(
             sha = await git.HeadAsync(ct);
             var remote = await RemoteHeadAsync(ct);
             var open = await AskAsync(token => gitHub.OpenPullRequestsAsync(branch, token), ct);
+            if (Preflight.OpenRefusal(branch, open) is { } refused)
+                throw await StopAsync(refused);
             if (open.Count == 0)
                 throw new ToolStopException($"{branch} has no open PR: open the draft PR with ## Done first {definitionOfDone}");
             number = open[0].Number;

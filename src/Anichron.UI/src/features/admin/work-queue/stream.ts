@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { WorkItems } from '../../../api/work-items';
+import type { WorkItems } from '../../../api/admin/work-items';
 import { createChanges, isVisible, onVisibilityChange } from '../../../shared/listen';
 import { merge } from './cache';
 
