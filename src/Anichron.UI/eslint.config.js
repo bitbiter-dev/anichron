@@ -127,7 +127,7 @@ const syntaxGuards = {
       "Interaction state reaches a look only through the style function: use its variants (focusVariant, pressVariant in src/shared/ui/tv.ts) with the component's state.",
     ),
   ),
-  glass: [classes('/\\bglass-card\\b/')].map(
+  glass: [classes('/\\bglass-(card|float)\\b/')].map(
     only(
       'A glass panel is Card (src/shared/ui/Card.tsx) and a round glass button is glassButton (src/shared/ui/CloseButton.tsx); the files exempt from this guard keep their own.',
     ),
@@ -186,11 +186,15 @@ const timerProperties = [
 const networkProperties = ['window', 'globalThis', 'self'].flatMap((object) =>
   networkGlobals.map((name) => ({ object, property: name, message: onlyApi(name).message })),
 );
-const adminCalls = {
-  object: 'api',
-  allowProperties: ['storageConfigs', 'users', 'workers', 'workItems', 'workSchedules'],
-  message: 'The admin role reads no media (ADR 0033): an admin screen calls only the admin areas.',
-};
+const adminContext =
+  'An admin screen reaches the API only through useAdminContext (src/features/admin/use-admin-context.ts), which holds the admin client alone (ADR 0033).';
+const adminContextProperties = ['context', 'useRouteContext'].map((property) => ({
+  property,
+  message: adminContext,
+}));
+const adminContextImports = [
+  { name: '@tanstack/react-router', importNames: ['useRouteContext'], message: adminContext },
+];
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
@@ -269,13 +273,13 @@ function properties({ api = false, admin = false, exempt = [] } = {}) {
     'error',
     sharedWorkers,
     ...(api ? [] : networkProperties),
-    ...(admin ? [adminCalls] : []),
+    ...(admin ? adminContextProperties : []),
     ...guarded(propertyGuards, exempt),
   ];
 }
 
-function imports({ exempt = [] } = {}) {
-  const entries = guarded(importGuards, exempt);
+function imports({ admin = false, exempt = [] } = {}) {
+  const entries = [...guarded(importGuards, exempt), ...(admin ? adminContextImports : [])];
   return [
     'error',
     {
@@ -404,8 +408,11 @@ export default defineConfig([
   },
   {
     files: ['src/features/admin/**/*.{ts,tsx}'],
-    ignores: tests,
-    rules: { 'no-restricted-properties': properties({ admin: true }) },
+    ignores: [...tests, 'src/features/admin/use-admin-context.ts'],
+    rules: {
+      'no-restricted-properties': properties({ admin: true }),
+      'no-restricted-imports': imports({ admin: true }),
+    },
   },
   {
     files: listenModule,

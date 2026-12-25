@@ -147,6 +147,8 @@ The UI supports the browsers its browserslist query resolves to, at full fidelit
 
 No other way past the floor: never a `compat` suppression or a `lib` change without the third path.
 
+The floor's Safari is checked at runtime by hand, in the hands-on "Browser floor" area before each release (`docs/releasing.md`, "Prerequisites").
+
 ## Adding an architecture rule
 
 A decision checkable on types and dependencies becomes a rule in `src/Anichron.Architecture.Tests.Unit`, not prose.

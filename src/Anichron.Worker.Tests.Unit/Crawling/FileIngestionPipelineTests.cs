@@ -129,6 +129,23 @@ public sealed class FileIngestionPipelineTests
     }
 
     [Fact]
+    public async Task RunAsync_RefusedRoot_FailsNamingTheFolderTheUidAndTheDocsAsync()
+    {
+        var fixture = new TestFixture { UnreadableDirectory = "/data/originals/mira" };
+        fixture.FileSystem.AddFile("/data/originals/mira/IMG_0001.jpg", new MockFileData([]));
+
+        var run = () => fixture.Build().RunAsync(MakeConfig(), NoProgress, TestContext.Current.CancellationToken);
+
+        (await run.Should().ThrowAsync<UnauthorizedAccessException>())
+            .WithMessage(
+                "The Worker runs as uid 4242, which may not read the storage root /data/originals/mira. "
+                + "docs/self-hosting.md, \"Storage\", says how to give it access.")
+            .WithInnerException<UnauthorizedAccessException>()
+            .WithMessage("Access to the path '/data/originals/mira' is denied.");
+        fixture.ProcessedContexts.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RunAsync_UnreadableSubfolder_IsSkippedAndTheCrawlContinuesAsync()
     {
         var fixture = new TestFixture { UnreadableDirectory = "/data/originals/mira/locked" };

@@ -7,7 +7,7 @@ export const buttonStyles = tv({
   base: 'inline-flex min-h-11 items-center justify-center rounded-full px-6 font-semibold press',
   variants: {
     variant: {
-      primary: 'bg-accent text-on-accent lift-accent',
+      primary: 'bg-accent text-on-accent dome',
       secondary: 'text-accent',
       danger: 'text-danger',
     },

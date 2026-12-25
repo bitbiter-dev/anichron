@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { photoTint } from '../blurhash';
 import { thumbnailOf } from '../pop';
 import type { Interaction } from './pinned';
 import { pressVariant, tv } from './tv';
@@ -6,12 +7,13 @@ import { pressVariant, tv } from './tv';
 export const dayCircle = 'relative flex size-16 shrink-0 items-center justify-center rounded-full';
 
 const pictureStyles = tv({
-  base: 'absolute inset-0 press-inner overflow-hidden rounded-full bg-surface-raised',
+  base: 'absolute inset-0 press-inner overflow-hidden rounded-full bg-surface-raised photo-circle',
   variants: pressVariant,
 });
 
 interface DayCircleProps {
   picture: ReactNode;
+  blurhash?: string | null;
   unseen: boolean;
   state?: Interaction;
   away?: boolean;
@@ -21,6 +23,7 @@ interface DayCircleProps {
 
 export function DayCircle({
   picture,
+  blurhash,
   unseen,
   state,
   away = false,
@@ -28,7 +31,7 @@ export function DayCircle({
   children,
 }: DayCircleProps) {
   return (
-    <span className={dayCircle}>
+    <span className={dayCircle} style={photoTint(blurhash)}>
       <span data-thumbnail {...thumbnailOf(away, landing)} className={pictureStyles(state)}>
         {picture}
       </span>

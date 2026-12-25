@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { AdminUserDetail } from '../../../api/users';
+import type { AdminUserDetail } from '../../../api/admin/users';
 import { Backdrop } from '../../../shared/ui/Backdrop';
 import { Failed } from '../../../shared/ui/Failed';
 import { NotFoundNotice } from '../../../shared/ui/NotFoundNotice';

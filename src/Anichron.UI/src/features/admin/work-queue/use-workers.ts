@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
 import { Activity, type LucideIcon, Pause, Unplug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { WorkItem } from '../../../api/work-items';
-import type { Worker } from '../../../api/workers';
+import type { WorkItem } from '../../../api/admin/work-items';
+import type { Worker } from '../../../api/admin/workers';
 import { loadFailure } from '../../../shared/failure';
 import { useOpen } from './use-open';
 import { stateOf, type WorkerState, workerStates } from './worker-state';
