@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next';
-import { ChevronUp, TriangleAlert } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ProgressBar } from 'react-aria-components';
 import type { WorkItem } from '../../../api/admin/work-items';
@@ -7,6 +7,7 @@ import { Button } from '../../../shared/ui/Button';
 import { InfoButton } from '../../../shared/ui/InfoButton';
 import { linkStyles } from '../../../shared/ui/Row';
 import { focusVariant, tv } from '../../../shared/ui/tv';
+import { Warning } from '../Warning';
 import type { CrawlCard } from './crawl';
 import { type CardsView, resultViewOf, type RowsView } from './result-view';
 import type { Row } from './results';
@@ -257,12 +258,7 @@ function CardNotes({ card: { note, warning } }: { card: CrawlCard }) {
   return (
     <>
       {note && <p className="text-small text-fg-muted">{note}</p>}
-      {warning && (
-        <p className="flex gap-1 text-small text-danger">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {warning}
-        </p>
-      )}
+      {warning && <Warning>{warning}</Warning>}
     </>
   );
 }

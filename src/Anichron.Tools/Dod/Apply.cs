@@ -3,7 +3,7 @@ using Anichron.Tools.Done;
 namespace Anichron.Tools.Dod;
 
 /// <summary>
-/// <c>scripts/dod.sh apply &lt;pr&gt;</c>: applies the PR's rulings and current look to its <c>## Done</c>. It marks DONE
+/// <c>scripts/dod.sh apply &lt;pr&gt;</c>: applies the rulings and current look of the owner's account to the PR's <c>## Done</c>. It marks DONE
 /// each listed row a <c>## Ruling</c> comment names, citing its link, and decides the look row by the
 /// latest <c>## Look</c>: DONE while its <c>Shown at</c> is an ancestor of HEAD and no change since (as
 /// <see cref="Context"/> counts it) touches a path the row's <c>paths</c> match, else MISSING citing why. It writes the

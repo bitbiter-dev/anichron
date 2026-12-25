@@ -4269,7 +4269,7 @@ export interface components {
             pairsAcross: number;
         };
         /** @enum {string} */
-        ErrorCode: "account_disabled" | "cannot_modify_self" | "credential_too_long" | "cross_site_request" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_glass" | "invalid_language" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_schedule_interval" | "invalid_username" | "invite_token_invalid" | "kind_not_queueable" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "request_body_too_large" | "service_unavailable" | "sign_in_cooldown" | "storage_config_stopping" | "unknown_orphans" | "user_work_running" | "username_taken";
+        ErrorCode: "account_disabled" | "cannot_modify_self" | "credential_too_long" | "cross_site_request" | "email_taken" | "invalid_asset_count" | "invalid_credentials" | "invalid_cursor" | "invalid_date" | "invalid_email" | "invalid_glass" | "invalid_language" | "invalid_limit" | "invalid_orphan_count" | "invalid_page" | "invalid_page_size" | "invalid_schedule_interval" | "invalid_username" | "invite_token_invalid" | "kind_not_queueable" | "orphan_ids_or_all" | "password_change_required" | "password_pwned" | "password_too_long" | "password_too_short" | "password_unchanged" | "path_already_assigned" | "path_invalid" | "path_overlaps" | "pending_or_outcome" | "rate_limited" | "refresh_token_invalid" | "refresh_token_required" | "request_body_too_large" | "service_unavailable" | "sign_in_cooldown" | "storage_config_stopping" | "unknown_orphans" | "user_work_running" | "username_taken";
         FlashbackYearDto: {
             /** Format: int32 */
             year: number;
@@ -4649,6 +4649,11 @@ export interface components {
             servedUser: null | string;
             current: null | components["schemas"]["WorkerItemDto"];
             abandoned: null | components["schemas"]["WorkerAbandonedDto"];
+            /**
+             * Format: int64
+             * @description The proxy disk's free bytes while it is short of space for this Worker; null while there is enough or it is not running.
+             */
+            shortOfSpaceFreeBytes: null | number;
         };
         /** @description The item a Worker is running. */
         WorkerItemDto: {

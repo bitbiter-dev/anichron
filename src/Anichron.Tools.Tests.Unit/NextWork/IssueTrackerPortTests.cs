@@ -22,7 +22,10 @@ public sealed class IssueTrackerPortTests
            "issueDependenciesSummary":{"blockedBy":1,"blocking":2},
            "parent":{"number":3},
            "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[{"number":8,"state":"OPEN"},{"number":9,"state":"CLOSED"}]},
-           "comments":{"pageInfo":{"hasNextPage":false},"nodes":[{"body":"## Decision","createdAt":"2026-01-02T03:04:05Z"}]}}
+           "comments":{"pageInfo":{"hasNextPage":false},"nodes":[
+            {"body":"## Objection","createdAt":"2026-01-01T03:04:05Z","authorAssociation":"NONE"},
+            {"body":"## Decision","createdAt":"2026-01-02T03:04:05Z","authorAssociation":"OWNER"},
+            {"body":"## Open questions","createdAt":"2026-01-03T03:04:05Z","authorAssociation":"COLLABORATOR"}]}}
         ]}}}}
         """;
 
@@ -77,7 +80,7 @@ public sealed class IssueTrackerPortTests
     private sealed record Read(IReadOnlyList<OpenIssue> Issues, IReadOnlyList<OpenMilestone> OpenMilestones, IReadOnlyList<PullRequestRef> OpenPullRequests);
 
     [Fact]
-    public async Task TheIssues_AreReadFromEveryPage()
+    public async Task TheIssues_AreReadFromEveryPage_WithTheOwnersCommentsAlone()
     {
         var (snapshot, _) = await ReadAsync();
 
@@ -102,7 +105,7 @@ public sealed class IssueTrackerPortTests
             ["api", "graphql", "--paginate", "-F", "owner={owner}", "-F", "repo={repo}", "-f"]);
         call.Arguments[^1].Should().StartWith("query=").And.Contain("issues(states: OPEN, first: 50, after: $endCursor)")
             .And.Contain("labels(first: 100) { pageInfo { hasNextPage } nodes { name } }")
-            .And.Contain("comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt } }");
+            .And.Contain("comments(first: 100) { pageInfo { hasNextPage } nodes { body createdAt authorAssociation } }");
         call.WorkingDirectory.Should().Be(Root);
     }
 
@@ -110,7 +113,11 @@ public sealed class IssueTrackerPortTests
     [InlineData("labels", "name", /*lang=json,strict*/ """{"name":"x1"}""", /*lang=json,strict*/ """{"name":"x2"}""")]
     [InlineData("assignees", "login", /*lang=json,strict*/ """{"login":"x1"}""", /*lang=json,strict*/ """{"login":"x2"}""")]
     [InlineData("subIssues", "number state", /*lang=json,strict*/ """{"number":91,"state":"OPEN"}""", /*lang=json,strict*/ """{"number":92,"state":"OPEN"}""")]
-    [InlineData("comments", "body createdAt", /*lang=json,strict*/ """{"body":"x1","createdAt":"2026-01-01T00:00:00Z"}""", /*lang=json,strict*/ """{"body":"x2","createdAt":"2026-01-02T00:00:00Z"}""")]
+    [InlineData(
+        "comments",
+        "body createdAt authorAssociation",
+        /*lang=json,strict*/ """{"body":"x1","createdAt":"2026-01-01T00:00:00Z","authorAssociation":"OWNER"}""",
+        /*lang=json,strict*/ """{"body":"x2","createdAt":"2026-01-02T00:00:00Z","authorAssociation":"OWNER"}""")]
     public async Task AConnectionPastOnePage_IsReadInFull(string connection, string fields, string first, string second)
     {
         var page = FirstPage.Replace(

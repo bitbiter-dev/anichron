@@ -281,6 +281,17 @@ public sealed class AuthErrorContractTests
     }
 
     [Fact]
+    public async Task ChangePassword_TheCurrentPasswordAsTheNewOne_Is422PasswordUnchangedOnTheNewPasswordAsync()
+    {
+        ChangePasswordFails(new PasswordUnchanged());
+        await using var app = await StartAsync();
+
+        using var response = await ChangePasswordAsync(app);
+
+        await AssertFieldProblemAsync(response, 422, "password_unchanged", "newPassword", "The new password must differ from the current one.");
+    }
+
+    [Fact]
     public async Task ChangePassword_DisabledAccount_Is401AccountDisabledAsync()
     {
         auth.ChangePasswordAsync(Arg.Any<AccessToken>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

@@ -19,6 +19,7 @@ RUN pnpm build
 # so compiling natively avoids QEMU emulation overhead without affecting the output.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 WORKDIR /src
+ENV RestoreLockedMode=true
 
 # Copy projects to handle shared dependencies
 COPY ["Directory.Packages.props", "."]

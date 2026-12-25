@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # so compiling natively avoids QEMU emulation overhead without affecting the output.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
+ENV RestoreLockedMode=true
 
 # Copy both projects (Worker depends on Core)
 COPY ["Directory.Packages.props", "."]

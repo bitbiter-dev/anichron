@@ -14,7 +14,7 @@ export function Workers({ sections }: { sections: Sections }) {
   const { t } = useTranslation();
   const screen = useWorkers(sections.show);
   return (
-    <WorkersBand total={screen.total}>
+    <WorkersBand total={screen.total} warning={screen.warning}>
       <Folded
         label={t('workItems.workers.title')}
         size={screen.rows.length}

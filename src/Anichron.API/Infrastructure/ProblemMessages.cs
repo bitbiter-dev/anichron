@@ -6,6 +6,7 @@ internal static class ProblemMessages
     internal const string EmailTaken = "An account with this email already exists.";
     internal const string InvalidEmail = "The provided email address is not valid.";
     internal const string PasswordPwned = "This password has appeared in a known data breach. Please choose a different one.";
+    internal const string PasswordUnchanged = "The new password must differ from the current one.";
     private const string invalidCredentials = "The username, email, or password is incorrect.";
     internal const string AccountDisabled = "This account has been disabled. Please contact an administrator.";
     internal const string MustChangePassword = "Password change required before continuing.";
