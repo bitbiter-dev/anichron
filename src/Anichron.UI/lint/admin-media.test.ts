@@ -19,8 +19,9 @@ async function refused(rule: string, modules: string[]) {
   );
 }
 
-void test('an admin screen importing a media data call fails', async () => {
+void test('an admin screen importing a media data call or the full client fails', async () => {
   const media = [
+    'api/client',
     'api/assets',
     'api/bursts',
     'api/flashbacks',
@@ -59,7 +60,14 @@ void test('an admin screen importing a viewer, a tile or a hook that calls for m
 });
 
 void test('an admin screen may import the admin data calls and the other base components', async () => {
-  const allowed = ['api/client', 'api/problem', 'api/users', 'api/work-items', 'shared/ui/Row'];
+  const allowed = [
+    'api/admin/client',
+    'api/admin/users',
+    'api/admin/work-items',
+    'api/problem',
+    'api/generated/limits',
+    'shared/ui/Row',
+  ];
   assert.deepEqual(await refused('admin-calls-no-media', allowed), []);
   assert.deepEqual(await refused('admin-shows-no-media', allowed), []);
 });

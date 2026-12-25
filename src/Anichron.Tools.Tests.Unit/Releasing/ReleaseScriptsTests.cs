@@ -1,5 +1,6 @@
 using Anichron.Tools.Processes;
 using Anichron.Tools.Releasing;
+using Anichron.Tools.Terminal;
 using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Releasing;
@@ -16,7 +17,7 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
     public ReleaseScriptsTests()
     {
         runner = new ScriptedRunner(_ => answer);
-        scripts = new ReleaseScripts(runner, "/repo", output);
+        scripts = new ReleaseScripts(runner, "/repo", output, new Ink(false));
     }
 
     public ValueTask DisposeAsync() => output.DisposeAsync();
@@ -72,7 +73,17 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
         (await scripts.IsSignedAsync("v1.0.0", Ct)).Should().Be(succeeded);
 
         runner.Calls.Select(call => call.Line).Should().Equal(
-            "/repo/scripts/release-stack.sh start sha-abc", "/repo/scripts/release-stack.sh stop", "/repo/scripts/release-signature.sh v1.0.0");
+            "env ANICHRON_COLOR= /repo/scripts/release-stack.sh start sha-abc",
+            "env ANICHRON_COLOR= /repo/scripts/release-stack.sh stop",
+            "env ANICHRON_COLOR= /repo/scripts/release-signature.sh v1.0.0");
         output.ToString().Should().Be("shown\nshown\nshown\n");
+    }
+
+    [Fact]
+    public async Task OnATerminal_AScriptIsToldToColour()
+    {
+        await new ReleaseScripts(runner, "/repo", output, new Ink(true)).StopStackAsync(Ct);
+
+        runner.Calls.Should().ContainSingle().Which.Line.Should().Be("env ANICHRON_COLOR=1 /repo/scripts/release-stack.sh stop");
     }
 }

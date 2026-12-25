@@ -60,6 +60,13 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
     /// <exception cref="ToolStopException">It is no release's tag.</exception>
     public ReleaseVersion Version() => ReleaseVersion.Parse(Tag) ?? throw new ToolStopException($"{Tag} is no release tag");
 
+    /// <summary>The commit as the maintainer reads it.</summary>
+    public string CommitLabel() => $"{Commit[..8]} {Title(Subject)}";
+
+    /// <summary>A commit's subject without the issue and pull request numbers at its end.</summary>
+    /// <param name="subject">The subject.</param>
+    public static string Title(string subject) => Numbers().Replace(subject, "");
+
     /// <summary>Reads the record in an issue's text, or <c>null</c> when it holds none that can be read.</summary>
     /// <param name="body">The text.</param>
     public static ReleaseRecord? Parse(string body)
@@ -137,6 +144,9 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
     }
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(@"( \(#[0-9]+(, #[0-9]+)*\))+\z")]
+    private static partial Regex Numbers();
 
     [GeneratedRegex(@"\A[0-9a-f]{40}\z")]
     private static partial Regex Sha();

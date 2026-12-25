@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { expect, it } from 'vitest';
-import { usersKey } from '../../../api/users';
+import { usersKey } from '../../../api/admin/users';
 import { reread } from './users';
 
 it('rereads the users and nothing else', async () => {

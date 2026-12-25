@@ -9,13 +9,16 @@
 # (src/.env is not read), pulls, and returns once
 #   1. anichron-migrate exited 0, the API is healthy and the Worker runs;
 #   2. the Worker's crawl finished and its photos have thumbnails.
-# It prints the URL, the user and the temporary password. When a step fails or
-# takes too long, it prints the end of the failing service's log and leaves the
-# stack for a look; `stop` removes it with its volumes, and does nothing when
-# there is none.
+# Then it signs in as the admin and changes the temporary password, so nobody
+# has to. It prints the URL, the user and the new password, copies the password
+# to the clipboard and opens the URL (pbcopy and open, on a Mac). When a step
+# fails or takes too long, it prints the end of the failing service's log and
+# leaves the stack for a look; `stop` removes it with its volumes, and does
+# nothing when there is none.
 #
 # The Docker Hub namespace is $DOCKERHUB_USERNAME, or else the repository
-# variable of that name (gh). Needs docker, jq and openssl.
+# variable of that name (gh). Needs docker, curl, jq and openssl.
+# With ANICHRON_COLOR set, errors are red and warnings yellow.
 #
 # Exit: 0 up, or removed; 1 a step failed; 2 usage.
 set -euo pipefail
@@ -23,7 +26,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 file="$root/src/docker-compose.release.yml"
 
-say() { printf 'release-stack: %s\n' "$*" >&2; }
+paint() { if [ -n "${ANICHRON_COLOR:-}" ]; then printf '\033[%sm%s\033[0m\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
+say() { paint 31 "release-stack: $*" >&2; }
 die() { say "$*"; exit 1; }
 usage() { echo 'usage: scripts/release-stack.sh start <version> | stop' >&2; exit 2; }
 
@@ -52,8 +56,11 @@ fail() {
   die "$1"
 }
 
+# post <url> [option...]: the API's answer to the JSON on stdin.
+post() { curl --silent --show-error --fail --max-time 30 --header 'Content-Type: application/json' --data-binary @- "${@:2}" "$1"; }
+
 start() {
-  local namespace="${DOCKERHUB_USERNAME:-}" passphrase answer crawl thumbnails tries=90
+  local namespace="${DOCKERHUB_USERNAME:-}" passphrase fresh port api token answer crawl thumbnails tries=90
   [ -n "$namespace" ] || namespace=$(cd "$root" && gh variable get DOCKERHUB_USERNAME) || die 'cannot read the repository variable DOCKERHUB_USERNAME'
   export DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$1" TZ=UTC
   DB_PW=$(openssl rand -hex 24)
@@ -79,8 +86,18 @@ start() {
   done
 
   passphrase=$("$root/scripts/migrate-passphrase.sh" --env-file /dev/null "$file") || die 'cannot read the temporary password'
-  printf 'URL:                http://%s\nUser:               admin\nTemporary password: %s\n' \
-    "$(compose port anichron-api 8080 | sed 's/^127\.0\.0\.1:/localhost:/')" "$passphrase"
+  port=$(compose port anichron-api 8080) || die 'cannot read the port of the API'
+  port="${port##*:}"
+  api="http://127.0.0.1:$port/api/v1"
+  fresh=$(openssl rand -hex 16)
+  token=$(jq -n --arg password "$passphrase" '{usernameOrEmail: "admin", password: $password}' \
+    | post "$api/auth/login/mobile" | jq -er .accessToken) || fail 'cannot sign in' anichron-api
+  jq -n --arg old "$passphrase" --arg new "$fresh" '{currentPassword: $old, newPassword: $new}' \
+    | post "$api/users/me/password" --header "Authorization: Bearer $token" >/dev/null || fail 'cannot change the temporary password' anichron-api
+
+  printf 'URL:      http://localhost:%s\nUser:     admin\nPassword: %s\n' "$port" "$fresh"
+  if printf %s "$fresh" | pbcopy 2>/dev/null; then echo 'The password is on your clipboard.'; else paint 33 'Copy the password yourself: the clipboard did not take it.'; fi
+  if open "http://localhost:$port" 2>/dev/null; then echo 'The site opens in your browser.'; else paint 33 'Open the URL yourself: no browser opened.'; fi
 }
 
 case "$#:${1:-}" in

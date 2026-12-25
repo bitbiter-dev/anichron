@@ -2,9 +2,10 @@ import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod/mini';
 import type { ValidationCode } from '../../../api/problem';
-import type { CreatedUser } from '../../../api/users';
+import type { CreatedUser } from '../../../api/admin/users';
 import type { Messages } from '../../../shared/messages';
 import { useProblemForm } from '../../../shared/use-problem-form';
+import { useAdminContext } from '../use-admin-context';
 
 function newUserSchema() {
   const required = z.minLength(1, { error: 'required' satisfies ValidationCode });
@@ -28,7 +29,7 @@ export type NewUserScreen = ReturnType<typeof useNewUser>;
 
 export function useNewUser() {
   const router = useRouter();
-  const { api } = router.options.context;
+  const { api } = useAdminContext();
   const [created, setCreated] = useState<CreatedUser>();
   const holding = created !== undefined;
   useBlocker({ shouldBlockFn: () => holding, enableBeforeUnload: holding });

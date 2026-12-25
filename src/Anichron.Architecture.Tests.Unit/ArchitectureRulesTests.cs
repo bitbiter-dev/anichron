@@ -59,9 +59,9 @@ public sealed class ArchitectureRulesTests
             .Should().Contain(name => Regex.IsMatch(name, opener), "an exemption that excuses nothing hides a rule that matches nothing");
 
     [Theory]
-    [InlineData("Anichron.API.Endpoints.WorkerEndpoints")]
-    [InlineData("Anichron.API.Endpoints.WorkItemEndpoints")]
-    [InlineData("Anichron.API.Endpoints.StorageConfigEndpoints")]
+    [InlineData("Anichron.API.Endpoints.Admin.WorkerEndpoints")]
+    [InlineData("Anichron.API.Endpoints.Admin.WorkItemEndpoints")]
+    [InlineData("Anichron.API.Endpoints.Admin.StorageConfigEndpoints")]
     public void AnEndpointThatRequiresAdmin_ServesAdmins_WhateverItsName(string endpoint)
         => ArchitectureModel.Instance.Types.Where(ArchitectureRules.ServesAdmins).Select(type => type.FullName)
             .Should().Contain(endpoint);

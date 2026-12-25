@@ -9,7 +9,9 @@ namespace Anichron.Tools.Releasing;
 /// <param name="GitHub">The repository.</param>
 /// <param name="Scripts">The repository's scripts.</param>
 /// <param name="Clock">Every timestamp and wait.</param>
-internal sealed record ReleaseSeams(IKeys Keys, TextWriter Output, IReleaseGit Git, IReleaseGitHub GitHub, IReleaseScripts Scripts, TimeProvider Clock);
+/// <param name="Ink">Colours errors and warnings.</param>
+internal sealed record ReleaseSeams(
+    IKeys Keys, TextWriter Output, IReleaseGit Git, IReleaseGitHub GitHub, IReleaseScripts Scripts, TimeProvider Clock, Ink Ink);
 
 /// <summary>
 /// Takes one release from its version to its publication, or goes on with the interrupted one: the release whose issue is
@@ -47,7 +49,7 @@ internal sealed class Wizard
         }
         catch (QuitException)
         {
-            await wizard.prompts.SayAsync("\nStopped. scripts/release-wizard.sh goes on from here.\n");
+            await wizard.prompts.SayAsync("\nStopped. Run scripts/release-wizard.sh again to go on from here.\n");
         }
 
         return 0;
@@ -56,7 +58,7 @@ internal sealed class Wizard
     private async Task WalkAsync(CancellationToken ct)
     {
         if (!(await seams.GitHub.RulesetsAsync(ct)).Any(ruleset => ruleset.ProtectsReleases))
-            throw new ToolStopException("no active ruleset lets only the repository's admins create, move and delete v* tags (ADR 0030)");
+            throw new ToolStopException("GitHub doesn't protect the release tags: no active ruleset lets only the repository's admins create, move and delete v* tags");
         var records = await seams.GitHub.OpenRecordsAsync(ct);
         if (records.Count > 1)
             throw new ToolStopException($"more than one release is open; close all but one: {string.Join(' ', records.Select(record => record.Url))}");
@@ -74,14 +76,14 @@ internal sealed class Wizard
         if (view.IsDraft)
             await publication.PublishAsync(release, view, ct);
         await release.CloseAsync(completed: true, ct);
-        await prompts.SayAsync($"{release.Record.Tag} is released, and {release.Url} is closed.\n");
+        await prompts.SayAsync($"{release.Record.Tag} is released, and its issue is closed.\n");
     }
 
     private async Task<ReleaseIssue> ResumeAsync(RecordIssue issue)
     {
         var record = ReleaseRecord.Parse(issue.Body)
             ?? throw new ToolStopException($"cannot read the release in {issue.Url}: close it to start anew");
-        await prompts.SayAsync($"Going on with {record.Tag} on {record.Commit} {record.Subject}: {issue.Url}\n");
+        await prompts.SayAsync($"Going on with {record.Tag} on {record.CommitLabel()}: {issue.Url}\n");
         return new ReleaseIssue(seams.GitHub, issue.Number, issue.Url, record);
     }
 
@@ -92,13 +94,13 @@ internal sealed class Wizard
         var commit = await CommitAsync(ct);
         var record = new ReleaseRecord(version.Tag, commit.Sha, commit.Subject);
         var issue = await seams.GitHub.OpenRecordAsync($"Release {version.Tag}", record.Render(), ct);
-        await prompts.SayAsync($"{issue.Url} keeps this release's answers.\n");
+        await prompts.SayAsync($"Your answers are kept in the release's issue: {issue.Url}\n");
         return new ReleaseIssue(seams.GitHub, issue.Number, issue.Url, record);
     }
 
     private async Task<ListedCommit> CommitAsync(CancellationToken ct)
     {
-        await prompts.SayAsync("Reading master's commits, their images and their reports.\n");
+        await prompts.SayAsync("Looking up which commits can be released.\n");
         var passed = (await seams.Scripts.FloorAsync(ct)).Where(report => report.Passed).Select(report => report.Commit).ToHashSet(StringComparer.Ordinal);
         var commits = (await seams.Git.MasterCommitsAsync(searched, ct)).Where((commit, i) => i < offered || passed.Contains(commit.Sha)).ToList();
         var images = await Task.WhenAll(commits.Select(commit => seams.Scripts.ImagesAsync(commit.Sha, null, ct)));
@@ -111,7 +113,7 @@ internal sealed class Wizard
             "Which commit?",
             published,
             published.FindIndex(commit => passed.Contains(commit.Sha)),
-            commit => $"{commit.Short} {commit.Subject}{(passed.Contains(commit.Sha) ? "  (passed on the floor simulator)" : "")}",
+            commit => $"{commit.Short} {ReleaseRecord.Title(commit.Subject)}{(passed.Contains(commit.Sha) ? "  (passed on the floor simulator)" : "")}",
             ct);
     }
 
@@ -138,6 +140,6 @@ internal sealed class Wizard
     private static async Task FailAsync(ReleaseIssue release, CancellationToken ct)
     {
         await release.CloseAsync(completed: false, ct);
-        throw new ToolStopException($"the stack check failed, so {release.Url} is closed; the next run starts a new release");
+        throw new ToolStopException($"the test site didn't pass, so {release.Url} is closed. The next run starts a new release");
     }
 }

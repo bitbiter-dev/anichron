@@ -1,4 +1,5 @@
 using Anichron.API.Infrastructure;
+using Anichron.Core.Work;
 using Anichron.Infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -28,6 +29,8 @@ public sealed class ApiHealthCheckRegistrationTests
         var services = new ServiceCollection();
         services.AddSingleton(Substitute.For<IProxyStore>());
         services.AddSingleton(Substitute.For<IOriginalStore>());
+        services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
+        services.AddSingleton(Substitute.For<IClock>());
         services.AddApiHealthChecks();
         using var provider = services.BuildServiceProvider();
 

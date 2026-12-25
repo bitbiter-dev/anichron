@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { paths } from '../../api/generated/v1';
-import type { NewStorageConfig, StorageConfig } from '../../api/storage-configs';
+import type { NewStorageConfig, StorageConfig } from '../../api/admin/storage-configs';
 import { answerOf } from './answer';
 
 const http = createOpenApiHttp<paths>();

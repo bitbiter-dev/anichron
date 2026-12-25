@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { groupOf, type WorkItem, type WorkItemGroup } from '../../../api/work-items';
+import { groupOf, type WorkItem, type WorkItemGroup } from '../../../api/admin/work-items';
 import { useShown } from './use-shown';
 
 export type Section = WorkItemGroup | 'Workers' | 'Schedules';

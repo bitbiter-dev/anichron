@@ -1,12 +1,12 @@
-import { useRouter } from '@tanstack/react-router';
 import type { BaseSyntheticEvent } from 'react';
-import { storageConfigsKey } from '../../../api/storage-configs';
+import { storageConfigsKey } from '../../../api/admin/storage-configs';
 import { whileOpen } from '../../../shared/use-dialog';
 import { useProblemForm } from '../../../shared/use-problem-form';
 import { addMessages, addSchema } from './storage';
+import { useAdminContext } from '../use-admin-context';
 
 export function useAddConfig(owner: string, isOpen: boolean, added: () => void) {
-  const { api, queryClient } = useRouter().options.context;
+  const { api, queryClient } = useAdminContext();
   const form = useProblemForm({
     schema: addSchema(),
     defaultValues: { userId: owner, rootPath: '' },

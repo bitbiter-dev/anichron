@@ -175,6 +175,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "password_pwned",
             "password_too_long",
             "password_too_short",
+            "password_unchanged",
             "path_already_assigned",
             "path_invalid",
             "path_overlaps",
