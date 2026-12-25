@@ -110,6 +110,7 @@ public sealed class WizardTests : IAsyncDisposable
             The test site is removed.
             Next, your hardware key signs {Alpha2} on 00000000 change 2.
             Pushing the tag starts the release and can't be undone.
+            Plug in your security key.
             Enter sign and push  q stop> 
             Touch the key when it asks.
             Signed and pushed {Alpha2}.
@@ -167,7 +168,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(SecondVersion, "4\n", "fine\n", "fine\n", "\n", Works, Sign);
 
         output.Should().Contain("  \u001b[33malpha issues are still open:\u001b[0m\n    #12 Broken door\n")
-            .And.Contain("  \u001b[33mhands-on checks on the floor simulator: no finished report on this commit\u001b[0m\n")
+            .And.Contain("  \u001b[33mnobody has finished the hands-on checks for this commit on the floor simulator (scripts/hands-on.sh)\u001b[0m\n")
             .And.Contain("\u001b[31mThe test site isn't ready.\u001b[0m Enter try again")
             .And.Contain("\u001b[31mThe test site could not be removed. Remove it with scripts/release-stack.sh stop.\u001b[0m\n")
             .And.Contain("\u001b[33mPushing the tag starts the release and can't be undone.\u001b[0m\n");
@@ -356,7 +357,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(SecondVersion, Preselected, " It can wait \n");
 
         output.Should().Contain(
-            "  alpha issues are still open:\n    #12 Broken door\n    #13 Loose hinge\nWhy release anyway? Your answer is public, in the release's issue. Enter alone stops: ");
+            "  alpha issues are still open:\n    #12 Broken door\n    #13 Loose hinge\nYour answer is public, in the release's issue. Enter alone stops.\nWhy release anyway? ");
         repository.LastBody.Should().Contain("- **No open `alpha` issue:** released anyway: It can wait\n  - #12 Broken door\n  - #13 Loose hinge\n");
         repository.Changes.Should().Contain("start sha-002");
     }
@@ -417,7 +418,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(FirstVersion, "4\n", "no simulator yet\n");
 
-        output.Should().Contain("  hands-on checks on the floor simulator: no finished report on this commit\nWhy release anyway?");
+        output.Should().Contain("  nobody has finished the hands-on checks for this commit on the floor simulator (scripts/hands-on.sh)\nYour answer is public, in the release's issue. Enter alone stops.\nWhy release anyway? ");
         repository.LastBody.Should().Contain("- **Floor simulator:** no finished report on this commit; released anyway: no simulator yet\n");
         repository.Changes.Should().Contain("start sha-004");
     }
@@ -520,7 +521,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         (await RunAsync(FirstVersion, Preselected, "n", "No photos\n")).Should().Be(1);
 
-        output.Should().Contain("What is wrong? Your answer is public, in the release's issue: ")
+        output.Should().Contain("Your answer is public, in the release's issue.\nWhat is wrong? ")
             .And.EndWith($"release-wizard: the test site didn't pass, so {Url} is closed. The next run starts a new release\n");
         repository.Changes.Should().Equal($"open Release {Alpha2}", "start sha-002", "stop", "give up 7");
         repository.LastBody.Should().Contain("- **Stack check:** failed, 2026-03-01 10:05 UTC: No photos\n");
@@ -593,9 +594,11 @@ public sealed class WizardTests : IAsyncDisposable
         Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
         Interrupted(Release() with { Stack = Passed });
 
-        await RunAsync("1\n", Sign);
+        repository.Signatures.Enqueue(false);
 
-        output.Should().Contain("  1 touch-id (a_touch.pub)\n  2 hardware (id_hardware.pub)\nWhich key signs? ").And.Contain("your touch-id key signs");
+        await RunAsync("1\n", Sign, "\n");
+
+        output.Should().Contain("  1 touch-id (a_touch.pub)\n  2 hardware (id_hardware.pub)\nWhich key signs? ").And.Contain("your touch-id key signs").And.Contain("\nThe tag wasn't signed.\nEnter try again").And.NotContain("lug");
         repository.SignedWith!.Principal.Should().Be("touch-id");
     }
 
@@ -607,7 +610,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         await RunAsync(Sign, "\n");
 
-        output.Should().Contain("Enter try again  q stop> ");
+        output.Should().Contain("\nThe tag wasn't signed. Is your security key plugged in?\nEnter try again  q stop> ");
         repository.Changes.Should().Equal($"sign {Alpha2} {Sha(2)}", $"sign {Alpha2} {Sha(2)}", $"push {Alpha2}");
     }
 
