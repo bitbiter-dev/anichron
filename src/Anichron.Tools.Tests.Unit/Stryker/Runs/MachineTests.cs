@@ -23,8 +23,7 @@ public sealed class MachineTests : IDisposable
 
     private Task<MachineSample> SampleAsync() => machine.SampleAsync(TimeSpan.FromSeconds(30), Ct);
 
-    private void Ticket(string name, int? process = null)
-        => File.CreateSymbolicLink(Path.Combine(queue.Path, name), $"{process ?? Environment.ProcessId}@start");
+    private void Ticket(string name, int process) => File.CreateSymbolicLink(Path.Combine(queue.Path, name), $"{process}@start");
 
     [Theory]
     [InlineData(0, "nominal")]
@@ -51,26 +50,27 @@ public sealed class MachineTests : IDisposable
         (await SampleAsync()).Load.Should().Be(3.25);
     }
 
-    [Fact]
-    public async Task TheOthers_AreTheTicketsBesideItsOwn()
+    [Theory]
+    [InlineData("  31\n  32\n  33\n", 2)]
+    [InlineData("  31\n  33\n", 1)]
+    [InlineData("", 0)]
+    public async Task TheOthers_AreTheLiveProcessesWithATicketBesideItsOwn(string live, int others)
     {
-        Ticket("0000000007");
-        Ticket("0000000008");
-        Ticket("0000000009");
-        await File.WriteAllTextAsync(Path.Combine(queue.Path, "7.command"), "sleep 1", Ct);
+        Ticket("0000000007", 33);
+        Ticket("0000000008", 31);
+        Ticket("0000000009", 32);
+        await File.WriteAllTextAsync(Path.Combine(queue.Path, "31.command"), "sleep 1", Ct);
+        answers["ps -o pid= -p 31,32,33"] = live;
 
-        (await SampleAsync()).Others.Should().Be(2);
+        (await SampleAsync()).Others.Should().Be(others);
     }
 
     [Fact]
-    public async Task ATicketNoLiveProcessHolds_IsNoOther()
+    public async Task TicketsWhoseProcessesCannotBeRead_AreLeftOut()
     {
-        Ticket("0000000007");
-        Ticket("0000000008");
-        Ticket("0000000009", int.MaxValue);
-        await File.WriteAllTextAsync(Path.Combine(queue.Path, "0000000010"), "", Ct);
+        Ticket("0000000007", 33);
 
-        (await SampleAsync()).Others.Should().Be(1);
+        (await SampleAsync()).Others.Should().BeNull();
     }
 
     [Fact]
