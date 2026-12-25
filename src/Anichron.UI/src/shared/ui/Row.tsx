@@ -5,7 +5,7 @@ import { Button } from 'react-aria-components';
 import { RouteLink } from './RouteLink';
 import { focusVariant, focusVariantOf, tv } from './tv';
 
-export const rowLayout = 'flex min-h-11 w-full items-center px-4 py-3 font-semibold';
+export const rowLayout = 'flex min-h-11 w-full items-center px-4 py-3 font-medium';
 
 const rowStyles = tv({ base: rowLayout, variants: focusVariantOf('focus-ring-row') });
 

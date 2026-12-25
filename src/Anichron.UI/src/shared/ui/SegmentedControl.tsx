@@ -7,13 +7,13 @@ const segmentStyles = tv({
   base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-(--ease-knob)',
   variants: {
     isHovered: { true: 'text-fg' },
-    isSelected: { true: 'text-on-accent' },
+    isSelected: { true: 'font-semibold text-fg' },
     ...focusVariantOf('focus-ring', 'transition-none'),
   },
 });
 
 const knobStyles =
-  'absolute inset-y-0 left-0 rounded-full bg-accent lift-accent transition-transform duration-(--duration-base) ease-(--ease-knob)';
+  'absolute inset-y-0 left-0 rounded-full segment-knob transition-transform duration-(--duration-base) ease-(--ease-knob)';
 
 const groupStyles = tv({ base: 'flex flex-col gap-1.5' });
 
@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string>({
       className={groupStyles({ class: className })}
     >
       <Label className="text-small font-medium">{label}</Label>
-      <div className="rounded-full border border-border p-1">
+      <div className="rounded-full p-1.25 track-well">
         <div className="relative flex">
           <Knob
             place={knobOn(

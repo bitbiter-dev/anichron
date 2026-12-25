@@ -18,6 +18,7 @@ import { holdPicture } from '../../test/pictures';
 import { holdProxy } from '../../test/handlers/proxies';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
+import { shadeOf, solidHash, splitHash } from '../../test/shades';
 import { becomes } from '../../test/visibility';
 import { advance } from '../../test/time';
 
@@ -30,8 +31,8 @@ let dayRequests: string[];
 let days: Record<string, ReturnType<typeof yearGroup>[]>;
 let answer: (window: RecentWindow) => Response | null | Promise<Response | null>;
 
-const onDay = (date: string, year: number, seed = 0) =>
-  yearGroup(year, memory(id(date, seed), year), memory(id(date, seed + 1), year));
+const onDay = (date: string, year: number, seed = 0, first: Parameters<typeof memory>[2] = {}) =>
+  yearGroup(year, memory(id(date, seed), year, first), memory(id(date, seed + 1), year));
 
 function onEachDay(month: string, first: number, last: number, year: number) {
   for (let day = first; day <= last; day++) {
@@ -134,7 +135,7 @@ describe('the recent days', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it('labels a day with its day on one line and its month on the next, Yesterday on one', async () => {
+  it('labels a day with its day and month on one line, as Yesterday is', async () => {
     days = {
       '2026-11-10': [onDay('2026-11-10', 2024)],
       '2026-11-08': [onDay('2026-11-08', 2022)],
@@ -142,13 +143,39 @@ describe('the recent days', () => {
     renderApp('/');
 
     const day = await (await shownTray()).findByRole('link', { name: '8 Nov, not seen yet' });
-    expect(within(day).getByText('8')).toHaveClass('block');
-    expect(within(day).getByText('Nov')).toHaveClass('block');
+    expect(within(day).getByText('8 Nov')).toBeVisible();
     expect(
-      within((await shownTray()).getByRole('link', { name: 'Yesterday, not seen yet' })).getByText(
+      within(within(tray()).getByRole('link', { name: 'Yesterday, not seen yet' })).getByText(
         'Yesterday',
       ),
-    ).toHaveClass('block');
+    ).toBeVisible();
+  });
+
+  it("shades each day in its own picture's dimmed colour, and one without a colour in none", async () => {
+    days = {
+      '2026-11-10': [onDay('2026-11-10', 2024, 1, { blurhash: solidHash([200, 100, 50]) })],
+      '2026-11-08': [onDay('2026-11-08', 2022)],
+    };
+    renderApp('/');
+
+    await (await shownTray()).findByRole('link', { name: '8 Nov, not seen yet' });
+    expect(circles().map((circle) => shadeOf(circle))).toEqual(['rgb(120 60 30)', null]);
+  });
+
+  it("takes a day's shade from the lower half of its picture", async () => {
+    days = {
+      '2026-11-10': [
+        onDay('2026-11-10', 2024, 1, { blurhash: splitHash([255, 0, 0], [0, 0, 255]) }),
+      ],
+    };
+    renderApp('/');
+
+    await (await shownTray()).findByRole('link', { name: 'Yesterday, not seen yet' });
+    const [red, , blue] = (shadeOf(circles()[0] as HTMLElement) ?? '')
+      .replace(/[^\d ]/g, '')
+      .split(' ')
+      .map(Number) as [number, number, number];
+    expect(blue).toBeGreaterThan(2 * red);
   });
 
   it.each(['load', 'fail'] as const)(

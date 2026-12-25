@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { expect, it } from 'vitest';
-import type { Following } from '../../../api/work-items';
+import type { Following } from '../../../api/admin/work-items';
 import { createStream } from './stream';
 
 it('aborts its stream, stops reconnecting and tells no one once unsubscribed', () => {

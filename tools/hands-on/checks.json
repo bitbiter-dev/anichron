@@ -6,7 +6,8 @@
     "android-app": "Android, installed app",
     "firefox-android": "Android, Firefox",
     "laptop": "Laptop",
-    "nas-host": "Linux host, NAS share"
+    "nas-host": "Linux host, NAS share",
+    "ios-floor-simulator": "iOS simulator, browser floor"
   },
   "areas": [
     {
@@ -511,10 +512,17 @@
       "checks": [
         {
           "id": "home.layout",
-          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. Each day's label is on two lines, both rows snap with an even edge, and neither shows a scroll bar.",
+          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. The heading and each day's label are on one line, both rows snap with an even edge, and neither shows a scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#523", "#554", "#656", "#1006"]
+          "refs": ["#523", "#554", "#656", "#1006", "#1282"]
+        },
+        {
+          "id": "home.lifted-photos",
+          "text": "Today's card and the recent days' circles look lifted, each over a soft shadow in its picture's colour, in light and dark; as the card turns to another year, the shadow fades over with the picture. With Reduce Motion on, the card stands still, its shadow too.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1282"]
         },
         {
           "id": "home.scroll",
@@ -770,10 +778,17 @@
         },
         {
           "id": "settings.backdrop-band",
-          "text": "Settings sits on a faint diagonal backdrop of lagoon, blue and peach in light and dark; Appearance sits on one glassy band, full width, with crisp edges, no lines inside and no scroll bar.",
+          "text": "Settings sits on a faint diagonal backdrop of lagoon, blue and peach in light and dark; Appearance sits on one glassy band, full width, lighter than the page in dark, no lines inside and no scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
           "blocking": true,
           "refs": ["#1007"]
+        },
+        {
+          "id": "settings.depth",
+          "text": "In light and dark, a shelf with nothing in it looks pressed into the page, and Theme's chosen word sits on a raised knob in a sunken track; in dark, the bands are lighter than the page and every word on them reads easily, at the least and the most Glass opacity too.",
+          "devices": ["iphone-safari", "android-chrome", "laptop"],
+          "blocking": false,
+          "refs": ["#1282"]
         },
         {
           "id": "settings.language-select",
@@ -784,7 +799,7 @@
         },
         {
           "id": "settings.theme-knob",
-          "text": "Choose Light, then Dark, then System: the theme switch's lagoon knob slides to each and its label lights up as it arrives. With Reduce Motion on, it jumps.",
+          "text": "Choose Light, then Dark, then System: the theme switch's neutral knob slides to each and its label turns bold in the text colour. With Reduce Motion on, it jumps.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome"],
           "blocking": true,
           "refs": ["#1007"]
@@ -1117,10 +1132,10 @@
         },
         {
           "id": "admin.swipe",
-          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first.",
+          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first. The open actions reach the band's top and bottom edge.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#1011", "#1076"]
+          "refs": ["#1011", "#1076", "#1282"]
         },
         {
           "id": "admin.create-user",
@@ -1724,6 +1739,132 @@
           "devices": ["firefox-android"],
           "blocking": false,
           "refs": ["#587"]
+        }
+      ]
+    },
+    {
+      "id": "browser-floor",
+      "name": "Browser floor",
+      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the Simulator's Features, Toggle Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+      "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
+      "tapAround": "Go through the app as mira in light and dark: open stories, videos and bursts, scroll the lists, change settings.",
+      "setup": [
+        ["scratch"],
+        ["hide", "mira", "25"],
+        ["delete"]
+      ],
+      "checks": [
+        {
+          "id": "browser-floor.login",
+          "text": "Signed out, open /login: the title, the form and its button show; sign in as mira.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.home",
+          "text": "Home shows Today's card with its picture and the recent days' circles, and scrolls.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.day",
+          "text": "Open /day/ with the date of the `photo-formats` case from the address bar: its story plays, every photo showing.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.burst",
+          "text": "Open the `burst` case's day and tap the burst's pill: its frames open, swipe, and Return to story closes them.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.video",
+          "text": "Open the `video-sound` case's day: the video plays, and the speaker button turns its sound on.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.settings",
+          "text": "Settings shows the greeting, the three library stacks with their pictures, and each setting on its glassy band.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.animations",
+          "text": "Settings, Animations: the three switches show, and each preview plays.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.password",
+          "text": "Settings, Account, Change password: the form shows; leave it without saving.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.hidden",
+          "text": "Hidden shows its memories in a grid, and one opens in the viewer.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.removed",
+          "text": "Removed lists its memories, each with its picture and reason, and one opens in the viewer.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.undated",
+          "text": "Undated shows its memories in a grid, and one opens in the viewer.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.admin",
+          "text": "Sign out and sign in as admin: Admin shows the library's size, the Workers' counts and People.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.new-user",
+          "text": "Admin, Add a person: the form shows; create scratch, and its temporary password shows.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.user",
+          "text": "Open mira's screen from People: the account and its Storage show, with nothing cut off.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.work-items",
+          "text": "Work queue shows Workers, the running and finished items and Schedules; one item opens with its result.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.change-password",
+          "text": "As admin, add scratch, or reset its password when People lists it. Sign out and sign in as scratch with the temporary password: Choose a new password shows; save a new one, and Home shows.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1246"]
         }
       ]
     }

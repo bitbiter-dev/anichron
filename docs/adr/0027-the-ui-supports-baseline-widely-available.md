@@ -11,6 +11,7 @@ Status: accepted (decided and designed on #938)
   - `tsconfig.app.json`'s `lib` refuses an ECMAScript built-in the floor lacks. It cannot read the query, so it is worked out from the floor whenever it changes: each sub-lib whose every member the floor has.
   - The build lowers syntax and CSS.
   - The `chrome-floor` Playwright project runs the whole e2e suite on Chrome for Testing at the floor and fails on any uncaught page error.
+  - The hands-on "Browser floor" area looks at every screen in real iOS Safari at the floor, on a simulator (`scripts/floor-simulator.sh`), before each release (`docs/releasing.md`, "Prerequisites").
 - **Raising the floor is the maintainer's call:** a feature newer than the floor takes one of the three paths in `.claude/docs/design-process.md`, "The browser floor".
 
 ## Why
@@ -26,7 +27,17 @@ Status: accepted (decided and designed on #938)
 - **`last 2` versions:** it understates what works, and lets older Safari break silently.
 - **An explicit wide floor** below `light-dark()` and lookbehind: a lookbehind rewrite, layout fallbacks and old-iOS testing.
 - **A weekly old Firefox/WebKit runtime job:** a hand-kept Playwright-to-browser table, and Playwright's WebKit is not Safari.
-- **A paid real-Safari service:** revisited at `v1.0.0-beta.1`.
+- **A weekly automated run on real iOS Safari at the floor:** revisited when a hosted runner's `safaridriver` drives the floor.
+  - The hosted runner's `safaridriver`, from a newer Safari, doesn't attach to a simulator at the floor.
+  - Appium opens no session there.
+  - The Worker runs only on Linux, and hosted Apple-silicon runners have no Docker.
+  - macOS runner capacity is short.
+- **A paid real-Safari service:** the check takes only free routes.
+- **BrowserStack's open-source programme:** it takes only a major iOS version, and needs an account and a secret.
+- **Sauce Labs:** its Playwright runs only Playwright's WebKit.
+- **A tunnel from a macOS runner to the Linux Compose stack:** an outside service, and it makes the stack public while the run lasts.
+- **A mock backend for the Safari run:** no real photos, posters or playback.
+- **The Safari run as a required PR check:** too slow and flaky for the gate.
 - **A screen for unsupported browsers:** start-up feature detection nobody asked for.
 - **`eslint-plugin-es-x`:** it cannot read browserslist, so it would need a second copy of the floor.
 - **`eslint-plugin-ecmascript-compat`:** unmaintained, with stale compat data.
@@ -35,6 +46,6 @@ Status: accepted (decided and designed on #938)
 
 - The floor moves with the browserslist data; a bump that raises it past what the code needs fails CI, not the user.
 - `lib` does not move with the floor: widening it is a PR under the Definition of Done's `browser-floor` row.
-- Chrome at the floor stands in for Safari only partially: the floor's Safari is checked by lints and the build, not at runtime.
+- Chrome at the floor stands in for Safari only partially: the floor's Safari is checked at runtime only by hand, before each release.
 - The CSS lowering depends on `build.cssMinify` staying on (`docs/architecture/ui-design-system.md`, "Stack").
 - Every e2e spec takes `test` from `e2e/test.ts`, and CI installs the floor Chrome before the suite (`.github/workflows/ci.yml`, `E2E`).

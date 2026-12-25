@@ -26,6 +26,7 @@ internal static class ArchitectureRules
     public const string OnlyWorkerWritesMedia = "only-worker-writes-media";
     public const string ApiReadsMediaThroughViews = "api-reads-media-through-views";
     public const string AdminReadsNoMedia = "admin-reads-no-media";
+    public const string AdminRoutesLiveInAdmin = "admin-routes-live-in-admin";
     public const string ProxiesReachFinalNameOnlyInStagingWriter = "proxies-reach-final-name-only-in-staging-writer";
     public const string WorkerOpensOriginalsOnlyThroughOriginalFiles = "worker-opens-originals-only-through-original-files";
     public const string LoggingIsSourceGenerated = "logging-is-source-generated";
@@ -59,7 +60,7 @@ internal static class ArchitectureRules
     private const string RequireAdmin = @"Anichron\.API\.Infrastructure\.EndpointResponses::RequireAdmin";
     private const string AdminMayReach =
         @"^Anichron\.(API\.(Infrastructure|Security|Services|Settings)\..*"
-        + @"|API\.Endpoints\.(I?Admin\w*|(Create|Patch)AdminUserRequest|(Add)?StorageConfig\w*"
+        + @"|API\.Endpoints\.(Admin\.)?(I?Admin\w*|(Create|Patch)AdminUserRequest|(Add)?StorageConfig\w*"
         + @"|Proxy(Deletion|Orphan|Sweep)\w*|(Queue|Set)?Work\w*|KeysetCursors|ServiceProblems)(\+.*)?"
         + @"|Core\.(IGuidFactory|IdentityNormalizer|StoragePath)"
         + @"|Core\.Data\.(IUnitOfWork|UniqueViolations)"
@@ -67,6 +68,7 @@ internal static class ArchitectureRules
         + @"|I?SignInFailure\w*|IUserRepository|IUserStorageConfigRepository|(Enabled|Storage)ConfigWithOwner)"
         + @"|Core\.Domain\.(Invite|ProxyDeletionOutcome|RefreshToken|User|UserStorageConfig|WorkItemStatus|WorkKind)"
         + @"|Core\.Work\..*)$";
+    private const string AdminNamespace = "Anichron.API.Endpoints.Admin";
     private const string MustChangePasswordRequirement = "Anichron.API.Infrastructure.MustChangePasswordRequirement";
     private const string StagingWriter = "Anichron.Worker.Ingestion.Proxy.ProxyStagingWriter";
     private const string WorkQueue = "Anichron.Core.Work.EfWorkQueue";
@@ -120,6 +122,10 @@ internal static class ArchitectureRules
                 .Should().NotDependOnAny(
                     typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(AssetInteraction), typeof(IngestionFailure))),
         new(AdminReadsNoMedia, ReadsNoMedia(ServesAdmins, "serve the admin role")),
+        new(AdminRoutesLiveInAdmin,
+            Types().That().ResideInAssembly(ApiAssembly)
+                .And().FollowCustomPredicate(CallsRequireAdmin, "call RequireAdmin")
+                .Should().ResideInNamespace(AdminNamespace)),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
             Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter)
                 .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
@@ -255,6 +261,9 @@ internal static class ArchitectureRules
 
     public static bool ServesAdmins(IType type) => AdminTypes.Value.Contains(type);
 
+    private static bool CallsRequireAdmin(IType type)
+        => type.GetCalledMethods().Any(method => method.FullNameMatches(RequireAdmin));
+
     private static readonly Lazy<HashSet<IType>> AdminTypes = new(FindAdminTypes);
 
     private static HashSet<IType> FindAdminTypes()
@@ -262,7 +271,7 @@ internal static class ArchitectureRules
         var api = Types().That().ResideInAssembly(ApiAssembly).GetObjects(Instance).ToList();
         var found = new HashSet<IType>();
         var next = api.Where(type => type.FullNameMatches(AdminNamed)
-            || type.GetCalledMethods().Any(method => method.FullNameMatches(RequireAdmin))).ToHashSet();
+            || CallsRequireAdmin(type)).ToHashSet();
         while (next.Count > 0)
         {
             found.UnionWith(next);

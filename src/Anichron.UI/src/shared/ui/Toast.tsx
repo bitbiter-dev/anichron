@@ -12,7 +12,7 @@ import { usePinned } from './pinned';
 import { focusVariant, pressVariant, tv } from './tv';
 
 export const toastStyles = tv({
-  base: 'flex min-h-11 toast-width items-center gap-4 rounded-field py-1 pr-1 pl-4 text-small text-fg glass-card',
+  base: 'flex min-h-11 toast-width items-center gap-4 rounded-field py-1 pr-1 pl-4 text-small text-fg glass-float',
   variants: {
     ...focusVariant,
   },

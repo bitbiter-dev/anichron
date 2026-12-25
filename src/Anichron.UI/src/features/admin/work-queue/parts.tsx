@@ -2,7 +2,7 @@ import type { ParseKeys } from 'i18next';
 import { ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ProgressBar } from 'react-aria-components';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { Button } from '../../../shared/ui/Button';
 import { InfoButton } from '../../../shared/ui/InfoButton';
 import { linkStyles } from '../../../shared/ui/Row';

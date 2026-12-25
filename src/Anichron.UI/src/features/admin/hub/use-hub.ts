@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { usersQuery } from '../../../api/users';
+import { usersQuery } from '../../../api/admin/users';
 import { loadedFailure, loadFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { listed } from '../listed';
@@ -11,6 +10,7 @@ import { countOf } from '../share';
 import { useConfigs } from '../use-configs';
 import { useWorkersQuery } from '../use-workers-query';
 import { type Person, peopleOf, workerCountsOf } from './hub';
+import { useAdminContext } from '../use-admin-context';
 
 function tallyOf(t: TFunction, person: Person) {
   if (person.notCrawled > 0) {
@@ -34,7 +34,7 @@ function personOf(t: TFunction, person: Person) {
 }
 
 export function useHub() {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const users = useQuery(usersQuery(api.users));
   const configs = useConfigs();
   const workers = useWorkersQuery();
