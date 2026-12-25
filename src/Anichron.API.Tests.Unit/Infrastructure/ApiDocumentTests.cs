@@ -183,7 +183,6 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "rate_limited",
             "refresh_token_invalid",
             "refresh_token_required",
-
             "request_body_too_large",
             "service_unavailable",
             "sign_in_cooldown",

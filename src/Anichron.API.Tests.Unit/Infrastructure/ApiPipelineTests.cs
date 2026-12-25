@@ -1,7 +1,5 @@
-using Anichron.API.Services;
 using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Endpoints;
-using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Text;
 
@@ -11,20 +9,12 @@ public sealed class ApiPipelineTests
 {
     private const string Login = "/api/v1/auth/login";
 
-    private static WebApplicationFactory<AuthService> Factory()
-        => new WebApplicationFactory<AuthService>().WithWebHostBuilder(web => web
-            .UseSetting("Jwt:Secret", "api-pipeline-test-secret-at-least-32-bytes")
-            .UseSetting("POSTGRES_CONNECTION:HOST", "unreachable.invalid")
-            .UseSetting("POSTGRES_CONNECTION:DBNAME", "anichron")
-            .UseSetting("POSTGRES_CONNECTION:USER", "anichron")
-            .UseSetting("POSTGRES_CONNECTION:PASSWORD", "anichron"));
-
     private static StringContent EmptyLogin() => new("{}", Encoding.UTF8, "application/json");
 
     [Fact]
     public async Task ACrossSiteRequest_IsRefusedBeforeItSpendsARateLimitPermitAsync()
     {
-        await using var factory = Factory();
+        await using var factory = ApiWebHost.WithUnreachableDatabase();
         using var client = factory.CreateClient();
 
         var refused = new List<HttpStatusCode>();
@@ -45,7 +35,7 @@ public sealed class ApiPipelineTests
     [Fact]
     public async Task ABodyOverTheLimit_IsTooLargeAsync()
     {
-        await using var factory = Factory();
+        await using var factory = ApiWebHost.WithUnreachableDatabase();
         using var client = factory.CreateClient();
 
         using var response = await client.PostAsync(
