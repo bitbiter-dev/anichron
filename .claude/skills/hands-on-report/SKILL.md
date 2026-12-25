@@ -81,7 +81,7 @@ In this order, one write at a time, keeping each new issue's number and database
    - **Priority:** `high-priority` on every issue of a blocking failure; a parent's children carry it too.
    - **State:** by design-process.md's labelling rule; `needs-triage` when the grilling left a question open.
    - **Milestone:** `--milestone` as confirmed.
-   - **Readiness:** `gh issue view <n> --json number,labels,body,comments | scripts/issue-readiness.sh` exits 0 for a `ready-for-agent` issue before the next one is created. On a failure, fix the body.
+   - **Readiness:** a `ready-for-agent` issue is created as `needs-triage`, then moved with `scripts/mark-ready.sh <n>`, which exits 0 before the next one is created.
 2. **Children:** each one a sub-issue of its parent: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`. Where one child needs another first, a native edge (`docs/agents/issue-tracker.md`, "Blocking").
 3. **Comments** on the covering issues, one per finding: its check id, device, the finding's build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, and a covered blocking failure adds `high-priority`.
 4. **Orders:** insert each new issue into its milestone description's order at the confirmed place, as design-process.md's "Milestone orders" says (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
