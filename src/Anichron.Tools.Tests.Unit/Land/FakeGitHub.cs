@@ -30,6 +30,11 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public string State { get; set; } = "OPEN";
 
+    public string Base { get; set; } = "master";
+
+    /// <summary>The branch's other open PRs.</summary>
+    public List<OpenPullRequest> Others { get; } = [];
+
     public string Body { get; set; } = DoneBody(Shas.Head0, "| pr-shape | DONE | done | title and body as shown |");
 
     public string? BodyLater { get; set; }
@@ -127,7 +132,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("pr list", ct);
         events.Add("list");
-        return Exists && State == "OPEN" ? [new OpenPullRequest(Number, IsDraft)] : [];
+        return Exists && State == "OPEN" ? [new OpenPullRequest(Number, IsDraft, Base), .. Others] : [];
     }
 
     public async Task<string> BodyAsync(int number, CancellationToken ct)

@@ -2,7 +2,7 @@ namespace Anichron.Tools.NextWork;
 
 internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 
-/// <summary>An open issue as GitHub reports it, every label, sub-issue and comment read.</summary>
+/// <summary>An open issue as GitHub reports it, every label, sub-issue and comment of the owner's account read.</summary>
 /// <param name="Number">Its number.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="Body">Its body.</param>
@@ -14,7 +14,7 @@ internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 /// <param name="Blocking">How many issues it blocks.</param>
 /// <param name="Parent">Its parent's number.</param>
 /// <param name="OpenChildren">Its open sub-issues' numbers.</param>
-/// <param name="Comments">Its comments, oldest first.</param>
+/// <param name="Comments">The comments the repository owner's account wrote, oldest first.</param>
 internal sealed record OpenIssue(
     int Number,
     string Title,

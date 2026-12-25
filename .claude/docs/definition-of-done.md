@@ -23,7 +23,7 @@ A row is gated only when all three hold: a miss is expensive to fix after the me
 - One table row per row it rules on, as below; the ruling in the maintainer's words.
 - Covers only the rows it names, on this PR. A later PR is reviewed against the rule as written.
 - `rule wrong`: the agent opens or does the rule-change PR.
-- Only an agent writes one, recording a ruling the maintainer gave in that session, as with a `## Decision` (`.claude/docs/design-process.md`). Never on its own initiative, never in words the maintainer didn't give. The account is shared, so nothing checks who wrote it.
+- Only an agent writes one, recording a ruling the maintainer gave in that session, as with a `## Decision` (`.claude/docs/design-process.md`). Never on its own initiative, never in words the maintainer didn't give. It counts only from the owner's account (`.claude/docs/design-process.md`, "Whose comments count"); the maintainer and the agents share it, so nothing checks which of them wrote it.
 
 ```markdown
 ## Ruling

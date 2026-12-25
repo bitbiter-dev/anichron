@@ -19,13 +19,13 @@ public sealed class GitHubPortTests
             .Returns(new ProcessResult(exitCode, output, error));
 
     [Fact]
-    public async Task OpenPullRequests_ListsTheBranchsOpenPrs()
+    public async Task OpenPullRequests_ListsTheBranchsOpenPrs_AndNoForks()
     {
-        Answers(/*lang=json,strict*/ """[{"number":7,"isDraft":true},{"number":8,"isDraft":false}]""");
+        Answers(/*lang=json,strict*/ """[{"number":6,"isDraft":false,"baseRefName":"master","isCrossRepository":true},{"number":7,"isDraft":true,"baseRefName":"master","isCrossRepository":false},{"number":8,"isDraft":false,"baseRefName":"next","isCrossRepository":false}]""");
 
         (await gh.OpenPullRequestsAsync("feature", CancellationToken.None))
-            .Should().Equal(new OpenPullRequest(7, true), new OpenPullRequest(8, false));
-        arguments.Should().Equal("pr", "list", "--head", "feature", "--state", "open", "--json", "number,isDraft");
+            .Should().Equal(new OpenPullRequest(7, true, "master"), new OpenPullRequest(8, false, "next"));
+        arguments.Should().Equal("pr", "list", "--head", "feature", "--state", "open", "--limit", "1000", "--json", "number,isDraft,baseRefName,isCrossRepository");
     }
 
     [Fact]

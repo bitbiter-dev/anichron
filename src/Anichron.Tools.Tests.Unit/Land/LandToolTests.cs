@@ -43,18 +43,30 @@ public sealed class LandToolTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task APreflightWithTwoOpenPrs_LeavesThemToLanding()
+    public async Task APreflightWithTwoOpenPrs_RefusesThem()
     {
-        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true), new OpenPullRequest(8, true)]);
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true, "master"), new OpenPullRequest(8, true, "next")]);
 
-        (await RunAsync("--preflight")).Should().Be(0);
+        (await RunAsync("--preflight")).Should().Be(2);
 
+        log.ToString().Should().Be($"land: feature has more than one open PR (#7, #8): close all but the one to land{Environment.NewLine}");
+        await gitHub.DidNotReceiveWithAnyArgs().BodyAsync(default, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task APreflight_RefusesAPrIntoAnotherBranch()
+    {
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true, "next")]);
+
+        (await RunAsync("--preflight")).Should().Be(2);
+
+        log.ToString().Should().Be($"land: PR #7 goes into next, not master{Environment.NewLine}");
         await gitHub.DidNotReceiveWithAnyArgs().BodyAsync(default, CancellationToken.None);
     }
 
     private void OpenPr(string title, string body)
     {
-        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true)]);
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([new OpenPullRequest(7, true, "master")]);
         gitHub.TitleAsync(7, Arg.Any<CancellationToken>()).Returns(title);
         gitHub.BodyAsync(7, Arg.Any<CancellationToken>()).Returns(body);
     }

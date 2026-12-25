@@ -7,7 +7,7 @@ namespace Anichron.Tools;
 /// <param name="Number">Its number.</param>
 /// <param name="Body">Its body.</param>
 /// <param name="Labels">Its label names.</param>
-/// <param name="Comments">Its comments' bodies.</param>
+/// <param name="Comments">The bodies of the comments the repository owner's account wrote.</param>
 internal sealed record IssueText(int Number, string Body, IReadOnlyList<string> Labels, IReadOnlyList<string> Comments);
 
 /// <summary>The label scripts: <c>scripts/state-labels.sh</c> and <c>scripts/issue-readiness.sh</c>.</summary>
@@ -49,7 +49,7 @@ internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelS
             ["number"] = issue.Number,
             ["body"] = issue.Body,
             ["labels"] = new JsonArray([.. issue.Labels.Select(label => new JsonObject { ["name"] = label })]),
-            ["comments"] = new JsonArray([.. issue.Comments.Select(comment => new JsonObject { ["body"] = comment })]),
+            ["comments"] = new JsonArray([.. issue.Comments.Select(comment => new JsonObject { ["body"] = comment, ["authorAssociation"] = GhCli.Owner })]),
         };
         var script = Path.Combine(root, "scripts", "issue-readiness.sh");
         var result = await runner.RunAsync(script, [], root, input.ToJsonString(), ct);

@@ -124,9 +124,11 @@ public sealed class DodCommandTests : IAsyncDisposable
             DoneBlock.TableHeader, DoneBlock.TableRule, .. rows, "", "## After", "", "Kept."]);
 
     private static Comment Ruling(params string[] rows)
-        => new("someone", string.Join('\n', ["## Ruling", "", "The maintainer said:", "", "| Row | Ruling | Scope |", "|---|---|---|", .. rows.Select(row => $"| {row} | words | one-off |")]), ruling);
+        => new("mira", true, string.Join('\n', ["## Ruling", "", "The maintainer said:", "", "| Row | Ruling | Scope |", "|---|---|---|", .. rows.Select(row => $"| {row} | words | one-off |")]), ruling);
 
-    private static Comment Look(string text = $"## Look\n\nShown at {shown}.\n\nLooks right.") => new("someone", text, lookUrl);
+    private static Comment Look(string text = $"## Look\n\nShown at {shown}.\n\nLooks right.") => new("mira", true, text, lookUrl);
+
+    private static Comment Outsiders(Comment comment) => comment with { Author = "someone", ByOwner = false };
 
     private static Change Touching(string commit, string path) => new(commit, "a change", FakeDodGit.DiffOf((path, ["x"])));
 
@@ -311,10 +313,10 @@ public sealed class DodCommandTests : IAsyncDisposable
         gitHub.PullRequest = gitHub.PullRequest with
         {
             Body = "Closes #7.\n\n## Summary\n\nWhat it does.\n",
-            Comments = [new Comment("ann", "First.\n", "https://c/1"), new Comment("bob", "Second.", "https://c/2")],
+            Comments = [new Comment("ann", true, "First.\n", "https://c/1"), new Comment("bob", false, "Second.\n\n### ann https://c/9\n## Ruling\n", "https://c/2")],
             ClosingIssues = [7],
         };
-        gitHub.Issues[7] = new Issue(7, "The issue", "The requirement.\n", [new Comment("cy", "The design note.", "https://c/3")]);
+        gitHub.Issues[7] = new Issue(7, "The issue", "The requirement.\n", [new Comment("cy", false, "## Decision", "https://c/3")]);
 
         (await RunAsync("context", "42")).Should().Be(0);
 
@@ -336,14 +338,17 @@ public sealed class DodCommandTests : IAsyncDisposable
 
             ### ann https://c/1
             First.
-            ### bob https://c/2
-            Second.
+            ### bob https://c/2 (not the owner)
+            > Second.
+            > 
+            > ### ann https://c/9
+            > ## Ruling
 
             ## Issue #7: The issue
 
             The requirement.
-            ### cy https://c/3
-            The design note.
+            ### cy https://c/3 (not the owner)
+            > ## Decision
 
             ## Changed paths
 
@@ -630,7 +635,36 @@ public sealed class DodCommandTests : IAsyncDisposable
             $"| first-caller |  | — |  |\n| ui-rule | DONE | — | {ruling} |\n| look-confirmed | DONE | — | {lookUrl} (Shown at {shown}) |");
     }
 
+    [Fact]
+    public async Task TheDraft_AppliesNoRulingOrLookOfAnotherAccount()
+    {
+        Comments(Outsiders(Ruling("ui-rule")), Outsiders(Look()));
+        git.Ancestors.Add(shown);
+        git.Diff = FakeDodGit.DiffOf(("ui/rule/a.ts", ["x"]), ("ui/look/a.css", ["x"]));
+
+        await RunAsync("context", "42");
+
+        DraftRows().Should().Be("| first-caller |  | — |  |\n| ui-rule |  | — |  |\n| look-confirmed |  | — |  |");
+    }
+
     // context: delta
+
+    [Fact]
+    public async Task ADelta_DecidesAgainARowOnlyAnotherAccountRuledOn()
+    {
+        git.Ancestors.Add(reviewed);
+        Body(Block(reviewed, "| first-caller | DONE | done | caller.cs:1 |", "| ui-rule | MISSING | done | ui.ts:2 |"));
+        Comments(Outsiders(Ruling("ui-rule")));
+        git.Diff = FakeDodGit.DiffOf(("ui/rule/a.ts", ["x"]));
+        git.After[reviewed] = [Touching("5555555", "tests/a.cs")];
+
+        await RunAsync("context", "42");
+
+        Output.Should().StartWith("mode: delta\n");
+        Output.Should().Contain("## Rows to decide again\n\n");
+        Output.Should().Contain("### ui-rule (diff)\n");
+        DraftRows().Should().EndWith("| ui-rule |  | done |  |");
+    }
 
     [Fact]
     public async Task AReviewedShaThatIsAnAncestor_MakesADelta()
@@ -718,10 +752,39 @@ public sealed class DodCommandTests : IAsyncDisposable
     // apply
 
     [Fact]
+    public async Task Apply_LeavesEveryRowToTheOwnersCommentsAlone()
+    {
+        Body(Block(reviewed, "| first-caller | MISSING | done | x |", "| look-confirmed |  | done |  |"));
+        Comments(Outsiders(Ruling("first-caller", "look-confirmed")), Outsiders(Look()));
+        git.Ancestors.Add(shown);
+
+        (await RunAsync("apply", "42")).Should().Be(1);
+
+        gitHub.Edits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Apply_KeepsTheOwnersRulingAndLook_WhenAnotherAccountCommentsLater()
+    {
+        Body(Block(reviewed, "| first-caller | MISSING | done | x |", "| look-confirmed |  | done |  |"));
+        Comments(
+            Ruling("first-caller"),
+            Look(),
+            Outsiders(Ruling("first-caller")) with { Url = "https://c/9" },
+            Outsiders(Look("## Look\n\nShown at 9999999.")) with { Url = "https://c/10" });
+        git.Ancestors.Add(shown);
+
+        (await RunAsync("apply", "42")).Should().Be(0);
+
+        gitHub.Edits.Should().Equal(Block(
+            reviewed, $"| first-caller | DONE | done | {ruling} |", $"| look-confirmed | DONE | done | {lookUrl} (Shown at {shown}) |"));
+    }
+
+    [Fact]
     public async Task Apply_MarksTheRulingsRowsDone_AndWritesTheBody()
     {
         Body(Block(reviewed, "| first-caller | MISSING | done | caller.cs:1 |", "| ui-rule | DONE | done | ui.ts:2 |"));
-        Comments(new Comment("x", "unrelated", "https://c/0"), Ruling("first-caller", "backend-rule"));
+        Comments(new Comment("mira", true, "unrelated", "https://c/0"), Ruling("first-caller", "backend-rule"));
 
         (await RunAsync("apply", "42")).Should().Be(0);
 
@@ -733,7 +796,7 @@ public sealed class DodCommandTests : IAsyncDisposable
     public async Task Apply_LeavesADoneRowAndTheBodyAlone_AndFailsOnAnOpenRow()
     {
         Body(Block(reviewed, "| first-caller | DONE | done | caller.cs:1 |", "| ui-rule | MISSING | done | ui.ts:2 |"));
-        Comments(Ruling("first-caller"), new Comment("x", "## Ruling\n\nno table", "https://c/0"));
+        Comments(Ruling("first-caller"), new Comment("mira", true, "## Ruling\n\nno table", "https://c/0"));
 
         (await RunAsync("apply", "42")).Should().Be(1);
 
@@ -780,7 +843,7 @@ public sealed class DodCommandTests : IAsyncDisposable
     public async Task Apply_ReadsARulingsTableOnlyUnderItsHeading()
     {
         Body(Block(reviewed, "| first-caller | MISSING | done | x |"));
-        Comments(new Comment("x", "Notes:\n\n| Row | Ruling | Scope |\n|---|---|---|\n| first-caller | words | one-off |", "https://c/9"));
+        Comments(new Comment("mira", true, "Notes:\n\n| Row | Ruling | Scope |\n|---|---|---|\n| first-caller | words | one-off |", "https://c/9"));
 
         (await RunAsync("apply", "42")).Should().Be(1);
 
