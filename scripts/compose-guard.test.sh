@@ -56,6 +56,9 @@ expect_fails 'a log setting without a size' 'docker-compose.yml sets no log limi
 fixture '' '/^    user: /d'
 expect_fails 'a Worker that ignores WORKER_RUN_AS' "docker-compose.yml's Worker does not run as WORKER_RUN_AS"
 
+fixture '' '/^      WORKER_RUN_AS: /d'
+expect_fails 'a Worker whose environment lacks WORKER_RUN_AS' "docker-compose.yml's Worker does not get WORKER_RUN_AS in its environment"
+
 fixture '' 's/^    user: .*/    user: "1026:100"/'
 expect_fails 'a Worker user set without WORKER_RUN_AS' "docker-compose.yml sets the Worker's user without WORKER_RUN_AS"
 
