@@ -19,9 +19,10 @@ export interface DayWithMemories {
   date: string;
   name: string;
   seen: boolean;
-  lines: string[];
+  label: string;
   newestYear: number;
   thumbnail: string | null;
+  blurhash: string | null;
 }
 
 export interface FailedPage {
@@ -36,9 +37,7 @@ export function hasMemories(day: RecentDay): day is DayWithMemories {
 }
 
 function label(t: TFunction, today: string, date: string) {
-  return date === daysBefore(today, 1)
-    ? t('onThisDay.yesterday')
-    : dayLabel(t, date, 'onThisDay.recentDay');
+  return date === daysBefore(today, 1) ? t('onThisDay.yesterday') : dayLabel(t, date);
 }
 
 function thumbnails(days: readonly Summary[]) {
@@ -81,14 +80,15 @@ export function useRecentDays(today: string) {
   if (!exhausted && shownPages === pages && later.data && later.data.length < limit)
     setExhausted(true);
   const toDay = ({ date, year, memory, seen }: Summary): DayWithMemories => {
-    const lines = label(t, today, date).split('\n');
+    const shown = label(t, today, date);
     return {
       date,
-      name: seenName(t, lines.join(' '), seen),
+      name: seenName(t, shown, seen),
       seen,
-      lines,
+      label: shown,
       newestYear: year,
       thumbnail: memory.proxies.thumbnail,
+      blurhash: memory.blurhash,
     };
   };
   const failed = (page: number, retry: () => unknown): FailedPage[] => [

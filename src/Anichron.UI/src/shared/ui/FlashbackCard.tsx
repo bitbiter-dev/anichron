@@ -1,16 +1,18 @@
+import { photoTint } from '../blurhash';
 import { thumbnailOf } from '../pop';
 import { ProxyImage } from './ProxyImage';
 import type { Interaction } from './pinned';
 import { focusVariant, pressVariant, tv } from './tv';
 
 const frameStyles = tv({
-  base: 'relative block aspect-[4/5] press-inner overflow-hidden rounded-card bg-surface-raised data-busy:animate-skeleton',
+  base: 'relative block aspect-[4/5] press-inner rounded-card bg-surface-raised data-busy:animate-skeleton',
   variants: { ...pressVariant, ...focusVariant },
 });
 
 export interface FlashbackPicture {
   key: number | string;
   source: string | null;
+  blurhash?: string | null;
   date: string;
   shown?: true;
 }
@@ -42,11 +44,12 @@ export function FlashbackCard({
         {...thumbnailOf(away, landing)}
         className={frameStyles(state)}
       >
-        {pictures.map(({ key, source, date, shown }) => (
+        {pictures.map(({ key, source, blurhash, date, shown }) => (
           <span
             key={key}
             data-shown={shown}
-            className="absolute inset-0 opacity-0 transition-opacity duration-(--duration-crossfade) data-shown:opacity-100"
+            style={photoTint(blurhash)}
+            className="photo-card absolute inset-0 overflow-hidden rounded-card opacity-0 transition-opacity duration-(--duration-crossfade) data-shown:opacity-100"
           >
             <ProxyImage src={source} className="size-full thumbnail-crop object-cover" />
             <span className="absolute inset-x-0 bottom-0 h-1/3 photo-scrim" />
@@ -62,7 +65,7 @@ export function FlashbackCard({
           <span className="absolute inset-0 loading-outline rounded-card inset-ring-2 inset-ring-accent" />
         )}
       </span>
-      <span className="font-semibold">
+      <span className="relative font-semibold">
         {name}
         <span className="sr-only">{spoken}</span>
       </span>

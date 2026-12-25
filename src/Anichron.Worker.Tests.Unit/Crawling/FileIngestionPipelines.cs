@@ -51,6 +51,7 @@ internal static class FileIngestionPipelines
             options,
             guids,
             new ProxyDisk(fileSystem, options),
+            () => 4242,
             logger ?? new FakeLogger<FileIngestionPipeline>());
     }
 }
