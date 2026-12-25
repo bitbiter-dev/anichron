@@ -5,10 +5,13 @@ namespace Anichron.Tools;
 
 /// <summary>What <c>scripts/issue-readiness.sh</c> reads of an issue.</summary>
 /// <param name="Number">Its number.</param>
+/// <param name="Url">Its link, which names the repository's owner.</param>
+/// <param name="Author">The login of who opened it, an app's as <see cref="GhCli.AppLogin"/> gives it, or <c>null</c> for a deleted account.</param>
 /// <param name="Body">Its body.</param>
 /// <param name="Labels">Its label names.</param>
 /// <param name="OwnerComments">The bodies of the comments the repository owner's account wrote.</param>
-internal sealed record IssueText(int Number, string Body, IReadOnlyList<string> Labels, IReadOnlyList<string> OwnerComments);
+internal sealed record IssueText(
+    int Number, string Url, string? Author, string Body, IReadOnlyList<string> Labels, IReadOnlyList<string> OwnerComments);
 
 /// <summary>The label scripts: <c>scripts/state-labels.sh</c> and <c>scripts/issue-readiness.sh</c>.</summary>
 internal interface ILabelScripts
@@ -47,6 +50,8 @@ internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelS
         var input = new JsonObject
         {
             ["number"] = issue.Number,
+            ["url"] = issue.Url,
+            ["author"] = new JsonObject { ["login"] = issue.Author },
             ["body"] = issue.Body,
             ["labels"] = new JsonArray([.. issue.Labels.Select(label => new JsonObject { ["name"] = label })]),
             ["comments"] = new JsonArray([.. issue.OwnerComments.Select(comment => new JsonObject { ["body"] = comment, ["authorAssociation"] = GhCli.OwnerAssociation })]),

@@ -32,14 +32,16 @@ public sealed class DodGitHubPortTests
         arguments.Should().Equal("pr", "view", "42", "--json", "headRefOid,title,body,comments,closingIssuesReferences");
     }
 
-    [Fact]
-    public async Task Issue_ReadsItsTextAndComments()
+    [Theory]
+    [InlineData(/*lang=json,strict*/ """{"login":"app/github-actions","is_bot":true}""", "app/github-actions")]
+    [InlineData("null", "")]
+    public async Task Issue_ReadsWhoOpenedItItsTextAndComments(string author, string login)
     {
-        Answers(/*lang=json,strict*/ """{"number":7,"title":"t","body":"x","comments":[{"author":{"login":"ann"},"authorAssociation":"OWNER","body":"one","url":"u1"}]}""");
+        Answers($$$"""{"number":7,"author":{{{author}}},"title":"t","body":"x","comments":[{"author":{"login":"ann"},"authorAssociation":"OWNER","body":"one","url":"u1"}]}""");
 
         (await gh.IssueAsync(7, CancellationToken.None)).Should().BeEquivalentTo(
-            new Issue(7, "t", "x", [new Comment("ann", true, "one", "u1")]));
-        arguments.Should().Equal("issue", "view", "7", "--json", "number,title,body,comments");
+            new Issue(7, login, "t", "x", [new Comment("ann", true, "one", "u1")]));
+        arguments.Should().Equal("issue", "view", "7", "--json", "number,author,title,body,comments");
     }
 
     [Fact]

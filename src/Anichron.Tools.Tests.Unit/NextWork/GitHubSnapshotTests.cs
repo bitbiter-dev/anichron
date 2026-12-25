@@ -8,7 +8,7 @@ public sealed class GitHubSnapshotTests
     private readonly IWorktrees git = Substitute.For<IWorktrees>();
     private readonly ILabelScripts scripts = Substitute.For<ILabelScripts>();
 
-    private static OpenIssue Issue(int number) => new(number, $"#{number}", "", null, [], null, [], 0, 0, null, [], []);
+    private static OpenIssue Issue(int number) => new(number, $"https://github.com/o/r/issues/{number}", $"#{number}", "", null, [], null, [], 0, 0, null, [], []);
 
     private Task<Snapshot> ReadAsync() => new GitHubSnapshot(gitHub, git, scripts).ReadAsync(TestContext.Current.CancellationToken);
 
@@ -38,7 +38,7 @@ public sealed class GitHubSnapshotTests
     [Fact]
     public async Task Readiness_IsAskedOfEachIssuesText()
     {
-        OpenIssue issue = new(7, "#7", "## Design", null, ["bug", "ready-for-agent"], null, [], 0, 0, null, [], [new IssueComment("## Agent Brief", DateTimeOffset.UnixEpoch)]);
+        OpenIssue issue = new(7, "https://github.com/o/r/issues/7", "#7", "## Design", "mira", ["bug", "ready-for-agent"], null, [], 0, 0, null, [], [new IssueComment("## Agent Brief", DateTimeOffset.UnixEpoch)]);
         gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([issue]);
         gitHub.OpenMilestonesAsync(Arg.Any<CancellationToken>()).Returns([]);
         gitHub.AllOpenPullRequestsAsync(Arg.Any<CancellationToken>()).Returns([]);
@@ -49,7 +49,7 @@ public sealed class GitHubSnapshotTests
 
         await ReadAsync();
 
-        asked.Should().BeEquivalentTo(new IssueText(7, "## Design", ["bug", "ready-for-agent"], ["## Agent Brief"]));
+        asked.Should().BeEquivalentTo(new IssueText(7, "https://github.com/o/r/issues/7", "mira", "## Design", ["bug", "ready-for-agent"], ["## Agent Brief"]));
     }
 
     [Fact]

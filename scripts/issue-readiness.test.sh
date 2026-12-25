@@ -6,12 +6,12 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/issue-readiness.sh"
 
-# issue <number> <labels-csv> <body> [comment ...]; the comments are by $association, else the owner
+# issue <number> <labels-csv> <body> [comment ...]; opened by $author and the comments by $association, else the owner
 issue() {
   local number="$1" labels="$2" body="$3"
   shift 3
-  jq -n --argjson number "$number" --arg association "${association:-OWNER}" --arg labels "$labels" --arg body "$body" \
-    '{number: $number, labels: ($labels | split(",") | map(select(. != "") | {name: .})), body: $body,
+  jq -n --argjson number "$number" --arg association "${association:-OWNER}" --arg author "${author:-o}" --arg labels "$labels" --arg body "$body" \
+    '{number: $number, url: "https://github.com/o/r/issues/\($number)", author: {login: $author}, labels: ($labels | split(",") | map(select(. != "") | {name: .})), body: $body,
       comments: ($ARGS.positional | map({body: ., authorAssociation: $association}))}' --args "$@"
 }
 
@@ -75,6 +75,21 @@ brief=$'## Agent Brief\n\n**First caller:** CI\n**Design:** not needed because i
 check "another account's agent brief does not count" 1 'First caller' "$(association=NONE issue 300 ready-for-agent 'Original report.' "$brief")"
 check "a comment of no known author does not count" 1 'First caller' \
   "$(issue 300 ready-for-agent 'Original report.' "$brief" | jq 'del(.comments[].authorAssociation)')"
+check "another account's body does not count" 1 'by the repository owner'"'"'s account' "$(author=mira issue 300 ready-for-agent "$complete")"
+check "both parts are missing from another account's body" 1 $'comment by the repository owner\'s account, as another account opened the issue\nDesign: ' \
+  "$(author=mira issue 300 ready-for-agent "$complete")"
+check "the owner's agent brief makes another account's issue ready" 0 '' "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief")"
+check "another account's body adds nothing to the owner's agent brief" 1 'Design' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**First caller:** CI')"
+check "another account's agent brief on its own issue does not count" 1 'First caller' \
+  "$(author=mira association=NONE issue 300 ready-for-agent "$complete" "$brief")"
+check 'a body by GitHub Actions counts' 0 '' "$(author=app/github-actions issue 300 ready-for-agent "$complete")"
+check 'a body by another app does not count' 1 'First caller' "$(author=app/renovate issue 300 ready-for-agent "$complete")"
+check 'a body by an account named as the bot does not count' 1 'First caller' "$(author=github-actions issue 300 ready-for-agent "$complete")"
+check 'a body of no known author does not count' 1 'First caller' "$(issue 300 ready-for-agent "$complete" | jq 'del(.author)')"
+check 'a body of no known repository does not count' 1 'First caller' "$(issue 300 ready-for-agent "$complete" | jq 'del(.url)')"
+check 'a body of neither a known author nor repository does not count' 1 'First caller' \
+  "$(issue 300 ready-for-agent "$complete" | jq 'del(.author, .url)')"
 check 'a low issue number exempts nothing' 1 'First caller' "$(issue 125 ready-for-agent 'Just a body.')"
 check 'an issue without ready-for-agent is skipped' 0 '' "$(issue 300 needs-design 'Just a body.')"
 check 'a ready-for-human issue is skipped' 0 '' "$(issue 300 ready-for-human 'Just a body.')"

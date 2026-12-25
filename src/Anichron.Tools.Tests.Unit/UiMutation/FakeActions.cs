@@ -50,7 +50,7 @@ internal sealed class FakeActions : IActions
         return artifact;
     }
 
-    public Artifact Add(string name, ArtifactRun? run, DateTimeOffset? created, bool expired = false)
+    public Artifact Add(string name, ArtifactRun run, DateTimeOffset? created, bool expired = false)
     {
         var artifact = new Artifact(nextId++, name, expired, created, run);
         Listed.TryAdd(name, []);
