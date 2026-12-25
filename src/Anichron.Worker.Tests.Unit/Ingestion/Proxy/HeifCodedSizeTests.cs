@@ -57,6 +57,8 @@ public sealed class HeifCodedSizeTests
     [Theory]
     [InlineData("")]
     [InlineData("00000008")]
+    [InlineData("0000000066")]
+    [InlineData("0000000166")]
     [InlineData("000000016D657461")]
     [InlineData("0000000166726565000000000000000F")]
     [InlineData("0000000766726565")]

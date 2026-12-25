@@ -17,9 +17,9 @@ internal static class HeifCodedSize
     private static ulong LargestPixels(ReadOnlySpan<byte> boxes, ReadOnlySpan<byte> path)
     {
         var largest = 0ul;
-        while (boxes.Length >= boxHeader)
+        while (BinaryPrimitives.TryReadUInt32BigEndian(boxes, out var compactSize))
         {
-            var (header, size) = Extent(boxes);
+            var (header, size) = Extent(boxes, compactSize);
             if (size < (ulong)header || size > (ulong)boxes.Length)
                 break;
 
@@ -31,11 +31,11 @@ internal static class HeifCodedSize
         return largest;
     }
 
-    private static (int Header, ulong Size) Extent(ReadOnlySpan<byte> box) => BinaryPrimitives.ReadUInt32BigEndian(box) switch
+    private static (int Header, ulong Size) Extent(ReadOnlySpan<byte> box, uint compactSize) => compactSize switch
     {
         0 => (boxHeader, (ulong)box.Length),
-        1 when box.Length >= largeBoxHeader => (largeBoxHeader, BinaryPrimitives.ReadUInt64BigEndian(box[boxHeader..])),
-        var size => (boxHeader, size),
+        1 when BinaryPrimitives.TryReadUInt64BigEndian(box[Math.Min(boxHeader, box.Length)..], out var size) => (largeBoxHeader, size),
+        _ => (boxHeader, compactSize),
     };
 
     private static ulong PixelsIn(ReadOnlySpan<byte> content, ReadOnlySpan<byte> path)
