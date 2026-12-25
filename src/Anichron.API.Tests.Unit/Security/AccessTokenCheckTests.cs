@@ -54,6 +54,9 @@ public sealed class AccessTokenCheckTests
             });
     }
 
+    private static (Guid, bool, bool)? Row(Guid? stamp = null, bool isAdmin = false, bool mustChangePassword = false)
+        => (stamp ?? SignedIn.Stamp, isAdmin, mustChangePassword);
+
     private static Task<HttpResponseMessage> SendAsync(JwtTestApp app, Scheme scheme, string token)
     {
         var request = scheme == Scheme.Bearer
@@ -68,12 +71,49 @@ public sealed class AccessTokenCheckTests
     public async Task ATokenWithTheCurrentStamp_IsAcceptedAsync(Scheme scheme)
     {
         await using var app = await StartAsync();
-        app.Users.FindSecurityStampAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
-        app.Users.FindSecurityStampAsync(UserId, Arg.Any<CancellationToken>()).Returns(SignedIn.Stamp);
+        app.Users.FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)null);
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(Row());
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData(Scheme.Bearer, true, false, HttpStatusCode.OK)]
+    [InlineData(Scheme.MediaCookie, true, false, HttpStatusCode.OK)]
+    [InlineData(Scheme.Bearer, false, true, HttpStatusCode.Forbidden)]
+    [InlineData(Scheme.MediaCookie, false, true, HttpStatusCode.Forbidden)]
+    public async Task ATokenWhoseFlagsMatchTheRow_IsAuthenticatedOnOneReadAsync(
+        Scheme scheme, bool isAdmin, bool mustChangePassword, HttpStatusCode status)
+    {
+        await using var app = await StartAsync();
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(Row(isAdmin: isAdmin, mustChangePassword: mustChangePassword));
+
+        using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId, mustChangePassword, isAdmin: isAdmin));
+
+        response.StatusCode.Should().Be(status);
+        await app.Users.Received(1).FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(Scheme.Bearer, true, false, false, false)]
+    [InlineData(Scheme.Bearer, false, false, true, false)]
+    [InlineData(Scheme.Bearer, false, true, false, false)]
+    [InlineData(Scheme.Bearer, false, false, false, true)]
+    [InlineData(Scheme.MediaCookie, true, false, false, false)]
+    [InlineData(Scheme.MediaCookie, false, false, true, false)]
+    [InlineData(Scheme.MediaCookie, false, true, false, false)]
+    [InlineData(Scheme.MediaCookie, false, false, false, true)]
+    public async Task ATokenWhoseFlagDiffersFromTheRow_IsUnauthorizedAsync(
+        Scheme scheme, bool tokenIsAdmin, bool tokenMustChange, bool rowIsAdmin, bool rowMustChange)
+    {
+        await using var app = await StartAsync();
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(Row(isAdmin: rowIsAdmin, mustChangePassword: rowMustChange));
+
+        using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId, tokenMustChange, isAdmin: tokenIsAdmin));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Theory]
@@ -82,7 +122,7 @@ public sealed class AccessTokenCheckTests
     public async Task ATokenIssuedBeforeARenewal_IsUnauthorizedAsync(Scheme scheme)
     {
         await using var app = await StartAsync();
-        app.Users.FindSecurityStampAsync(UserId, Arg.Any<CancellationToken>()).Returns(RenewedStamp);
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(Row(RenewedStamp));
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
 
@@ -95,7 +135,7 @@ public sealed class AccessTokenCheckTests
     public async Task ATokenOfADeletedUser_IsUnauthorizedAsync(Scheme scheme)
     {
         await using var app = await StartAsync();
-        app.Users.FindSecurityStampAsync(UserId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)null);
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
 
@@ -120,7 +160,7 @@ public sealed class AccessTokenCheckTests
     public async Task TheDatabaseUnreachableDuringTheCheck_IsServiceUnavailableAsync(Scheme scheme)
     {
         await using var app = await StartAsync();
-        app.Users.FindSecurityStampAsync(UserId, Arg.Any<CancellationToken>())
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>())
             .ThrowsAsync(new NpgsqlException("Failed to connect", new SocketException((int)SocketError.ConnectionRefused)));
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
@@ -143,12 +183,23 @@ public sealed class AccessTokenCheckTests
                 handled++;
                 return Task.CompletedTask;
             }));
-        app.Users.FindSecurityStampAsync(UserId, Arg.Any<CancellationToken>()).Returns(current ? SignedIn.Stamp : RenewedStamp);
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(Row(current ? SignedIn.Stamp : RenewedStamp));
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
 
         response.StatusCode.Should().Be(status);
         handled.Should().Be(current ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task IsCurrentAsync_NoToken_ThrowsWithoutReadingTheRowAsync()
+    {
+        var users = Substitute.For<IUserRepository>();
+
+        var check = () => new AccessTokenCheck(users).IsCurrentAsync(null!, Ct);
+
+        await check.Should().ThrowAsync<ArgumentNullException>().WithParameterName("token");
+        users.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]

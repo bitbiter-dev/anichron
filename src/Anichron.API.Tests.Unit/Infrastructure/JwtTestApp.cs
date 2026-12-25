@@ -23,7 +23,7 @@ namespace Anichron.API.Tests.Unit.Infrastructure;
 /// <summary>
 /// Real API endpoints on a test server with the API's own authentication registration, where a
 /// request carries a real access token, in the bearer header or in the media cookie. Every user's
-/// current security stamp is <see cref="SignedIn.Stamp"/> unless a test stubs <see cref="Users"/>.
+/// row has <see cref="SignedIn.Stamp"/>, no admin role and no password change due, unless a test stubs <see cref="Users"/>.
 /// </summary>
 internal sealed partial class JwtTestApp : IAsyncDisposable
 {
@@ -52,7 +52,7 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
     private static async Task<JwtTestApp> StartHostAsync(Action<WebApplication> mapEndpoints, Action<IServiceCollection> configureServices)
     {
         var users = Substitute.For<IUserRepository>();
-        users.FindSecurityStampAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(SignedIn.Stamp);
+        users.FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)(SignedIn.Stamp, false, false));
         var app = await ApiTestHost.StartAuthorizedAsync(
             builder =>
             {
@@ -77,14 +77,15 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
     /// <param name="issuedAt">When it was issued; now by default.</param>
     /// <param name="secret">The signing key; the API's own by default.</param>
     /// <param name="stamp">The user's security stamp at issue; <see cref="SignedIn.Stamp"/> by default.</param>
+    /// <param name="isAdmin">Whether the token says its holder is an admin.</param>
     public static string TokenFor(
-        Guid userId, bool mustChangePassword = false, Instant? issuedAt = null, string secret = Secret, Guid? stamp = null)
+        Guid userId, bool mustChangePassword = false, Instant? issuedAt = null, string secret = Secret, Guid? stamp = null, bool isAdmin = false)
     {
         var clock = Substitute.For<IClock>();
         clock.GetCurrentInstant().Returns(issuedAt ?? SystemClock.Instance.GetCurrentInstant());
         var settings = new JwtSettings { Secret = secret, Issuer = Issuer, Audience = Audience };
         var factory = new JwtFactory(Options.Create(settings), clock, Substitute.For<IGuidFactory>());
-        var user = TestUsers.New(id: userId, username: "mira", mustChangePassword: mustChangePassword, securityStamp: stamp ?? SignedIn.Stamp);
+        var user = TestUsers.New(id: userId, username: "mira", isAdmin: isAdmin, mustChangePassword: mustChangePassword, securityStamp: stamp ?? SignedIn.Stamp);
         return factory.Create(user);
     }
 

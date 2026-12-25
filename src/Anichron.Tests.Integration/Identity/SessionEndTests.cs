@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
-public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposable
+public sealed class SessionEndTests(PostgresServer server) : IDisposable
 {
     private static readonly Instant Now = Instant.FromUtc(2026, 12, 9, 18, 0);
     private const string OldPassphrase = "old passphrase here";
@@ -33,8 +33,8 @@ public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposa
         string changed;
         await using (var db = PostgresServer.Context(connectionString))
         {
-            var stamp = await new EfUserRepository(db).FindSecurityStampAsync(userId, ct);
-            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, stamp!.Value, Now), OldPassphrase, NewPassphrase, ct);
+            var access = await new EfUserRepository(db).FindAccessAsync(userId, ct);
+            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, access!.Value.SecurityStamp, Now, IsAdmin: false, MustChangePassword: false), OldPassphrase, NewPassphrase, ct);
             changed = result.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
         }
 
@@ -48,10 +48,42 @@ public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposa
         });
     }
 
-    private static async Task<IRefreshError?> RefreshAsync(string connectionString, string refreshToken, CancellationToken ct)
+    [Theory]
+    [InlineData(10, false)]
+    [InlineData(31, true)]
+    public async Task SignOutAsync_WithARotatedToken_EndsItsSuccessorAndOnlyOutsideTheWindowEveryOtherSessionAsync(int secondsLater, bool otherEnded)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await server.CreateMigratedDatabaseAsync(ct);
+        var userId = await SeedUserAsync(connectionString, ct);
+        var rotated = await SignInAsync(connectionString, userId, ct);
+        var other = await SignInAsync(connectionString, userId, ct);
+        var successor = await RefreshedAsync(connectionString, rotated, ct);
+        var later = Now + Duration.FromSeconds(secondsLater);
+
+        await using (var db = PostgresServer.Context(connectionString))
+            await AuthService(db, later).SignOutAsync(userId, rotated, ct);
+
+        var successorRefused = await RefreshAsync(connectionString, successor, ct, later);
+        var otherRefused = await RefreshAsync(connectionString, other, ct, later);
+
+        Assert.Multiple(() =>
+        {
+            successorRefused.Should().Be(new RefreshTokenInvalid());
+            otherRefused.Should().Be(otherEnded ? new RefreshTokenInvalid() : null);
+        });
+    }
+
+    private static async Task<IRefreshError?> RefreshAsync(string connectionString, string refreshToken, CancellationToken ct, Instant? at = null)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return (await TokenService(db).RefreshAsync(refreshToken, ct)).Match<IRefreshError?>(_ => null, error => error);
+        return (await TokenService(db, at).RefreshAsync(refreshToken, ct)).Match<IRefreshError?>(_ => null, error => error);
+    }
+
+    private static async Task<string> RefreshedAsync(string connectionString, string refreshToken, CancellationToken ct)
+    {
+        await using var db = PostgresServer.Context(connectionString);
+        return (await TokenService(db).RefreshAsync(refreshToken, ct)).Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
     }
 
     private async Task<Guid> SeedUserAsync(string connectionString, CancellationToken ct)
@@ -80,24 +112,24 @@ public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposa
         return tokens.RefreshToken;
     }
 
-    private AuthService AuthService(AnichronDbContext db)
+    private AuthService AuthService(AnichronDbContext db, Instant? at = null)
     {
         var validator = Substitute.For<IRegistrationValidator>();
         validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((PasswordRejected?)null);
         return new AuthService(
-            new EfUserRepository(db), new EfInviteRepository(db), db, Clock(), Guids(), hasher, validator,
-            TokenService(db), new EfRefreshTokenRepository(db), new EfSignInFailures(db), Substitute.For<ILoginResponseFloor>());
+            new EfUserRepository(db), new EfInviteRepository(db), db, Clock(at), Guids(), hasher, validator,
+            TokenService(db, at), new EfRefreshTokenRepository(db), new EfSignInFailures(db), Substitute.For<ILoginResponseFloor>());
     }
 
-    private static TokenService TokenService(AnichronDbContext db) => new(
-        new EfRefreshTokenRepository(db), Clock(), Guids(),
+    private static TokenService TokenService(AnichronDbContext db, Instant? at = null) => new(
+        new EfRefreshTokenRepository(db), Clock(at), Guids(),
         Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
         Substitute.For<IJwtFactory>());
 
-    private static IClock Clock()
+    private static IClock Clock(Instant? at)
     {
         var clock = Substitute.For<IClock>();
-        clock.GetCurrentInstant().Returns(Now);
+        clock.GetCurrentInstant().Returns(at ?? Now);
         return clock;
     }
 

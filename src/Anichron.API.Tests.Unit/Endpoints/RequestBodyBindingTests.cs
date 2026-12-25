@@ -141,7 +141,7 @@ public sealed class RequestBodyBindingTests
         using var response = await SendAsync(
             app, HttpMethod.Post, "/api/v1/users/me/password", $$"""{"currentPassword":"{{Longest}}","newPassword":"{{Longest}}"}""");
 
-        await auth.Received(1).ChangePasswordAsync(new AccessToken(CallerId, SignedIn.Stamp, SignedIn.ValidForever), Longest, Longest, Arg.Any<CancellationToken>());
+        await auth.Received(1).ChangePasswordAsync(new AccessToken(CallerId, SignedIn.Stamp, SignedIn.ValidForever, IsAdmin: true, MustChangePassword: false), Longest, Longest, Arg.Any<CancellationToken>());
     }
 
     [Theory]
