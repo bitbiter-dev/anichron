@@ -1,4 +1,6 @@
 using Anichron.Tools.Mutation;
+using Anichron.Tools.Stryker.Runs;
+using Anichron.Tools.Tests.Unit.Stryker.Runs;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
@@ -7,13 +9,24 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// which opts out. Runs <see cref="MutationChanged"/> in it against a <see cref="FakeMutationGit"/>, with the scripts
 /// it starts faked.
 /// </summary>
-internal sealed class MutationWorkspace : IMutationScripts, IDisposable
+internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
 {
     private readonly ScratchDirectory directory = new(Path.GetTempPath(), "mutation-changed-");
 
-    private MutationWorkspace() => Git = new FakeMutationGit(Root);
+    private MutationWorkspace()
+    {
+        Git = new FakeMutationGit(Root);
+        Recorded = new RecordedCheckout(Root);
+        Recorded.Environment["CI"] = "true";
+    }
 
     public FakeMutationGit Git { get; }
+
+    /// <summary>Where a run is recorded once <c>CI</c> is taken out of its environment.</summary>
+    public RecordedCheckout Recorded { get; }
+
+    /// <summary>What a run does with the output it is given: unit tests, or a sweep, by its project's folder.</summary>
+    public Func<string?, TextWriter, Task> Prints { get; set; } = (_, _) => Task.CompletedTask;
 
     public string Root => directory.Path;
 
@@ -48,14 +61,20 @@ internal sealed class MutationWorkspace : IMutationScripts, IDisposable
         return workspace;
     }
 
-    public void Dispose() => directory.Dispose();
+    public RunRecorder Recorder => Recorded.Recorder(MutationRun.Backend);
+
+    public async ValueTask DisposeAsync()
+    {
+        directory.Dispose();
+        await Recorded.DisposeAsync();
+    }
 
     public async Task<Outcome> RunAsync(params string[] arguments)
     {
         await using var output = new StringWriter();
         await using var error = new StringWriter();
         var code = await Dispatched.RunAsync(
-            "mutation-changed", ct => new MutationChanged(Git, this, output, error, TemporaryRoot).RunAsync(arguments, ct), error, CancellationToken.None);
+            "mutation-changed", ct => new MutationChanged(Git, this, output, error, TemporaryRoot, Recorder).RunAsync(arguments, ct), error, CancellationToken.None);
         return new Outcome(code, output.ToString(), error.ToString());
     }
 
@@ -109,18 +128,23 @@ internal sealed class MutationWorkspace : IMutationScripts, IDisposable
             : throw new ToolStopException("cannot evaluate", 2);
     }
 
-    public Task<int> UnitTestsAsync(string root, string? project, CancellationToken ct)
+    public async Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct)
     {
         Runs.Add(new ScriptRun(root, null, null, false, project));
-        return Task.FromResult(project is null ? 0 : TestsExitCodes.GetValueOrDefault(project));
+        if (output is not null)
+            await Prints(null, output);
+        return project is null ? 0 : TestsExitCodes.GetValueOrDefault(project);
     }
 
-    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, CancellationToken ct)
+    public async Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct)
     {
         Runs.Add(new ScriptRun(root, arguments, temporary, Directory.Exists(temporary)));
         if (StrykerFailure is { } failure)
             throw failure;
-        return Task.FromResult(StrykerExitCodes.GetValueOrDefault(arguments[arguments.ToList().IndexOf("--project") + 1]));
+        var project = arguments[arguments.ToList().IndexOf("--project") + 1];
+        if (output is not null)
+            await Prints(Path.GetFileNameWithoutExtension(project), output);
+        return StrykerExitCodes.GetValueOrDefault(project);
     }
 
     private Task ProjectAsync(string name, string properties)

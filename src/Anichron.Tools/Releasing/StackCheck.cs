@@ -48,5 +48,5 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
     }
 
     private Task<string> ProblemAsync(CancellationToken ct)
-        => prompts.AskAsync("What is wrong? Your answer is public, in the release's issue:", ct);
+        => prompts.AskAsync("Your answer is public, in the release's issue.\nWhat is wrong?", ct);
 }

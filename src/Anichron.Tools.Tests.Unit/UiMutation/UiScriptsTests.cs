@@ -102,6 +102,7 @@ public sealed class UiScriptsTests
                     Arg.Do<string>(name => fileName = name),
                     Arg.Do<IReadOnlyList<string>>(args => arguments = args),
                     Arg.Do<string>(where => directory = where),
+                    Arg.Is<IReadOnlyDictionary<string, string>>(variables => variables.Count == 0),
                     Arg.Do<TextWriter>(writer => streamedTo = writer),
                     stop.Token)
                 .Returns(4);
