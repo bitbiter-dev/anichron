@@ -1,7 +1,10 @@
+using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Work;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 using System.Collections.Concurrent;
 
 namespace Anichron.Tests.Integration.Work;
@@ -262,6 +265,51 @@ public sealed class WorkItemStoreTests(PostgresServer server)
             (WorkItemStatus.Cancelled, EfWorkItemStore.SupersededError, 1));
         (await work.ItemAsync(other, Ct)).Status.Should().Be(WorkItemStatus.Queued);
         (await work.ItemAsync(waiting, Ct)).Status.Should().Be(WorkItemStatus.Queued);
+    }
+
+    [Fact]
+    public async Task RecoverExpiredLeasesAsync_AnItemThatKeepsColliding_IsLoggedAndTheRestStillRecoverAsync()
+    {
+        var work = await WorkDatabase.CreateAsync(server, Ct);
+        var items = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            work.Clock.Now = At(i);
+            items.Add(await work.EnqueueAsync(new UnkeyedPayload(i), Ct));
+            await work.Store.ClaimAsync("worker", null, At(i), Lease, Ct);
+        }
+
+        items.Sort();
+        var (colliding, requeued, stalled) = (items[0], items[1], items[2]);
+        await using (var db = work.CreateDbContext())
+            await db.WorkItems.Where(w => w.Id == stalled).ExecuteUpdateAsync(s => s.SetProperty(w => w.Stalls, 2), Ct);
+
+        await using (var owner = new NpgsqlConnection(server.AsOwner(work.ConnectionString)))
+        {
+            await owner.OpenAsync(Ct);
+            await using var command = owner.CreateCommand();
+            command.CommandText = $"""
+                CREATE FUNCTION collide() RETURNS trigger LANGUAGE plpgsql AS
+                $$ BEGIN RAISE unique_violation USING CONSTRAINT = '{WorkItemIndexNames.QueuedDedupKeyUnique}'; END $$;
+                CREATE TRIGGER collide BEFORE UPDATE ON "WorkItems" FOR EACH ROW
+                WHEN (OLD."Id" = '{colliding}' AND NEW."Status" = 'Queued') EXECUTE FUNCTION collide();
+                """;
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        await work.Store.RecoverExpiredLeasesAsync(At(63), 3, Ct);
+
+        (await work.ItemsAsync(Ct)).ToDictionary(w => w.Id, w => w.Status).Should().BeEquivalentTo(new Dictionary<Guid, WorkItemStatus>
+        {
+            [colliding] = WorkItemStatus.Running,
+            [requeued] = WorkItemStatus.Queued,
+            [stalled] = WorkItemStatus.Failed,
+        });
+        work.StoreLog.Collector.GetSnapshot().Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            Level = LogLevel.Warning,
+            Message = $"Work item {colliding} kept colliding with a queued item while its expired lease was recovered; the next tick tries again.",
+        });
     }
 
     [Fact]

@@ -20,7 +20,7 @@ internal static partial class Report
 {
     private const int lastRank = int.MaxValue;
     private const string whyHeader = "| # | Title | Labels | Why |";
-    private static string[] Skipped => ["needs-info", "wontfix"];
+    private static string[] Skipped => ["needs-info", "wontfix", "release-record"];
 
     public static string Render(Snapshot snapshot, Filters filters)
     {
@@ -128,7 +128,7 @@ internal static partial class Report
     {
         var labels = issue.Labels;
         var human = labels.Contains("ready-for-human");
-        var ready = human || labels.Contains("ready-for-agent");
+        var ready = human || labels.Contains(LabelScripts.Ready);
         if (inProgress || labels.Any(label => Skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
             return null;
         if (labels.Contains("idea"))

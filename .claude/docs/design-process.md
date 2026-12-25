@@ -48,7 +48,7 @@ A `ready-for-agent` issue has three parts:
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`.
 
 - Label an issue `ready-for-agent` only when no design trigger applies, its note is approved, or the maintainer's `## Decision` settles the design; otherwise `needs-design`. This overrides any skill's own labelling.
-- `scripts/issue-readiness.sh` moves a `ready-for-agent` issue missing a part back to `needs-triage`.
+- Move an issue to `ready-for-agent` only with `scripts/mark-ready.sh <n>`, and report it ready only once that exits 0.
 
 ## When a design note is needed
 
@@ -89,7 +89,7 @@ A comment on the issue:
 
 ## Approving
 
-Another session checks that the options are real, that changing the pattern was weighed, that the first caller exercises the interface, and that every hard-to-reverse item cites a maintainer decision. It comments `Design approved` with one line of reasoning, links the note in the issue's design part, and moves the issue to `ready-for-agent`.
+Another session checks that the options are real, that changing the pattern was weighed, that the first caller exercises the interface, and that every hard-to-reverse item cites a maintainer decision. It comments `Design approved` with one line of reasoning, links the note in the issue's design part, and moves the issue to `ready-for-agent` with `scripts/mark-ready.sh`.
 
 A maintainer's `## Decision` that settles the design is approved by being given ("After grilling" step 3).
 
@@ -99,8 +99,18 @@ When the maintainer decides in conversation, the agent:
 
 1. records the decision in a `## Decision` comment;
 2. writes an ADR when the `/domain-modeling` test holds;
-3. moves the issue to `needs-design` or `ready-for-agent`, with its new release label. A `## Decision` that settles the design is its approved note: it goes in the issue's design part, and no session approves it again;
-4. updates the milestone order.
+3. moves the issue to `needs-design`, or to `ready-for-agent` with `scripts/mark-ready.sh`, with its new release label. A `## Decision` that settles the design is its approved note: it goes in the issue's design part, and no session approves it again;
+4. updates the milestone order ("Milestone orders").
+
+## Milestone orders
+
+An open milestone's description is its intro and its order: the open issues in the sequence to work them, grouped by release label.
+
+- **An entry** is the issue's number and a few words. Labels, decisions, links and blockers stay on the issue.
+- **Name another issue** only when the order needs it: within a release label, `/next-work` ranks an issue by where its number first appears (`Anichron.Tools.NextWork.Report`).
+- **A `high-priority` issue** needs no entry: it goes first anyway.
+- **When an issue closes,** merged or not, delete its entry. Never mark it done or closed.
+- **Before writing,** read the description again: other sessions edit it too.
 
 ## Objection
 
@@ -154,7 +164,7 @@ Show the rule failing on a deliberate violation in the PR.
 1. **Scope:** the range from the last such ref to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
 2. **Self-check:** re-verify every finding against current master.
 3. **File:** one issue per high-impact finding, and one grouped issue for the rest, each with the three parts.
-4. **Order:** link them as blockers of the work they affect, and put them next in the milestone orders.
+4. **Order:** link them as blockers of the work they affect, and put them next in the milestone orders ("Milestone orders").
 5. **Close:** push the reviewed commit as `refs/arch-review/<date>` (`git push origin <sha>:refs/arch-review/<date>`; never a tag, which GitHub lists beside the releases) and close the review issue.
 
 ## Skill by skill
@@ -173,4 +183,4 @@ Show the rule failing on a deliberate violation in the PR.
 | `/improve-codebase-architecture` | A tool for the architecture review. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.
-`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Priority* and *Ideas* sections.
+`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Release records*, *Priority* and *Ideas* sections.

@@ -295,3 +295,15 @@ _Avoid_: Warm worker, reused thread
 **Hot-swappable mutant run**:
 A UI mutant run whose mutant is activated at runtime and that has a test filter, so StrykerJS asks for no reload and it can use a kept worker.
 _Avoid_: Warm run, fast run
+
+**Release record**:
+The issue that keeps one release's answers: its version, its commit, how each check went and why one was overridden. Open, the release is still under way; closed, it is out or given up.
+_Avoid_: Release issue, checklist, release ticket
+
+**Stack check**:
+The maintainer's look at a release's images, run as a self-hoster runs them in a stack made for that look, before the release is tagged.
+_Avoid_: Smoke test, stack test
+
+**Upgrade note**:
+What a self-hoster must do or change to upgrade to a release, above its generated notes. A release that asks nothing has none.
+_Avoid_: Migration guide, breaking changes

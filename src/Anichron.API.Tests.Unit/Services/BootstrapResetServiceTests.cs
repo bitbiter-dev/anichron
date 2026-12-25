@@ -3,6 +3,7 @@ using Anichron.API.Services;
 using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -35,15 +36,12 @@ public sealed class BootstrapResetServiceTests
 
         public User Admin(string username)
         {
-            var admin = new User
-            {
-                SecurityStamp = Guid.Empty,
-                Id = Guid.NewGuid(),
-                Username = username,
-                IsAdmin = true,
-                Email = $"{username}@example.com",
-                PasswordHash = "old_hash",
-            };
+            var admin = TestUsers.New(
+                id: Guid.NewGuid(),
+                username: username,
+                email: $"{username}@example.com",
+                passwordHash: "old_hash",
+                isAdmin: true);
             known[admin.Id] = admin;
             return admin;
         }
@@ -237,7 +235,7 @@ public sealed class BootstrapResetServiceTests
     public async Task ResetIfRequestedAsync_AdminGoneBeforeTheReset_SaysSoAndLogsNoPassphrase()
     {
         var fixture = new TestFixture().WithResetRequested();
-        fixture.WithAdmins([new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "admin", IsAdmin = true }]);
+        fixture.WithAdmins([TestUsers.New(id: Guid.NewGuid(), username: "admin", isAdmin: true)]);
 
         await fixture.CreateTestee().ResetIfRequestedAsync(CancellationToken.None);
 

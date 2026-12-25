@@ -473,7 +473,8 @@ jobs:
 
   # The newest release's database, migrated with this tree's images, refused
   # by the release's, and backed up and restored as docs/self-hosting.md says
-  # (scripts/upgrade-check.sh).
+  # (scripts/upgrade-check.sh). Then the Worker image as a uid other than its
+  # own (scripts/worker-user-check.sh).
   upgrade:
     name: Upgrade
     needs: changes
@@ -505,6 +506,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
         run: scripts/upgrade-check.sh --out "$RUNNER_TEMP/upgrade" anichron-api:e2e anichron-worker:e2e
+
+      - name: The Worker as another user
+        timeout-minutes: 5
+        run: scripts/worker-user-check.sh anichron-api:e2e anichron-worker:e2e
 
       - name: Upload the upgrade's logs and manifest
         if: failure()

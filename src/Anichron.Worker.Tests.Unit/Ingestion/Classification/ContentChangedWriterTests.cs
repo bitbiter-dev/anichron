@@ -10,7 +10,6 @@ using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
-using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Testing;
@@ -108,24 +107,19 @@ public sealed class ContentChangedWriterTests
         {
             var resolvedItem = item ?? new SingleFileItem("/abs/2022/photo.jpg", "2022/photo.jpg", MediaType.Image);
             var isPair = resolvedItem.SecondaryFile is not null;
-            return new IngestionContext
-            {
-                Item = resolvedItem,
-                Original = FakeOriginalFiles.PrimaryOf(resolvedItem, FileSystem),
-                Secondary = FakeOriginalFiles.SecondaryOf(resolvedItem, FileSystem),
-                Config = new UserStorageConfig { Id = Stored.StorageConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-                AttemptId = Guid.NewGuid(),
-                Space = ProxySpaces.Roomy(),
-                AssetId = StoredId,
-                ContentHash = "n3wc0ntent",
-                SecondaryHash = isPair ? "cafebabe" : null,
-                Classification = new IngestionClassification(
+            return IngestionContexts.Of(
+                resolvedItem,
+                files: FileSystem,
+                config: new UserStorageConfig { Id = Stored.StorageConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+                assetId: StoredId,
+                contentHash: "n3wc0ntent",
+                secondaryHash: isPair ? "cafebabe" : null,
+                classification: new IngestionClassification(
                     new FileClassification(FileOutcome.ContentChanged, Stored),
                     isPair ? new FileClassification(FileOutcome.Unchanged, storedMov) : null,
                     PairingAction.None),
-                Extracted = Edited,
-                Blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
-            };
+                extracted: Edited,
+                blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj");
         }
 
         public async Task<MediaAsset?> WriteAsync(IngestionContext context)

@@ -1,4 +1,4 @@
-namespace Anichron.Tools.HandsOn;
+namespace Anichron.Tools.Terminal;
 
 /// <summary>The maintainer quit the wizard.</summary>
 public sealed class QuitException : Exception

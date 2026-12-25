@@ -60,10 +60,11 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 RUN if [ "$APP_UID" != 1654 ]; then \
-      echo "The base image's APP_UID is '$APP_UID', not the pinned uid that owns every installation's proxies (ADR 0032)." >&2; \
+      echo "The base image's APP_UID is '$APP_UID', not the pinned uid the Worker runs as by default (ADR 0032)." >&2; \
       exit 1; \
     fi \
-    && mkdir -p configuration /data/proxies && chown $APP_UID configuration /data/proxies
+    && mkdir -p configuration /data/proxies && chown $APP_UID configuration /data/proxies \
+    && chmod 1777 configuration
 
 USER $APP_UID
 

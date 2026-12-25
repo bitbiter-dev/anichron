@@ -1263,6 +1263,22 @@ describe('a video', () => {
     expect(play).toHaveBeenCalledOnce();
   });
 
+  it('reloads and plays a later video, after the session renewed for an earlier one', async () => {
+    await openVideo();
+    await fire('error');
+    await fire('playing');
+    await fire('ended');
+    await advance(5000);
+    expect(video().getAttribute('src')).toBe(clip(ids.c2025));
+    const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+    await fire('error');
+
+    expect(src.mock.calls).toEqual([[clip(ids.c2025)]]);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
   it('shows its poster when it has not played after 10 s', async () => {
     await openVideo();
     await user().click(button('Previous'));

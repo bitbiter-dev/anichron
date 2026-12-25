@@ -140,7 +140,7 @@ library=src/Anichron.UI/e2e/media/mira
 mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs" "$repo/.github/workflows"
 echo '*.jpg filter=lfs diff=lfs merge=lfs -text' >"$repo/.gitattributes"
 echo "the release's photo" >"$repo/$library/photo.jpg"
-cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$repo/scripts/"
+cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$here/doc-commands.sh" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
 yq '.services["anichron-api"].image = "${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"
   | .services["anichron-worker"].image = "${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"' \
@@ -225,7 +225,7 @@ steps() {
     -e 's/^docker compose .* up -d \[api=\(.*\) worker=.* project=\(.*\)\]$/start \1 \2/p' \
     -e 's/^docker compose .* up --detach .*\[api=\(.*\) worker=.* project=\(.*\)\]$/up \1 \2/p' \
     -e 's/^docker compose .* run .*anichron-migrate.*\[api=\(.*\) worker=.* project=\(.*\)\]$/migrate \1 \2/p' \
-    -e 's/^docker compose .* run .*--entrypoint sh anichron-worker -c chown -R "$APP_UID:$APP_UID" \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
+    -e 's/^docker compose .* run .*--entrypoint sh anichron-worker -c chown -R "${WORKER_RUN_AS:-$APP_UID:$APP_UID}" \/data\/proxies \[api=\(.*\) worker=.* project=\(.*\)\]$/own the proxies \1 \2/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_dump.*\[api=.* project=\(.*\)\]$/dump \1/p' \
     -e 's/^docker compose .* exec -T anichron-db sh -c pg_restore.*\[api=.* project=\(.*\)\]$/load \1/p' \
     -e 's/^docker compose .* stop anichron-api anichron-worker.*$/stop/p' \
@@ -516,6 +516,15 @@ assert_contains "a ref's Worker image says who owned the proxies" \
   'docker image inspect --format {{.Config.User}} upgrade/mira-worker:from' "$(calls)"
 assert_contains "a ref's images start the stack, as its own compose file names them" \
   'up --detach --wait --quiet-pull [api=upgrade/mira-api:from worker=upgrade/mira-worker:from photo=' "$(calls)"
+
+reset
+yq -i '.jobs."docker-publish".strategy.matrix.include[1].repo = "mira-crawler"' "$repo/.github/workflows/ci.yml"
+git_as_mira -C "$repo" commit -q -a -m 'publishes the worker by another name'
+out=$(check --from HEAD 2>&1); status=$?
+assert_ran 'a compose file naming an image its ref does not publish is not a check failure' 2 \
+  'names upgrade/mira-worker:from, which its ci.yml publishes no image for' "$status" "$out"
+assert_lacks 'and starts nothing' ' up ' "$(calls)"
+git -C "$repo" reset -q --hard HEAD~1
 
 reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere

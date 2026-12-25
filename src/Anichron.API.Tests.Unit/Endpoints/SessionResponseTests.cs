@@ -5,6 +5,7 @@ using Anichron.API.Settings;
 using Anichron.API.Tests.Unit.Infrastructure;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NSubstitute.ExceptionExtensions;
@@ -17,19 +18,18 @@ public sealed class SessionResponseTests
     private const string Session =
         """{"accessToken":"the-access","expiresIn":900,"user":{"id":"11111111-1111-1111-1111-111111111111","username":"alice","email":"alice@example.com","isAdmin":true,"mustChangePassword":false,"hasStorageConfig":true,"language":null,"storyOpeningEnabled":true,"storyReactionsEnabled":true,"storyYearChangeEnabled":false,"glass":null}""";
 
-    private static AuthTokens Tokens => new(
-        "the-access",
-        "the-refresh",
-        TimeSpan.FromMinutes(15),
-        new User
-        {
-            SecurityStamp = Guid.Empty,
-            Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
-            Username = "alice",
-            Email = "alice@example.com",
-            IsAdmin = true,
-            StoryYearChangeEnabled = false,
-        });
+    private static AuthTokens Tokens => new("the-access", "the-refresh", TimeSpan.FromMinutes(15), Alice());
+
+    private static User Alice()
+    {
+        var alice = TestUsers.New(
+            id: Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            username: "alice",
+            email: "alice@example.com",
+            isAdmin: true);
+        alice.StoryYearChangeEnabled = false;
+        return alice;
+    }
 
     private readonly IAuthService auth = Substitute.For<IAuthService>();
 

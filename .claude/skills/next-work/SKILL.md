@@ -11,7 +11,7 @@ A read-only report. The skill changes no label, comment or issue: what to do wit
 
 | The request names | Flag |
 |---|---|
-| a release (`alpha`, `v1.0`) | `--release <label>` |
+| a release label (`alpha`, `beta`, `v1.0`; what each gates: `docs/agents/triage-labels.md`, "Release labels") | `--release <label>` |
 | a milestone or epic | `--milestone '<exact title>'` |
 | a kind of work, or what is blocked or mislabelled | `--table <name>`: the names, and what each prints, are `Sections` in `src/Anichron.Tools/NextWork/Report.cs` |
 

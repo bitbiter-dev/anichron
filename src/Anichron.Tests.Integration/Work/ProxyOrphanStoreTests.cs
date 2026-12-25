@@ -2,6 +2,7 @@ using Anichron.Core;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
+using Anichron.Testing.Domain;
 using Anichron.Worker.ProxySweeps;
 using Microsoft.EntityFrameworkCore;
 
@@ -99,7 +100,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         var (work, sweepId) = await SweepAsync(server);
         await using (var db = work.CreateDbContext())
         {
-            var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+            var user = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: "hash");
             db.Users.Add(user);
             db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user.Id, RootPath = "/data/originals/mira" });
             await db.SaveChangesAsync(Ct);
@@ -119,7 +120,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
     private static async Task SeedLiveConfigAsync(WorkDatabase work)
     {
         await using var db = work.CreateDbContext();
-        var user = new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = "hash" };
+        var user = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: "hash");
         db.Users.Add(user);
         db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user.Id, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
@@ -171,7 +172,7 @@ public sealed class ProxyOrphanStoreTests(PostgresServer server)
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         await using var db = PostgresServer.Context(connectionString);
         var user = Guid.NewGuid();
-        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = user, Username = "mira", Email = "mira@example.com", PasswordHash = "hash" });
+        db.Users.Add(TestUsers.New(id: user, username: "mira", email: "mira@example.com", passwordHash: "hash"));
         db.StorageConfigs.Add(new UserStorageConfig { Id = LiveConfigId, UserId = user, RootPath = "/data/originals/mira" });
         await db.SaveChangesAsync(Ct);
         await db.Database.ExecuteSqlAsync($"""

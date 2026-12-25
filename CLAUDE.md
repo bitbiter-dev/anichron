@@ -88,7 +88,7 @@ scripts/mutation-changed.sh --all                  # full sweep, every target pr
 
 #### Surviving mutants: test first, exclude only when equivalent
 
-The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishing a production change, run `scripts/mutation-changed.sh` and resolve every undetected mutant in the files you touched. How it maps tests to sources: `docs/mutation-testing.md`, "The scoped local run". Run the full sweep locally only for a change beyond its files: a shared base class, test doubles.
+The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishing a production change, run `scripts/mutation-changed.sh` and resolve every undetected mutant in the files you touched. How it maps tests to sources: `docs/mutation-testing.md`, "The scoped local run". Run the full sweep locally only for a change beyond its files, such as a shared base class.
 
 1. **Write a test.** A survivor is a missing test until proven otherwise. Take the expected value from an independent source, never recomputed as the code does.
 2. **Exclude only an equivalent mutant**: one where no input can tell the original from the mutant. Prove it. "Hard to test" is not equivalence.
@@ -223,7 +223,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 
 ## Infrastructure
 
-- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine. Both run as the base image's `APP_UID`, which owns `/data/proxies` (each Dockerfile's final stage; the Worker's pins it, ADR 0032).
+- **Images:** the Worker is Ubuntu, multi-arch (amd64 + arm64); its base image and native packages are in its Dockerfile (ADR 0009, 0016). The API is Alpine. Both run as the base image's `APP_UID` (each Dockerfile's final stage; the Worker's pins it), the Worker as `WORKER_RUN_AS` when set. The Worker's user owns `/data/proxies` (ADR 0032).
 - **CI** (`.github/workflows/ci.yml`): images push only after `CI gate` passes, tagged `sha-<hash>`, `edge` on master. A release promotes them (`docs/releasing.md`).
   - A draft PR runs no CI or CodeQL; its gate passes as `Draft, no CI`, never as `CI gate`.
   - A master push never mutates beyond the UI baseline; one whose tree passed `CI gate` on its PR only publishes images and that baseline (`scripts/tested-on-pr.sh`). The full sweeps, reports and badges run weekly (`docs/mutation-testing.md`, "The weekly full run").
@@ -268,7 +268,7 @@ Grep stays the tool for text, config and anything that is not a symbol.
 Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
 
 1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
-2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. They run the unit suite; no separate full-suite run.
+2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. The backend one runs only the unit tests of the projects it mutates, so it is no full unit-suite run; CI's is, and needs no local one.
 3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs, as `.claude/docs/design-process.md`, "Skill by skill", adapts it.
 4. Fix the findings and the surviving mutants. Then spawn the `dod-reviewer` once, last, with only the PR number, and replace `## Done` with its block.
    - After a later fix commit or a conflict resolved while merging master, spawn it again with `model: sonnet`: a delta review (`Anichron.Tools.Dod.Context`). Pass `sonnet` only when the body already has a `Reviewed at`. A clean merge needs no run.
@@ -278,7 +278,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
    - A DoD verdict you dispute goes through the DoD's "Overturning a verdict"; one that still stands stops the work there.
 5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
-6. Once merged, remove the issue from its epic milestone's order (the milestone description), so the next agent reads the next issue first.
+6. Once merged, delete the issue's entry from its milestone's order; never mark it done or closed (`.claude/docs/design-process.md`, "Milestone orders").
 
 - Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).
 - On a CI failure, read the failed job's summary and `gh run view <id> --log-failed`, not the whole log.

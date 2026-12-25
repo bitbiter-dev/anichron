@@ -39,8 +39,8 @@
 #      No restore may log a temporary password: anichron-migrate seeded no admin.
 # The doc's commands are the bash blocks it marks <!-- upgrade-check: <name> -->,
 # run from --out with src/docker-compose.yml swapped for the E2E stack in use
-# and its database volume; the proxy folder is the E2E stack's volume, so its
-# copy is not run.
+# and its database volume (scripts/doc-commands.sh); the proxy folder is the
+# E2E stack's volume, so its copy is not run.
 # The seed's entry point binds every release: `pnpm upgrade-seed` with
 # UPGRADE_BASE_URL, UPGRADE_ADMIN_PASSWORD and UPGRADE_MANIFEST, and so does
 # the read-back's: `pnpm upgrade-read-back` with UPGRADE_BASE_URL and
@@ -77,6 +77,7 @@ new_api="$1"
 new_worker="$2"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$root/scripts/doc-commands.sh"
 new_compose_file="$root/src/docker-compose.e2e.yml"
 compose_file="$new_compose_file"
 doc="$root/docs/self-hosting.md"
@@ -212,38 +213,13 @@ clean_up() {
 }
 trap clean_up EXIT
 
-# doc_command <name>: the one bash block docs/self-hosting.md marks
-# <!-- upgrade-check: <name> -->, without its list item's indent.
-doc_command() {
-  awk -v marker="<!-- upgrade-check: $1 -->" '
-    inside && /^[[:space:]]*```[[:space:]]*$/ { inside = 0; next }
-    inside { print substr($0, indent + 1); next }
-    armed && /^[[:space:]]*```bash[[:space:]]*$/ { inside = 1; blocks++; match($0, /^[[:space:]]*/); indent = RLENGTH }
-    { armed = 0; line = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", line) }
-    line == marker { markers++; armed = 1 }
-    END { exit !(markers == 1 && blocks == 1) }' "$doc"
-}
-
-docker_shim='docker() {
-  local arg args=()
-  for arg in "$@"; do
-    if [ "$arg" = src/docker-compose.yml ]; then
-      args+=("$DOC_COMPOSE_FILE" -f "$DOC_DATABASE_FILE")
-    else
-      args+=("$arg")
-    fi
-  done
-  command docker "${args[@]}"
-}
-'
-
 # run_doc_command <name>: runs that block from $out against the E2E stack.
 run_doc_command() {
   local command
-  command=$(doc_command "$1") || failed "docs/self-hosting.md marks no single bash block \`upgrade-check: $1\`"
+  command=$(doc_command "$doc" "$1") || failed "docs/self-hosting.md marks no single bash block \`upgrade-check: $1\`"
   say "running the doc's $1"
   printf '== %s ==\n' "$1" >>"$out/self-hosting.log"
-  (cd "$out" && DOC_COMPOSE_FILE="$compose_file" DOC_DATABASE_FILE="$database_file" bash -eu -o pipefail -c "$docker_shim$command") >>"$out/self-hosting.log" 2>&1
+  (cd "$out" && run_against "$compose_file" "$database_file" "$command") >>"$out/self-hosting.log" 2>&1
 }
 
 # doc_step <name>: run_doc_command, and the check fails with it.
@@ -288,8 +264,10 @@ if [ -n "$from" ]; then
   (cd "$previous" && git lfs pull) || broken "git lfs could not pull the files of $label"
   images=$("$root/scripts/published-images.sh" "$previous/.github/workflows/ci.yml") \
     || broken "cannot tell which images $label publishes"
+  built=()
   while IFS=$'\t' read -r repo dockerfile; do
-    docker build --quiet -f "$previous/$dockerfile" -t "$namespace/$repo:$version" "$previous/src" >&2 </dev/null \
+    built+=("$namespace/$repo:$version")
+    docker build --quiet -f "$previous/$dockerfile" -t "${built[-1]}" "$previous/src" >&2 </dev/null \
       || broken "the image $repo of $label did not build"
   done <<<"$images"
 else
@@ -300,7 +278,12 @@ services=$(DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$version" \
   || broken "docker could not read the compose file of $label"
 old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
 old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
-if [ -z "$from" ]; then
+if [ -n "$from" ]; then
+  for image in "$old_api" "$old_worker"; do
+    grep -qxF -- "$image" < <(printf '%s\n' "${built[@]}") \
+      || broken "the compose file of $label names $image, which its ci.yml publishes no image for"
+  done
+else
   say "pulling the images of $label"
   docker pull --quiet "$old_api" >&2 || broken "docker could not pull $old_api"
   docker pull --quiet "$old_worker" >&2 || broken "docker could not pull $old_worker"

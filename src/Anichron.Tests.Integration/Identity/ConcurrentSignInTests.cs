@@ -4,7 +4,7 @@ using Anichron.API.Settings;
 using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Domain;
+using Anichron.Testing.Domain;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -44,7 +44,7 @@ public sealed class ConcurrentSignInTests(PostgresServer server)
     private static async Task SeedMiraAsync(string connectionString, CancellationToken ct)
     {
         await using var db = PostgresServer.Context(connectionString);
-        db.Users.Add(new User { SecurityStamp = Guid.Empty, Id = Guid.NewGuid(), Username = "mira", Email = "mira@example.com", PasswordHash = StoredHash });
+        db.Users.Add(TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: StoredHash));
         await db.SaveChangesAsync(ct);
     }
 

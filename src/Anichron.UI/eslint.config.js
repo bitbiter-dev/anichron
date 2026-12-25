@@ -100,7 +100,12 @@ const syntaxGuards = {
     'NewExpression[callee.name="EventTarget"]',
     'NewExpression[callee.name="Set"][typeArguments.params.0.type="TSFunctionType"]',
   ].map(only('A change notifier is createChanges() from src/shared/listen.ts.')),
-  burstFrames: ['MemberExpression[object.property.name="bursts"][property.name="frames"]'].map(
+  burstFrames: [
+    'MemberExpression[object.property.name="bursts"][property.name="frames"]',
+    'MemberExpression[object.name="bursts"][property.name="frames"]',
+    'ObjectPattern > Property[key.name="bursts"]',
+    'VariableDeclarator[init.property.name="bursts"]',
+  ].map(
     only("A burst's frames are read once, in src/features/on-this-day/shown-memory.ts; use it."),
   ),
   focusRing: [classes('/\\boutline-focus\\b/')].map(

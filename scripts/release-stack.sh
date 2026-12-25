@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Usage: scripts/release-stack.sh start <version> | stop
+#
+# The last look at a release's images (docs/releasing.md): Docker Hub's
+# anichron-api and anichron-worker at <version>, a tag such as sha-<hash>, in
+# the throwaway stack src/docker-compose.release.yml.
+#
+# `start` removes what an earlier run left, makes secrets for this run alone
+# (src/.env is not read), pulls, and returns once
+#   1. anichron-migrate exited 0, the API is healthy and the Worker runs;
+#   2. the Worker's crawl finished and its photos have thumbnails.
+# It prints the URL, the user and the temporary password. When a step fails or
+# takes too long, it prints the end of the failing service's log and leaves the
+# stack for a look; `stop` removes it with its volumes, and does nothing when
+# there is none.
+#
+# The Docker Hub namespace is $DOCKERHUB_USERNAME, or else the repository
+# variable of that name (gh). Needs docker, jq and openssl.
+#
+# Exit: 0 up, or removed; 1 a step failed; 2 usage.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+file="$root/src/docker-compose.release.yml"
+
+say() { printf 'release-stack: %s\n' "$*" >&2; }
+die() { say "$*"; exit 1; }
+usage() { echo 'usage: scripts/release-stack.sh start <version> | stop' >&2; exit 2; }
+
+compose() { docker compose --progress quiet --env-file /dev/null -f "$file" "$@"; }
+
+stop() { docker compose --progress quiet --project-name anichron-release down --volumes --remove-orphans >&2 || die 'cannot remove the stack'; }
+
+query() { compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -U anichron_admin -d anichron -c "$1"; }
+
+# failing: the service that exited with an error or is unhealthy, or else the one not running.
+failing() {
+  compose ps --all --format json | jq -rs '
+    ([.[] | select((.State == "exited" and .ExitCode != 0) or .Health == "unhealthy")]
+      + [.[] | select(.State != "running" and .Service != "anichron-migrate")])[0].Service // empty'
+}
+
+# fail <reason> [service]: the service is the failing one, or else [service].
+fail() {
+  local service
+  service=$(failing) || service=''
+  service="${service:-${2:-}}"
+  if [ -n "$service" ]; then
+    say "the end of $service's log:"
+    compose logs --no-color --no-log-prefix --tail 40 "$service" >&2 || true
+  fi
+  die "$1"
+}
+
+start() {
+  local namespace="${DOCKERHUB_USERNAME:-}" passphrase answer crawl thumbnails tries=90
+  [ -n "$namespace" ] || namespace=$(cd "$root" && gh variable get DOCKERHUB_USERNAME) || die 'cannot read the repository variable DOCKERHUB_USERNAME'
+  export DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$1" TZ=UTC
+  DB_PW=$(openssl rand -hex 24)
+  DB_RUNTIME_PW=$(openssl rand -hex 24)
+  JWT_SECRET=$(openssl rand -hex 32)
+  export DB_PW DB_RUNTIME_PW JWT_SECRET BASE_PATH='' RENDER_GID='' WORKER_USER=''
+
+  stop
+  compose pull >&2 || die "cannot pull the images at $1"
+  compose up --detach --wait --wait-timeout 300 >&2 || fail 'the stack did not start'
+
+  while true; do
+    answer=$(query "select
+      (select \"Status\" from \"WorkItems\" where \"Kind\" = 'Crawl' order by \"RequestedAt\" limit 1),
+      (select count(*) from \"ProxyFiles\" where \"ProxyType\" = 'Thumbnail')") || fail 'cannot read the database' anichron-db
+    IFS='|' read -r crawl thumbnails <<<"$answer"
+    [ "$crawl" != Succeeded ] || [ "$thumbnails" -eq 0 ] || break
+    [ "$crawl" != Failed ] || fail 'the crawl of the photos failed' anichron-worker
+    [ -n "$(compose ps --quiet --status running anichron-worker)" ] || fail 'the Worker stopped' anichron-worker
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || fail 'the Worker took in no photos in time' anichron-worker
+    sleep 2
+  done
+
+  passphrase=$("$root/scripts/migrate-passphrase.sh" --env-file /dev/null "$file") || die 'cannot read the temporary password'
+  printf 'URL:                http://%s\nUser:               admin\nTemporary password: %s\n' \
+    "$(compose port anichron-api 8080 | sed 's/^127\.0\.0\.1:/localhost:/')" "$passphrase"
+}
+
+case "$#:${1:-}" in
+  1:-h|1:--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0" ;;
+  2:start) [[ "$2" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || usage; start "$2" ;;
+  1:stop) stop ;;
+  *) usage ;;
+esac

@@ -5,8 +5,6 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
-using Anichron.Worker.Tests.Unit.Files;
-using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NodaTime;
@@ -57,20 +55,13 @@ public sealed class PairedMovProxyWriterTests
     private static IngestionContext MakePairContext(ProxySpace? space = null)
     {
         var item = new LivePhotoPairItem("/data/originals/mira/photo.heic", "photo.heic", "/data/originals/mira/photo.mov", "photo.mov");
-        return new()
-        {
-            Item = item,
-            Config = new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" },
-            AttemptId = Guid.NewGuid(),
-            Space = space ?? ProxySpaces.Roomy(),
-            AssetId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
-            ContentHash = "deadbeef",
-            SecondaryHash = "cafebabe",
-            Original = FakeOriginalFiles.PrimaryOf(item),
-            Secondary = new(item.SecondaryFile!, FakeOriginalFiles.Held(
-                new MockFileSystem(new Dictionary<string, MockFileData> { ["/data/originals/mira/photo.mov"] = new([0x00]) }),
-                "/data/originals/mira/photo.mov")),
-        };
+        return IngestionContexts.Of(
+            item,
+            config: new UserStorageConfig { Id = ConfigId, RootPath = "/data/originals/mira" },
+            assetId: Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"),
+            contentHash: "deadbeef",
+            secondaryHash: "cafebabe",
+            space: space);
     }
 
     private static MediaAsset Mov(params ProxyType[] existing) => new()

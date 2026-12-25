@@ -6,14 +6,11 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Tests.Unit.Files;
 using Anichron.Worker.Tests.Unit.Ingestion.Classification;
-using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
 using NSubstitute.ExceptionExtensions;
-using System.IO.Abstractions.TestingHelpers;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Middlewares;
 
@@ -49,16 +46,11 @@ public sealed class PersistenceMiddlewareTests
         }
     }
 
-    private static IngestionContext Context(FileOutcome outcome) => new()
-    {
-        Item = new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image),
-        Config = new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
-        AttemptId = Guid.NewGuid(),
-        Space = ProxySpaces.Roomy(),
-        Original = FakeOriginalFiles.AsFound(new MockFileSystem(), "/abs/photo.jpg"),
-        AssetId = AssetId,
-        Classification = Classifications.Of(outcome),
-    };
+    private static IngestionContext Context(FileOutcome outcome) => IngestionContexts.Of(
+        new SingleFileItem("/abs/photo.jpg", "photo.jpg", MediaType.Image),
+        config: new UserStorageConfig { Id = ConfigId, UserId = Guid.NewGuid(), RootPath = "/abs" },
+        assetId: AssetId,
+        classification: Classifications.Of(outcome));
 
     [Fact]
     public async Task InvokeAsync_UsesTheWriterForThePrimaryOutcomeAsync()
