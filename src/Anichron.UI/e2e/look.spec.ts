@@ -66,6 +66,17 @@ test('a skeleton stops pulsing when the user asks for less motion', async ({ pag
   await expect.poll(() => style(root, '--animate-skeleton')).toBe('none');
 });
 
+test("a picture's shadow and its crossfade cut when the user asks for less motion", async ({
+  page,
+}) => {
+  await page.goto('/login');
+  const root = page.locator(':root');
+
+  expect(await style(root, '--duration-crossfade')).not.toMatch(/^0/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => style(root, '--duration-crossfade')).toMatch(/^0m?s$/);
+});
+
 test('keyboard focus shows the ink ring, and a press shows none', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

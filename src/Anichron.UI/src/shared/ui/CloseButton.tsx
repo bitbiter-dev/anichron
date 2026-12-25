@@ -10,7 +10,7 @@ export const roundButton = tv({
   variants: { ...focusVariant, ...pressVariant },
 });
 
-export const glassButton = 'rounded-full text-fg glass-card';
+export const glassButton = 'rounded-full text-fg glass-float';
 
 interface CloseButtonProps {
   close: () => void;
