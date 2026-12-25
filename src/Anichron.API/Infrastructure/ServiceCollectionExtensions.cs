@@ -249,6 +249,7 @@ public static class ServiceCollectionExtensions
                     .RequireAuthenticatedUser()
                     .AddRequirements(mustChangePassword)
                     .Build();
+                options.FallbackPolicy = options.DefaultPolicy;
                 options.AddPolicy(AuthPolicies.Admin,
                     policy => policy.RequireClaim(AppClaimTypes.IsAdmin, "true").AddRequirements(mustChangePassword));
             });

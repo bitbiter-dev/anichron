@@ -11,6 +11,7 @@ Status: accepted (decided on #345)
 - The successor is revoked because issued tokens are stored hashed and cannot be handed out again.
 - Two simultaneous refreshes with one token cannot both rotate it. The second counts as reuse, which the window covers.
 - The web UI serialises refreshes across tabs with a Web Lock. The window covers what the lock cannot: a response that never arrived.
+- **A sign-out presenting a rotated token follows the same rule** (`TokenService.RevokeAsync`): within the window it revokes only the successor, outside it every session of the user. It acts only on the caller's own token, and one revoked without a successor revokes nothing.
 
 ## Why
 

@@ -1,5 +1,6 @@
 using Anichron.API.Endpoints;
 using Anichron.API.Tests.Unit.Infrastructure;
+using Anichron.API.Tests.Unit.Security;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Infrastructure.Storage;
@@ -317,6 +318,7 @@ public sealed class ProxyEndpointsTests
         var fixture = new TestFixture();
         fixture.HasProxy(ProxyType.Thumbnail, "01/thumbnail.jpg", [1, 2, 3]);
         await using var app = await fixture.StartAsync();
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)(SignedIn.Stamp, false, true));
         using var client = app.Client;
         var token = JwtTestApp.TokenFor(UserId, mustChangePassword: true);
         var request = byCookie ? JwtTestApp.WithMediaCookie(Unauthenticated(), token) : JwtTestApp.WithBearer(Unauthenticated(), token);

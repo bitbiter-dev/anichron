@@ -29,7 +29,7 @@ public sealed class EfRefreshTokenRepository(AnichronDbContext db) : IRefreshTok
             .FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
 
     public Task<RefreshToken?> FindByHashAsync(string tokenHash, CancellationToken ct)
-        => db.RefreshTokens.FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
+        => db.RefreshTokens.Include(r => r.ReplacedBy).FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
 
     public void Add(RefreshToken token)
         => db.RefreshTokens.Add(token);

@@ -21,6 +21,7 @@ import random
 import shutil
 import subprocess
 import sys
+import zlib
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from functools import cache, partial
@@ -163,6 +164,14 @@ def _cut(target: Path, make: Callable[[Path], None], keep: float) -> None:
     target.write_bytes(data[: int(len(data) * keep)])
 
 
+def _oversized(target: Path, make: Callable[[Path], None], side: int) -> None:
+    make(target)
+    data = bytearray(target.read_bytes())
+    data[16:24] = side.to_bytes(4, "big") * 2
+    data[29:33] = zlib.crc32(data[12:29]).to_bytes(4, "big")
+    target.write_bytes(data)
+
+
 def _noise(target: Path, seed: int, size: int) -> None:
     target.write_bytes(random.Random(seed).randbytes(size))
 
@@ -280,9 +289,12 @@ def cases(zone: ZoneInfo) -> list[Case]:
         File(f"{s}/cut.webp", partial(_cut, make=partial(_still, seed=133, taken=at(d, "08:30:00"),
                                                           lines=("broken", "WRONG: cut WebP")), keep=0.6)),
         File(f"{s}/corrupt.jpg", partial(_noise, seed=134, size=40_000)),
+        File(f"{s}/oversized.png", partial(_oversized, make=partial(_still, seed=135, taken=at(d, "08:40:00"),
+                                                                    lines=("broken", "WRONG: 2,500 megapixels")),
+                                           side=50_000)),
     ], days=[d], see=[
         "One memory, \"the only memory here\": no half-blank memory.",
-        "Work items, mira's first crawl: `failed` 4. Later crawls count them in `skippedFailing` until they're due"
+        "Work items, mira's first crawl: `failed` 5. Later crawls count them in `skippedFailing` until they're due"
         " again, then in `failed`.",
     ]))
 

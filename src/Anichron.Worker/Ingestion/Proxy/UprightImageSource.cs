@@ -17,9 +17,9 @@ internal sealed class UprightImageSource(
     {
         if (item.PrimaryMediaType == MediaType.Video)
             return await frameExtractor.ExtractAsync(VideoInput.Of(original, item.AbsolutePath), ct);
-        await using var bytes = new MemoryStream();
+        var bytes = new byte[original.Length];
         await using (var stream = original.OpenRead())
-            await stream.CopyToAsync(bytes, ct);
-        return await decoder.DecodeAsync(bytes.ToArray(), bounds, ct);
+            await stream.ReadExactlyAsync(bytes, ct);
+        return await decoder.DecodeAsync(bytes, bounds, ct);
     }
 }

@@ -22,6 +22,7 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
     private readonly IWorkItemReader reader = Substitute.For<IWorkItemReader>();
     private readonly IAccessTokenCheck check = Substitute.For<IAccessTokenCheck>();
     private bool current = true;
+    private AccessToken? streamed;
     private readonly Queue<IReadOnlyList<WorkItemView>> polls = new();
     private Instant? latest = At(100);
 
@@ -37,7 +38,7 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
             timeline.Record($"since {Iso(call.Arg<Instant>())}");
             return polls.TryDequeue(out var poll) ? poll : [];
         });
-        check.IsCurrentAsync(UserId, Stamp, Arg.Any<CancellationToken>()).Returns(_ => current);
+        check.IsCurrentAsync(Arg.Is<AccessToken>(token => token == streamed), Arg.Any<CancellationToken>()).Returns(_ => current);
     }
 
     public ValueTask DisposeAsync() => timeline.DisposeAsync();
@@ -55,7 +56,8 @@ public sealed class WorkItemEventsTests : IAsyncDisposable
         var events = new WorkItemEvents(
             reader, check, timeline.Clock, Options.Create(new WorkItemEventsSettings { IntervalSeconds = intervalSeconds }));
         var expiresAt = Instant.FromDateTimeOffset(timeline.Clock.GetUtcNow()) + Duration.FromSeconds(expiresInSeconds);
-        var token = new AccessToken(UserId, Stamp, expiresAt);
+        var token = new AccessToken(UserId, Stamp, expiresAt, IsAdmin: true, MustChangePassword: false);
+        streamed = token with { };
         timeline.Watch(Task.Run(async () =>
         {
             await foreach (var item in events.StreamAsync(token, lastEventId, timeline.Lifetime))
