@@ -166,7 +166,7 @@ public sealed class AuthService(
             if (user is not null)
                 renew(guidFactory.NewGuid());
             if (rawToken is not null)
-                await tokenService.RevokeAsync(rawToken, ct);
+                await tokenService.RevokeAsync(userId, rawToken, ct);
             return user;
         }, ct);
 

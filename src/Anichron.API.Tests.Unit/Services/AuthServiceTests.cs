@@ -950,12 +950,12 @@ public sealed class AuthServiceTests
     // ==========================================================================
 
     [Fact]
-    public async Task SignOutAsync_RenewsTheStampAndRevokesTheTokenUnderTheLock()
+    public async Task SignOutAsync_RenewsTheStampAndEndsTheCallersSessionUnderTheLock()
     {
         var fixture = new TestFixture().WithUserById(UserId, TestUsers.New(id: UserId));
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
         var revokedUnderTheLock = new List<bool>();
-        fixture.TokenService.When(t => t.RevokeAsync("raw_token", Arg.Any<CancellationToken>()))
+        fixture.TokenService.When(t => t.RevokeAsync(UserId, "raw_token", Arg.Any<CancellationToken>()))
             .Do(_ => revokedUnderTheLock.Add(fixture.Lock.Held));
 
         await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
@@ -978,7 +978,7 @@ public sealed class AuthServiceTests
         await fixture.CreateTestee().SignOutAsync(UserId, null, CancellationToken.None);
 
         fixture.Lock.Renewals.Should().Equal(NewStamp);
-        await fixture.TokenService.DidNotReceive().RevokeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fixture.TokenService.DidNotReceive().RevokeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -989,7 +989,7 @@ public sealed class AuthServiceTests
         await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
 
         fixture.Lock.Renewals.Should().BeEmpty();
-        await fixture.TokenService.Received(1).RevokeAsync("raw_token", Arg.Any<CancellationToken>());
+        await fixture.TokenService.Received(1).RevokeAsync(UserId, "raw_token", Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================

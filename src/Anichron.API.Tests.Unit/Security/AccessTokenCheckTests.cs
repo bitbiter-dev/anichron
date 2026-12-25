@@ -54,8 +54,8 @@ public sealed class AccessTokenCheckTests
             });
     }
 
-    private static UserAccess Row(Guid? stamp = null, bool isAdmin = false, bool mustChangePassword = false)
-        => new(stamp ?? SignedIn.Stamp, isAdmin, mustChangePassword);
+    private static (Guid, bool, bool)? Row(Guid? stamp = null, bool isAdmin = false, bool mustChangePassword = false)
+        => (stamp ?? SignedIn.Stamp, isAdmin, mustChangePassword);
 
     private static Task<HttpResponseMessage> SendAsync(JwtTestApp app, Scheme scheme, string token)
     {
@@ -71,7 +71,7 @@ public sealed class AccessTokenCheckTests
     public async Task ATokenWithTheCurrentStamp_IsAcceptedAsync(Scheme scheme)
     {
         await using var app = await StartAsync();
-        app.Users.FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((UserAccess?)null);
+        app.Users.FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)null);
         app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(Row());
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
@@ -135,7 +135,7 @@ public sealed class AccessTokenCheckTests
     public async Task ATokenOfADeletedUser_IsUnauthorizedAsync(Scheme scheme)
     {
         await using var app = await StartAsync();
-        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns((UserAccess?)null);
+        app.Users.FindAccessAsync(UserId, Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)null);
 
         using var response = await SendAsync(app, scheme, JwtTestApp.TokenFor(UserId));
 

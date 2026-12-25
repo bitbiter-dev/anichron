@@ -52,7 +52,7 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
     private static async Task<JwtTestApp> StartHostAsync(Action<WebApplication> mapEndpoints, Action<IServiceCollection> configureServices)
     {
         var users = Substitute.For<IUserRepository>();
-        users.FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new UserAccess(SignedIn.Stamp, IsAdmin: false, MustChangePassword: false));
+        users.FindAccessAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(((Guid, bool, bool)?)(SignedIn.Stamp, false, false));
         var app = await ApiTestHost.StartAuthorizedAsync(
             builder =>
             {

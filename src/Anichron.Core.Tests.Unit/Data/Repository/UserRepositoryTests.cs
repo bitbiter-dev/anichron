@@ -37,7 +37,7 @@ public sealed class UserRepositoryTests
 
         var access = await new EfUserRepository(db).FindAccessAsync(user.Id, ct);
 
-        access.Should().Be(new UserAccess(Guid.Parse("57a30000-0000-0000-0000-000000000001"), isAdmin, mustChangePassword));
+        access.Should().Be(((Guid, bool, bool)?)(Guid.Parse("57a30000-0000-0000-0000-000000000001"), isAdmin, mustChangePassword));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class UserRepositoryTests
 
         var access = await repository.FindAccessAsync(user.Id, ct);
 
-        access.Should().Be(new UserAccess(Guid.Parse("57a30000-0000-0000-0000-000000000002"), IsAdmin: true, MustChangePassword: true));
+        access.Should().Be(((Guid, bool, bool)?)(Guid.Parse("57a30000-0000-0000-0000-000000000002"), true, true));
     }
 
     // ==========================================================================

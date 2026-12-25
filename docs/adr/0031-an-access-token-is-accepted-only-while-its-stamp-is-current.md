@@ -5,13 +5,13 @@ Status: accepted (designed on #1185; sign-out's reach decided there)
 ## Decision
 
 - **Every user has a security stamp,** `Users.SecurityStamp`, and every access token carries the stamp it was issued with (`JwtFactory`).
-- **Both JWT schemes check it on every request:** `AddJwtValidation` fails a validated token whose user is gone, whose stamp claim is missing, or whose stamp is not the row's (`AccessTokenCheck`). The failure is the usual `401`; a database outage during the check is `503`.
+- **Both JWT schemes check it on every request:** `AddJwtValidation` fails a validated token whose user is gone, whose stamp claim is missing, or whose stamp, `is_admin` or `must_change_password` is not the row's (`AccessTokenCheck`, one read). The failure is the usual `401`; a database outage during the check is `503`.
 - **Every account change renews the stamp** in the save that makes it: a disable or enable, a promotion or demotion, a password reset (`ADMIN_RESET` included), a password change, and a sign-out. A deleted user has no row.
-- **A sign-out refuses every access token the user holds,** on every device. Their refresh tokens stay valid, so the UI's refresh-and-retry renews them.
-- **Claims stay true while a token is accepted:** `is_admin` and `must_change_password` cannot change without a renewal.
+- **A sign-out refuses every access token the user holds,** on every device. It ends only the session of the refresh token it presents, when that token is the caller's, by refresh's rule for a rotated one (ADR 0017); the other refresh tokens stay valid, so the UI's refresh-and-retry renews them.
+- **Claims stay true while a token is accepted:** `is_admin` and `must_change_password` cannot change without a renewal, and a token whose claims differ from the row is refused, so a leaked signing key is worth no more than the account it signs for.
 - **Account changes queue on the user's row:** each runs through `IUserRepository.ChangeAccountAsync`, which takes `FOR NO KEY UPDATE` on it and starts from the committed row. Only it can renew a stamp; a new user's first stamp is set when it is made.
 - **A password change checks the stamp again under the lock:** one that moved since the token was issued answers `401`. Hashing and the breached-password check run before the lock.
-- **The admin work-item stream** checks the stamp every turn and ends when its token expires (`WorkItemEvents`).
+- **The admin work-item stream** runs the same check every turn and ends when its token expires (`WorkItemEvents`).
 
 ## Why
 
@@ -20,7 +20,7 @@ Status: accepted (designed on #1185; sign-out's reach decided there)
 
 ## Rejected
 
-- **Rebuilding the claims from the row per request, plus a cut-off instant:** two mechanisms, and a token's `iat` is in whole seconds, so a token issued in the second of a change survives it.
+- **Rebuilding the claims from the row per request, plus a cut-off instant:** two mechanisms, and a token's `iat` is in whole seconds, so a token issued in the second of a change survives it. Comparing the claims needs no cut-off: the stamp still dates the token.
 - **A denylist of token ids:** none is stored, and refusing every older token still needs a per-user cut-off.
 - **Shorter-lived tokens:** still accepted after the change, more refreshes against the refresh rate limit, and the stream still needs its own check.
 - **A cache of stamps:** delays every revocation by its lifetime and needs invalidating across instances.

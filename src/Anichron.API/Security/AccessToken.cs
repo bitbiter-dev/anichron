@@ -49,7 +49,7 @@ public sealed class AccessTokenCheck(IUserRepository users) : IAccessTokenCheck
     public async Task<bool> IsCurrentAsync(AccessToken token, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(token);
-        return await users.FindAccessAsync(token.UserId, ct) == new UserAccess(token.Stamp, token.IsAdmin, token.MustChangePassword);
+        return await users.FindAccessAsync(token.UserId, ct) == (token.Stamp, token.IsAdmin, token.MustChangePassword);
     }
 
     /// <summary>A handler that fails a token that is not current, and runs <paramref name="next"/> only for a current one.</summary>

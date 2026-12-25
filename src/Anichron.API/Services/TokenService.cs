@@ -12,10 +12,15 @@ public interface ITokenService
     Task<AuthTokens> IssueAsync(User user, CancellationToken ct);
     Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct);
 
-    /// <summary>Marks <paramref name="rawToken"/> revoked, for the caller to save.</summary>
+    /// <summary>
+    /// Ends the session of <paramref name="rawToken"/> when it is <paramref name="userId"/>'s, as a refresh would treat it:
+    /// an active token is marked revoked, a token rotated last within the window has its successor marked revoked, for the
+    /// caller to save; any other rotated token revokes every session of the user at once.
+    /// </summary>
+    /// <param name="userId">The signed-in caller.</param>
     /// <param name="rawToken">The refresh token.</param>
-    /// <param name="ct">Cancels the read.</param>
-    Task RevokeAsync(string rawToken, CancellationToken ct);
+    /// <param name="ct">Cancels the read and the revocation.</param>
+    Task RevokeAsync(Guid userId, string rawToken, CancellationToken ct);
 }
 
 public sealed class TokenService(
@@ -97,17 +102,20 @@ public sealed class TokenService(
         return (stored, new AuthTokens(jwtFactory.Create(user), rawToken, settings.AccessTokenLifetime, user));
     }
 
-    public async Task RevokeAsync(string rawToken, CancellationToken ct)
+    public async Task RevokeAsync(Guid userId, string rawToken, CancellationToken ct)
     {
         if (TryHashPresentedToken(rawToken) is not { } tokenHash)
             return;
         var stored = await tokens.FindByHashAsync(tokenHash, ct);
-        if (stored is null)
-            return;
-        if (stored.RevokedAt.HasValue)
+        if (stored is null || stored.UserId != userId || stored is { RevokedAt: not null, ReplacedById: null })
             return;
 
-        stored.RevokedAt = clock.GetCurrentInstant();
+        var now = clock.GetCurrentInstant();
+        var ending = stored.RevokedAt is { } revokedAt ? JustRotatedInto(stored, revokedAt, now) : stored;
+        if (ending is null)
+            await tokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
+        else
+            ending.RevokedAt = now;
     }
 
     private static string GenerateRefreshToken()
