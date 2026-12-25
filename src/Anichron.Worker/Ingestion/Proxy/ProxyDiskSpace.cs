@@ -5,8 +5,10 @@ namespace Anichron.Worker.Ingestion.Proxy;
 /// <param name="ReserveBytes">The bytes the Worker leaves free.</param>
 internal sealed record ProxyDiskSpace(long FreeBytes, long ReserveBytes)
 {
-    /// <summary>Whether <paramref name="bytes"/> more still leave more than the reserve free. The disk is short of space
-    /// when not even 0 fits.</summary>
+    /// <summary>Whether the disk is short of space: no more than the reserve is free.</summary>
+    public bool IsShort => !Fits(0);
+
+    /// <summary>Whether <paramref name="bytes"/> more still leave more than the reserve free.</summary>
     /// <param name="bytes">The bytes to write.</param>
     public bool Fits(long bytes) => FreeBytes - ReserveBytes > bytes;
 }

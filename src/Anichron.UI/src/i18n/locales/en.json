@@ -594,6 +594,7 @@
       "serves": "Serves",
       "allUsers": "All users",
       "lastSeen": "Last seen",
+      "shortOfSpace": "Proxy disk almost full: {{free, number(maximumFractionDigits: 1)}} GB free. New photos and videos wait until there's more space.",
       "none": "No Worker has reported yet.",
       "failed": "Couldn't load the Workers.",
       "openFailed": "Couldn't open the Worker's item.",

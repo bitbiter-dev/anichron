@@ -17,4 +17,7 @@ public class WorkerPresence
 
     /// <summary>The username owning that item's storage config; null for an unscoped item.</summary>
     public string? AbandonedOwnerName { get; set; }
+
+    /// <summary>The proxy disk's free bytes at the last beat, while it was short of space for this Worker; null otherwise.</summary>
+    public long? ShortOfSpaceFreeBytes { get; set; }
 }

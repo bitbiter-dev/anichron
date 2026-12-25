@@ -12,8 +12,17 @@ namespace Anichron.API.Endpoints.Admin;
 /// <param name="ServedUser">The username whose configs it serves, or null for every user's.</param>
 /// <param name="Current">The running item it has claimed, or null when it runs none or is not running.</param>
 /// <param name="Abandoned">The item it stopped for because the item did not stop when cancelled; null while it runs.</param>
+/// <param name="ShortOfSpaceFreeBytes">
+/// The proxy disk's free bytes while it is short of space for this Worker; null while there is enough or it is not running.
+/// </param>
 public sealed record WorkerDto(
-    string Name, bool Running, Instant LastSeenAt, string? ServedUser, WorkerItemDto? Current, WorkerAbandonedDto? Abandoned);
+    string Name,
+    bool Running,
+    Instant LastSeenAt,
+    string? ServedUser,
+    WorkerItemDto? Current,
+    WorkerAbandonedDto? Abandoned,
+    long? ShortOfSpaceFreeBytes);
 
 /// <summary>The item a Worker is running.</summary>
 /// <param name="Id">The item.</param>
@@ -50,7 +59,8 @@ public static class WorkerEndpoints
                 w.LastSeenAt,
                 w.ServedUser,
                 w.Current is { } item ? new WorkerItemDto(item.Id, item.Kind.ToString(), item.OwnerName) : null,
-                w.Abandoned is { } abandoned ? new WorkerAbandonedDto(abandoned.Kind.ToString(), abandoned.OwnerName) : null))
+                w.Abandoned is { } abandoned ? new WorkerAbandonedDto(abandoned.Kind.ToString(), abandoned.OwnerName) : null,
+                w.ShortOfSpaceFreeBytes))
             .ToList());
     }
 }
