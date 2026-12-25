@@ -26,5 +26,7 @@ internal static class ProblemMessages
     internal const string PathInvalid = $"The root path must be an absolute path to a folder inside {StoragePath.OriginalsRoot}.";
     internal const string PathOverlaps = "The root path contains, or is contained by, an existing storage config.";
     internal const string StorageConfigStopping = "The storage config is stopping; try again once its running work has ended.";
+    internal const string RequestBodyTooLarge = "The request body is larger than the API takes.";
+    internal const string CrossSiteRequest = "The API takes no request from another site's page.";
     internal const string UserWorkRunning = "The user's storage configs still have running work; try again once it has ended.";
 }

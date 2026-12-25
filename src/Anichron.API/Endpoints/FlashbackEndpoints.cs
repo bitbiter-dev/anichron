@@ -49,7 +49,7 @@ public static class FlashbackEndpoints
         LocalDate day;
         if (date is null)
             day = clock.GetCurrentInstant().InZone(zone).Date;
-        else if (LocalDatePattern.Iso.Parse(date) is { Success: true } parsed)
+        else if (Date(date) is { Success: true } parsed && parsed.Value <= IFlashbackReader.LatestDay)
             day = parsed.Value;
         else
             return InvalidDate(nameof(date));
@@ -109,7 +109,7 @@ public static class FlashbackEndpoints
         [FromServices] IFlashbackReader reader,
         CancellationToken ct)
     {
-        if (Date(before) is not { Success: true } end)
+        if (Date(before) is not { Success: true } end || end.Value < IFlashbackReader.EarliestBefore)
             return InvalidDate(nameof(before));
         var start = Date(since);
         if (start is { Success: false })

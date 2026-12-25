@@ -100,6 +100,48 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task APrIntoAnotherBranch_IsNotLanded()
+    {
+        gitHub.Base = "next";
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith("land: PR #7 goes into next, not master");
+        events.Should().NotContain(["body", "draft"]);
+        git.Remote.Should().Be(Shas.Head0);
+    }
+
+    [Fact]
+    public async Task ABranchWithTwoOpenPrs_IsNotLanded()
+    {
+        gitHub.Others.Add(new OpenPullRequest(8, false, "next"));
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith("land: feature has more than one open PR (#7, #8): close all but the one to land");
+        events.Should().NotContain(["body", "draft"]);
+        git.Remote.Should().Be(Shas.Head0);
+    }
+
+    [Fact]
+    public async Task ASecondPrOpenedWhileCiRan_PutsThePrBackToDraft()
+    {
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["BEHIND", "CLEAN"]);
+        gitHub.OnBehind = () =>
+        {
+            git.MasterAhead = true;
+            gitHub.Others.Add(new OpenPullRequest(8, false, "next"));
+        };
+
+        (await LandAsync()).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. feature has more than one open PR (#7, #8): close all but the one to land");
+        gitHub.IsDraft.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task AMergedPrOfAReusedBranchName_IsIgnored()
     {
         gitHub.State = "MERGED";

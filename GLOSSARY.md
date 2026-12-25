@@ -281,7 +281,7 @@ A UI mutant StrykerJS recorded as `Timeout` for any reason but the hit limit's: 
 _Avoid_: Timeout kill, slow kill
 
 **Errored mutant**:
-A mutant whose run ended in an error rather than a test result (StrykerJS's `RuntimeError`). It may be a detection or a broken run, so the mutation gate refuses it, naming it; a later run re-tests it instead of reusing it.
+A mutant whose run ended in an error rather than a test result (Stryker's `RuntimeError`; in the backend, a crashed test host). It may be a detection or a broken run, so the mutation gate refuses it, naming it. The backend retests it once, alone, in the same run, and one that errors again fails its project's run; in the UI a later run re-tests it instead of reusing it.
 _Avoid_: Crashed kill, runtime kill
 
 **Hinted killer**:

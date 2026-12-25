@@ -124,7 +124,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     [Fact]
     public async Task TheReadinessCheck_ReadsTheIssueAsIfReady()
     {
-        issues.Views.Add(Issue(["needs-triage"], new IssueViewComment("mira", "## Agent Brief")));
+        issues.Views.Add(Issue(["needs-triage"], new IssueViewComment("mira", true, "## Agent Brief"), new IssueViewComment("someone", false, "## Agent Brief\n\nAnother.")));
         IssueText? asked = null;
         scripts.MissingPartsAsync(Arg.Do<IssueText>(text => asked = text), Arg.Any<CancellationToken>()).Returns([]);
 
@@ -204,10 +204,10 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
             Issue(["needs-triage"]),
             Issue(
                 ["needs-triage"],
-                new IssueViewComment("github-actions", "an old bounce"),
-                new IssueViewComment("github-actions", MovedBack),
-                new IssueViewComment("mira", "a person's comment"),
-                new IssueViewComment(null, "a deleted account's comment")),
+                new IssueViewComment("github-actions", false, "an old bounce"),
+                new IssueViewComment("github-actions", false, MovedBack),
+                new IssueViewComment("mira", true, "a person's comment"),
+                new IssueViewComment(null, false, "a deleted account's comment")),
         ]);
 
         (await MarkAsync()).Should().Be(1);
@@ -220,7 +220,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     [Fact]
     public async Task AnIssueMovedBackWithoutABotComment_StopsAllTheSame()
     {
-        issues.Views.AddRange([Issue(["needs-triage"]), Issue(["needs-triage"], new IssueViewComment("mira", "a person's comment"))]);
+        issues.Views.AddRange([Issue(["needs-triage"]), Issue(["needs-triage"], new IssueViewComment("mira", true, "a person's comment"))]);
 
         (await MarkAsync()).Should().Be(1);
 

@@ -3,6 +3,24 @@ using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Stryker;
 
+/// <summary>A mutant of a report.</summary>
+/// <param name="File">Its file, as the report names it.</param>
+/// <param name="Mutant">Its object.</param>
+internal sealed record ReportedMutant(string File, JsonNode Mutant)
+{
+    /// <summary>Its status.</summary>
+    public string Status => StrykerReport.Status(Mutant);
+
+    /// <summary>Its file and line.</summary>
+    public string Place => $"{File}:{Mutant["location"]!["start"]!["line"]}";
+
+    /// <summary>The first line of its status's reason, if it gives one.</summary>
+    public string? Reason => Mutant["statusReason"]?.GetValue<string>().Split('\n')[0];
+
+    /// <summary>The mutant as a refusal names it: place, mutator and reason.</summary>
+    public string Named => $"{Place} {Mutant["mutatorName"]}: {Reason ?? "no reason given"}";
+}
+
 /// <summary>A Stryker JSON report (schema version 2), read from <see cref="Path"/>.</summary>
 /// <param name="Path">Where it was read from.</param>
 /// <param name="Json">The report.</param>
@@ -33,6 +51,10 @@ internal sealed record StrykerReport(string Path, JsonObject Json)
 
     /// <summary>Each file's path and its object.</summary>
     public IEnumerable<KeyValuePair<string, JsonNode?>> Files => Json["files"]!.AsObject();
+
+    /// <summary>Every file's mutants.</summary>
+    public IEnumerable<ReportedMutant> AllMutants
+        => Files.SelectMany(file => Mutants(file.Value).Select(mutant => new ReportedMutant(file.Key, mutant)));
 
     /// <summary>Every mutant's status, keyed by <c>&lt;file&gt;#&lt;id&gt;</c>.</summary>
     public IReadOnlyDictionary<string, string> Statuses

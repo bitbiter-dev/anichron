@@ -8,7 +8,9 @@ script="$here/full-run-report.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/full-run-report-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-open_issues='[{"number":3,"title":"Full run failed: CI on master"},{"number":9,"title":"Full run failed: Weekly full run"}]'
+bot='"author":{"login":"app/github-actions"}'
+open_issues='[{"number":12,"title":"Full run failed: Weekly full run","author":{"login":"someone"}},{"number":3,"title":"Full run failed: CI on master",'"$bot"'},{"number":9,"title":"Full run failed: Weekly full run",'"$bot"'}]'
+others_issue='[{"number":12,"title":"Full run failed: Weekly full run","author":{"login":"someone"}}]'
 red='{"url":"https://ci/42","jobs":[{"name":"Coverage","conclusion":"success"},{"name":"UI sweep","conclusion":"failure"},{"name":"Backend sweep","conclusion":"cancelled"},{"name":"Publish quality reports","conclusion":"skipped"},{"name":"Report the outcome","conclusion":""}]}'
 green='{"url":"https://ci/42","jobs":[{"name":"Coverage","conclusion":"success"},{"name":"Publish quality reports","conclusion":"skipped"},{"name":"Report the outcome","conclusion":""}]}'
 
@@ -43,6 +45,14 @@ expect 'an open issue gets a comment' 0 'issue comment 9 --body-file -' "$out" "
 out=$(run "$open_issues" "$green"); status=$?
 expect 'a passing run closes its open issue' 0 'issue close 9 --comment Passed again: https://ci/42' "$out" "$status"
 [[ "$(cat "$work/calls")" == *'issue close 3'* ]] && fail "another source's issue stays open" 'no close of #3' "$(cat "$work/calls")"
+
+out=$(run "$others_issue" "$red"); status=$?
+expect "a failed run opens its own issue beside another account's" 0 'issue create --title Full run failed: Weekly full run' "$out" "$status"
+[[ "$(cat "$work/calls")" == *'issue comment'* ]] && fail "another account's issue gets no comment" 'no issue comment' "$(cat "$work/calls")"
+
+out=$(run "$others_issue" "$green"); status=$?
+expect "a passing run leaves another account's issue open" 0 'issue list' "$out" "$status"
+[[ "$(cat "$work/calls")" == *'issue close'* ]] && fail "another account's issue is not closed" 'no issue close' "$(cat "$work/calls")"
 
 out=$(run '[]' "$green"); status=$?
 if [ "$status" -eq 0 ] && [[ "$out" == 'passed: Weekly full run' ]] && ! grep -qE 'issue (create|close|comment)' "$work/calls"; then

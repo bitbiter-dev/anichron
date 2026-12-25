@@ -1,4 +1,6 @@
 using Anichron.Core.Domain;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Anichron.Core.Work;
 
@@ -88,6 +90,9 @@ public sealed record ProxyDeletionPayload(Guid SweepId, Guid? StorageConfigId, I
 public sealed record AssetPurgePayload(Guid StorageConfigId, IReadOnlyList<Guid> AssetIds) : IWorkPayload<AssetPurgeResult>
 {
     public static WorkKind Kind => WorkKind.AssetPurge;
+
+    string IWorkPayload.DedupKey
+        => $"asset-purge:{StorageConfigId}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(',', AssetIds.Distinct().Order()))))}";
 
     Guid? IWorkPayload.StorageConfigId => StorageConfigId;
 }

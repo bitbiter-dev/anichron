@@ -796,6 +796,38 @@ public sealed class FlashbackReaderTests
     // Generated SQL
     // ==========================================================================
 
+    [Fact]
+    public void Bounds_AreTheLastDayBeforeTheCalendarsEndAndAYearAfterItsStart()
+        => (IFlashbackReader.LatestDay, IFlashbackReader.EarliestBefore).Should().Be(
+            (new LocalDate(9999, 12, 30), new LocalDate(-9997, 1, 2)));
+
+    [Fact]
+    public async Task ReadDay_OnTheLatestDay_ReadsAsync()
+    {
+        var library = new AssetLibrary();
+
+        (await DayAsync(library, IFlashbackReader.LatestDay)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReadRecentDays_BeforeTheEarliestBefore_ReadsAsync()
+    {
+        var library = new AssetLibrary();
+
+        (await RecentAsync(library, IFlashbackReader.EarliestBefore)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Reads_PastTheirBounds_AreBeyondTheCalendarAsync()
+    {
+        var library = new AssetLibrary();
+
+        await FluentActions.Awaiting(() => DayAsync(library, IFlashbackReader.LatestDay.PlusDays(1)))
+            .Should().ThrowAsync<OverflowException>();
+        await FluentActions.Awaiting(() => RecentAsync(new AssetLibrary(), IFlashbackReader.EarliestBefore.PlusDays(-1)))
+            .Should().ThrowAsync<ArgumentOutOfRangeException>();
+    }
+
     private static string DaySql(LocalDate date)
     {
         using var db = AnichronDbContexts.NpgsqlModel();
