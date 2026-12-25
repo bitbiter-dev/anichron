@@ -120,7 +120,7 @@ outage_timer="$testbed/.outage"
 crawled="$testbed/.crawled"
 # 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
 fast_knobs=(
-  Jwt__AccessTokenMinutes=1
+  Jwt__AccessTokenMinutes=0.25
   Worker__IngestionRetryMaxDays=0.0007
   Worker__WorkLeaseSeconds=15
   Worker__WorkCancelGraceSeconds=5
