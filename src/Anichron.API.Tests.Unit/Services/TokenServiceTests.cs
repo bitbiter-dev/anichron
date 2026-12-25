@@ -505,8 +505,27 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
 
-        token.RevokedAt.Should().Be(FixedNow);
+        await fixture.Tokens.Received(1).RevokeUnlessRotatedAsync(token.Id, FixedNow, Arg.Any<CancellationToken>());
+        await fixture.Tokens.Received(1).RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RevokeAsync_ActiveTokenARefreshRotatesFirst_RevokesTheSuccessorThatRefreshGaveIt()
+    {
+        var token = ActiveToken(Caller);
+        var fixture = new TestFixture().WithTokenByHash(token);
+        fixture.Tokens.RevokeUnlessRotatedAsync(token.Id, FixedNow, Arg.Any<CancellationToken>()).Returns(SuccessorId);
+        var testee = fixture.CreateTestee();
+
+        await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            _ = fixture.Tokens.RevokeUnlessRotatedAsync(token.Id, FixedNow, Arg.Any<CancellationToken>());
+            _ = fixture.Tokens.RevokeUnlessRotatedAsync(SuccessorId, FixedNow, Arg.Any<CancellationToken>());
+        });
+        await fixture.Tokens.Received(2).RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -519,7 +538,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
 
-        token.RevokedAt.Should().Be(FixedNow - Duration.FromHours(1));
+        await fixture.Tokens.DidNotReceive().RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
@@ -534,11 +553,8 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
 
-        Assert.Multiple(() =>
-        {
-            token.ReplacedBy!.RevokedAt.Should().Be(FixedNow);
-            token.RevokedAt.Should().Be(FixedNow - Duration.FromSeconds(secondsAgo));
-        });
+        await fixture.Tokens.Received(1).RevokeUnlessRotatedAsync(SuccessorId, FixedNow, Arg.Any<CancellationToken>());
+        await fixture.Tokens.Received(1).RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
@@ -548,14 +564,13 @@ public sealed class TokenServiceTests : IAsyncDisposable
     public async Task RevokeAsync_RotatedOutsideTheWindowOrIntoARevokedSuccessor_EndsEverySessionOfTheCaller(int secondsAgo, bool successorActive)
     {
         var token = RotatedToken(Caller, FixedNow - Duration.FromSeconds(secondsAgo), successorActive);
-        var successorRevokedAt = token.ReplacedBy!.RevokedAt;
         var fixture = new TestFixture().WithTokenByHash(token);
         var testee = fixture.CreateTestee();
 
         await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
 
         await fixture.Tokens.Received(1).RevokeAllActiveByUserIdAsync(CallerId, FixedNow, Arg.Any<CancellationToken>());
-        token.ReplacedBy.RevokedAt.Should().Be(successorRevokedAt);
+        await fixture.Tokens.DidNotReceive().RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -567,7 +582,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
 
-        token.RevokedAt.Should().BeNull();
+        await fixture.Tokens.DidNotReceive().RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 
@@ -582,11 +597,7 @@ public sealed class TokenServiceTests : IAsyncDisposable
 
         await testee.RevokeAsync(CallerId, ValidRawToken, CancellationToken.None);
 
-        Assert.Multiple(() =>
-        {
-            token.RevokedAt.Should().Be(FixedNow - Duration.FromSeconds(rotatedSecondsAgo));
-            token.ReplacedBy!.RevokedAt.Should().BeNull();
-        });
+        await fixture.Tokens.DidNotReceive().RevokeUnlessRotatedAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
         await fixture.Tokens.DidNotReceive().RevokeAllActiveByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Instant>(), Arg.Any<CancellationToken>());
     }
 }

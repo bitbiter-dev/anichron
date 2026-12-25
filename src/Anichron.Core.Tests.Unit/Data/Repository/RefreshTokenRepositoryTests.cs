@@ -123,30 +123,45 @@ public sealed class RefreshTokenRepositoryTests
     }
 
     [Fact]
-    public async Task FindByHashAsync_RotatedToken_TracksItsSuccessorForTheSave()
+    public async Task FindByHashAsync_RotatedToken_ReturnsItWithItsSuccessorLoaded()
     {
         var ct = TestContext.Current.CancellationToken;
-        var name = Guid.NewGuid().ToString();
+        await using var db = AnichronDbContexts.InMemory();
         var user = MakeUser();
+        db.Users.Add(user);
         var successor = MakeToken(user.Id, "next");
         var rotated = MakeToken(user.Id, "rotated", revokedAt: Epoch);
         rotated.ReplacedById = successor.Id;
-        await using (var seed = AnichronDbContexts.InMemory(name))
+        db.RefreshTokens.AddRange(successor, rotated);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var result = await new EfRefreshTokenRepository(db).FindByHashAsync("rotated", ct);
+
+        result.Should().NotBeNull();
+        result.ReplacedBy.Should().NotBeNull().And.Subject.As<RefreshToken>().TokenHash.Should().Be("next");
+    }
+
+    [Fact]
+    public async Task FindByHashAsync_TokenChangedElsewhereSinceThisContextSawIt_ReturnsItAsItIsNow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var databaseName = Guid.NewGuid().ToString();
+        await using var db = AnichronDbContexts.InMemory(databaseName);
+        var user = MakeUser();
+        db.Users.Add(user);
+        db.RefreshTokens.Add(MakeToken(user.Id, "tok1"));
+        await db.SaveChangesAsync(ct);
+        await using (var elsewhere = AnichronDbContexts.InMemory(databaseName))
         {
-            seed.Users.Add(user);
-            seed.RefreshTokens.AddRange(successor, rotated);
-            await seed.SaveChangesAsync(ct);
+            (await elsewhere.RefreshTokens.SingleAsync(ct)).RevokedAt = Epoch;
+            await elsewhere.SaveChangesAsync(ct);
         }
 
-        await using (var db = AnichronDbContexts.InMemory(name))
-        {
-            var found = await new EfRefreshTokenRepository(db).FindByHashAsync("rotated", ct);
-            found!.ReplacedBy!.RevokedAt = Epoch + Duration.FromSeconds(5);
-            await db.SaveChangesAsync(ct);
-        }
+        var result = await new EfRefreshTokenRepository(db).FindByHashAsync("tok1", ct);
 
-        await using var check = AnichronDbContexts.InMemory(name);
-        (await check.RefreshTokens.SingleAsync(t => t.Id == successor.Id, ct)).RevokedAt.Should().Be(Epoch + Duration.FromSeconds(5));
+        result.Should().NotBeNull();
+        result.RevokedAt.Should().Be(Epoch);
     }
 
     [Fact]

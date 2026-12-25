@@ -113,9 +113,13 @@ public sealed class TokenService(
         var now = clock.GetCurrentInstant();
         var ending = stored.RevokedAt is { } revokedAt ? JustRotatedInto(stored, revokedAt, now) : stored;
         if (ending is null)
+        {
             await tokens.RevokeAllActiveByUserIdAsync(userId, now, ct);
-        else
-            ending.RevokedAt = now;
+            return;
+        }
+
+        for (Guid? next = ending.Id; next is { } id;)
+            next = await tokens.RevokeUnlessRotatedAsync(id, now, ct);
     }
 
     private static string GenerateRefreshToken()

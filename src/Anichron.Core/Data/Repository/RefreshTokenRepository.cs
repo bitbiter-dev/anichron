@@ -10,6 +10,13 @@ public interface IRefreshTokenRepository
     void Add(RefreshToken token);
     Task<TokenRotation> RotateAsync(Guid tokenId, RefreshToken successor, CancellationToken ct);
     Task RevokeAllActiveByUserIdAsync(Guid userId, Instant revokedAt, CancellationToken ct);
+
+    /// <summary>Revokes the token if it is still active.</summary>
+    /// <param name="tokenId">The token to revoke.</param>
+    /// <param name="revokedAt">When it is revoked.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>Null once it is revoked; otherwise the successor a rotation already gave it, if any.</returns>
+    Task<Guid?> RevokeUnlessRotatedAsync(Guid tokenId, Instant revokedAt, CancellationToken ct);
     Task<int> DeleteExpiredAsync(Instant before, CancellationToken ct);
 }
 
@@ -29,7 +36,7 @@ public sealed class EfRefreshTokenRepository(AnichronDbContext db) : IRefreshTok
             .FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
 
     public Task<RefreshToken?> FindByHashAsync(string tokenHash, CancellationToken ct)
-        => db.RefreshTokens.Include(r => r.ReplacedBy).FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
+        => db.RefreshTokens.AsNoTracking().Include(r => r.ReplacedBy).FirstOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
 
     public void Add(RefreshToken token)
         => db.RefreshTokens.Add(token);
@@ -63,6 +70,17 @@ public sealed class EfRefreshTokenRepository(AnichronDbContext db) : IRefreshTok
         => db.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, revokedAt), ct);
+
+    // Stryker disable all
+    public async Task<Guid?> RevokeUnlessRotatedAsync(Guid tokenId, Instant revokedAt, CancellationToken ct)
+    {
+        var revoked = await db.RefreshTokens
+            .Where(t => t.Id == tokenId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, revokedAt), ct);
+        return revoked > 0
+            ? null
+            : await db.RefreshTokens.Where(t => t.Id == tokenId).Select(t => t.ReplacedById).FirstOrDefaultAsync(ct);
+    }
 
     // Stryker disable all
     public Task<int> DeleteExpiredAsync(Instant before, CancellationToken ct)
