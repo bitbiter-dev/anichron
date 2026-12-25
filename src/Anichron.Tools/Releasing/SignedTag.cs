@@ -30,7 +30,7 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
             ? keys[0]
             : await prompts.PickAsync("Which key signs?", keys, key => $"{key.Principal} ({Path.GetFileName(key.PublicKey)})", ct);
         await prompts.SayAsync($"Next, your {key.Principal} key signs {record.Tag} on {record.CommitLabel()}.\n{seams.Ink.Warning("Pushing the tag starts the release and can't be undone.")}\n");
-        if (key.IsPluggedIn)
+        if (key.NeedsPluggingIn)
             await prompts.SayAsync("Plug in your security key.\n");
         var step = "sign and push";
         while (true)
@@ -39,7 +39,7 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
             await prompts.SayAsync("Touch the key when it asks.\n");
             if (await seams.Git.SignTagAsync(record.Tag, record.Commit, key, ct))
                 break;
-            await prompts.SayAsync($"{seams.Ink.Error($"The tag wasn't signed.{(key.IsPluggedIn ? " Is your security key plugged in?" : "")}")}\n");
+            await prompts.SayAsync($"{seams.Ink.Error($"The tag wasn't signed.{(key.NeedsPluggingIn ? " Is your security key plugged in?" : "")}")}\n");
             step = "try again";
         }
 

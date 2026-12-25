@@ -164,11 +164,13 @@ public sealed class WizardTests : IAsyncDisposable
         repository.OpenIssues["alpha"] = [new(12, "Broken door")];
         repository.Starts.Enqueue(false);
         repository.Stops = false;
+        repository.Signatures.Enqueue(false);
 
-        await RunAsync(SecondVersion, "4\n", "fine\n", "fine\n", "\n", Works, Sign);
+        await RunAsync(SecondVersion, "4\n", "fine\n", "fine\n", "\n", Works, Sign, "\n");
 
         output.Should().Contain("  \u001b[33malpha issues are still open:\u001b[0m\n    #12 Broken door\n")
             .And.Contain("  \u001b[33mnobody has finished the hands-on checks for this commit on the floor simulator (scripts/hands-on.sh)\u001b[0m\n")
+            .And.Contain("\n\u001b[31mThe tag wasn't signed. Is your security key plugged in?\u001b[0m\n")
             .And.Contain("\u001b[31mThe test site isn't ready.\u001b[0m Enter try again")
             .And.Contain("\u001b[31mThe test site could not be removed. Remove it with scripts/release-stack.sh stop.\u001b[0m\n")
             .And.Contain("\u001b[33mPushing the tag starts the release and can't be undone.\u001b[0m\n");
@@ -594,12 +596,23 @@ public sealed class WizardTests : IAsyncDisposable
         Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
         Interrupted(Release() with { Stack = Passed });
 
+        await RunAsync("1\n", Sign);
+
+        output.Should().Contain("  1 touch-id (a_touch.pub)\n  2 hardware (id_hardware.pub)\nWhich key signs? ").And.Contain("your touch-id key signs");
+        repository.SignedWith!.Principal.Should().Be("touch-id");
+    }
+
+    [Fact]
+    public async Task ATouchIdKey_IsNeverAskedToBePluggedIn()
+    {
+        Signers("touch-id namespaces=\"git\" sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
+        Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
+        Interrupted(Release() with { Stack = Passed });
         repository.Signatures.Enqueue(false);
 
-        await RunAsync("1\n", Sign, "\n");
+        await RunAsync(Sign, "\n");
 
-        output.Should().Contain("  1 touch-id (a_touch.pub)\n  2 hardware (id_hardware.pub)\nWhich key signs? ").And.Contain("your touch-id key signs").And.Contain("\nThe tag wasn't signed.\nEnter try again").And.NotContain("lug");
-        repository.SignedWith!.Principal.Should().Be("touch-id");
+        output.Should().Contain("\nThe tag wasn't signed.\nEnter try again").And.NotContain("Plug in").And.NotContain("plugged in");
     }
 
     [Fact]
