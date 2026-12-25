@@ -54,28 +54,44 @@ public sealed class HeifCodedSizeTests
         HeifCodedSize.LargestPixels(meta).Should().Be(600);
     }
 
+    private static Action Reading(byte[] heif) => () => HeifCodedSize.LargestPixels(heif);
+
+    private static void ShouldDeclareNoSize(byte[] heif)
+        => Reading(heif).Should().Throw<UnreadableImageException>().WithMessage("The HEIF declares no coded size.");
+
     [Theory]
     [InlineData("")]
-    [InlineData("00000008")]
-    [InlineData("0000000066")]
-    [InlineData("0000000166")]
-    [InlineData("000000016D657461")]
-    [InlineData("0000000166726565000000000000000F")]
-    [InlineData("0000000766726565")]
-    [InlineData("000000096D657461")]
+    [InlineData("00000000")]
     [InlineData("000000086D657461")]
-    [InlineData("0000000A6D6574610000")]
     [InlineData("0000000C6D65746100000000")]
-    public void LargestPixels_BrokenBoxes_IsZero(string hex)
-        => HeifCodedSize.LargestPixels(Convert.FromHexString(hex)).Should().Be(0);
+    [InlineData("0000000A6D6574610000")]
+    public void LargestPixels_NoImage_IsUnreadable(string hex) => ShouldDeclareNoSize(Convert.FromHexString(hex));
 
     [Fact]
-    public void LargestPixels_BrokenBoxAfterAnImage_KeepsTheImage()
-        => HeifCodedSize.LargestPixels([.. Heif(Ispe(30, 20)), .. UInt32(500), .. "free"u8]).Should().Be(600);
+    public void LargestPixels_ImageOfNoPixels_IsUnreadable() => ShouldDeclareNoSize(Heif(Ispe(0, 20), Ispe(30, 0)));
 
     [Fact]
-    public void LargestPixels_IspeCutShort_IsZero()
-        => HeifCodedSize.LargestPixels(Heif(Box("ispe", Version, UInt32(30), [0, 0, 20]))).Should().Be(0);
+    public void LargestPixels_BoxCutShortAfterAnImage_IsIncomplete()
+        => Reading([.. Heif(Ispe(30, 20)), .. UInt32(500), .. "free"u8]).Should().Throw<IncompleteImageException>();
+
+    public static TheoryData<string> Levels() => ["", "meta", "iprp", "ipco"];
+
+    [Theory]
+    [MemberData(nameof(Levels))]
+    public void LargestPixels_BoxSmallerThanItsHeaderBeforeTheImage_IsUnreadable(string level)
+    {
+        byte[] small = [0, 0, 0, 7, (byte)'f', (byte)'r', (byte)'e'];
+        var properties = Box("ipco", level == "ipco" ? small : [], Ispe(30, 20));
+        var iprp = Box("iprp", level == "iprp" ? small : [], properties);
+        var meta = Box("meta", Version, level == "meta" ? small : [], iprp);
+
+        Reading([.. level.Length == 0 ? small : [], .. meta]).Should().Throw<UnreadableImageException>()
+            .WithMessage("A HEIF box is smaller than its header.");
+    }
+
+    [Fact]
+    public void LargestPixels_IspeCutShort_IsUnreadable()
+        => ShouldDeclareNoSize(Heif(Box("ispe", Version, UInt32(30), [0, 0, 20])));
 
     [Fact]
     public void LargestPixels_BoxesNestedWithoutEnd_AreNotFollowed()
@@ -87,6 +103,6 @@ public sealed class HeifCodedSizeTests
             "meta"u8.CopyTo(nested.AsSpan(at + 4));
         }
 
-        HeifCodedSize.LargestPixels(nested).Should().Be(0);
+        ShouldDeclareNoSize(nested);
     }
 }

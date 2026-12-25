@@ -12,6 +12,9 @@ internal static class HeifCanvasSize
     private const int overlaySizeAt = 10;
     private const int longestHeader = overlaySizeAt + 8;
 
+    /// <summary>The most items libheif reads from a file.</summary>
+    internal const int ItemLimit = 1000;
+
     /// <summary>The pixels of the largest canvas; 0 when no image is composed.</summary>
     /// <param name="file">The whole file.</param>
     /// <exception cref="UnreadableImageException">A composed image's canvas cannot be found.</exception>
@@ -49,6 +52,8 @@ internal static class HeifCanvasSize
         if (composed.Count == 0)
             return largest;
 
+        int[] kinds = [gridSizeAt, overlaySizeAt];
+
         var itemData = Boxes(meta, "idat"u8);
         foreach (var locations in Boxes(meta, "iloc"u8))
         {
@@ -56,7 +61,8 @@ internal static class HeifCanvasSize
             var layout = LocationLayout.Read(reader);
             for (var items = layout.ReadItemNumber(reader); items > 0; items--)
             {
-                var sizesAt = composed[layout.ReadItemNumber(reader)].ToArray();
+                var item = layout.ReadItemNumber(reader);
+                var sizesAt = kinds.Where(sizeAt => composed.Contains((item, sizeAt))).ToArray();
                 var method = layout.ReadConstructionMethod(reader);
                 reader.Skip(2);
                 var start = LocationLayout.ReadSized(reader, layout.BaseSize);
@@ -82,15 +88,22 @@ internal static class HeifCanvasSize
         return largest;
     }
 
-    private static ILookup<uint, int> ComposedItems(ReadOnlySpan<byte> meta)
+    private static HashSet<(uint Id, int SizeAt)> ComposedItems(ReadOnlySpan<byte> meta)
     {
-        var items = new List<(uint Id, int SizeAt)>();
+        var composed = new HashSet<(uint Id, int SizeAt)>();
+        var left = (long)ItemLimit;
         foreach (var list in Boxes(meta, "iinf"u8))
         {
             var listReader = new SequentialByteArrayReader(list);
             var countSize = listReader.GetByte() == 0 ? 2 : 4;
-            listReader.Skip(3 + countSize);
-            foreach (var entry in Boxes(list.AsSpan(4 + countSize), "infe"u8))
+            listReader.Skip(3);
+            var declared = countSize == 2 ? listReader.GetUInt16() : listReader.GetUInt32();
+            var entries = Boxes(list.AsSpan(4 + countSize), "infe"u8);
+            left -= Math.Max(declared, entries.Count);
+            if (left < 0)
+                throw new UnreadableImageException($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
+
+            foreach (var entry in entries)
             {
                 var reader = new SequentialByteArrayReader(entry);
                 var version = reader.GetByte();
@@ -101,13 +114,13 @@ internal static class HeifCanvasSize
                 reader.Skip(2);
                 var type = reader.GetBytes(4).AsSpan();
                 if (type.SequenceEqual("grid"u8))
-                    items.Add((id, gridSizeAt));
+                    composed.Add((id, gridSizeAt));
                 else if (type.SequenceEqual("iovl"u8))
-                    items.Add((id, overlaySizeAt));
+                    composed.Add((id, overlaySizeAt));
             }
         }
 
-        return items.ToLookup(item => item.Id, item => item.SizeAt);
+        return composed;
     }
 
     private static byte[] ReadHeader(

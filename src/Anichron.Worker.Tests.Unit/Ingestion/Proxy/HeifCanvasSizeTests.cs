@@ -116,6 +116,61 @@ public sealed class HeifCanvasSizeTests
             Iloc("01000000 4400 0001 0001 0001 0000 0001 00000000 0000000E"),
             Idat("0000 0101 0002 0003 0000 001E 0014")).Should().Be(600);
 
+    private static byte[][] Entries(int count, string type) => [.. Enumerable.Repeat(Infe("0001 0000", type), count)];
+
+    private static byte[] LongIinf(params byte[][] entries)
+        => Box("iinf", [[0, 0, 0, 0, (byte)(entries.Length >> 8), (byte)entries.Length], .. entries]);
+
+    [Theory]
+    [InlineData("00000000 03E8", 600)]
+    [InlineData("01000000 000003E8", 600)]
+    [InlineData("00000000 03E9", null)]
+    [InlineData("01000000 000003E9", null)]
+    [InlineData("01000000 FFFFFFFF", null)]
+    public void LargestPixels_ItemCountTheListDeclares_IsHeldToWhatTheDecoderReads(string countHex, int? pixels)
+    {
+        var act = () => Pixels(Box("iinf", Hex(countHex), Infe("0001 0000", "grid")), Iloc(inItemData), Idat("00000101 001E 0014"));
+
+        if (pixels is null)
+            act.Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
+        else
+            act().Should().Be((ulong)pixels);
+    }
+
+    [Fact]
+    public void LargestPixels_AsManyItemsAsTheDecoderReads_IsTheCanvas()
+        => Pixels(
+            LongIinf(Entries(600, "grid")),
+            LongIinf(Entries(400, "hvc1")),
+            Iloc(inItemData),
+            Idat("00000101 001E 0014")).Should().Be(600);
+
+    [Theory]
+    [InlineData("grid")]
+    [InlineData("hvc1")]
+    public void LargestPixels_MoreItemsThanTheDecoderReads_IsUnreadable(string type)
+    {
+        var act = () => Pixels(LongIinf(Entries(600, type)), LongIinf(Entries(401, type)), Iloc(inItemData), Idat("00000101 001E 0014"));
+
+        act.Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
+    }
+
+    [Fact]
+    public void LargestPixels_ItemsOfSeveralMetaBoxes_AreCountedApart()
+    {
+        var meta = Meta(LongIinf(Entries(600, "grid")), Iloc(inItemData), Idat("00000101 001E 0014"));
+
+        HeifCanvasSize.LargestPixels([.. meta, .. meta]).Should().Be(600);
+    }
+
+    [Fact]
+    public void LargestPixels_BoxSmallerThanItsHeaderBeforeTheItems_IsUnreadable()
+    {
+        var act = () => Pixels([0, 0, 0, 7, (byte)'f', (byte)'r', (byte)'e'], Grid, Iloc(inItemData), Idat("00000101 C350 C350"));
+
+        act.Should().Throw<UnreadableImageException>().WithMessage("A HEIF box is smaller than its header.");
+    }
+
     [Fact]
     public void LargestPixels_SeveralMetaBoxes_IsTheLargestCanvas()
     {

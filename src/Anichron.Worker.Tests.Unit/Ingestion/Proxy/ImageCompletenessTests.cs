@@ -4,7 +4,7 @@ namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
 public sealed class ImageCompletenessTests
 {
-    private const string HeifEndsEarly = "The image data is incomplete: the file ends inside a HEIF box.";
+    private const string HeifEndsEarly = "The image data is incomplete: a HEIF box ends after the file or the box that holds it.";
     private const string JpegEndsEarly = "The image data is incomplete: the file ends before the JPEG's end-of-image marker.";
     private const string WebpEndsEarly = "The image data is incomplete: the file ends before the size its RIFF header gives.";
     private const string PngEndsEarly = "The image data is incomplete: the file ends before the PNG's IEND chunk.";
@@ -51,6 +51,17 @@ public sealed class ImageCompletenessTests
     [Fact]
     public void EnsureHeif_BoxOneBytePastTheEnd_Throws()
         => CheckHeif(Hex("00000009 66726565")).Should().Throw<IncompleteImageException>();
+
+    [Theory]
+    [InlineData("00000008 66726565 00000000")]
+    [InlineData("00000008 66726565 00000000 000000")]
+    public void EnsureHeif_ZeroPaddingTooShortForABox_Passes(string hex)
+        => CheckHeif(Hex(hex)).Should().NotThrow();
+
+    [Fact]
+    public void EnsureHeif_BoxSmallerThanItsHeader_IsUnreadable()
+        => CheckHeif(Hex("00000008 66726565 00000007 667265 00000008 66726565"))
+            .Should().Throw<UnreadableImageException>().WithMessage("A HEIF box is smaller than its header.");
 
     // ==========================================================================
     // JPEG
