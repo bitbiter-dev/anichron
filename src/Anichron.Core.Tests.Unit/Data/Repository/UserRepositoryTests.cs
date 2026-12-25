@@ -17,39 +17,44 @@ public sealed class UserRepositoryTests
             passwordHash: "hash");
 
     // ==========================================================================
-    // FindSecurityStampAsync
+    // FindAccessAsync
     // ==========================================================================
 
-    [Fact]
-    public async Task FindSecurityStampAsync_KnownUser_ReturnsTheStamp()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task FindAccessAsync_KnownUser_ReturnsTheStampAndTheFlags(bool isAdmin, bool mustChangePassword)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
-        var user = MakeUser();
+        var user = TestUsers.New(
+            id: Guid.NewGuid(), username: "alice", email: "alice@example.com", passwordHash: "hash",
+            isAdmin: isAdmin, mustChangePassword: mustChangePassword);
         db.Users.AddRange(MakeUser("bob", "bob@example.com"), user);
         db.Entry(user).Property(u => u.SecurityStamp).CurrentValue = Guid.Parse("57a30000-0000-0000-0000-000000000001");
         await db.SaveChangesAsync(ct);
 
-        var stamp = await new EfUserRepository(db).FindSecurityStampAsync(user.Id, ct);
+        var access = await new EfUserRepository(db).FindAccessAsync(user.Id, ct);
 
-        stamp.Should().Be(Guid.Parse("57a30000-0000-0000-0000-000000000001"));
+        access.Should().Be(new UserAccess(Guid.Parse("57a30000-0000-0000-0000-000000000001"), isAdmin, mustChangePassword));
     }
 
     [Fact]
-    public async Task FindSecurityStampAsync_NoSuchUser_ReturnsNull()
+    public async Task FindAccessAsync_NoSuchUser_ReturnsNull()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = AnichronDbContexts.InMemory();
         db.Users.Add(MakeUser());
         await db.SaveChangesAsync(ct);
 
-        var stamp = await new EfUserRepository(db).FindSecurityStampAsync(Guid.NewGuid(), ct);
+        var access = await new EfUserRepository(db).FindAccessAsync(Guid.NewGuid(), ct);
 
-        stamp.Should().BeNull();
+        access.Should().BeNull();
     }
 
     [Fact]
-    public async Task FindSecurityStampAsync_RenewedByAnotherContext_ReadsTheRenewalInsteadOfTheTrackedUser()
+    public async Task FindAccessAsync_ChangedByAnotherContext_ReadsTheChangeInsteadOfTheTrackedUser()
     {
         var ct = TestContext.Current.CancellationToken;
         var name = Guid.NewGuid().ToString();
@@ -58,17 +63,20 @@ public sealed class UserRepositoryTests
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         var repository = new EfUserRepository(db);
-        await repository.FindSecurityStampAsync(user.Id, ct);
+        await repository.FindAccessAsync(user.Id, ct);
 
         await using (var other = AnichronDbContexts.InMemory(name))
         {
-            other.Entry(await other.Users.SingleAsync(u => u.Id == user.Id, ct)).Property(u => u.SecurityStamp).CurrentValue = Guid.Parse("57a30000-0000-0000-0000-000000000002");
+            var changed = await other.Users.SingleAsync(u => u.Id == user.Id, ct);
+            other.Entry(changed).Property(u => u.SecurityStamp).CurrentValue = Guid.Parse("57a30000-0000-0000-0000-000000000002");
+            changed.IsAdmin = true;
+            changed.MustChangePassword = true;
             await other.SaveChangesAsync(ct);
         }
 
-        var stamp = await repository.FindSecurityStampAsync(user.Id, ct);
+        var access = await repository.FindAccessAsync(user.Id, ct);
 
-        stamp.Should().Be(Guid.Parse("57a30000-0000-0000-0000-000000000002"));
+        access.Should().Be(new UserAccess(Guid.Parse("57a30000-0000-0000-0000-000000000002"), IsAdmin: true, MustChangePassword: true));
     }
 
     // ==========================================================================

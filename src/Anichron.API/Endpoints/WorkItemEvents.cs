@@ -30,7 +30,7 @@ public sealed class WorkItemEvents(
         var interval = TimeSpan.FromSeconds(settings.Value.IntervalSeconds);
         var expiresAt = token.ExpiresAt.ToDateTimeOffset();
         var sent = new HashSet<(Guid, Instant)>();
-        while (!ct.IsCancellationRequested && time.GetUtcNow() < expiresAt && await check.IsCurrentAsync(token.UserId, token.Stamp, ct))
+        while (!ct.IsCancellationRequested && time.GetUtcNow() < expiresAt && await check.IsCurrentAsync(token, ct))
         {
             var changed = await reader.UpdatedSinceAsync(cursor - Lookback, ct);
             foreach (var item in changed.Where(item => !sent.Contains((item.Id, item.UpdatedAt))))

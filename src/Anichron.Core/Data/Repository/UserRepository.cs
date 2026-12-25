@@ -9,7 +9,11 @@ public interface IUserRepository
     Task<bool> AnyByUsernameAsync(string username, CancellationToken ct);
     Task<bool> AnyByEmailAsync(string email, CancellationToken ct);
     Task<User?> FindByIdAsync(Guid id, CancellationToken ct);
-    Task<Guid?> FindSecurityStampAsync(Guid id, CancellationToken ct);
+    /// <summary>What an access token for user <paramref name="id"/> must still say, read from the committed row.</summary>
+    /// <param name="id">The user.</param>
+    /// <param name="ct">Cancels the read.</param>
+    /// <returns><see langword="null"/> when there is no such user.</returns>
+    Task<UserAccess?> FindAccessAsync(Guid id, CancellationToken ct);
     Task<User?> FindByCredentialAsync(string credential, CancellationToken ct);
     Task<User?> FindByUsernameAsync(string username, CancellationToken ct);
     Task<List<User>> FindAdminsAsync(int take, CancellationToken ct);
@@ -41,8 +45,8 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
     public async Task<User?> FindByIdAsync(Guid id, CancellationToken ct)
         => await db.Users.FindAsync([id], ct);
 
-    public Task<Guid?> FindSecurityStampAsync(Guid id, CancellationToken ct)
-        => db.Users.Where(u => u.Id == id).Select(u => (Guid?)u.SecurityStamp).FirstOrDefaultAsync(ct);
+    public Task<UserAccess?> FindAccessAsync(Guid id, CancellationToken ct)
+        => db.Users.Where(u => u.Id == id).Select(u => new UserAccess(u.SecurityStamp, u.IsAdmin, u.MustChangePassword)).FirstOrDefaultAsync(ct);
 
     public Task<User?> FindByCredentialAsync(string credential, CancellationToken ct)
         => db.Users.FirstOrDefaultAsync(
@@ -83,3 +87,9 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
         return result;
     }
 }
+
+/// <summary>The part of a user's row an access token carries.</summary>
+/// <param name="SecurityStamp">The current security stamp.</param>
+/// <param name="IsAdmin">Whether the user is an admin.</param>
+/// <param name="MustChangePassword">Whether the user's password must change.</param>
+public sealed record UserAccess(Guid SecurityStamp, bool IsAdmin, bool MustChangePassword);

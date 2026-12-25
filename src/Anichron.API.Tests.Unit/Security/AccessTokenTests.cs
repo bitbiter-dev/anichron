@@ -29,6 +29,18 @@ public sealed class AccessTokenTests
     }
 
     [Theory]
+    [InlineData("is_admin", "true", true, false)]
+    [InlineData("must_change_password", "true", false, true)]
+    [InlineData("is_admin", "True", false, false)]
+    [InlineData("must_change_password", "false", false, false)]
+    public void From_AFlagClaim_IsTrueOnlyWhenItSaysTrue(string claimType, string value, bool isAdmin, bool mustChangePassword)
+    {
+        var token = AccessToken.From(Without(claimType, value));
+
+        token.Should().Be(new AccessToken(UserId, SignedIn.Stamp, SignedIn.ExpiresAt, isAdmin, mustChangePassword));
+    }
+
+    [Theory]
     [InlineData(ClaimTypes.NameIdentifier, null)]
     [InlineData(ClaimTypes.NameIdentifier, "not-a-guid")]
     [InlineData("security_stamp", null)]

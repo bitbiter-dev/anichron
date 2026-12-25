@@ -33,8 +33,8 @@ public sealed class PasswordChangeSessionTests(PostgresServer server) : IDisposa
         string changed;
         await using (var db = PostgresServer.Context(connectionString))
         {
-            var stamp = await new EfUserRepository(db).FindSecurityStampAsync(userId, ct);
-            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, stamp!.Value, Now), OldPassphrase, NewPassphrase, ct);
+            var access = await new EfUserRepository(db).FindAccessAsync(userId, ct);
+            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, access!.SecurityStamp, Now), OldPassphrase, NewPassphrase, ct);
             changed = result.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
         }
 

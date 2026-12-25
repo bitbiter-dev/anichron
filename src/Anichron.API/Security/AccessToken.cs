@@ -11,7 +11,10 @@ namespace Anichron.API.Security;
 /// <param name="UserId">The signed-in user.</param>
 /// <param name="Stamp">The user's security stamp when the token was issued.</param>
 /// <param name="ExpiresAt">When the token expires.</param>
-public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt) : IBindableFromHttpContext<AccessToken>
+/// <param name="IsAdmin">Whether the token says its holder is an admin.</param>
+/// <param name="MustChangePassword">Whether the token says its holder's password must change.</param>
+public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt, bool IsAdmin = false, bool MustChangePassword = false)
+    : IBindableFromHttpContext<AccessToken>
 {
     static ValueTask<AccessToken?> IBindableFromHttpContext<AccessToken>.BindAsync(HttpContext context, ParameterInfo parameter)
         => ValueTask.FromResult<AccessToken?>(
@@ -23,24 +26,31 @@ public sealed record AccessToken(Guid UserId, Guid Stamp, Instant ExpiresAt) : I
         => Guid.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
            && Guid.TryParse(principal.FindFirstValue(AppClaimTypes.SecurityStamp), out var stamp)
            && long.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Exp), NumberStyles.None, CultureInfo.InvariantCulture, out var expires)
-            ? new AccessToken(userId, stamp, Instant.FromUnixTimeSeconds(expires))
+            ? new AccessToken(
+                userId,
+                stamp,
+                Instant.FromUnixTimeSeconds(expires),
+                principal.HasClaim(AppClaimTypes.IsAdmin, "true"),
+                principal.HasClaim(AppClaimTypes.MustChangePassword, "true"))
             : null;
 }
 
 public interface IAccessTokenCheck
 {
-    /// <summary>Whether an access token carrying <paramref name="stamp"/> is still accepted for <paramref name="userId"/>.</summary>
-    /// <param name="userId">The token's user.</param>
-    /// <param name="stamp">The token's security stamp.</param>
+    /// <summary>Whether <paramref name="token"/> is still accepted: its stamp and flags are its user's row's.</summary>
+    /// <param name="token">The validated token.</param>
     /// <param name="ct">Cancels the read.</param>
-    /// <returns>False once the user is gone or the stamp was renewed.</returns>
-    Task<bool> IsCurrentAsync(Guid userId, Guid stamp, CancellationToken ct);
+    /// <returns>False once the user is gone, the stamp was renewed, or a flag differs from the row.</returns>
+    Task<bool> IsCurrentAsync(AccessToken token, CancellationToken ct);
 }
 
 public sealed class AccessTokenCheck(IUserRepository users) : IAccessTokenCheck
 {
-    public async Task<bool> IsCurrentAsync(Guid userId, Guid stamp, CancellationToken ct)
-        => await users.FindSecurityStampAsync(userId, ct) == stamp;
+    public async Task<bool> IsCurrentAsync(AccessToken token, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        return await users.FindAccessAsync(token.UserId, ct) == new UserAccess(token.Stamp, token.IsAdmin, token.MustChangePassword);
+    }
 
     /// <summary>A handler that fails a token that is not current, and runs <paramref name="next"/> only for a current one.</summary>
     /// <param name="next">The scheme's own handler.</param>
@@ -58,7 +68,7 @@ public sealed class AccessTokenCheck(IUserRepository users) : IAccessTokenCheck
     {
         var check = context.HttpContext.RequestServices.GetRequiredService<IAccessTokenCheck>();
         if (AccessToken.From(context.Principal) is not { } token
-            || !await check.IsCurrentAsync(token.UserId, token.Stamp, context.HttpContext.RequestAborted))
+            || !await check.IsCurrentAsync(token, context.HttpContext.RequestAborted))
         {
             context.Fail("The access token is no longer current.");
         }

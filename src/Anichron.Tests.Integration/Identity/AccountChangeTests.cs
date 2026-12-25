@@ -165,7 +165,7 @@ public sealed class AccountChangeTests(PostgresServer server)
     private static async Task<Guid> StampAsync(string connectionString, Guid userId)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return (await new EfUserRepository(db).FindSecurityStampAsync(userId, Ct))!.Value;
+        return (await new EfUserRepository(db).FindAccessAsync(userId, Ct))!.SecurityStamp;
     }
 
     private static async Task<Guid> SeedUserAsync(string connectionString)

@@ -38,7 +38,7 @@ public sealed class WorkItemEndpointsHttpTests
     private static IAccessTokenCheck CurrentStamp()
     {
         var check = Substitute.For<IAccessTokenCheck>();
-        check.IsCurrentAsync(AdminId, SignedIn.Stamp, Arg.Any<CancellationToken>()).Returns(true);
+        check.IsCurrentAsync(new AccessToken(AdminId, SignedIn.Stamp, SignedIn.ValidForever, IsAdmin: true), Arg.Any<CancellationToken>()).Returns(true);
         return check;
     }
 
