@@ -1,6 +1,6 @@
 import { createOpenApiHttp } from 'openapi-msw';
 import type { components, paths } from '../../api/generated/v1';
-import { groupOf, groups, workItemGroups } from '../../api/work-items';
+import { groupOf, groups, workItemGroups } from '../../api/admin/work-items';
 import { answerOf, shaped } from './answer';
 
 type Schemas = components['schemas'];

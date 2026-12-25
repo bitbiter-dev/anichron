@@ -13,7 +13,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { i18n, ParseKeys } from 'i18next';
 import type { ApiClient } from '../api/client';
 import type { Tabs } from '../api/tabs';
-import { groups } from '../api/work-items';
+import { groups } from '../api/admin/work-items';
 import {
   dayKey,
   dropFrames,
@@ -258,11 +258,11 @@ function routeTree() {
     path: '/admin/work-items',
     validateSearch: workItemsSearch,
     loaderDeps: ({ search }) => search,
-    loader: ({ context, deps }) => {
+    loader: ({ context: { api, queryClient }, deps }) => {
       for (const group of groups())
-        context.queryClient.infiniteQuery(listQuery(context.api, group)).catch(() => undefined);
-      context.queryClient.query(countsQuery(context.api)).catch(() => undefined);
-      return deps.item ? linkedItem(context.api, context.queryClient, deps.item) : null;
+        queryClient.infiniteQuery(listQuery(api.admin, group)).catch(() => undefined);
+      queryClient.query(countsQuery(api.admin)).catch(() => undefined);
+      return deps.item ? linkedItem(api.admin, queryClient, deps.item) : null;
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });
