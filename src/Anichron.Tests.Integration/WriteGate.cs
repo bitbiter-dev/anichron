@@ -1,10 +1,10 @@
 using Anichron.Testing.Time;
 using Npgsql;
 
-namespace Anichron.Tests.Integration.Work;
+namespace Anichron.Tests.Integration;
 
-/// <summary>Holds matching writes to work items at an advisory lock until it is opened, to force one interleaving.</summary>
-internal sealed class WorkGate : IAsyncDisposable
+/// <summary>Holds matching writes at an advisory lock until it is opened, to force one interleaving.</summary>
+internal sealed class WriteGate : IAsyncDisposable
 {
     public const string Claimant = "held";
 
@@ -15,26 +15,26 @@ internal sealed class WorkGate : IAsyncDisposable
 
     private readonly NpgsqlConnection connection;
 
-    private WorkGate(NpgsqlConnection connection) => this.connection = connection;
+    private WriteGate(NpgsqlConnection connection) => this.connection = connection;
 
     public int Backend => connection.ProcessID;
 
-    public static Task<WorkGate> HoldingClaimsAsync(PostgresServer server, WorkDatabase work, CancellationToken ct)
-        => HoldingAsync(server, work, Claims, ct);
+    public static Task<WriteGate> HoldingClaimsAsync(PostgresServer server, string connectionString, CancellationToken ct)
+        => HoldingAsync(server, connectionString, Claims, ct);
 
-    public static Task<WorkGate> HoldingInsertsAsync(PostgresServer server, WorkDatabase work, CancellationToken ct)
-        => HoldingAsync(server, work, Inserts, ct);
+    public static Task<WriteGate> HoldingInsertsAsync(PostgresServer server, string connectionString, CancellationToken ct)
+        => HoldingAsync(server, connectionString, Inserts, ct);
 
     /// <summary>Holds the writes that fire a row trigger declared as given, such as <c>BEFORE DELETE ON "WorkItems" FOR EACH ROW</c>.</summary>
     /// <param name="server">The test server.</param>
-    /// <param name="work">The test's database.</param>
+    /// <param name="connectionString">The test's database.</param>
     /// <param name="writes">The trigger's timing, event, table and condition.</param>
     /// <param name="ct">Cancels the setup.</param>
-    public static async Task<WorkGate> HoldingAsync(
-        PostgresServer server, WorkDatabase work, string writes, CancellationToken ct)
+    public static async Task<WriteGate> HoldingAsync(
+        PostgresServer server, string connectionString, string writes, CancellationToken ct)
     {
-        var connection = new NpgsqlConnection(server.AsOwner(work.ConnectionString));
-        var gate = new WorkGate(connection);
+        var connection = new NpgsqlConnection(server.AsOwner(connectionString));
+        var gate = new WriteGate(connection);
         var name = $"gate_{Interlocked.Increment(ref gates)}";
         await connection.OpenAsync(ct);
         await using var command = connection.CreateCommand();

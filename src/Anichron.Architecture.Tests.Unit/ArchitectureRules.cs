@@ -64,7 +64,7 @@ internal static class ArchitectureRules
         + @"|Proxy(Deletion|Orphan|Sweep)\w*|(Queue|Set)?Work\w*|KeysetCursors|ServiceProblems)(\+.*)?"
         + @"|Core\.(IGuidFactory|IdentityNormalizer|StoragePath)"
         + @"|Core\.Data\.(IUnitOfWork|UniqueViolations)"
-        + @"|Core\.Data\.Repository\.(Keyset(Cursor|Page`1)|I?ProxyOrphan\w*|IInviteRepository|IRefreshTokenRepository|TokenRotation"
+        + @"|Core\.Data\.Repository\.(Keyset(Cursor|Page`1)|I?ProxyOrphan\w*|IInviteRepository|IRefreshTokenRepository"
         + @"|I?SignInFailure\w*|IUserRepository|IUserStorageConfigRepository|(Enabled|Storage)ConfigWithOwner)"
         + @"|Core\.Domain\.(Invite|ProxyDeletionOutcome|RefreshToken|User|UserStorageConfig|WorkItemStatus|WorkKind)"
         + @"|Core\.Work\..*)$";

@@ -76,7 +76,7 @@ public sealed class AuthServiceTests
         public TestFixture WithUser(User user)
         {
             Users.FindByCredentialAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(user);
-            return this;
+            return WithLockedUser(user);
         }
 
         public TestFixture WithUsernameExists()
@@ -134,7 +134,9 @@ public sealed class AuthServiceTests
         /// <param name="user">The committed user; <see langword="null"/> when gone.</param>
         public TestFixture WithLockedUser(User? user)
         {
-            Lock = AccountLock.On<User?>(Users, user).Serving<ServiceResult<AuthTokens, IChangePasswordError>>(Users);
+            Lock = AccountLock.On<User?>(Users, user)
+                .Serving<ServiceResult<AuthTokens, IChangePasswordError>>(Users)
+                .Serving<ServiceResult<AuthTokens, ILoginError>>(Users);
             return this;
         }
 
@@ -640,13 +642,16 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_ValidCredentials_ClearsTheTypedNameIssuesTheTokenThenSavesOnce()
+    public async Task LoginAsync_ValidCredentials_ClearsTheTypedNameThenIssuesTheTokenUnderTheUsersLock()
     {
-        var user = TestUsers.New(passwordHash: "hashed_value");
+        var user = TestUsers.New(id: UserId, passwordHash: "hashed_value");
         var signInFailures = Substitute.For<ISignInFailures>();
         signInFailures.RecordAsync("mira", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
             .Returns(new SignInFailureCount(1, Instant.FromUtc(2026, 1, 1, 12, 5, 0)));
         var fixture = new TestFixture().WithPasswordValid().WithUser(user).WithSignInFailures(signInFailures);
+        var underTheLock = new List<bool>();
+        signInFailures.When(f => f.ClearAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())).Do(_ => underTheLock.Add(fixture.Lock.Held));
+        fixture.TokenService.When(t => t.IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>())).Do(_ => underTheLock.Add(fixture.Lock.Held));
 
         await fixture.CreateTestee().LoginAsync(" Mira ", "correct_password", CancellationToken.None);
 
@@ -654,10 +659,86 @@ public sealed class AuthServiceTests
         {
             _ = signInFailures.ClearAsync(Arg.Is<IReadOnlyCollection<string>>(names => string.Join(",", names) == "mira"), Arg.Any<CancellationToken>());
             _ = fixture.TokenService.IssueAsync(user, Arg.Any<CancellationToken>());
-            _ = fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
         });
-        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().ExecuteInTransactionAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>());
+        Assert.Multiple(() =>
+        {
+            fixture.Lock.Locked.Should().Equal(UserId);
+            underTheLock.Should().Equal(true, true);
+            fixture.Lock.Saved.Should().Be(1);
+        });
+    }
+
+    [Fact]
+    public async Task LoginAsync_ValidCredentials_VerifiesOutsideTheLockAndIssuesTheSessionOfTheLockedUser()
+    {
+        var read = TestUsers.New(id: UserId, passwordHash: "hashed_value");
+        var locked = TestUsers.New(id: UserId, passwordHash: "hashed_value", isAdmin: true);
+        var fixture = new TestFixture().WithUser(read).WithLockedUser(locked).WithSlowWorkOutsideTheLock();
+
+        var result = await fixture.CreateTestee().LoginAsync("mira", "correct_password", CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await fixture.TokenService.Received(1).IssueAsync(locked, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_WrongPassword_LocksNoOne()
+    {
+        var fixture = new TestFixture().WithUser(TestUsers.New(passwordHash: "hashed_value"));
+
+        await fixture.CreateTestee().LoginAsync("alice", "wrong", CancellationToken.None);
+
+        fixture.Lock.Locked.Should().BeEmpty();
+    }
+
+    public static TheoryData<string?> NoLongerTheVerifiedAccount => [(string?)null, "another hash"];
+
+    [Theory]
+    [MemberData(nameof(NoLongerTheVerifiedAccount))]
+    public async Task LoginAsync_PasswordChangedOrUserGoneBeforeTheLock_AnswersAsAWrongPasswordAndStartsNoSession(string? hashUnderTheLock)
+    {
+        var signInFailures = Substitute.For<ISignInFailures>();
+        signInFailures.RecordAsync("mira", Arg.Any<Instant>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInFailureCount(8, Instant.FromUtc(2026, 1, 1, 12, 5, 0)));
+        var fixture = new TestFixture()
+            .WithPasswordValid()
+            .WithUser(TestUsers.New(id: UserId, passwordHash: "hashed_value"))
+            .WithLockedUser(hashUnderTheLock is null ? null : TestUsers.New(id: UserId, passwordHash: hashUnderTheLock))
+            .WithSignInFailures(signInFailures);
+
+        var result = await fixture.CreateTestee().LoginAsync("mira", "correct_password", CancellationToken.None);
+
+        result.Error().Should().Be(new InvalidCredentials(2));
+        await signInFailures.DidNotReceive().ClearAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+        await fixture.TokenService.DidNotReceive().IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        await fixture.ResponseFloor.Received(1).PadAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_DisabledBeforeTheLock_ReturnsAccountDisabledAndStartsNoSession()
+    {
+        var fixture = new TestFixture()
+            .WithPasswordValid()
+            .WithUser(TestUsers.New(id: UserId, passwordHash: "hashed_value"))
+            .WithLockedUser(TestUsers.New(id: UserId, passwordHash: "hashed_value", isDisabled: true));
+
+        var result = await fixture.CreateTestee().LoginAsync("mira", "correct_password", CancellationToken.None);
+
+        result.Error().Should().Be(new AccountDisabled());
+        await fixture.TokenService.DidNotReceive().IssueAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_EnabledBeforeTheLock_StartsASession()
+    {
+        var fixture = new TestFixture()
+            .WithPasswordValid()
+            .WithUser(TestUsers.New(id: UserId, passwordHash: "hashed_value", isDisabled: true))
+            .WithLockedUser(TestUsers.New(id: UserId, passwordHash: "hashed_value"));
+
+        var result = await fixture.CreateTestee().LoginAsync("mira", "correct_password", CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
@@ -774,6 +855,7 @@ public sealed class AuthServiceTests
             Fixture.Users.FindByCredentialAsync("mira", Arg.Any<CancellationToken>()).Returns(mira);
             Fixture.Users.FindByCredentialAsync("mira@example.com", Arg.Any<CancellationToken>()).Returns(mira);
             Fixture.Hashing.Verify(RightPassphrase, "mira hash").Returns(true);
+            Fixture.WithLockedUser(mira);
         }
     }
 
