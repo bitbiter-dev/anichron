@@ -1,6 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using ImageMagick;
 using System.Buffers.Binary;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -169,7 +170,6 @@ public sealed class MagickImageDecoderTests
     }
 
     [Theory]
-    [InlineData("00000018667479706865696300000000686569636D696631")]
     [InlineData("FFD8FFD9")]
     [InlineData("FFD800FFD9")]
     [InlineData("89504E470D0A1A0A0000000049454E44AE426082")]
@@ -515,6 +515,103 @@ public sealed class MagickImageDecoderTests
             .WithMessage($"The picture declares {pixels} pixels, more than the 250000000 the Worker decodes."))
             .Which.InnerException.Should().BeNull();
     }
+
+    private static async Task ShouldBeRefusedAsync(byte[] original, string message)
+    {
+        var act = () => DecodeAsync(original, Preview);
+
+        (await act.Should().ThrowAsync<UnreadableImageException>().WithMessage(message)).Which.InnerException.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("iphone-4732.heic")]
+    [InlineData("exif-image.heif")]
+    [InlineData("avif-grid.avif")]
+    [InlineData("avif-clap-irot90-imir1.avif")]
+    public Task DecodeAsync_HeifWithABoxSmallerThanItsHeader_ThrowsUnreadableWithoutDecodingAsync(string fixture)
+    {
+        var heif = EmbeddedFixtures.Read(fixture);
+        var afterFileType = (int)BinaryPrimitives.ReadUInt32BigEndian(heif);
+        byte[] crafted = [.. heif[..afterFileType], .. SevenByteBox, .. heif[afterFileType..]];
+
+        return ShouldBeRefusedAsync(crafted, SmallerThanItsHeader);
+    }
+
+    [Theory]
+    [InlineData("exif-image.heif")]
+    [InlineData("exif-image.avif")]
+    public async Task DecodeAsync_HeifWithABoxEndingAfterTheBoxThatHoldsIt_ThrowsThatItsDataIsIncompleteAsync(string fixture)
+    {
+        var heif = Patched(EmbeddedFixtures.Read(fixture), b =>
+        {
+            var properties = b.AsSpan().IndexOf("iprp"u8) - 4;
+            BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(properties), (uint)(b.Length - properties));
+        });
+
+        var act = () => DecodeAsync(heif, Preview);
+
+        await act.Should().ThrowAsync<IncompleteImageException>();
+    }
+
+    [Theory]
+    [InlineData("00000018667479706865696300000000686569636D696631")]
+    [InlineData("0000001866747970617669660000000061766966 6D696631")]
+    public Task DecodeAsync_HeifWithoutAPicture_ThrowsUnreadableWithoutDecodingAsync(string hex)
+        => ShouldBeRefusedAsync(Hex(hex), "The HEIF declares no coded size.");
+
+    [Theory]
+    [InlineData("exif-image.heif")]
+    [InlineData("exif-image.avif")]
+    public Task DecodeAsync_HeifWhoseCodedSizeIsNotFound_ThrowsUnreadableWithoutDecodingAsync(string fixture)
+    {
+        var heif = Patched(EmbeddedFixtures.Read(fixture), b =>
+        {
+            for (var at = b.AsSpan().IndexOf("ispe"u8); at >= 0; at = b.AsSpan().IndexOf("ispe"u8))
+                "free"u8.CopyTo(b.AsSpan(at));
+        });
+
+        return ShouldBeRefusedAsync(heif, "The HEIF declares no coded size.");
+    }
+
+    [Theory]
+    [InlineData("exif-image.heif")]
+    [InlineData("exif-image.avif")]
+    public Task DecodeAsync_HeifDeclaringMoreItemsThanItsDecoderReads_ThrowsUnreadableWithoutDecodingAsync(string fixture)
+    {
+        var heif = Patched(EmbeddedFixtures.Read(fixture), b => BinaryPrimitives.WriteUInt16BigEndian(b.AsSpan(b.AsSpan().IndexOf("iinf"u8) + 8), 1001));
+
+        return ShouldBeRefusedAsync(heif, "The HEIF lists more than the 1000 items its decoder reads.");
+    }
+
+    private static byte[] TiffWithSamples(ushort? declared = null)
+    {
+        using var source = new MagickImage(new MagickColor("#A07050"), 8, 8);
+        source.TransformColorSpace(ColorProfiles.SRGB, ColorProfiles.USWebCoatedSWOP);
+        source.Alpha(AlphaAction.Opaque);
+        source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
+        return Patched(source.ToByteArray(MagickFormat.Tiff), tiff =>
+        {
+            var directory = (int)BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4));
+            var samples = Enumerable.Range(0, tiff[directory])
+                .Select(entry => directory + 2 + (12 * entry))
+                .Single(entry => BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(entry)) == 277);
+            BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(samples + 8)).Should().Be(5);
+            BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(samples + 8), declared ?? 5);
+        });
+    }
+
+    [Fact]
+    public async Task DecodeAsync_CmykTiffWithAlpha_DecodesAsync()
+    {
+        using var image = await DecodeAsync(TiffWithSamples(), Preview);
+
+        image.Size.Should().Be(new PixelSize(8, 8));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xA0, 0x70, 0x50);
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWithMoreSamplesThanCmykWithAlpha_ThrowsUnreadableWithoutDecodingAsync()
+        => ShouldBeRefusedAsync(TiffWithSamples(6), "The TIFF has 6 samples per pixel, more than the 5 the Worker decodes.");
 
     [Theory]
     [InlineData(25000, 10000, 3125, 1250)]

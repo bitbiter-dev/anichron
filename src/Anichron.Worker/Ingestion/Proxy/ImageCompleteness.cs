@@ -12,23 +12,10 @@ internal static class ImageCompleteness
 
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
     {
-        while (!heif.IsEmpty)
-        {
-            if (!BinaryPrimitives.TryReadUInt32BigEndian(heif, out var compactSize))
-                throw HeifEndsEarly();
-
-            var size = compactSize == 1 ? LargeSize(heif) : compactSize;
-            if (size == 0)
-                return;
-            if (size > (ulong)heif.Length)
-                throw HeifEndsEarly();
-
-            heif = heif[(int)size..];
-        }
+        var more = true;
+        while (more)
+            more = IsoBox.TryTake(ref heif, out _, out _);
     }
-
-    private static ulong LargeSize(ReadOnlySpan<byte> box)
-        => box.Length >= 16 ? BinaryPrimitives.ReadUInt64BigEndian(box[8..]) : throw HeifEndsEarly();
 
     public static void EnsureJpeg(ReadOnlySpan<byte> jpeg)
     {
@@ -90,9 +77,6 @@ internal static class ImageCompleteness
         if (!BinaryPrimitives.TryReadUInt32LittleEndian(bmp[2..], out var size) || size > (ulong)bmp.Length)
             throw BmpEndsEarly();
     }
-
-    private static IncompleteImageException HeifEndsEarly()
-        => new("The image data is incomplete: the file ends inside a HEIF box.");
 
     private static IncompleteImageException JpegEndsEarly()
         => new("The image data is incomplete: the file ends before the JPEG's end-of-image marker.");
