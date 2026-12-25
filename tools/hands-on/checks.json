@@ -518,7 +518,7 @@
         },
         {
           "id": "home.lifted-photos",
-          "text": "Today's card and the recent days' circles look lifted, each over a soft shadow in its picture's colour, in light and dark; as the card turns to another year, the shadow fades over with the picture, and with Reduce Motion on both change at once.",
+          "text": "Today's card and the recent days' circles look lifted, each over a soft shadow in its picture's colour, in light and dark; as the card turns to another year, the shadow fades over with the picture. With Reduce Motion on, the card stands still, its shadow too.",
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": false,
           "refs": ["#1282"]
