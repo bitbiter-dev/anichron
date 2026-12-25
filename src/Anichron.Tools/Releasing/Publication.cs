@@ -20,21 +20,21 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
     /// <param name="record">The release, its tag pushed.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The workflow failed, or took too long.</exception>
-    public async Task<ReleaseView> ReleaseAsync(ReleaseRecord record, CancellationToken ct)
+    public Task<ReleaseView> ReleaseAsync(ReleaseRecord record, CancellationToken ct)
     {
-        var deadline = seams.Clock.GetUtcNow() + Timeout;
         var waiting = false;
-        while (true)
-        {
-            if (await LookAsync(record.Tag, record.EarlierRun, ct) is { } release)
-                return release;
-            if (seams.Clock.GetUtcNow() >= deadline)
-                throw new ToolStopException($"no draft of {record.Tag} yet: look at the Release workflow on GitHub, then run this again");
-            if (!waiting)
-                await prompts.SayAsync("Waiting for the release workflow to publish the images and draft the release. This takes a few minutes.\n");
-            waiting = true;
-            await Task.Delay(Poll, seams.Clock, ct);
-        }
+        return new Deadline(seams.Clock, Poll, Timeout).PollAsync(
+            async () =>
+            {
+                if (await LookAsync(record.Tag, record.EarlierRun, ct) is { } release)
+                    return Polled.Ended(release);
+                if (!waiting)
+                    await prompts.SayAsync("Waiting for the release workflow to publish the images and draft the release. This takes a few minutes.\n");
+                waiting = true;
+                return Polled.Pending<ReleaseView>();
+            },
+            () => throw new ToolStopException($"no draft of {record.Tag} yet: look at the Release workflow on GitHub, then run this again"),
+            ct);
     }
 
     /// <summary>Asks for the upgrade note, unless the record has it, and publishes the draft.</summary>

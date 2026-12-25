@@ -106,8 +106,8 @@ public sealed class ProxySpaceTests
     }
 
     [Fact]
-    public void WaitingForSpace_SaysTheDiskIsShortOfSpace()
-        => new WaitingForSpaceException().Message.Should().Be("The proxy disk is short of space.");
+    public void WaitingForSpace_SaysTheProxiesDontFitAboveTheReserve()
+        => new WaitingForSpaceException().Message.Should().Be("The proxies don't fit on the proxy disk above the reserve.");
 
     [Fact]
     public void Admit_Concurrently_NeverHoldsMoreThanFits()

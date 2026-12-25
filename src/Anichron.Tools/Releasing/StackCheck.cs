@@ -8,15 +8,15 @@ namespace Anichron.Tools.Releasing;
 internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
 {
     /// <summary>Starts the stack and returns what the maintainer saw.</summary>
-    /// <param name="imageTag">The images' tag.</param>
+    /// <param name="images">The images.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="QuitException">The maintainer stopped; nothing was decided.</exception>
-    public async Task<StackResult> RunAsync(string imageTag, CancellationToken ct)
+    public async Task<StackResult> RunAsync(PublishedImages images, CancellationToken ct)
     {
         try
         {
-            var problem = await StartedAsync(imageTag, ct) ? await LookAsync(ct) : await ProblemAsync(ct);
-            return new StackResult(seams.Clock.GetUtcNow(), problem);
+            var problem = await StartedAsync(images.Tag, ct) ? await LookAsync(ct) : await ProblemAsync(ct);
+            return new StackResult(seams.Clock.GetUtcNow(), problem, images.Digests);
         }
         finally
         {

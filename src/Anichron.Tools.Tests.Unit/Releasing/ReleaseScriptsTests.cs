@@ -25,11 +25,11 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
     [Theory]
     [InlineData(null, "/repo/scripts/release-images.sh abc")]
     [InlineData("1.0.0", "/repo/scripts/release-images.sh --version 1.0.0 abc")]
-    public async Task Images_GiveTheirShaTag(string? version, string call)
+    public async Task Images_GiveTheirShaTagAndDigests(string? version, string call)
     {
         answer = ScriptedRunner.Ok("api\tsha-abc\tsha256:1\nworker\tsha-abc\tsha256:2\n");
 
-        (await scripts.ImagesAsync("abc", version, Ct)).Should().Be(new ImagesAnswer("sha-abc", ""));
+        (await scripts.ImagesAsync("abc", version, Ct)).Should().Be(new ImagesAnswer(new PublishedImages("sha-abc", "api@sha256:1, worker@sha256:2"), ""));
 
         runner.Calls.Should().ContainSingle().Which.Line.Should().Be(call);
         runner.Calls[0].WorkingDirectory.Should().Be("/repo");
