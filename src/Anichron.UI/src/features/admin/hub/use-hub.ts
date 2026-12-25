@@ -6,6 +6,7 @@ import { usersQuery } from '../../../api/users';
 import { loadedFailure, loadFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { listed } from '../listed';
+import { proxyDiskWarning } from '../proxy-disk';
 import { countOf } from '../share';
 import { useConfigs } from '../use-configs';
 import { useWorkersQuery } from '../use-workers-query';
@@ -55,6 +56,7 @@ export function useHub() {
     },
     workers: {
       total: workers.data?.length,
+      warning: proxyDiskWarning(t, workers.data),
       counts,
       label: listed(t, [
         t('workItems.title'),

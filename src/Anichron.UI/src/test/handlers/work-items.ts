@@ -194,6 +194,7 @@ export function worker(name: string, overrides: Partial<Worker> = {}): Worker {
     servedUser: null,
     current: null,
     abandoned: null,
+    shortOfSpaceFreeBytes: null,
     ...overrides,
   };
 }

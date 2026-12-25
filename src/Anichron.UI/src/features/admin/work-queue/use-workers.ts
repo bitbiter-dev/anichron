@@ -6,6 +6,7 @@ import type { Worker } from '../../../api/workers';
 import { loadFailure } from '../../../shared/failure';
 import { useOpen } from './use-open';
 import { stateOf, type WorkerState, workerStates } from './worker-state';
+import { proxyDiskWarning } from '../proxy-disk';
 import { useWorkersQuery } from '../use-workers-query';
 import { instantOf, kindLabel } from './view';
 
@@ -68,6 +69,7 @@ export function useWorkers(show: (item: WorkItem) => void) {
   return {
     rows,
     total: workers.data?.length,
+    warning: proxyDiskWarning(t, workers.data),
     empty: workers.data?.length === 0,
     failure: loadFailure(workers.error, 'workItems.workers.failed') ?? opening.failure,
     open: opening.open,

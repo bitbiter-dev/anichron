@@ -287,6 +287,35 @@ describe("the hub's Workers", () => {
     expect(region('Workers').getByText('No Worker has reported yet.')).toBeVisible();
   });
 
+  it('warns while the proxy disk is short of space, with the lowest free space', async () => {
+    serve([viewingAdmin]);
+    server.use(
+      workersAnswers([
+        worker('a@worker', { shortOfSpaceFreeBytes: 3_000_000_000 }),
+        worker('b@worker', { shortOfSpaceFreeBytes: 2_500_000_000 }),
+        worker('c@worker'),
+      ]),
+    );
+    const { container } = await openHub();
+
+    const warning = region('Workers').getByText(
+      "Proxy disk almost full: 2.5 GB free. New photos and videos wait until there's more space.",
+    );
+    expect(warning).toBeVisible();
+    expect(warning).toHaveClass('text-danger');
+    expect(region('Workers').getByRole('link')).toHaveAccessibleName('Work queue, 3 idle');
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('says nothing about the proxy disk while there is enough space', async () => {
+    serve([viewingAdmin]);
+    server.use(workersAnswers([worker('a@worker'), worker('b@worker')]));
+    await openHub();
+
+    expect(region('Workers').getByText('2 idle')).toBeVisible();
+    expect(screen.queryByText(/proxy disk/i)).toBeNull();
+  });
+
   it('says it could not load the Workers', async () => {
     serve([viewingAdmin]);
     server.use(workersAnswers(() => problemResponse(500, 'internal')));

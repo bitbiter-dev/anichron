@@ -4406,6 +4406,11 @@ export interface components {
             servedUser: null | string;
             current: null | components["schemas"]["WorkerItemDto"];
             abandoned: null | components["schemas"]["WorkerAbandonedDto"];
+            /**
+             * Format: int64
+             * @description The proxy disk's free bytes while it is short of space for this Worker; null while there is enough or it is not running.
+             */
+            shortOfSpaceFreeBytes: null | number;
         };
         /** @description The item a Worker is running. */
         WorkerItemDto: {

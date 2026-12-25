@@ -37,10 +37,17 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     {
         var work = await DatabaseAsync();
 
-        await work.Presences.BeatAsync(new WorkerBeat("mira@host", Mira, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("mira@host", Mira, At(5), At(65), 3_000_000_000), Ct);
 
         (await RowsAsync(work)).Should().BeEquivalentTo([
-            new WorkerPresence { Name = "mira@host", UserId = Mira, LastSeenAt = At(5), ExpiresAt = At(65) },
+            new WorkerPresence
+            {
+                Name = "mira@host",
+                UserId = Mira,
+                LastSeenAt = At(5),
+                ExpiresAt = At(65),
+                ShortOfSpaceFreeBytes = 3_000_000_000,
+            },
         ]);
     }
 
@@ -48,24 +55,42 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     public async Task BeatAsync_LaterBeat_ReplacesEverythingTheWorkersRowHeldAndNoOtherAsync()
     {
         var work = await DatabaseAsync();
-        await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65)), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("two@host", null, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65), 1_000), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("two@host", null, At(5), At(65), 2_000), Ct);
 
-        await work.Presences.BeatAsync(new WorkerBeat("one@host", Alice, At(105), At(165)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("one@host", Alice, At(105), At(165), null), Ct);
 
         (await RowsAsync(work)).Should().BeEquivalentTo([
             new WorkerPresence { Name = "one@host", UserId = Alice, LastSeenAt = At(105), ExpiresAt = At(165) },
-            new WorkerPresence { Name = "two@host", UserId = null, LastSeenAt = At(5), ExpiresAt = At(65) },
+            new WorkerPresence
+            {
+                Name = "two@host",
+                UserId = null,
+                LastSeenAt = At(5),
+                ExpiresAt = At(65),
+                ShortOfSpaceFreeBytes = 2_000,
+            },
         ]);
+    }
+
+    [Fact]
+    public async Task BeatAsync_LaterBeatOnAShortDisk_RecordsItsFreeBytesAsync()
+    {
+        var work = await DatabaseAsync();
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65), null), Ct);
+
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(10), At(70), 4_000), Ct);
+
+        (await RowsAsync(work)).Should().ContainSingle().Which.ShortOfSpaceFreeBytes.Should().Be(4_000);
     }
 
     [Fact]
     public async Task BeatAsync_ToAllUsers_ClearsTheServedUserAsync()
     {
         var work = await DatabaseAsync();
-        await work.Presences.BeatAsync(new WorkerBeat("w@host", Mira, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", Mira, At(5), At(65), null), Ct);
 
-        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(10), At(70)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(10), At(70), null), Ct);
 
         (await RowsAsync(work)).Should().ContainSingle().Which.UserId.Should().BeNull();
     }
@@ -74,8 +99,8 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     public async Task StopAsync_EndsTheWorkersLeaseAtTheStopAndKeepsTheRestAsync()
     {
         var work = await DatabaseAsync();
-        await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65)), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("two@host", Alice, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("one@host", Mira, At(5), At(65), null), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("two@host", Alice, At(5), At(65), null), Ct);
 
         await work.Presences.StopAsync("one@host", At(20), null, Ct);
 
@@ -107,7 +132,7 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     {
         var work = await DatabaseAsync();
         var item = await CrawlAsync(work, await work.ConfigAsync("nina", Ct));
-        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65), null), Ct);
 
         await work.Presences.StopAsync("w@host", At(20), item, Ct);
 
@@ -128,7 +153,7 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     {
         var work = await DatabaseAsync();
         var item = await work.EnqueueAsync(new UnkeyedPayload(1), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65), null), Ct);
 
         await work.Presences.StopAsync("w@host", At(20), item, Ct);
 
@@ -141,10 +166,10 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     {
         var work = await DatabaseAsync();
         var item = await CrawlAsync(work, await work.ConfigAsync("nina", Ct));
-        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(5), At(65), null), Ct);
         await work.Presences.StopAsync("w@host", At(20), item, Ct);
 
-        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(30), At(90)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("w@host", null, At(30), At(90), null), Ct);
 
         (await RowsAsync(work)).Should().ContainSingle().Which.Should().BeEquivalentTo(
             new { AbandonedKind = (WorkKind?)null, AbandonedOwnerName = (string?)null });
@@ -154,9 +179,9 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     public async Task DeleteExpiredBeforeAsync_ForgetsOnlyWorkersExpiredBeforeTheCutoffAsync()
     {
         var work = await DatabaseAsync();
-        await work.Presences.BeatAsync(new WorkerBeat("early@host", null, At(0), At(9)), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("at@host", null, At(0), At(10)), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("late@host", null, At(0), At(11)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("early@host", null, At(0), At(9), null), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("at@host", null, At(0), At(10), null), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("late@host", null, At(0), At(11), null), Ct);
 
         var forgotten = await work.Presences.DeleteExpiredBeforeAsync(At(10), Ct);
 
@@ -168,8 +193,8 @@ public sealed class WorkerPresenceStoreTests(PostgresServer server)
     public async Task DeletingTheServedUser_DeletesTheWorkersRowAsync()
     {
         var work = await DatabaseAsync();
-        await work.Presences.BeatAsync(new WorkerBeat("mira@host", Mira, At(5), At(65)), Ct);
-        await work.Presences.BeatAsync(new WorkerBeat("alice@host", Alice, At(5), At(65)), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("mira@host", Mira, At(5), At(65), null), Ct);
+        await work.Presences.BeatAsync(new WorkerBeat("alice@host", Alice, At(5), At(65), null), Ct);
 
         await using (var db = work.CreateDbContext())
             await db.Users.Where(u => u.Id == Mira).ExecuteDeleteAsync(Ct);
