@@ -9,7 +9,7 @@ src="$here/../src"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# fixture <sed script for the device file> [for the base file] [for the NAS override] [for the release file]:
+# fixture <sed script for the device file> [for the base file] [for the NAS override] [for the release file] [for the E2E file]:
 # copies of the real files, edited.
 fixture() {
   rm -rf "$work/src"
@@ -18,6 +18,7 @@ fixture() {
   sed -e "${2:-}" "$src/docker-compose.yml" >"$work/src/docker-compose.yml"
   sed -e "${3:-}" "$src/docker-compose.nas.yml" >"$work/src/docker-compose.nas.yml"
   sed -e "${4:-}" "$src/docker-compose.release.yml" >"$work/src/docker-compose.release.yml"
+  sed -e "${5:-}" "$src/docker-compose.e2e.yml" >"$work/src/docker-compose.e2e.yml"
 }
 
 # expect_fails <label> <stderr fragment>
@@ -98,6 +99,43 @@ expect_fails "a NAS override replacing the API's volumes" "the NAS override drop
 fixture '' '' '/restart: unless-stopped/d'
 expect_fails 'a NAS override without a restart policy' 'the NAS override gives the Worker no restart policy'
 
+fixture '' '' '' '' 's/^services:/services: [/'
+expect_fails 'an E2E file that does not parse' 'docker-compose.e2e.yml does not resolve'
+
+fixture '' '' '' '' 's/"127.0.0.1:\${E2E_PORT:-8443}:8443"/"${E2E_PORT:-8443}:8443"/'
+expect_fails 'an E2E file publishing on every interface' "docker-compose.e2e.yml publishes anichron-tls's port 8443 on every interface"
+
+# in_service <service> <sed command>: the command, on that service's block alone.
+in_service() { printf '/^  %s:$/,/^  [a-z]/{%s\n}' "$1" "$2"; }
+
+for service in anichron-api anichron-migrate anichron-worker; do
+  fixture '' "$(in_service "$service" '/^    cap_drop:$/,/- ALL$/d')"
+  expect_fails "a base $service that keeps its capabilities" "docker-compose.yml lets $service keep capabilities"
+
+  fixture '' "$(in_service "$service" '/^    security_opt:$/,/- no-new-privileges:true$/d')"
+  expect_fails "a base $service that may gain privileges" "docker-compose.yml lets $service gain privileges"
+
+  for loss in 'cap_drop: !reset []|keep capabilities' 'cap_add: [CHOWN]|keep capabilities' 'privileged: true|keep capabilities' 'security_opt: !reset []|gain privileges' 'security_opt: ["no-new-privileges:false"]|gain privileges'; do
+    edit="$(in_service "$service" "s/^    image: /    ${loss%|*}\\
+&/")"
+    fixture "$edit"
+    expect_fails "a device $service with ${loss%|*}" "docker-compose.device.yml lets $service ${loss#*|}"
+    fixture '' '' '' '' "$edit"
+    expect_fails "an E2E $service with ${loss%|*}" "docker-compose.e2e.yml lets $service ${loss#*|}"
+  done
+done
+
+fixture '' "$(in_service anichron-api 's/no-new-privileges:true/no-new-privileges:false/')"
+expect_fails 'a base API with no-new-privileges off' 'docker-compose.yml lets anichron-api gain privileges'
+
+fixture "$(in_service anichron-api 's/^    image: /    security_opt: ["${DEVICE_API_IMAGE:+no-new-privileges:false}"]\
+&/')"
+expect_fails 'a branch run whose API may gain privileges' "docker-compose.device.yml's branch run lets anichron-api gain privileges"
+
+fixture '' '' 's/^    restart: unless-stopped$/&\
+    cap_add: [SYS_ADMIN]/'
+expect_fails 'a NAS override that adds a capability' 'docker-compose.nas.yml lets anichron-worker keep capabilities'
+
 # release_fails <label> <stderr fragment> <sed script for the release file>
 release_fails() {
   fixture '' '' '' "$3"
@@ -118,6 +156,8 @@ release_fails 'a release file with a setting of its own' 'the release file chang
       - WORKER__MAXCONCURRENTFILES=1/'
 release_fails 'a release file on another image' 'the release file changes more of anichron-migrate than it may' 's/service: anichron-migrate/&\
     image: other/'
+release_fails 'a release file that drops a restriction' 'the release file changes more of anichron-migrate than it may' 's/service: anichron-migrate/&\
+    security_opt: !reset []/'
 release_fails 'a release file that wants the render node' "the release file keeps anichron-worker's devices" '/devices: !reset/d'
 release_fails "a release file with the render node's group" "the release file keeps anichron-worker's group_add" '/group_add: !reset/d'
 release_fails 'a release file whose container name is taken' "the release file keeps anichron-db's container_name" \

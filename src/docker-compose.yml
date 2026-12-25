@@ -69,6 +69,10 @@ services:
     logging: *logging
     container_name: anichron-migrate
     restart: "no"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     command: ["migrate"]
     environment:
       POSTGRES_CONNECTION__HOST: anichron-db
@@ -93,6 +97,10 @@ services:
     logging: *logging
     container_name: anichron-api
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Loopback only: docs/self-hosting.md, "First start".
     ports:
       - "127.0.0.1:8080:8080"
