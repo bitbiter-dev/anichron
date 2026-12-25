@@ -146,7 +146,7 @@ echo "fast and normal"
 
 run fast
 assert_eq 'fast succeeds' 0 "$status"
-assert_eq 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=1' "$(grep AccessToken "$testbed/knobs.env")"
+assert_eq 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=0.25' "$(grep AccessToken "$testbed/knobs.env")"
 called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
   && pass 'fast recreates only the API and Worker' || fail 'fast recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
 assert_eq 'fast keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
@@ -170,7 +170,7 @@ in_fast() { { echo 'Jwt__Secret=secret'; cat "$testbed/knobs.env"; } > "$work/$1
 in_fast api; in_fast worker
 run status
 assert_eq 'status in fast mode prints the knobs and the build' \
-  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"1","Worker__IngestionRetryMaxDays":"0.0007","Worker__WorkLeaseSeconds":"15","Worker__WorkCancelGraceSeconds":"5","Worker__WorkItemRetentionDays":"0.0007","RateLimit__RefreshPermitLimit":"1000"}}' \
+  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"0.25","Worker__IngestionRetryMaxDays":"0.0007","Worker__WorkLeaseSeconds":"15","Worker__WorkCancelGraceSeconds":"5","Worker__WorkItemRetentionDays":"0.0007","RateLimit__RefreshPermitLimit":"1000"}}' \
   "$out"
 
 touch "$work/up-fails"
