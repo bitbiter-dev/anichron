@@ -53,8 +53,8 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
     public async Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
     {
         var pullRequests = await gh.JsonAsync<List<PullRequestRefJson>>(
-            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"], CamelCase, ct);
-        return [.. pullRequests.Select(pr => new PullRequestRef(
+            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,isCrossRepository,closingIssuesReferences"], CamelCase, ct);
+        return [.. pullRequests.Where(pr => !pr.IsCrossRepository).Select(pr => new PullRequestRef(
             pr.Number, pr.Title, pr.HeadRefName, [.. pr.ClosingIssuesReferences.Select(issue => issue.Number)]))];
     }
 
@@ -76,7 +76,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
 
     private sealed record IssueReference(int Number);
 
-    private sealed record PullRequestRefJson(int Number, string Title, string HeadRefName, List<IssueReference> ClosingIssuesReferences);
+    private sealed record PullRequestRefJson(int Number, string Title, string HeadRefName, bool IsCrossRepository, List<IssueReference> ClosingIssuesReferences);
 
     private sealed record IssuesAnswer(IssuesData Data);
 

@@ -36,7 +36,7 @@ internal sealed record PullRequestRef(int Number, string Title, string HeadRefNa
 /// <summary>Everything the report is built from.</summary>
 /// <param name="Issues">The open issues.</param>
 /// <param name="Milestones">The open milestones.</param>
-/// <param name="PullRequests">The open PRs.</param>
+/// <param name="PullRequests">The open PRs from this repository's own branches.</param>
 /// <param name="WorktreeBranches">The branches checked out in this repository's worktrees.</param>
 /// <param name="StateLabels">The state labels, as <c>scripts/state-labels.sh</c> lists them.</param>
 /// <param name="PassReadiness">The issues <c>scripts/issue-readiness.sh</c> passes.</param>

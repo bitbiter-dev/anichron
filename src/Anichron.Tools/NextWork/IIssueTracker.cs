@@ -9,5 +9,7 @@ internal interface IIssueTracker
 
     Task<IReadOnlyList<OpenMilestone>> OpenMilestonesAsync(CancellationToken ct);
 
+    /// <summary>Every open PR from this repository's own branches.</summary>
+    /// <param name="ct">A signal.</param>
     Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct);
 }

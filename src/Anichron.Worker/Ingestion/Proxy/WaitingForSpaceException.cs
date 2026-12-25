@@ -4,7 +4,7 @@ namespace Anichron.Worker.Ingestion.Proxy;
 public sealed class WaitingForSpaceException : Exception
 {
     public WaitingForSpaceException()
-        : base("The proxy disk is short of space.")
+        : base("The proxies don't fit on the proxy disk above the reserve.")
     {
     }
 
