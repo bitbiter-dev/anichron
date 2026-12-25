@@ -33,7 +33,7 @@ internal static class ReleaseWizardTool
                 seams.Output,
                 new ReleaseGitPort(new GitCli(seams.Runner, root, seams.Log), seams.Ink),
                 new ReleaseGitHubPort(new GhCli(seams.Runner, root)),
-                new ReleaseScripts(seams.Runner, root, seams.Output),
+                new ReleaseScripts(seams.Runner, root, seams.Output, seams.Ink),
                 seams.Clock,
                 seams.Ink),
             ct);

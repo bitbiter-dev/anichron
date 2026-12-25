@@ -22,7 +22,7 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
         {
             await prompts.SayAsync(await seams.Scripts.StopStackAsync(CancellationToken.None)
                 ? "The test site is removed.\n"
-                : $"{seams.Ink.Error("The test site is still running. Remove it with scripts/release-stack.sh stop.")}\n");
+                : $"{seams.Ink.Error("The test site could not be removed. Remove it with scripts/release-stack.sh stop.")}\n");
         }
     }
 
@@ -31,7 +31,7 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
         await prompts.SayAsync($"Starting a test site from the images {imageTag}, as a self-hoster runs them. This takes a while.\n");
         while (!await seams.Scripts.StartStackAsync(imageTag, ct))
         {
-            if (!(await prompts.ChooseAsync($"{seams.Ink.Error("The test site didn't start.")} ", [Choice.Enter("try again"), new Choice('f', "fail the release"), Choice.Stop], ct)).IsEnter)
+            if (!(await prompts.ChooseAsync($"{seams.Ink.Error("The test site isn't ready.")} ", [Choice.Enter("try again"), new Choice('f', "fail the release"), Choice.Stop], ct)).IsEnter)
                 return false;
         }
 
@@ -42,7 +42,7 @@ internal sealed class StackCheck(Prompts prompts, ReleaseSeams seams)
     {
         await prompts.SayAsync(
             "Sign in, open a day in June from the recent days, then one of its photos.\n"
-            + "If Safari doesn't keep you signed in, use Chrome or Firefox.\n");
+            + "If Safari doesn't keep you signed in, open the URL above in Chrome or Firefox.\n");
         var answer = await prompts.ChooseAsync("Did all of that work? ", [new Choice('y', "yes"), new Choice('n', "no, fail the release"), Choice.Stop], ct);
         return answer.Key == 'y' ? null : await ProblemAsync(ct);
     }

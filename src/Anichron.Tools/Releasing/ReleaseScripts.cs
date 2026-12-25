@@ -1,4 +1,5 @@
 using Anichron.Tools.Processes;
+using Anichron.Tools.Terminal;
 using System.Text.Json;
 
 namespace Anichron.Tools.Releasing;
@@ -7,7 +8,8 @@ namespace Anichron.Tools.Releasing;
 /// <param name="runner">Runs them.</param>
 /// <param name="root">The checkout's root.</param>
 /// <param name="output">Where the output the maintainer sees goes.</param>
-internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWriter output) : IReleaseScripts
+/// <param name="ink">Whether a script colours what it shows.</param>
+internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWriter output, Ink ink) : IReleaseScripts
 {
     public async Task<ImagesAnswer> ImagesAsync(string commit, string? version, CancellationToken ct)
     {
@@ -33,7 +35,7 @@ internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWri
     public Task<bool> IsSignedAsync(string tag, CancellationToken ct) => ShownAsync("release-signature.sh", [tag], ct);
 
     private async Task<bool> ShownAsync(string script, IReadOnlyList<string> arguments, CancellationToken ct)
-        => await runner.StreamAsync(Script(script), arguments, root, output, ct) == 0;
+        => await runner.StreamAsync("env", [$"ANICHRON_COLOR={(ink.IsOn ? "1" : "")}", Script(script), .. arguments], root, output, ct) == 0;
 
     private string Script(string name) => Path.Combine(root, "scripts", name);
 }

@@ -90,7 +90,7 @@ public sealed class WizardTests : IDisposable
               every blocking hands-on check passed on the floor simulator
             Starting a test site from the images sha-002, as a self-hoster runs them. This takes a while.
             Sign in, open a day in June from the recent days, then one of its photos.
-            If Safari doesn't keep you signed in, use Chrome or Firefox.
+            If Safari doesn't keep you signed in, open the URL above in Chrome or Firefox.
             Did all of that work? y yes  n no, fail the release  q stop> y
             The test site is removed.
             Next, your hardware key signs {Alpha2} on 00000000 change 2.
@@ -133,12 +133,12 @@ public sealed class WizardTests : IDisposable
     [Fact]
     public async Task ACommitsNumbers_AreLeftOutOfWhatTheMaintainerReads()
     {
-        repository.Commits[1] = repository.Commits[1] with { Subject = "fix(api): Issue (#5) stays (#12) (#34)" };
+        repository.Commits[1] = repository.Commits[1] with { Subject = "fix(api): Issue (#5) stays (#12, #13) (#34)" };
 
         await RunAsync(FirstVersion, Preselected, Works, Sign);
 
         output.Should().Contain("  2 c2 fix(api): Issue (#5) stays  (passed").And.Contain("on 00000000 fix(api): Issue (#5) stays.\n").And.NotContain("#34");
-        repository.LastBody.Should().Contain($"{Sha(2)} fix(api): Issue (#5) stays (#12) (#34)\n");
+        repository.LastBody.Should().Contain($"{Sha(2)} fix(api): Issue (#5) stays (#12, #13) (#34)\n");
     }
 
     [Fact]
@@ -153,8 +153,8 @@ public sealed class WizardTests : IDisposable
 
         output.Should().Contain("  \u001b[33malpha issues are still open:\u001b[0m\n    #12 Broken door\n")
             .And.Contain("  \u001b[33mhands-on checks on the floor simulator: no finished report on this commit\u001b[0m\n")
-            .And.Contain("\u001b[31mThe test site didn't start.\u001b[0m Enter try again")
-            .And.Contain("\u001b[31mThe test site is still running. Remove it with scripts/release-stack.sh stop.\u001b[0m\n")
+            .And.Contain("\u001b[31mThe test site isn't ready.\u001b[0m Enter try again")
+            .And.Contain("\u001b[31mThe test site could not be removed. Remove it with scripts/release-stack.sh stop.\u001b[0m\n")
             .And.Contain("\u001b[33mPushing the tag starts the release and can't be undone.\u001b[0m\n");
     }
 
@@ -527,7 +527,7 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync(FirstVersion, Preselected, "\n", Works);
 
-        output.Should().Contain("The test site didn't start. Enter try again  f fail the release  q stop> ");
+        output.Should().Contain("The test site isn't ready. Enter try again  f fail the release  q stop> ");
         repository.Changes.Should().ContainInOrder("start sha-002", "start sha-002", "stop");
         repository.Record.Stack!.Problem.Should().BeNull();
     }
@@ -551,7 +551,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected, "q")).Should().Be(0);
 
-        output.Should().Contain("The test site is still running. Remove it with scripts/release-stack.sh stop.\n").And.EndWith(Stopped);
+        output.Should().Contain("The test site could not be removed. Remove it with scripts/release-stack.sh stop.\n").And.EndWith(Stopped);
         repository.Changes.Should().Equal($"open Release {Alpha2}", "start sha-002", "stop");
         repository.Record.Stack.Should().BeNull();
     }
@@ -565,7 +565,7 @@ public sealed class WizardTests : IDisposable
         (await RunSignalledAsync(signal.Token, FirstVersion, Preselected)).Should().Be(Dispatched.SignalCode);
 
         repository.Changes.Should().EndWith("stop");
-        output.Should().NotContain("still running");
+        output.Should().NotContain("could not be removed");
     }
 
     [Fact]

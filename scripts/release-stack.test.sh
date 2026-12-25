@@ -215,6 +215,12 @@ touch "$state/no-desktop"
 out=$(run start sha-0123456 2>&1); status=$?
 assert_ran 'without a clipboard it says so' 0 'Copy the password yourself' "$status" "$out"
 assert_contains 'without a browser too' 'Open the URL yourself' "$out"
+assert_lacks 'it colours nothing unasked' $'\033' "$out"
+out=$(ANICHRON_COLOR=1 run start sha-0123456 2>&1)
+assert_contains 'asked to, it colours a warning' $'\033[33mOpen the URL yourself: no browser opened.\033[0m' "$out"
+touch "$state/mobile-fails"
+out=$(ANICHRON_COLOR=1 run start sha-0123456 2>&1)
+assert_contains 'and an error' $'\033[31mrelease-stack: cannot sign in\033[0m' "$out"
 
 fresh
 out=$(run stop 2>&1); status=$?

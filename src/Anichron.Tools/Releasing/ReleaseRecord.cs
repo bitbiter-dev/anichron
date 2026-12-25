@@ -144,7 +144,7 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
-    [GeneratedRegex(@"( \(#[0-9]+\))+\z")]
+    [GeneratedRegex(@"( \(#[0-9]+(, #[0-9]+)*\))+\z")]
     private static partial Regex Numbers();
 
     [GeneratedRegex(@"\A[0-9a-f]{40}\z")]
