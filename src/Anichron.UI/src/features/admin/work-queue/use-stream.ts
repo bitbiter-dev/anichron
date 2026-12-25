@@ -1,21 +1,21 @@
 import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
-import type { WorkItemGroup, WorkItemPage } from '../../../api/work-items';
+import type { WorkItemGroup, WorkItemPage } from '../../../api/admin/work-items';
 import { earliest, listQuery } from './cache';
 import { createStream } from './stream';
+import { useAdminContext } from '../use-admin-context';
 
 function firstStreamFrom({ pages }: InfiniteData<WorkItemPage>) {
   return pages.map(({ streamFrom }) => streamFrom)[0];
 }
 
 function useStreamFrom(group: WorkItemGroup) {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   return useInfiniteQuery({ ...listQuery(api, group), select: firstStreamFrom }).data;
 }
 
 export function useStream() {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const cursor = earliest(useStreamFrom('Active'), useStreamFrom('Finished'));
   const queryClient = useQueryClient();
   const [stream] = useState(() => createStream(api.workItems, queryClient));

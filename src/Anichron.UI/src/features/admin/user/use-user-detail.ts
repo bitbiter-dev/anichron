@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, useRouter } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { loadedFailure } from '../../../shared/failure';
 import { useSignedInUser } from '../../../shared/use-user';
 import { useConfigs } from '../use-configs';
 import { foldersOf, holdingOf } from './owned';
 import { userQuery } from './users';
+import { useAdminContext } from '../use-admin-context';
 
 export function useUserDetail() {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const { id } = getRouteApi('/signed-in/shell/admin/admin/users/$id').useParams();
   const query = useQuery(userQuery(api, id));
   const configs = useConfigs();

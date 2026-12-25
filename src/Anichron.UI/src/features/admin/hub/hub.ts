@@ -1,6 +1,6 @@
-import type { AdminUser } from '../../../api/users';
-import type { StorageConfig } from '../../../api/storage-configs';
-import type { Worker } from '../../../api/workers';
+import type { AdminUser } from '../../../api/admin/users';
+import type { StorageConfig } from '../../../api/admin/storage-configs';
+import type { Worker } from '../../../api/admin/workers';
 import { badgesOf } from '../user/users';
 import { stateOf, workerStates } from '../work-queue/worker-state';
 import { countOf, shareOf, unservedOf } from '../share';

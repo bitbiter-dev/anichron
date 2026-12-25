@@ -1,4 +1,4 @@
-import type { WorkScheduleLine } from '../../../api/work-schedules';
+import type { WorkScheduleLine } from '../../../api/admin/work-schedules';
 
 export function hoursPerDay() {
   return 24;

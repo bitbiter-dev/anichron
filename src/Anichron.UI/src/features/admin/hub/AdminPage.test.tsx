@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { StorageConfig } from '../../../api/storage-configs';
-import type { AdminUser } from '../../../api/users';
+import type { StorageConfig } from '../../../api/admin/storage-configs';
+import type { AdminUser } from '../../../api/admin/users';
 import { axeResults } from '../../../test/axe';
 import { motions } from '../../../test/reduced-motion';
 import {

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { openItem, type OpenFailures } from './open';
+import { useAdminContext } from '../use-admin-context';
 
 export function useOpen(show: (item: WorkItem) => void, failures: OpenFailures) {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const queryClient = useQueryClient();
   const opening = useMutation({
     mutationFn: (id: string) => openItem(api, queryClient, id, failures),

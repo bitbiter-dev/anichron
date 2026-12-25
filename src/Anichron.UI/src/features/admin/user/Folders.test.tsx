@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NewStorageConfig, StorageConfig } from '../../../api/storage-configs';
+import type { NewStorageConfig, StorageConfig } from '../../../api/admin/storage-configs';
 import { axeResults } from '../../../test/axe';
 import { holdExits } from '../../../test/exits';
 import {
