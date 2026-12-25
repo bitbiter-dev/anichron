@@ -175,7 +175,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck"
 
-      - name: Compose files resolve, publish on loopback only, and a testbed branch run is throwaway
+      - name: Compose files resolve, publish on loopback only and restrict the hosts, and a testbed branch run is throwaway
         run: scripts/compose-guard.sh
 
       # Regenerates docs/schema.sql and fails if anything moved. No database is needed —
@@ -399,12 +399,16 @@ jobs:
       publish: true
 
   # The API and Worker images built from this PR, started with PostgreSQL and
-  # the made-up media library, in WebKit, Chromium and Firefox, and in
+  # the made-up media library, one job per browser engine; Chromium's includes
   # Chrome at the supported browsers' floor (src/Anichron.UI/e2e, ADR 0027).
   e2e:
-    name: E2E
+    name: E2E — ${{ matrix.engine }}
     needs: changes
     if: needs.changes.outputs.tested != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, firefox, chromium]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -415,12 +419,32 @@ jobs:
       - uses: ./.github/actions/lfs
 
       - uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
 
       - uses: pnpm/setup@v3
         with:
           working-directory: src/Anichron.UI
           require-lockfile: true
           cache: true
+
+      - name: Start installing the browsers
+        working-directory: src/Anichron.UI
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          install() {
+            pnpm exec playwright install --with-deps "$ENGINE" || return
+            [ "$ENGINE" = chromium ] || return 0
+            version=$(pnpm --silent floor-chrome) || return
+            pnpm --silent exec browsers install "chrome@$version" --path "$RUNNER_TEMP/browsers" \
+              --format '{{path}}' --retry 3 > "$RUNNER_TEMP/floor-chrome.path"
+          }
+          {
+            status=0
+            install || status=$?
+            echo "$status" > "$RUNNER_TEMP/browsers.status"
+          } > "$RUNNER_TEMP/browsers.log" 2>&1 &
 
       - uses: ./.github/actions/e2e-images
         with:
@@ -430,30 +454,29 @@ jobs:
         timeout-minutes: 3
         run: docker compose -f src/docker-compose.e2e.yml up --detach --wait
 
-      - name: Install browsers
+      - name: Wait for the browsers
         timeout-minutes: 5
-        working-directory: src/Anichron.UI
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
-
-      - name: Install the floor Chrome
-        timeout-minutes: 5
-        working-directory: src/Anichron.UI
         run: |
-          version=$(pnpm --silent floor-chrome)
-          path=$(pnpm --silent exec browsers install "chrome@$version" \
-            --path "$RUNNER_TEMP/browsers" --format '{{path}}' --retry 3)
-          echo "E2E_FLOOR_CHROME=$path" >> "$GITHUB_ENV"
+          trap 'cat "$RUNNER_TEMP/browsers.log"' EXIT
+          until [ -s "$RUNNER_TEMP/browsers.status" ]; do sleep 1; done
+          status=$(cat "$RUNNER_TEMP/browsers.status")
+          [ "$status" = 0 ] || exit "$status"
+          if [ -f "$RUNNER_TEMP/floor-chrome.path" ]; then
+            echo "E2E_FLOOR_CHROME=$(cat "$RUNNER_TEMP/floor-chrome.path")" >> "$GITHUB_ENV"
+          fi
 
       - name: End-to-end tests
         timeout-minutes: 15
         working-directory: src/Anichron.UI
+        env:
+          E2E_ENGINE: ${{ matrix.engine }}
         run: pnpm e2e
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.engine }}
           path: src/Anichron.UI/test-results/**/capture-*.png
           retention-days: 14
 
@@ -465,7 +488,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.engine }}
           path: |
             src/Anichron.UI/playwright-report/
             src/Anichron.UI/test-results/

@@ -1,15 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fewestScheduleHours, mostScheduleHours } from '../../../api/generated/limits';
-import type { WorkSchedule, WorkScheduleLine } from '../../../api/work-schedules';
+import type { WorkSchedule, WorkScheduleLine } from '../../../api/admin/work-schedules';
 import { actionFailure, type Messages } from '../../../shared/messages';
 import { daysAndHours, hoursPerDay, schedulesKey, stateOf, timeOf } from './schedule';
 import type { ScheduleRow } from './use-schedules';
 import { soonOf } from './view';
 import { useDialog } from '../../../shared/use-dialog';
+import { useAdminContext } from '../use-admin-context';
 
 function messages(): Messages {
   return new Map([['invalid_schedule_interval', 'workItems.schedules.edit.invalid']]);
@@ -52,7 +52,7 @@ function replaced(saved: WorkSchedule) {
 }
 
 export function useScheduleEditor() {
-  const { api } = useRouter().options.context;
+  const { api } = useAdminContext();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const dialog = useDialog<ScheduleRow>();

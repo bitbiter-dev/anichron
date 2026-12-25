@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { workItemTimeFormat } from './view';
 
 export type WorkResult = NonNullable<WorkItem['result']>;

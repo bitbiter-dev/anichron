@@ -28,6 +28,10 @@ internal sealed class WorkerPresenceConfiguration : IEntityTypeConfiguration<Wor
         builder.Property(w => w.AbandonedOwnerName).HasComment(
             "The username owning that item's storage config, a snapshot taken at the stop; null for an unscoped "
             + "item or none. The next beat clears it.");
+        builder.Property(w => w.ShortOfSpaceFreeBytes).HasComment(
+            "The proxy disk's free bytes at the last beat, while no more than this Worker's reserve was free; null "
+            + "while there is enough, or when the measurement failed. Only the Worker knows its reserve, so it "
+            + "applies the rule and the API reads the outcome. Read only while the Worker runs.");
 
         builder.HasOne<User>()
               .WithMany()

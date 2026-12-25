@@ -304,6 +304,7 @@ describe('changing the password from settings', () => {
     ['password_too_short', 'This password is too short.'],
     ['password_too_long', 'This password is too long.'],
     ['password_pwned', 'This password has appeared in a data breach. Choose another.'],
+    ['password_unchanged', 'The new password is the current one. Choose another.'],
   ])('shows %s on the new password', async (code, message) => {
     server.use(passwordChangeFails(422, problem(422, code, { errors: { newPassword: [code] } })));
     await openVoluntary();
@@ -547,6 +548,22 @@ describe('a password that must be changed', () => {
 
     await fieldSays('New password', 'This password has appeared in a data breach. Choose another.');
     expect(router.state.location.pathname).toBe('/change-password');
+  });
+
+  it('refuses the temporary password as the new one', async () => {
+    server.use(
+      passwordChangeFails(
+        422,
+        problem(422, 'password_unchanged', { errors: { newPassword: ['password_unchanged'] } }),
+      ),
+    );
+    const { router, container } = await openForced();
+
+    await change('temporary', 'temporary');
+
+    await fieldSays('New password', 'The new password is the current one. Choose another.');
+    expect(router.state.location.pathname).toBe('/change-password');
+    expect(await axeResults(container)).toHaveNoViolations();
   });
 
   it('warns of the tries left on its own screen too', async () => {

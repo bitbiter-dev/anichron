@@ -178,9 +178,10 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="from">The first commit or tag.</param>
     /// <param name="to">The second.</param>
     /// <param name="paths">The files, from the top level.</param>
+    /// <param name="coloured">Whether git colours it.</param>
     /// <param name="ct">A signal.</param>
-    public Task<string> DiffPathsAsync(string from, string to, IReadOnlyList<string> paths, CancellationToken ct)
-        => ReadAsync(["diff", "--no-color", "--no-renames", "--no-ext-diff", from, to, "--", .. paths], ct);
+    public Task<string> DiffPathsAsync(string from, string to, IReadOnlyList<string> paths, bool coloured, CancellationToken ct)
+        => ReadAsync(["diff", coloured ? "--color=always" : "--color=never", "--no-renames", "--no-ext-diff", from, to, "--", .. paths], ct);
 
     /// <summary>
     /// Signs <paramref name="tag"/> on <paramref name="commit"/> with an SSH key, over the checkout's own tag of that name.
@@ -209,7 +210,14 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="ct">A signal.</param>
     public Task<bool> DeleteTagAsync(string tag, CancellationToken ct) => ShownAsync(["tag", "--delete", tag], ct);
 
-    public Task<bool> PushTagAsync(string tag, CancellationToken ct) => ShownAsync(["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
+    /// <summary>Pushes <paramref name="tag"/>. What git prints is shown only when that fails: GitHub tells every admin that they bypassed the tag ruleset.</summary>
+    /// <param name="tag">The tag.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<bool> PushTagAsync(string tag, CancellationToken ct)
+    {
+        var result = await GitAsync(["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
+        return result.ExitCode == 0 || await ShownAsync(result);
+    }
 
     public async Task<string> MainCheckoutAsync(CancellationToken ct)
         => (await ReadAsync(["worktree", "list", "--porcelain"], ct)).Split('\n')[0]["worktree ".Length..];

@@ -1,4 +1,4 @@
-import type { Worker } from '../../../api/workers';
+import type { Worker } from '../../../api/admin/workers';
 
 export type WorkerState = 'working' | 'idle' | 'offline';
 

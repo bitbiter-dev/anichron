@@ -17,7 +17,7 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
     public async Task<IReadOnlyList<SigningKey>> KeysAsync(string commit, CancellationToken ct)
         => await seams.Git.SignersAsync(commit, ct) is { } signers && SigningKey.Find(signers, sshFolder) is { Count: > 0 } keys
             ? keys
-            : throw new ToolStopException($"no key that {commit} lists in .github/release-signers has its .pub file in {sshFolder}");
+            : throw new ToolStopException($"this machine has none of the keys that may sign this commit: no key in its .github/release-signers has its .pub file in {sshFolder}");
 
     /// <summary>Signs and pushes the tag; only a tag the workflow would accept is pushed.</summary>
     /// <param name="record">The release.</param>
@@ -29,7 +29,7 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
         var key = keys.Count == 1
             ? keys[0]
             : await prompts.PickAsync("Which key signs?", keys, key => $"{key.Principal} ({Path.GetFileName(key.PublicKey)})", ct);
-        await prompts.SayAsync($"{record.Tag} goes on {record.Commit} {record.Subject}, signed with the {key.Principal} key. Pushing it can't be undone.\n");
+        await prompts.SayAsync($"Next, your {key.Principal} key signs {record.Tag} on {record.CommitLabel()}.\n{seams.Ink.Warning("Pushing the tag starts the release and can't be undone.")}\n");
         var step = "sign and push";
         do
         {
@@ -47,6 +47,6 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
 
         if (!await seams.Git.PushTagAsync(record.Tag, ct))
             throw new ToolStopException($"{record.Tag} was not pushed");
-        await prompts.SayAsync($"Pushed {record.Tag}.\n");
+        await prompts.SayAsync($"Signed and pushed {record.Tag}.\n");
     }
 }

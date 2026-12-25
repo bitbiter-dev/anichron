@@ -89,6 +89,7 @@ internal static class ErrorCodes
     public const string PasswordTooLong = "password_too_long";
     public const string CredentialTooLong = "credential_too_long";
     public const string PasswordPwned = "password_pwned";
+    public const string PasswordUnchanged = "password_unchanged";
     public const string InviteTokenInvalid = "invite_token_invalid";
     public const string KindNotQueueable = "kind_not_queueable";
     public const string PasswordChangeRequired = "password_change_required";
