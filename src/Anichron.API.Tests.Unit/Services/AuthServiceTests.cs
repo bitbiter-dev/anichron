@@ -19,7 +19,7 @@ public sealed class AuthServiceTests
     private static readonly Guid NewStamp = Guid.Parse("57a30000-0000-0000-0000-00000000000a");
     private static readonly Guid OtherStamp = Guid.Parse("57a30000-0000-0000-0000-00000000000b");
 
-    private static AccessToken Token(Guid userId) => new(userId, Guid.Empty, Instant.MaxValue);
+    private static AccessToken Token(Guid userId) => new(userId, Guid.Empty, Instant.MaxValue, IsAdmin: false, MustChangePassword: false);
 
     private sealed class TestFixture
     {
@@ -950,12 +950,12 @@ public sealed class AuthServiceTests
     // ==========================================================================
 
     [Fact]
-    public async Task SignOutAsync_RenewsTheStampAndRevokesTheTokenUnderTheLock()
+    public async Task SignOutAsync_RenewsTheStampAndEndsTheCallersSessionUnderTheLock()
     {
         var fixture = new TestFixture().WithUserById(UserId, TestUsers.New(id: UserId));
         fixture.GuidFactory.NewGuid().Returns(NewStamp);
         var revokedUnderTheLock = new List<bool>();
-        fixture.TokenService.When(t => t.RevokeAsync("raw_token", Arg.Any<CancellationToken>()))
+        fixture.TokenService.When(t => t.RevokeAsync(UserId, "raw_token", Arg.Any<CancellationToken>()))
             .Do(_ => revokedUnderTheLock.Add(fixture.Lock.Held));
 
         await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
@@ -978,7 +978,7 @@ public sealed class AuthServiceTests
         await fixture.CreateTestee().SignOutAsync(UserId, null, CancellationToken.None);
 
         fixture.Lock.Renewals.Should().Equal(NewStamp);
-        await fixture.TokenService.DidNotReceive().RevokeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await fixture.TokenService.DidNotReceive().RevokeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -989,7 +989,7 @@ public sealed class AuthServiceTests
         await fixture.CreateTestee().SignOutAsync(UserId, "raw_token", CancellationToken.None);
 
         fixture.Lock.Renewals.Should().BeEmpty();
-        await fixture.TokenService.Received(1).RevokeAsync("raw_token", Arg.Any<CancellationToken>());
+        await fixture.TokenService.Received(1).RevokeAsync(UserId, "raw_token", Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================
@@ -1237,6 +1237,65 @@ public sealed class AuthServiceTests
             rejected.Error().Should().Be(new PasswordTooShort());
             answers.Skip(6).Should().Equal(new InvalidCredentials(), new InvalidCredentials(2));
         });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TheCurrentPasswordAsTheNewOne_IsRefusedUncheckedAndChangesNothing()
+    {
+        var fixture = SignedInMira();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(MiraId), RightPassphrase, RightPassphrase, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new PasswordUnchanged());
+            fixture.Lock.Locked.Should().BeEmpty();
+            fixture.PasswordHasher.Reservations.Should().Be(1);
+            fixture.Hashing.DidNotReceive().Hash(Arg.Any<string>());
+        });
+        _ = fixture.Validator.DidNotReceive().ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TheTemporaryPasswordAsTheNewOne_IsRefusedAndThePasswordMustStillChange()
+    {
+        var user = TestUsers.New(id: UserId, passwordHash: "stored_hash", mustChangePassword: true);
+        var fixture = new TestFixture().WithUserById(UserId, user).WithPasswordValid();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(UserId), "temporary_password", "temporary_password", CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            result.Error().Should().Be(new PasswordUnchanged());
+            (user.PasswordHash, user.MustChangePassword).Should().Be(("stored_hash", true));
+            fixture.Lock.Saved.Should().Be(0);
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_TheCurrentPasswordAsTheNewOne_CountsNoTry()
+    {
+        var fixture = SignedInMira();
+        await ChangeWrongAsync(fixture, times: 9);
+
+        var refused = await fixture.CreateTestee().ChangePasswordAsync(Token(MiraId), RightPassphrase, RightPassphrase, CancellationToken.None);
+        var answers = await TryWrongAsync(fixture, "mira", times: 8);
+
+        Assert.Multiple(() =>
+        {
+            refused.Error().Should().Be(new PasswordUnchanged());
+            answers.Skip(6).Should().Equal(new InvalidCredentials(), new InvalidCredentials(2));
+        });
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_AWrongCurrentPasswordAsTheNewOne_IsAWrongCurrentPassword()
+    {
+        var fixture = SignedInMira();
+
+        var result = await fixture.CreateTestee().ChangePasswordAsync(Token(MiraId), "wrong passphrase", "wrong passphrase", CancellationToken.None);
+
+        result.Error().Should().Be(new CurrentPasswordWrong());
     }
 
     [Fact]

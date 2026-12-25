@@ -3,7 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '../../../api/generated/v1';
-import { storageConfigsKey } from '../../../api/storage-configs';
+import { storageConfigsKey } from '../../../api/admin/storage-configs';
 import { axeResults } from '../../../test/axe';
 import { holdExits } from '../../../test/exits';
 import {
@@ -2097,7 +2097,9 @@ describe('the result', () => {
         ['Waiting to retry', '3'],
         ['Waiting for space', '4'],
       ],
-      notes: ['The proxy disk is short of space: 4 new or changed files wait for the next crawl.'],
+      notes: [
+        "4 new or changed files wait for the next crawl: their smaller copies don't fit on the proxy disk.",
+      ],
     });
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -2106,7 +2108,7 @@ describe('the result', () => {
     await opened(crawled({ waitingForSpace: 1 }), 'Crawl');
 
     expect(cardOf('Not read')).toHaveTextContent(
-      'The proxy disk is short of space: 1 new or changed file waits for the next crawl.',
+      "1 new or changed file waits for the next crawl: its smaller copies don't fit on the proxy disk.",
     );
   });
 

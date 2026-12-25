@@ -9,7 +9,11 @@ public interface IUserRepository
     Task<bool> AnyByUsernameAsync(string username, CancellationToken ct);
     Task<bool> AnyByEmailAsync(string email, CancellationToken ct);
     Task<User?> FindByIdAsync(Guid id, CancellationToken ct);
-    Task<Guid?> FindSecurityStampAsync(Guid id, CancellationToken ct);
+    /// <summary>What an access token for user <paramref name="id"/> must still say, read from the committed row.</summary>
+    /// <param name="id">The user.</param>
+    /// <param name="ct">Cancels the read.</param>
+    /// <returns><see langword="null"/> when there is no such user.</returns>
+    Task<(Guid SecurityStamp, bool IsAdmin, bool MustChangePassword)?> FindAccessAsync(Guid id, CancellationToken ct);
     Task<User?> FindByCredentialAsync(string credential, CancellationToken ct);
     Task<User?> FindByUsernameAsync(string username, CancellationToken ct);
     Task<List<User>> FindAdminsAsync(int take, CancellationToken ct);
@@ -41,8 +45,9 @@ public sealed class EfUserRepository(AnichronDbContext db) : IUserRepository
     public async Task<User?> FindByIdAsync(Guid id, CancellationToken ct)
         => await db.Users.FindAsync([id], ct);
 
-    public Task<Guid?> FindSecurityStampAsync(Guid id, CancellationToken ct)
-        => db.Users.Where(u => u.Id == id).Select(u => (Guid?)u.SecurityStamp).FirstOrDefaultAsync(ct);
+    public async Task<(Guid SecurityStamp, bool IsAdmin, bool MustChangePassword)?> FindAccessAsync(Guid id, CancellationToken ct)
+        => await db.Users.Where(u => u.Id == id).Select(u => new { u.SecurityStamp, u.IsAdmin, u.MustChangePassword }).FirstOrDefaultAsync(ct)
+            is { } row ? (row.SecurityStamp, row.IsAdmin, row.MustChangePassword) : null;
 
     public Task<User?> FindByCredentialAsync(string credential, CancellationToken ct)
         => db.Users.FirstOrDefaultAsync(

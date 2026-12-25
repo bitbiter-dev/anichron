@@ -180,6 +180,7 @@ public sealed class FfmpegVideoProcessorTests
             "-color_primaries", "bt709",
             "-color_trc", "bt709",
             "-colorspace", "bt709",
+            "-a53cc", "0",
             "-f", "mp4",
             "/dev/null",
             "-y");
@@ -200,6 +201,9 @@ public sealed class FfmpegVideoProcessorTests
             "-hide_banner",
             "-loglevel", "error",
             "-f", "mov", "-protocol_whitelist", "file", "-i", "/data/originals/mira/clip.mov",
+            "-map_metadata", "-1",
+            "-map_chapters", "-1",
+            "-sn", "-dn",
             "-vf", Scale,
             "-c:v", "h264_qsv",
             "-pix_fmt", "yuv420p",
@@ -208,6 +212,7 @@ public sealed class FfmpegVideoProcessorTests
             "-color_primaries", "bt709",
             "-color_trc", "bt709",
             "-colorspace", "bt709",
+            "-a53cc", "0",
             "-b:v", "4000k",
             "-c:a", "aac",
             "-b:a", "128k",
@@ -238,7 +243,7 @@ public sealed class FfmpegVideoProcessorTests
         var ex = (await act.Should().ThrowAsync<FfmpegException>()).Which;
         ex.ExitCode.Should().Be(3);
         ex.Stderr.Should().Be("boom\n");
-        ex.Message.Should().StartWith("boom\nFFmpeg exited with code 3: /usr/bin/ffmpeg -hide_banner -loglevel error -f mov -protocol_whitelist file -i /src/video.mp4 -vf ");
+        ex.Message.Should().StartWith("boom\nFFmpeg exited with code 3: /usr/bin/ffmpeg -hide_banner -loglevel error -f mov -protocol_whitelist file -i /src/video.mp4 -map_metadata ");
     }
 
     // ==========================================================================

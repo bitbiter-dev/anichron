@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Worker.Ingestion.Proxy;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -57,6 +58,6 @@ public sealed class WorkerImage : IAsyncLifetime
     private sealed class DockerExec(SystemProcessLauncher host, string containerId) : IProcessLauncher
     {
         public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, CancellationToken ct)
-            => host.RunAsync("docker", ["exec", containerId, fileName, .. arguments], ct);
+            => host.RunAsync("docker", ["exec", containerId, fileName, .. arguments], ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
     }
 }

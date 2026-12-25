@@ -345,7 +345,8 @@
       "signInCooldown": "Too many wrong current passwords. Wait for the countdown, then try again.",
       "tooShort": "This password is too short.",
       "tooLong": "This password is too long.",
-      "pwned": "This password has appeared in a data breach. Choose another."
+      "pwned": "This password has appeared in a data breach. Choose another.",
+      "unchanged": "The new password is the current one. Choose another."
     }
   },
   "startFailed": {
@@ -484,9 +485,9 @@
             "skippedLinks": "Links",
             "skippedFailing": "Waiting to retry",
             "waitingForSpace": "Waiting for space",
-            "shortOfSpace_one": "The proxy disk is short of space: {{count, number}} new or changed file waits for the next crawl.",
-            "shortOfSpace_other": "The proxy disk is short of space: {{count, number}} new or changed files wait for the next crawl.",
-            "info": "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again. A file waiting for space is new or changed, but the disk for its smaller copies is short of space; the next crawl reads it."
+            "shortOfSpace_one": "{{count, number}} new or changed file waits for the next crawl: its smaller copies don't fit on the proxy disk.",
+            "shortOfSpace_other": "{{count, number}} new or changed files wait for the next crawl: their smaller copies don't fit on the proxy disk.",
+            "info": "Failed files couldn't be read this time. Skipped files are not failures: unsupported files aren't photos or videos, links aren't followed, and a file that failed before waits a while before it's tried again. A file waiting for space is new or changed, but its smaller copies don't fit on the proxy disk; the next crawl tries again."
           },
           "duplicates": {
             "title": "Duplicates",
@@ -594,6 +595,7 @@
       "serves": "Serves",
       "allUsers": "All users",
       "lastSeen": "Last seen",
+      "shortOfSpace": "Proxy disk almost full: {{free, number(maximumFractionDigits: 1)}} GB free. New photos and videos wait until there's more space.",
       "none": "No Worker has reported yet.",
       "failed": "Couldn't load the Workers.",
       "openFailed": "Couldn't open the Worker's item.",

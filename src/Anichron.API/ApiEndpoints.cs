@@ -1,4 +1,5 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Endpoints.Admin;
 using Anichron.API.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 

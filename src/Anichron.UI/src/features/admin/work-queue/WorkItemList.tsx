@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import type { WorkItem } from '../../../api/work-items';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { Band } from '../../../shared/ui/Band';
 import { Failed, MoreFailed } from '../../../shared/ui/Failed';
 import { Sentinel } from '../../../shared/ui/Sentinel';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { Folded } from '../../../shared/ui/Folded';
-import type { WorkItemGroup } from '../../../api/work-items';
+import type { WorkItemGroup } from '../../../api/admin/work-items';
 import { Cancel, Opened, Progress, StatusIcon, Summary, titleButton, When } from './parts';
 import { useCard } from './use-card';
 import { type WorkItemListScreen, useList } from './use-list';

@@ -1,21 +1,12 @@
 using Anichron.Worker.Ingestion.Extraction;
 using System.Buffers.Binary;
 using System.Text;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Extraction;
 
 public sealed class HeifPrimaryItemTests
 {
-    private static byte[] Box(string type, params byte[][] body)
-    {
-        var payload = body.SelectMany(part => part).ToArray();
-        var box = new byte[8 + payload.Length];
-        BinaryPrimitives.WriteUInt32BigEndian(box, (uint)box.Length);
-        Encoding.ASCII.GetBytes(type).CopyTo(box, 4);
-        payload.CopyTo(box, 8);
-        return box;
-    }
-
     private static byte[] FullBox(string type, byte version, uint flags, params byte[][] body)
         => Box(type, [UInt32(((uint)version << 24) | flags), .. body]);
 
@@ -23,13 +14,6 @@ public sealed class HeifPrimaryItemTests
     {
         var bytes = new byte[2];
         BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)value);
-        return bytes;
-    }
-
-    private static byte[] UInt32(uint value)
-    {
-        var bytes = new byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
         return bytes;
     }
 

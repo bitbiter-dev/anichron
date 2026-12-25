@@ -5,8 +5,9 @@
 # the run's finished jobs. A job that failed, was cancelled or timed out opens
 # the issue, assigned to <assignee> in the Engineering Process milestone and
 # labelled ready-for-agent and high-priority, or comments on the open one. A
-# run with no such job closes the open one. Needs `gh` authenticated (GH_TOKEN
-# in CI).
+# run with no such job closes the open one. The open one is one GitHub Actions
+# opened, never another account's of that title. Needs `gh` authenticated
+# (GH_TOKEN in CI).
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then
@@ -22,8 +23,8 @@ run=$(gh run view "$run_id" --json url,jobs) || { echo "cannot read run $run_id"
 url=$(jq -r .url <<<"$run")
 failed=$(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | "- `\(.name)`: \(.conclusion)"' <<<"$run")
 
-open=$(gh issue list --state open --limit 1000 --json number,title \
-  | jq -r --arg title "$title" '[.[] | select(.title == $title)][0].number // empty')
+open=$(gh issue list --state open --limit 1000 --json number,title,author \
+  | jq -r --arg title "$title" '[.[] | select(.title == $title and .author.login == "app/github-actions")][0].number // empty')
 
 if [ -z "$failed" ]; then
   if [ -n "$open" ]; then

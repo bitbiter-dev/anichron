@@ -123,6 +123,33 @@ public sealed class RefreshTokenRepositoryTests
     }
 
     [Fact]
+    public async Task FindByHashAsync_RotatedToken_TracksItsSuccessorForTheSave()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var name = Guid.NewGuid().ToString();
+        var user = MakeUser();
+        var successor = MakeToken(user.Id, "next");
+        var rotated = MakeToken(user.Id, "rotated", revokedAt: Epoch);
+        rotated.ReplacedById = successor.Id;
+        await using (var seed = AnichronDbContexts.InMemory(name))
+        {
+            seed.Users.Add(user);
+            seed.RefreshTokens.AddRange(successor, rotated);
+            await seed.SaveChangesAsync(ct);
+        }
+
+        await using (var db = AnichronDbContexts.InMemory(name))
+        {
+            var found = await new EfRefreshTokenRepository(db).FindByHashAsync("rotated", ct);
+            found!.ReplacedBy!.RevokedAt = Epoch + Duration.FromSeconds(5);
+            await db.SaveChangesAsync(ct);
+        }
+
+        await using var check = AnichronDbContexts.InMemory(name);
+        (await check.RefreshTokens.SingleAsync(t => t.Id == successor.Id, ct)).RevokedAt.Should().Be(Epoch + Duration.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task FindByHashAsync_UnknownHash_ReturnsNull()
     {
         var ct = TestContext.Current.CancellationToken;

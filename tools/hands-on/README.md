@@ -15,7 +15,7 @@ The device `ios-floor-simulator` is a simulator on this Mac: `scripts/floor-simu
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
   - `wait`: seconds the wizard's timer counts down (`t`); the `text` says "wait for the timer", never the duration.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
-- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/testbed.sh arities` lists (`checkable` in it, and every scenario).
+- `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/testbed.sh arities` lists (those marked `check` in its `commands`, and every scenario).
   - A state a check needs comes from one of them, never from a step in `startIn`, so a second run or a second device answers the same. `scripts/testbed.sh --help` says what each does.
 
 An instruction that holds for a whole area goes in its `summary`; one for a single check, in that check's `text`.

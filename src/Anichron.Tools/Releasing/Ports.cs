@@ -31,9 +31,14 @@ internal sealed record ReleaseRun(long DatabaseId, string Status, string Conclus
 internal sealed record GateCheck(string Status, string? Conclusion, DateTimeOffset? StartedAt);
 
 /// <summary>What <c>scripts/release-images.sh</c> says of a commit's images.</summary>
-/// <param name="Tag">Their <c>sha-</c> tag, or <c>null</c> when they can't be released.</param>
+/// <param name="Images">The images, or <c>null</c> when they can't be released.</param>
 /// <param name="Problem">Why not.</param>
-internal sealed record ImagesAnswer(string? Tag, string Problem);
+internal sealed record ImagesAnswer(PublishedImages? Images, string Problem);
+
+/// <summary>A commit's published images.</summary>
+/// <param name="Tag">Their <c>sha-</c> tag.</param>
+/// <param name="Digests">Each image's repository and digest, which stay equal only while the tag isn't overwritten.</param>
+internal sealed record PublishedImages(string Tag, string Digests);
 
 /// <summary>What <c>scripts/hands-on.sh floor</c> says of a commit; it passed when both lists are empty.</summary>
 /// <param name="Commit">The commit.</param>

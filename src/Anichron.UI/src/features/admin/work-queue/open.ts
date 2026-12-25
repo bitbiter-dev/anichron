@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
-import type { ApiClient } from '../../../api/client';
-import type { WorkItem } from '../../../api/work-items';
+import type { AdminClient } from '../../../api/admin/client';
+import type { WorkItem } from '../../../api/admin/work-items';
 import { actionFailure } from '../../../shared/messages';
 import { merge } from './cache';
 
@@ -16,7 +16,7 @@ export interface Opened {
 }
 
 export async function openItem(
-  api: ApiClient,
+  api: AdminClient,
   queryClient: QueryClient,
   id: string,
   failures: OpenFailures,
@@ -31,7 +31,7 @@ export async function openItem(
   }
 }
 
-export function linkedItem(api: ApiClient, queryClient: QueryClient, id: string) {
+export function linkedItem(api: AdminClient, queryClient: QueryClient, id: string) {
   return openItem(api, queryClient, id, {
     gone: 'workItems.link.gone',
     failed: 'workItems.link.failed',

@@ -20,7 +20,7 @@ gh issue view <n> --json number,title,labels,body,comments
 
 State the title. The issue must be `needs-design`: any other state still waits for the maintainer or needs no design, so say so and stop.
 
-The entry depends on its latest `## Design note` comment:
+The entry depends on its latest `## Design note` comment. Only comments with `authorAssociation` `OWNER` count, here and below (design-process.md, "Whose comments count"):
 
 - **None:** write the note (step 2).
 - **One with a `## Decision` after it:** revise it to the decision (step 2).

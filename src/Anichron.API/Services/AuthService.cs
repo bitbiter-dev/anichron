@@ -166,7 +166,7 @@ public sealed class AuthService(
             if (user is not null)
                 renew(guidFactory.NewGuid());
             if (rawToken is not null)
-                await tokenService.RevokeAsync(rawToken, ct);
+                await tokenService.RevokeAsync(userId, rawToken, ct);
             return user;
         }, ct);
 
@@ -202,6 +202,9 @@ public sealed class AuthService(
             return new AccessTokenStale();
 
         await signInFailures.ClearAsync([loaded.Username], ct);
+
+        if (newPassword == currentPassword)
+            return new PasswordUnchanged();
 
         var rejected = await validator.ValidatePasswordAsync(newPassword, ct);
         if (rejected is not null)

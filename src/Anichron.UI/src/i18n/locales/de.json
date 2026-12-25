@@ -345,7 +345,8 @@
       "signInCooldown": "Zu viele falsche aktuelle Passwörter. Warte den Countdown ab und versuche es dann erneut.",
       "tooShort": "Dieses Passwort ist zu kurz.",
       "tooLong": "Dieses Passwort ist zu lang.",
-      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes."
+      "pwned": "Dieses Passwort ist bei einem Datenleck aufgetaucht. Wähle ein anderes.",
+      "unchanged": "Das neue Passwort ist das aktuelle. Wähle ein anderes."
     }
   },
   "startFailed": {
@@ -484,9 +485,9 @@
             "skippedLinks": "Links",
             "skippedFailing": "Wartet auf neuen Versuch",
             "waitingForSpace": "Wartet auf Platz",
-            "shortOfSpace_one": "Auf dem Proxy-Datenträger ist zu wenig Platz: {{count, number}} neue oder geänderte Datei wartet auf den nächsten Crawl.",
-            "shortOfSpace_other": "Auf dem Proxy-Datenträger ist zu wenig Platz: {{count, number}} neue oder geänderte Dateien warten auf den nächsten Crawl.",
-            "info": "Fehlgeschlagene Dateien konnten diesmal nicht gelesen werden. Übersprungene Dateien sind keine Fehler: Nicht unterstützte Dateien sind keine Fotos oder Videos, Links werden nicht verfolgt, und eine Datei, die schon einmal fehlschlug, wartet eine Weile, bevor sie erneut versucht wird. Eine Datei, die auf Platz wartet, ist neu oder geändert, aber auf dem Datenträger für ihre kleineren Kopien ist zu wenig Platz; der nächste Crawl liest sie."
+            "shortOfSpace_one": "{{count, number}} neue oder geänderte Datei wartet auf den nächsten Crawl: Ihre kleineren Kopien passen nicht auf den Proxy-Datenträger.",
+            "shortOfSpace_other": "{{count, number}} neue oder geänderte Dateien warten auf den nächsten Crawl: Ihre kleineren Kopien passen nicht auf den Proxy-Datenträger.",
+            "info": "Fehlgeschlagene Dateien konnten diesmal nicht gelesen werden. Übersprungene Dateien sind keine Fehler: Nicht unterstützte Dateien sind keine Fotos oder Videos, Links werden nicht verfolgt, und eine Datei, die schon einmal fehlschlug, wartet eine Weile, bevor sie erneut versucht wird. Eine Datei, die auf Platz wartet, ist neu oder geändert, aber ihre kleineren Kopien passen nicht auf den Proxy-Datenträger; der nächste Crawl versucht es erneut."
           },
           "duplicates": {
             "title": "Duplikate",
@@ -594,6 +595,7 @@
       "serves": "Bedient",
       "allUsers": "Alle Benutzer",
       "lastSeen": "Zuletzt gesehen",
+      "shortOfSpace": "Proxy-Datenträger fast voll: {{free, number(maximumFractionDigits: 1)}} GB frei. Neue Fotos und Videos warten, bis wieder mehr Platz ist.",
       "none": "Noch kein Worker hat sich gemeldet.",
       "failed": "Die Worker konnten nicht geladen werden.",
       "openFailed": "Die Aufgabe des Workers konnte nicht geöffnet werden.",

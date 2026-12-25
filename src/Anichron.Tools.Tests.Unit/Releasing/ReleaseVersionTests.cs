@@ -21,7 +21,7 @@ public sealed class ReleaseVersionTests
         Meanings("v1.0.0-alpha.1").Should().Equal("another dry run of the release path, not for use", "the first beta");
         Meanings("v1.0.0-beta.1").Should().Equal("another beta", "the stable release");
         Meanings("v1.0.0").Should().Equal(
-            "major: an upgrade needs manual action, a configuration change or a break in ADR 0022's data promise",
+            "major: an upgrade needs manual action, a configuration change, or gives up something people made",
             "minor: new features",
             "patch: fixes only");
     }

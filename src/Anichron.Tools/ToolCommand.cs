@@ -8,6 +8,7 @@ using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Releasing;
 using Anichron.Tools.Reports;
+using Anichron.Tools.Terminal;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools;
@@ -24,6 +25,9 @@ internal sealed record ToolSeams(
 {
     /// <summary><see cref="Log"/> with the tool's name before each line, for what the tool says itself.</summary>
     public TextWriter Say { get; init; } = Log;
+
+    /// <summary>Colours what a person reads; off unless the process has a terminal.</summary>
+    public Ink Ink { get; init; } = new(false);
 }
 
 /// <summary>A tool's entry point: runs it on its arguments, and returns its exit code.</summary>
@@ -84,7 +88,7 @@ internal static class ToolCommand
         }
         catch (ToolStopException stop)
         {
-            await say.WriteLineAsync(stop.Message.AsMemory(), CancellationToken.None);
+            await say.WriteLineAsync(seams.Ink.Error(stop.Message).AsMemory(), CancellationToken.None);
             return ct.IsCancellationRequested && !stop.OutlastsSignal ? signalCode() : stop.ExitCode;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

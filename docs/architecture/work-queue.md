@@ -23,6 +23,8 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
   - It counts as running while the lease holds, so it stops counting when its items' leases become recoverable. The API compares the lease with its own clock: Workers and API need synchronised clocks, as lease recovery already does.
   - `GET /api/v1/admin/workers` lists them (`IWorkerPresenceReader`). The picker's `served` is `WorkerCoverage.Serves`, the claim's scope rule restated over the running Workers.
   - A running Worker's `current` item is the `Running` item whose `ClaimedBy` is its name and whose lease holds, the latest started first. `ClaimedBy` and the presence name both come from `WorkerName.Of`.
+  - Each beat carries the proxy disk's free bytes while it is short of space for that Worker (`ProxyDiskSpace.IsShort`), else null. A measurement that fails costs only the figure, never the beat.
+  - `GET admin/workers` sends it as `shortOfSpaceFreeBytes` while the Worker runs, and the Workers band warns with the lowest (`features/admin/proxy-disk.ts`). `healthz` reports `proxyStorage` as `degraded` while any running Worker has one (`IsProxyDiskShortAsync`).
   - A stable `hostname:` keeps the name across a container recreate. `WorkItemRetention` forgets rows expired past retention.
 - **Superseded:** an item handed back (release or recovery) while another with its key is queued ends `Cancelled`.
 - **Queueing work:** a queueable kind is a per-config kind an admin queues, one whose payload implements `IQueueablePayload<TSelf>` (`QueueableWork`). An admin queues it for an enabled storage config through `POST /api/v1/admin/work-items`; the picker leaves disabled configs out.
@@ -52,7 +54,8 @@ Kinds: `WorkKind`, one payload each (`Payloads.cs`). The periodic ones implement
 An admin disables, enables or removes a config through `admin/storage-configs` (`StorageConfigEndpoints`), each through `IStorageConfigStopper`; an enable that went ahead queues a crawl (`AdminStorageConfigService.EnableAsync`).
 
 - `EfStorageConfigStopper` runs each in one transaction that locks the config row. A stop marks it disabled (and removing), cancels its work through `IWorkItemCanceller.CancelForConfigAsync`, and, when removing with nothing running, deletes it. What to write and answer is `StopDecision`.
-- **Lock order: user, then config, then item.** Every write that locks more than one of them follows it, or passes over locked rows so it never waits. A write locking a user or config before its own row does so through `LockOrder`. `LockOrderTests` has a test per known cycle; a new locker adds its own.
+- **Lock order: user, then config, then item.** Every write that locks more than one of them follows it, or passes over locked rows so it never waits. `LockOrderTests` has a test per known cycle; a new locker adds its own.
+  - A write locking a user or config before its own row does so through `LockOrder`. These take their own locks, in the same order: `EfStorageConfigStopper`, `EfStorageConfigRemovals`, the claim (`EfWorkItemStore`) and `EfUserRepository.ChangeAccountAsync`.
   - The claim share-locks the configs with queued work before an item, and passes over a config that is locked, such as one being stopped.
   - A release or a recovered lease returns each item in a transaction of its own, so it holds one item's locks at a time (`EfWorkItemStore.TryReturnToQueueAsync`). A recovery that keeps colliding is logged and left for the next tick.
   - The removal tick (`IStorageConfigRemovals.CompleteAsync`) and retention (`DeleteFinishedBeforeAsync`) pass over locked rows; the next run picks them up.

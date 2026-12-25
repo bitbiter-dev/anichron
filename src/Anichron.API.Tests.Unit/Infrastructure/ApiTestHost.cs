@@ -1,6 +1,8 @@
 using Anichron.API.Endpoints;
+using Anichron.API.Endpoints.Admin;
 using Anichron.API.Infrastructure;
 using Anichron.API.Services;
+using Anichron.API.Services.Admin;
 using Anichron.Core.Data.Repository;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -44,6 +46,7 @@ internal static class ApiTestHost
         configure(builder);
         var app = builder.Build();
         app.UseApiProblems();
+        app.UseUnroutedAnswers();
         if (rateLimited)
             app.UseRateLimiter();
         app.UseAuthentication();

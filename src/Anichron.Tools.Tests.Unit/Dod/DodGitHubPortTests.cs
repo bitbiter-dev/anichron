@@ -22,22 +22,23 @@ public sealed class DodGitHubPortTests
     {
         Answers(/*lang=json,strict*/ """
             {"headRefOid":"h","title":"t","body":"x",
-             "comments":[{"author":{"login":"ann"},"body":"one","url":"u1"},{"author":null,"body":"two","url":"u2"}],
+             "comments":[{"author":{"login":"ann"},"authorAssociation":"OWNER","body":"one","url":"u1"},{"author":null,"authorAssociation":"NONE","body":"two","url":"u2"},
+                         {"author":{"login":"bob"},"authorAssociation":"COLLABORATOR","body":"three","url":"u3"}],
              "closingIssuesReferences":[{"number":7},{"number":9}]}
             """);
 
         (await gh.PullRequestAsync(42, CancellationToken.None)).Should().BeEquivalentTo(
-            new PullRequest("h", "t", "x", [new Comment("ann", "one", "u1"), new Comment("", "two", "u2")], [7, 9]));
+            new PullRequest("h", "t", "x", [new Comment("ann", true, "one", "u1"), new Comment("", false, "two", "u2"), new Comment("bob", false, "three", "u3")], [7, 9]));
         arguments.Should().Equal("pr", "view", "42", "--json", "headRefOid,title,body,comments,closingIssuesReferences");
     }
 
     [Fact]
     public async Task Issue_ReadsItsTextAndComments()
     {
-        Answers(/*lang=json,strict*/ """{"number":7,"title":"t","body":"x","comments":[{"author":{"login":"ann"},"body":"one","url":"u1"}]}""");
+        Answers(/*lang=json,strict*/ """{"number":7,"title":"t","body":"x","comments":[{"author":{"login":"ann"},"authorAssociation":"OWNER","body":"one","url":"u1"}]}""");
 
         (await gh.IssueAsync(7, CancellationToken.None)).Should().BeEquivalentTo(
-            new Issue(7, "t", "x", [new Comment("ann", "one", "u1")]));
+            new Issue(7, "t", "x", [new Comment("ann", true, "one", "u1")]));
         arguments.Should().Equal("issue", "view", "7", "--json", "number,title,body,comments");
     }
 

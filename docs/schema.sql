@@ -134,6 +134,7 @@ CREATE TABLE "WorkerPresences" (
     "ExpiresAt" timestamp with time zone NOT NULL,
     "AbandonedKind" text,
     "AbandonedOwnerName" text,
+    "ShortOfSpaceFreeBytes" bigint,
     CONSTRAINT "PK_WorkerPresences" PRIMARY KEY ("Name"),
     CONSTRAINT "FK_WorkerPresences_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
@@ -144,6 +145,7 @@ COMMENT ON COLUMN "WorkerPresences"."LastSeenAt" IS 'The Worker''s last beat, or
 COMMENT ON COLUMN "WorkerPresences"."ExpiresAt" IS 'The Worker counts as running until then: a lease past its last beat, or its graceful stop.';
 COMMENT ON COLUMN "WorkerPresences"."AbandonedKind" IS 'WorkKind, as text, of the item the Worker stopped for at LastSeenAt because the item did not stop within the cancel grace; null otherwise. A snapshot, so it outlives the item. The next beat clears it.';
 COMMENT ON COLUMN "WorkerPresences"."AbandonedOwnerName" IS 'The username owning that item''s storage config, a snapshot taken at the stop; null for an unscoped item or none. The next beat clears it.';
+COMMENT ON COLUMN "WorkerPresences"."ShortOfSpaceFreeBytes" IS 'The proxy disk''s free bytes at the last beat, while no more than this Worker''s reserve was free; null while there is enough, or when the measurement failed. Only the Worker knows its reserve, so it applies the rule and the API reads the outcome. Read only while the Worker runs.';
 
 
 CREATE TABLE "IngestionFailures" (

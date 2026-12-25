@@ -49,7 +49,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
-- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`); the full `dotnet format --verify-no-changes` runs only in CI.
+- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds; the full `dotnet format --verify-no-changes` runs only in CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
 - While working, run only the tests you touched. No hook runs integration or mutation tests; run those yourself when your change needs them.
 
@@ -58,7 +58,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 **Unit or integration?**
 
 - Integration (`Anichron.Tests.Integration`) only for behaviour that needs real PostgreSQL: `ExecuteUpdate`/`ExecuteDelete`, transactions, advisory locks, row locking, constraint and partial-index enforcement.
-- Two other integration checks: real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster; and Linux real-filesystem behaviour (`Originals/`, `ProxyDisks/`, `LinuxFact`), how the Worker opens originals and measures the proxy disk.
+- Two other integration checks: real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster, and what a proxy keeps of its source; and Linux real-filesystem behaviour (`Originals/`, `ProxyDisks/`, `LinuxFact`), how the Worker opens originals and measures the proxy disk.
 - Everything else is unit, a query's SQL shape included (`ToQueryString()` on `AnichronDbContexts.NpgsqlModel()`).
 - Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated, connected as the hosts' runtime role) or `CreateDatabaseAsync` (empty, as the owner). Only a test of the migration or the role takes `CreateMigratedDatabaseAsOwnerAsync`.
 - Members covered only there keep their `// Stryker disable all` and ADR 0005 row.
@@ -73,6 +73,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 - **Logging:** `FakeLogger<T>`.
 - **EF:** `AnichronDbContexts.InMemory(...)` for data, `NpgsqlModel()` for model and SQL assertions; `freshModel: true` wherever a test asserts on the model.
 - **DI scopes:** `ScopeFactories.Providing(...)`, a real container.
+- **Users:** `TestUsers.New(...)`; name only the fields the test is about.
 
 **Architecture rules** live in `Anichron.Architecture.Tests.Unit` (ArchUnitNET). Adding one: `.claude/docs/design-process.md`, "Adding an architecture rule".
 
@@ -111,7 +112,7 @@ Mutants that flip between runs:
 - **Commands** are the `package.json` scripts, run from `src/Anichron.UI`. `pnpm dev` proxies `/api` to `http://localhost:5207`.
 - **API contract change** (an `ErrorCodes` constant included): run `scripts/derive.sh openapi`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
 - **Hooks:** a commit with a UI file runs prettier and ESLint on the staged files, and `typecheck` (incremental) and `depcruise` on the whole project.
-- **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's API image. Locally, build `anichron-api:e2e` and start `src/docker-compose.e2e.yml` (its header has the commands).
+- **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's images, one job per browser engine. Locally, build `anichron-api:e2e` and start `src/docker-compose.e2e.yml` (its header has the commands).
 
 **Session:** before any route renders, the app refreshes once and holds the session and user in memory. `src/api/session.ts` renews it with one single-flight refresh on a schedule and when visible again. A `401` from refresh signs out; a `401` from logout refreshes and retries once. Other failed starts show `src/app/StartFailed.tsx`. Data calls live apart, one module per area (`docs/architecture/ui-api.md`).
 
@@ -151,7 +152,7 @@ Mutants that flip between runs:
 
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
 - `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
-- Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`.
+- Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`. One that declares none needs a signed-in user (the fallback policy); a signed-out route says `AllowAnonymous`.
 - An endpoint takes its caller as an `AccessToken` parameter, never from the principal (`only-security-reads-the-principal`).
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 
@@ -210,7 +211,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 ## Conventions
 
 - **Enforced by the build** (`TreatWarningsAsErrors`, `src/.editorconfig`, central package management, `dotnet format`): file-scoped namespaces matching the folder, `camelCase` private fields without underscore in production code, `I`-prefixed interfaces, 4 spaces, LF, `AnalysisMode=Recommended`, package versions only in `Directory.Packages.props`. Fix the code, don't suppress the rule.
-- **Lock files:** CI restores in locked mode. After a package bump, run `dotnet restore src --force-evaluate` and commit every changed `packages.lock.json`, the test projects that reach a package through a project reference included. Renovate does this itself (`renovate.json5`).
+- **Lock files:** CI and the image builds restore in locked mode. After a package bump, run `dotnet restore src --force-evaluate` and commit every changed `packages.lock.json`, the test projects that reach a package through a project reference included. Renovate does this itself (`renovate.json5`).
 - **XML doc comments** only when they add information beyond the name. A summary needs a `<param>` per parameter (RCS1141); short ones are fine.
 
 ## Multi-User Design

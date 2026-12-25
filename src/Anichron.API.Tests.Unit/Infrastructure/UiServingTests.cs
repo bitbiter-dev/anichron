@@ -1,4 +1,5 @@
 using Anichron.API.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,9 +17,14 @@ public sealed class UiServingTests
         var builder = ApiTestHost.CreateBuilder(webRoot);
         builder.WebHost.UseTestServer();
         builder.Services.AddProblemDetails();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        builder.Services.AddAuthorizationPolicies();
         var app = builder.Build();
         app.UseApiProblems();
         app.UseUi();
+        app.UseUnroutedAnswers();
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.MapApiEndpoints();
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;

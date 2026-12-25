@@ -4,7 +4,8 @@
 # Reads `gh issue view <n> --json number,labels,body,comments` on stdin and
 # checks that a `ready-for-agent` issue carries the parts that
 # .claude/docs/design-process.md ("What every issue carries") requires: a first
-# caller and a design part, in the issue body or in an `## Agent Brief` comment.
+# caller and a design part, in the issue body or in an `## Agent Brief` comment
+# the repository owner's account wrote.
 # A design part that names the Decision needs a non-empty `## Decision` there too.
 #
 # Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
@@ -21,7 +22,7 @@ labels=$(jq -r '[.labels[]?.name] | join("\n")' <<<"$issue")
 grep -qx 'ready-for-agent' <<<"$labels" || exit 0
 grep -q '^epic:' <<<"$labels" && exit 0
 
-texts=$(jq -r '[.body // ""] + [.comments[]?.body | select(test("(?m)^## Agent Brief"))] | join("\n\n## \n\n")' <<<"$issue")
+texts=$(jq -r '[.body // ""] + [.comments[]? | select(.authorAssociation == "OWNER") | .body | select(test("(?m)^## Agent Brief"))] | join("\n\n## \n\n")' <<<"$issue")
 
 # The text of a `## <name>` section and of every `**<name>:**` field line,
 # matched case-insensitively, with an optional trailing colon on the heading and

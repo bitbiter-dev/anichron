@@ -1,5 +1,6 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
+using Anichron.Tools.Terminal;
 using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.Tests.Unit.Stryker;
 
@@ -61,6 +62,16 @@ public sealed class ToolCommandTests : IAsyncDisposable
         given.Should().Equal("a", "b");
         seams.Should().Be(Seams with { Say = seams.Say });
         log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhyAToolStopped_IsRed_OnATerminal()
+    {
+        (await ToolCommand.RunAsync(
+            [("tool", (_, _, _) => throw new ToolStopException("no"))], ["tool"], Seams with { Ink = new Ink(true) }, () => Signal, CancellationToken.None))
+            .Should().Be(1);
+
+        log.ToString().Should().Be($"tool: \u001b[31mno\u001b[0m{Environment.NewLine}");
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Anichron.Tools.Processes;
+using Anichron.Tools.Terminal;
 using System.Text.Json;
 
 namespace Anichron.Tools.Releasing;
@@ -7,15 +8,17 @@ namespace Anichron.Tools.Releasing;
 /// <param name="runner">Runs them.</param>
 /// <param name="root">The checkout's root.</param>
 /// <param name="output">Where the output the maintainer sees goes.</param>
-internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWriter output) : IReleaseScripts
+/// <param name="ink">Whether a script colours what it shows.</param>
+internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWriter output, Ink ink) : IReleaseScripts
 {
     public async Task<ImagesAnswer> ImagesAsync(string commit, string? version, CancellationToken ct)
     {
         string[] free = version is null ? [] : ["--version", version];
         var result = await runner.RunAsync(Script("release-images.sh"), [.. free, commit], root, ct);
-        return result.ExitCode == 0
-            ? new ImagesAnswer(result.StandardOutput.Split('\t')[1], "")
-            : new ImagesAnswer(null, result.StandardError.TrimEnd());
+        if (result.ExitCode != 0)
+            return new ImagesAnswer(null, result.StandardError.TrimEnd());
+        var images = result.StandardOutput.TrimEnd().Split('\n').Select(line => line.Split('\t')).ToList();
+        return new ImagesAnswer(new PublishedImages(images[0][1], string.Join(", ", images.Select(image => $"{image[0]}@{image[2]}"))), "");
     }
 
     public async Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct)
@@ -33,7 +36,7 @@ internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWri
     public Task<bool> IsSignedAsync(string tag, CancellationToken ct) => ShownAsync("release-signature.sh", [tag], ct);
 
     private async Task<bool> ShownAsync(string script, IReadOnlyList<string> arguments, CancellationToken ct)
-        => await runner.StreamAsync(Script(script), arguments, root, output, ct) == 0;
+        => await runner.StreamAsync("env", [$"ANICHRON_COLOR={(ink.IsOn ? "1" : "")}", Script(script), .. arguments], root, output, ct) == 0;
 
     private string Script(string name) => Path.Combine(root, "scripts", name);
 }

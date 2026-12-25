@@ -1,10 +1,12 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Releasing;
+using Anichron.Tools.Terminal;
 using Anichron.Tools.Tests.Unit.Terminal;
 using static Anichron.Tools.Tests.Unit.Releasing.FakeRepository;
 
 namespace Anichron.Tools.Tests.Unit.Releasing;
 
-public sealed class WizardTests : IDisposable
+public sealed class WizardTests : IAsyncDisposable
 {
     private const string Alpha2 = "v1.0.0-alpha.2";
     private const string FirstVersion = "1\n";
@@ -14,21 +16,36 @@ public sealed class WizardTests : IDisposable
     private const string Sign = "\n";
     private const string NoNote = "n";
     private const string Publish = "\n";
-    private const string Stopped = "\nStopped. scripts/release-wizard.sh goes on from here.\n";
+    private const string Stopped = "\nStopped. Run scripts/release-wizard.sh again to go on from here.\n";
 
     private readonly ScratchDirectory home = new(Path.GetTempPath(), "release-");
     private readonly FakeRepository repository = new();
-    private readonly JumpingClock clock = new();
+    private readonly Timeline timeline = new();
+    private Ink ink = new(false);
     private string output = "";
 
     public WizardTests()
     {
-        clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 5, 0, TimeSpan.Zero));
+        timeline.Clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 5, 0, TimeSpan.Zero));
         Signers("hardware namespaces=\"git\" sk-ssh-ed25519@openssh.com AAAAhard mira");
         Key("id_hardware", "sk-ssh-ed25519@openssh.com AAAAhard mira");
     }
 
-    public void Dispose() => home.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        await timeline.DisposeAsync();
+        home.Dispose();
+    }
+
+    private async Task PollAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await timeline.ExpectAsync(new TimerArmed(Publication.Poll));
+            timeline.Clock.Advance(Publication.Poll);
+            await timeline.ExpectAsync(new TimerFired(Publication.Poll));
+        }
+    }
 
     private void Signers(params string[] lines) => repository.DefaultSigners = $"# keys\n{string.Join('\n', lines)}\n";
 
@@ -40,12 +57,12 @@ public sealed class WizardTests : IDisposable
         File.WriteAllText(Path.Combine(SshFolder, $"{name}.pub"), text + "\n");
     }
 
-    private Task<int> RunAsync(params object[] keys) => RunSignalledAsync(CancellationToken.None, keys);
+    private Task<int> RunAsync(params object[] keys) => RunSignalledAsync(timeline.Lifetime, keys);
 
     private async Task<int> RunSignalledAsync(CancellationToken signal, params object[] keys)
     {
         await using var writer = new StringWriter();
-        var seams = new ReleaseSeams(new ScriptedKeys(keys), writer, repository, repository, repository, clock);
+        var seams = new ReleaseSeams(new ScriptedKeys(keys), writer, repository, repository, repository, timeline.Clock, ink);
         var code = await Dispatched.RunAsync(
             "release-wizard", ct => Wizard.RunAsync(home.Path, seams, ct), writer, signal);
         output = writer.ToString().ReplaceLineEndings("\n");
@@ -56,7 +73,7 @@ public sealed class WizardTests : IDisposable
 
     private static ReleaseRecord Release(string tag = Alpha2, int commit = 2) => new(tag, Sha(commit), $"change {commit}");
 
-    private static StackResult Passed => new(DateTimeOffset.UnixEpoch, null);
+    private static StackResult Passed => new(DateTimeOffset.UnixEpoch, null, "api@sha256:1");
 
     [Fact]
     public async Task ARelease_GoesFromTheVersionToThePublishedRelease()
@@ -71,7 +88,7 @@ public sealed class WizardTests : IDisposable
             $"""
               1 v1.0.0-alpha.2  another dry run of the release path, not for use
               2 v1.0.0-beta.1  the first beta
-            Which version? Reading master's commits, their images and their reports.
+            Which version? Looking up which commits can be released.
               1 c1 change 1
               2 c2 change 2  (passed on the floor simulator)
               3 c3 change 3  (passed on the floor simulator)
@@ -82,28 +99,29 @@ public sealed class WizardTests : IDisposable
               8 c8 change 8
               9 c9 change 9
               10 c10 change 10
-            Which commit? [2] {Url} keeps this release's answers.
-            Checking the prerequisites:
-              on master, CI gate passed, images published, version free
-              every blocking check passed on the floor simulator
-            Starting the images at sha-002, as a self-hoster runs them:
-            Sign in there and set a new password. Its photos were taken in June: open a June day from the recent days, then a photo.
-            If Safari doesn't stay signed in on http://localhost, use Chrome or Firefox.
-            Does it work? y yes  n no, fail the release  q stop> y
-            The stack is gone.
-            {Alpha2} goes on {Sha(2)} change 2, signed with the hardware key. Pushing it can't be undone.
+            Which commit? [2] Your answers are kept in the release's issue: {Url}
+            Checking whether {Alpha2} can be released:
+              the commit is on master, CI passed, its images are published and the version is free
+              every blocking hands-on check passed on the floor simulator
+            Starting a test site from the images sha-002, as a self-hoster runs them. This takes a while.
+            Sign in, open a day in June from the recent days, then one of its photos.
+            If Safari doesn't keep you signed in, open the URL above in Chrome or Firefox.
+            Did all of that work? y yes  n no, fail the release  q stop> y
+            The test site is removed.
+            Next, your hardware key signs {Alpha2} on 00000000 change 2.
+            Pushing the tag starts the release and can't be undone.
             Enter sign and push  q stop> 
             Touch the key when it asks.
-            Pushed {Alpha2}.
-            What a self-hoster configures hasn't changed since v1.0.0-alpha.1.
-            Does an upgrade need an upgrade note (ADR 0022)? w write it  n none needed  q stop> n
-            Above the generated notes:
+            Signed and pushed {Alpha2}.
+            The files a self-hoster configures haven't changed since v1.0.0-alpha.1.
+            Must a self-hoster do anything by hand to upgrade? w yes, write an upgrade note  n no  q stop> n
+            The release notes start with this, above GitHub's list of changes:
 
             A dry run of the release path, not for use. Run `edge` until v1.0.0-beta.1.
 
             Enter publish {Alpha2}  e answer again  q stop> 
             Published {Alpha2}: https://github.test/{Alpha2}
-            {Alpha2} is released, and {Url} is closed.
+            {Alpha2} is released, and its issue is closed.
 
             """);
     }
@@ -128,6 +146,45 @@ public sealed class WizardTests : IDisposable
     }
 
     [Fact]
+    public async Task ACommitsNumbers_AreLeftOutOfWhatTheMaintainerReads()
+    {
+        repository.Commits[1] = repository.Commits[1] with { Subject = "fix(api): Issue (#5) stays (#12, #13) (#34)" };
+
+        await RunAsync(FirstVersion, Preselected, Works, Sign);
+
+        output.Should().Contain("  2 c2 fix(api): Issue (#5) stays  (passed").And.Contain("on 00000000 fix(api): Issue (#5) stays.\n").And.NotContain("#34");
+        repository.LastBody.Should().Contain($"{Sha(2)} fix(api): Issue (#5) stays (#12, #13) (#34)\n");
+    }
+
+    [Fact]
+    public async Task OnATerminal_ErrorsAreRed_AndWarningsYellow()
+    {
+        ink = new Ink(true);
+        repository.OpenIssues["alpha"] = [new(12, "Broken door")];
+        repository.Starts.Enqueue(false);
+        repository.Stops = false;
+
+        await RunAsync(SecondVersion, "4\n", "fine\n", "fine\n", "\n", Works, Sign);
+
+        output.Should().Contain("  \u001b[33malpha issues are still open:\u001b[0m\n    #12 Broken door\n")
+            .And.Contain("  \u001b[33mhands-on checks on the floor simulator: no finished report on this commit\u001b[0m\n")
+            .And.Contain("\u001b[31mThe test site isn't ready.\u001b[0m Enter try again")
+            .And.Contain("\u001b[31mThe test site could not be removed. Remove it with scripts/release-stack.sh stop.\u001b[0m\n")
+            .And.Contain("\u001b[33mPushing the tag starts the release and can't be undone.\u001b[0m\n");
+    }
+
+    [Fact]
+    public async Task OnATerminal_WhatBlocksTheRelease_IsRed()
+    {
+        ink = new Ink(true);
+        repository.Gate = null;
+
+        await RunAsync(FirstVersion, Preselected);
+
+        output.Should().Contain("  - \u001b[31mCI has not passed on the commit\u001b[0m\n");
+    }
+
+    [Fact]
     public async Task WithoutTheRuleset_ItRefuses()
     {
         repository.Rulesets.Clear();
@@ -135,7 +192,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion)).Should().Be(1);
 
-        output.Should().Be("release-wizard: no active ruleset lets only the repository's admins create, move and delete v* tags (ADR 0030)\n");
+        output.Should().Be("release-wizard: GitHub doesn't protect the release tags: no active ruleset lets only the repository's admins create, move and delete v* tags\n");
     }
 
     [Fact]
@@ -176,8 +233,8 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
 
-        output.Should().EndWith($"release-wizard: no key that {Sha(2)} lists in .github/release-signers has its .pub file in {SshFolder}\n")
-            .And.NotContain("Checking the prerequisites");
+        output.Should().EndWith($"release-wizard: this machine has none of the keys that may sign this commit: no key in its .github/release-signers has its .pub file in {SshFolder}\n")
+            .And.NotContain("Checking whether");
     }
 
     [Theory]
@@ -189,7 +246,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
 
-        output.Should().Contain($"no key that {Sha(2)} lists");
+        output.Should().Contain("this machine has none of the keys");
     }
 
     [Fact]
@@ -199,7 +256,8 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync(FirstVersion, Preselected);
 
-        output.Should().Contain("  1 c3 change 3  (passed on the floor simulator)\n  2 c4 change 4\n").And.Contain("Which commit? [1] ").And.NotContain("c2 ");
+        output.Should().Contain("  1 c3 change 3  (passed on the floor simulator)\n  2 c4 change 4\n").And.Contain("Which commit? [1] ")
+            .And.Contain($"Left out, as their images can't be released:\n  - c1 change 1: no image of {Sha(1)}\n  - c2 change 2: no image of {Sha(2)}\n  1 c3");
         repository.Record.Commit.Should().Be(Sha(3));
     }
 
@@ -257,12 +315,12 @@ public sealed class WizardTests : IDisposable
 
         output.Should().EndWith(
             $"""
-            Checking the prerequisites:
-              - {Sha(2)} is not on master
-              - CI gate has not passed on {Sha(2)}
-              - {Alpha2} already has a release, without a tag: https://github.test/{Alpha2}
+            Checking whether {Alpha2} can be released:
+              - the commit is not on master
+              - CI has not passed on the commit
+              - GitHub already has a release {Alpha2}, though its tag doesn't exist: https://github.test/{Alpha2}
               - 1.0.0-alpha.2 is taken
-            release-wizard: {Alpha2} can't be released yet (above): run this again once that is solved, or close {Url} to give it up
+            release-wizard: {Alpha2} can't be released yet (above). Solve that and run this again, or close {Url} to give it up
 
             """);
         repository.Changes.Should().Equal($"open Release {Alpha2}");
@@ -278,7 +336,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
 
-        output.Should().Contain("prerequisites:\n  - CI gate has not passed on").And.NotContain("Starting the images");
+        output.Should().Contain("released:\n  - CI has not passed on").And.NotContain("Starting a test site");
     }
 
     [Fact]
@@ -286,7 +344,7 @@ public sealed class WizardTests : IDisposable
     {
         await RunAsync(SecondVersion, Preselected);
 
-        output.Should().Contain("version free\n  no open alpha issue\n  every blocking");
+        output.Should().Contain("version is free\n  no open alpha issue\n  every blocking");
         repository.LastBody.Should().Contain("- **No open `alpha` issue:** none was open\n");
     }
 
@@ -298,7 +356,7 @@ public sealed class WizardTests : IDisposable
         await RunAsync(SecondVersion, Preselected, " It can wait \n");
 
         output.Should().Contain(
-            "  open alpha issues:\n    #12 Broken door\n    #13 Loose hinge\nWhy release anyway? It is public, in the release's issue. Nothing stops here: ");
+            "  alpha issues are still open:\n    #12 Broken door\n    #13 Loose hinge\nWhy release anyway? Your answer is public, in the release's issue. Enter alone stops: ");
         repository.LastBody.Should().Contain("- **No open `alpha` issue:** released anyway: It can wait\n  - #12 Broken door\n  - #13 Loose hinge\n");
         repository.Changes.Should().Contain("start sha-002");
     }
@@ -335,7 +393,7 @@ public sealed class WizardTests : IDisposable
         await RunAsync(SecondVersion, Preselected, "fine\n", "yy");
 
         output.Should().Contain("  2 v1.0.0  the stable release\n")
-            .And.Contain("Did every beta upgrade keep ADR 0022's data promise? y yes  n no  q stop> y\nIs no data-loss or privacy bug open? y yes  n no  q stop> y\n");
+            .And.Contain("Did every upgrade from a beta keep what people made, as promised? y yes  n no  q stop> y\nAre all data-loss and privacy bugs fixed? y yes  n no  q stop> y\n");
         repository.Record.PromiseKept.Should().BeTrue();
         repository.LastBody.Should().Contain("- **No open `beta` issue:** released anyway: fine\n")
             .And.Contain("- **Every beta kept the data promise, and no data-loss or privacy bug is open:** yes\n");
@@ -359,7 +417,7 @@ public sealed class WizardTests : IDisposable
     {
         await RunAsync(FirstVersion, "4\n", "no simulator yet\n");
 
-        output.Should().Contain("  floor simulator: no finished report on this commit\nWhy release anyway?");
+        output.Should().Contain("  hands-on checks on the floor simulator: no finished report on this commit\nWhy release anyway?");
         repository.LastBody.Should().Contain("- **Floor simulator:** no finished report on this commit; released anyway: no simulator yet\n");
         repository.Changes.Should().Contain("start sha-004");
     }
@@ -371,7 +429,7 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync(FirstVersion, "2\n", "seen\n");
 
-        output.Should().Contain("  floor simulator: an issue in home.scroll; no answer to session.a, session.b\n");
+        output.Should().Contain("  hands-on checks on the floor simulator: an issue in home.scroll; no answer to session.a, session.b\n");
         repository.Record.Floor!.Reason.Should().Be("seen");
     }
 
@@ -390,11 +448,11 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(Sign, NoNote, Publish)).Should().Be(0);
 
-        output.Should().StartWith($"Going on with v1.0.0 on {Sha(4)} change 4: {Url}\nChecking the prerequisites:\n")
-            .And.Contain("#14 Slow start").And.NotContain("Why release anyway").And.NotContain("Did every beta");
+        output.Should().StartWith($"Going on with v1.0.0 on 00000000 change 4: {Url}\nChecking whether v1.0.0 can be released:\n")
+            .And.Contain("#14 Slow start").And.NotContain("Why release anyway").And.NotContain("Did every upgrade");
         repository.Changes.Should().Equal($"sign v1.0.0 {Sha(4)}", "push v1.0.0", "publish v1.0.0", "close 7");
         repository.Notes.Should().Be("## What's Changed\n");
-        output.Should().Contain("The notes stay as GitHub generated them.\n");
+        output.Should().Contain("The release notes are GitHub's list of changes alone.\n");
     }
 
     [Fact]
@@ -451,7 +509,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(Publish)).Should().Be(0);
 
-        output.Should().NotContain("upgrade need").And.NotContain("Checking").And.NotContain("Waiting");
+        output.Should().NotContain("by hand").And.NotContain("Checking").And.NotContain("Waiting");
         repository.Notes.Should().Be(
             "A dry run of the release path, not for use. Run `edge` until v1.0.0-beta.1.\n\n## Upgrade note\n\nSet `X`.\n\n## What's Changed\n");
         repository.Changes.Should().Equal($"publish {Alpha2}", "close 7");
@@ -462,8 +520,8 @@ public sealed class WizardTests : IDisposable
     {
         (await RunAsync(FirstVersion, Preselected, "n", "No photos\n")).Should().Be(1);
 
-        output.Should().Contain("What is wrong? It is public, in the release's issue: ")
-            .And.EndWith($"release-wizard: the stack check failed, so {Url} is closed; the next run starts a new release\n");
+        output.Should().Contain("What is wrong? Your answer is public, in the release's issue: ")
+            .And.EndWith($"release-wizard: the test site didn't pass, so {Url} is closed. The next run starts a new release\n");
         repository.Changes.Should().Equal($"open Release {Alpha2}", "start sha-002", "stop", "give up 7");
         repository.LastBody.Should().Contain("- **Stack check:** failed, 2026-03-01 10:05 UTC: No photos\n");
     }
@@ -485,7 +543,7 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync(FirstVersion, Preselected, "\n", Works);
 
-        output.Should().Contain("The stack didn't start. Enter try again  f fail the release  q stop> ");
+        output.Should().Contain("The test site isn't ready. Enter try again  f fail the release  q stop> ");
         repository.Changes.Should().ContainInOrder("start sha-002", "start sha-002", "stop");
         repository.Record.Stack!.Problem.Should().BeNull();
     }
@@ -497,7 +555,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected, "f", "No database\n")).Should().Be(1);
 
-        output.Should().NotContain("Sign in there");
+        output.Should().NotContain("Sign in,");
         repository.LastBody.Should().Contain("No database");
         repository.Changes.Should().EndWith("give up 7");
     }
@@ -509,7 +567,7 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync(FirstVersion, Preselected, "q")).Should().Be(0);
 
-        output.Should().Contain("The stack is still there: run scripts/release-stack.sh stop.\n").And.EndWith(Stopped);
+        output.Should().Contain("The test site could not be removed. Remove it with scripts/release-stack.sh stop.\n").And.EndWith(Stopped);
         repository.Changes.Should().Equal($"open Release {Alpha2}", "start sha-002", "stop");
         repository.Record.Stack.Should().BeNull();
     }
@@ -523,7 +581,7 @@ public sealed class WizardTests : IDisposable
         (await RunSignalledAsync(signal.Token, FirstVersion, Preselected)).Should().Be(Dispatched.SignalCode);
 
         repository.Changes.Should().EndWith("stop");
-        output.Should().NotContain("The stack is still there");
+        output.Should().NotContain("could not be removed");
     }
 
     [Fact]
@@ -537,7 +595,7 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync("1\n", Sign);
 
-        output.Should().Contain("  1 touch-id (a_touch.pub)\n  2 hardware (id_hardware.pub)\nWhich key signs? ").And.Contain("signed with the touch-id key");
+        output.Should().Contain("  1 touch-id (a_touch.pub)\n  2 hardware (id_hardware.pub)\nWhich key signs? ").And.Contain("your touch-id key signs");
         repository.SignedWith!.Principal.Should().Be("touch-id");
     }
 
@@ -586,6 +644,19 @@ public sealed class WizardTests : IDisposable
         output.Should().EndWith($"release-wizard: {Alpha2} was not pushed\n");
     }
 
+    [Fact]
+    public async Task ImagesOverwrittenSinceTheLook_AreLookedAtAgain()
+    {
+        Interrupted(Release() with { Stack = Passed });
+        repository.Digests = "api@sha256:2";
+
+        await RunAsync(Works);
+
+        repository.Changes.Should().Equal("start sha-002", "stop");
+        repository.Record.Stack!.Digests.Should().Be("api@sha256:2");
+        output.Should().Contain("The images at sha-002 are no longer the ones you looked at, so look again.\nStarting a test site from the images sha-002");
+    }
+
     private void Tagged(params Func<ReleaseRun?>[] runs)
     {
         Interrupted(Release());
@@ -610,10 +681,11 @@ public sealed class WizardTests : IDisposable
                 return Run("completed", "success");
             });
 
-        (await RunAsync(NoNote, Publish)).Should().Be(0);
+        var releasing = RunAsync(NoNote, Publish);
+        await PollAsync(times: 3);
 
-        clock.Waits.Should().Equal(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
-        output.Split("Waiting for the release workflow, which takes minutes.\n").Should().HaveCount(2);
+        (await releasing).Should().Be(0);
+        output.Split("Waiting for the release workflow to publish the images and draft the release. This takes a few minutes.\n").Should().HaveCount(2);
     }
 
     [Fact]
@@ -660,10 +732,11 @@ public sealed class WizardTests : IDisposable
         repository.Runs.Enqueue(() => Run("completed", "failure", 4));
         repository.Runs.Enqueue(() => Run("completed", "success", 5));
 
-        (await RunAsync(Sign)).Should().Be(1);
+        var releasing = RunAsync(Sign);
+        await PollAsync(times: 1);
 
+        (await releasing).Should().Be(1);
         output.Should().EndWith("opened no draft of v1.0.0-alpha.2: https://github.test/runs/5\n");
-        clock.Waits.Should().ContainSingle();
         repository.Record.EarlierRun.Should().Be(4, "a run interrupted after the push must know it too");
     }
 
@@ -676,7 +749,10 @@ public sealed class WizardTests : IDisposable
         repository.Runs.Enqueue(() => Run("completed", "failure", 4));
         repository.Runs.Enqueue(() => Run("completed", "success", 5));
 
-        (await RunAsync()).Should().Be(1);
+        var releasing = RunAsync();
+        await PollAsync(times: 1);
+
+        (await releasing).Should().Be(1);
 
         output.Should().EndWith("opened no draft of v1.0.0-alpha.2: https://github.test/runs/5\n");
     }
@@ -686,11 +762,16 @@ public sealed class WizardTests : IDisposable
     {
         Tagged(() => Run("queued", ""));
 
-        (await RunAsync()).Should().Be(1);
+        var releasing = RunAsync();
+        await PollAsync(times: 360);
+
+        (await releasing).Should().Be(1);
 
         output.Should().EndWith($"release-wizard: no draft of {Alpha2} yet: look at the Release workflow on GitHub, then run this again\n");
-        clock.Waits.Should().HaveCount(360);
     }
+
+    [Fact]
+    public void TheWorkflow_IsLookedAtEveryTenSeconds() => Publication.Poll.Should().Be(TimeSpan.FromSeconds(10));
 
     private void Drafted(string tag = "v1.0.0-beta.1")
     {
@@ -707,9 +788,9 @@ public sealed class WizardTests : IDisposable
 
         (await RunAsync("w", "Set `X`.\n\nThen restart.\n.\n", Publish)).Should().Be(0);
 
-        output.Should().Contain($"What a self-hoster configures, as it changed since v1.0.0-alpha.1:\n\n+ X=1 v1.0.0-alpha.1..{Sha(2)}\n")
-            .And.Contain("The note, in Markdown; a line with only a full stop ends it.\n> > > > ")
-            .And.Contain("Above the generated notes:\n\n## Upgrade note\n\nSet `X`.\n\nThen restart.\n\n");
+        output.Should().Contain($"The files a self-hoster configures have changed since v1.0.0-alpha.1 (- old line, + new line):\n\n+ X=1 v1.0.0-alpha.1..{Sha(2)}\n")
+            .And.Contain("Type the note in Markdown. A line with only a full stop ends it.\n> > > > ")
+            .And.Contain("above GitHub's list of changes:\n\n## Upgrade note\n\nSet `X`.\n\nThen restart.\n\n");
         repository.Notes.Should().Be("## Upgrade note\n\nSet `X`.\n\nThen restart.\n\n## What's Changed\n");
         repository.LastBody.Should().EndWith("- **Upgrade note:** \n\nSet `X`.\n\nThen restart.\n");
     }
@@ -765,6 +846,6 @@ public sealed class WizardTests : IDisposable
 
         await RunAsync(NoNote, Publish);
 
-        output.Should().Contain("This is the first release, so there is nothing to upgrade from.\n").And.NotContain("What a self-hoster configures");
+        output.Should().Contain("This is the first release, so there is nothing to upgrade from.\n").And.NotContain("The files a self-hoster");
     }
 }

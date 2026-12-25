@@ -10,15 +10,15 @@ namespace Anichron.Tools.Releasing;
 /// <param name="seams">What it reads.</param>
 internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
 {
-    /// <summary>Checks them all, and returns the tag of the images to look at.</summary>
+    /// <summary>Checks them all, and returns the images to look at.</summary>
     /// <param name="release">The release, which keeps each answer.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">One that can't be overridden doesn't hold.</exception>
     /// <exception cref="QuitException">The maintainer gave no reason to go on.</exception>
-    public async Task<string> CheckAsync(ReleaseIssue release, CancellationToken ct)
+    public async Task<PublishedImages> CheckAsync(ReleaseIssue release, CancellationToken ct)
     {
-        await prompts.SayAsync("Checking the prerequisites:\n");
-        var imageTag = await BlockingAsync(release, ct);
+        await prompts.SayAsync($"Checking whether {release.Record.Tag} can be released:\n");
+        var images = await BlockingAsync(release, ct);
         var version = release.Record.Version();
         if (version.GateLabel is { } label)
             await GateAsync(release, label, ct);
@@ -26,30 +26,30 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
             await PromiseAsync(release, ct);
         await FloorAsync(release, ct);
         await release.KeepAsync(release.Record with { Checked = seams.Clock.GetUtcNow() }, ct);
-        return imageTag;
+        return images;
     }
 
-    private async Task<string> BlockingAsync(ReleaseIssue release, CancellationToken ct)
+    private async Task<PublishedImages> BlockingAsync(ReleaseIssue release, CancellationToken ct)
     {
         var (tag, commit) = (release.Record.Tag, release.Record.Commit);
         var problems = new List<string>();
         if (!await seams.Git.IsOnMasterAsync(commit, ct))
-            problems.Add($"{commit} is not on master");
+            problems.Add("the commit is not on master");
         if (await seams.GitHub.GateAsync(commit, ct) is not { Conclusion: "success" })
-            problems.Add($"CI gate has not passed on {commit}");
+            problems.Add("CI has not passed on the commit");
         if (await seams.GitHub.ReleaseAsync(tag, ct) is { } taken)
-            problems.Add($"{tag} already has a release, without a tag: {taken.Url}");
-        var images = await seams.Scripts.ImagesAsync(commit, release.Record.Version().Images, ct);
-        if (images.Tag is null)
-            problems.Add(images.Problem);
-        if (problems.Count > 0 || images.Tag is not { } imageTag)
+            problems.Add($"GitHub already has a release {tag}, though its tag doesn't exist: {taken.Url}");
+        var answer = await seams.Scripts.ImagesAsync(commit, release.Record.Version().Images, ct);
+        if (answer.Images is null)
+            problems.Add(answer.Problem);
+        if (problems.Count > 0 || answer.Images is not { } images)
         {
-            await prompts.SayAsync(string.Concat(problems.Select(problem => $"  - {problem}\n")));
-            throw new ToolStopException($"{tag} can't be released yet (above): run this again once that is solved, or close {release.Url} to give it up");
+            await prompts.SayAsync(string.Concat(problems.Select(problem => $"  - {seams.Ink.Error(problem)}\n")));
+            throw new ToolStopException($"{tag} can't be released yet (above). Solve that and run this again, or close {release.Url} to give it up");
         }
 
-        await prompts.SayAsync("  on master, CI gate passed, images published, version free\n");
-        return imageTag;
+        await prompts.SayAsync("  the commit is on master, CI passed, its images are published and the version is free\n");
+        return images;
     }
 
     private async Task GateAsync(ReleaseIssue release, string label, CancellationToken ct)
@@ -61,15 +61,15 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
             return;
         }
 
-        await prompts.SayAsync($"  open {label} issues:\n{string.Concat(open.Select(issue => $"    #{issue.Number} {issue.Title}\n"))}");
+        await prompts.SayAsync($"  {seams.Ink.Warning($"{label} issues are still open:")}\n{string.Concat(open.Select(issue => $"    #{issue.Number} {issue.Title}\n"))}");
         if (release.Record.Gate is null)
             await release.KeepAsync(release.Record with { Gate = new GateOverride(open, await ReasonAsync(ct)) }, ct);
     }
 
     private async Task PromiseAsync(ReleaseIssue release, CancellationToken ct)
     {
-        await ConfirmAsync("Did every beta upgrade keep ADR 0022's data promise? ", ct);
-        await ConfirmAsync("Is no data-loss or privacy bug open? ", ct);
+        await ConfirmAsync("Did every upgrade from a beta keep what people made, as promised? ", ct);
+        await ConfirmAsync("Are all data-loss and privacy bugs fixed? ", ct);
         await release.KeepAsync(release.Record with { PromiseKept = true }, ct);
     }
 
@@ -84,18 +84,18 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
         var report = (await seams.Scripts.FloorAsync(ct)).FirstOrDefault(report => report.Commit == release.Record.Commit);
         if (report is { Passed: true })
         {
-            await prompts.SayAsync("  every blocking check passed on the floor simulator\n");
+            await prompts.SayAsync("  every blocking hands-on check passed on the floor simulator\n");
             return;
         }
 
-        await prompts.SayAsync($"  floor simulator: {ReleaseRecord.Describe(report)}\n");
+        await prompts.SayAsync($"  {seams.Ink.Warning($"hands-on checks on the floor simulator: {ReleaseRecord.Describe(report)}")}\n");
         if (release.Record.Floor is null)
             await release.KeepAsync(release.Record with { Floor = new FloorOverride(report, await ReasonAsync(ct)) }, ct);
     }
 
     private async Task<string> ReasonAsync(CancellationToken ct)
     {
-        var reason = (await prompts.AskAsync("Why release anyway? It is public, in the release's issue. Nothing stops here:", ct)).Trim();
+        var reason = (await prompts.AskAsync("Why release anyway? Your answer is public, in the release's issue. Enter alone stops:", ct)).Trim();
         return reason.Length > 0 ? reason : throw new QuitException();
     }
 }

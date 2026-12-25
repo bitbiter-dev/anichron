@@ -24,15 +24,29 @@ public sealed class IssuesPortTests
     {
         Answers(/*lang=json,strict*/ """
             {"number":5,"title":"Stars","body":"## Design","labels":[{"name":"bug","color":"d73a4a"},{"name":"needs-triage"}],
-             "comments":[{"body":"first","author":{"login":"mira"}},{"body":"second","author":null},{"body":"third"}]}
+             "comments":[{"body":"first","author":{"login":"mira"},"authorAssociation":"OWNER"},{"body":"second","author":null,"authorAssociation":"NONE"},
+                         {"body":"third","authorAssociation":"MEMBER"}]}
             """);
 
         var issue = await gh.ViewAsync(5, Ct);
 
         issue.Should().BeEquivalentTo(new IssueView(
-            5, "Stars", "## Design", ["bug", "needs-triage"], [new("mira", "first"), new(null, "second"), new(null, "third")]));
-        issue.Text().Should().BeEquivalentTo(new IssueText(5, "## Design", ["bug", "needs-triage"], ["first", "second", "third"]));
+            5, "Stars", "## Design", ["bug", "needs-triage"], [new("mira", true, "first"), new(null, false, "second"), new(null, false, "third")]));
+        issue.Text().Should().BeEquivalentTo(new IssueText(5, "## Design", ["bug", "needs-triage"], ["first"]));
         arguments.Should().Equal("issue", "view", "5", "--json", "number,title,body,labels,comments");
+    }
+
+    [Theory]
+    [InlineData("alpha", true)]
+    [InlineData("Alpha", true)]
+    [InlineData("alph", false)]
+    public async Task LabelExists_ComparesWholeNamesInAnyCase(string label, bool exists)
+    {
+        Answers(/*lang=json,strict*/ """[{"name":"bug"},{"name":"alpha"}]""");
+
+        (await gh.LabelExistsAsync(label, Ct)).Should().Be(exists);
+
+        arguments.Should().Equal("label", "list", "--limit", "1000", "--json", "name");
     }
 
     [Fact]

@@ -8,6 +8,11 @@ internal interface IIssues
     /// <param name="ct">A signal.</param>
     Task<IssueView> ViewAsync(int number, CancellationToken ct);
 
+    /// <summary>Whether the repository has <paramref name="label"/>, in any case, as GitHub matches one.</summary>
+    /// <param name="label">The label.</param>
+    /// <param name="ct">A signal.</param>
+    Task<bool> LabelExistsAsync(string label, CancellationToken ct);
+
     /// <summary>Adds <paramref name="add"/> and removes <paramref name="remove"/> in one edit.</summary>
     /// <param name="number">The issue.</param>
     /// <param name="add">The labels added.</param>
@@ -36,13 +41,14 @@ internal interface IIssues
 internal sealed record IssueView(int Number, string Title, string Body, IReadOnlyList<string> Labels, IReadOnlyList<IssueViewComment> Comments)
 {
     /// <summary>What the readiness check reads of it.</summary>
-    public IssueText Text() => new(Number, Body, Labels, [.. Comments.Select(comment => comment.Body)]);
+    public IssueText Text() => new(Number, Body, Labels, [.. Comments.Where(comment => comment.ByOwner).Select(comment => comment.Body)]);
 }
 
 /// <summary>A comment on an issue.</summary>
 /// <param name="Author">Its author's login, or <c>null</c> for a deleted account.</param>
+/// <param name="ByOwner">Whether the repository owner's account wrote it.</param>
 /// <param name="Body">Its body.</param>
-internal sealed record IssueViewComment(string? Author, string Body);
+internal sealed record IssueViewComment(string? Author, bool ByOwner, string Body);
 
 /// <summary>A run of the bot.</summary>
 /// <param name="DisplayTitle">The title of the issue it ran on.</param>
