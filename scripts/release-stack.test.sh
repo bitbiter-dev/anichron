@@ -12,7 +12,8 @@ state="$work/state"
 
 # A fake docker: each call is a line of $state/calls, its compose options left out. `up` records its
 # environment. $state/<command>-fails makes a command fail, $state/ps is what `ps --format json` prints, and
-# psql answers with the lines of $state/answers in turn, the last one again and again.
+# psql answers with the lines of $state/answers in turn, the last one again and again; with $state/slow-end
+# it goes on for a moment after its answer.
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 args=" $* "
@@ -32,6 +33,7 @@ case "$args" in
   *' up '*) env | grep -E '^(ANICHRON_VERSION|DOCKERHUB_USERNAME|DB_PW|DB_RUNTIME_PW|JWT_SECRET|TZ)=' | sort >"$FAKE_STATE/env" ;;
   *' psql '*)
     head -n 1 "$FAKE_STATE/answers"
+    if [ -e "$FAKE_STATE/slow-end" ]; then exec >/dev/null; "$FAKE_SLEEP" 0.2; fi
     [ "$(wc -l <"$FAKE_STATE/answers")" -eq 1 ] || sed -i.bak 1d "$FAKE_STATE/answers" ;;
   *' ps --all '*) cat "$FAKE_STATE/ps" ;;
   *' ps --quiet '*) [ -e "$FAKE_STATE/worker-stopped" ] || echo container ;;
@@ -60,7 +62,8 @@ fresh() {
 {"Service":"anichron-worker","State":"running","Health":"","ExitCode":0}
 PS
 }
-run() { env -u DOCKERHUB_USERNAME FAKE_STATE="$state" PATH="$work/bin:$PATH" "$script" "$@"; }
+real_sleep=$(command -v sleep)
+run() { env -u DOCKERHUB_USERNAME FAKE_STATE="$state" FAKE_SLEEP="$real_sleep" PATH="$work/bin:$PATH" "$script" "$@"; }
 commands() { cut -d' ' -f1 "$state/calls" | tr '\n' ' '; }
 setting() { sed -n "s/^$1=//p" "$state/env"; }
 
@@ -93,6 +96,13 @@ printf '%s\n' '|0' 'Running|0' 'Running|3' 'Succeeded|0' 'Succeeded|8' >"$state/
 out=$(run start sha-0123456 2>&1); status=$?
 assert_ran 'it waits for the crawl and its thumbnails' 0 'made-up-words' "$status" "$out"
 assert_eq 'one pause for each answer that is not there yet' 4 "$(wc -l <"$state/sleeps" | tr -d ' ')"
+
+fresh
+touch "$state/slow-end"
+printf '%s\n' '|0' 'Running|0' 'Succeeded|8' >"$state/answers"
+out=$(run start sha-0123456 2>&1); status=$?
+assert_ran 'a query ends before the next one starts' 0 'made-up-words' "$status" "$out"
+assert_eq 'so each answer is read once' 2 "$(wc -l <"$state/sleeps" | tr -d ' ')"
 
 # refuses <label> <needle>: start fails with <needle>.
 refuses() {

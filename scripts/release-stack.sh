@@ -53,7 +53,7 @@ fail() {
 }
 
 start() {
-  local namespace="${DOCKERHUB_USERNAME:-}" passphrase crawl thumbnails tries=90
+  local namespace="${DOCKERHUB_USERNAME:-}" passphrase answer crawl thumbnails tries=90
   [ -n "$namespace" ] || namespace=$(cd "$root" && gh variable get DOCKERHUB_USERNAME) || die 'cannot read the repository variable DOCKERHUB_USERNAME'
   export DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$1" TZ=UTC
   DB_PW=$(openssl rand -hex 24)
@@ -66,9 +66,10 @@ start() {
   compose up --detach --wait --wait-timeout 300 >&2 || fail 'the stack did not start'
 
   while true; do
-    IFS='|' read -r crawl thumbnails < <(query "select
+    answer=$(query "select
       (select \"Status\" from \"WorkItems\" where \"Kind\" = 'Crawl' order by \"RequestedAt\" limit 1),
       (select count(*) from \"ProxyFiles\" where \"ProxyType\" = 'Thumbnail')") || fail 'cannot read the database' anichron-db
+    IFS='|' read -r crawl thumbnails <<<"$answer"
     [ "$crawl" != Succeeded ] || [ "$thumbnails" -eq 0 ] || break
     [ "$crawl" != Failed ] || fail 'the crawl of the photos failed' anichron-worker
     [ -n "$(compose ps --quiet --status running anichron-worker)" ] || fail 'the Worker stopped' anichron-worker
