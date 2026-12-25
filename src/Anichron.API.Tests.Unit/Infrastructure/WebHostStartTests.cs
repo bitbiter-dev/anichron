@@ -8,6 +8,7 @@ using System.Data.Common;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
 
+[Collection(ProgramHosts.Name)]
 public sealed class WebHostStartTests
 {
     [Fact]

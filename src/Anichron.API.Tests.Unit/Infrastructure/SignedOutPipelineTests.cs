@@ -6,6 +6,7 @@ using System.Net;
 namespace Anichron.API.Tests.Unit.Infrastructure;
 
 /// <summary>The API's own pipeline, from <c>Program</c>, answering a caller that is not signed in.</summary>
+[Collection(ProgramHosts.Name)]
 public sealed class SignedOutPipelineTests
 {
     private static WebApplicationFactory<AuthService> Factory()
