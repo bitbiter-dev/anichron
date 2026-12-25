@@ -1,0 +1,4 @@
+{
+  "media": ["use-browsing", "use-hidden-several", "use-hide-toggle", "use-recovering"],
+  "operational": ["use-paging", "use-sign-out", "use-user"]
+}

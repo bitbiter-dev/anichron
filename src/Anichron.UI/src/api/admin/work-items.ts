@@ -1,8 +1,9 @@
 import type { Client } from 'openapi-fetch';
 import type { Received } from '../event-stream';
 import { answeredUnlessMissing, unlessGone, unlessMissing } from '../gone';
-import type { components, paths } from '../generated/v1';
+import type { components } from '../generated/v1';
 import type { Authorized, Call } from '../session';
+import type { AdminPaths } from './paths';
 
 type Schemas = components['schemas'];
 export type WorkItem = Schemas['WorkItemDto'];
@@ -76,7 +77,7 @@ export interface WorkItems {
   follow(lastEventId: string, signal: AbortSignal, following: Following): Promise<void>;
 }
 
-export function createWorkItems(client: Client<paths>, authorized: Authorized): WorkItems {
+export function createWorkItems(client: Client<AdminPaths>, authorized: Authorized): WorkItems {
   return {
     list: (group, after, signal) =>
       authorized((init) =>

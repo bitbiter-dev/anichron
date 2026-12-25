@@ -4,6 +4,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Infrastructure.Storage;
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
 using System.Text.RegularExpressions;
 
@@ -65,6 +66,18 @@ public sealed class ArchitectureRulesTests
     public void AnEndpointThatRequiresAdmin_ServesAdmins_WhateverItsName(string endpoint)
         => ArchitectureModel.Instance.Types.Where(ArchitectureRules.ServesAdmins).Select(type => type.FullName)
             .Should().Contain(endpoint);
+
+    [Theory]
+    [InlineData("Anichron.API.Endpoints.Admin.WorkItemEvents")]
+    [InlineData("Anichron.API.Endpoints.Admin.StorageConfigRowReader")]
+    public void ATypeInTheAdminFolder_ServesAdmins_WhateverItCalls(string name)
+    {
+        var alone = ArchitectureModel.Instance.Types.Where(type => type.FullName == name).ToList();
+
+        alone.Should().ContainSingle().Which.GetCalledMethods()
+            .Should().NotContain(method => method.FullName.Contains("::RequireAdmin", StringComparison.Ordinal));
+        ArchitectureRules.AdminTypesAmong(alone).Should().BeEquivalentTo(alone);
+    }
 
     [Theory]
     [InlineData("Anichron.API.Endpoints.BurstEndpoints")]

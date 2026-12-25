@@ -1,5 +1,6 @@
 using Anichron.API.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,14 +17,16 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     {
         internal IReadOnlyList<Route> Routes { get; private set; } = [];
 
-        public async ValueTask InitializeAsync()
+        public async ValueTask InitializeAsync() => Routes = await ReadAsync(app => app.MapApiEndpoints());
+
+        internal static async Task<IReadOnlyList<Route>> ReadAsync(Action<WebApplication> map)
         {
             var builder = ApiTestHost.CreateBuilder();
             builder.Services.AddAuthorizationPolicies();
             await using var app = builder.Build();
             var policies = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
 
-            app.MapApiEndpoints();
+            map(app);
 
             List<Route> routes = [];
             foreach (var endpoint in ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>())
@@ -43,7 +46,7 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
                         endpoint.Metadata.GetMetadata<AllowedWhileMustChangePasswordAttribute>() is not null)));
             }
 
-            Routes = routes;
+            return routes;
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -117,6 +120,34 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
         route.Anonymous.Should().BeFalse();
         route.Policies.Should().Contain(AuthPolicies.Admin);
         route.RateLimit.Should().Be(rateLimit);
+    }
+
+    private static IEnumerable<string> UnderAdminWithoutTheAdminPolicy(IEnumerable<Route> routes)
+        => routes.Where(r => (r.Pattern + "/").StartsWith("/api/v1/admin/", StringComparison.OrdinalIgnoreCase)
+                && (r.Anonymous || !r.Policies.Contains(AuthPolicies.Admin)))
+            .Select(r => $"{r.Method} {r.Pattern}");
+
+    [Fact]
+    public void EveryRouteUnderAdmin_RequiresTheAdminPolicy()
+        => UnderAdminWithoutTheAdminPolicy(Routes).Should().BeEmpty();
+
+    [Fact]
+    public async Task ARouteUnderAdminThatAsksForLess_IsRefused()
+    {
+        var planted = await RouteTable.ReadAsync(app =>
+        {
+            app.MapGet("/api/v1/admin/user", () => "").RequireUser();
+            app.MapGet("/api/v1/Admin/cased", () => "").RequireUser();
+            app.MapGet("/api/v1/admin", () => "").RequireUser();
+            app.MapGet("/api/v1/admin/anonymous", () => "").RequireAdmin().AllowAnonymous();
+            app.MapGet("/api/v1/admin/undeclared", () => "");
+            app.MapGet("/api/v1/admin/admin", () => "").RequireAdmin();
+            app.MapGet("/api/v1/administered", () => "").RequireUser();
+        });
+
+        UnderAdminWithoutTheAdminPolicy(planted).Should().BeEquivalentTo(
+            "GET /api/v1/admin/user", "GET /api/v1/Admin/cased", "GET /api/v1/admin",
+            "GET /api/v1/admin/anonymous", "GET /api/v1/admin/undeclared");
     }
 
     [Fact]
