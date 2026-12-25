@@ -160,6 +160,33 @@ public sealed class FlashbackEndpointsTests
     }
 
     [Fact]
+    public async Task OnThisDay_OnTheLatestDayTheReaderTakes_ReadsItAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(Get("?date=9999-12-30"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await fixture.Reader.Received(1).ReadDayAsync(UserId, new LocalDate(9999, 12, 30), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task OnThisDay_PastTheLatestDay_IsAnInvalidDateAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(Get("?date=9999-12-31"), TestContext.Current.CancellationToken);
+
+        await ProblemAssertions.AssertFieldProblemAsync(
+            response, 400, "invalid_date", "date", "date must be a calendar date in the form YYYY-MM-DD.");
+        await fixture.Reader.DidNotReceiveWithAnyArgs().ReadDayAsync(Guid.Empty, default, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task OnThisDay_Anonymous_ReturnsUnauthorizedAsync()
     {
         var fixture = new TestFixture();
@@ -251,6 +278,34 @@ public sealed class FlashbackEndpointsTests
 
         await ProblemAssertions.AssertFieldProblemAsync(
             response, 400, "invalid_date", field, $"{field} must be a calendar date in the form YYYY-MM-DD.");
+        await fixture.Reader.DidNotReceiveWithAnyArgs().ReadRecentDaysAsync(Guid.Empty, default, null, 0, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Days_BeforeTheEarliestBeforeTheReaderTakes_ReadsItAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(GetDays("?before=-9997-01-02&limit=6"), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await fixture.Reader.Received(1).ReadRecentDaysAsync(
+            UserId, new LocalDate(-9997, 1, 2), null, 6, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Days_BeforeTheEarliestBefore_IsAnInvalidDateAsync()
+    {
+        var fixture = new TestFixture();
+        await using var app = await fixture.StartAsync();
+        using var client = app.Client;
+
+        using var response = await client.SendAsync(GetDays("?before=-9997-01-01&limit=6"), TestContext.Current.CancellationToken);
+
+        await ProblemAssertions.AssertFieldProblemAsync(
+            response, 400, "invalid_date", "before", "before must be a calendar date in the form YYYY-MM-DD.");
         await fixture.Reader.DidNotReceiveWithAnyArgs().ReadRecentDaysAsync(Guid.Empty, default, null, 0, CancellationToken.None);
     }
 

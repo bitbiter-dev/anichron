@@ -25,10 +25,10 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
     private const string SignIn = "application/problem+json SignInProblemDetails";
     private const string SignInInvalid = "application/problem+json SignInValidationProblemDetails";
 
-    private static readonly string[] User = [$"401 {Problem}", $"403 {Problem}"];
-    private static readonly string[] Body = [$"400 {Problem}", $"415 {Problem}"];
+    private static readonly string[] User = [$"401 {Problem}"];
+    private static readonly string[] Body = [$"400 {Problem}", $"413 {Problem}", $"415 {Problem}"];
     private static readonly string[] RateLimited = [$"429 {Problem}"];
-    private const string Unavailable = $"503 {Problem}";
+    private static readonly string[] Everywhere = [$"403 {Problem}", $"503 {Problem}"];
 
     private static string[] Of(params IEnumerable<string>[] parts) => [.. parts.SelectMany(part => part)];
 
@@ -40,12 +40,12 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/auth/refresh", Of(["200 application/json SessionResponse", $"401 {Problem}"], Body, RateLimited) },
         { "POST /api/v1/auth/logout", Of(["204", $"401 {Problem}"], Body) },
         { "GET /api/v1/users/me", ["200 application/json UserProfileResponse", $"401 {Problem}", $"404 {Problem}"] },
-        { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {SignInInvalid}", $"401 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
-        { "PUT /api/v1/users/me/language", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },
+        { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {SignInInvalid}", $"401 {Problem}", $"413 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
+        { "PUT /api/v1/users/me/language", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"413 {Problem}", $"415 {Problem}"], User) },
         { "PUT /api/v1/users/me/opening", Of(["204", $"404 {Problem}"], User, Body) },
         { "PUT /api/v1/users/me/reactions", Of(["204", $"404 {Problem}"], User, Body) },
         { "PUT /api/v1/users/me/year-change", Of(["204", $"404 {Problem}"], User, Body) },
-        { "PUT /api/v1/users/me/glass", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },
+        { "PUT /api/v1/users/me/glass", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"413 {Problem}", $"415 {Problem}"], User) },
         { "POST /api/v1/users", Of(["201 application/json AdminCreatedUserResponse", $"409 {Invalid}", $"422 {Invalid}"], User, Body, RateLimited) },
         { "GET /api/v1/users", Of(["200 application/json AdminUserResponse[]"], User) },
         { "GET /api/v1/users/{userId}", Of(["200 application/json AdminUserDetailResponse", $"404 {Problem}"], User) },
@@ -54,11 +54,11 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "POST /api/v1/users/{userId}/password-reset", Of(["200 application/json AdminPasswordResetResponse", $"404 {Problem}"], User, RateLimited) },
         { "GET /api/v1/proxies/{assetId}/{type}", Of(["200 image/jpeg Stream", "200 image/jxl Stream", "200 video/mp4 Stream", "206 image/jpeg Stream", "206 image/jxl Stream", "206 video/mp4 Stream", "304", $"404 {Problem}", $"412 {Problem}", "416"], User) },
         { "PATCH /api/v1/assets/{assetId}/interaction", Of(["200 application/json AssetInteractionDto", $"404 {Problem}"], User, Body) },
-        { "PATCH /api/v1/assets/interactions", Of(["200 application/json InteractionsAppliedDto", $"400 {Invalid}", $"415 {Problem}"], User) },
+        { "PATCH /api/v1/assets/interactions", Of(["200 application/json InteractionsAppliedDto", $"400 {Invalid}", $"413 {Problem}", $"415 {Problem}"], User) },
         { "GET /api/v1/assets/hidden", Of(["200 application/json HiddenAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/undated", Of(["200 application/json UndatedAssetsPageDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/assets/soft-deleted", Of(["200 application/json SoftDeletedAssetsPageDto", $"400 {Invalid}"], User) },
-        { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"415 {Problem}"], User, RateLimited) },
+        { "POST /api/v1/assets/purges", Of(["202 application/json PurgeAcceptedDto", $"400 {Invalid}", $"413 {Problem}", $"415 {Problem}"], User, RateLimited) },
         { "GET /api/v1/flashbacks/on-this-day", Of(["200 application/json OnThisDayDto", $"400 {Invalid}"], User) },
         { "GET /api/v1/flashbacks/days", Of(["200 application/json RecentDaysDto", $"400 {Invalid}"], User) },
         { "PUT /api/v1/flashbacks/days/{date}/seen", Of(["204", $"400 {Invalid}"], User) },
@@ -77,11 +77,11 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "DELETE /api/v1/admin/storage-configs/{configId}", Of(["204", "202 application/json StorageConfigDto", $"404 {Problem}", $"409 {Problem}"], User) },
         { "GET /api/v1/admin/workers", Of(["200 application/json WorkerDto[]"], User) },
         { "GET /api/v1/admin/work-schedules", Of(["200 application/json WorkScheduleDto[]"], User) },
-        { "PUT /api/v1/admin/work-schedules/{kind}", Of(["200 application/json WorkScheduleDto", $"400 {Invalid}", $"404 {Problem}", $"415 {Problem}"], User) },
-        { "POST /api/v1/admin/work-items", Of(["200 application/json WorkItemDto", "201 application/json WorkItemDto", $"404 {Problem}", $"400 {Invalid}", $"415 {Problem}"], User) },
+        { "PUT /api/v1/admin/work-schedules/{kind}", Of(["200 application/json WorkScheduleDto", $"400 {Invalid}", $"404 {Problem}", $"413 {Problem}", $"415 {Problem}"], User) },
+        { "POST /api/v1/admin/work-items", Of(["200 application/json WorkItemDto", "201 application/json WorkItemDto", $"404 {Problem}", $"400 {Invalid}", $"413 {Problem}", $"415 {Problem}"], User) },
         { "POST /api/v1/admin/proxy-sweeps", Of(["202 application/json ProxySweepRequestedDto"], User) },
         { "GET /api/v1/admin/proxy-sweeps/{sweepId}/orphans", Of(["200 application/json ProxyOrphanPageDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}"], User) },
-        { "POST /api/v1/admin/proxy-sweeps/{sweepId}/deletions", Of(["202 application/json ProxyDeletionsRequestedDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}", $"415 {Problem}"], User) },
+        { "POST /api/v1/admin/proxy-sweeps/{sweepId}/deletions", Of(["202 application/json ProxyDeletionsRequestedDto", $"400 {Invalid}", $"404 {Problem}", $"409 {Problem}", $"413 {Problem}", $"415 {Problem}"], User) },
     };
 
     [Theory]
@@ -94,7 +94,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
                 ? content.Select(media => $"{response.Key} {media.Key} {Described(media.Value)}".TrimEnd())
                 : [response.Key]);
 
-        described.Should().BeEquivalentTo([.. expected, Unavailable]);
+        described.Should().BeEquivalentTo([.. expected, .. Everywhere]);
     }
 
     [Fact]
@@ -154,6 +154,7 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "account_disabled",
             "cannot_modify_self",
             "credential_too_long",
+            "cross_site_request",
             "email_taken",
             "invalid_asset_count",
             "invalid_credentials",
@@ -182,6 +183,8 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
             "rate_limited",
             "refresh_token_invalid",
             "refresh_token_required",
+
+            "request_body_too_large",
             "service_unavailable",
             "sign_in_cooldown",
             "storage_config_stopping",

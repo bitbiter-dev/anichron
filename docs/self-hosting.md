@@ -92,6 +92,7 @@ When the UI is served from a different origin than the API, set `CORS__ALLOWEDOR
 
 - The origin must be on the same site as the API: `ui.example.com` with `api.example.com`, or another port of `localhost`. A UI on another registrable domain is not supported.
 - Why: the cookies are always `SameSite=Strict`, and `/api` answers `Cross-Origin-Resource-Policy: same-site`, so another site can neither send the cookies nor read a proxy to learn which assets a user owns.
+- `/api` refuses a request from another site's page with `403` before the rate limits, so such a page cannot spend a visitor's sign-in tries: `Sec-Fetch-Site: cross-site`, or `same-site` with an `Origin` not in the list. One without `Origin`, such as an `<img>` or `<video>` load, passes (`RequestRefusals.cs`).
 
 ## Rate limits
 
