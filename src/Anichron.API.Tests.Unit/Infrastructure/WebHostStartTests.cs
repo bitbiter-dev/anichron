@@ -6,14 +6,13 @@ using System.Data.Common;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
 
-[Collection(ProgramHosts.Name)]
 public sealed class WebHostStartTests
 {
     [Fact]
     public async Task Start_OpensNoDatabaseConnectionAsync()
     {
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var factory = ApiWebHost.WithUnreachableDatabase(web => web
+        await using var factory = new ApiWebHost(web => web
             .ConfigureTestServices(services =>
                 services.ConfigureDbContext<AnichronDbContext>(options => options.AddInterceptors(new ConnectionTouch(opened)))));
 
