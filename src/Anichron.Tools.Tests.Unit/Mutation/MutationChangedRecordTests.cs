@@ -100,8 +100,10 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
         await ReportAsync("earlier", ("Old.cs", ["Survived"]));
-        ws.Prints = async (_, _) =>
+        ws.Prints = async (project, _) =>
         {
+            if (project is null)
+                return;
             await ws.WriteAsync("src/App/StrykerOutput/now/reports/mutation-report.html", "<html>");
             await ws.WriteAsync("src/App/bin/mutation-report.json", "{}");
         };
