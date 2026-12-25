@@ -654,7 +654,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         repository.Changes.Should().Equal("start sha-002", "stop");
         repository.Record.Stack!.Digests.Should().Be("api@sha256:2");
-        output.Should().Contain("The images at sha-002 are no longer the ones you looked at, so look again.\nStarting the images at sha-002");
+        output.Should().Contain("The images at sha-002 are no longer the ones you looked at, so look again.\nStarting a test site from the images sha-002");
     }
 
     private void Tagged(params Func<ReleaseRun?>[] runs)
