@@ -26,7 +26,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 
 **The storage-failure drill** runs the hands-on area `storage-failure` on the device `nas-host`: a Linux host with Docker Engine and its own checkout, the app opened through Tailscale. nora's storage root is a NAS share; mira and alice never touch it.
 
-1. Mount the NFS export soft (`soft,timeo=…,retrans=…`) at `<dir>/nora`, where `<dir>` is a local folder outside the checkout on a shared mount (systemd's default). An SMB share works too, and its run skips the NFS-only checks.
+1. Mount the NFS export soft (`soft,timeo=…,retrans=…`) at `<dir>/nora`, where `<dir>` is a local folder outside the checkout on a shared mount (systemd's default). An SMB share works too, and its run skips the NFS-only checks. When the share refuses the Worker's uid, set `WORKER_RUN_AS` in `testbed/.env` (`docs/self-hosting.md`, "Storage").
 2. Run `scripts/testbed.sh nas <dir>` once, then `scripts/hands-on.sh`. What `nas`, nora's step, `count` and `stage-video` do: `scripts/testbed.sh --help`.
 
 **The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them, each still and burst in a standard ratio (`STANDARD`). On each month's odd-shape day (`odd_days()`), every year's still takes its year's unconventional shape (`odd_shape()`, from `ODD`). When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".

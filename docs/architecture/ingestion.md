@@ -12,7 +12,7 @@ A change here that depends on the files: the testbed case in `.claude/docs/desig
 - **Opens an original only through `IOriginalFiles`** (`Files/`, `worker-opens-originals-only-through-original-files`): it holds a file only when it is a regular file whose real path is exactly the root joined with its path. Every reader of an original takes the held file (`scripts/graph.sh affected IOriginalFiles`).
 - The walk opens each media file once for its fingerprint; a refused one counts as a link. A file refused later fails with `RefusedOriginalException`.
 - FFmpeg reads a video with its format's demuxer and only the `file` protocol (`MediaFormats`, `VideoInput`).
-- An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item.
+- An unreadable subfolder is logged and skipped, which makes the walk incomplete. An unreadable or missing root fails the item; when the Worker's uid is refused, the error names the root, the uid and the docs section.
 - `MediaFormats` is the one list of accepted formats, by extension. A format joins it only with a real fixture the decoder and MetadataExtractor read (`MediaFormatsTests`, the guard).
 - A file it finds no type for (an `.AAE` sidecar, a `.txt`) is logged at `Debug` and counted (`work-queue.md`, "Crawl result").
 - Files flow through a bounded `Channel<T>` to `Worker:MaxConcurrentFiles` consumers. Processing is idempotent.

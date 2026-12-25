@@ -8,6 +8,7 @@
 #   - every port the base, device or release file publishes binds loopback
 #     (127.0.0.1 or ::1), never every interface;
 #   - every service of docker-compose.yml sets a log size limit (max-size);
+#   - WORKER_RUN_AS sets docker-compose.yml's Worker user, its image's when empty;
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
 #     volume; the API and Worker share one proxies volume, and not edge's;
@@ -33,7 +34,7 @@ nas="$dir/docker-compose.nas.yml"
 release="$dir/docker-compose.release.yml"
 problems=()
 
-unset DEVICE_API_IMAGE
+unset DEVICE_API_IMAGE WORKER_RUN_AS
 while read -r name; do
   export "$name=/placeholder"
 done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" "$release" | tr -d '${}' | sort -u)
@@ -56,6 +57,7 @@ config_nas --quiet || problems+=("$(basename "$nas") does not resolve over the d
 if [ "${#problems[@]}" -eq 0 ]; then
   main="$(config "$base" --format json)" && edge="$(config "$device" --format json)" && branch="$(DEVICE_API_IMAGE=anichron-api:branch config "$device" --format json)" \
     && share="$(config_nas --format json)" && last="$(config "$release" --format json)" \
+    && run_as="$(WORKER_RUN_AS=1026:100 config "$base" --format json)" \
     || problems+=('the compose files do not resolve as JSON')
 fi
 
@@ -73,6 +75,8 @@ checks='
   | [proxies($edge; "anichron-api"), proxies($edge; "anichron-worker")] as $edges
   | published($main; "docker-compose.yml"),
     ($main.services | to_entries[] | select(.value.logging.options["max-size"] == null) | "docker-compose.yml sets no log limit on \(.key)"),
+    (if ($main.services["anichron-worker"].user // "") != "" then "docker-compose.yml sets the Worker'"'"'s user without WORKER_RUN_AS" else empty end),
+    (if $run_as.services["anichron-worker"].user != "1026:100" then "docker-compose.yml'"'"'s Worker does not run as WORKER_RUN_AS" else empty end),
     published($edge; "docker-compose.device.yml"),
     (if ($kept | length) == 0 then "an edge run keeps no database volume" else empty end),
     (if any(db($branch)[]; .type == "volume") then "a branch run mounts a volume on the database" else empty end),
@@ -115,7 +119,7 @@ release_checks='
      then "the release file gives the API and Worker different proxies" else empty end)'
 
 if [ "${#problems[@]}" -eq 0 ]; then
-  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" "$checks")" || found='the resolved device file could not be checked'
+  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" "$checks")" || found='the resolved device file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
   found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson last "$last" "$release_checks")" || found='the resolved release file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"

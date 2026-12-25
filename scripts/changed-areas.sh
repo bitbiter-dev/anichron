@@ -13,7 +13,8 @@
 #     linked by their csproj, and pnpm-lock.yaml again;
 #   - ADR 0005, which scripts/mutation-guard.sh reads;
 #   - docs/agents/triage-labels.md, which scripts/state-labels.sh parses;
-#   - docs/self-hosting.md, whose commands scripts/upgrade-check.sh runs.
+#   - docs/self-hosting.md, whose commands scripts/upgrade-check.sh and
+#     scripts/worker-user-check.sh run.
 # The UI's sources in the API image are no exception: ci.yml's docker-api builds
 # it on every pull request. Any other path, an empty list, and every other event
 # count as a backend change, so an unclassified file can never skip a job.

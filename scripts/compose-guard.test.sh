@@ -52,6 +52,12 @@ expect_fails 'a base service without a log limit' 'docker-compose.yml sets no lo
 fixture '' '/^    max-size:/d'
 expect_fails 'a log setting without a size' 'docker-compose.yml sets no log limit on anichron-db'
 
+fixture '' '/^    user: /d'
+expect_fails 'a Worker that ignores WORKER_RUN_AS' "docker-compose.yml's Worker does not run as WORKER_RUN_AS"
+
+fixture '' 's/^    user: .*/    user: "1026:100"/'
+expect_fails 'a Worker user set without WORKER_RUN_AS' "docker-compose.yml sets the Worker's user without WORKER_RUN_AS"
+
 fixture '' 's/"127.0.0.1:8080:8080"/"[::1]:8080:8080"/'
 out=$("$script" "$work/src" 2>&1); status=$?
 if [ "$status" -eq 0 ]; then pass 'a base file publishing on IPv6 loopback passes'; else fail 'a base file publishing on IPv6 loopback passes' 'exit 0' "$status: $out"; fi

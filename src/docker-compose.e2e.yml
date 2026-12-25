@@ -15,7 +15,7 @@
 # the log; `--wait` accepts it exiting 0, as it does
 # anichron-next-build. The API and Worker connect as the role
 # anichron-migrate makes, and the Worker runs as its image's user on the
-# proxies volume. The database resolves as it does in the newest
+# proxies volume, or as E2E_WORKER_RUN_AS (scripts/worker-user-check.sh). The database resolves as it does in the newest
 # release's copy of this file, which scripts/upgrade-check.sh
 # runs on the same database, moved into docker-compose.yml's
 # volume. Its library mounts keep E2E_LIBRARY, which the check
@@ -108,6 +108,7 @@ services:
       file: docker-compose.yml
       service: anichron-worker
     image: ${E2E_WORKER_IMAGE:-anichron-worker:e2e}
+    user: "${E2E_WORKER_RUN_AS:-}"
     container_name: !reset null
     restart: !reset null
     devices: !reset []
@@ -119,6 +120,7 @@ services:
       POSTGRES_CONNECTION__USER: *runtime_role
       POSTGRES_CONNECTION__PASSWORD: anichron_app_e2e
       Worker__WorkPollIntervalSeconds: 1
+      WORKER_RUN_AS: ${E2E_WORKER_RUN_AS:-}
     volumes: !override
       - ${E2E_LIBRARY:-./Anichron.UI/e2e/media/mira}:/data/originals/mira:ro
       - ./Anichron.UI/e2e/media/run:/data/originals/run:ro
