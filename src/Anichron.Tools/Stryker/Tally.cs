@@ -54,11 +54,7 @@ internal sealed record Tally(int Detected, int Total)
                 $"{report.Path} has {pending} pending mutant(s) — the run did not finish, so any score would read better than reality");
         }
 
-        var errored = report.Files
-            .SelectMany(file => StrykerReport.Mutants(file.Value)
-                .Where(mutant => IsErrored(StrykerReport.Status(mutant)))
-                .Select(mutant => $"  {Named(file.Key, mutant)}"))
-            .ToList();
+        var errored = report.AllMutants.Where(mutant => IsErrored(mutant.Status)).Select(mutant => $"  {mutant.Named}").ToList();
         if (errored.Count > 0)
         {
             throw new ToolStopException(
@@ -70,16 +66,6 @@ internal sealed record Tally(int Detected, int Total)
             ? new Tally(statuses.Count(IsDetected), total)
             : throw new ToolStopException($"no detectable mutants in {report.Path} — refusing to report a number");
     }
-
-    /// <summary><paramref name="mutant"/> as a refusal names it: file, line, mutator and the reason's first line.</summary>
-    /// <param name="file">Its file.</param>
-    /// <param name="mutant">Its object.</param>
-    public static string Named(string file, JsonNode mutant)
-        => $"{file}:{mutant["location"]!["start"]!["line"]} {mutant["mutatorName"]}: {Reason(mutant) ?? "no reason given"}";
-
-    /// <summary>The first line of the reason for <paramref name="mutant"/>'s status, if it gives one.</summary>
-    /// <param name="mutant">A mutant's object.</param>
-    public static string? Reason(JsonNode mutant) => mutant["statusReason"]?.GetValue<string>().Split('\n')[0];
 
     /// <summary>The tally as one JSON object: <c>{"detected", "total", "score"}</c>.</summary>
     public string Json() => new JsonObject { ["detected"] = Detected, ["total"] = Total, ["score"] = Score }.ToJsonString();

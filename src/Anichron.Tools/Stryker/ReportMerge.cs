@@ -30,9 +30,8 @@ internal static class ReportMerge
             throw ReportJoin.Refused($"{string.Join(", ", shared)} is tested in more than one report");
 
         var testFiles = reports.SelectMany(ReportJoin.TestFiles).ToList();
-        var renamed = ReportJoin.RenamedTests(reports);
-        if (renamed.Count > 0)
-            throw ReportJoin.Refused($"test id {string.Join(", ", renamed)} has more than one name");
+        if (ReportJoin.TestIdConflict(reports) is { } conflict)
+            throw ReportJoin.Refused(conflict);
 
         return new JsonObject
         {

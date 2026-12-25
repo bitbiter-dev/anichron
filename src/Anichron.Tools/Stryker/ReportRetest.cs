@@ -2,11 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Stryker;
 
-/// <summary>A mutant that was tested once more, with its new result.</summary>
-/// <param name="File">Its file, as the report names it.</param>
-/// <param name="Mutant">Its object in the spliced report.</param>
-internal sealed record RetestedMutant(string File, JsonNode Mutant);
-
 /// <summary>
 /// The retest of a backend run's errored mutants (<see cref="Tally.IsErrored"/>): one more Stryker.NET run over their
 /// spans alone, whose results replace theirs. <c>scripts/stryker-sweep.sh</c> runs it.
@@ -39,29 +34,28 @@ internal static class ReportRetest
     /// An errored mutant has no single tested result in the retest, or a test id has two names across the reports.
     /// <paramref name="first"/> is unchanged.
     /// </exception>
-    public static IReadOnlyList<RetestedMutant> Splice(StrykerReport first, StrykerReport retest)
+    public static IReadOnlyList<ReportedMutant> Splice(StrykerReport first, StrykerReport retest)
     {
-        var renamed = ReportJoin.RenamedTests([first, retest]);
-        if (renamed.Count > 0)
-            throw Refused($"test id {string.Join(", ", renamed)} has more than one name");
+        if (ReportJoin.TestIdConflict([first, retest]) is { } conflict)
+            throw Refused(conflict);
 
-        var results = MutantsOf(retest)
-            .Where(result => IsResult(StrykerReport.Status(result.Mutant)))
+        var results = retest.AllMutants
+            .Where(result => IsResult(result.Status))
             .ToLookup(Key, result => result.Mutant);
         var errored = Errored(first).ToList();
         var unmatched = errored.Where(mutant => results[Key(mutant)].Count() != 1).ToList();
         if (unmatched.Count > 0)
         {
             throw Refused(
-                $"it has no single result for\n{string.Join('\n', unmatched.Select(mutant => $"  {Tally.Named(mutant.File, mutant.Mutant)}"))}");
+                $"it has no single result for\n{string.Join('\n', unmatched.Select(mutant => $"  {mutant.Named}"))}");
         }
 
-        return [.. errored.Select(mutant =>
+        return [.. errored.SelectMany(mutant => results[Key(mutant)], (mutant, found) =>
         {
-            var result = results[Key(mutant)].Single().DeepClone();
+            var result = found.DeepClone();
             result["id"] = mutant.Mutant["id"]!.DeepClone();
             mutant.Mutant.ReplaceWith(result);
-            return new RetestedMutant(mutant.File, result);
+            return new ReportedMutant(mutant.File, result);
         })];
     }
 
@@ -69,13 +63,10 @@ internal static class ReportRetest
 
     private static bool IsResult(string status) => Tally.IsValid(status) || Tally.IsErrored(status);
 
-    private static IEnumerable<RetestedMutant> MutantsOf(StrykerReport report)
-        => report.Files.SelectMany(file => StrykerReport.Mutants(file.Value).Select(mutant => new RetestedMutant(file.Key, mutant)));
+    private static IEnumerable<ReportedMutant> Errored(StrykerReport report)
+        => report.AllMutants.Where(mutant => Tally.IsErrored(mutant.Status));
 
-    private static IEnumerable<RetestedMutant> Errored(StrykerReport report)
-        => MutantsOf(report).Where(mutant => Tally.IsErrored(StrykerReport.Status(mutant.Mutant)));
-
-    private static (string File, string Location, string Mutator, string Replacement) Key(RetestedMutant mutant)
+    private static (string File, string Location, string Mutator, string Replacement) Key(ReportedMutant mutant)
         => (mutant.File, mutant.Mutant["location"]!.ToJsonString(), mutant.Mutant["mutatorName"]!.ToString(), mutant.Mutant["replacement"]!.ToString());
 
     private static IEnumerable<string> Unnarrowed(IEnumerable<string> run)

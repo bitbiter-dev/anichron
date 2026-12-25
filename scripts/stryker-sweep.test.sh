@@ -180,6 +180,7 @@ expect "a failing retest keeps the first run's status" 2 'testing them once more
 
 FAKE_LOG="$clean_log" FAKE_ARGS_STATUS=1 run --project Anichron.Core.csproj --output "$work/mutation"
 expect 'a retest that cannot be planned fails the run' 1 'testing them once more'
+assert_contains_file "a retest that cannot be planned says so in place of the first run's summary" 'could not be planned' "$work/mutation/reports/mutation-report.md"
 assert_eq 'a retest that cannot be planned runs no Stryker' 1 "$(grep -c '^stryker ' <<<"$calls")"
 
 from_root=$(printf '../%.0s' {1..40})${work#/}

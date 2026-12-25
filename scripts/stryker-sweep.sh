@@ -138,7 +138,10 @@ has_errored() {
 retest() {
   local lines line retest_args=()
   echo 'mutation retest: the report holds errored mutants; testing them once more'
-  lines=$("$here/tools.sh" mutation-report retest-args "$report" -- "${args[@]}") || return 1
+  lines=$("$here/tools.sh" mutation-report retest-args "$report" -- "${args[@]}") || {
+    echo 'The report holds errored mutants, and their retest could not be planned: see the step log.' >"${report%.json}.md"
+    return 1
+  }
   while IFS= read -r line; do
     retest_args+=("$line")
   done <<<"$lines"

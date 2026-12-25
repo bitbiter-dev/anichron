@@ -450,8 +450,9 @@ public sealed class MutationReportCommandTests : IDisposable
 
         (await RunAsync("retest", report, missing)).Should().Be(1);
 
-        Log.Should().Be($"report not found: {missing}\n");
-        MarkdownSummary.Should().Be($"report not found: {missing}\n");
+        MarkdownSummary.Should().StartWith($"report not found: {missing}\n{report} has 1 errored mutant(s)")
+            .And.EndWith("  src/a.ts:7 Negate expression: The test host crashed | while testing this mutant.\n");
+        Log.Should().Be(MarkdownSummary);
         Status(report, 1).Should().Be("RuntimeError");
     }
 

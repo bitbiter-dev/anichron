@@ -1,4 +1,5 @@
 using Anichron.Tools.Stryker;
+using Anichron.Tools.Tests.Unit.Mutation;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -99,6 +100,22 @@ public sealed class ReportRetestTests : IDisposable
 
         ReportRetest.Arguments(Report(Mutant("1", "RuntimeError")), scoped).SkipLast(2)
             .Should().Equal("--project", "Anichron.API.csproj", "--concurrency", "1", "--config-file", "../stryker-config.json");
+    }
+
+    [Fact]
+    public async Task EveryRunOfThePlan_RetestsWithItsProjectAlone()
+    {
+        using var workspace = await MutationWorkspace.CreateAsync();
+        await workspace.ChangeAsync("src/App/Foo.cs", "class Foo { int x; }");
+        await workspace.ChangeAsync("src/App.Tests.Unit/OrphanTests.cs", "class OrphanTests { }");
+        var plan = JsonNode.Parse((await workspace.PlanAsync()).Output)!["projects"]!.AsArray();
+        string[][] runs = [.. plan.Select(run => run!["args"]!.AsArray().Select(argument => argument!.ToString()).ToArray())];
+
+        runs.Should().HaveCount(2);
+        runs[0].Should().Contain("**/App/Foo.cs");
+        runs[1].Should().Contain($"--since:{FakeMutationGit.MergeBase}");
+        runs.Select(run => ReportRetest.Arguments(Report(Mutant("1", "RuntimeError")), run).SkipLast(2))
+            .Should().AllSatisfy(arguments => arguments.Should().Equal("--project", "App.csproj"));
     }
 
     [Theory]

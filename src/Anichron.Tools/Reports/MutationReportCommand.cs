@@ -152,15 +152,16 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     private async Task<int> RetestAsync(StrykerReport report, string retest, CancellationToken ct)
     {
         var summary = Path.ChangeExtension(report.Path, ".md");
-        IReadOnlyList<RetestedMutant> retested;
+        IReadOnlyList<ReportedMutant> retested;
         try
         {
             retested = ReportRetest.Splice(report, StrykerReport.Read(retest));
         }
         catch (ToolStopException refusal)
         {
-            await File.WriteAllTextAsync(summary, $"{refusal.Message}\n", ct);
-            throw;
+            var named = $"{refusal.Message}\n{ProjectScore(report).Text}";
+            await File.WriteAllTextAsync(summary, $"{named}\n", ct);
+            throw new ToolStopException(named);
         }
 
         await File.WriteAllTextAsync(report.Path, $"{report.Json.ToJsonString(Indented)}\n", ct);
@@ -169,11 +170,11 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         var (score, refused) = ProjectScore(report);
         await File.WriteAllTextAsync(summary, $"{score}\n\n{table}\n", ct);
 
-        var undetected = retested.Where(mutant => !Tally.IsDetected(StrykerReport.Status(mutant.Mutant))).ToList();
+        var undetected = retested.Where(mutant => !Tally.IsDetected(mutant.Status)).ToList();
         if (undetected.Count > 0)
         {
             throw new ToolStopException(
-                $"{report.Path} has {undetected.Count} retested mutant(s) no test detected:\n{string.Join('\n', undetected.Select(mutant => $"  {Tally.Named(mutant.File, mutant.Mutant)} ({StrykerReport.Status(mutant.Mutant)})"))}");
+                $"{report.Path} has {undetected.Count} retested mutant(s) no test detected:\n{string.Join('\n', undetected.Select(mutant => $"  {mutant.Named} ({mutant.Status})"))}");
         }
 
         return refused is null ? 0 : throw refused;
@@ -191,13 +192,13 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         }
     }
 
-    private static string RetestTable(IEnumerable<RetestedMutant> retested)
+    private static string RetestTable(IEnumerable<ReportedMutant> retested)
         => string.Join('\n',
         [
             "| Retested mutant | Mutator | Result | Reason |",
             "|---|---|---|---|",
-            .. retested.Select(mutant => $"| {mutant.File}:{mutant.Mutant["location"]!["start"]!["line"]} | {mutant.Mutant["mutatorName"]} "
-                + $"| {StrykerReport.Status(mutant.Mutant)} | {Tally.Reason(mutant.Mutant)?.Replace("|", "\\|", StringComparison.Ordinal) ?? "—"} |"),
+            .. retested.Select(mutant => $"| {mutant.Place} | {mutant.Mutant["mutatorName"]} "
+                + $"| {mutant.Status} | {mutant.Reason?.Replace("|", "\\|", StringComparison.Ordinal) ?? "—"} |"),
         ]);
 
     private static List<string> Names(string projects)
