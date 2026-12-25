@@ -25,11 +25,7 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
     public Task MarkDraftAsync(int number, CancellationToken ct) => gh.RunAsync(["pr", "ready", Argument(number), "--undo"], ct);
 
     public async Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
-    {
-        var pages = await gh.PagesAsync<List<IssueEvent>>(
-            ["api", "--paginate", $"repos/{{owner}}/{{repo}}/issues/{Argument(number)}/events"], SnakeCase, ct);
-        return [.. pages.SelectMany(page => page).Where(e => e.Event == "ready_for_review").Select(e => e.CreatedAt)];
-    }
+        => [.. (await IssueEvents.ReadAsync(gh, number, ct)).Where(e => e.Event == "ready_for_review").Select(e => e.CreatedAt)];
 
     public async Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
         => await gh.JsonAsync<List<WorkflowRunSummary>>(
@@ -57,5 +53,4 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
 
     private sealed record PullRequestTitle(string Title);
 
-    private sealed record IssueEvent(string Event, DateTimeOffset CreatedAt);
 }
