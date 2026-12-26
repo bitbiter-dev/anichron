@@ -230,26 +230,41 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task WithoutAKeyOfThisMachine_ItStops_BeforeTheChecks()
+    public async Task AnOpenReleaseThisMachineCannotSign_Stops_BeforeTheChecks()
+    {
+        Signers("hardware namespaces=\"git\" sk-ssh-ed25519@openssh.com AAAAother mira");
+        Interrupted(Release());
+
+        (await RunAsync()).Should().Be(1);
+
+        output.Should().EndWith($"release-wizard: this machine has none of the keys that may sign this commit: no key in its .github/release-signers has its .pub file in {SshFolder}. Close {Url} to give the release up\n")
+            .And.NotContain("Checking whether");
+        repository.Changes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WithoutACommitThisMachineCanSign_ItStops_BeforeTheIssueOpens()
     {
         Signers("hardware namespaces=\"git\" sk-ssh-ed25519@openssh.com AAAAother mira");
 
-        (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
+        (await RunAsync(FirstVersion)).Should().Be(1);
 
-        output.Should().EndWith($"release-wizard: this machine has none of the keys that may sign this commit: no key in its .github/release-signers has its .pub file in {SshFolder}\n")
-            .And.NotContain("Checking whether");
+        output.Should().EndWith($"release-wizard: this machine can sign none of master's last commits: no key in its .github/release-signers has its .pub file in {SshFolder}\n");
+        repository.Changes.Should().BeEmpty();
     }
 
     [Theory]
     [InlineData("# none yet\n")]
     [InlineData(null)]
-    public async Task TheCommitsOwnKeys_Count_AsItsWorkflowReadsThem(string? signers)
+    public async Task ACommitThatListsNoKeyOfThisMachine_IsLeftOut(string? signers)
     {
         repository.Signers[Sha(2)] = signers;
 
-        (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
+        await RunAsync(FirstVersion, Preselected);
 
-        output.Should().Contain("this machine has none of the keys");
+        output.Should().Contain($"Left out, as this machine can't sign them (no key in its .github/release-signers has its .pub file in {SshFolder}):\n  - c2 change 2\n  1 c1 change 1\n  2 c3 change 3  (passed on the floor simulator)\n")
+            .And.Contain("Which commit? [2] ");
+        repository.Record.Commit.Should().Be(Sha(3));
     }
 
     [Fact]

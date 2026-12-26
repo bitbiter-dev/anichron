@@ -149,6 +149,14 @@ expect 'a run without errored mutants passes' 0 'final mutation score'
 assert_lacks 'a run without errored mutants never calls the tool' tools "$calls"
 assert_eq 'a run without errored mutants runs Stryker once' 1 "$(grep -c '^stryker ' <<<"$calls")"
 
+for unreadable in '{"files":' '{"files":null}' ''; do
+  printf '%s' "$unreadable" >"$work/reports/1.json"
+  FAKE_LOG="$clean_log" run --project Anichron.Core.csproj --output "$work/mutation"
+  expect "a report that cannot be read for errored mutants ('$unreadable') fails the run" 1 'cannot tell whether'
+done
+FAKE_LOG="$clean_log" FAKE_STRYKER_STATUS=2 run --project Anichron.Core.csproj --output "$work/mutation"
+expect "and keeps the run's own failure" 2 'cannot tell whether'
+
 printf '%s' "$crashed" >"$work/reports/1.json"
 printf '%s' "$killed" >"$work/reports/2.json"
 export FAKE_RETEST_ARGS='--project\nAnichron.Core.csproj\n-m\n/a b/B.cs{4..8}\n'

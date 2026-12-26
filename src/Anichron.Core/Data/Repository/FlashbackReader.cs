@@ -108,6 +108,9 @@ public interface IFlashbackReader
     /// <summary>How many days before <c>before</c> the recent days reach back at most.</summary>
     const int MostRecentDays = 366;
 
+    /// <summary>The earliest date <see cref="ReadDayAsync"/> takes: PostgreSQL's first.</summary>
+    static LocalDate EarliestDay => new(-4713, 11, 24);
+
     /// <summary>The latest date <see cref="ReadDayAsync"/> takes.</summary>
     static LocalDate LatestDay => LocalDate.MaxIsoValue.PlusDays(-1);
 

@@ -60,6 +60,7 @@ import { ViewerTop } from '../shared/ui/Viewer';
 import { Select } from '../shared/ui/Select';
 import { RowAction, RowButton, RowLink } from '../shared/ui/Row';
 import { TextField } from '../shared/ui/TextField';
+import { stackDepths } from '../shared/stack-depths';
 import { contrastRatio, themeColours, type Theme, type ThemeColours } from '../shared/ui/contrast';
 import { GlassPreview } from '../shared/ui/GlassPreview';
 import { Motion } from './Motion';
@@ -441,7 +442,8 @@ function Components({ theme }: { theme: Theme }) {
               total="3"
               empty={false}
               fresh
-              covers={Array.from({ length: 3 }, () => ({
+              covers={stackDepths().map((depth) => ({
+                depth,
                 thumbnail: null,
                 hash: blurhashOf(tileMemory),
               }))}
@@ -455,7 +457,7 @@ function Components({ theme }: { theme: Theme }) {
               name="Undated"
               total="0"
               empty
-              covers={[{ thumbnail: null, hash: null }]}
+              covers={[{ depth: 0, thumbnail: null, hash: null }]}
               state={{}}
             />
           </div>

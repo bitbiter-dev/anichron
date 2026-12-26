@@ -177,12 +177,14 @@ jobs:
             mutation-default/reports/mutation-report.json \
             mutation-single/reports/mutation-report.json
 
-      - name: Publish mutation summary
+      - name: Publish both mutation summaries
         if: always()
         run: |
-          if [ -f mutation-default/reports/mutation-report.md ]; then
-            cat mutation-default/reports/mutation-report.md >> $GITHUB_STEP_SUMMARY
-          fi
+          for sweep in default single; do
+            report="mutation-$sweep/reports/mutation-report.md"
+            [ -f "$report" ] || continue
+            { printf '\n#### The %s sweep\n\n' "$sweep"; cat "$report"; } >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Upload project report
         if: always()

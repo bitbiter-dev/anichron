@@ -3,6 +3,7 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Anichron.Tests.Integration.Data;
 
@@ -57,5 +58,19 @@ public sealed class SeenDayTests(PostgresServer server)
         var day = await new EfFlashbackReader(db).ReadDayAsync(userId, July14, Ct);
 
         day.Seen.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReadDay_TakesTheEarliestDay_AndNoneBeforeItAsync()
+    {
+        var (connectionString, userId) = await LibraryAsync();
+        await using var db = PostgresServer.Context(connectionString);
+        var reader = new EfFlashbackReader(db);
+
+        var before = () => reader.ReadDayAsync(userId, IFlashbackReader.EarliestDay.PlusDays(-1), Ct);
+
+        (await reader.ReadDayAsync(userId, IFlashbackReader.EarliestDay, Ct)).Seen.Should().BeFalse();
+        (await before.Should().ThrowAsync<PostgresException>())
+            .Which.SqlState.Should().Be(PostgresErrorCodes.DatetimeFieldOverflow);
     }
 }

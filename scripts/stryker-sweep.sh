@@ -20,8 +20,8 @@
 # Exit: Stryker's own status, or 1 when --project is missing, the project has
 # no unit test project, the restore fails, or Stryker logged that it could not
 # analyse a project (it then leaves that project unmutated and still reports a
-# score). After a retest, the first run's status, or, when that is 0, 1 unless
-# every retested mutant is detected.
+# score). When that status is 0, still 1 if the report cannot be read for
+# errored mutants, or if a retested mutant is not detected.
 set -uo pipefail
 
 suffix=.Tests.Unit
@@ -128,9 +128,11 @@ show_output() {
   done
 }
 
-# has_errored: whether the first run's report holds an errored mutant.
+# has_errored: whether the first run's report holds an errored mutant: 0 yes, 1 no
+# or no report, any other the report cannot be read.
 has_errored() {
-  [ -f "$report" ] && jq -e 'any(.files[].mutants[]; .status == "RuntimeError")' "$report" >/dev/null
+  [ -f "$report" ] || return 1
+  jq -e 'any(.files[].mutants[]; .status == "RuntimeError")' "$report" >/dev/null
 }
 
 # retest: tests the report's errored mutants once more and splices their
@@ -165,7 +167,12 @@ if dropped=$(grep -oE 'Analysis of project [^ ]+ failed' "$log"); then
   done <<<"$dropped"
   exit 1
 fi
-if has_errored; then
-  retest || [ "$status" -ne 0 ] || status=1
-fi
+has_errored
+case $? in
+  0) retest || [ "$status" -ne 0 ] || status=1 ;;
+  1) ;;
+  *)
+    echo "::error::cannot tell whether $report holds errored mutants (above)"
+    [ "$status" -ne 0 ] || status=1 ;;
+esac
 exit "$status"

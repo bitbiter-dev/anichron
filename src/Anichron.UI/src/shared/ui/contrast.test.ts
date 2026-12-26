@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blend, contrastRatio, declarations, themeColours } from './contrast';
+import { contrastRatio, declarations, shownColour, themeColours } from './contrast';
 
 describe('contrastRatio', () => {
   it('is 21 for black on white, in either order', () => {
@@ -76,25 +76,90 @@ describe('themeColours', () => {
     'oklch(0.5 0.1 40 / 0.5)',
     'x light-dark(#000000, #ffffff)',
     'light-dark(#000000, #ffffff) x',
-    'x var(--color-ink)',
-    'var(--color-ink) x',
     'x#111111',
     '#1111111',
+    'red',
   ])('fails on %s, a colour it cannot read', (value) => {
-    expect(() => themeColours(`@theme { --color-ink: ${value}; }`)).toThrow(
-      `${value} is not a #rrggbb or oklch() colour`,
+    expect(() => themeColours(`@theme { --color-ink: ${value}; }`)).toThrow('cannot read ');
+  });
+
+  it('fails on a see-through colour', () => {
+    expect(() => themeColours('@theme { --color-ink: rgb(0 0 0 / 0.5); }')).toThrow(
+      'var(--color-ink) is see-through',
     );
   });
 });
 
-describe('blend', () => {
-  it('lays a colour over another at an opacity, as sRGB compositing does', () => {
-    expect(blend('#ffffff', '#000000', 0.5)).toBe('#808080');
-    expect(blend('#ff0000', '#0000ff', 0.25)).toBe('#4000bf');
+describe('shownColour', () => {
+  const css = `
+    :root {
+      --share: 0.25;
+      --shade: 10 20 30;
+      --veil: light-dark(rgb(255 255 255 / 0.5), rgb(var(--shade) / var(--share)));
+      --tone: color-mix(
+        in srgb,
+        #ff0000 calc(min(1, 0.2 / var(--share)) * 100%),
+        #0000ff
+      );
+    }
+  `;
+  const shown = (layers: string[], set?: Record<string, string>) =>
+    shownColour(css, 'light', layers, set);
+
+  it.each([
+    ['rgb(10 20 30)', '#0a141e'],
+    ['white', '#ffffff'],
+    ['color-mix(in srgb, #ff0000 25%, #0000ff)', '#4000bf'],
+    ['color-mix(in srgb, #ff0000 calc(0.5 * 50%), #0000ff)', '#4000bf'],
+    ['color-mix(in srgb, #ff0000 calc(50 / 2%), #0000ff)', '#4000bf'],
+    ['color-mix(in srgb, color-mix(in srgb, #ff0000 50%, #0000ff) 50%, #000000)', '#400040'],
+    ['var(--tone)', '#cc0033'],
+  ])('reads %s as %s', (layer, hex) => {
+    expect(shown([layer])).toBe(hex);
   });
 
-  it('pads each channel to two digits', () => {
-    expect(blend('#0a0a0a', '#000000', 1)).toBe('#0a0a0a');
+  it('lays each colour over those after it, as sRGB compositing does', () => {
+    expect(shown(['rgb(255 255 255 / 0.5)', '#000000'])).toBe('#808080');
+    expect(shown(['rgb(255 0 0 / 0.5)', 'rgb(0 255 0 / 0.5)', '#0000ff'])).toBe('#804040');
+    expect(shown(['transparent', '#0a0a0a'])).toBe('#0a0a0a');
+  });
+
+  it('mixes a colour with transparent into the colour at that opacity', () => {
+    expect(shown(['color-mix(in srgb, #ff0000 25%, transparent)', '#0000ff'])).toBe('#4000bf');
+  });
+
+  it('reads the chosen theme', () => {
+    expect(shownColour(css, 'light', ['var(--veil)', '#000000'])).toBe('#808080');
+    expect(shownColour(css, 'dark', ['var(--veil)', '#000000'])).toBe('#030508');
+  });
+
+  it('takes a token a script sets over the declared one', () => {
+    expect(shown(['var(--tone)'], { share: '0.4' })).toBe('#800080');
+    expect(shown(['var(--tone)'], { share: '0.1' })).toBe('#ff0000');
+  });
+
+  it('fails when the lowest layer lets something through', () => {
+    expect(() => shown(['white', 'transparent'])).not.toThrow();
+    expect(() => shown(['rgb(0 0 0 / 0.5)', 'transparent'])).toThrow(
+      'rgb(0 0 0 / 0.5) over transparent is see-through',
+    );
+  });
+
+  it.each([
+    ['hsl(0 0 0)', 'hsl()'],
+    ['rgb(1 2)', '1 2'],
+    ['rgb(x1 2 3)', 'x1 2 3'],
+    ['rgb(1 2 3 / 1 x)', '1 2 3 / 1 x'],
+    ['color-mix(in oklab, #ff0000 25%, #0000ff)', 'in oklab'],
+    ['color-mix(x in srgb, #ff0000 25%, #0000ff)', 'x in srgb'],
+    ['color-mix(in srgb x, #ff0000 25%, #0000ff)', 'in srgb x'],
+    ['color-mix(in srgb, #ff0000, #0000ff)', '#ff0000'],
+    ['color-mix(in srgb, #ff0000 25% x, #0000ff)', '#ff0000 25% x'],
+    ['color-mix(in srgb, #ff0000 calc(0.5 + 50%), #0000ff)', '0.5 + 50%'],
+    ['color-mix(in srgb, #ff0000 calc(x0.5 * 50%), #0000ff)', 'x0.5 * 50%'],
+    ['color-mix(in srgb, #ff0000 calc(0.5 * 50% x), #0000ff)', '0.5 * 50% x'],
+  ])('fails on %s', (layer, unreadable) => {
+    expect(() => shown([layer])).toThrow(new Error(`cannot read ${unreadable}`));
   });
 });
 

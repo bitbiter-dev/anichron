@@ -4,22 +4,9 @@
       var(--color-surface) calc(env(safe-area-inset-top) + 1rem),
       transparent calc(env(safe-area-inset-top) + 5rem)
     ),
-    radial-gradient(
-      60% 50% at 15% 20%,
-      light-dark(var(--color-backdrop-accent), var(--tint-accent)),
-      transparent
-    ),
-    radial-gradient(
-      60% 50% at 90% 85%,
-      light-dark(var(--color-backdrop-warm), var(--tint-warm)),
-      transparent
-    ),
-    radial-gradient(
-      50% 40% at 85% 15%,
-      light-dark(var(--color-backdrop-cool), var(--tint-cool)),
-      transparent
-    ),
-    var(--color-surface);
+    radial-gradient(60% 50% at 15% 20%, var(--glow-accent), transparent),
+    radial-gradient(60% 50% at 90% 85%, var(--glow-warm), transparent),
+    radial-gradient(50% 40% at 85% 15%, var(--glow-cool), transparent), var(--color-surface);
 }
 
 @utility settings-backdrop {
@@ -123,11 +110,7 @@
 }
 
 @utility player-glass {
-  background: color-mix(
-    in srgb,
-    var(--color-player-glass) calc(var(--player-glass-opacity) * 100%),
-    transparent
-  );
+  background: var(--player-glass);
   backdrop-filter: blur(var(--player-glass-blur));
   border: 1px solid var(--player-glass-edge);
 
