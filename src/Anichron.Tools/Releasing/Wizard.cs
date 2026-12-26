@@ -108,13 +108,13 @@ internal sealed class Wizard
         if (published.Count == 0)
             throw new ToolStopException($"none of master's last commits has its images published: {images.FirstOrDefault()?.Problem}");
         if (published.Count < commits.Count)
-            await prompts.SayAsync($"Left out, as their images can't be released:\n{string.Concat(commits.Zip(images).Where(pair => pair.Second.Images is null).Select(pair => $"  - {pair.First.Short} {pair.First.Subject}: {pair.Second.Problem}\n"))}");
+            await LeftOutAsync("their images can't be released", commits.Zip(images).Where(pair => pair.Second.Images is null).Select(pair => $"{pair.First.Short} {pair.First.Subject}: {pair.Second.Problem}"));
         var keys = await Task.WhenAll(published.Select(commit => signedTag.KeysAsync(commit.Sha, ct)));
         var signable = published.Where((_, i) => keys[i].Count > 0).ToList();
         if (signable.Count == 0)
             throw new ToolStopException($"this machine can sign none of master's last commits: {signedTag.NoKey}");
         if (signable.Count < published.Count)
-            await prompts.SayAsync($"Left out, as this machine can't sign them ({signedTag.NoKey}):\n{string.Concat(published.Except(signable).Select(commit => $"  - {commit.Short} {commit.Subject}\n"))}");
+            await LeftOutAsync($"this machine can't sign them ({signedTag.NoKey})", published.Except(signable).Select(commit => $"{commit.Short} {commit.Subject}"));
         return await prompts.PickAsync(
             "Which commit?",
             signable,
@@ -122,6 +122,9 @@ internal sealed class Wizard
             commit => $"{commit.Short} {ReleaseRecord.Title(commit.Subject)}{(passed.Contains(commit.Sha) ? "  (passed on the floor simulator)" : "")}",
             ct);
     }
+
+    private Task LeftOutAsync(string reason, IEnumerable<string> commits)
+        => prompts.SayAsync($"Left out, as {reason}:\n{string.Concat(commits.Select(commit => $"  - {commit}\n"))}");
 
     private async Task TagAsync(ReleaseIssue release, CancellationToken ct)
     {

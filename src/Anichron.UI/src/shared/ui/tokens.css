@@ -89,7 +89,15 @@
     var(--color-backdrop-warm) calc(var(--tint-warm-share) * 100%),
     var(--color-surface)
   );
+  --glow-accent: light-dark(var(--color-backdrop-accent), var(--tint-accent));
+  --glow-cool: light-dark(var(--color-backdrop-cool), var(--tint-cool));
+  --glow-warm: light-dark(var(--color-backdrop-warm), var(--tint-warm));
   --player-glass-opacity: 0.7;
+  --player-glass: color-mix(
+    in srgb,
+    var(--color-player-glass) calc(var(--player-glass-opacity) * 100%),
+    transparent
+  );
   --player-glass-blur: 24px;
   --player-glass-edge: rgb(255 255 255 / 0.15);
   --shade: 31 28 25;

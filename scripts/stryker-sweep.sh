@@ -20,8 +20,8 @@
 # Exit: Stryker's own status, or 1 when --project is missing, the project has
 # no unit test project, the restore fails, or Stryker logged that it could not
 # analyse a project (it then leaves that project unmutated and still reports a
-# score), or its report cannot be read for errored mutants. After a retest, the first run's status, or, when that is 0, 1 unless
-# every retested mutant is detected.
+# score). When that status is 0, still 1 if the report cannot be read for
+# errored mutants, or if a retested mutant is not detected.
 set -uo pipefail
 
 suffix=.Tests.Unit

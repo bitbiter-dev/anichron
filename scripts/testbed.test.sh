@@ -808,7 +808,7 @@ touch "$work/crawl-incomplete"
 echo 'config-1 0' > "$work/next-queue"
 run nas "$work/nasdir/"
 assert_eq "nas whose crawl read only part of nora's library succeeds" 0 "$status"
-assert_out 'and says why it marks nothing' "her crawl read only part of her library (IncompleteWalk)"
+assert_out 'and says why it marks nothing' "her crawl did not read her whole library (IncompleteWalk)"
 grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing' 'no INSERT' "$(cat "$work/psql-in")" \
   || pass 'and marks nothing'
 [ ! -s "$testbed/.nora-crawled" ] && pass 'and records no crawl' || fail 'and records no crawl' 'none' "$(cat "$testbed/.nora-crawled")"

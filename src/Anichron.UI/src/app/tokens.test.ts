@@ -24,15 +24,7 @@ const shown = (theme: Theme, layers: string[], opacity = glassOpacity()) =>
 
 const page = () => colourVar('surface');
 const glows = () =>
-  ['accent', 'cool', 'warm'].map(
-    (name) =>
-      [
-        `the ${name} glow`,
-        `light-dark(${colourVar(`backdrop-${name}`)}, var(--tint-${name}))`,
-      ] as const,
-  );
-const playerGlass = () =>
-  `color-mix(in srgb, ${colourVar('player-glass')} calc(var(--player-glass-opacity) * 100%), transparent)`;
+  ['accent', 'cool', 'warm'].map((name) => [`the ${name} glow`, `var(--glow-${name})`] as const);
 const surfaces = ['surface', 'surface-raised'];
 
 const text = [
@@ -258,16 +250,22 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   });
 
   it.each(['player', 'on-player'])('reads on-player on the player glass over %s', (backdrop) => {
-    expect(on('on-player', [playerGlass(), colourVar(backdrop)])).toBeGreaterThanOrEqual(4.5);
+    expect(on('on-player', ['var(--player-glass)', colourVar(backdrop)])).toBeGreaterThanOrEqual(
+      4.5,
+    );
   });
 
   it('shows player-like on the player glass over the player', () => {
-    expect(on('player-like', [playerGlass(), colourVar('player')])).toBeGreaterThanOrEqual(3);
+    expect(on('player-like', ['var(--player-glass)', colourVar('player')])).toBeGreaterThanOrEqual(
+      3,
+    );
   });
 
   describe.each(['player-accent', 'player-star'])('%s', (foreground) => {
     it.each(['player', 'on-player'])('shows on the player glass over %s', (backdrop) => {
-      expect(on(foreground, [playerGlass(), colourVar(backdrop)])).toBeGreaterThanOrEqual(3);
+      expect(on(foreground, ['var(--player-glass)', colourVar(backdrop)])).toBeGreaterThanOrEqual(
+        3,
+      );
     });
   });
 

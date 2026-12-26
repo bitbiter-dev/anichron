@@ -134,7 +134,7 @@ nora_step() {
   if ! grep -qsxF -- "$config" "$nora_crawled"; then
     crawl_of nora "$first_crawl_deadline"
     if [ -n "$crawl_skipped" ]; then
-      say "nora's memories are left unmarked, as her crawl read only part of her library ($crawl_skipped): make every folder on $share readable, then run scripts/testbed.sh"
+      say "nora's memories are left unmarked, as her crawl did not read her whole library ($crawl_skipped): check that $share holds it and every folder is readable, then run scripts/testbed.sh"
       return
     fi
     printf '%s\n' "$config" >>"$nora_crawled"
