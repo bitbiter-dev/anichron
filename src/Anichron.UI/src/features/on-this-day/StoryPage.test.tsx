@@ -4378,17 +4378,43 @@ describe('starring, liking and hiding', () => {
     expect(showing()).toBe(preview(ids.b2025));
   });
 
-  it('puts each memory back at its own place, whatever was hidden since', async () => {
+  it('offers Undo for the last of two hidden memories only, the first one staying hidden', async () => {
     await openStory('/day/2026-11-11?year=2025');
     fireEvent.click(button('Hide'));
+    fireEvent.click(button('Hide'));
+    await pushLands();
+    await toastsLeft();
+
+    fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
+    await pushLands();
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(segments()).toHaveLength(1);
+    expect(sent).toEqual([
+      { id: ids.a2025, body: { hidden: true } },
+      { id: ids.b2025, body: { hidden: true } },
+      { id: ids.b2025, body: { hidden: false } },
+    ]);
+  });
+
+  it('puts a memory back at its own place when its hide fails after the next one was hidden', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    const respond = later();
+    fireEvent.click(button('Hide'));
+    await advance(0);
+    answer = () => undefined;
     fireEvent.click(button('Hide'));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2023));
     await pushLands();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1) as HTMLElement);
+    respond(refused());
+    await advance(0);
 
     expect(showing()).toBe(preview(ids.a2025));
+    await toastsLeft();
+    expect(screen.getByRole('alertdialog', { name: "Couldn't save" })).toBeVisible();
+    expect(screen.getByRole('alertdialog', { name: 'Memory hidden' })).toBeVisible();
     await pushLands();
     expect(segments()).toHaveLength(1);
     fireEvent.click(button('Next'));
@@ -5563,6 +5589,20 @@ describe('a burst', () => {
         { id: frameIds[1], body: { hidden: true } },
         { id: frameIds[1], body: { hidden: false } },
       ]);
+    });
+
+    it('offers Undo for the last of two hidden frames only', async () => {
+      await opened3();
+      await user().click(detailsButton('Hide'));
+      await user().click(detailsButton('Hide'));
+      await toastsLeft();
+
+      await user().click(within(toast()).getByRole('button', { name: 'Undo' }));
+      await advance(0);
+
+      expect(frameShown()).toEqual(['Frame 1 of 2']);
+      expect((await framesArrived())[0]).toBe(preview(frameIds[1] as string));
+      expect(sent.at(-1)).toEqual({ id: frameIds[1], body: { hidden: false } });
     });
 
     it('puts a frame back whose hide could not be saved', async () => {

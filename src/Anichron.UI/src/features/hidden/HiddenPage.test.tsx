@@ -1043,6 +1043,27 @@ describe('unhiding', () => {
     });
   });
 
+  it('offers Undo for the last of two unhidden memories only', async () => {
+    server.use(onePage(...three()));
+    await openHidden();
+    await openViewer(tileName(1));
+    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+    await user().keyboard('{Escape}');
+    await toastsLeft();
+
+    await user().click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(allTiles()).toEqual([tileName(2), tileName(3)]);
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { id: id(1), body: { hidden: false } },
+        { id: id(2), body: { hidden: false } },
+        { id: id(2), body: { hidden: true } },
+      ]);
+    });
+  });
+
   it('moves to the one before when the last memory is unhidden', async () => {
     server.use(onePage(...three()));
     await openHidden();

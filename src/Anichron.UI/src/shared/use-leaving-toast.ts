@@ -28,10 +28,12 @@ function leave(shell: HTMLElement, card: HTMLElement, done: () => void) {
 export function useLeavingToast(toasts: Toasts, toast: QueuedToast) {
   const leaving = useSyncExternalStore(toasts.leaving.watch, () => toasts.leaving.has(toast));
   const [play] = useState(() => (card: HTMLDivElement | null) => {
-    if (card)
-      leave(card.parentElement as HTMLElement, card, () => {
-        toasts.remove(toast.key);
-      });
+    if (!card) return;
+    const shell = card.parentElement as HTMLElement;
+    leave(shell, card, () => {
+      if (shell.contains(document.activeElement)) shell.focus();
+      toasts.remove(toast.key);
+    });
   });
   return {
     shell: { 'data-leaving': leaving || undefined },

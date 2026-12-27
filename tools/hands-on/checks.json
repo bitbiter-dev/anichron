@@ -364,10 +364,10 @@
         },
         {
           "id": "story.reactions",
-          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
+          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#974"]
+          "refs": ["#974", "#1364"]
         },
         {
           "id": "story.press-pop",
@@ -1054,10 +1054,10 @@
         },
         {
           "id": "shell.toast-motion",
-          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar. Tap the older one's Undo: it shrinks away and the other moves down into its place; wait and the last one leaves the same way. With Reduce Motion on, both come and go at once.",
+          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar, and as the second arrives the first shrinks away and the second moves down into its place. Tap Undo: the toast leaves the same way, and only the second memory comes back. With Reduce Motion on, both come and go at once.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1066"]
+          "refs": ["#1066", "#1364"]
         },
         {
           "id": "shell.tab-taps",

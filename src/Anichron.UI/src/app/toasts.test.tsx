@@ -29,7 +29,12 @@ async function openHome() {
     });
     return key;
   };
-  return { ...rendered, toasts, undone, show };
+  const showPlain = () => {
+    act(() => {
+      toasts.show({ message: 'story.notSaved' });
+    });
+  };
+  return { ...rendered, toasts, undone, show, showPlain };
 }
 
 const toast = (text: string) => screen.queryByRole('alertdialog', { name: text });
@@ -72,15 +77,58 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
 
   it('leaves the other toast in place', async () => {
     motion();
-    const { show } = await openHome();
+    const { show, showPlain } = await openHome();
     show('story.hidden');
-    show('hidden.unhidden');
+    showPlain();
 
     await user().click(undo('Memory hidden'));
     await advance(leavingMilliseconds);
 
     expect(toast('Memory hidden')).toBeNull();
+    expect(toast("Couldn't save")).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it('gives way to a new one with an action, its own action never run', async () => {
+    motion();
+    const { show, undone } = await openHome();
+    show('story.hidden');
+    show('hidden.unhidden');
+    await advance(leavingMilliseconds);
+
+    expect(toast('Memory hidden')).toBeNull();
     expect(toast('Memory unhidden')).toBeVisible();
+    expect(toast('Memory unhidden')).not.toHaveAttribute('data-leaving');
+    expect(undone).not.toHaveBeenCalled();
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it('stays beside one without an action, whichever came first', async () => {
+    motion();
+    const { show, showPlain } = await openHome();
+    showPlain();
+    show('story.hidden');
+    showPlain();
+    await advance(leavingMilliseconds);
+
+    expect(screen.getAllByRole('alertdialog', { name: "Couldn't save" })).toHaveLength(2);
+    expect(toast('Memory hidden')).toBeVisible();
+    for (const shown of screen.getAllByRole('alertdialog'))
+      expect(shown).not.toHaveAttribute('data-leaving');
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
+  it('hands keyboard focus to the toast that replaces it', async () => {
+    motion();
+    const { show } = await openHome();
+    show('story.hidden');
+    focusUndo('Memory hidden');
+    await user().keyboard('{ArrowDown}');
+
+    show('hidden.unhidden');
+    await advance(leavingMilliseconds);
+
+    expect(toast('Memory unhidden')).toHaveFocus();
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
@@ -111,15 +159,15 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
 
   it('hands keyboard focus to the toast left when its action closes it', async () => {
     motion();
-    const { show } = await openHome();
+    const { show, showPlain } = await openHome();
     show('story.hidden');
-    show('hidden.unhidden');
+    showPlain();
     focusUndo('Memory hidden');
 
     await user().keyboard('{Enter}');
     await advance(leavingMilliseconds);
 
-    expect(toast('Memory unhidden')).toHaveFocus();
+    expect(toast("Couldn't save")).toHaveFocus();
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 });
