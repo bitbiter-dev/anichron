@@ -83,6 +83,7 @@ function RisenBar({
     <ActionBar>
       <Button onPress={onPress} className="animate-rise">
         <Trans
+          parent="span"
           i18nKey={label}
           count={count}
           components={{

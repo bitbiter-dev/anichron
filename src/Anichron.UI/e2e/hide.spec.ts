@@ -102,6 +102,13 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await expect(kite).toBeVisible();
   await expectAccessible(page);
 
+  await page.getByRole('button', { name: text('select.select'), exact: true }).click();
+  await page.getByRole('checkbox', { name: hiddenName('photo', '2025-06-15') }).click();
+  const unhideOne = text('hidden.unhideCount', { count: 1 }).replace(/<\/?count>/g, '');
+  const selectionBar = page.locator('[data-floating="page"]').getByRole('button');
+  await expect.poll(() => selectionBar.innerText()).toBe(unhideOne);
+  await page.getByRole('button', { name: text('cancel'), exact: true }).click();
+
   await kite.click();
   await press(
     page,
