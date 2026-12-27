@@ -106,6 +106,9 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
 
     public int? Behind { get; set; } = 0;
 
+    /// <summary>The commits each revision has.</summary>
+    public Dictionary<string, string[]> Commits { get; } = [];
+
     public async Task<bool> FetchMasterAsync(CancellationToken ct)
     {
         await Task.Yield();
@@ -118,5 +121,12 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
         await Task.Yield();
         Calls.Add($"behind {revision}");
         return Behind;
+    }
+
+    public async Task<bool> HasCommitAsync(string revision, string commit, CancellationToken ct)
+    {
+        await Task.Yield();
+        Calls.Add($"has {revision} {commit}");
+        return Commits.TryGetValue(revision, out var commits) && commits.Contains(commit);
     }
 }

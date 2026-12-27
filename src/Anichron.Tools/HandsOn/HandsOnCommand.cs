@@ -1,4 +1,5 @@
 using Anichron.Tools.Terminal;
+using System.Globalization;
 
 namespace Anichron.Tools.HandsOn;
 
@@ -13,9 +14,11 @@ internal sealed record HandsOnSeams(IConsole Console, TextWriter Output, TextWri
 
 internal static class HandsOnCommand
 {
+    private const string usage = "usage: scripts/hands-on.sh [check | floor | ask <check id>... | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]";
+
     /// <summary>
-    /// Runs the wizard, or validates the checks with <c>check</c>, or prints <see cref="Floor.Read"/> with
-    /// <c>floor</c>; returns the exit code.
+    /// Runs the wizard, over the named checks alone with <c>ask</c>, or validates the checks with <c>check</c>, or prints <see cref="Floor.Read"/> with
+    /// <c>floor</c>, or writes a finding's issue on its result with <c>record</c>; returns the exit code.
     /// </summary>
     /// <param name="arguments">What <c>scripts/hands-on.sh</c> was given.</param>
     /// <param name="settings">Where it reads and writes.</param>
@@ -25,12 +28,32 @@ internal static class HandsOnCommand
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
         => arguments switch
         {
-            [] => Wizard.RunAsync(
-                settings, new WizardSeams(Keys(seams.Console, seams.Output, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct),
+            [] => WalkAsync(settings, seams, null, ct),
+            ["ask", _, ..] => WalkAsync(settings, seams, [.. arguments.Skip(1)], ct),
             ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
             ["floor"] => FloorAsync(settings, seams, ct),
-            _ => throw new ToolStopException("usage: scripts/hands-on.sh [check | floor]", 2),
+            ["record", var report, var id, var answeredAt, var issue] => RecordAsync(report, id, answeredAt, IssueNumber(issue), null),
+            ["record", var report, var id, var answeredAt, "dropped", var reason] => RecordAsync(report, id, answeredAt, null, Reason(reason)),
+            _ => throw new ToolStopException(usage, 2),
         };
+
+    private static Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, IReadOnlyList<string>? named, CancellationToken ct)
+        => Wizard.RunAsync(
+            settings, new WizardSeams(Keys(seams.Console, seams.Output, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), named, ct);
+
+    private static Task<int> RecordAsync(string report, string id, string answeredAt, int? issue, string? dropped)
+    {
+        RunReport.LoadNamed(report).Record(id, answeredAt, issue, dropped);
+        return Task.FromResult(0);
+    }
+
+    private static int IssueNumber(string issue)
+        => int.TryParse(issue, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
+            ? number
+            : throw new ToolStopException($"not an issue number: {issue}", 2);
+
+    private static string Reason(string reason)
+        => string.IsNullOrWhiteSpace(reason) ? throw new ToolStopException("a dropped finding needs its reason", 2) : reason;
 
     private static async Task<int> CheckAsync(string checks, ITestbed testbed, CancellationToken ct)
     {

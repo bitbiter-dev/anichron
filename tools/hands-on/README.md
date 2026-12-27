@@ -53,13 +53,14 @@ The device `ios-floor-simulator` is a simulator on this Mac: `scripts/floor-simu
 
 `scripts/hands-on.sh floor` prints which commits the `ios-floor-simulator`'s blocking checks passed on; `scripts/release-wizard.sh` marks those. `Floor` beside the wizard says which answers count.
 
-A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). `areasDone` lists the areas whose "Anything else?" ended or that were skipped before their conditions; a resume opens them again only for their checks under a condition. `areas` lists the ids of the areas picked for the run; it is absent when the run covers every area. `abandoned` is `true` on a run ended early from the wizard's menu, its `finished` set then; its unanswered checks have no result. A result holds its check's `do` and `see`, and may hold these fields, which a reader takes as optional:
+A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). `areasDone` lists the areas whose "Anything else?" ended or that were skipped before their conditions; a resume opens them again only for their checks under a condition. `areas` lists the ids of the areas picked for the run; it is absent when the run covers every area. `checks` lists the ids a run of named checks (`scripts/hands-on.sh ask <check id>...`) was started for. `abandoned` is `true` on a run ended early from the wizard's menu, its `finished` set then; its unanswered checks have no result. A result holds its check's `do` and `see`, and may hold these fields, which a reader takes as optional:
 
 - `text`: in place of `do` and `see`, on a result from before checks had steps.
 - `needs`: the id of the condition it was answered under.
 - `shownAt`: when its check (or "Anything else?") was shown, UTC; on every result but an area skip (`reason: "area skipped"`) or a condition's (`"pass skipped"`).
 - `log`: the runs of the step's `command` and their output, then the testbed's logs from `shownAt` to `answeredAt`; on every shown result whose answer isn't `ok`, and on an `ok` to a check whose step's `command` ran.
 - `images`: the images attached to an issue or note.
+- `issue`: the number of the issue the finding became or joined; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other.
 - `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.

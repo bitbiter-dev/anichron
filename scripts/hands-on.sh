@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Usage: scripts/hands-on.sh [check | floor]
+# Usage: scripts/hands-on.sh [check | floor | ask <check id>... | record ...]
+#   record <report> <id> <answeredAt> <issue>
+#   record <report> <id> <answeredAt> dropped <reason>
 #
 # The hands-on wizard: runs the hands-on checks of tools/hands-on/
 # (its README.md) on one device against the running testbed
@@ -9,7 +11,10 @@
 # `check` validates the index and the area files. `floor` prints, as JSON, what the finished
 # reports of the ios-floor-simulator say of each commit they were answered on:
 # its blocking checks with an issue, and those with no answer (Floor, beside the
-# wizard). The release wizard reads it.
+# wizard). The release wizard reads it. `ask` starts a run of the named checks
+# alone. `record` writes on a finding's result, named by its id and its
+# `answeredAt`, the issue it became or why it was dropped; /hands-on-report
+# calls it.
 #
 # Its HANDS_ON_* settings and their defaults are HandsOnTool's.
 #

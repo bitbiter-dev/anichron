@@ -27,7 +27,7 @@ Number the findings F1, F2, … in report order. For each finding, resolve its `
 
 ## 2. Find what open issues already cover
 
-For each finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from do, see, seen and expected>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
+A finding whose result holds an `issue` is covered by that issue. For each other finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from do, see, seen and expected>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
 
 A covered finding stays in the grilling, which may decide the issue's scope is wrong. Done when every finding names its covering issue or "none".
 
@@ -86,7 +86,9 @@ In this order, one write at a time, keeping each new issue's number and database
 3. **Comments** on the covering issues, one per finding: its check id, device, the finding's build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, or on an issue another account opened goes in a new `## Agent Brief` comment that carries every part, and a covered blocking failure adds `high-priority`.
 4. **Orders:** insert each new issue into its milestone description's order at the confirmed place, as design-process.md's "Milestone orders" says (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
 
-Done when every confirmed row exists on GitHub.
+5. **The report:** for every finding, joined, opened or dropped, record what became of it on its result, named by its check id and `answeredAt`: `scripts/hands-on.sh record <report file> <id> <answeredAt> <issue>`, or `... dropped "<reason>"`. A finding of a child issue records the child.
+
+Done when every confirmed row exists on GitHub and every finding's result holds its `issue` or `dropped`.
 
 ## 6. Report
 

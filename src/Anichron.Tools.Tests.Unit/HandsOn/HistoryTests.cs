@@ -52,6 +52,24 @@ public sealed class HistoryTests
             .Should().Equal("a.issue", "a.skip", "a.new");
 
     [Fact]
+    public void SinceLast_TakesAFixedFindingAsPassed_AStillThereOneAsAnIssue_AndASkippedOneAsUnasked()
+    {
+        static string Verified(string id, string answer)
+            => new JsonObject { ["id"] = id, ["do"] = $"Do {id}", ["see"] = $"See {id}", ["answer"] = answer, ["verifies"] = "2026-01-01T00:00:01Z", ["answeredAt"] = "2026-01-02T00:00:00Z" }.ToJsonString();
+
+        Asked(
+            Select(
+                "since-last",
+                Report(true, Result("a.fixed", "issue", at: "2026-01-01T00:00:01Z"), Result("a.there", "note", at: "2026-01-01T00:00:01Z"), Result("a.skipped", "ok", at: "2026-01-01T00:00:01Z"), Result("a.open", "issue", at: "2026-01-01T00:00:01Z")),
+                Report(true, Verified("a.fixed", "ok"), Verified("a.there", "issue"), Verified("a.skipped", "skip"), Verified("a.open", "skip"))),
+            Phone("a.fixed"),
+            Phone("a.there"),
+            Phone("a.skipped"),
+            Phone("a.open"))
+            .Should().Equal("a.there", "a.open");
+    }
+
+    [Fact]
     public void SinceLast_AsksACheckRewrittenSinceItsLatestAnswer()
         => Asked(
             Select(

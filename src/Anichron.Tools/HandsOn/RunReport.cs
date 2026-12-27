@@ -72,6 +72,17 @@ internal sealed record Result(JsonObject Json)
 
     public string? AnsweredAt => (string?)Json["answeredAt"];
 
+    /// <summary>The issue <c>/hands-on-report</c> made of the finding, or joined it to; <c>null</c> without one.</summary>
+    public int? Issue => (int?)Json["issue"];
+
+    /// <summary>Why nothing is to be done about the finding; <c>null</c> when that was not decided.</summary>
+    public string? Dropped => (string?)Json["dropped"];
+
+    /// <summary>When the finding this result verifies was answered; <c>null</c> on a run's own result.</summary>
+    public string? Verifies => (string?)Json["verifies"];
+
+    public bool IsFinding => Answer is AnswerKinds.Issue or AnswerKinds.Note;
+
     public bool IsBlockingIssue => Answer == AnswerKinds.Issue && (bool)Json["blocking"]!;
 
     /// <summary>A report's order: the blocking issues, the other issues, the rest.</summary>
@@ -122,10 +133,11 @@ internal sealed record Result(JsonObject Json)
 /// <param name="Device">The device.</param>
 /// <param name="Scope">The scope's name.</param>
 /// <param name="Areas">The ids of the picked areas; <c>null</c> for every area.</param>
+/// <param name="Checks">The ids of the checks it was started for; <c>null</c> when none were named.</param>
 /// <param name="Os">The device's OS and version.</param>
 /// <param name="Browser">Its browser and version.</param>
 /// <param name="Build">The testbed's build.</param>
-internal sealed record RunDetails(Device Device, string Scope, IEnumerable<string>? Areas, string Os, string Browser, JsonNode? Build);
+internal sealed record RunDetails(Device Device, string Scope, IEnumerable<string>? Areas, IEnumerable<string>? Checks, string Os, string Browser, JsonNode? Build);
 
 /// <summary>
 /// A run's report, over its JSON (its fields: <c>tools/hands-on/README.md</c>). Every change is written at once, and a
@@ -148,6 +160,12 @@ internal sealed class RunReport(string path, JsonObject document)
 
     /// <summary>The ids of the picked areas; <c>null</c> when the run covers every area.</summary>
     public IEnumerable<string>? Areas => document["areas"]?.AsArray().Select(area => (string)area!);
+
+    /// <summary>The ids of the checks the run was started for; <c>null</c> when none were named.</summary>
+    public IEnumerable<string>? Checks => document["checks"]?.AsArray().Select(check => (string)check!);
+
+    /// <summary>The file name of the report whose findings this one asks again; <c>null</c> for a run's own report.</summary>
+    public string? Verifies => (string?)document["verifies"];
 
     public string? Started => (string?)document["started"];
 
@@ -172,6 +190,26 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public static RunReport Load(string path) => new(path, JsonNode.Parse(File.ReadAllText(path))!.AsObject());
 
+    /// <summary>The report the maintainer or a skill named.</summary>
+    /// <param name="path">Its file.</param>
+    /// <exception cref="ToolStopException">There is no report.</exception>
+    public static RunReport LoadNamed(string path)
+        => Parsed(path) is { } document && document["results"] is JsonArray
+            ? new RunReport(path, document)
+            : throw new ToolStopException($"{path} is not a report");
+
+    private static JsonObject? Parsed(string path)
+    {
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Whether <paramref name="areaId"/>'s "Anything else?" ended, or its first leg was skipped.</summary>
     /// <param name="areaId">The area.</param>
     public bool IsAreaDone(string areaId) => document["areasDone"]?.AsArray().Any(area => (string?)area == areaId) == true;
@@ -186,6 +224,27 @@ internal sealed class RunReport(string path, JsonObject document)
     public void Remove(Result result)
     {
         ResultArray.Remove(result.Json);
+        Save();
+    }
+
+    /// <summary>Records what became of a finding, in place of what was recorded before.</summary>
+    /// <param name="id">Its result's id.</param>
+    /// <param name="answeredAt">When it was answered.</param>
+    /// <param name="issue">Its issue; <c>null</c> when it was dropped.</param>
+    /// <param name="dropped">Why it was dropped; <c>null</c> when it has an issue.</param>
+    /// <exception cref="ToolStopException">Not one result has that id and time.</exception>
+    public void Record(string id, string answeredAt, int? issue, string? dropped)
+    {
+        var named = Results.Where(result => result.Id == id && result.AnsweredAt == answeredAt).ToList();
+        if (named.Count != 1)
+            throw new ToolStopException($"{path} has {(named.Count == 0 ? "no result" : $"{named.Count} results")} {id} answered at {answeredAt}");
+        var json = named[0].Json;
+        json.Remove("issue");
+        json.Remove("dropped");
+        if (issue is not null)
+            json["issue"] = issue;
+        else
+            json["dropped"] = dropped;
         Save();
     }
 
@@ -254,6 +313,8 @@ internal sealed class ReportFolder(string root)
         };
         if (run.Areas is not null)
             document["areas"] = RunReport.Listed(run.Areas);
+        if (run.Checks is not null)
+            document["checks"] = RunReport.Listed(run.Checks);
         var name = started.Replace(":", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
         var report = new RunReport(Path.Combine(folder, $"{name}.json"), document);
         report.Save();

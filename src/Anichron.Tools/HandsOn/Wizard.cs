@@ -31,8 +31,9 @@ internal sealed record WizardSeams(
 /// <para>
 /// A run asks for the device, then resumes one of its unfinished reports (<see cref="UnfinishedRuns"/>) or starts a new
 /// one. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and the leg's
-/// answers to undo. A new run asks for the scope (<see cref="Scope"/>), the areas and the OS and browser versions. Either
-/// way, <see cref="TestbedPreflight"/> gets the testbed ready first. An area the run leaves out is not shown, set up or
+/// answers to undo. A new run asks for the scope (<see cref="Scope"/>), the areas and the OS and browser versions; one
+/// started for named checks offers only the devices they all run on, and asks for neither scope nor areas. Either way,
+/// <see cref="TestbedPreflight"/> gets the testbed ready first. An area the run leaves out is not shown, set up or
 /// recorded.
 /// </para>
 /// <para>
@@ -61,13 +62,14 @@ internal sealed partial class Wizard
     private readonly TestbedCommands commands;
     private readonly TestbedPreflight preflight;
     private readonly ReportFolder reports;
+    private readonly IReadOnlyList<string>? named;
     private RunReport? resumable;
     private Area? toReset;
     private bool resetFailed;
 
-    private Wizard(Checklist checklist, HandsOnSettings settings, WizardSeams seams, Prompts prompts)
+    private Wizard(Checklist checklist, HandsOnSettings settings, WizardSeams seams, Prompts prompts, IReadOnlyList<string>? named)
     {
-        (this.checklist, this.settings, this.seams, this.prompts) = (checklist, settings, seams, prompts);
+        (this.checklist, this.settings, this.seams, this.prompts, this.named) = (checklist, settings, seams, prompts, named);
         commands = new TestbedCommands(seams.Testbed, prompts, seams.Output);
         preflight = new TestbedPreflight(prompts, seams.Testbed, commands, seams.Git);
         reports = new ReportFolder(settings.Reports);
@@ -94,15 +96,16 @@ internal sealed partial class Wizard
     /// <summary>Runs the wizard and returns its exit code: 0 done or quit, 1 a reset failed.</summary>
     /// <param name="settings">Where it reads and writes.</param>
     /// <param name="seams">What it talks to.</param>
+    /// <param name="named">The ids of the only checks to ask, in a new run; <c>null</c> to ask what to run.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">A step failed, or a file could not be read or written.</exception>
-    public static async Task<int> RunAsync(HandsOnSettings settings, WizardSeams seams, CancellationToken ct)
+    /// <exception cref="ToolStopException">A step failed, a file could not be read or written, or a named check can't be asked.</exception>
+    public static async Task<int> RunAsync(HandsOnSettings settings, WizardSeams seams, IReadOnlyList<string>? named, CancellationToken ct)
     {
         try
         {
             var checklist = await Checks.ReadAsync(settings.Checks, seams.Testbed, ct);
             var prompts = new Prompts(seams.Keys, seams.Output, Tick(settings.Tick ?? "1"));
-            return await new Wizard(checklist, settings, seams, prompts).RunAsync(ct);
+            return await new Wizard(checklist, settings, seams, prompts, named).RunAsync(ct);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -145,8 +148,8 @@ internal sealed partial class Wizard
 
     private async Task WalkAsync(CancellationToken ct)
     {
-        var device = await prompts.PickAsync("Device?", checklist.Devices, device => device.Name, ct);
-        var unfinished = await new UnfinishedRuns(prompts, reports, checklist.Areas, seams.Clock).PickAsync(device.Id, ct);
+        var device = await prompts.PickAsync("Device?", named is null ? checklist.Devices : DevicesOf(named), device => device.Name, ct);
+        var unfinished = named is not null ? null : await new UnfinishedRuns(prompts, reports, checklist.Areas, seams.Clock).PickAsync(device.Id, ct);
         var history = new History(reports.Of(device.Id));
         var (report, selection) = unfinished is null
             ? await StartAsync(device, history, ct)
@@ -160,16 +163,33 @@ internal sealed partial class Wizard
         await prompts.SayAsync(Ending(report));
     }
 
+    private List<Device> DevicesOf(IReadOnlyList<string> checkIds)
+    {
+        var checks = checkIds.Select(id => checklist.Areas.SelectMany(area => area.Checks).FirstOrDefault(check => check.Id == id)
+            ?? throw new ToolStopException($"there is no check {id}")).ToList();
+        if (checks.Find(check => check.NotCovered) is { } never)
+            throw new ToolStopException($"{never.Id} is never asked: its notCovered says why");
+        var devices = checklist.Devices.Where(device => checks.TrueForAll(check => check.Devices.Contains(device.Id))).ToList();
+        return devices.Count > 0 ? devices : throw new ToolStopException($"no device runs all of {string.Join(", ", checkIds)}");
+    }
+
     private async Task<(RunReport Report, Selection Selection)> StartAsync(Device device, History history, CancellationToken ct)
     {
         var build = await preflight.NewRunAsync(ct);
-        var scope = await prompts.PickAsync("Scope?", Scope.All, scope => scope.Label, ct);
-        var everyArea = new Selection(device.Id, scope, null, history);
-        var selection = everyArea with { AreaIds = await PickAreasAsync(everyArea, ct) };
+        var selection = named is null
+            ? await PickSelectionAsync(device, history, ct)
+            : new Selection(device.Id, Scope.Every, null, history) { CheckIds = named };
         var os = await prompts.AskAsync("OS and version?", ct);
         var browser = await prompts.AskAsync("Browser and version (or the app)?", ct);
-        resumable = reports.Start(new RunDetails(device, scope.Name, selection.AreaIds, os, browser, build), RunReport.Now(seams.Clock));
+        resumable = reports.Start(new RunDetails(device, selection.Scope.Name, selection.AreaIds, named, os, browser, build), RunReport.Now(seams.Clock));
         return (resumable, selection);
+    }
+
+    private async Task<Selection> PickSelectionAsync(Device device, History history, CancellationToken ct)
+    {
+        var scope = await prompts.PickAsync("Scope?", Scope.All, scope => scope.Label, ct);
+        var everyArea = new Selection(device.Id, scope, null, history);
+        return everyArea with { AreaIds = await PickAreasAsync(everyArea, ct) };
     }
 
     private async Task<IReadOnlyList<string>?> PickAreasAsync(Selection everyArea, CancellationToken ct)
@@ -190,7 +210,7 @@ internal sealed partial class Wizard
         resumable = report;
         await prompts.SayAsync($"Resuming {report.Path} ({scope.Name}{(areas is null ? "" : $"; {string.Join(", ", areas)}")}).\n");
         await preflight.ResumeAsync(report.Build, ct);
-        return new Selection(device.Id, scope, areas, history);
+        return new Selection(device.Id, scope, areas, history) { CheckIds = report.Checks };
     }
 
     private static string Ending(RunReport report)

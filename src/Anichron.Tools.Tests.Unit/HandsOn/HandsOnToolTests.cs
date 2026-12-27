@@ -37,11 +37,14 @@ public sealed class HandsOnToolTests : IAsyncDisposable
     [Theory]
     [InlineData("check", "now")]
     [InlineData("now")]
+    [InlineData("ask")]
+    [InlineData("record", "report.json", "home.a", "2026-01-01T00:01:00Z")]
+    [InlineData("record", "report.json", "home.a", "2026-01-01T00:01:00Z", "12", "13")]
     public async Task HandsOnWithAWrongArgument_IsAUsageError(params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check | floor]{Environment.NewLine}");
+        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check | floor | ask <check id>... | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]{Environment.NewLine}");
     }
 
     private ScriptedRunner Testbed(string arities)
@@ -264,6 +267,27 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         finally
         {
             root.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task HandsOnAsk_StartsARunOfTheNamedChecks()
+    {
+        var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
+        try
+        {
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
+            Testbed(FakeTestbed.Commands.ToJsonString());
+            console.IsInputRedirected.Returns(true);
+            console.In.Returns(new StringReader(""));
+
+            (await RunInAsync("/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false, "ask", "session.c", "home.a")).Should().Be(0);
+
+            output.ToString().Should().StartWith("  1 Laptop\nDevice? ");
+        }
+        finally
+        {
+            folder.Dispose();
         }
     }
 }

@@ -5,11 +5,18 @@ internal sealed class History
 {
     private readonly Dictionary<string, Result> latest = [];
 
-    /// <summary>Takes the finished ones of <paramref name="reports"/>, the latest answer of each check by when it was given.</summary>
+    /// <summary>
+    /// Takes the finished ones of <paramref name="reports"/>, the latest answer of each check by when it was given. A finding
+    /// skipped when it was asked again answers nothing.
+    /// </summary>
     /// <param name="reports">A device's reports, oldest first, which decides between answers given at one time.</param>
     public History(IEnumerable<RunReport> reports)
     {
-        foreach (var result in reports.Where(report => report.IsFinished).SelectMany(report => report.Results).OrderBy(result => result.AnsweredAt, StringComparer.Ordinal))
+        var answers = reports.Where(report => report.IsFinished)
+            .SelectMany(report => report.Results)
+            .Where(result => result.Verifies is null || result.Answer != AnswerKinds.Skip)
+            .OrderBy(result => result.AnsweredAt, StringComparer.Ordinal);
+        foreach (var result in answers)
             latest[result.Id] = result;
     }
 
@@ -22,9 +29,12 @@ internal sealed class History
 /// <param name="Asks">Whether it asks a check, given the device's history.</param>
 internal sealed record Scope(string Name, string Label, Func<Check, History, bool> Asks)
 {
+    /// <summary>The scope that asks every check.</summary>
+    public static Scope Every => new("all", "all checks", (_, _) => true);
+
     public static IReadOnlyList<Scope> All => [
         new("blocking", "blocking checks only", (check, _) => check.Blocking),
-        new("all", "all checks", (_, _) => true),
+        Every,
         new(
             "since-last",
             "since the last report: issues, skips, new and rewritten checks",
@@ -44,10 +54,13 @@ internal sealed record Scope(string Name, string Label, Func<Check, History, boo
 /// <param name="History">The device's history.</param>
 internal sealed record Selection(string DeviceId, Scope Scope, IEnumerable<string>? AreaIds, History History)
 {
+    /// <summary>The ids of the only checks it asks; <c>null</c> for no such limit.</summary>
+    public IEnumerable<string>? CheckIds { get; init; }
+
     public IReadOnlyList<Check> ChecksOf(Area area)
         => AreaIds?.Contains(area.Id) == false
             ? []
-            : [.. area.Checks.Where(check => !check.NotCovered && check.Devices.Contains(DeviceId) && Scope.Asks(check, History))];
+            : [.. area.Checks.Where(check => !check.NotCovered && check.Devices.Contains(DeviceId) && CheckIds?.Contains(check.Id) != false && Scope.Asks(check, History))];
 
     /// <summary>How much of the run is answered.</summary>
     /// <param name="areas">Every area.</param>
