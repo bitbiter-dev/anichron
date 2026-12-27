@@ -7,7 +7,7 @@ using System.IO.MemoryMappedFiles;
 
 namespace Anichron.Architecture.Tests.Unit;
 
-internal static class PlantedViolations
+internal static class PlantedTypes
 {
     internal sealed class TakesTheFileSystem(IFileSystem files)
     {
@@ -66,11 +66,6 @@ internal static class PlantedViolations
     internal sealed class AddsABurst(IBurstRepository bursts)
     {
         public void Add(Burst burst) => bursts.Add(burst);
-    }
-
-    internal sealed class TakesTheBurstRepository(IBurstRepository bursts)
-    {
-        public Task<int> DeleteAsync(CancellationToken ct) => bursts.DeleteMemberlessAsync(ct);
     }
 
     internal sealed class TakesTheMediaRepository(IMediaAssetRepository media)

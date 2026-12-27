@@ -63,56 +63,55 @@ public sealed class ArchitectureRulesTests
             .Should().Contain(name => Regex.IsMatch(name, opener), "an exemption that excuses nothing hides a rule that matches nothing");
 
     [Theory]
-    [InlineData(typeof(PlantedViolations.TakesTheFileSystem))]
-    [InlineData(typeof(PlantedViolations.TakesAFileStreamFactory))]
-    [InlineData(typeof(PlantedViolations.ReadsAllText))]
-    [InlineData(typeof(PlantedViolations.ConstructsAFileStream))]
-    [InlineData(typeof(PlantedViolations.OpensThroughFileInfo))]
-    [InlineData(typeof(PlantedViolations.ListsADirectory))]
-    [InlineData(typeof(PlantedViolations.MapsAFile))]
-    [InlineData(typeof(PlantedViolations.ReadsAPathWithAStreamReader))]
-    [InlineData(typeof(PlantedViolations.WritesAPathWithAStreamWriter))]
+    [InlineData(typeof(PlantedTypes.TakesTheFileSystem))]
+    [InlineData(typeof(PlantedTypes.TakesAFileStreamFactory))]
+    [InlineData(typeof(PlantedTypes.ReadsAllText))]
+    [InlineData(typeof(PlantedTypes.ConstructsAFileStream))]
+    [InlineData(typeof(PlantedTypes.OpensThroughFileInfo))]
+    [InlineData(typeof(PlantedTypes.ListsADirectory))]
+    [InlineData(typeof(PlantedTypes.MapsAFile))]
+    [InlineData(typeof(PlantedTypes.ReadsAPathWithAStreamReader))]
+    [InlineData(typeof(PlantedTypes.WritesAPathWithAStreamWriter))]
     public void ATypeThatOpensFilesItself_BreaksApiReadsNoFileSystem(Type planted)
         => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().Equal(planted.FullName);
 
     [Fact]
     public void ATypeThatReadsAStreamItIsGiven_KeepsApiReadsNoFileSystem()
-        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(typeof(PlantedViolations.ReadsAStream)))).Should().BeEmpty();
+        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(typeof(PlantedTypes.ReadsAStream)))).Should().BeEmpty();
 
     [Theory]
-    [InlineData(typeof(PlantedViolations.AddsABurst))]
-    [InlineData(typeof(PlantedViolations.TakesTheBurstRepository))]
-    [InlineData(typeof(PlantedViolations.TakesTheMediaRepository))]
+    [InlineData(typeof(PlantedTypes.AddsABurst))]
+    [InlineData(typeof(PlantedTypes.TakesTheMediaRepository))]
     public void ATypeThatTakesAMediaRepository_BreaksOnlyWorkerWritesMedia(Type planted)
         => Violators(ArchitectureRules.WritesNoMedia(Only(planted))).Should().Equal(planted.FullName);
 
     [Theory]
-    [InlineData(typeof(PlantedViolations.AddsABurst))]
-    [InlineData(typeof(PlantedViolations.HoldsABurst))]
-    [InlineData(typeof(PlantedViolations.HoldsABurstCheck))]
-    [InlineData(typeof(PlantedViolations.HoldsAMediaAsset))]
+    [InlineData(typeof(PlantedTypes.AddsABurst))]
+    [InlineData(typeof(PlantedTypes.HoldsABurst))]
+    [InlineData(typeof(PlantedTypes.HoldsABurstCheck))]
+    [InlineData(typeof(PlantedTypes.HoldsAMediaAsset))]
     public void ATypeThatTouchesAMediaEntity_BreaksApiReadsMediaThroughViews(Type planted)
         => Violators(ArchitectureRules.TouchesNoMediaEntity(Only(planted))).Should().Equal(planted.FullName);
 
     [Theory]
-    [InlineData(typeof(PlantedViolations.MovesThroughIFile))]
-    [InlineData(typeof(PlantedViolations.MovesThroughIFileInfo))]
-    [InlineData(typeof(PlantedViolations.CopiesThroughIFileInfo))]
-    [InlineData(typeof(PlantedViolations.MovesThroughFile))]
-    [InlineData(typeof(PlantedViolations.ReplacesThroughFileInfo))]
-    [InlineData(typeof(PlantedViolations.MovesThroughIDirectory))]
-    [InlineData(typeof(PlantedViolations.MovesThroughDirectoryInfo))]
-    public void ATypeThatRenamesAFile_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
-        => Violators(ArchitectureRules.RenamesNoFile(Only(planted))).Should().Equal(planted.FullName);
+    [InlineData(typeof(PlantedTypes.MovesThroughIFile))]
+    [InlineData(typeof(PlantedTypes.MovesThroughIFileInfo))]
+    [InlineData(typeof(PlantedTypes.CopiesThroughIFileInfo))]
+    [InlineData(typeof(PlantedTypes.MovesThroughFile))]
+    [InlineData(typeof(PlantedTypes.ReplacesThroughFileInfo))]
+    [InlineData(typeof(PlantedTypes.MovesThroughIDirectory))]
+    [InlineData(typeof(PlantedTypes.MovesThroughDirectoryInfo))]
+    public void ATypeThatMovesCopiesOrReplacesAFile_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
+        => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(planted))).Should().Equal(planted.FullName);
 
     [Fact]
     public void ATypeThatDeletesAFile_KeepsProxiesReachFinalNameOnlyInStagingWriter()
-        => Violators(ArchitectureRules.RenamesNoFile(Only(typeof(PlantedViolations.DeletesAFile)))).Should().BeEmpty();
+        => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(typeof(PlantedTypes.DeletesAFile)))).Should().BeEmpty();
 
     [Theory]
-    [InlineData(typeof(PlantedViolations.RequiresAProperty))]
-    [InlineData(typeof(PlantedViolations.LeavesAPropertyUnmapped))]
-    [InlineData(typeof(PlantedViolations.NamesItsTable))]
+    [InlineData(typeof(PlantedTypes.RequiresAProperty))]
+    [InlineData(typeof(PlantedTypes.LeavesAPropertyUnmapped))]
+    [InlineData(typeof(PlantedTypes.NamesItsTable))]
     public void ATypeWithADataAnnotation_BreaksDomainHasNoDataAnnotations(Type planted)
         => Violators(ArchitectureRules.HasNoDataAnnotations(Only(planted))).Should().Equal(planted.FullName);
 

@@ -126,7 +126,7 @@ internal static class ArchitectureRules
                 .And().FollowCustomPredicate(CallsRequireAdmin, "call RequireAdmin")
                 .Should().ResideInNamespace(AdminNamespace)),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
-            RenamesNoFile(Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter))),
+            PutsNoFileAtAPath(Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter))),
         new(WorkerOpensOriginalsOnlyThroughOriginalFiles, WorkerOpensNoFileByPathBeyond(MayOpenByPath)),
         new(LoggingIsSourceGenerated,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
@@ -254,9 +254,10 @@ internal static class ArchitectureRules
             typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(Burst), typeof(BurstCheck),
             typeof(AssetInteraction), typeof(IngestionFailure));
 
-    public static IArchRule RenamesNoFile(GivenTypesConjunction subjects)
+    public static IArchRule PutsNoFileAtAPath(GivenTypesConjunction subjects)
         => subjects.Should().FollowCustomCondition(
-            type => CallsNone(type, PutsAFileAtAPath), "move, copy or replace no file", "moves, copies or replaces a file");
+            type => CallsNone(type, PutsAFileAtAPath), "move, copy or replace no file or directory",
+            "moves, copies or replaces a file or directory");
 
     public static IArchRule HasNoDataAnnotations(GivenTypesConjunction subjects)
         => subjects.Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^System\.ComponentModel\.DataAnnotations(\..*)?$");
