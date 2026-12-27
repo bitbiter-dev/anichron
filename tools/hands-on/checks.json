@@ -457,10 +457,10 @@
         },
         {
           "id": "video.live-button",
-          "text": "Press a Live Photo's Live button: its video plays again at once, the pill's icon pulsing; a hold during the play keeps it playing. Back on it later in the story, it plays at once.",
+          "text": "Open the `live-photo` case's day and press a Live Photo's Live button: its video plays at once, the pill's icon pulsing. Press Live again and hold the middle while it plays: it plays on to its end, never back to the photo or its start. Once it has ended, Live and a hold each play it again. Back on it later in the story, Live plays it at once.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#555", "#557"]
+          "refs": ["#555", "#557", "#1363"]
         }
       ]
     },
@@ -520,10 +520,10 @@
       "checks": [
         {
           "id": "home.layout",
-          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. The heading and each day's label are on one line, both rows snap with an even edge, and neither shows a scroll bar.",
+          "text": "Home is headed by today's date; Today's card, its only text On This Day and a year in brackets on its picture, and the recent days on their band show in full above the bottom bar. The heading and each day's label are on one line, both rows snap with an even edge, and neither shows a scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#523", "#554", "#656", "#1006", "#1282"]
+          "refs": ["#523", "#554", "#656", "#1006", "#1282", "#1371"]
         },
         {
           "id": "home.lifted-photos",
@@ -548,10 +548,10 @@
         },
         {
           "id": "home.today-card",
-          "text": "Today's card fades through the earlier years' pictures, its date on the picture following each, readable over snow and sky, and stands still while a story from it is open.",
+          "text": "Today's card fades through the earlier years' pictures, the year in On This Day (yyyy) on the picture following each, the text readable over snow and sky, and stands still while a story from it is open.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#1006"]
+          "refs": ["#1006", "#1371"]
         },
         {
           "id": "home.two-fingers",
@@ -682,10 +682,10 @@
         },
         {
           "id": "hidden-removed.unhide-several",
-          "text": "Select two hidden memories, Unhide 2 and confirm: both leave Hidden, and the toast says how many, above the bottom bar.",
+          "text": "Select two hidden memories: the button reads Unhide 2, with the space. Tap it and confirm: both leave Hidden, and the toast says how many, above the bottom bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#768"]
+          "refs": ["#768", "#1372"]
         },
         {
           "id": "hidden-removed.toast-over-selection",
@@ -1044,6 +1044,13 @@
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#969", "#988"]
+        },
+        {
+          "id": "shell.toast-centred",
+          "text": "Change mira's passphrase, then back to her testbed one: each time the toast has no button, and its text is in the middle.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#1372"]
         },
         {
           "id": "shell.toast-motion",

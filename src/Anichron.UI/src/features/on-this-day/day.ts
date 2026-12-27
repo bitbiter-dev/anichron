@@ -54,19 +54,6 @@ export function dayLabel(t: TFunction, date: string) {
   });
 }
 
-export interface MemoryDay {
-  year: number;
-  month: number;
-  day: number;
-}
-
-export function memoryDate(t: TFunction, { year, month, day }: MemoryDay) {
-  return t('onThisDay.memoryDate', {
-    date: new Date(Date.UTC(year, month - 1, day)),
-    formatParams: { date: inUtc({ day: 'numeric', month: 'short', year: 'numeric' }) },
-  });
-}
-
 export function seenName(t: TFunction, day: string, seen: boolean) {
   return t(seen ? 'onThisDay.seenDay' : 'onThisDay.unseenDay', { day });
 }

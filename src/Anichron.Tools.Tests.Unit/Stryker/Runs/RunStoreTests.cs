@@ -78,13 +78,38 @@ public sealed class RunStoreTests : IDisposable
     }
 
     [Fact]
+    public void ARetestsRecord_IsReadAsItWasSaved()
+    {
+        var retest = Run(4) with { MergeBase = "facade", Retest = new RetestOf(DateTimeOffset.UnixEpoch, "ea51e5", ["src/App.Tests.Unit/FooTests.cs"], ["src/App.Tests.Unit/Helper.cs"]) };
+
+        store.Save(retest);
+
+        store.Read().Should().BeEquivalentTo(new RecordedRuns([retest], 0));
+    }
+
+    [Theory]
+    [InlineData("mergeBase")]
+    [InlineData("retest")]
+    [InlineData("uncommitted")]
+    public void ARecordFromBeforeAnOptionalField_IsStillRead(string field)
+    {
+        store.Save(Run(4));
+        var file = Directory.EnumerateFiles(Folder).Single();
+        var record = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        (record.Remove(field) || record["steps"]![0]!.AsObject().Remove(field)).Should().BeTrue();
+        File.WriteAllText(file, record.ToJsonString());
+
+        store.Read().Should().BeEquivalentTo(new RecordedRuns([Run(4)], 0));
+    }
+
+    [Fact]
     public void ARecord_HoldsNoValueThatFollowsFromItsOthers()
     {
         store.Save(Run(4));
 
         var step = JsonNode.Parse(File.ReadAllText(Directory.EnumerateFiles(Folder).Single()))!["steps"]![0]!.AsObject();
         step.Select(field => field.Key).Should().Equal(
-            "project", "kind", "whole", "files", "inputs", "phases", "processorSeconds", "machine", "results", "exitCode");
+            "project", "kind", "whole", "files", "inputs", "phases", "processorSeconds", "machine", "results", "exitCode", "uncommitted");
         step["results"]![0]!.AsObject().Select(field => field.Key).Should().NotContain("tested");
     }
 }

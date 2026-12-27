@@ -4,9 +4,8 @@
     "retry": "Try again"
   },
   "onThisDay": {
-    "title": "On This Day",
     "headline": "{{date, datetime}}",
-    "memoryDate": "{{date, datetime}}",
+    "pictureLabel": "On This Day ({{year}})",
     "yearsAgo_one": "{{count}} year ago ({{year}})",
     "yearsAgo_other": "{{count}} years ago ({{year}})",
     "yearsAgoToday_one": "{{count}} year ago, today",
@@ -23,7 +22,7 @@
     "day": "{{dayOf, datetime}} {{monthOf, datetime}}",
     "seenDay": "{{day}}, seen",
     "unseenDay": "{{day}}, not seen yet",
-    "cardDetail": ", {{day}}",
+    "cardName": "On This Day, {{day}}",
     "noPhotos": "No photos are set up for you yet.",
     "noPhotosHint": "An admin can add a storage folder for you."
   },
