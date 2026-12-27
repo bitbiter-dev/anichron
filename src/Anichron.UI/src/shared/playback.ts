@@ -85,6 +85,7 @@ interface PlaybackPosition {
 
 export interface Playing extends PlaybackPosition {
   paused: boolean;
+  staysPaused: boolean;
   muted: boolean;
   resumed: boolean;
 }
@@ -128,9 +129,11 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
     };
   };
   let position = at(start);
-  let pausedUntil: 'played' | 'moved' | null = null;
+  let paused = false;
+  let untilMoved = false;
   let muted = true;
   let resumed = false;
+  const staysPaused = () => paused && !untilMoved;
   const resumedClock = createClock(() => {
     update(() => {
       resumed = false;
@@ -153,19 +156,21 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
   }
 
   return {
-    playing: (): Playing => ({ ...position, paused: pausedUntil !== null, muted, resumed }),
+    playing: (): Playing => ({ ...position, paused, staysPaused: staysPaused(), muted, resumed }),
     resumedClock,
     settle,
     enter(place: At) {
       position = at(place);
       resumed = false;
-      if (pausedUntil === 'moved') pausedUntil = null;
+      paused = staysPaused();
     },
     unpause() {
-      pausedUntil = null;
+      paused = false;
     },
     pauseUntilMoved() {
-      pausedUntil ??= 'moved';
+      if (paused) return;
+      paused = true;
+      untilMoved = true;
     },
     play(by: PlayedBy) {
       if (memoryKind(position.kind).liveButton && position.load === 'shown')
@@ -177,8 +182,9 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
     events: {
       togglePause: () => {
         update(() => {
-          resumed = pausedUntil !== null;
-          pausedUntil = resumed ? null : 'played';
+          paused = !paused;
+          untilMoved = false;
+          resumed = !paused;
           resumedClock.set(resumedMilliseconds);
         });
       },

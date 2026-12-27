@@ -4141,7 +4141,7 @@ describe('starring, liking and hiding', () => {
     expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  const starred = { starred: true, liked: true, hidden: false, displayWeight: 1 };
+  const starredAndLiked = { starred: true, liked: true, hidden: false, displayWeight: 1 };
 
   it.each(['Star', 'Like'])(
     '%s turned on pauses the story, which plays on from where it stopped with Play',
@@ -4165,7 +4165,11 @@ describe('starring, liking and hiding', () => {
 
   it.each(['Star', 'Like'])('%s turned off lets the story play on', async (name) => {
     years = [
-      yearGroup(2025, memory(ids.a2025, 2025, { interaction: starred }), memory(ids.b2025, 2025)),
+      yearGroup(
+        2025,
+        memory(ids.a2025, 2025, { interaction: starredAndLiked }),
+        memory(ids.b2025, 2025),
+      ),
     ];
     await openStory('/day/2026-11-11?year=2025');
     await shown();
@@ -5007,7 +5011,7 @@ describe('a burst', () => {
     expect(opened).toEqual([]);
   });
 
-  it('pauses while held and from the pause button', async () => {
+  it('pauses while held', async () => {
     const pointer = user();
     await openStory('/day/2026-11-11?year=2025');
     await shown();
@@ -5015,11 +5019,31 @@ describe('a burst', () => {
     await pointer.pointer({ keys: '[MouseLeft>]', target: middle() });
     await advance(30_000);
     await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
+
     expect(showing()).toBe(preview(ids.a2025));
+  });
+
+  it('pauses from the pause button', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
 
     await user().click(button('Pause'));
     await advance(30_000);
+
     expect(showing()).toBe(preview(ids.a2025));
+  });
+
+  it('plays on once its frames close after one was starred', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+
+    await user().click(detailsButton('Star'));
+    await user().click(detailsButton('Close'));
+    await advance(0);
+
+    expect(button('Pause')).toBeVisible();
+    expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
   });
 
   it('shows its badge under the title, its icon, Burst with its frame count and a chevron, and no button at the bottom', async () => {
@@ -6091,6 +6115,43 @@ describe('the year change', () => {
     expect(rail().style.transform).toBe('');
     await advance(16);
     expect(leaving()).toBeNull();
+  });
+
+  const pauseLabelIn = (top: Element | null | undefined) =>
+    top?.querySelector('[aria-label="Play"], [aria-label="Pause"]')?.getAttribute('aria-label');
+
+  it.each([
+    ['Star', 'Play', 'Pause'],
+    ['Pause', 'Play', 'Play'],
+  ])(
+    'keeps the bar it leaves as %s left it, %s, beside the new one, %s',
+    async (press, left, next) => {
+      server.use(interactionAnswers([]));
+      await openStory('/day/2026-11-11?year=2023');
+      await shown();
+      await user().click(button(press));
+
+      await user().click(button('Next'));
+
+      expect(pauseLabelIn(leaving())).toBe(left);
+      expect(button(next)).toBeVisible();
+      await pushLands();
+    },
+  );
+
+  it.each([
+    ['Star', 'Pause'],
+    ['Pause', 'Play'],
+  ])('shows on a swipe after %s the bar of the next year with %s', async (press, label) => {
+    server.use(interactionAnswers([]));
+    await openStory('/day/2026-11-11?year=2023');
+    await shown();
+    await user().click(button(press));
+
+    const release = await drag(-200, 0);
+
+    expect([...track().querySelectorAll('[inert]')].map(pauseLabelIn)).toEqual([label, label]);
+    await release();
   });
 
   it('slides over 300 ms on the shove curve', async () => {

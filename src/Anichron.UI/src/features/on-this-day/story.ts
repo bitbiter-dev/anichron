@@ -64,6 +64,7 @@ export interface Turn {
   from: Place;
   direction: Direction;
   shown: readonly number[];
+  paused: boolean;
 }
 
 export interface Across {
@@ -94,7 +95,7 @@ export type Story = Record<
   | 'closeDetails'
   | 'replay'
   | 'landed'
-  | 'stay'
+  | 'pauseUntilMoved'
   | 'slid',
   () => void
 > &
@@ -253,7 +254,8 @@ export function createStory(
     if (group === place.group || dragging || !slides()) return;
     const directions = { [-1]: 'back', 1: 'forward' } as const;
     const direction = directions[Math.sign(group - place.group) as -1 | 1];
-    turn = { from: place, direction, shown: shown(place.group) };
+    const { paused } = playback.playing();
+    turn = { from: place, direction, shown: shown(place.group), paused };
   }
 
   function show({ group, memory }: Place) {
@@ -381,7 +383,7 @@ export function createStory(
     closeDetails() {
       setDetails(false);
     },
-    stay() {
+    pauseUntilMoved() {
       update(() => {
         playback.pauseUntilMoved();
       });

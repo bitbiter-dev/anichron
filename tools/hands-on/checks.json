@@ -350,10 +350,17 @@
         },
         {
           "id": "story.interactions",
-          "text": "Star a memory: the story pauses, a video too, until Play, or a tap or swipe to the next memory, which plays. Like one: the same. Take a star or a like back while the story plays: it plays on. Close the story and reopen it: what is starred and liked is kept. Hide one: the toast clears the action pill, and Undo brings the memory back.",
+          "text": "Star and like a memory, close the story and reopen it: both are kept. Hide one: the toast clears the action pill, and Undo brings the memory back.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#539", "#656", "#1368"]
+          "refs": ["#539", "#656"]
+        },
+        {
+          "id": "story.reaction-pauses",
+          "text": "Open the `video-sound` case's day and star its first video: the story pauses, and Play goes on. Like it: the story pauses again, and a tap or swipe to the next memory plays that one. Take a star back while the story plays: it plays on.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1368"]
         },
         {
           "id": "story.year-push",

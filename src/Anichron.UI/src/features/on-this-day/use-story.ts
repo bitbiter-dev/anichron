@@ -126,7 +126,8 @@ export function useStory(
     key,
   });
   const topAcross = (across: Across | null, neighbour: ShownMemory | null) =>
-    across && frozenTopOf(yearOf(across.place), neighbour as ShownMemory, across.segments);
+    across &&
+    frozenTopOf(yearOf(across.place), neighbour as ShownMemory, across.segments, state.staysPaused);
   const leavingFrom = (turned: Turn, from: ShownMemory) =>
     leavingView(turned, yearOf(turned.from), from, stillOfShown(from));
   return {
@@ -165,7 +166,7 @@ export function useStory(
     togglePause: story.togglePause,
     toggleSound: story.toggleSound,
     replay: story.replay,
-    stay: story.stay,
+    pauseUntilMoved: story.pauseUntilMoved,
     landed: story.landed,
     slid: story.slid,
     leaving: turn && leavingFrom(turn, left as ShownMemory),
