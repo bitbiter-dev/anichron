@@ -129,6 +129,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
 - A caller's `className` goes on the outer element.
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
+  - A new toast with an action replaces the one showing in its queue; one without an action replaces nothing and is never replaced (`show`).
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
