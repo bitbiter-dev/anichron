@@ -10,8 +10,8 @@
 # command workflows call through `scripts/tools.sh ui-mutation`. See
 # docs/mutation-testing.md, "The UI".
 #
-# Exit 0: nothing to mutate, printed, or the run passed. Exit 1: refused, or
-# the tool did not build. Exit 2: usage, or no merge-base with <ref>.
+# Exit 0: nothing to mutate, printed, or the run passed. Exit 1: refused, an
+# unreadable runner setting, or the tool did not build. Exit 2: usage, or no merge-base with <ref>.
 # A signal's code: scripts/tools.sh. Otherwise StrykerJS's status, or a
 # handed-over run's.
 #

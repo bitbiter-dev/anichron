@@ -14,14 +14,14 @@ hand_over() {
   local key="$1" runner arg unset_status=1
   shift
   [ -z "${ANICHRON_MUTATION_HERE:-}" ] || return 0
-  runner=$(git config --type=path --get "$key") || [ $? -eq "$unset_status" ] || {
-    echo "mutation-hand-over: cannot read $key from the git config" >&2
-    exit 1
-  }
   for arg in "$@"; do
     case "$arg" in
       --print|--matrix) return 0 ;;
     esac
   done
+  runner=$(git config --type=path --get "$key") || [ $? -eq "$unset_status" ] || {
+    echo "mutation-hand-over: cannot read $key from the git config" >&2
+    exit 1
+  }
   [ -z "$runner" ] || exec "$runner" "$@"
 }

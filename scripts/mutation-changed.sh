@@ -17,9 +17,10 @@
 #
 # Exit 0: planned, printed, or every run passed. Exit 1: unmapped test changes,
 # failing unit tests, a retest without a usable earlier run or after a change it
-# cannot cover, a failed git call, or the tool did not build. Exit 2: usage, an unknown base,
-# a missing explicit file, or no target projects. A signal's code: scripts/tools.sh.
-# Otherwise the worst Stryker run's status, or a handed-over run's.
+# cannot cover, a failed git call, an unreadable runner setting, or the tool did
+# not build. Exit 2: usage, an unknown base, a missing explicit file, or no
+# target projects. A signal's code: scripts/tools.sh. Otherwise the worst
+# Stryker run's status, or a handed-over run's.
 #
 # A clone's git config anichron.mutationRunner can hand the run over
 # (scripts/mutation-hand-over.sh).

@@ -55,6 +55,7 @@ hands_over() {
 
   git -C "$repo" config "$key" '~nosuchuser/run'
   assert_exit 'an unreadable setting fails the run' 1 "cannot read $key" run --all
+  assert_output '--print does not read the setting' 3 "tool $tool <--print>" run --print
   git -C "$repo" config "$key" ''
   assert_output 'an empty setting is none' 3 "tool $tool <--all>" run --all
 }
