@@ -30,6 +30,20 @@ internal interface IMutationScripts
     Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct);
 }
 
+/// <summary>The mutation target projects, which no run does without.</summary>
+internal static class MutationTargets
+{
+    /// <summary>What <see cref="IMutationScripts.TargetsAsync"/> lists.</summary>
+    /// <param name="scripts">The scripts.</param>
+    /// <param name="root">The checkout's top level.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">It failed or listed none, exit code 2.</exception>
+    public static async Task<IReadOnlyList<string>> ListedAsync(this IMutationScripts scripts, string root, CancellationToken ct)
+        => await scripts.TargetsAsync(root, ct) is [_, ..] listed
+            ? listed
+            : throw new ToolStopException("scripts/mutation-targets.sh listed no projects", 2);
+}
+
 /// <summary>Runs the scripts through <paramref name="runner"/>, each in the checkout's <c>src/</c>.</summary>
 /// <param name="runner">Starts them.</param>
 internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts

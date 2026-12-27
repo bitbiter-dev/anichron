@@ -59,7 +59,7 @@ const pictureIn = (element: HTMLElement) => element.querySelector('img');
 const date = 'On This Day, 11 Nov, not seen yet';
 const card = () => screen.getByRole('link', { name: date });
 const onScreen = () => card().querySelector('[data-shown] img')?.getAttribute('src');
-const shownDate = () => card().querySelector('[data-shown]')?.textContent;
+const shownLabel = () => card().querySelector('[data-shown]')?.textContent;
 const fromQueue = (id: string) => keptSource(thumbnail(id));
 const threeYears = () => [
   yearGroup(2025, memory(ids.first2025, 2025)),
@@ -185,7 +185,7 @@ describe('the landing screen', () => {
 
     expect(await screen.findByRole('link', { name: date })).toBeVisible();
     expect(screen.getAllByRole('link', { name: /Nov/ })).toEqual([card()]);
-    expect(within(card()).getByText(', 11 Nov, not seen yet')).toHaveClass('sr-only');
+    expect(within(card()).getByText(date)).toHaveClass('sr-only');
     expect(card()).not.toHaveAttribute('aria-label');
     expect(card()).toHaveAccessibleName(date);
     expect(onScreen()).toBe(thumbnail(ids.first2025));
@@ -200,17 +200,17 @@ describe('the landing screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'November 11' })).toBeVisible();
   });
 
-  it('names the card On This Day below its picture, dated on the picture with the memory it shows', async () => {
+  it('says On This Day on its picture, with the year of the memory it shows, and nothing below it', async () => {
     server.use(refreshSucceeds(), today());
     const { container } = renderApp('/');
 
     expect(await screen.findByRole('link', { name: date })).toBeVisible();
-    expect(within(card()).getByText('On This Day')).toBeVisible();
-    expect(shownDate()).toBe('Nov 11, 2025');
+    expect(shownLabel()).toBe('On This Day (2025)');
+    expect(within(card()).queryByText('On This Day')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it("dates a picture with its memory's own day, a 29 February shown on the 28th", async () => {
+  it('says On This Day on every picture, a 29 February shown on the 28th included', async () => {
     vi.setSystemTime(new Date(2027, 1, 28, 8));
     server.use(
       refreshSucceeds(),
@@ -223,7 +223,7 @@ describe('the landing screen', () => {
     await screen.findByRole('link', { name: 'On This Day, 28 Feb, not seen yet' });
     expect(
       screen.getByRole('link', { name: 'On This Day, 28 Feb, not seen yet' }),
-    ).toHaveTextContent('Feb 29, 2024');
+    ).toHaveTextContent('On This Day (2024)');
   });
 
   it('marks a seen card only in its name, its picture never greyed', async () => {
@@ -375,7 +375,7 @@ describe("the card's turning", () => {
     expect(onScreen()).toBe(thumbnail(ids.first2025));
     await advance(4000);
     expect(onScreen()).toBe(fromQueue(ids.first2023));
-    expect(shownDate()).toBe('Nov 11, 2023');
+    expect(shownLabel()).toBe('On This Day (2023)');
     expect(card()).toHaveAccessibleName(date);
     expect(card().querySelectorAll('[data-shown]')).toHaveLength(1);
     expect(await axeResults(container)).toHaveNoViolations();

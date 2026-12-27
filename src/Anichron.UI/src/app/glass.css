@@ -4,15 +4,16 @@
       var(--color-surface) calc(env(safe-area-inset-top) + 1rem),
       transparent calc(env(safe-area-inset-top) + 5rem)
     ),
-    radial-gradient(60% 50% at 15% 20%, var(--glow-accent), transparent),
-    radial-gradient(60% 50% at 90% 85%, var(--glow-warm), transparent),
-    radial-gradient(50% 40% at 85% 15%, var(--glow-cool), transparent), var(--color-surface);
+    radial-gradient(60% 50% at 15% 20%, var(--glow-accent) var(--gradient-start), transparent),
+    radial-gradient(60% 50% at 90% 85%, var(--glow-warm) var(--gradient-start), transparent),
+    radial-gradient(50% 40% at 85% 15%, var(--glow-cool) var(--gradient-start), transparent),
+    var(--color-surface);
 }
 
 @utility settings-backdrop {
   background: linear-gradient(
     135deg,
-    var(--tint-accent) 0%,
+    var(--tint-accent) var(--gradient-start),
     var(--color-surface) 22%,
     var(--tint-cool) 42%,
     var(--color-surface) 62%,

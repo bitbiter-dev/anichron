@@ -13,13 +13,12 @@ export interface FlashbackPicture {
   key: number | string;
   source: string | null;
   blurhash?: string | null;
-  date: string;
+  label: string;
   shown?: true;
 }
 
 interface FlashbackCardProps {
   name: string;
-  spoken?: string;
   pictures: readonly FlashbackPicture[];
   busy?: boolean;
   state?: Interaction;
@@ -27,24 +26,16 @@ interface FlashbackCardProps {
   landing?: boolean;
 }
 
-export function FlashbackCard({
-  name,
-  spoken,
-  pictures,
-  busy,
-  state,
-  away,
-  landing,
-}: FlashbackCardProps) {
+export function FlashbackCard({ name, pictures, busy, state, away, landing }: FlashbackCardProps) {
   return (
-    <span className="flex flex-col gap-2">
+    <span className="relative block">
       <span
         data-thumbnail
         data-busy={busy || undefined}
         {...thumbnailOf(away, landing)}
         className={frameStyles(state)}
       >
-        {pictures.map(({ key, source, blurhash, date, shown }) => (
+        {pictures.map(({ key, source, blurhash, label, shown }) => (
           <span
             key={key}
             data-shown={shown}
@@ -57,7 +48,7 @@ export function FlashbackCard({
               aria-hidden
               className="absolute right-4 bottom-3 font-semibold photo-caption tabular-nums"
             >
-              {date}
+              {label}
             </span>
           </span>
         ))}
@@ -65,10 +56,7 @@ export function FlashbackCard({
           <span className="absolute inset-0 loading-outline rounded-card inset-ring-2 inset-ring-accent" />
         )}
       </span>
-      <span className="relative font-semibold">
-        {name}
-        <span className="sr-only">{spoken}</span>
-      </span>
+      <span className="sr-only">{name}</span>
     </span>
   );
 }

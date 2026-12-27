@@ -49,7 +49,7 @@
 @utility badge {
   background: radial-gradient(
     circle at 38% 32%,
-    var(--badge-gloss) 0,
+    var(--badge-gloss) var(--gradient-start),
     var(--color-accent) 60%,
     var(--badge-shade) 100%
   );

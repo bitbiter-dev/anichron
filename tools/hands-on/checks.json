@@ -527,10 +527,10 @@
       "checks": [
         {
           "id": "home.layout",
-          "text": "Home is headed by today's date; the On This Day card, named below and dated on its picture, and the recent days on their band show in full above the bottom bar. The heading and each day's label are on one line, both rows snap with an even edge, and neither shows a scroll bar.",
+          "text": "Home is headed by today's date; Today's card, its only text On This Day and a year in brackets on its picture, and the recent days on their band show in full above the bottom bar. The heading and each day's label are on one line, both rows snap with an even edge, and neither shows a scroll bar.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#523", "#554", "#656", "#1006", "#1282"]
+          "refs": ["#523", "#554", "#656", "#1006", "#1282", "#1371"]
         },
         {
           "id": "home.lifted-photos",
@@ -555,10 +555,10 @@
         },
         {
           "id": "home.today-card",
-          "text": "Today's card fades through the earlier years' pictures, its date on the picture following each, readable over snow and sky, and stands still while a story from it is open.",
+          "text": "Today's card fades through the earlier years' pictures, the year in On This Day (yyyy) on the picture following each, the text readable over snow and sky, and stands still while a story from it is open.",
           "devices": ["iphone-safari"],
           "blocking": true,
-          "refs": ["#1006"]
+          "refs": ["#1006", "#1371"]
         },
         {
           "id": "home.two-fingers",
@@ -1803,6 +1803,13 @@
           "devices": ["ios-floor-simulator"],
           "blocking": true,
           "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.theme",
+          "text": "In Settings, choose Light, then Dark, then Light: at each choice the whole page changes at once, its coloured backdrop and any badge on the stacks included, and every text stays readable. Choose System again.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1378"]
         },
         {
           "id": "browser-floor.animations",
