@@ -30,7 +30,7 @@ void test('finds a gradient whose colour follows the theme, directly or through 
     );
 });
 
-void test('lets a gradient through that starts at the token or has the same colours in both themes', () => {
+void test('lets a gradient through that uses the token or has the same colours in both themes', () => {
   const css = `
     a { background: linear-gradient(var(--ink) var(--gradient-start), transparent); }
     b { background: linear-gradient(var(--plain), var(--undeclared)); }
@@ -39,7 +39,7 @@ void test('lets a gradient through that starts at the token or has the same colo
   assert.deepEqual(staleGradients(css, themed), []);
 });
 
-void test('every gradient that follows the theme starts at --gradient-start, or Safari 17.5 keeps its old colours', () => {
+void test('every CSS gradient that follows the theme uses --gradient-start, or Safari 17.5 keeps its old colours', () => {
   const sheets = globSync('src/**/*.css').map(
     (path) => [path, readFileSync(path, 'utf8')] as const,
   );
