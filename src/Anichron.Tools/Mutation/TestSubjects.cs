@@ -5,6 +5,9 @@ namespace Anichron.Tools.Mutation;
 /// <summary>Which project a test covers, and which of its source files a test class names.</summary>
 internal static partial class TestSubjects
 {
+    /// <summary>What a test file's name ends with.</summary>
+    public const string TestSuffix = "Tests.cs";
+
     private const string unitTests = ".Tests.Unit";
 
     /// <summary><c>&lt;Name&gt;</c> for a path in <c>&lt;Name&gt;.Tests.Unit</c>, else <c>null</c>.</summary>
@@ -18,6 +21,14 @@ internal static partial class TestSubjects
     /// <summary>The folder of <paramref name="project"/>'s own unit tests.</summary>
     /// <param name="project">The project's folder.</param>
     public static string TestsOf(string project) => project + unitTests;
+
+    /// <summary>The source file <paramref name="test"/>, a <c>*Tests.cs</c> of <paramref name="project"/>'s, is named after (<see cref="SubjectOf"/>).</summary>
+    /// <param name="src">The <c>src/</c> folder.</param>
+    /// <param name="project">The project's folder under it.</param>
+    /// <param name="test">The test file's path.</param>
+    /// <param name="deleted">The project's deleted files that may still be named, relative to <paramref name="src"/>.</param>
+    public static string? OfTest(string src, string project, string test, IReadOnlyList<string> deleted)
+        => SubjectOf(src, project, Path.GetFileName(test)[..^TestSuffix.Length], deleted);
 
     /// <summary>
     /// The one source file in <paramref name="project"/> named <paramref name="name"/>, else the one declaring that

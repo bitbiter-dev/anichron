@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/mutation-changed.sh [--base <ref>] [--print | --matrix] [--all] [source-file ...]
+#        scripts/mutation-changed.sh --retest [--base <ref>]
 #
 # Runs Stryker over only the C# files changed since the merge-base with <ref>
 # (default origin/master), one run per mutation target project, after the unit
@@ -10,8 +11,13 @@
 # What a change selects and runs: Anichron.Tools.Mutation.MutationChanged. See
 # docs/mutation-testing.md, "The scoped local run".
 #
+# --retest retests only the files in which the branch's last recorded run left a
+# mutant undetected and the source files changed since, and ends with what it
+# left out (Anichron.Tools.Mutation.MutationRetest). See "The retest" there.
+#
 # Exit 0: planned, printed, or every run passed. Exit 1: unmapped test changes,
-# failing unit tests, a failed git call, or the tool did not build. Exit 2: usage, an unknown base,
+# failing unit tests, a retest without a usable earlier run or after a change it
+# cannot cover, a failed git call, or the tool did not build. Exit 2: usage, an unknown base,
 # a missing explicit file, or no target projects. A signal's code: scripts/tools.sh.
 # Otherwise the worst Stryker run's status. A handed-over run exits with its
 # runner's status, 126 or 127 when that cannot start.

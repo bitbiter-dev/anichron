@@ -43,8 +43,6 @@ export const anyDay = (day: string) => new RegExp(`^${eitherState(day)}$`);
 export const anyFlashback = () => anyText('story.title', { date: blank });
 
 export function anyTodayCard(day: string) {
-  const detail = escaped(text('onThisDay.cardDetail', { day: blank }));
-  return new RegExp(
-    `^${escaped(text('onThisDay.title'))}\\s?${detail.replace(blank, eitherState(day))}$`,
-  );
+  const name = escaped(text('onThisDay.cardName', { day: blank }));
+  return new RegExp(`^${name.replace(blank, eitherState(day))}$`);
 }
