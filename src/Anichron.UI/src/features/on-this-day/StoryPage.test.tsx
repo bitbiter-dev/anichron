@@ -5009,16 +5009,16 @@ describe('a burst', () => {
     within(details()).getByRole('button', { name: 'Previous' }).parentElement
       ?.previousElementSibling as HTMLElement;
   const dotMarks: Record<string, string> = { full: '', 'three-quarters': '¾', half: '½' };
+  const dotsNumber = (name: string) =>
+    Number((dots().firstElementChild as HTMLElement).style.getPropertyValue(name));
   const dotsShown = () =>
     [...dots().querySelectorAll<HTMLElement>('[data-frame]')]
       .filter(({ dataset }) => dataset.size !== 'none')
       .map(
         ({ dataset }) =>
-          `${String(dataset.frame)}${String(dotMarks[String(dataset.size)])}${dataset.lit === undefined ? '' : '*'}`,
+          `${String(dataset.frame)}${String(dotMarks[String(dataset.size)])}${Number(dataset.frame) === dotsNumber('--start') + dotsNumber('--lit') ? '*' : ''}`,
       )
       .join(' ');
-  const dotsWide = () =>
-    (dots().firstElementChild as HTMLElement).style.getPropertyValue('--shown');
 
   it('shows its own round return button beside the actions, which closes the frames', async () => {
     const { container } = await opened3();
@@ -5045,7 +5045,7 @@ describe('a burst', () => {
     expect(frameTrack()).toContainElement(screen.getByRole('img', { name: 'Frame 1 of 3' }));
     expect(frameTrack()).not.toContainElement(shownDots);
     expect(dotsShown()).toBe('0* 1 2');
-    expect(dotsWide()).toBe('3');
+    expect(dotsNumber('--shown')).toBe(3);
 
     await user().click(detailsButton('Next'));
     expect(dots()).toBe(shownDots);
@@ -5310,50 +5310,56 @@ describe('a burst', () => {
       server.use(burstAnswers(() => longIds.map(longFrame)));
     });
 
-    async function windowShift() {
-      await advance(1000);
-      return (dots().firstElementChild?.firstElementChild as HTMLElement).style.transform;
-    }
-
     async function step(move: 'Next' | 'Previous', times: number, place: number) {
       for (let done = 0; done < times; done++) await user().click(detailsButton(move));
       expect(counter()).toHaveTextContent(`${String(place)} / 30`);
     }
 
-    it('shows a window of nine dots that moves at the second dot from either end', async () => {
+    async function openLongBurst() {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
       await user().click(badge(30));
       await screen.findByText('1 / 30');
+    }
+
+    it('shows a window of nine dots that keeps the lit one in the middle until either end', async () => {
+      await openLongBurst();
 
       expect(dotsShown()).toBe('0* 1 2 3 4 5 6 7¾ 8½');
-      expect(dotsWide()).toBe('9');
+      expect(dotsNumber('--shown')).toBe(9);
       await step('Next', 1, 2);
       expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
-      await step('Next', 6, 8);
-      expect(dotsShown()).toBe('0 1 2 3 4 5 6 7* 8½');
-      await step('Next', 1, 9);
-      expect(dotsShown()).toBe('1½ 2¾ 3 4 5 6 7 8* 9½');
-      await step('Next', 1, 10);
-      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8 9* 10½');
-      expect(await windowShift()).toBe('translateX(-6.66667%)');
-      await step('Previous', 1, 9);
-      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8* 9¾ 10½');
-      await step('Previous', 5, 4);
-      expect(dotsShown()).toBe('2½ 3* 4 5 6 7 8 9¾ 10½');
-      await step('Previous', 1, 3);
-      expect(dotsShown()).toBe('1½ 2* 3 4 5 6 7 8¾ 9½');
-      await step('Previous', 1, 2);
-      expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
-      await step('Next', 27, 29);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28* 29');
-      await step('Next', 1, 30);
+      await step('Next', 3, 5);
+      expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
+      await step('Next', 1, 6);
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
+      await step('Next', 1, 7);
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9¾ 10½');
+      await step('Previous', 1, 6);
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
+      await step('Previous', 1, 5);
+      expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
+      await step('Previous', 1, 4);
+      expect(dotsShown()).toBe('0 1 2 3* 4 5 6 7¾ 8½');
+      await step('Next', 21, 25);
+      expect(dotsShown()).toBe('20½ 21¾ 22 23 24* 25 26 27¾ 28½');
+      await step('Next', 1, 26);
+      expect(dotsShown()).toBe('21½ 22¾ 23 24 25* 26 27 28 29');
+      await step('Next', 1, 27);
+      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26* 27 28 29');
+      await step('Next', 3, 30);
       expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
-      expect(await windowShift()).toBe('translateX(-70%)');
-      await step('Previous', 7, 23);
-      expect(dotsShown()).toBe('21½ 22* 23 24 25 26 27 28 29');
-      await step('Previous', 1, 22);
-      expect(dotsShown()).toBe('20½ 21* 22 23 24 25 26 27¾ 28½');
+    });
+
+    it('moves the lit dot, the row under it and the size of its dots in one timing', async () => {
+      await openLongBurst();
+
+      const lit = within(dots()).getByTestId('burst-lit-dot');
+      const row = dots().querySelector('[data-frame]')?.parentElement;
+      const dot = dots().querySelector('[data-frame]')?.firstElementChild;
+      expect(lit).toHaveClass('transition-[translate]', 'duration-(--duration-base)');
+      expect(row).toHaveClass('transition-[translate]', 'duration-(--duration-base)');
+      expect(dot).toHaveClass('transition-[scale]', 'duration-(--duration-base)');
     });
   });
 
