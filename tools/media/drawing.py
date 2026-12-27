@@ -132,6 +132,36 @@ def save_image(image: Image.Image, path: Path, metadata: bytes | None = None, **
     image.save(path, **options)
 
 
+def save_tiled_tiff(image: Image.Image, path: Path, taken: datetime, tile: int = 256) -> None:
+    """Saves an RGB image as an uncompressed TIFF in tiles, its directory first; Pillow writes only strips."""
+    w, h = image.size
+    tiles = [image.crop((x, y, x + tile, y + tile)).tobytes() for y in range(0, h, tile) for x in range(0, w, tile)]
+    short, long, text = 3, 4, 2
+    count = len(tiles)
+    size = tile * tile * 3
+    directory = 8
+    values = directory + 2 + 13 * 12 + 4
+    offsets, counts = values + 6, values + 6 + 4 * count
+    exif_directory = counts + 4 * count
+    clock = exif_directory + 2 + 12 + 4
+    data = clock + 20
+    entries = [
+        (256, short, 1, w), (257, short, 1, h), (258, short, 3, values), (259, short, 1, 1), (262, short, 1, 2),
+        (274, short, 1, 1), (277, short, 1, 3), (284, short, 1, 1), (322, short, 1, tile), (323, short, 1, tile),
+        (324, long, count, offsets), (325, long, count, counts), (0x8769, long, 1, exif_directory),
+    ]
+    path.write_bytes(b"".join([
+        struct.pack("<2sHI", b"II", 42, directory),
+        struct.pack("<H", len(entries)), *(struct.pack("<HHII", *entry) for entry in entries), struct.pack("<I", 0),
+        struct.pack("<3H", 8, 8, 8),
+        struct.pack(f"<{count}I", *(data + n * size for n in range(count))),
+        struct.pack(f"<{count}I", *[size] * count),
+        struct.pack("<H", 1), struct.pack("<HHII", 0x9003, text, 20, clock), struct.pack("<I", 0),
+        exif_clock(taken).encode() + b"\0",
+        *tiles,
+    ]))
+
+
 def ffmpeg(*args: str) -> None:
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
 

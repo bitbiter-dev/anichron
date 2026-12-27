@@ -1,4 +1,5 @@
 using Anichron.Worker.Ingestion.Proxy;
+using static Anichron.Worker.Tests.Unit.Ingestion.Proxy.TiffFiles;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -49,48 +50,6 @@ public sealed class TiffDirectoryTests
     // ==========================================================================
     // The bytes a tile or strip takes
     // ==========================================================================
-
-    private const ushort Width = 256;
-    private const ushort Length = 257;
-    private const ushort Bits = 258;
-    private const ushort Samples = 277;
-    private const ushort RowsPerStrip = 278;
-    private const ushort TileWidth = 322;
-    private const ushort TileLength = 323;
-
-    private const ushort Byte = 1;
-    private const ushort Short = 3;
-    private const ushort Long = 4;
-
-    private sealed record Entry(ushort Tag, ushort Type, params uint[] Values);
-
-    private static byte[] Tiff(bool bigEndian, params Entry[] entries)
-    {
-        byte[] Number(uint value, int size)
-        {
-            var bytes = BitConverter.GetBytes(value)[..size];
-            return bigEndian ? [.. bytes.Reverse()] : bytes;
-        }
-
-        List<byte> directory = [.. bigEndian ? "MM"u8 : "II"u8, .. Number(42, 2), .. Number(8, 4), .. Number((uint)entries.Length, 2)];
-        List<byte> after = [];
-        foreach (var entry in entries)
-        {
-            byte[] values = [.. entry.Values.SelectMany(value => Number(value, entry.Type == Short ? 2 : 4))];
-            directory.AddRange([.. Number(entry.Tag, 2), .. Number(entry.Type, 2), .. Number((uint)entry.Values.Length, 4)]);
-            if (values.Length > 4)
-            {
-                directory.AddRange(Number((uint)(10 + (12 * entries.Length) + after.Count), 4));
-                after.AddRange(values);
-            }
-            else
-            {
-                directory.AddRange([.. values, .. Enumerable.Repeat((byte)0xFF, 4 - values.Length)]);
-            }
-        }
-
-        return [.. directory, .. after];
-    }
 
     private static void ShouldTake(UInt128 bytes, byte[] tiff)
     {
@@ -170,7 +129,7 @@ public sealed class TiffDirectoryTests
     [Theory]
     [InlineData(Short, new uint[] { 1, 1 })]
     [InlineData(Short, new uint[] { })]
-    [InlineData(Byte, new uint[] { 1 })]
+    [InlineData(OneByte, new uint[] { 1 })]
     public void TilePixels_EntryTheDecoderDoesNotTake_CountsAsTheLargest(ushort type, uint[] rows)
         => ShouldTake(2500000000, LargeStrip(false, new Entry(RowsPerStrip, type, rows)));
 
@@ -194,5 +153,68 @@ public sealed class TiffDirectoryTests
 
     [Fact]
     public void TilePixels_TileSizeOfATypeTheFormatDoesNotAllow_CountsAsTheLargest()
-        => ShouldTake(4294967295, Tiff(false, new(TileWidth, Byte, 5), new(TileLength, Short, 1)));
+        => ShouldTake(4294967295, Tiff(false, new(TileWidth, OneByte, 5), new(TileLength, Short, 1)));
+
+    // ==========================================================================
+    // Where the tiles end
+    // ==========================================================================
+
+    private static readonly Entry[] tileSize = [new(TileWidth, Short, 16), new(TileLength, Short, 16)];
+
+    [Theory]
+    [InlineData(false, Short, TileOffsets, TileByteCounts)]
+    [InlineData(true, Short, TileOffsets, TileByteCounts)]
+    [InlineData(false, Long, TileOffsets, TileByteCounts)]
+    [InlineData(true, Long, TileOffsets, TileByteCounts)]
+    [InlineData(false, Long8, TileOffsets, TileByteCounts)]
+    [InlineData(true, Long8, TileOffsets, TileByteCounts)]
+    [InlineData(false, Long, StripOffsets, StripByteCounts)]
+    [InlineData(false, Long, TileOffsets, StripByteCounts)]
+    public void TilesEnd_TilesUpToTheEndOfTheFile_IsTheFilesLength(bool bigEndian, ushort type, ushort offsets, ushort counts)
+    {
+        var tiff = Tiled(bigEndian, type, offsets, counts);
+
+        TiffDirectory.TilesEnd(tiff).Should().Be((UInt128)tiff.Length);
+    }
+
+    [Theory]
+    [InlineData(TileWidth)]
+    [InlineData(TileLength)]
+    public void TilesEnd_OnlyOneSideOfATile_IsATiledPicture(ushort side)
+        => TiffDirectory.TilesEnd(Tiff(false, new(side, Short, 16), new(TileOffsets, Long, 1000), new(TileByteCounts, Long, 30))).Should().Be(1030);
+
+    [Fact]
+    public void TilesEnd_PictureInStrips_IsZero()
+        => TiffDirectory.TilesEnd(InStrips(false, 256, 256)).Should().Be(0);
+
+    [Fact]
+    public void TilesEnd_LastTileStoredFirst_IsTheEndOfTheFurthest()
+        => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, Long, 5000, 9000, 7000), new(TileByteCounts, Long, 10, 20, 3000)])).Should().Be(10000);
+
+    [Fact]
+    public void TilesEnd_OneShortTile_IsReadFromTheEntry()
+        => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, Short, 1000), new(TileByteCounts, Short, 30)])).Should().Be(1030);
+
+    [Fact]
+    public void TilesEnd_BothTags_TakesTheTiles()
+        => TiffDirectory.TilesEnd(Tiff(false,
+            [new(StripOffsets, Long, 9000), new(StripByteCounts, Long, 900), .. tileSize, new(TileOffsets, Long, 1000), new(TileByteCounts, Long, 30)])).Should().Be(1030);
+
+    [Theory]
+    [InlineData(new uint[] { 10 })]
+    [InlineData(new uint[] { })]
+    public void TilesEnd_TileWithoutAByteCount_EndsWhereItStarts(uint[] counts)
+        => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, Long, 1000, 2000), new(TileByteCounts, Long, counts)])).Should().Be(2000);
+
+    [Fact]
+    public void TilesEnd_OffsetsOfATypeTheFormatDoesNotAllow_IsZero()
+        => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, OneByte, 100), new(TileByteCounts, Long, 30)])).Should().Be(0);
+
+    [Fact]
+    public void TilesEnd_LargestOffsetAndByteCount_DoNotOverflow()
+        => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, Long, uint.MaxValue), new(TileByteCounts, Long, uint.MaxValue)])).Should().Be(8589934590);
+
+    [Fact]
+    public void TilesEnd_NoOffsets_IsZero()
+        => TiffDirectory.TilesEnd(Tiff(false, tileSize)).Should().Be(0);
 }
