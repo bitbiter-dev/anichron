@@ -1,7 +1,5 @@
 import { listen } from './listen';
 
-type Handler = (event: PointerEvent) => void;
-
 export function createFirstFinger() {
   let first: number | null = null;
 
@@ -13,28 +11,23 @@ export function createFirstFinger() {
     else first = event.pointerId;
   };
 
-  const listenToFirst = (type: string, handler: Handler, capture?: true) =>
-    listen(
-      window,
-      type,
-      (raw) => {
-        const event = raw as PointerEvent;
-        if (!isOther(event)) handler(event);
-      },
-      capture,
-    );
+  const listenToFirst = (type: string, handler: (event: PointerEvent) => void) =>
+    listen(window, type, (raw) => {
+      const event = raw as PointerEvent;
+      if (!isOther(event)) handler(event);
+    });
 
   const onLift = () => {
     first = null;
   };
 
   return {
-    listen: (type: string, handler: Handler) => listenToFirst(type, handler),
+    listen: listenToFirst,
     attach: () => {
       const stops = [
         listen(window, 'pointerdown', onDown, true),
-        listenToFirst('pointerup', onLift, true),
-        listenToFirst('pointercancel', onLift, true),
+        listenToFirst('pointerup', onLift),
+        listenToFirst('pointercancel', onLift),
       ];
       return () => {
         for (const stop of stops) stop();
