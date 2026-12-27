@@ -322,7 +322,7 @@
         },
         {
           "id": "story.swipe",
-          "text": "Swipe sideways: the memories follow the finger one at a time, across a year group too; a diagonal drag moves only one way. Pull down: the story closes.",
+          "text": "Swipe sideways: the memories follow the finger one at a time, across a year group too; a diagonal drag moves only one way. Let go short of the next memory and touch it again as it springs back: it stops under the finger. Pull down: the story closes.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#554"]
@@ -1140,7 +1140,7 @@
         },
         {
           "id": "admin.swipe",
-          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, and opening another folder shuts the first. The open actions reach the band's top and bottom edge.",
+          "text": "On a person's screen, a folder follows the finger left and settles open past half or on a flick, and shut otherwise, a flick that stops before letting go included; it takes the same flick as the tab pill; a vertical scroll over it doesn't slide it, nor does a second finger while the first holds it, and opening another folder shuts the first. The open actions reach the band's top and bottom edge.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#1011", "#1076", "#1282"]
