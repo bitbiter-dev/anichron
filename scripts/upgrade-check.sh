@@ -280,7 +280,7 @@ old_api=$(jq -r '.services["anichron-api"].image' <<<"$services")
 old_worker=$(jq -r '.services["anichron-worker"].image' <<<"$services")
 if [ -n "$from" ]; then
   for image in "$old_api" "$old_worker"; do
-    grep -qxF -- "$image" < <(printf '%s\n' "${built[@]}") \
+    grep -qxF -- "$image" <<<"$(printf '%s\n' "${built[@]}")" \
       || broken "the compose file of $label names $image, which its ci.yml publishes no image for"
   done
 else
