@@ -15,15 +15,15 @@ interface SelectControlsProps extends SelectingProps {
 }
 
 export function SelectControls({ selecting, loading, className }: SelectControlsProps) {
-  const { turn } = selecting.controls;
-  if (!turn && !loading) return null;
+  const { shows } = selecting;
+  if (!shows.turn && !loading) return null;
   return (
     <ControlsRow
       attach={selecting.drag.attachControls}
       selecting={selecting.select.selecting}
       className={className}
     >
-      {turn && <Controls selecting={selecting} />}
+      {shows.turn && <Controls selecting={selecting} />}
     </ControlsRow>
   );
 }
@@ -47,11 +47,11 @@ function ControlsRow({ attach, selecting, className = '', children }: ControlsRo
   );
 }
 
-function Controls({ selecting: { select, selectAll, controls } }: SelectingProps) {
+function Controls({ selecting: { select, selectAll, shows } }: SelectingProps) {
   const { t } = useTranslation();
   return (
     <>
-      {controls.all && (
+      {shows.all && (
         <Button variant="secondary" onPress={selectAll.press} className="px-4">
           {t(selectAll.label)}
         </Button>

@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { declared } from '../src/shared/ui/contrast.ts';
+import { everyDeclaration } from '../src/shared/ui/contrast.ts';
 
 type Tokens = Map<string, Set<string>>;
 
 const declaration = /[\w-]+:\s*[^;{}]*-gradient\([^;{}]*;/g;
-const utilities =
-  /@apply[^;{}]*[\s:](?:bg-(?:linear|radial|conic|gradient)|from|via|to)\b[^;{}]*;/g;
+const gradientUtility =
+  /@apply[^;{}]*(?:[\s:](?:bg-(?:linear|radial|conic|gradient)|from|via|to)\b|-gradient\()[^;{}]*;/g;
 
 function tokensOf(css: string): Tokens {
   const tokens: Tokens = new Map();
-  for (const [name, value] of declared(css))
+  for (const [name, value] of everyDeclaration(css))
     tokens.set(name, (tokens.get(name) ?? new Set()).add(value));
   return tokens;
 }
 
 function followsTheme(value: string, tokens: Tokens): boolean {
   if (/light-dark\(|currentcolor/i.test(value)) return true;
-  return [...value.matchAll(/var\(--([\w-]+)/g)].some(([, name = '']) => {
+  return [...value.matchAll(/(?:var|theme)\(--([\w-]+)/g)].some(([, name = '']) => {
     const values = [...(tokens.get(name) ?? [])];
     return values.length > 1 || values.some((one) => followsTheme(one, tokens));
   });
@@ -28,7 +28,7 @@ export function staleGradients(css: string, tokens: Tokens) {
   const stale = [...css.matchAll(declaration)].filter(
     ([text]) => followsTheme(text, tokens) && !text.includes('var(--gradient-start)'),
   );
-  return [...stale, ...css.matchAll(utilities)]
+  return [...stale, ...css.matchAll(gradientUtility)]
     .map(({ index }) => css.slice(0, index).split('\n').length)
     .sort((one, other) => one - other);
 }
@@ -47,6 +47,7 @@ void test('finds a gradient whose colour follows the theme, directly or through 
     'var(--wash)',
     'currentColor',
     'currentcolor',
+    '--theme(--ink)',
   ])
     assert.deepEqual(staleGradients(gradientOf(colour), themed), [2], colour);
 });
@@ -61,7 +62,12 @@ void test('finds a gradient whose token follows the theme in any of its declarat
 });
 
 void test('finds a gradient made of utilities, which cannot take the token', () => {
-  for (const utilities of ['bg-linear-to-b from-surface', 'flex bg-radial', 'dark:via-surface p-4'])
+  for (const utilities of [
+    'bg-linear-to-b from-surface',
+    'flex bg-radial',
+    'dark:via-surface p-4',
+    'p-4 bg-[linear-gradient(var(--color-surface),transparent)]',
+  ])
     assert.deepEqual(staleGradients(`a {\n  @apply ${utilities};\n}`, themed), [2], utilities);
 });
 

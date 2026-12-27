@@ -2,7 +2,7 @@ using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Mutation;
 
-/// <summary>The repository's own scripts a local mutation run starts (<see cref="SweepRunner"/>), from the checkout at a top level it names.</summary>
+/// <summary>The repository's own scripts behind a local mutation run, from the checkout at a top level it names.</summary>
 internal interface IMutationScripts
 {
     /// <summary>The csproj paths, relative to <c>src/</c>, that <c>scripts/mutation-targets.sh</c> lists.</summary>

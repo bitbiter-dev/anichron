@@ -14,7 +14,6 @@ runner="$work/a runner"
 printf '#!/usr/bin/env bash\nprintf "runner"; printf " <%%s>" "$@"; echo; exit 4\n' >"$runner"
 chmod +x "$runner"
 
-# Has the run done here, once: a second call is the loop it must not start.
 back="$work/back"
 cat >"$back" <<'EOF'
 #!/usr/bin/env bash

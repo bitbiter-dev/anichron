@@ -44,13 +44,13 @@ function bytesOfOklch(lightness: number, chroma: number, hue: number) {
 
 type RegexMatch<T extends (string | undefined)[]> = [string, ...T];
 
-export function declared(css: string) {
+export function everyDeclaration(css: string) {
   const matches = css.matchAll(/--([\w-]+):\s*([^;]+);/g) as Iterable<RegexMatch<[string, string]>>;
   return [...matches].map(([, name, value]) => [name, value] as const);
 }
 
 export function declarations(css: string) {
-  return new Map(declared(css));
+  return new Map(everyDeclaration(css));
 }
 
 // Red, green and blue in bytes, each multiplied by the alpha that follows them.
@@ -162,7 +162,7 @@ export function shownColour(
   layers: readonly string[],
   set: Record<string, string> = {},
 ) {
-  const tokens = new Map([...declared(css), ...Object.entries(set)]);
+  const tokens = new Map([...everyDeclaration(css), ...Object.entries(set)]);
   const shown = layers
     .map((layer) => evaluated(layer, theme, tokens))
     .reduceRight((under, layer) => mixed(layer, 1, under, 1 - (layer[3] ?? 0)));

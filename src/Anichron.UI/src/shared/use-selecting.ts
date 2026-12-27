@@ -19,7 +19,7 @@ export function useSelecting<Item, Page extends Counted<Item>>(
     select,
     drag,
     selectAll,
-    controls: { turn: listed || select.selecting, all: listed && select.selecting },
+    shows: { turn: listed || select.selecting, all: listed && select.selecting },
     press: (index: number, range: boolean) => {
       if (drag.claimed()) return;
       if (select.selecting) select.toggle(index, range);
