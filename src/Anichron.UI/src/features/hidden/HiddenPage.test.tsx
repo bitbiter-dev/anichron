@@ -22,6 +22,7 @@ import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { intoView, outOfViewFromNow, watchedMargins } from '../../test/intersections';
 import { visitAnswers } from '../../test/handlers/library';
+import { undatedAnswers, undatedMemory } from '../../test/handlers/undated';
 import { renderApp } from '../../test/render-app';
 import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
 import { server } from '../../test/server';
@@ -1035,6 +1036,29 @@ describe('an undated memory', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ id: id(2), body: { hidden: false } }]);
     });
+  });
+
+  it('is back in Undated once unhidden', async () => {
+    const modified = new Date(2022, 9, 20, 12);
+    server.use(
+      onePage(...withUndated()),
+      undatedAnswers(() => ({
+        items: sent.length > 0 ? [undatedMemory(id(2), modified)] : [],
+        next: null,
+      })),
+    );
+    const { router } = await openHidden();
+    await openViewer('Photo, undated');
+    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+
+    await act(() => router.navigate({ to: '/undated' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Photo, modified Oct 20, 2022' }),
+    ).toBeVisible();
   });
 });
 

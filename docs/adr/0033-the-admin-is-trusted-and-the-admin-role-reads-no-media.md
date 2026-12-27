@@ -23,7 +23,7 @@ Status: accepted (decided on #1184)
 - A new admin screen or endpoint returns only operational data; a count goes through `CountedForAdmin` (`docs/architecture/media-reads.md`).
 - Rules refuse a media read, new ones by default.
   - In the API: `admin-reads-no-media` holds every type in `Endpoints/Admin/` and what it uses, `admin-routes-live-in-admin` keeps every type that calls `RequireAdmin` there, and `RouteTableTests` requires the admin policy of every route under `/api/v1/admin/`.
-  - An admin screen in the UI gets only `AdminClient` (`src/api/admin/`) through `useAdminContext`; ESLint refuses it the router context, and `admin-calls-no-media` and `admin-shows-no-media` its imports.
-  - An admin data call gets only the admin paths (`AdminPaths`); ESLint refuses it any other client, and `admin-api-stays-admin` another area's calls.
+  - An admin screen in the UI gets only `AdminClient` (`src/api/admin/`) through `useAdminContext`, and an admin route's loader only that as its `api` (the `admin` route in `router.tsx`); ESLint refuses it the router context, and `admin-calls-no-media` and `admin-shows-no-media` its imports.
+  - An admin data call gets only the admin paths (`AdminPaths`); ESLint refuses it any other client (only `src/api/client.ts` builds one), and `admin-api-stays-admin` another area's calls.
   - A shared hook that reads the router context is refused by ESLint unless `lint/context-readers.json` names it, and one named under `media` is refused to an admin screen.
 - What an operational field gives away stays a review question: the Definition of Done's `admin-no-media`, triggered by the `Admin` folders.
