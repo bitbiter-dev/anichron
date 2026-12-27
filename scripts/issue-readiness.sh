@@ -6,7 +6,8 @@
 # .claude/docs/design-process.md ("What every issue carries") requires: a first
 # caller and a design part, in the issue body or in an `## Agent Brief` comment
 # the repository owner's account wrote. The body counts only when that account
-# or GitHub Actions opened the issue ("Whose comments count").
+# or GitHub Actions opened the issue ("Whose comments count"); on any other
+# issue the brief must state the requirement too.
 # A design part that names the Decision needs a non-empty `## Decision` there too.
 #
 # Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
@@ -44,7 +45,29 @@ part() {
   ' <<<"$texts"
 }
 
+# The text of every `**<name>:**` field and `## <name>` section, each up to the
+# next field or heading.
+block() {
+  awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
+    BEGIN {
+      marker = "^[[:space:]]*([-*][[:space:]]+)?\\*\\*"
+      heading = "^##[[:space:]]+" name ":?[[:space:]]*$"
+      field = marker name ":?\\*\\*:?"
+      any = marker "[^*]+(:\\*\\*|\\*\\*:)"
+    }
+    { line = tolower($0) }
+    line ~ heading { inside = 1; next }
+    line ~ field { inside = 1; match(line, field); print substr($0, RLENGTH + 1); next }
+    line ~ any || /^#+[[:space:]]/ { inside = 0 }
+    inside
+  ' <<<"$texts"
+}
+
 missing=()
+
+if [ "$own" != true ] && ! grep -q '[^[:space:]]' <<<"$(block 'Desired behavior')"; then
+  missing+=('Requirement: a non-empty "**Desired behavior:**" field or "## Desired behavior" section')
+fi
 
 if ! grep -q '[^[:space:]]' <<<"$(part 'First caller')"; then
   missing+=('First caller: a non-empty "## First caller" section or "**First caller:**" field')
