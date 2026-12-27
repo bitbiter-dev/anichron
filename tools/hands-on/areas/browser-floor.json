@@ -52,6 +52,14 @@
       ]
     },
     {
+      "do": "As mira, choose Light, then Dark, then Light in Settings, and System at the end.",
+      "refs": ["#1378"],
+      "checks": [
+        { "id": "browser-floor.theme-changes", "see": "At each choice the whole page changes at once, its coloured backdrop and any badge on the stacks included." },
+        { "id": "browser-floor.theme-readable", "see": "Every text stays readable." }
+      ]
+    },
+    {
       "do": "As mira, open Settings, Animations, and tap each replay button.",
       "checks": [
         { "id": "browser-floor.animations", "see": "The three switches show, and each preview plays." },

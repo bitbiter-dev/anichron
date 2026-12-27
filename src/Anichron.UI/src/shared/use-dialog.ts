@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useHeld } from './use-held';
+import { useReset } from './use-reset';
 
 export function whileOpen<Args extends unknown[], Result>(
   isOpen: boolean,
@@ -8,8 +9,12 @@ export function whileOpen<Args extends unknown[], Result>(
   return (...args: Args) => (isOpen ? act(...args) : undefined);
 }
 
-export function useDialog<Value>() {
+export function useDialog<Value>(closesWith?: boolean) {
   const [value, setValue] = useState<Value>();
+  const close = () => {
+    setValue(undefined);
+  };
+  useReset(closesWith, close);
   const { isOpen, shown } = useHeld(value);
   return {
     isOpen,
@@ -17,8 +22,6 @@ export function useDialog<Value>() {
     open: (opened: Value) => {
       setValue(opened);
     },
-    close: () => {
-      setValue(undefined);
-    },
+    close,
   };
 }

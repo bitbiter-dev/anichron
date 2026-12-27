@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next';
 import { useState } from 'react';
 import {
   allOf,
@@ -9,26 +10,32 @@ import {
   type Selection,
   toggled,
 } from './selection';
+import { useReset } from './use-reset';
+import { type BackTo, useSelectionEntry } from './use-selection-entry';
 
 interface Painting {
   selection: Selection;
   select: boolean;
 }
 
-interface SelectState {
-  selecting: boolean;
-  stored: Selection;
+interface Turn {
+  label: ParseKeys;
+  press: () => void;
 }
 
-export function useSelect(ids: readonly string[]) {
-  const [{ selecting, stored }, setState] = useState<SelectState>(() => ({
-    selecting: false,
-    stored: noSelection(),
-  }));
-  const selection = kept(stored, ids);
-  const store = (next: Selection) => {
-    setState((state) => ({ ...state, stored: next }));
+export function useSelect(ids: readonly string[], backTo: BackTo) {
+  const { selecting, isOn, sameIsOn, start, ...entry } = useSelectionEntry();
+  const end = () => {
+    entry.end(backTo);
   };
+  const [stored, setStored] = useState(noSelection);
+  useReset(selecting, () => {
+    if (!selecting) setStored(noSelection());
+  });
+  const selection = kept(stored, ids);
+  const turn: Turn = selecting
+    ? { label: 'cancel', press: end }
+    : { label: 'select.select', press: start };
 
   return {
     selecting,
@@ -36,20 +43,16 @@ export function useSelect(ids: readonly string[]) {
     holdsAll: holdsAll(selection, ids),
     selected: [...selection.ids],
     isSelected: (index: number) => selection.ids.has(ids[index] as string),
-    start: () => {
-      setState((state) => ({ ...state, selecting: true }));
-    },
-    cancel: () => {
-      setState({ selecting: false, stored: noSelection() });
-    },
+    turn,
+    end,
     toggle: (index: number, range: boolean) => {
-      store(range ? ranged(selection, ids, index) : toggled(selection, ids, index));
+      setStored(range ? ranged(selection, ids, index) : toggled(selection, ids, index));
     },
     selectAll: (all: readonly string[] = ids) => {
-      setState((state) => (state.selecting ? { ...state, stored: allOf(all) } : state));
+      if (sameIsOn()) setStored(allOf(all));
     },
     clear: () => {
-      store(noSelection());
+      setStored(noSelection());
     },
     begin: (index: number): Painting => ({
       selection,
@@ -57,16 +60,17 @@ export function useSelect(ids: readonly string[]) {
     }),
     hold: (index: number): Painting => {
       const held = toggled(noSelection(), ids, index);
-      setState({ selecting: true, stored: held });
+      start();
+      setStored(held);
       return { selection: held, select: true };
     },
     paint: (
       { selection: from, select }: Painting,
       all: readonly string[],
-      start: number,
-      end: number,
+      first: number,
+      last: number,
     ) => {
-      store(painted(from, all, start, end, select));
+      if (isOn()) setStored(painted(from, all, first, last, select));
     },
   };
 }

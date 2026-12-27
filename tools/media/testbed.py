@@ -89,6 +89,11 @@ def _still(target: Path, seed: int, taken: datetime | None, lines: tuple[str, ..
     save_image(image, target, exif(exif_clock(taken) if taken else None, offset, make, model, orientation, gps))
 
 
+def _tiled_tiff(target: Path, seed: int, taken: datetime, lines: tuple[str, ...]) -> None:
+    from drawing import labelled, save_tiled_tiff, scene
+    save_tiled_tiff(labelled(scene(seed, FEATURE), *lines), target, taken)
+
+
 def _tagged(target: Path, seed: int, lines: tuple[str, ...], tags: tuple[str, ...], camera=CAMERA) -> None:
     from drawing import exiftool
     _still(target, seed, None, lines, camera=camera)
@@ -288,13 +293,15 @@ def cases(zone: ZoneInfo) -> list[Case]:
                                                           lines=("broken", "WRONG: cut HEIC")), keep=0.6)),
         File(f"{s}/cut.webp", partial(_cut, make=partial(_still, seed=133, taken=at(d, "08:30:00"),
                                                           lines=("broken", "WRONG: cut WebP")), keep=0.6)),
+        File(f"{s}/cut.tiff", partial(_cut, make=partial(_tiled_tiff, seed=136, taken=at(d, "08:50:00"),
+                                                          lines=("broken", "WRONG: cut tiled TIFF")), keep=0.6)),
         File(f"{s}/corrupt.jpg", partial(_noise, seed=134, size=40_000)),
         File(f"{s}/oversized.png", partial(_oversized, make=partial(_still, seed=135, taken=at(d, "08:40:00"),
                                                                     lines=("broken", "WRONG: 2,500 megapixels")),
                                            side=50_000)),
     ], days=[d], see=[
-        "One memory, \"the only memory here\": no half-blank memory.",
-        "Work items, mira's first crawl: `failed` 5. Later crawls count them in `skippedFailing` until they're due"
+        "One memory, \"the only memory here\": no half-blank or partly black memory.",
+        "Work items, mira's first crawl: `failed` 6. Later crawls count them in `skippedFailing` until they're due"
         " again, then in `failed`.",
     ]))
 

@@ -1,5 +1,5 @@
-import { useMatches } from '@tanstack/react-router';
-import { useBackReplaced } from '../shared/top-bar';
+import { useLocation, useMatches } from '@tanstack/react-router';
+import { useSelectionEntry } from '../shared/use-selection-entry';
 
 export function useScreen() {
   return useMatches({
@@ -9,5 +9,6 @@ export function useScreen() {
 
 export function useReturnTo() {
   const parent = useScreen()?.parent;
-  return useBackReplaced() ? undefined : parent;
+  const own = useLocation({ select: ({ pathname }) => pathname });
+  return useSelectionEntry().selecting ? own : parent;
 }

@@ -20,6 +20,7 @@
   ],
   "thresholds": { "high": 100, "low": 100, "break": 100 },
   "timeoutMS": 60000,
+  "dryRunTimeoutMinutes": 15,
   "concurrency": 4,
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",

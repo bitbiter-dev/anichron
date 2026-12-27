@@ -91,11 +91,13 @@ export function pauseLabel(paused: boolean): 'viewer.play' | 'viewer.pause' {
 }
 
 export function stillOf(memory: MemoryMedia, src: string | null) {
+  const { width, height } = memory;
   return {
     key: memory.id,
     name: memoryKind(kindOf(memory)).name(memory),
     blurhash: src ? null : blurhashOf(memory),
     src,
+    ratio: width && height ? width / height : null,
   };
 }
 

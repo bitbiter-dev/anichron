@@ -25,8 +25,7 @@ internal static class HandsOnCommand
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
         => arguments switch
         {
-            [] => Wizard.RunAsync(
-                settings, new WizardSeams(Keys(seams.Console, seams.Output, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct),
+            [] => WalkAsync(settings, seams, ct),
             ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
             ["floor"] => FloorAsync(settings, seams, ct),
             _ => throw new ToolStopException("usage: scripts/hands-on.sh [check | floor]", 2),
@@ -45,10 +44,14 @@ internal static class HandsOnCommand
         return 0;
     }
 
-    private static IKeys Keys(IConsole console, TextWriter output, TimeProvider clock)
+    private static async Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
     {
-        if (console.IsInputRedirected)
-            return new StreamKeys(console.In, clock);
-        return new TerminalKeys(console, output, clock);
+        if (seams.Console.IsInputRedirected)
+            return await RunAsync(new StreamKeys(seams.Console.In, seams.Clock));
+        await using var keys = await TerminalKeys.OpenAsync(seams.Console, seams.Output, seams.Clock);
+        return await RunAsync(keys);
+
+        Task<int> RunAsync(IKeys keys)
+            => Wizard.RunAsync(settings, new WizardSeams(keys, seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct);
     }
 }

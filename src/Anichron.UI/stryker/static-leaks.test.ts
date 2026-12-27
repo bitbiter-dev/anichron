@@ -6,19 +6,26 @@ function plan(fileName: string, line: number, isStatic: boolean, coveredBy: stri
   return { mutant: { fileName, location: { start: { line } }, static: isStatic, coveredBy } };
 }
 
-void test('lists a static mutant that tests cover, once per line, with one-based lines', () => {
+void test('names the tests that cover each static mutant’s line, once each, with one-based lines', () => {
   const leaks = staticLeaks(
     {
       mutantPlans: [
-        plan('/ui/src/b.ts', 9, true, ['t']),
-        plan('/ui/src/b.ts', 9, true, ['t']),
-        plan('/ui/src/a.ts', 1, true, ['t']),
+        plan('/ui/src/b.ts', 9, true, ['b.test.ts#second', 'b.test.ts#first']),
+        plan('/ui/src/b.ts', 9, true, ['b.test.ts#first', 'c.test.ts#third']),
+        plan('/ui/src/a.ts', 1, true, ['b.test.ts#first']),
       ],
     },
     '/ui',
   );
 
-  assert.deepEqual(leaks, ['src/a.ts:2', 'src/b.ts:10']);
+  assert.deepEqual(leaks, [
+    'src/a.ts:2, covered by',
+    '  b.test.ts#first',
+    'src/b.ts:10, covered by',
+    '  b.test.ts#first',
+    '  b.test.ts#second',
+    '  c.test.ts#third',
+  ]);
 });
 
 void test('passes module scope and runtime coverage', () => {

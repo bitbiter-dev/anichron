@@ -66,8 +66,18 @@
       "checks": [
         { "id": "story.layout-title", "see": "The title clears the status bar and notch.", "refs": ["#523", "#539", "#553"] },
         { "id": "story.layout-controls", "see": "The progress bar, action pill and sound button sit inside the screen's safe areas.", "refs": ["#523", "#539", "#553"] },
-        { "id": "story.layout-gap", "see": "There is a clear gap under the progress bar.", "refs": ["#972"], "blocking": false },
-        { "id": "story.layout-pill", "see": "A Live Photo's or a burst's pill sits under the title.", "refs": ["#972"], "blocking": false }
+        { "id": "story.layout-gap", "see": "There is a clear gap under the progress bar.", "refs": ["#972", "#1368"], "blocking": false },
+        { "id": "story.layout-centre-line", "see": "The two-line title and the pause and close buttons share one centre line.", "refs": ["#972", "#1368"], "blocking": false },
+        { "id": "story.layout-pill", "see": "A Live Photo's or a burst's pill sits under the title.", "refs": ["#972", "#1368"], "blocking": false }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's frames, then a memory from Hidden, one from Undated and one from Removed.",
+      "setup": [["hide", "mira", "1"], ["delete"]],
+      "refs": ["#972", "#1368"],
+      "blocking": false,
+      "checks": [
+        { "id": "story.viewers-centre-line", "see": "The title and the buttons share one centre line, in Removed the first of the title's three lines." }
       ]
     },
     {
@@ -83,6 +93,21 @@
       "refs": ["#539", "#656"],
       "checks": [
         { "id": "story.interactions-kept", "see": "The star and the like are both kept." }
+      ]
+    },
+    {
+      "do": "Open the `video-sound` case's day, star its first video, tap Play, like it, then move to the next memory.",
+      "refs": ["#1368"],
+      "checks": [
+        { "id": "story.star-pauses", "see": "The star pauses the story, and Play goes on." },
+        { "id": "story.like-pauses", "see": "The like pauses it again, and the next memory plays." }
+      ]
+    },
+    {
+      "do": "Star a memory, tap Play, then take the star back while the story plays.",
+      "refs": ["#1368"],
+      "checks": [
+        { "id": "story.unstar-plays-on", "see": "The story plays on." }
       ]
     },
     {
