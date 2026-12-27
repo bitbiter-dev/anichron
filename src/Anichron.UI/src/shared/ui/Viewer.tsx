@@ -197,6 +197,7 @@ function Track({
           aria-hidden
           muted
           playsInline
+          controls={false}
           className="absolute inset-0 size-full object-contain"
         />
       </div>
