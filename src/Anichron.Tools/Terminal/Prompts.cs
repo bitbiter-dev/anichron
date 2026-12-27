@@ -100,7 +100,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     public Task<Choice> ChooseAsync(IReadOnlyList<Choice> choices, CancellationToken ct) => ChooseAsync("", choices, ct);
 
     /// <summary>Asks for files, line by line until an empty one. A line that names one not there or already given counts for nothing.</summary>
-    /// <remarks>Some terminals write a dragged path without escapes, so a line that is itself a file's path is that one file.</remarks>
+    /// <remarks>A line that is itself a file's path, blanks and all, is that one file.</remarks>
     /// <param name="prompt">The question.</param>
     /// <param name="home">The home folder a leading <c>~</c> stands for.</param>
     /// <param name="ct">A signal.</param>
