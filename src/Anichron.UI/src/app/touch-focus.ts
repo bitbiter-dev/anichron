@@ -2,31 +2,18 @@ import { setInteractionModality } from 'react-aria/useFocusVisible';
 import { listen } from '../shared/listen';
 
 export function keepTouchFocusHidden() {
-  let pressed = false;
+  let pointerLast = false;
+  const first = { capture: true };
   const stops = [
-    listen(
-      document,
-      'pointerdown',
-      () => {
-        pressed = true;
-      },
-      true,
-    ),
-    listen(
-      document,
-      'keydown',
-      () => {
-        pressed = false;
-      },
-      true,
-    ),
+    listen(document, 'pointerdown', () => (pointerLast = true), first),
+    listen(document, 'keydown', () => (pointerLast = false), first),
     listen(
       document,
       'click',
-      (event) => {
-        if (pressed && !event.isTrusted) setInteractionModality('pointer');
+      ({ isTrusted }) => {
+        if (pointerLast && !isTrusted) setInteractionModality('pointer');
       },
-      true,
+      first,
     ),
   ];
   return () => {

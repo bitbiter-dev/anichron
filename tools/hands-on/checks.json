@@ -547,7 +547,7 @@
         },
         {
           "id": "home.two-fingers",
-          "text": "Press two recent days at once with two fingers and release: only the first one pressed opens. In its story, tap, hold and press with two fingers at once: no ring shows around the pause button or the tap zones.",
+          "text": "Press two recent days at once with two fingers and release: only the first one pressed opens. No ring shows in its story, nor after a hold or two fingers at once on its tap zones.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#1361"]
