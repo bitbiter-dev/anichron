@@ -81,7 +81,7 @@ function DayScreen({ today }: { today: string }) {
   const tray = useRecentDays(today);
   return (
     <>
-      <ul className="-mx-4 -mb-8 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-9">
+      <ul className="-mx-4 -mb-9 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-10">
         <Today date={today} firstScreenShown={!tray.loading} />
       </ul>
       <RecentDays tray={tray} />
