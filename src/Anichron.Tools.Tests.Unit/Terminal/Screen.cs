@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Tests.Unit.Terminal;
 
-/// <summary>A terminal's screen and what it scrolled off: it wraps a row only once the character after a full one comes, and takes a count of 0 as 1, as a real one does. It knows only the wide characters it lists.</summary>
+/// <summary>A terminal's screen and what it scrolled off: it wraps a row only once the character after a full one comes, and takes a count of 0 as 1, as a real one does. It knows only the wide characters it lists, and refuses a clear that tmux takes for one of the whole screen, which it keeps in its history.</summary>
 /// <param name="width">Its columns.</param>
 /// <param name="height">Its rows.</param>
 internal sealed partial class Screen(int width, int height = 24)
@@ -42,6 +42,7 @@ internal sealed partial class Screen(int width, int height = 24)
                 column = count - 1;
                 break;
             case "J":
+                (row, column).Should().NotBe((top, 0), "tmux keeps a screen cleared from its first cell in its history");
                 Array.Clear(cells[row], column, width - column);
                 cells.RemoveRange(row + 1, cells.Count - row - 1);
                 break;

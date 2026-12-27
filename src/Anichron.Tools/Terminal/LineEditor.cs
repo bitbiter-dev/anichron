@@ -10,6 +10,9 @@ internal sealed class LineEditor(string prompt, string text)
 {
     /// <summary>Moves on to the next row when the one before is full, where a terminal waits for one more character.</summary>
     private const string leaveFullRow = " \r";
+
+    /// <summary>Clears from a row's start on, after a blank: tmux keeps a screen cleared from its first cell in its history.</summary>
+    private const string clearFromRowStart = "\r \u001b[J\r";
     private const char lineBreakSign = '⏎';
     private const char ctrlA = '\u0001';
     private const char ctrlE = '\u0005';
@@ -76,7 +79,7 @@ internal sealed class LineEditor(string prompt, string text)
         var fitting = Math.Max(1, height);
         var first = Math.Max(0, row - fitting + 1);
         var end = Math.Min(first + fitting, rows.Count);
-        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J");
+        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append(clearFromRowStart);
         drawing.Append(end < rows.Count ? line[rows[first]..rows[end]] : line[rows[first]..] + leaveFullRow);
         drawing.Append(Up(end - 1 - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
         drawnRow = row - first;

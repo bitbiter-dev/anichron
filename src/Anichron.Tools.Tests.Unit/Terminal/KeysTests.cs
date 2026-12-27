@@ -175,7 +175,7 @@ public sealed class KeysTests : IAsyncDisposable
     [Fact]
     public async Task TerminalKeys_EscAlone_DoesNothingInALineItCantLeave()
     {
-        var console = new FakeConsole("x\u001b") { Later = "y\r" };
+        var console = new FakeConsole("x\u001b") { Later = ["y\r"] };
         var line = LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock));
         await NothingFollowsAsync();
 
@@ -195,7 +195,6 @@ public sealed class KeysTests : IAsyncDisposable
 
     [Theory]
     [InlineData("a\u001b", "[1;9Db\r")]
-    [InlineData("a\u001b[", "1;9Db\r")]
     [InlineData("a\u001b[1;", "9Db\r")]
     public async Task TerminalKeys_AnUnknownEscapeSequenceInTwoReads_ChangesNothing(string first, string rest)
     {
@@ -212,19 +211,42 @@ public sealed class KeysTests : IAsyncDisposable
     public async Task TerminalKeys_ASequenceTheConsoleReadsAsAltAndItsFirstCharacter_ChangesNothing()
     {
         var console = new FakeConsole("a");
-        console.Press(new ConsoleKeyInfo('[', default, false, true, false), "1", new ConsoleKeyInfo('[', default, false, true, false), "1;9Db\r");
+        console.Press("\u001bO");
+        console.Press("1\u001bO");
+        console.Press("1;9Db\r");
 
         (await BoundedAsync(LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock)))).Should().Be(new Line("ab", false));
     }
 
-    [Fact]
-    public async Task TerminalKeys_AfterASequenceThatNeverEnds_TheNextKeyIsTyped()
+    [Theory]
+    [InlineData("a\u001b[1", 1000)]
+    [InlineData("a\u001bO", 50)]
+    public async Task TerminalKeys_AfterASequenceThatNeverEnds_TheNextKeyIsTyped(string typed, int milliseconds)
     {
-        var console = new FakeConsole("a\u001b[") { Later = "b\r" };
+        var console = new FakeConsole(typed) { Later = ["b\r"] };
         var line = LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock), canGoBack: true);
-        await NothingFollowsAsync(1000);
+        await NothingFollowsAsync(milliseconds);
 
         (await BoundedAsync(line)).Should().Be(new Line("ab", false));
+    }
+
+    [Theory]
+    [InlineData("a[b")]
+    [InlineData("a[[2b")]
+    [InlineData("a[200b")]
+    [InlineData("[201~")]
+    public async Task TerminalKeys_ABracket_IsTyped_WhateverComesBehindIt(string typed)
+        => (await BoundedAsync(LineAsync(await TerminalKeys.OpenAsync(new FakeConsole($"{typed}\r"), TextWriter.Null, timeline.Clock))))
+            .Should().Be(new Line(typed, false));
+
+    [Fact]
+    public async Task TerminalKeys_ABracketNothingFollows_IsTyped()
+    {
+        var console = new FakeConsole("a[") { Later = ["b\r"] };
+        var line = LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock));
+        await NothingFollowsAsync(1000);
+
+        (await BoundedAsync(line)).Should().Be(new Line("a[b", false));
     }
 
     [Theory]
@@ -246,15 +268,22 @@ public sealed class KeysTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("\u001b", "[201~!\r")]
-    [InlineData("\u001b[", "201~!\r")]
-    [InlineData("\u001b[20", "1~!\r")]
+    [InlineData("\u001b", "[201~")]
+    [InlineData("\u001b[", "201~")]
+    [InlineData("\u001b[20", "1~")]
     public async Task TerminalKeys_APasteWhoseEndComesInTwoParts_WaitsForTheRest_HoweverLate(string first, string rest)
     {
-        var console = new FakeConsole($"\u001b[200~one{first}") { Later = rest };
+        var console = new FakeConsole($"\u001b[200~one{first}") { Later = [rest, "!\r"] };
 
         (await BoundedAsync(LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock)))).Should().Be(new Line("one!", false));
     }
+
+    [Theory]
+    [InlineData("a[201~y\rb", "a[201~y\nb!")]
+    [InlineData("a[201~", "a[201~!")]
+    public async Task TerminalKeys_AMarkerInThePastedText_IsText(string pasted, string expected)
+        => (await BoundedAsync(LineAsync(await TerminalKeys.OpenAsync(new FakeConsole($"\u001b[200~{pasted}\u001b[201~!\r"), TextWriter.Null, timeline.Clock))))
+            .Should().Be(new Line(expected, false));
 
     [Theory]
     [InlineData("\u001b[", "200~y\r\u001b[201~s")]
@@ -394,6 +423,7 @@ public sealed class KeysTests : IAsyncDisposable
     {
         private readonly Queue<ConsoleKeyInfo> waiting = new();
         private Action onResume = () => { };
+        private int laterRead;
 
         public FakeConsole(string keys) => Press(keys);
 
@@ -407,13 +437,13 @@ public sealed class KeysTests : IAsyncDisposable
 
         public int Height { get; init; } = 24;
 
-        /// <summary>The keys that come only once a read blocks for them.</summary>
-        public string Later { get; init; } = "";
+        /// <summary>What comes only once a read blocks for it, a read at a time.</summary>
+        public IReadOnlyList<string> Later { get; init; } = [];
 
         public ConsoleKeyInfo ReadKey()
         {
             if (waiting.Count == 0)
-                Press(Later);
+                Press(Later[laterRead++]);
             return waiting.Dequeue();
         }
 
@@ -431,9 +461,16 @@ public sealed class KeysTests : IAsyncDisposable
 
         public void Press(params object[] keys)
         {
-            foreach (var key in keys.SelectMany(key => key is string typed ? typed.Select(Typed) : [(ConsoleKeyInfo)key]))
+            foreach (var key in keys.SelectMany(key => key is string typed ? Read(typed) : [(ConsoleKeyInfo)key]))
                 waiting.Enqueue(key);
         }
+
+        /// <summary>The keys .NET makes of one read: an Esc and one character at its end are that character, with Alt only when it is a letter.</summary>
+        /// <param name="typed">What the read got.</param>
+        private static IEnumerable<ConsoleKeyInfo> Read(string typed)
+            => typed is [.. var before, '\u001b', not '\u001b' and var last]
+                ? before.Select(Typed).Append(new ConsoleKeyInfo(last, default, false, char.IsAsciiLetter(last), false))
+                : typed.Select(Typed);
 
         private static ConsoleKeyInfo Typed(char key) => new(key, default, false, false, false);
     }

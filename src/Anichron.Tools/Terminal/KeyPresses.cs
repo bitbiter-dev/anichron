@@ -9,7 +9,8 @@ internal readonly record struct Entry(ConsoleKeyInfo Key, string? Pasted);
 
 /// <summary>
 /// The key presses and pastes in what the console reads. The console hands on an escape sequence it doesn't know, or that
-/// arrives in parts, one character at a time; here it is put together again, and counts for nothing.
+/// arrives in parts, one character at a time; here it is put together again, and counts for nothing. Of a sequence whose
+/// first part ends after its "[" the console drops the Esc, so a paste's marker counts without it too.
 /// </summary>
 /// <param name="console">The terminal, which marks its pastes.</param>
 /// <param name="clock">Times the waits.</param>
@@ -18,16 +19,18 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
     private const string pasteStart = "200~";
     private const string pasteEnd = "201~";
 
-    /// <summary>The key that cut a sequence short.</summary>
-    private ConsoleKeyInfo? next;
+    /// <summary>The keys read too far, the next one on top.</summary>
+    private readonly Stack<ConsoleKeyInfo> unread = new();
 
     public static TimeSpan Poll => TimeSpan.FromMilliseconds(10);
 
     /// <summary>How long after an Esc the key it belongs to may come.</summary>
     private static TimeSpan EscGap => TimeSpan.FromMilliseconds(50);
 
-    /// <summary>How long after its last character the rest of an escape sequence may come; within a paste, any time.</summary>
+    /// <summary>How long after its last character the rest of an escape sequence that starts as a paste's marker may come; within a paste, any time.</summary>
     private static TimeSpan SequenceGap => TimeSpan.FromSeconds(1);
+
+    private bool HasKey => unread.Count > 0 || console.KeyAvailable;
 
     /// <summary>The next key or paste, or <c>null</c> when none starts by the deadline.</summary>
     /// <param name="deadline">When to give up; <c>null</c> waits for good.</param>
@@ -37,22 +40,49 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
         while (await ComesByAsync(deadline, ct))
         {
             var (key, sequence) = await ReadAsync(pasting: false, ct);
+            if (sequence == pasteStart || (sequence is null && await StartsPasteAsync(key, ct)))
+                return new Entry(default, await PastedAsync(ct));
             if (sequence is null)
                 return new Entry(key, null);
-            if (sequence == pasteStart)
-                return new Entry(default, await PastedAsync(ct));
         }
 
         return null;
     }
 
+    /// <summary>Whether <paramref name="key"/> starts a paste's marker without its Esc; if not, what came behind it is still to be read.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> StartsPasteAsync(ConsoleKeyInfo key, CancellationToken ct)
+    {
+        if (key.KeyChar != '[')
+            return false;
+
+        var behind = new Stack<ConsoleKeyInfo>();
+        while (behind.Count < pasteStart.Length && await FollowsAsync(SequenceGap, pasting: false, ct))
+        {
+            behind.Push(await PressedAsync(ct));
+            if (behind.Peek().KeyChar != pasteStart[behind.Count - 1])
+                break;
+        }
+
+        if (behind.Reverse().Select(one => one.KeyChar).SequenceEqual(pasteStart))
+            return true;
+        while (behind.TryPop(out var one))
+            unread.Push(one);
+        return false;
+    }
+
     private async Task<string> PastedAsync(CancellationToken ct)
     {
+        const string endWithoutEsc = $"[{pasteEnd}";
         var text = new StringBuilder();
         while (await ReadAsync(pasting: true, ct) is var (key, sequence) && sequence != pasteEnd)
         {
-            if (sequence is null)
-                text.Append(key.KeyChar);
+            if (sequence is not null)
+                continue;
+            text.Append(key.KeyChar);
+            if (!HasKey && text.ToString().EndsWith(endWithoutEsc, StringComparison.Ordinal))
+                return text.ToString()[..^endWithoutEsc.Length];
         }
 
         return text.ToString();
@@ -66,18 +96,22 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
         var key = await PressedAsync(ct);
         while (Keystroke.Of(key.KeyChar).IsEscape && await FollowsAsync(EscGap, pasting, ct))
             key = WithAlt(await PressedAsync(ct));
-        return StartsSequence(key) ? (default, await SequenceAsync(pasting, ct)) : (key, null);
+        if (!StartsSequence(key))
+            return (key, null);
+
+        var gap = key.KeyChar == '[' ? SequenceGap : EscGap;
+        return (default, await SequenceAsync(gap, pasting, ct));
     }
 
-    private async Task<string> SequenceAsync(bool pasting, CancellationToken ct)
+    private async Task<string> SequenceAsync(TimeSpan gap, bool pasting, CancellationToken ct)
     {
         var sequence = new StringBuilder();
-        while (await FollowsAsync(SequenceGap, pasting, ct))
+        while (await FollowsAsync(gap, pasting, ct))
         {
             var key = await PressedAsync(ct);
             if (StartsSequence(key) || key.KeyChar is < ' ' or > '~')
             {
-                next = key;
+                unread.Push(key);
                 break;
             }
 
@@ -99,7 +133,7 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
 
     private async Task<bool> ComesByAsync(DateTimeOffset? deadline, CancellationToken ct)
     {
-        while (deadline is { } end && next is null && !console.KeyAvailable)
+        while (deadline is { } end && !HasKey)
         {
             if (clock.GetUtcNow() >= end)
                 return false;
@@ -110,9 +144,5 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
     }
 
     private async Task<ConsoleKeyInfo> PressedAsync(CancellationToken ct)
-    {
-        var key = next ?? await Task.Run(console.ReadKey, ct).WaitAsync(ct);
-        next = null;
-        return key;
-    }
+        => unread.TryPop(out var key) ? key : await Task.Run(console.ReadKey, ct).WaitAsync(ct);
 }
