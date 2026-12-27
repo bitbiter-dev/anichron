@@ -3,17 +3,18 @@ using System.Text;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-/// <summary>Cuts a PNG's text to what turns or colours its picture.</summary>
+/// <summary>Cuts a PNG's text to what can turn or colour its picture.</summary>
 internal static class PngText
 {
-    /// <summary>The most bytes of text a PNG keeps, each counted as stored and as inflated.</summary>
-    internal const int ByteBudget = 1024 * 1024;
+    /// <summary>The most bytes of text a PNG keeps, each text counted as stored, as inflated and with its <see cref="ChunkCost"/>.</summary>
+    internal const int ByteBudget = 4 * 1024 * 1024;
 
-    private static bool IsRead(ReadOnlySpan<byte> keyword)
-        => Ascii.EqualsIgnoreCase(keyword, "Raw profile type exif"u8)
-           || Ascii.EqualsIgnoreCase(keyword, "Raw profile type APP1"u8)
-           || Ascii.EqualsIgnoreCase(keyword, "Raw profile type icc"u8)
-           || Ascii.EqualsIgnoreCase(keyword, "Raw profile type icm"u8)
+    /// <summary>What a text counts beyond its own bytes, so that many short ones are bounded too.</summary>
+    internal const int ChunkCost = 256;
+
+    private static bool TurnsOrColours(ReadOnlySpan<byte> keyword)
+        => keyword.StartsWith("Raw profile type "u8)
+           || Ascii.EqualsIgnoreCase(keyword, "XML:com.adobe.xmp"u8)
            || Ascii.EqualsIgnoreCase(keyword, "exif:Orientation"u8)
            || Ascii.EqualsIgnoreCase(keyword, "tiff:Orientation"u8);
 
@@ -24,10 +25,10 @@ internal static class PngText
     {
         var chunks = Chunks(png);
         var kept = new List<Range>(chunks.Count);
-        var left = ByteBudget;
+        var budgetLeft = ByteBudget;
         for (var i = chunks.Count - 1; i >= 0; i--)
         {
-            if (IsKept(png.AsSpan(chunks[i]), ref left))
+            if (TryKeep(png.AsSpan(chunks[i]), ref budgetLeft))
                 kept.Add(chunks[i]);
         }
 
@@ -51,38 +52,43 @@ internal static class PngText
         return chunks;
     }
 
-    private static bool IsKept(ReadOnlySpan<byte> chunk, ref int left)
+    private static bool TryKeep(ReadOnlySpan<byte> chunk, ref int budgetLeft)
     {
         PngChunk.TryTake(ref chunk, out var type, out var body);
-        if (type.SequenceEqual("iTXt"u8))
-            return false;
-
+        var plain = type.SequenceEqual("tEXt"u8);
         var compressed = type.SequenceEqual("zTXt"u8);
-        if (!compressed && !type.SequenceEqual("tEXt"u8))
+        if (!plain && !compressed && !type.SequenceEqual("iTXt"u8))
             return true;
 
         var keyword = body[..Math.Max(body.IndexOf((byte)0), 0)];
-        if (!IsRead(keyword))
+        var afterKeyword = body[Math.Min(keyword.Length + 1, body.Length)..];
+        if (!TurnsOrColours(keyword) || (!plain && afterKeyword is not [0, ..]))
             return false;
 
-        var most = left + 1;
-        var stored = Math.Min(body.Length, most);
-        left -= stored;
-        if (compressed)
-            left -= InflatedLength(body[Math.Min(keyword.Length + 2, stored)..stored], most - stored);
-        return left >= 0;
+        if (body.Length + ChunkCost > budgetLeft)
+            return false;
+        budgetLeft -= body.Length + ChunkCost;
+        if (!compressed)
+            return true;
+
+        if (!TryInflate(afterKeyword[1..], budgetLeft, out var inflated))
+            return false;
+        budgetLeft -= inflated;
+        return true;
     }
 
-    private static int InflatedLength(ReadOnlySpan<byte> zlib, int most)
+    private static bool TryInflate(ReadOnlySpan<byte> zlib, int most, out int length)
     {
+        length = 0;
         try
         {
             using var text = new ZLibStream(new MemoryStream(zlib.ToArray()), CompressionMode.Decompress);
-            return text.ReadAtLeast(new byte[most], most, throwOnEndOfStream: false);
+            length = text.ReadAtLeast(new byte[most + 1], most + 1, throwOnEndOfStream: false);
+            return length <= most;
         }
         catch (InvalidDataException)
         {
-            return most;
+            return false;
         }
     }
 

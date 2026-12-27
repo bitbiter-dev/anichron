@@ -8,12 +8,12 @@ namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 internal static class PngParts
 {
     private const int afterHeader = 33;
-    private const int endLength = 12;
+    public const int Framing = 12;
 
     public static byte[] Chunk(string type, params byte[] body)
     {
         byte[] typed = [.. Encoding.ASCII.GetBytes(type), .. body];
-        var framed = new byte[typed.Length + 8];
+        var framed = new byte[typed.Length + Framing - 4];
         BinaryPrimitives.WriteInt32BigEndian(framed, body.Length);
         typed.CopyTo(framed, 4);
         BinaryPrimitives.WriteUInt32BigEndian(framed.AsSpan(framed.Length - 4), Crc32.HashToUInt32(typed));
@@ -33,6 +33,17 @@ internal static class PngParts
     public static byte[] InternationalText(string keyword, string text)
         => Chunk("iTXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0\0\0\0\0{text}")]);
 
+    public static string Xmp(int orientation)
+        => "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
+           + "<rdf:Description rdf:about='' xmlns:tiff='http://ns.adobe.com/tiff/1.0/'>"
+           + $"<tiff:Orientation>{orientation}</tiff:Orientation></rdf:Description></rdf:RDF></x:xmpmeta>";
+
+    /// <summary>A Photoshop resource block.</summary>
+    /// <param name="id">What the block holds: 1058 for EXIF, 1039 for an ICC profile.</param>
+    /// <param name="data">An even number of bytes.</param>
+    public static byte[] Photoshop(ushort id, byte[] data)
+        => [.. "8BIM"u8, (byte)(id >> 8), (byte)id, 0, 0, (byte)(data.Length >> 24), (byte)(data.Length >> 16), (byte)(data.Length >> 8), (byte)data.Length, .. data];
+
     /// <summary>A profile as ImageMagick writes it into a text chunk.</summary>
     /// <param name="type">What the profile is.</param>
     /// <param name="profile">Its bytes.</param>
@@ -46,5 +57,5 @@ internal static class PngParts
         => [.. png[..afterHeader], .. chunks.SelectMany(chunk => chunk), .. png[afterHeader..]];
 
     public static byte[] WithAfterPixels(byte[] png, params byte[][] chunks)
-        => [.. png[..^endLength], .. chunks.SelectMany(chunk => chunk), .. png[^endLength..]];
+        => [.. png[..^Framing], .. chunks.SelectMany(chunk => chunk), .. png[^Framing..]];
 }

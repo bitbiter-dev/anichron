@@ -1,6 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using ImageMagick;
 using System.Buffers.Binary;
+using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
@@ -508,14 +509,14 @@ public sealed class MagickImageDecoderTests
     private static string? TextChunksMagickSaw(UprightImage image) => image.Pixels.GetAttribute("png:text");
 
     [Theory]
-    [InlineData("Comment", false)]
-    [InlineData("Comment", true)]
-    [InlineData("Raw profile type exif", false)]
-    [InlineData("Raw profile type exif", true)]
+    [InlineData("Comment {0}", false)]
+    [InlineData("Comment {0}", true)]
+    [InlineData("Raw profile type {0}", false)]
+    [InlineData("Raw profile type {0}", true)]
     public async Task DecodeAsync_PngWithManyLargeTexts_HandsMagickNoneOfThemAsync(string keyword, bool afterPixels)
     {
-        var text = new string('A', 1_100_000);
-        byte[][] chunks = [.. Enumerable.Range(0, 20).Select(i => PngParts.CompressedText(keyword == "Comment" ? $"Comment {i}" : keyword, text))];
+        var text = new string('A', 5_000_000);
+        byte[][] chunks = [.. Enumerable.Range(0, 10).Select(i => PngParts.CompressedText(keyword.Replace("{0}", $"{i}", StringComparison.Ordinal), text))];
 
         using var image = await DecodeAsync(PngWith(afterPixels, chunks), Preview);
 
@@ -538,12 +539,27 @@ public sealed class MagickImageDecoderTests
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xCF, 0xB7, 0xA7);
     }
 
-    [Theory]
-    [InlineData("exif:Orientation")]
-    [InlineData("tiff:Orientation")]
-    public async Task DecodeAsync_PngWithItsOrientationInText_IsTurnedUprightAsync(string keyword)
+    private static byte[] OrientationText(string kind) => kind switch
     {
-        using var image = await DecodeAsync(PngWith(false, PngParts.Text(keyword, "6")), Preview);
+        "exif property" => PngParts.Text("exif:Orientation", "6"),
+        "tiff property" => PngParts.Text("tiff:Orientation", "6"),
+        "international property" => PngParts.InternationalText("exif:Orientation", "6"),
+        "xmp" => PngParts.InternationalText("XML:com.adobe.xmp", PngParts.Xmp(6)),
+        "raw xmp" => PngParts.CompressedText("Raw profile type xmp", PngParts.RawProfile("xmp", Encoding.ASCII.GetBytes(PngParts.Xmp(6)))),
+        "photoshop" => PngParts.CompressedText("Raw profile type 8bim", PngParts.RawProfile("8bim", PngParts.Photoshop(1058, PngParts.ExifOrientation(6)[6..]))),
+        _ => throw new InvalidOperationException($"Not a kind: {kind}."),
+    };
+
+    [Theory]
+    [InlineData("exif property")]
+    [InlineData("tiff property")]
+    [InlineData("international property")]
+    [InlineData("xmp")]
+    [InlineData("raw xmp")]
+    [InlineData("photoshop")]
+    public async Task DecodeAsync_PngWithItsOrientationInText_IsTurnedUprightAsync(string kind)
+    {
+        using var image = await DecodeAsync(PngWith(false, OrientationText(kind)), Preview);
 
         image.Size.Should().Be(new PixelSize(8, 12));
     }

@@ -1,4 +1,5 @@
 using Anichron.Worker.Ingestion.Proxy;
+using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.Proxy.PngParts;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
@@ -17,29 +18,32 @@ public sealed class PngTextTests
 
     private static string LongText(int length) => new('A', length);
 
-    private static byte[] ExifOfBytes(int length) => Text(Exif, LongText(length - KeywordAndNul));
+    private static byte[] ExifCosting(int cost) => Text(Exif, LongText(cost - PngText.ChunkCost - KeywordAndNul));
 
-    private static byte[] CompressedExifOfBytes(int length)
+    private static byte[] CompressedExifCosting(int cost)
     {
-        var inflated = length;
+        var inflated = cost;
         for (var i = 0; i < 5; i++)
-            inflated = length - (CompressedText(Exif, LongText(inflated)).Length - 12);
+            inflated = cost - StoredCost(CompressedText(Exif, LongText(inflated)));
         var chunk = CompressedText(Exif, LongText(inflated));
-        (chunk.Length - 12 + inflated).Should().Be(length);
+        (StoredCost(chunk) + inflated).Should().Be(cost);
         return chunk;
     }
 
+    private static int StoredCost(byte[] chunk) => chunk.Length - Framing + PngText.ChunkCost;
+
     [Theory]
     [InlineData("Raw profile type exif")]
-    [InlineData("Raw profile type EXIF")]
-    [InlineData("Raw profile type APP1")]
-    [InlineData("Raw profile type icc")]
-    [InlineData("Raw profile type icm")]
+    [InlineData("Raw profile type 8bim")]
+    [InlineData("XML:com.adobe.xmp")]
+    [InlineData("xml:com.adobe.xmp")]
     [InlineData("exif:Orientation")]
+    [InlineData("EXIF:orientation")]
     [InlineData("tiff:Orientation")]
+    [InlineData("TIFF:orientation")]
     public void Cut_TextThatTurnsOrColoursThePicture_IsTheFileItself(string keyword)
     {
-        var png = Png(Header, Text(keyword, "6"), Pixels, CompressedText(keyword, "6"), End);
+        var png = Png(Header, Text(keyword, "6"), Pixels, CompressedText(keyword, "6"), InternationalText(keyword, "6"), End);
 
         PngText.Cut(png).Should().BeSameAs(png);
     }
@@ -55,7 +59,7 @@ public sealed class PngTextTests
     [Fact]
     public void Cut_OtherText_IsDroppedWhereverItIs()
         => PngText.Cut(Png(
-                Header, Text("Comment", "a"), Chunk("gAMA", 7), CompressedText("Raw profile type xmp", "b"), InternationalText(Exif, "c"),
+                Header, Text("Comment", "a"), Chunk("gAMA", 7), CompressedText("raw profile type exif", "b"), InternationalText("Comment", "c"),
                 Pixels, Chunk("tEXt"), Chunk("tEXt", [.. "exif:Orientation"u8]), Text(Exif, "d"), CompressedText("Comment", "e"), Text("", "f"), End))
             .Should().Equal(Png(Header, Chunk("gAMA", 7), Pixels, Text(Exif, "d"), End));
 
@@ -67,42 +71,68 @@ public sealed class PngTextTests
     [Fact]
     public void Cut_TextOfTheWholeBudget_IsKept()
     {
-        var png = Png(Header, ExifOfBytes(PngText.ByteBudget), Pixels, End);
+        var png = Png(Header, ExifCosting(PngText.ByteBudget), Pixels, End);
 
         PngText.Cut(png).Should().BeSameAs(png);
     }
 
     [Fact]
     public void Cut_TextOverTheBudget_IsDropped()
-        => PngText.Cut(Png(Header, ExifOfBytes(PngText.ByteBudget + 1), Pixels, End)).Should().Equal(Png(Header, Pixels, End));
+        => PngText.Cut(Png(Header, ExifCosting(PngText.ByteBudget + 1), Pixels, End)).Should().Equal(Png(Header, Pixels, End));
 
     [Fact]
     public void Cut_CompressedTextOfTheWholeBudget_IsKept()
     {
-        var png = Png(Header, CompressedExifOfBytes(PngText.ByteBudget), Pixels, End);
+        var png = Png(Header, CompressedExifCosting(PngText.ByteBudget), Pixels, End);
 
         PngText.Cut(png).Should().BeSameAs(png);
     }
 
     [Fact]
     public void Cut_CompressedTextOverTheBudget_IsDropped()
-        => PngText.Cut(Png(Header, CompressedExifOfBytes(PngText.ByteBudget + 1), Pixels, End)).Should().Equal(Png(Header, Pixels, End));
+        => PngText.Cut(Png(Header, CompressedExifCosting(PngText.ByteBudget + 1), Pixels, End)).Should().Equal(Png(Header, Pixels, End));
 
     [Fact]
     public void Cut_TextsThatFillTheBudgetTogether_AreKept()
     {
-        var png = Png(Header, ExifOfBytes(PngText.ByteBudget - 100), Pixels, ExifOfBytes(100), End);
+        var png = Png(Header, ExifCosting(PngText.ByteBudget - 2000), Pixels, CompressedExifCosting(1000), ExifCosting(1000), End);
 
         PngText.Cut(png).Should().BeSameAs(png);
     }
 
-    [Fact]
-    public void Cut_TextsOverTheBudgetTogether_KeepsTheLast()
-        => PngText.Cut(Png(Header, Text(Exif, "first"), ExifOfBytes(PngText.ByteBudget - 99), Pixels, ExifOfBytes(100), End))
-            .Should().Equal(Png(Header, Pixels, ExifOfBytes(100), End));
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cut_TextOverWhatTheLaterOnesLeave_IsTheOnlyOneDropped(bool compressed)
+    {
+        var later = compressed ? CompressedExifCosting(1000) : ExifCosting(1000);
+
+        PngText.Cut(Png(Header, Text(Exif, "first"), ExifCosting(PngText.ByteBudget - 999), Pixels, later, End))
+            .Should().Equal(Png(Header, Text(Exif, "first"), Pixels, later, End));
+    }
 
     [Fact]
-    public void Cut_BrokenCompressedText_IsDropped()
-        => PngText.Cut(Png(Header, Chunk("zTXt", [.. "exif:Orientation"u8, 0, 0, 1, 2, 3, 4]), Pixels, End))
+    public void Cut_ManyShortTexts_KeepsTheLastWithinTheBudget()
+    {
+        var text = Text("exif:Orientation", "6");
+        var most = PngText.ByteBudget / StoredCost(text);
+
+        PngText.Cut(Png(Header, [.. Enumerable.Repeat(text, most + 1).SelectMany(chunk => chunk)], Pixels, End))
+            .Should().Equal(Png(Header, [.. Enumerable.Repeat(text, most).SelectMany(chunk => chunk)], Pixels, End));
+    }
+
+    [Fact]
+    public void Cut_BrokenCompressedText_IsTheOnlyOneDropped()
+        => PngText.Cut(Png(Header, Text(Exif, "a"), Chunk("zTXt", [.. "exif:Orientation"u8, 0, 0, 1, 2, 3, 4]), Pixels, End))
+            .Should().Equal(Png(Header, Text(Exif, "a"), Pixels, End));
+
+    [Theory]
+    [InlineData("iTXt", "exif:Orientation\0\u0001\0\0\06")]
+    [InlineData("iTXt", "exif:Orientation\0")]
+    [InlineData("zTXt", "exif:Orientation\0\u0001")]
+    [InlineData("zTXt", "exif:Orientation\0")]
+    [InlineData("zTXt", "exif:Orientation")]
+    public void Cut_TextInACompressionMagickDoesNotRead_IsDropped(string type, string body)
+        => PngText.Cut(Png(Header, Chunk(type, Encoding.Latin1.GetBytes(body)), Pixels, End))
             .Should().Equal(Png(Header, Pixels, End));
 }
