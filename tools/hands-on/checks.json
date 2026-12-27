@@ -236,10 +236,10 @@
         },
         {
           "id": "session.password-manager",
-          "text": "Sign in as mira from the device's password manager (iCloud Keychain, Google Password Manager): it offers her name and passphrase, and filling them signs in. Change her passphrase: it offers to update the saved one. Set her testbed one again.",
+          "text": "Sign in as mira from the device's password manager (iCloud Keychain, Google Password Manager): it offers her name and passphrase, and filling them signs in. Change her passphrase, filling the current one from it: both fields for the new one stay empty, and it offers to update the saved one. Set her testbed one again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
           "blocking": false,
-          "refs": []
+          "refs": ["#1373"]
         },
         {
           "id": "session.reopen-after-eviction",
