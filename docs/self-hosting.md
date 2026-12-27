@@ -53,7 +53,7 @@ A waiting file is no failure and gets no retry delay: the first crawl after spac
 
 While the disk is short of space for a running Worker, the Admin page and the work queue's Workers section warn how much is free. An uptime monitor can read it too: `GET /api/v1/healthz` then reports `proxyStorage` as `degraded`. It still answers `200`, so the monitor must read the body, not the status code.
 
-Both need a running Worker, which measures the disk against its own reserve, and neither sees a quota. When a quota stops the writes, only the crawl's card says how many files wait.
+Both need a running Worker, which measures the disk against its own reserve, and neither sees a quota. Nor do they show a video that does not fit above the reserve while the disk still has more free: it waits at every crawl. Only the crawl's card counts the files that wait for either.
 
 When the proxy disk fills, the fix is a bigger disk. Removing a folder or a user does not free the space of its proxies by itself: they stay on disk until an admin deletes them through a proxy sweep, which only the admin API offers (`docs/architecture/work-queue.md`, "Proxy sweeps").
 
@@ -96,7 +96,7 @@ When the UI is served from a different origin than the API, set `CORS__ALLOWEDOR
 
 - The origin must be on the same site as the API: `ui.example.com` with `api.example.com`, or another port of `localhost`. A UI on another registrable domain is not supported.
 - Why: the cookies are always `SameSite=Strict`, and `/api` answers `Cross-Origin-Resource-Policy: same-site`, so another site can neither send the cookies nor read a proxy to learn which assets a user owns.
-- `/api` refuses a request from another site's page with `403` before the rate limits, so such a page cannot spend a visitor's sign-in tries: `Sec-Fetch-Site: cross-site`, or `same-site` with an `Origin` not in the list. One without `Origin`, such as an `<img>` or `<video>` load, passes (`RequestRefusals.cs`).
+- `/api` refuses a request from another site's page with `403` before the rate limits, so such a page cannot use up the rate limit of a visitor's IP address: `Sec-Fetch-Site: cross-site`, or `same-site` with an `Origin` not in the list. One without `Origin`, such as an `<img>` or `<video>` load, passes (`RequestRefusals.cs`).
 
 ## Rate limits
 

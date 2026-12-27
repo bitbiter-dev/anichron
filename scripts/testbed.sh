@@ -311,6 +311,7 @@ library() {
   want="$(stamp)"
   if [ ! -d "$testbed/mira" ] || [ "$(cat "$testbed/.stamp" 2>/dev/null)" != "$want" ]; then
     say "generating the library"
+    rm -f "$crawled"
     generator generate
     printf '%s\n' "$want" >"$testbed/.stamp"
   else
@@ -458,7 +459,8 @@ serve() {
 }
 
 # crawl_of <user> <seconds>: queues the crawl of the user's config at their root as the admin and waits up to
-# the seconds for it to finish. A crawl already queued is the one it waits on.
+# the seconds for it to finish. A crawl already queued is the one it waits on. Sets crawl_skipped to why it
+# looked for no missing files (MissingFileSkip): empty when it read the whole library.
 crawl_of() {
   local name="$1" limit="$2" admin config item id status deadline=$((SECONDS + $2))
   admin="$(need_admin)" || exit
@@ -478,6 +480,7 @@ crawl_of() {
     }
   done
   [ "$status" = Succeeded ] || die "crawl $id $status: $(jq -r '.error // "no error recorded"' <<<"$item")"
+  crawl_skipped="$(jq -r '.result.reconciliation.skippedBecause // empty' <<<"$item")"
   say "crawled: $status"
 }
 

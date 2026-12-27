@@ -19,7 +19,10 @@ public interface IAuthService
     Task<ServiceResult<AuthTokens, ILoginError>> LoginAsync(string usernameOrEmail, string password, CancellationToken ct);
     Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct);
 
-    /// <summary>Refuses every access token the user holds and revokes <paramref name="rawToken"/>.</summary>
+    /// <summary>
+    /// Refuses every access token the user holds and ends the session of <paramref name="rawToken"/>: a rotated token
+    /// ends the session that replaced it, or every session.
+    /// </summary>
     /// <param name="userId">The signed-in user.</param>
     /// <param name="rawToken">The session's refresh token, when the client sent one.</param>
     /// <param name="ct">Cancels the sign-out.</param>

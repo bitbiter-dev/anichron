@@ -29,7 +29,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` or `glass-float` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top (`--shadow-band`), without hairlines in dark. Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
-- In dark, raised glass is lighter than the page. `--glass-tone` keeps that lift constant whatever opacity the user picks, so text on it stays readable.
+- In dark, raised glass is lighter than the page. `--glass-tone` keeps that lift constant at every opacity from `--glass-lift` up; below it the lift is weaker. Text on it stays readable at each.
 - **Elevation** is one scale, `--elevation-resting`, `-raised` and `-floating` (`tokens.css`): thumbs, knobs and bands rest, cards are raised, and the bottom bar, toasts, round glass buttons (`glass-float`) and bubbles (`--shadow-bubble`) float.
 - **Lifted photos** are only Today's card and the recent days' circles (`photo-card`, `photo-circle`, `src/app/base.css`). The shadow takes the picture's colour from its blurhash (`photoTint`, `src/shared/blurhash.ts`) and crossfades with the picture.
 - **Wells** are sunken: the segmented track (`track-well`), text fields (`field-well`, outline kept) and an empty shelf (`shelf-well`).
@@ -173,7 +173,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, and the bubble, included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
+  - `contrast.ts` evaluates the tokens' own declarations, with `--glass-opacity` as the app sets it, an `oklch()` clipped to sRGB.
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
   1. Every control announces its role, name and state.

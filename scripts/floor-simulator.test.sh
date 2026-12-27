@@ -14,6 +14,7 @@ mkdir -p "$work/bin"
 #   testbed           what `testbed.sh phone` prints; missing: it fails
 #   offered           the iOS version Apple offers for download; missing: none
 #   runtimes          an installed runtime per line: <version> <Xcode version that runs it, or any>
+#   simctl-broken     the Xcode versions whose runtimes can't be listed; missing: none
 #   devices           simctl's devices JSON
 #   safari            MobileSafari's version
 fake() { printf '#!/usr/bin/env bash\nstate=%q; calls=%q\n%s\n' "$work/state" "$work/calls" "$2" > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
@@ -38,6 +39,7 @@ fake xcrun 'version="$(cat "$DEVELOPER_DIR/version")"
 shift
 case "$1 $2" in
   "list runtimes")
+    ! grep -qxF "$version" "$state/simctl-broken" 2>/dev/null || { echo "CoreSimulator is out of date" >&2; exit 1; }
     jq -Rn --arg xcode "$version" "{runtimes: [inputs | split(\" \") | {
       platform: (.[2] // \"iOS\"), version: .[0], isAvailable: (.[1] == \"any\" or .[1] == \$xcode),
       identifier: \"runtime-\(.[0])\",
@@ -178,6 +180,21 @@ a_mac
 echo 26.3 > "$work/state/runs-in"
 run
 assert_ran "a download no installed Xcode runs fails" 1 'install an older Xcode' "$status" "$out"
+
+a_mac
+xcode Xcode_26.app 26.3
+printf '27.1\n26.3\n' > "$work/state/simctl-broken"
+run
+assert_ran "runtimes no Xcode can list fail" 1 "could not list the simulator runtimes of any Xcode in $apps" "$status" "$out"
+assert_contains "with simctl's own words" 'CoreSimulator is out of date' "$out"
+assert_eq "before anything is downloaded" '' "$calls"
+
+a_mac
+xcode Xcode_26.app 26.3
+echo 27.1 > "$work/state/simctl-broken"
+echo '17.5 any' >> "$work/state/runtimes"
+run
+assert_contains "an Xcode that can't list its runtimes is passed over" 'boot NEW -b with 26.3' "$calls"
 
 a_mac
 rm "$work/state/offered"

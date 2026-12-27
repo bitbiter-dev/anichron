@@ -170,6 +170,19 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ReadyIsPutBack_WhenTakingItOffFails()
+    {
+        issues.Views.Add(Issue(["ready-for-agent"]));
+        issues.Edits.Enqueue(new GitHubException("issue edit", "HTTP 502", unreachable: true));
+
+        (await MarkAsync()).Should().Be(1);
+
+        log.ToString().Should().Be($"mark-ready: gh issue edit failed: HTTP 502{Environment.NewLine}");
+        issues.Calls.Should().EndWith(["edit 5 -ready-for-agent", "edit 5 +ready-for-agent"]);
+        issues.EditSignals[^1].CanBeCanceled.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AReadyLabelThatCannotBePutBack_IsSaidToBeOff()
     {
         issues.Views.Add(Issue(["ready-for-agent"]));
@@ -182,7 +195,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         log.ToString().Should().Be(string.Join(
             Environment.NewLine,
             "mark-ready: gh issue edit failed: HTTP 502",
-            "mark-ready: #5 has lost ready-for-agent, and putting it back failed too, so add it by hand: gh issue edit failed: HTTP 503",
+            "mark-ready: #5 may have lost ready-for-agent, and putting it back failed too, so add it by hand: gh issue edit failed: HTTP 503",
             ""));
     }
 

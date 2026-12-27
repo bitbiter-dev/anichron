@@ -10,14 +10,14 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
 {
     private readonly string sshFolder = Path.Combine(home, ".ssh");
 
+    /// <summary>Why <see cref="KeysAsync"/> finds no key.</summary>
+    public string NoKey => $"no key in its .github/release-signers has its .pub file in {sshFolder}";
+
     /// <summary>The keys this machine can sign a release of <paramref name="commit"/> with: those the commit itself lists.</summary>
     /// <param name="commit">The commit.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">There is none.</exception>
     public async Task<IReadOnlyList<SigningKey>> KeysAsync(string commit, CancellationToken ct)
-        => await seams.Git.SignersAsync(commit, ct) is { } signers && SigningKey.Find(signers, sshFolder) is { Count: > 0 } keys
-            ? keys
-            : throw new ToolStopException($"this machine has none of the keys that may sign this commit: no key in its .github/release-signers has its .pub file in {sshFolder}");
+        => await seams.Git.SignersAsync(commit, ct) is { } signers ? SigningKey.Find(signers, sshFolder) : [];
 
     /// <summary>Signs and pushes the tag; only a tag the workflow would accept is pushed.</summary>
     /// <param name="record">The release.</param>

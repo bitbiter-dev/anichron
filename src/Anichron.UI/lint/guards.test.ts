@@ -817,11 +817,15 @@ check(
 for (const file of [
   'src/shared/ui/Card.tsx',
   'src/shared/ui/CloseButton.tsx',
-  'src/shared/ui/InfoButton.tsx',
   'src/shared/ui/Toast.tsx',
   'src/shared/ui/Pill.tsx',
 ])
   check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
+check(
+  'src/shared/ui/InfoButton.tsx',
+  [...effects, 'catalogText', 'backdrop', 'glass', 'focusRing', 'networkGlobal'],
+  [],
+);
 check(
   'src/shared/use-problem-form.ts',
   [...effects, 'importTime', 'userEvent', 'sharedWorkers', 'networkProperty', 'visibilityEvent'],

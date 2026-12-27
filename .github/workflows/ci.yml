@@ -839,7 +839,16 @@ jobs:
             type=sha,prefix=sha-,format=short
             type=raw,value=edge,enable={{is_default_branch}}
 
+      - name: Keep an image already published
+        id: published
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -o pipefail
+          scripts/keep-published.sh "$TAGS" | tee -a "$GITHUB_OUTPUT"
+
       - name: Build and push ${{ matrix.name }}
+        if: steps.published.outputs.kept == 'false'
         uses: docker/build-push-action@v7
         with:
           context: src
