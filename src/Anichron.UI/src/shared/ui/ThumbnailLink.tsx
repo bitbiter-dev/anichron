@@ -2,7 +2,7 @@ import { createLink } from '@tanstack/react-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { mergeProps } from 'react-aria/mergeProps';
 import { useFocusRing } from 'react-aria/useFocusRing';
-import { usePress } from 'react-aria/usePress';
+import { useFirstFingerPress } from '../use-first-finger-press';
 import { type Interaction, usePinned } from './pinned';
 
 interface AnchorProps extends Omit<ComponentProps<'a'>, 'className' | 'children'> {
@@ -12,7 +12,7 @@ interface AnchorProps extends Omit<ComponentProps<'a'>, 'className' | 'children'
 
 function PressableAnchor({ look, face, ...props }: AnchorProps) {
   const pin = usePinned('thumbnail');
-  const { pressProps, isPressed } = usePress({});
+  const { pressProps, isPressed } = useFirstFingerPress();
   const { focusProps, ...ring } = useFocusRing();
   const state = pin({ isPressed, ...ring });
   return (
