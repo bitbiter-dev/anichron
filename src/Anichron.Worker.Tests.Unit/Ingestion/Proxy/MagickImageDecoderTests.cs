@@ -177,6 +177,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("424D0600000000")]
     [InlineData("49492A0000000000")]
     [InlineData("524946460400000057454250")]
+    [InlineData("524946460000000057454250565038580A0000000200000007000007000000000000")]
     public async Task DecodeAsync_WholeFileWhoseContentIsBroken_ThrowsUnreadableAsync(string hex)
     {
         var act = () => DecodeAsync(Convert.FromHexString(hex));
@@ -644,10 +645,7 @@ public sealed class MagickImageDecoderTests
         source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
         return Patched(source.ToByteArray(MagickFormat.Tiff), tiff =>
         {
-            var directory = (int)BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4));
-            var samples = Enumerable.Range(0, tiff[directory])
-                .Select(entry => directory + 2 + (12 * entry))
-                .Single(entry => BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(entry)) == 277);
+            var samples = TiffEntry(tiff, 277);
             BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(samples + 8)).Should().Be(5);
             BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(samples + 8), declared ?? 5);
         });

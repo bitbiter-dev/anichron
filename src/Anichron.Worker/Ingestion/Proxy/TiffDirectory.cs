@@ -33,15 +33,25 @@ internal static class TiffDirectory
 
         var width = Largest(tiff, tileWidth);
         var length = Largest(tiff, tileLength);
-        var tile = (ulong)(width ?? 0) * (length ?? 0);
         var isTiled = (width ?? length) is not null;
+        EnsureWithinByteBudget(tiff, isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff), samples);
+        return (ulong)(width ?? 0) * (length ?? 0);
+    }
+
+    private static void EnsureWithinByteBudget(ReadOnlySpan<byte> tiff, ulong pixels, uint samples)
+    {
         var bytesPerSample = ((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8;
-        var bytes = (UInt128)(isTiled ? tile : StripPixels(tiff)) * samples * bytesPerSample;
+        var bytes = (UInt128)pixels * samples * bytesPerSample;
         if (bytes > ByteBudget)
             throw new UnreadableImageException($"A tile or strip of the TIFF takes {bytes} bytes, more than the {ByteBudget} the Worker decodes.");
-
-        return tile;
     }
+
+    /// <summary>The pixels of a tile as Magick holds it: at least as wide as the picture.</summary>
+    /// <param name="tiff">The whole file.</param>
+    /// <param name="width">The tile's width.</param>
+    /// <param name="length">The tile's length.</param>
+    private static ulong TileRowPixels(ReadOnlySpan<byte> tiff, uint width, uint length)
+        => (ulong)Math.Max(width, Largest(tiff, imageWidth) ?? 0) * length;
 
     private static ulong StripPixels(ReadOnlySpan<byte> tiff)
     {

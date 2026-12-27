@@ -2,12 +2,12 @@ using System.Buffers.Binary;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-/// <summary>Cuts an animated WebP to its first frame, because its decoder holds every frame it finds.</summary>
+/// <summary>Cuts an animated WebP to its first frame.</summary>
 internal static class WebpAnimation
 {
     private const int riffHeaderLength = 12;
     private const int chunkHeaderLength = 8;
-    private const int flags = riffHeaderLength + chunkHeaderLength;
+    private const int flagsOffset = riffHeaderLength + chunkHeaderLength;
     private const byte animationFlag = 0x02;
     private const int frameHeaderLength = 16;
 
@@ -19,7 +19,7 @@ internal static class WebpAnimation
         if (!IsAnimated(webp))
             return webp;
 
-        var riffLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(4)) + chunkHeaderLength;
+        var riffLength = Math.Max((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(4)) + chunkHeaderLength, riffHeaderLength);
         ReadOnlySpan<byte> rest = webp.AsSpan(riffHeaderLength..riffLength);
         List<byte> kept = [.. webp.AsSpan(0, riffHeaderLength)];
         var hasFrame = false;
@@ -42,7 +42,7 @@ internal static class WebpAnimation
     }
 
     private static bool IsAnimated(ReadOnlySpan<byte> webp)
-        => webp.Length > flags && webp[riffHeaderLength..].StartsWith("VP8X"u8) && (webp[flags] & animationFlag) != 0;
+        => webp.Length > flagsOffset && webp[riffHeaderLength..].StartsWith("VP8X"u8) && (webp[flagsOffset] & animationFlag) != 0;
 
     private static byte[] OnlyItsPicture(ReadOnlySpan<byte> frame)
     {

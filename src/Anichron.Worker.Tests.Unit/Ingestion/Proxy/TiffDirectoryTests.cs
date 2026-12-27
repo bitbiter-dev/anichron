@@ -171,8 +171,15 @@ public sealed class TiffDirectoryTests
     [InlineData(Short, new uint[] { 1, 1 })]
     [InlineData(Short, new uint[] { })]
     [InlineData(Byte, new uint[] { 1 })]
-    public void TilePixels_EntryTheDecoderIgnores_CountsAsTheLargest(ushort type, uint[] rows)
+    public void TilePixels_EntryTheDecoderDoesNotTake_CountsAsTheLargest(ushort type, uint[] rows)
         => ShouldTake(2500000000, LargeStrip(false, new Entry(RowsPerStrip, type, rows)));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TilePixels_LongTilesOfAWidePicture_TakeTheWidthOfThePicture(bool bigEndian)
+        => ShouldTake(2100000000, Tiff(bigEndian, new(Width, Short, 3500), new(Length, Short, 8), new(Bits, Short, 8, 8, 8),
+            new(Samples, Short, 3), new(TileWidth, Short, 16), new(TileLength, Long, 200000)));
 
     [Fact]
     public void TilePixels_SmallTilesOfALargePicture_AreRead()

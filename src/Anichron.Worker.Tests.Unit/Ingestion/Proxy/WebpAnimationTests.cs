@@ -85,6 +85,19 @@ public sealed class WebpAnimationTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void FirstFrame_RiffSizeThatHoldsNoChunk_IsTheEmptyFile(byte size)
+    {
+        var webp = Riff(Animated + Loop + Frame(Lossy));
+        webp.AsSpan(4, 4).Clear();
+        webp[4] = size;
+
+        FirstFrame(webp).Should().Be(Expected(""));
+    }
+
+    [Theory]
     [InlineData(Still + Lossy + Exif)]
     [InlineData(Lossy)]
     [InlineData("56503858")]
