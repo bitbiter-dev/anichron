@@ -94,7 +94,7 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
             {props.overlay}
           </m.div>
           <Zones gestures={gestures} />
-          {chrome({ track: swipe.track.x, card: cardOf })}
+          {chrome({ track: swipe.track.x, card: cardOf, dims: swipe.dims })}
         </m.div>
         {props.children}
       </MotionConfig>
@@ -197,6 +197,7 @@ function Track({
           aria-hidden
           muted
           playsInline
+          controls={false}
           className="absolute inset-0 size-full object-contain"
         />
       </div>

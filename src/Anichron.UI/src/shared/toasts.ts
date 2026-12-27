@@ -45,9 +45,17 @@ class LeavingQueue extends ToastQueue<ToastMessage> {
 
 export function createToasts() {
   const queue = new LeavingQueue();
+
+  function show(toast: ToastMessage) {
+    const replaced = queue.visibleToasts.filter(({ content }) => toast.action && content.action);
+    const key = queue.add(toast, { timeout: toastMilliseconds });
+    for (const older of replaced) queue.close(older.key);
+    return key;
+  }
+
   return {
     queue,
-    show: (toast: ToastMessage) => queue.add(toast, { timeout: toastMilliseconds }),
+    show,
     close: (key: string) => queue.close(key),
     clear: () => {
       queue.clear();
