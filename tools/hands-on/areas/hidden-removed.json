@@ -160,8 +160,9 @@
     {
       "do": "Select two hidden memories, tap Unhide 2 and confirm.",
       "devices": ["phones"],
-      "refs": ["#768"],
+      "refs": ["#768", "#1372"],
       "checks": [
+        { "id": "hidden-removed.unhide-several-label", "see": "The button reads Unhide 2, with the space." },
         { "id": "hidden-removed.unhide-several-leaves", "see": "Both leave Hidden." },
         { "id": "hidden-removed.unhide-several-toast", "see": "The toast says how many, above the bottom bar." }
       ]

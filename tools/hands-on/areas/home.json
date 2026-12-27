@@ -10,10 +10,10 @@
   "steps": [
     {
       "do": "Open Home and slide both rows.",
-      "refs": ["#523", "#554", "#656", "#1006", "#1282"],
+      "refs": ["#523", "#554", "#656", "#1006", "#1282", "#1371"],
       "checks": [
         { "id": "home.layout-heading", "see": "Today's date heads Home, on one line, as each day's label is." },
-        { "id": "home.layout-card", "see": "The On This Day card is named below and dated on its picture." },
+        { "id": "home.layout-card", "see": "Today's card has only the text On This Day and a year in brackets, on its picture." },
         { "id": "home.layout-in-full", "see": "The card and the recent days on their band show in full above the bottom bar." },
         { "id": "home.layout-rows", "see": "Both rows snap with an even edge and show no scroll bar." }
       ]
@@ -46,10 +46,10 @@
     {
       "do": "Watch Today's card through a few years, then open a story from it.",
       "devices": ["iphone-safari"],
-      "refs": ["#1006"],
+      "refs": ["#1006", "#1371"],
       "checks": [
-        { "id": "home.today-card-fades", "see": "It fades through the earlier years' pictures, the date on the picture following each." },
-        { "id": "home.today-card-date", "see": "The date is readable over snow and sky." },
+        { "id": "home.today-card-fades", "see": "It fades through the earlier years' pictures, the year in On This Day (yyyy) following each." },
+        { "id": "home.today-card-readable", "see": "The text on the picture is readable over snow and sky." },
         { "id": "home.today-card-waits", "see": "It stands still while its story is open." }
       ]
     },

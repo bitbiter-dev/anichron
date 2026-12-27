@@ -153,6 +153,16 @@
       ]
     },
     {
+      "do": "Change mira's passphrase, then change it back to her testbed one.",
+      "setup": [["passphrases"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1372"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.toast-centred", "see": "Each time the toast has no button, and its text is in the middle." }
+      ]
+    },
+    {
       "do": "In Hidden, unhide two memories one after the other, then tap Undo.",
       "setup": [["hide", "mira", "2"]],
       "devices": ["iphone-safari", "android-chrome"],
