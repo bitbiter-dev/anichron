@@ -41,6 +41,27 @@
       ]
     },
     {
+      "do": "Drag a memory a little sideways and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
+      "refs": ["#1362"],
+      "checks": [
+        { "id": "story.second-finger-sideways", "see": "The second finger does nothing, and the tap after the first is lifted works." }
+      ]
+    },
+    {
+      "do": "Pull a memory down a little and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
+      "refs": ["#1362"],
+      "checks": [
+        { "id": "story.second-finger-down", "see": "The second finger does nothing, and the tap after the first is lifted works." }
+      ]
+    },
+    {
+      "do": "In a burst's frames, drag one a little and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
+      "refs": ["#1362"],
+      "checks": [
+        { "id": "story.second-finger-frames", "see": "The second finger does nothing, and the tap after the first is lifted works." }
+      ]
+    },
+    {
       "do": "Open the `burst-live` case's story and look at its edges.",
       "checks": [
         { "id": "story.layout-title", "see": "The title clears the status bar and notch.", "refs": ["#523", "#539", "#553"] },

@@ -19,7 +19,7 @@
     {
       "do": "Open a memory from Hidden, swipe, then Close.",
       "devices": ["phones"],
-      "refs": ["#613"],
+      "refs": ["#613", "#1362"],
       "checks": [
         { "id": "hidden-removed.hidden-under-today", "see": "Hidden lists the memories just hidden under Today." },
         { "id": "hidden-removed.hidden-viewer", "see": "The memory plays in the viewer, a swipe moves to the next, and Close closes." }
@@ -45,10 +45,26 @@
     {
       "do": "In Hidden, tap Select and drag across thumbnails past the screen's edge, then scroll by touch.",
       "devices": ["phones"],
-      "refs": ["#634"],
+      "refs": ["#634", "#1362"],
       "checks": [
         { "id": "hidden-removed.drag-scrolls", "see": "The page scrolls with the drag, and every thumbnail passed is selected." },
         { "id": "hidden-removed.drag-touch-scroll", "see": "Touch scrolling doesn't fight the selection." }
+      ]
+    },
+    {
+      "do": "In Hidden, tap Select, drag across thumbnails with one finger, and touch and drag with a second one meanwhile.",
+      "devices": ["phones"],
+      "refs": ["#634", "#1362"],
+      "checks": [
+        { "id": "hidden-removed.drag-second-finger", "see": "The second finger selects and unselects nothing, and the first finger's drag goes on." }
+      ]
+    },
+    {
+      "do": "In Hidden's viewer, drag a memory with one finger and touch and swipe with a second one meanwhile.",
+      "devices": ["phones"],
+      "refs": ["#613", "#1362"],
+      "checks": [
+        { "id": "hidden-removed.viewer-second-finger", "see": "The second finger does nothing." }
       ]
     },
     {
