@@ -153,6 +153,8 @@ test('a selection started by a long press and ended by going back leaves the scr
     await page.goto('/hidden');
     const control = (name: string) => page.getByRole('button', { name, exact: true });
     const select = control(text('select.select'));
+    await select.click();
+    await control(text('cancel')).click();
     await expect(select).toBeVisible();
     const scrollY = () => page.evaluate(() => window.scrollY);
     await page.evaluate(() => {
