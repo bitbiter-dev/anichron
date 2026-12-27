@@ -25,7 +25,7 @@ export function createFirstFinger() {
     listen: listenToFirst,
     attach: () => {
       const stops = [
-        listen(window, 'pointerdown', onDown, true),
+        listen(window, 'pointerdown', onDown, { capture: true }),
         listenToFirst('pointerup', onLift),
         listenToFirst('pointercancel', onLift),
       ];

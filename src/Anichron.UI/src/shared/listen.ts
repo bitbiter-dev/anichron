@@ -2,11 +2,11 @@ export function listen(
   target: EventTarget,
   type: string,
   handler: (event: Event) => void,
-  capture?: true,
+  options?: AddEventListenerOptions,
 ) {
-  target.addEventListener(type, handler, capture);
+  target.addEventListener(type, handler, options);
   return () => {
-    target.removeEventListener(type, handler, capture);
+    target.removeEventListener(type, handler, options);
   };
 }
 
