@@ -967,6 +967,22 @@ public sealed class WizardTests : IAsyncDisposable
         Directory.GetFiles(drop).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("\n\nq")]
+    [InlineData("\u001b\n\n\nq")]
+    public async Task PathsPastedWithoutEscapes_AreOneALine(string then)
+    {
+        var drop = Path.Combine(root, "pasted drop");
+        Directory.CreateDirectory(drop);
+        foreach (var file in new[] { "shot one.png", "shot two.png" })
+            await File.WriteAllTextAsync(Path.Combine(drop, file), "", TestContext.Current.CancellationToken);
+
+        await RunAsync(Reports("images-pasted"), NewRun() + "\nrnx\n", new Paste($"{drop}/shot one.png\n{drop}/shot two.png \n"), then);
+
+        Report(Path.Combine(Reports("images-pasted"), "phone"))["results"]![0]!["images"]!.AsArray().Should().HaveCount(2);
+        Directory.GetFiles(drop).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AMissingPathWithSpaces_IsRefused_NamingEachPieceItWasReadAs()
     {
@@ -1057,6 +1073,15 @@ public sealed class WizardTests : IAsyncDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllTextAsync(file, "", TestContext.Current.CancellationToken);
         return file;
+    }
+
+    [Fact]
+    public async Task APasteWithLineBreaks_IsOneNote_AndAnswersNoLaterCheck()
+    {
+        await RunAsync(Reports("paste"), NewRun() + "\nrn", new Paste("torn\n\nskips a frame\n"), "\n\nq");
+
+        Answers(NewReport("paste")).Should().Be("session.a note");
+        NewReport("paste")["results"]![0]!["note"]!.GetValue<string>().Should().Be("torn skips a frame");
     }
 
     [Fact]

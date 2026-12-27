@@ -1,13 +1,14 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Tests.Unit.Terminal;
 
-/// <summary>A terminal's screen: it wraps a row only once the character after a full one comes, and takes a count of 0 as 1, as a real one does.</summary>
+/// <summary>A terminal's screen: it wraps a row only once the character after a full one comes, and takes a count of 0 as 1, as a real one does. It knows only the wide characters it lists.</summary>
 /// <param name="width">Its columns.</param>
 internal sealed partial class Screen(int width)
 {
+    private static readonly string[] wideOnes = ["写", "⺀", "✅", "😀"];
+
     private readonly List<string[]> cells = [new string[width]];
     private int row;
     private int column;
@@ -41,6 +42,8 @@ internal sealed partial class Screen(int width)
                 Array.Clear(cells[row], column, width - column);
                 cells.RemoveRange(row + 1, cells.Count - row - 1);
                 break;
+            case "m" or "h" or "l":
+                break;
             default:
                 throw new InvalidOperationException($"unknown escape {escape.Value}");
         }
@@ -58,7 +61,7 @@ internal sealed partial class Screen(int width)
             return element.Length;
         }
 
-        var wide = element.EnumerateRunes().First() is var rune && (Rune.GetUnicodeCategory(rune) == UnicodeCategory.OtherLetter || rune.Value is (>= 0x2e80 and <= 0x2eff) or > 0xffff);
+        var wide = wideOnes.Contains(element);
         if (column + (wide ? 2 : 1) > width)
         {
             column = 0;
@@ -77,6 +80,6 @@ internal sealed partial class Screen(int width)
             cells.Add(new string[width]);
     }
 
-    [GeneratedRegex(@"\A\u001b\[(\d*)([A-Z])")]
+    [GeneratedRegex(@"\A\u001b\[\??(\d*)([A-Zhlm])")]
     private static partial Regex Escape();
 }
