@@ -44,13 +44,19 @@
       ]
     },
     {
-      "do": "In the `burst-live` case's day, tap the Live Photo's middle, then the burst's twice, and a photo's on any day.",
-      "refs": ["#666", "#972", "#1361"],
+      "do": "In the `burst-live` case's day, tap the Live Photo's middle, then the burst's, and a photo's on any day.",
+      "refs": ["#666", "#972", "#1361", "#1368"],
       "checks": [
-        { "id": "video.middle-tap-moves-on", "see": "The Live Photo's and the photo's tap move to the next memory." },
-        { "id": "video.middle-tap-burst", "see": "The burst's tap pauses the story and another plays it on, with no frames opening." },
+        { "id": "video.middle-tap-moves-on", "see": "Each tap moves to the next memory, and the burst's opens no frames." },
         { "id": "video.middle-tap-no-circle", "see": "No pause circle shows." },
         { "id": "video.middle-tap-no-ring", "see": "No ring shows around the pause button or the tap zones." }
+      ]
+    },
+    {
+      "do": "In the `burst-live` case's day, hold the burst and release it, then press the pause button.",
+      "refs": ["#666", "#972", "#1361", "#1368"],
+      "checks": [
+        { "id": "video.burst-still-pauses", "see": "Each still pauses the story." }
       ]
     },
     {
