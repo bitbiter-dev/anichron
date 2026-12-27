@@ -16,7 +16,8 @@
 #   4. boots the simulator anichron-floor on it, created when missing on the
 #      newest plain iPhone ("iPhone 15") that version supports;
 #   5. fails unless the simulator's Safari is the floor's version, then opens
-#      the URL.
+#      the URL and relaunches Safari on it: Safari 17.4 and 17.5 hide a tab
+#      from Web Inspector until it is restored (WebKit bug 271134).
 # Needs Xcode, not only the command line tools. xcode-select stays as it is.
 #
 # For its tests: XCODES_DIR, where Xcode*.app are (default /Applications), and
@@ -127,4 +128,7 @@ viewer="$developer/Applications/Simulator.app"
 [ -d "$viewer" ] || viewer="$developer/../Applications/DeviceHub.app"
 open -a "$viewer" --args -CurrentDeviceUDID "$udid"
 xcrun simctl openurl "$udid" "$url" || die "could not open $url"
-printf 'Safari %s on %s shows %s\nNow run scripts/hands-on.sh and choose "iOS simulator, browser floor".\n' "$safari" "$name" "$url"
+sleep 5 # Safari saves the tab it restores
+xcrun simctl terminate "$udid" com.apple.mobilesafari || die 'could not close Safari'
+xcrun simctl launch "$udid" com.apple.mobilesafari >&2 || die 'could not reopen Safari'
+printf 'Safari %s on %s shows %s\nWeb Inspector may list the page only after a few minutes. When it does not, close Safari in the simulator and reopen it.\nNow run scripts/hands-on.sh and choose "iOS simulator, browser floor".\n' "$safari" "$name" "$url"

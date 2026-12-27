@@ -48,12 +48,15 @@ case "$1 $2" in
   "bootstatus "*) echo "boot $2 $3 with $version" >> "$calls" ;;
   "getenv "*) echo "/system-of-$2" ;;
   "openurl "*) echo "openurl $2 $3" >> "$calls" ;;
+  "terminate "* | "launch "*) echo "$1 $2 $3" >> "$calls" ;;
   *) echo "unexpected simctl $*" >&2; exit 1 ;;
 esac'
 
 fake plutil '[ "$*" = "-extract CFBundleShortVersionString raw -o - /system-of-$(cat "$state/udid")/Applications/MobileSafari.app/Info.plist" ] \
   || { echo "unexpected plutil $*" >&2; exit 1; }
 cat "$state/safari"'
+
+fake sleep ''
 
 fake open 'echo "open $*" >> "$calls"'
 
@@ -88,12 +91,14 @@ echo "a first run"
 a_mac
 run
 assert_ran "it succeeds and names the next step" 0 'scripts/hands-on.sh' "$status" "$out"
-assert_eq "it downloads the runtime, creates the newest plain iPhone, boots it and opens the testbed" \
+assert_eq "it downloads the runtime, creates the newest plain iPhone, boots it, opens the testbed and relaunches Safari on it" \
 "download 17.5 with 27.1
 create anichron-floor | type iPhone 15 | runtime-17.5 with 27.1
 boot NEW -b with 27.1
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID NEW
-openurl NEW https://laptop.example.ts.net" "$calls"
+openurl NEW https://laptop.example.ts.net
+terminate NEW com.apple.mobilesafari
+launch NEW com.apple.mobilesafari" "$calls"
 
 echo "a later run"
 
@@ -112,7 +117,9 @@ assert_eq "it succeeds" 0 "$status"
 assert_eq "it downloads and creates nothing, and boots the simulator it made on the floor's iOS" \
 "boot OLD -b with 27.1
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID OLD
-openurl OLD https://laptop.example.ts.net" "$calls"
+openurl OLD https://laptop.example.ts.net
+terminate OLD com.apple.mobilesafari
+launch OLD com.apple.mobilesafari" "$calls"
 
 a_mac
 echo '17.5 any' >> "$work/state/runtimes"
