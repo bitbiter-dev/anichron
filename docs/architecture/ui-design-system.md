@@ -75,6 +75,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A burst's frames are a history entry of the story's route, its `burst` search param, which the story follows (`frames-entry.ts`). They close by the rule with the story as parent. Entering the route drops the param (`dropFrames`), and so does a forward to a burst the story has moved past.
 - A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
+- **One finger at a time:** in a Viewer and on a list one can select in, no other finger counts while the first is down (`src/shared/first-finger.ts`).
 - **A long press** selects no text, lifts no link or picture to drag, and shows no preview, callout or menu, except in text fields and `pre`: `src/app/base.css`, guarded by `selection` in `eslint.config.js`. Android's touch menu is stopped outside them in `src/app/long-press.ts`; a mouse keeps its own.
 
 ## Motion and focus
@@ -135,7 +136,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A new toast with an action replaces the one showing in its queue; one without an action replaces nothing and is never replaced (`show`).
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
-  - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
+  - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined; without one, its text is centred. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.

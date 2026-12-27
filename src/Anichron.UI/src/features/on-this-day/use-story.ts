@@ -5,6 +5,7 @@ import type { Memory } from '../../api/memories';
 import { standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
+import { createFirstFinger } from '../../shared/first-finger';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, keepSynced, nextVideo, wantedOf } from './prefetch';
 import { type ShownMemory, shownNow, useShown } from './shown-memory';
@@ -73,8 +74,9 @@ export function useStory(
         claim.keep(wantedOf(state, shownAt));
         previews.sync(state, story.mediaFailed);
       };
+      const finger = createFirstFinger();
       const subscribe = (listener: () => void) => {
-        const stopInput = listenToInput(sequence);
+        const stopInput = listenToInput(sequence, finger);
         const stopStory = story.subscribe(() => {
           sync();
           player.sync();
