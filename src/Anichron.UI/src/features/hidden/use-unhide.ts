@@ -1,24 +1,23 @@
 import { useRouter } from '@tanstack/react-router';
-import type { ParseKeys } from 'i18next';
-import { hideWithUndo } from './hide-flow';
+import { hideWithUndo } from '../../shared/hide-flow';
 
-interface HideToggleOptions {
+interface UnhideOptions {
   shown: number;
   drop: (ids: readonly string[]) => void;
   restore: (ids: readonly string[]) => void;
   close: () => void;
-  saved?: () => void;
+  saved: () => void;
 }
 
-export function useHideToggle({ shown, drop, restore, close, saved }: HideToggleOptions) {
+export function useUnhide({ shown, drop, restore, close, saved }: UnhideOptions) {
   const { api, toasts } = useRouter().options.context;
 
-  return (id: string, hidden: boolean, message: ParseKeys) => {
+  return (id: string) => {
     if (shown === 1) close();
     hideWithUndo(
       {
         toasts,
-        send: (value) => api.assets.interact(id, { hidden: value }).then(saved),
+        send: (hidden) => api.assets.interact(id, { hidden }).then(saved),
         drop: () => {
           drop([id]);
         },
@@ -26,8 +25,8 @@ export function useHideToggle({ shown, drop, restore, close, saved }: HideToggle
           restore([id]);
         },
       },
-      hidden,
-      message,
+      false,
+      'hidden.unhidden',
     );
   };
 }

@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { MemoryMedia } from '../api/memories';
 import { type BrowsingState, createBrowsing, wantedOf } from './browsing';
+import { createFirstFinger } from './first-finger';
 import { shownSource } from './media';
 import { loadView, memoryKind, pauseLabel, soundLabel, stillOf } from './memory-kinds';
 import { circleOf, liveOf, videoShown } from './playback';
@@ -37,9 +38,10 @@ export function useBrowsing(
       if (keepsClaim)
         keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
+    const finger = createFirstFinger();
     const subscribe = (listed: readonly MemoryMedia[], listener: () => void) => {
       const stops = [
-        listenToInput(browsing),
+        listenToInput(browsing, finger),
         browsing.subscribe(() => {
           keep();
           player.sync();

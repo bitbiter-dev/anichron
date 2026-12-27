@@ -34,6 +34,7 @@ import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxi
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
+import { secondFinger } from '../../test/second-finger';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -1000,6 +1001,20 @@ describe('a video', () => {
     expect(showing()).toBe(preview(ids.b2025));
     expect(video()).not.toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows no native controls in a browser that turns them on for every new video', async () => {
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(
+      (tag: string, options?: ElementCreationOptions) => {
+        const element = create(tag, options);
+        if (element instanceof HTMLVideoElement) element.controls = true;
+        return element;
+      },
+    );
+    await openVideo();
+
+    expect(video().controls).toBe(false);
   });
 
   it('rests on its end when it is the last memory', async () => {
@@ -2211,7 +2226,7 @@ describe('a Live Photo', () => {
       expect(showing()).toBe(preview(ids.a2025));
       await fire('playing');
 
-      fireEvent.pointerUp(window);
+      fireEvent.pointerUp(window, { pointerId: 1 });
       await advance(0);
 
       expect(video()).toBeVisible();
@@ -3710,6 +3725,118 @@ describe('pulling a story down', () => {
   });
 });
 
+describe('a second finger in a story', () => {
+  const elsewhere = { clientX: 700, clientY: 300 };
+  const firstFinger = {
+    clientX: 200,
+    clientY: 300,
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    pointerType: 'touch',
+  };
+  const close = () => within(story()).queryByRole('button', { name: 'Close' });
+
+  async function openMiddleYear() {
+    await openStory('/day/2026-11-11?year=2023');
+    await shown();
+  }
+
+  describe.each([
+    ['sideways, short of the next memory', -30, 0],
+    ['down, short of closing', 0, 50],
+  ])('while the first drags %s', (_, x, y) => {
+    it('does nothing with a tap, on a zone or a button', async () => {
+      await openMiddleYear();
+      const release = await drag(x, y);
+
+      await secondFinger(elsewhere).tap(button('Next'));
+      await secondFinger(elsewhere).tap(button('Previous'));
+      await secondFinger(elsewhere).tap(button('Close'));
+
+      expect(showing()).toBe(preview(ids.a2023));
+      await release();
+      expect(showing()).toBe(preview(ids.a2023));
+    });
+
+    it('does nothing with a hold', async () => {
+      await openMiddleYear();
+      const release = await drag(x, y);
+
+      const second = secondFinger(elsewhere);
+      second.down(button('Next'));
+      await advance(600);
+
+      expect(close()).toBeVisible();
+      await second.lift(button('Next'));
+      await release();
+      expect(showing()).toBe(preview(ids.a2023));
+    });
+
+    it('does nothing with a swipe', async () => {
+      await openMiddleYear();
+      const release = await drag(x, y);
+
+      const second = secondFinger(elsewhere);
+      second.down(button('Next'));
+      second.move({ clientX: 300, clientY: 300 });
+      await advance(16);
+      await second.lift(button('Next'));
+
+      await release();
+      expect(showing()).toBe(preview(ids.a2023));
+    });
+  });
+
+  it('does not end the hold of the first', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+    await advance(600);
+    expect(close()).toBeNull();
+
+    await secondFinger(elsewhere).tap(button('Next'));
+    expect(close()).toBeNull();
+
+    fireEvent.pointerUp(middle(), firstFinger);
+    await advance(0);
+    expect(close()).toBeVisible();
+    expect(showing()).toBe(preview(ids.a2023));
+  });
+
+  it('leaves the next touch to work once the first has lifted, even while it still rests', async () => {
+    await openMiddleYear();
+    const release = await drag(-30, 0);
+    secondFinger(elsewhere).down(button('Next'));
+    await release();
+
+    await secondFinger(elsewhere, 3).tap(button('Next'));
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+
+  it('works as usual once the browser has cancelled the first', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+    fireEvent.pointerCancel(middle(), firstFinger);
+
+    await secondFinger(elsewhere).tap(button('Next'));
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+
+  it('works as usual after a lift that never came, once a new first finger lands', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+
+    const landed = { ...firstFinger, pointerId: 5 };
+    fireEvent.pointerDown(button('Next'), landed);
+    fireEvent.pointerUp(button('Next'), landed);
+    await advance(100);
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+});
+
 describe('pausing a story', () => {
   it('focuses the pause button when the story opens', async () => {
     await openLanding();
@@ -3941,7 +4068,7 @@ describe('pausing a story', () => {
     await user().pointer({ keys: '[MouseLeft>]', target: button('Next') });
     await advance(10_000);
 
-    fireEvent.pointerCancel(window);
+    fireEvent.pointerCancel(window, { pointerId: 1 });
     await advance(4499);
     expect(showing()).toBe(preview(ids.a2025));
     expect(button('Pause')).toBeVisible();
@@ -3973,7 +4100,7 @@ describe('pausing a story', () => {
     await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
 
     await user().click(button('Pause'));
-    fireEvent.pointerUp(window);
+    fireEvent.pointerUp(window, { pointerId: 1 });
     await advance(30_000);
 
     expect(showing()).toBe(preview(ids.a2025));
@@ -3989,7 +4116,7 @@ describe('pausing a story', () => {
     await advance(0);
     const closed = router.history.location.state.__TSR_key;
 
-    fireEvent.pointerUp(window);
+    fireEvent.pointerUp(window, { pointerId: 1 });
     await advance(5000);
 
     expect(router.history.location.state.__TSR_key).toBe(closed);
@@ -4438,17 +4565,44 @@ describe('starring, liking and hiding', () => {
     expect(showing()).toBe(preview(ids.b2025));
   });
 
-  it('puts each memory back at its own place, whatever was hidden since', async () => {
+  it('offers Undo for the last of two hidden memories only, the first one staying hidden', async () => {
     await openStory('/day/2026-11-11?year=2025');
     fireEvent.click(button('Hide'));
+    fireEvent.click(button('Hide'));
+    await pushLands();
+    await toastsLeft();
+
+    fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
+    await pushLands();
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(segments()).toHaveLength(1);
+    expect(sent).toEqual([
+      { id: ids.a2025, body: { hidden: true } },
+      { id: ids.b2025, body: { hidden: true } },
+      { id: ids.b2025, body: { hidden: false } },
+    ]);
+  });
+
+  it('puts a memory back at its own place when its hide fails after the next one was hidden', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    const respond = later();
+    fireEvent.click(button('Hide'));
+    await advance(0);
+    answer = () => undefined;
     fireEvent.click(button('Hide'));
     await advance(0);
     expect(showing()).toBe(preview(ids.a2023));
     await pushLands();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1) as HTMLElement);
+    respond(refused());
+    await advance(0);
 
     expect(showing()).toBe(preview(ids.a2025));
+    await toastsLeft();
+    expect(screen.getByRole('alertdialog', { name: "Couldn't save" })).toBeVisible();
+    expect(screen.getByRole('alertdialog', { name: 'Memory hidden' })).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
     await pushLands();
     expect(segments()).toHaveLength(1);
     fireEvent.click(button('Next'));
@@ -4690,10 +4844,19 @@ describe('starring, liking and hiding', () => {
       const { container } = await openStory('/day/2026-11-11?year=2025');
       await shown();
       const pulled = () => story().querySelector('[data-hides]') as HTMLElement;
+      vi.spyOn(pulled(), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ width: 390, height: 844 }),
+      );
+      vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(390);
+      vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(844);
+      const eye = button('Hide').querySelector('svg')?.parentElement as HTMLElement;
+      vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 240, y: 780, width: 24, height: 24 }),
+      );
 
       fireEvent.click(button('Hide'));
       await advance(125);
-      expect(pulled()).toHaveStyle({ transform: 'scale(1, 0.92)' });
+      expect(pulled().style.transform).toBe('translateY(0px) scale(1, 0.92)');
       await advance(hideMilliseconds - 125);
 
       expect(showing()).toBe(preview(ids.a2025));
@@ -5019,16 +5182,16 @@ describe('a burst', () => {
     within(details()).getByRole('button', { name: 'Previous' }).parentElement
       ?.previousElementSibling as HTMLElement;
   const dotMarks: Record<string, string> = { full: '', 'three-quarters': '¾', half: '½' };
+  const dotsNumber = (name: string) =>
+    Number((dots().firstElementChild as HTMLElement).style.getPropertyValue(name));
   const dotsShown = () =>
     [...dots().querySelectorAll<HTMLElement>('[data-frame]')]
       .filter(({ dataset }) => dataset.size !== 'none')
       .map(
         ({ dataset }) =>
-          `${String(dataset.frame)}${String(dotMarks[String(dataset.size)])}${dataset.lit === undefined ? '' : '*'}`,
+          `${String(dataset.frame)}${String(dotMarks[String(dataset.size)])}${Number(dataset.frame) === dotsNumber('--start') + dotsNumber('--lit') ? '*' : ''}`,
       )
       .join(' ');
-  const dotsWide = () =>
-    (dots().firstElementChild as HTMLElement).style.getPropertyValue('--shown');
 
   it('shows its own round return button beside the actions, which closes the frames', async () => {
     const { container } = await opened3();
@@ -5055,7 +5218,7 @@ describe('a burst', () => {
     expect(frameTrack()).toContainElement(screen.getByRole('img', { name: 'Frame 1 of 3' }));
     expect(frameTrack()).not.toContainElement(shownDots);
     expect(dotsShown()).toBe('0* 1 2');
-    expect(dotsWide()).toBe('3');
+    expect(dotsNumber('--shown')).toBe(3);
 
     await user().click(detailsButton('Next'));
     expect(dots()).toBe(shownDots);
@@ -5320,50 +5483,56 @@ describe('a burst', () => {
       server.use(burstAnswers(() => longIds.map(longFrame)));
     });
 
-    async function windowShift() {
-      await advance(1000);
-      return (dots().firstElementChild?.firstElementChild as HTMLElement).style.transform;
-    }
-
     async function step(move: 'Next' | 'Previous', times: number, place: number) {
       for (let done = 0; done < times; done++) await user().click(detailsButton(move));
       expect(counter()).toHaveTextContent(`${String(place)} / 30`);
     }
 
-    it('shows a window of nine dots that moves at the second dot from either end', async () => {
+    async function openLongBurst() {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
       await user().click(badge(30));
       await screen.findByText('1 / 30');
+    }
+
+    it('shows a window of nine dots that keeps the lit one in the middle until either end', async () => {
+      await openLongBurst();
 
       expect(dotsShown()).toBe('0* 1 2 3 4 5 6 7¾ 8½');
-      expect(dotsWide()).toBe('9');
+      expect(dotsNumber('--shown')).toBe(9);
       await step('Next', 1, 2);
       expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
-      await step('Next', 6, 8);
-      expect(dotsShown()).toBe('0 1 2 3 4 5 6 7* 8½');
-      await step('Next', 1, 9);
-      expect(dotsShown()).toBe('1½ 2¾ 3 4 5 6 7 8* 9½');
-      await step('Next', 1, 10);
-      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8 9* 10½');
-      expect(await windowShift()).toBe('translateX(-6.66667%)');
-      await step('Previous', 1, 9);
-      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8* 9¾ 10½');
-      await step('Previous', 5, 4);
-      expect(dotsShown()).toBe('2½ 3* 4 5 6 7 8 9¾ 10½');
-      await step('Previous', 1, 3);
-      expect(dotsShown()).toBe('1½ 2* 3 4 5 6 7 8¾ 9½');
-      await step('Previous', 1, 2);
-      expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
-      await step('Next', 27, 29);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28* 29');
-      await step('Next', 1, 30);
+      await step('Next', 3, 5);
+      expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
+      await step('Next', 1, 6);
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
+      await step('Next', 1, 7);
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9¾ 10½');
+      await step('Previous', 1, 6);
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
+      await step('Previous', 1, 5);
+      expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
+      await step('Previous', 1, 4);
+      expect(dotsShown()).toBe('0 1 2 3* 4 5 6 7¾ 8½');
+      await step('Next', 21, 25);
+      expect(dotsShown()).toBe('20½ 21¾ 22 23 24* 25 26 27¾ 28½');
+      await step('Next', 1, 26);
+      expect(dotsShown()).toBe('21½ 22¾ 23 24 25* 26 27 28 29');
+      await step('Next', 1, 27);
+      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26* 27 28 29');
+      await step('Next', 3, 30);
       expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
-      expect(await windowShift()).toBe('translateX(-70%)');
-      await step('Previous', 7, 23);
-      expect(dotsShown()).toBe('21½ 22* 23 24 25 26 27 28 29');
-      await step('Previous', 1, 22);
-      expect(dotsShown()).toBe('20½ 21* 22 23 24 25 26 27¾ 28½');
+    });
+
+    it('moves the lit dot, the row under it and the size of its dots in one timing', async () => {
+      await openLongBurst();
+
+      const lit = within(dots()).getByTestId('burst-lit-dot');
+      const row = dots().querySelector('[data-frame]')?.parentElement;
+      const dot = dots().querySelector('[data-frame]')?.firstElementChild;
+      expect(lit).toHaveClass('transition-[translate]', 'duration-(--duration-base)');
+      expect(row).toHaveClass('transition-[translate]', 'duration-(--duration-base)');
+      expect(dot).toHaveClass('transition-[scale]', 'duration-(--duration-base)');
     });
   });
 
@@ -5505,6 +5674,16 @@ describe('a burst', () => {
     expect(showing()).toBe(preview(ids.b2025));
   });
 
+  it('ignores a second finger while the first drags a frame', async () => {
+    await opened3();
+    const release = await drag(-30, 0, frames());
+
+    await secondFinger({ clientX: 700, clientY: 300 }).tap(detailsButton('Next'));
+    await release();
+
+    expect(counter()).toHaveTextContent('1 / 3');
+  });
+
   it('neither closes nor moves a frame on a short swipe down', async () => {
     await opened3();
     await user().keyboard('{ArrowRight}');
@@ -5623,6 +5802,20 @@ describe('a burst', () => {
         { id: frameIds[1], body: { hidden: true } },
         { id: frameIds[1], body: { hidden: false } },
       ]);
+    });
+
+    it('offers Undo for the last of two hidden frames only', async () => {
+      await opened3();
+      await user().click(detailsButton('Hide'));
+      await user().click(detailsButton('Hide'));
+      await toastsLeft();
+
+      await user().click(within(toast()).getByRole('button', { name: 'Undo' }));
+      await advance(0);
+
+      expect(frameShown()).toEqual(['Frame 1 of 2']);
+      expect((await framesArrived())[0]).toBe(preview(frameIds[1] as string));
+      expect(sent.at(-1)).toEqual({ id: frameIds[1], body: { hidden: false } });
     });
 
     it('puts a frame back whose hide could not be saved', async () => {

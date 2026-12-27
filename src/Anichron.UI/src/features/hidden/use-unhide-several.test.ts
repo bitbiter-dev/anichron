@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ProblemError, unreachableProblem } from '../api/problem';
-import { failureMessage } from './use-hidden-several';
+import { ProblemError, unreachableProblem } from '../../api/problem';
+import { failureMessage } from './use-unhide-several';
 
 describe('failureMessage', () => {
   it('uses the service-unavailable message when nothing was sent and the server is unavailable', () => {
