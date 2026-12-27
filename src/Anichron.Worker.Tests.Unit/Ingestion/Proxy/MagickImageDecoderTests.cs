@@ -955,7 +955,9 @@ public sealed class MagickImageDecoderTests
     {
         var memory = PictureMemories.Of(Allowance);
 
-        using (await new MagickImageDecoder(memory).DecodeAsync(original, bounds, TestContext.Current.CancellationToken))
+        var decoding = new MagickImageDecoder(memory).DecodeAsync(original, bounds, TestContext.Current.CancellationToken);
+        decoding.IsCompleted.Should().BeTrue("its estimate fits");
+        using (await decoding)
             await memory.ShouldHaveFreeAsync(Allowance - bytes);
 
         await memory.ShouldHaveFreeAsync(Allowance);
@@ -1024,7 +1026,9 @@ public sealed class MagickImageDecoderTests
 
     private static async Task<Task<UprightImage>> DecodeAfterTheMemoryIsReturnedAsync(PictureMemory memory, byte[] original, CancellationTokenSource? giveUp = null)
     {
-        using var other = await memory.ReserveAsync(Allowance, CancellationToken.None);
+        var everything = memory.ReserveAsync(Allowance, CancellationToken.None);
+        everything.IsCompleted.Should().BeTrue("nothing is reserved yet");
+        using var other = await everything;
         var decoding = new MagickImageDecoder(memory).DecodeAsync(original, [], giveUp?.Token ?? CancellationToken.None);
         decoding.IsCompleted.Should().BeFalse("it waits for memory");
         if (giveUp is not null)

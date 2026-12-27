@@ -158,12 +158,12 @@ public sealed class TiffDirectoryTests
     [Fact]
     public void LargestBlock_Strips_IsOneStrip()
         => TiffDirectory.LargestBlock(LargeStrip(false, new Entry(Bits, Short, 16, 16, 16), new Entry(Samples, Short, 3), new Entry(RowsPerStrip, Short, 16)))
-            .Should().Be(new TiffBlock(800_000, 4_800_000));
+            .Should().Be(new HeldBlock(800_000, 4_800_000));
 
     [Fact]
     public void LargestBlock_Tiles_IsOneTileAsWideAsThePicture()
         => TiffDirectory.LargestBlock(LargeStrip(false, new Entry(Bits, Short, 16), new Entry(TileWidth, Short, 256), new Entry(TileLength, Short, 512)))
-            .Should().Be(new TiffBlock(25_600_000, 51_200_000));
+            .Should().Be(new HeldBlock(25_600_000, 51_200_000));
 
     // ==========================================================================
     // Where the tiles end

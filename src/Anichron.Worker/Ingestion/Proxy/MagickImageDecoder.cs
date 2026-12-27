@@ -17,7 +17,7 @@ internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
 
 /// <summary>The part of a picture a format's decoder holds whole at the file's own sample size.</summary>
 /// <param name="original">The whole file.</param>
-internal delegate TiffBlock LargestBlock(ReadOnlySpan<byte> original);
+internal delegate HeldBlock LargestBlock(ReadOnlySpan<byte> original);
 
 internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprightImageDecoder
 {
@@ -56,7 +56,8 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
             settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
 
-        var image = new UprightImage(new MagickImage(), await memory.ReserveAsync(EstimatedBytes(original, kind, pixels), ct));
+        var reservation = await memory.ReserveAsync(EstimatedBytes(original, kind, pixels), ct);
+        var image = new UprightImage(new MagickImage(), reservation);
         try
         {
             BlamingTheFile(() => image.Pixels.Read(visible, settings));

@@ -55,11 +55,25 @@ public sealed class PictureMemoryTests : IAsyncDisposable
         HasToWait("waiting", 70);
 
         held["second"].Dispose();
-        timeline.Record("40 free");
         held["first"].Dispose();
 
-        await timeline.ExpectAsync(new Called("40 free"), new Called("waiting"));
+        await timeline.ExpectAsync(new Called("waiting"));
         await memory.ShouldHaveFreeAsync(30);
+    }
+
+    [Fact]
+    public async Task ReserveAsync_TooLittleReturned_IsNotGrantedAsync()
+    {
+        using var giveUp = new CancellationTokenSource();
+        await GrantedAtOnceAsync("first", 60);
+        await GrantedAtOnceAsync("second", 40);
+        HasToWait("waiting", 41, giveUp);
+
+        held["second"].Dispose();
+        await giveUp.CancelAsync();
+
+        await timeline.ExpectAsync(new Called("waiting gave up"));
+        await memory.ShouldHaveFreeAsync(40);
     }
 
     [Fact]
@@ -72,13 +86,14 @@ public sealed class PictureMemoryTests : IAsyncDisposable
 
         foreach (var picture in running)
         {
-            HasToWait($"small after {picture}", 10);
+            HasToWait("small", 10);
             held[picture].Dispose();
         }
 
         await timeline.ExpectAsync(new Called("large"));
-        HasToWait("small, last", 100);
-        timeline.Unread.Should().BeEmpty();
+        held["large"].Dispose();
+        await timeline.ExpectAsync(new Called("small"), new Called("small"), new Called("small"));
+        await memory.ShouldHaveFreeAsync(70);
     }
 
     [Fact]
@@ -161,7 +176,9 @@ public sealed class PictureMemoryTests : IAsyncDisposable
     public async Task ReserveAsync_CancelledOnceGranted_KeepsTheReservationAsync()
     {
         using var stop = new CancellationTokenSource();
-        var reservation = await memory.ReserveAsync(60, stop.Token);
+        var granted = memory.ReserveAsync(60, stop.Token);
+        granted.IsCompleted.Should().BeTrue("it fits and nobody waits");
+        var reservation = await granted;
 
         await stop.CancelAsync();
 
@@ -183,7 +200,7 @@ public sealed class PictureMemoryTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Dispose_WithAWaiter_DoesNotRunItInsideTheFileThatMadeRoomAsync()
+    public async Task Dispose_WithAWaiter_DoesNotContinueItInsideTheDisposeAsync()
     {
         await GrantedAtOnceAsync("first", 100);
         int? disposing = null;

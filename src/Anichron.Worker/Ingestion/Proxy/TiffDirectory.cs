@@ -2,10 +2,10 @@ using System.Buffers.Binary;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-/// <summary>The largest tile or strip of a TIFF, which its decoder holds whole.</summary>
-/// <param name="Pixels">Its pixels, a tile at least as wide as the picture.</param>
+/// <summary>A part of a picture its decoder holds whole, such as a tile or strip of a TIFF.</summary>
+/// <param name="Pixels">Its pixels as held; a TIFF's tile is at least as wide as the picture.</param>
 /// <param name="Bytes">What they take at the file's own sample size.</param>
-internal readonly record struct TiffBlock(ulong Pixels, UInt128 Bytes);
+internal readonly record struct HeldBlock(ulong Pixels, UInt128 Bytes);
 
 /// <summary>What the directory of a TIFF's first picture says of its tiles and strips: what the decoder must hold, and where the tiles' data ends.</summary>
 internal static class TiffDirectory
@@ -50,7 +50,7 @@ internal static class TiffDirectory
 
     /// <summary>The largest tile or strip of the picture.</summary>
     /// <param name="tiff">The whole file.</param>
-    public static TiffBlock LargestBlock(ReadOnlySpan<byte> tiff)
+    public static HeldBlock LargestBlock(ReadOnlySpan<byte> tiff)
     {
         var width = Largest(tiff, tileWidth);
         var length = Largest(tiff, tileLength);
