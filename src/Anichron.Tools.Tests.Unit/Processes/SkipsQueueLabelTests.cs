@@ -57,6 +57,15 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
         return SaysAsync(true, "goes first: issue #5 has the label skips-queue");
     }
 
+    [Fact]
+    public Task AnIssueThePrCloses_IsNamedBeforeTheOneTheBranchNames()
+    {
+        issues = $"{Issue(1364)},{Issue(5)}";
+        pullRequests = PullRequest(7, closes: 5);
+
+        return SaysAsync(true, "goes first: issue #5 has the label skips-queue");
+    }
+
     [Theory]
     [InlineData("fix/1364-one-undo-toast")]
     [InlineData("1364-one-undo-toast")]

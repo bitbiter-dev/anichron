@@ -40,7 +40,7 @@ internal static class HeavyLock
         CancellationToken ct)
     {
         const string dotnet = "dotnet";
-        string[] arguments = [Path.Combine(AppContext.BaseDirectory, "Anichron.Tools.dll"), Tool, Kinds.Single(known => known.Kind == kind).Argument, .. command];
+        string[] arguments = [Path.Combine(AppContext.BaseDirectory, "Anichron.Tools.dll"), Tool, .. Kinds.Where(known => known.Kind == kind).Select(known => known.Argument), .. command];
         return output is null
             ? runner.RunAttachedAsync(dotnet, arguments, workingDirectory, environment, ct)
             : runner.StreamAsync(dotnet, arguments, workingDirectory, environment, output, ct);

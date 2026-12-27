@@ -377,6 +377,29 @@ public sealed class LockQueueTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARun_JoinsAfterTheLastTicket_ThoughEarlierNumbersAreFree()
+    {
+        var (first, second) = await HoldBothSlotsAsync();
+        var last = heavy.JoinOlder();
+        await second.FinishAsync();
+
+        var run = await heavy.JoinAsync("run");
+
+        heavy.Directory.Tickets().Should().Equal(new Ticket(1, first.Owner), new Ticket(3, last), new Ticket(4, run.Owner));
+    }
+
+    [Fact]
+    public async Task AHolderThatNamesNoCommand_IsNamedByItsProcess()
+    {
+        var holder = heavy.JoinOlder();
+        heavy.JoinOlder();
+
+        var run = await heavy.JoinAsync("run");
+
+        run.Lines.Should().Equal($"waiting for the heavy lock, behind 2, held by process {Ticket.IdOf(holder)}: ");
+    }
+
+    [Fact]
     public async Task ARun_WaitsWhileAnotherIsInTheQueuesCriticalSection()
     {
         SceneRun run;

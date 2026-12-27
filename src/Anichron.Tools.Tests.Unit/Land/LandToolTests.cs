@@ -261,4 +261,30 @@ public sealed class LandToolTests : IAsyncDisposable
         ownersAtTheEnd.Should().Be(1);
         scene.Owners.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task ALanding_QueuesUnderTheLandLock_NamingItsWorktree()
+    {
+        using var common = new ScratchDirectory(Path.GetTempPath(), "land-tool-");
+        var command = Path.Combine(common.Path, "anichron-locks", "land.queue", $"{Environment.ProcessId}.command");
+        string? queuedAs = null;
+        var runner = new ScriptedRunner(call =>
+        {
+            if (call.FileName == "ps")
+                return ScriptedRunner.Ok($"{Environment.ProcessId} Sun Dec 27 18:54:20 2026\n");
+            if (call.Arguments.Contains("--git-common-dir"))
+                return ScriptedRunner.Ok($"{common.Path}\n");
+            if (!call.Arguments.Contains("symbolic-ref"))
+                return ScriptedRunner.Ok("/repo\n");
+            queuedAs = File.ReadAllText(command);
+            return new ProcessResult(1, "", "");
+        });
+
+        var code = await ToolCommand.RunAsync(
+            ["land"], new ToolSeams(runner, "/repo", timeline.Clock, _ => null, log, log), () => Dispatched.SignalCode, CancellationToken.None);
+
+        code.Should().Be(2);
+        queuedAs.Should().Be("scripts/land.sh in /repo\n");
+        File.Exists(command).Should().BeFalse();
+    }
 }

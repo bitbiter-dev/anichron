@@ -22,8 +22,14 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
 
     public async Task EndAsync(CancellationToken ct)
     {
-        while (!await StartsAsync(ct) && !(await LabelChangedAsync(ct) && await StartsAsync(ct)))
-            await Task.Delay(TurnOrder.NextLook(own, poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
+        while (!await StartsAsync(ct))
+        {
+            var before = own;
+            await ReadLabelWhenDueAsync(ct);
+            if (own == before)
+                await Task.Delay(TurnOrder.NextLook(own, poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
+        }
+
         if (place is not null)
             await SayAsync(WaitingLine.End(machineLock.Name));
     }
@@ -40,20 +46,18 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         return false;
     }
 
-    /// <summary>Reads the label when it is time to, says what changed, and returns whether the run's place may have.</summary>
+    /// <summary>Reads the label when it is time to, and says what changed.</summary>
     /// <param name="ct">A signal.</param>
-    private async Task<bool> LabelChangedAsync(CancellationToken ct)
+    private async Task ReadLabelWhenDueAsync(CancellationToken ct)
     {
         if (seams.Clock.GetUtcNow() < nextReading)
-            return false;
+            return;
         var reading = await seams.ReadLabel(ct);
-        nextReading = seams.Clock.GetUtcNow() + (reading.Answered ? LabelInterval : TimeSpan.Zero);
+        nextReading = seams.Clock.GetUtcNow() + (reading.Answered ? LabelInterval : poll);
         if (reading.Says != label)
             await SayAsync(reading.Says + reading.Reason);
         label = reading.Says;
-        var before = own;
         own = own with { Labelled = reading.Labelled };
-        return own != before;
     }
 
     /// <summary>Looks at the queue once: <c>null</c> when the run starts, otherwise the line that says its place.</summary>

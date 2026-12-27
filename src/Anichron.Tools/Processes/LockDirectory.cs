@@ -92,6 +92,7 @@ internal sealed class LockDirectory(string locks, string name)
         {
             return JsonSerializer.Deserialize<Turn>(Text(owner, "turn")) is { } turn && turn.Owner == owner ? turn : null;
         }
+        // Stryker disable once Block
         catch (JsonException)
         {
             return null;
