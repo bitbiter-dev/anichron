@@ -153,21 +153,34 @@ public sealed class MagickImageDecoderTests
     }
 
     [Theory]
-    [InlineData("iphone-4732.heic")]
-    [InlineData("burst-4386.jpg")]
-    [InlineData("exif-image.webp")]
-    [InlineData("exif-image.png")]
-    [InlineData("exif-image.gif")]
-    [InlineData("exif-image.bmp")]
-    [InlineData("exif-image.avif")]
-    public async Task DecodeAsync_SampleCutToHalf_ThrowsThatItsDataIsIncompleteAsync(string fixture)
+    [InlineData("iphone-4732.heic", typeof(IncompleteImageException))]
+    [InlineData("burst-4386.jpg", typeof(IncompleteImageException))]
+    [InlineData("exif-image.webp", typeof(IncompleteImageException))]
+    [InlineData("exif-image.png", typeof(IncompleteImageException))]
+    [InlineData("exif-image.gif", typeof(IncompleteImageException))]
+    [InlineData("exif-image.bmp", typeof(IncompleteImageException))]
+    [InlineData("exif-image.avif", typeof(IncompleteImageException))]
+    [InlineData("exif-image.tiff", typeof(UnreadableImageException))]
+    public async Task DecodeAsync_SampleCutToHalf_ThrowsThatTheFileIsBrokenAsync(string fixture, Type expected)
     {
         var original = EmbeddedFixtures.Read(fixture);
 
         var act = () => DecodeAsync(original[..(original.Length / 2)]);
 
-        await act.Should().ThrowAsync<IncompleteImageException>();
+        (await act.Should().ThrowAsync<Exception>()).Which.Should().BeOfType(expected);
     }
+
+    [Theory]
+    [InlineData("Read error on strip 5; got 5868 bytes, expected 7800. `TIFFFillStrip' @ error/tiff.c/TIFFErrors/571", true)]
+    [InlineData("Failed to allocate space for list of custom values. `TIFFReadDirectory' @ error/tiff.c/TIFFErrors/571", false)]
+    [InlineData("Out of memory (TIFF structure). `TIFFClientOpen' @ error/tiff.c/TIFFErrors/571", false)]
+    [InlineData("No space for LogLuv state block. `LogLuvInitState' @ error/tiff.c/TIFFErrors/571", false)]
+    public void BlamesTheFile_CoderError_UnlessMemoryRanOut(string message, bool blamed)
+        => MagickImageDecoder.BlamesTheFile(new MagickCoderErrorException(message)).Should().Be(blamed);
+
+    [Fact]
+    public void BlamesTheFile_ResourceLimitError_IsNotTheFiles()
+        => MagickImageDecoder.BlamesTheFile(new MagickResourceLimitErrorException("cache resources exhausted")).Should().BeFalse();
 
     [Theory]
     [InlineData("FFD8FFD9")]

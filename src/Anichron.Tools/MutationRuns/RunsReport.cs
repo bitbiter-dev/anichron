@@ -46,17 +46,20 @@ internal static class RunsReport
 
     private static IEnumerable<string> NothingNew(IReadOnlyList<RanStep> steps)
     {
-        var finished = new HashSet<(string Project, string Kind, string Inputs)>();
+        var passed = new HashSet<(string Project, string Kind, string Inputs)>();
         var reasons = new List<(string Reason, RanStep Ran)>();
         foreach (var ran in steps)
         {
             var step = ran.Step;
             if (step.ExitCode is null)
                 reasons.Add(("stopped before it ended", ran));
-            else if (step.Inputs is { } inputs && !finished.Add((step.Project, step.Kind, inputs)))
-                reasons.Add(("nothing it reads had changed since it last ended", ran));
+            else if (step.Inputs is { } inputs && passed.Contains((step.Project, step.Kind, inputs)))
+                reasons.Add(("nothing it is built from had changed since it last passed", ran));
             else if (step.Kind != MutationStep.UnitTests && step.Tested == 0)
                 reasons.Add(("it tested no mutant", ran));
+
+            if (step is { ExitCode: 0, Inputs: { } passedOn })
+                passed.Add((step.Project, step.Kind, passedOn));
         }
 
         return TextTable.Of(
@@ -91,9 +94,9 @@ internal static class RunsReport
 
     private static IEnumerable<string> MachineStates(IReadOnlyList<RanStep> steps)
         => TextTable.Of(
-            "Mutation by the state of the machine through most of the step",
+            "Whole projects mutated, by the state of the machine through most of the step",
             ["project", "thermal pressure", "other heavy commands", "power", "times", "before the mutants, each", "seconds per mutant", "cores used", "load"],
-            steps.Where(ran => ran.Step.Kind == MutationStep.Mutation && ran.Step.Tested > 0)
+            steps.Where(ran => ran.Step is { Kind: MutationStep.Mutation, Whole: not null, Tested: > 0 })
                 .GroupBy(ran => (
                     ran.Step.Project,
                     Thermal: Mostly(ran, sample => sample.Thermal is { } level ? level != Machine.ThermalLevels[0] : null),
@@ -111,7 +114,7 @@ internal static class RunsReport
                     group.Key.Power,
                     Count(group),
                     Breakdown.Time(group.Average(ran => ran.Step.WorkSeconds - ran.Step.SecondsIn(PhaseNames.Mutants))),
-                    Tenths(group.Sum(ran => ran.Step.SecondsIn(PhaseNames.Mutants)), group.Sum(ran => ran.Step.Tested)),
+                    Ratio(group.Sum(ran => ran.Step.SecondsIn(PhaseNames.Mutants)), group.Sum(ran => ran.Step.Tested), "0.00"),
                     Cores(group),
                     group.SelectMany(ran => ran.Step.AtWork).Average(sample => sample.Load) is { } load ? Tenths(load, 1) : unknown,
                 ]));
@@ -134,11 +137,13 @@ internal static class RunsReport
 
     private static string Cores(IEnumerable<RanStep> steps)
     {
-        var ended = steps.ToList();
+        var ended = steps.Where(ran => ran.Step.ExitCode is not null).ToList();
         return Tenths(ended.Sum(ran => ran.Step.ProcessorSeconds), ended.Sum(ran => ran.Step.WorkSeconds));
     }
 
-    private static string Tenths(double sum, double by) => by > 0 ? (sum / by).ToString("0.0", CultureInfo.InvariantCulture) : unknown;
+    private static string Tenths(double sum, double by) => Ratio(sum, by, "0.0");
+
+    private static string Ratio(double sum, double by, string format) => by > 0 ? (sum / by).ToString(format, CultureInfo.InvariantCulture) : unknown;
 
     private static bool? Mostly(RanStep ran, Func<MachineSample, bool?> state)
     {

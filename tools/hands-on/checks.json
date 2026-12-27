@@ -197,7 +197,7 @@
         },
         {
           "id": "session.reset-elsewhere",
-          "text": "Signed in as alice here, reset her passphrase as admin on another device and at once sign out here: the sign-in screen shows, and neither Back nor reopening shows her memories. Sign in with the temporary passphrase and set her testbed one again.",
+          "text": "Signed in as alice here with Sign out in view, reset her passphrase as admin on another device, then sign out here: the sign-in screen shows, and neither Back nor reopening shows her memories. When the sign-in screen is there before you sign out, the app noticed the reset first and this check hasn't run: sign in with the temporary passphrase, set her testbed one again and start over. At the end, do the same.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
           "refs": ["#1185", "#1211"]

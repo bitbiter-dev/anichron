@@ -69,6 +69,10 @@ const snippets = {
     "import { default as createClient } from 'openapi-fetch';\nexport const f = createClient;",
     'the client it is handed',
   ],
+  ownPathClient: [
+    "import { createPathBasedClient } from 'openapi-fetch';\nexport const f = createPathBasedClient;",
+    'the client it is handed',
+  ],
   everyPath: [
     "import type { Client } from 'openapi-fetch';\nimport type { components, paths } from '../generated/v1';\nexport type F = [Client<paths>, components];",
     'the client it is handed',
@@ -588,12 +592,9 @@ const routerContext: readonly Snippet[] = [
   'routeContextImport',
 ];
 
-const adminCalls: readonly Snippet[] = [
-  'ownClient',
-  'ownClientNamed',
-  'everyPath',
-  'everyPathNamespace',
-];
+const ownClient: readonly Snippet[] = ['ownClient', 'ownClientNamed', 'ownPathClient'];
+
+const everyPath: readonly Snippet[] = ['everyPath', 'everyPathNamespace'];
 
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
 
@@ -628,6 +629,7 @@ const everywhere: readonly Snippet[] = [
   'scalePressed',
   ...interaction,
   'glass',
+  ...ownClient,
   'useForm',
   'pagedQuery',
   'memoryGrid',
@@ -707,11 +709,19 @@ for (const hook of contextReaders)
 check('src/shared/x.test.ts', ['timers'], routerContext);
 check(
   'src/api/admin/x.ts',
-  [...adminCalls, 'networkGlobal', 'networkProperty', 'visibilityState'],
+  [...ownClient, ...everyPath, 'networkGlobal', 'networkProperty', 'visibilityState'],
   ['handedClient'],
 );
-check('src/api/admin/paths.ts', ['networkGlobal', 'networkProperty', 'zodClassic'], adminCalls);
-check('src/api/x.ts', [], adminCalls);
+check(
+  'src/api/admin/paths.ts',
+  [...ownClient, 'networkGlobal', 'networkProperty', 'zodClassic'],
+  everyPath,
+);
+check('src/api/x.ts', ownClient, everyPath);
+for (const file of ['src/api/client.ts', 'src/api/x.test.ts', 'src/test/x.test.ts'])
+  check(file, ['zodClassic'], ownClient);
+for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx', 'src/app/x.ts', 'src/design/x.ts'])
+  check(file, ownClient, []);
 check(
   'src/features/x/X.tsx',
   [

@@ -32,7 +32,7 @@ internal sealed record FileResult(string File, int Killed, int Survived, int Unc
             .Where(mutant => Tally.IsValid(mutant.Status) || Tally.IsErrored(mutant.Status))
             .ToList();
         return new FileResult(
-            file, With("Killed"), With("Survived"), With("NoCoverage"), With("Timeout"), counted.Count(mutant => Tally.IsErrored(mutant.Status)), counted.Sum(mutant => mutant.Tests));
+            file, With("Killed"), With("Survived"), counted.Count(mutant => Tally.IsUncovered(mutant.Status)), With("Timeout"), counted.Count(mutant => Tally.IsErrored(mutant.Status)), counted.Sum(mutant => mutant.Tests));
 
         int With(string status) => counted.Count(mutant => mutant.Status == status);
     }

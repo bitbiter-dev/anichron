@@ -1,5 +1,6 @@
 using ImageMagick;
 using ImageMagick.Formats;
+using System.Text.RegularExpressions;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
@@ -14,7 +15,7 @@ internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 /// <param name="original">The whole file.</param>
 internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
 
-internal sealed class MagickImageDecoder : IUprightImageDecoder
+internal sealed partial class MagickImageDecoder : IUprightImageDecoder
 {
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
@@ -88,11 +89,23 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
                 settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
             return new MagickImage(original, settings);
         }
-        catch (MagickCorruptImageErrorException ex)
+        catch (MagickErrorException ex) when (BlamesTheFile(ex))
         {
             throw new UnreadableImageException(ex.Message, ex);
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="error"/> comes from the file, not from this machine. libtiff reports a broken file and
+    /// memory it cannot get as the same type, told apart only by the message.
+    /// </summary>
+    /// <param name="error">What Magick threw.</param>
+    internal static bool BlamesTheFile(MagickErrorException error)
+        => error is MagickCorruptImageErrorException
+            || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message));
+
+    [GeneratedRegex("memory|alloc|no space", RegexOptions.IgnoreCase)]
+    private static partial Regex OutOfMemory();
 
     private static void EnsureWithinBudget(ulong pixels)
     {

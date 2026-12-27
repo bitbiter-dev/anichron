@@ -73,10 +73,28 @@ public sealed class RunsReportTests
                 Run(4, first with { Project = "Other" }, first with { Results = [], ExitCode = 1 }, Mutation("Other", 5, 0), Mutation("App", 1, 1, Killed("a.cs", 1)), Mutation("App", 1, 1, Killed("a.cs", 1))))
             .Should().Equal(
                 "reason|project|step|times|time",
-                "nothing it reads had changed since it last ended|App|mutation|2|1m 40s",
+                "nothing it is built from had changed since it last passed|App|mutation|2|1m 40s",
                 "stopped before it ended|App|mutation|1|1m 00s",
-                "nothing it reads had changed since it last ended|App|unit tests|1|0m 07s",
+                "nothing it is built from had changed since it last passed|App|unit tests|1|0m 07s",
                 "it tested no mutant|Other|mutation|1|0m 05s");
+    }
+
+    [Fact]
+    public void ARerunAfterAFailedStep_WasNeeded()
+    {
+        var tests = Step("App", MutationStep.UnitTests, new Phase("tests", 7)) with { Inputs = "f00d" };
+
+        Table("Steps that measured nothing new", Run(2, tests with { ExitCode = 1 }, tests with { ExitCode = 1 }, tests)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AStoppedStep_IsLeftOutOfTheCoresUsed()
+    {
+        var step = Mutation("App", 10, 50) with { ProcessorSeconds = 180 };
+
+        Table("Time by project", Run(2, step, step with { ProcessorSeconds = 1, ExitCode = null }), Run(3, step with { Project = "Other", ExitCode = null }))
+            .Should().Contain(row => row.StartsWith("App|mutation|2|2m 00s|0|3.0|", StringComparison.Ordinal))
+            .And.Contain(row => row.StartsWith("Other|mutation|1|1m 00s|0|-|", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -103,10 +121,10 @@ public sealed class RunsReportTests
     [Fact]
     public void TheMachine_IsComparedPerProject_ByItsStateThroughMostOfTheStep()
     {
-        var step = Mutation("App", 30, 60, Killed("a.cs", 40)) with { ProcessorSeconds = 270 };
+        var step = Mutation("App", 30, 60, Killed("a.cs", 40)) with { ProcessorSeconds = 270, Whole = "asked for" };
 
         Table(
-                "Mutation by the state of the machine",
+                "Whole projects mutated",
                 Run(2, step with { Machine = Samples((15, "nominal", 2, 0), (30, "nominal", 4, 0), (45, "heavy", 6, 1)) }),
                 Run(3, step with
                 {
@@ -114,21 +132,25 @@ public sealed class RunsReportTests
                     Machine = Samples((15, "nominal", 90, 3), (30, "nominal", 90, 3), (45, "moderate", 5.04, 1), (60, "heavy", null, 2), (75, "nominal", 5.04, 0)),
                 }),
                 Run(4, step with { Machine = Samples((15, "nominal", 1, 0), (30, "heavy", 1, 1)) }) with { Power = "low" },
-                Run(5, step, step with { Results = [] }, step with { Kind = MutationStep.Rerun }),
+                Run(5, step, step with { Results = [] }, step with { Kind = MutationStep.Rerun }, step with { Whole = null }),
                 Run(6, step with { Project = "Aardvark", Phases = [new Phase("build", 10), new Phase("mutants", 20)] }),
                 Run(7, step with { Machine = Samples((15, "nominal", 2, 1)) }))
             .Should().Equal(
                 "project|thermal pressure|other heavy commands|power|times|before the mutants, each|seconds per mutant|cores used|load",
-                "Aardvark|-|-|-|1|0m 10s|0.5|9.0|-",
-                "App|-|-|-|1|0m 30s|1.5|3.0|-",
-                "App|nominal|no|-|1|0m 30s|1.5|3.0|4.0",
-                "App|nominal|no|low|1|0m 30s|1.5|3.0|1.0",
-                "App|nominal|yes|-|1|0m 30s|1.5|3.0|2.0",
-                "App|raised|yes|-|1|0m 50s|2.5|1.8|5.0");
+                "Aardvark|-|-|-|1|0m 10s|0.50|9.0|-",
+                "App|-|-|-|1|0m 30s|1.50|3.0|-",
+                "App|nominal|no|-|1|0m 30s|1.50|3.0|4.0",
+                "App|nominal|no|low|1|0m 30s|1.50|3.0|1.0",
+                "App|nominal|yes|-|1|0m 30s|1.50|3.0|2.0",
+                "App|raised|yes|-|1|0m 50s|2.50|1.8|5.0");
     }
 
     [Fact]
     public void TheMachinesRows_AverageTheStepsInTheSameState()
-        => Table("Mutation by the state of the machine", Run(2, Mutation("App", 10, 60, Killed("a.cs", 10)), Mutation("App", 30, 20, Killed("a.cs", 30))))[1]
-            .Should().Be("App|-|-|-|2|0m 20s|2.0|0.0|-");
+    {
+        var ran = Mutation("App", 10, 60, Killed("a.cs", 10)) with { Whole = "asked for" };
+        var other = Mutation("App", 30, 21, Killed("a.cs", 30)) with { Whole = "a helper changed" };
+
+        Table("Whole projects mutated", Run(2, ran, other))[1].Should().Be("App|-|-|-|2|0m 20s|2.03|0.0|-");
+    }
 }

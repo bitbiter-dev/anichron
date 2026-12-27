@@ -28,13 +28,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
         int? exitCode = null;
         try
         {
-            exitCode = await run();
-            return exitCode.Value;
-        }
-        catch (ToolStopException stop) when (!ct.IsCancellationRequested)
-        {
-            exitCode = stop.ExitCode;
-            throw;
+            return await EndAsync(run, code => exitCode = code, ct);
         }
         finally
         {
@@ -55,7 +49,9 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
         if (recording is not { } open)
             return await command(step.Unrecorded);
 
-        var before = await TryAsync(() => git.FingerprintAsync(step.Inputs, step.Files, ct));
+        var pathspecs = await TryAsync(() => Task.FromResult(step.Inputs()));
+        var before = await FingerprintAsync(ct);
+        var readResults = await TryAsync(() => Task.FromResult(step.Results()));
         var usedBefore = processorTime();
         using var ended = new CancellationTokenSource();
         var samples = TryAsync(() => SampleAsync(open.Machine, ended.Token));
@@ -63,20 +59,43 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
         int? exitCode = null;
         try
         {
-            exitCode = await command(new TeeWriter(seams.Output, phases));
-            return exitCode.Value;
+            return await EndAsync(() => command(new TeeWriter(seams.Output, phases)), code => exitCode = code, ct);
         }
         finally
         {
             var spent = phases.End();
             var used = Math.Round((processorTime() - usedBefore).TotalSeconds, 1);
             await ended.CancelAsync();
-            var inputs = before is not null && exitCode is not null
-                && await TryAsync(() => git.FingerprintAsync(step.Inputs, step.Files, CancellationToken.None)) == before ? before : null;
-            var results = await TryAsync(() => Task.FromResult(step.Results()));
+            var inputs = before is not null && exitCode is not null && await FingerprintAsync(CancellationToken.None) == before ? before : null;
+            var results = readResults is null ? null : await TryAsync(() => Task.FromResult(readResults()));
             var recorded = new MutationStep(
                 step.Project, step.Kind, step.Whole, step.Files, inputs, spent, used, await samples ?? [], results ?? [], exitCode);
             await SaveAsync(open, open.Run with { Steps = [.. open.Run.Steps, recorded] });
+        }
+
+        async Task<string?> FingerprintAsync(CancellationToken token)
+            => pathspecs is null ? null : await TryAsync(() => git.FingerprintAsync(pathspecs, step.Files, token));
+    }
+
+    /// <summary>
+    /// Runs <paramref name="run"/> and tells <paramref name="ended"/> its exit code, or an error's. A signal's end it
+    /// does not tell.
+    /// </summary>
+    /// <param name="run">The run or step.</param>
+    /// <param name="ended">Takes the exit code.</param>
+    /// <param name="ct">A signal.</param>
+    private static async Task<int> EndAsync(Func<Task<int>> run, Action<int> ended, CancellationToken ct)
+    {
+        try
+        {
+            var exitCode = await run();
+            ended(exitCode);
+            return exitCode;
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            ended(error is ToolStopException stop ? stop.ExitCode : MutationRun.Failed);
+            throw;
         }
     }
 

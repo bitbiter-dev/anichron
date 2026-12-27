@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -46,7 +47,12 @@ const inside = [
   'export const all = (c: Client<paths>): Client<AdminPaths> => c;',
 ].join('\n');
 
+const router = resolve('src/app/router.tsx');
+const adminLoader = 'return deps.item ? linkedItem(api, ';
+const readingMedia = `void api.flashbacks;\n      ${adminLoader}`;
+
 const sources = new Map<string, string>([
+  [router, readFileSync(router, 'utf8').replace(adminLoader, readingMedia)],
   ...Object.entries(outside).map(([name, code]): [string, string] => [
     plantedCall(name),
     `${callHeader}\n${code}\n`,
@@ -98,6 +104,12 @@ for (const name of Object.keys(shapes))
 
 void test('an admin screen reading the admin areas compiles', () => {
   assert.deepEqual(errors(planted('allowed')), []);
+});
+
+void test("an admin route's loader reading a media area fails to compile", () => {
+  assert.deepEqual(errors(router), [
+    "TS2339 Property 'flashbacks' does not exist on type 'AdminClient'.",
+  ]);
 });
 
 for (const name of Object.keys(outside))

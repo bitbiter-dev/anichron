@@ -25,13 +25,11 @@ done <<<"$1"
 [ "${#shas[@]}" -eq 1 ] || die "not exactly one sha- tag in: $1"
 published="${shas[0]}"
 
-errors=$(mktemp)
-trap 'rm -f "$errors"' EXIT
-if ! digest=$(docker buildx imagetools inspect "$published" --format '{{json .Manifest}}' 2>"$errors" | jq -er .digest 2>>"$errors"); then
-  grep -q 'not found' "$errors" || die "cannot tell whether $published exists. docker: $(cat "$errors")"
+digest=$("$(dirname "${BASH_SOURCE[0]}")/image-digest.sh" "$published") || {
+  [ "$?" -eq 3 ] || exit 1
   echo 'kept=false'
   exit 0
-fi
+}
 echo "$published is published already, so it stays: $digest" >&2
 for tag in "${others[@]}"; do
   docker buildx imagetools create -t "$tag" "${published%:*}@$digest" >&2 || die "cannot tag $tag"

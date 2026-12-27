@@ -23,7 +23,11 @@ internal sealed record Tally(int Detected, int Total)
 
     /// <summary>Whether <paramref name="status"/> counts: detected, survived or not covered.</summary>
     /// <param name="status">A mutant's status.</param>
-    public static bool IsValid(string status) => IsDetected(status) || status is "Survived" or "NoCoverage";
+    public static bool IsValid(string status) => IsDetected(status) || status == "Survived" || IsUncovered(status);
+
+    /// <summary>Whether <paramref name="status"/> is a mutant's that no test covers.</summary>
+    /// <param name="status">A mutant's status.</param>
+    public static bool IsUncovered(string status) => status == "NoCoverage";
 
     /// <summary>Whether <paramref name="status"/> is a mutant the run had not finished with.</summary>
     /// <param name="status">A mutant's status.</param>

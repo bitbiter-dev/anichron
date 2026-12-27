@@ -199,12 +199,19 @@ const contextImports = (message) => [
 const adminCall =
   'An admin data call goes through the client it is handed, a Client<AdminPaths> (src/api/admin/paths.ts), which knows only the admin paths (ADR 0033).';
 const adminCallImports = [
-  { name: 'openapi-fetch', importNames: ['default'], message: adminCall },
   { regex: '(^|/)generated/v1$', importNames: ['paths'], message: adminCall },
 ];
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
+  ownClient: [
+    {
+      name: 'openapi-fetch',
+      importNames: ['default', 'createPathBasedClient'],
+      message:
+        'The API client is built in src/api/client.ts alone; a data call goes through the client it is handed.',
+    },
+  ],
   effects: [{ name: 'react', importNames: effectHooks, message: noEffects }],
   useForm: [
     {
@@ -423,6 +430,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/api/client.ts', 'src/api/**/*.test.ts'],
+    rules: { 'no-restricted-imports': imports({ exempt: ['ownClient'] }) },
+  },
+  {
     files: ['src/features/admin/**/*.{ts,tsx}'],
     ignores: [...tests, 'src/features/admin/use-admin-context.ts'],
     rules: {
@@ -531,7 +542,7 @@ export default defineConfig([
     rules: {
       'no-restricted-syntax': syntax({ exempt: ['visibility', 'motion'] }),
       'no-restricted-properties': properties({ exempt: ['timers'] }),
-      'no-restricted-imports': imports({ exempt: ['userEvent'] }),
+      'no-restricted-imports': imports({ exempt: ['userEvent', 'ownClient'] }),
     },
   },
   {
