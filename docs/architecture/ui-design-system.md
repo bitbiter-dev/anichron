@@ -75,6 +75,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A burst's frames are a history entry of the story's route, its `burst` search param, which the story follows (`frames-entry.ts`). They close by the rule with the story as parent. Entering the route drops the param (`dropFrames`), and so does a forward to a burst the story has moved past.
 - A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
+- **One finger at a time:** in a Viewer and on a list one can select in, no other finger counts while the first is down (`src/shared/first-finger.ts`).
 - **A long press** selects no text, lifts no link or picture to drag, and shows no preview, callout or menu, except in text fields and `pre`: `src/app/base.css`, guarded by `selection` in `eslint.config.js`. Android's touch menu is stopped outside them in `src/app/long-press.ts`; a mouse keeps its own.
 
 ## Motion and focus

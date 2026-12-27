@@ -34,6 +34,7 @@ import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxi
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
+import { secondFinger } from '../../test/second-finger';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -2185,7 +2186,7 @@ describe('a Live Photo', () => {
       expect(showing()).toBe(preview(ids.a2025));
       await fire('playing');
 
-      fireEvent.pointerUp(window);
+      fireEvent.pointerUp(window, { pointerId: 1 });
       await advance(0);
 
       expect(video()).toBeVisible();
@@ -3664,6 +3665,118 @@ describe('pulling a story down', () => {
   });
 });
 
+describe('a second finger in a story', () => {
+  const elsewhere = { clientX: 700, clientY: 300 };
+  const firstFinger = {
+    clientX: 200,
+    clientY: 300,
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    pointerType: 'touch',
+  };
+  const close = () => within(story()).queryByRole('button', { name: 'Close' });
+
+  async function openMiddleYear() {
+    await openStory('/day/2026-11-11?year=2023');
+    await shown();
+  }
+
+  describe.each([
+    ['sideways, short of the next memory', -30, 0],
+    ['down, short of closing', 0, 50],
+  ])('while the first drags %s', (_, x, y) => {
+    it('does nothing with a tap, on a zone or a button', async () => {
+      await openMiddleYear();
+      const release = await drag(x, y);
+
+      await secondFinger(elsewhere).tap(button('Next'));
+      await secondFinger(elsewhere).tap(button('Previous'));
+      await secondFinger(elsewhere).tap(button('Close'));
+
+      expect(showing()).toBe(preview(ids.a2023));
+      await release();
+      expect(showing()).toBe(preview(ids.a2023));
+    });
+
+    it('does nothing with a hold', async () => {
+      await openMiddleYear();
+      const release = await drag(x, y);
+
+      const second = secondFinger(elsewhere);
+      second.down(button('Next'));
+      await advance(600);
+
+      expect(close()).toBeVisible();
+      await second.lift(button('Next'));
+      await release();
+      expect(showing()).toBe(preview(ids.a2023));
+    });
+
+    it('does nothing with a swipe', async () => {
+      await openMiddleYear();
+      const release = await drag(x, y);
+
+      const second = secondFinger(elsewhere);
+      second.down(button('Next'));
+      second.move({ clientX: 300, clientY: 300 });
+      await advance(16);
+      await second.lift(button('Next'));
+
+      await release();
+      expect(showing()).toBe(preview(ids.a2023));
+    });
+  });
+
+  it('does not end the hold of the first', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+    await advance(600);
+    expect(close()).toBeNull();
+
+    await secondFinger(elsewhere).tap(button('Next'));
+    expect(close()).toBeNull();
+
+    fireEvent.pointerUp(middle(), firstFinger);
+    await advance(0);
+    expect(close()).toBeVisible();
+    expect(showing()).toBe(preview(ids.a2023));
+  });
+
+  it('leaves the next touch to work once the first has lifted, even while it still rests', async () => {
+    await openMiddleYear();
+    const release = await drag(-30, 0);
+    secondFinger(elsewhere).down(button('Next'));
+    await release();
+
+    await secondFinger(elsewhere, 3).tap(button('Next'));
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+
+  it('works as usual once the browser has cancelled the first', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+    fireEvent.pointerCancel(middle(), firstFinger);
+
+    await secondFinger(elsewhere).tap(button('Next'));
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+
+  it('works as usual after a lift that never came, once a new first finger lands', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+
+    const landed = { ...firstFinger, pointerId: 5 };
+    fireEvent.pointerDown(button('Next'), landed);
+    fireEvent.pointerUp(button('Next'), landed);
+    await advance(100);
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+});
+
 describe('pausing a story', () => {
   it('focuses the pause button when the story opens', async () => {
     await openLanding();
@@ -3895,7 +4008,7 @@ describe('pausing a story', () => {
     await user().pointer({ keys: '[MouseLeft>]', target: button('Next') });
     await advance(10_000);
 
-    fireEvent.pointerCancel(window);
+    fireEvent.pointerCancel(window, { pointerId: 1 });
     await advance(4499);
     expect(showing()).toBe(preview(ids.a2025));
     expect(button('Pause')).toBeVisible();
@@ -3927,7 +4040,7 @@ describe('pausing a story', () => {
     await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
 
     await user().click(button('Pause'));
-    fireEvent.pointerUp(window);
+    fireEvent.pointerUp(window, { pointerId: 1 });
     await advance(30_000);
 
     expect(showing()).toBe(preview(ids.a2025));
@@ -3943,7 +4056,7 @@ describe('pausing a story', () => {
     await advance(0);
     const closed = router.history.location.state.__TSR_key;
 
-    fireEvent.pointerUp(window);
+    fireEvent.pointerUp(window, { pointerId: 1 });
     await advance(5000);
 
     expect(router.history.location.state.__TSR_key).toBe(closed);
@@ -5499,6 +5612,16 @@ describe('a burst', () => {
     expect(showing()).toBe(preview(ids.a2025));
     await advance(5000);
     expect(showing()).toBe(preview(ids.b2025));
+  });
+
+  it('ignores a second finger while the first drags a frame', async () => {
+    await opened3();
+    const release = await drag(-30, 0, frames());
+
+    await secondFinger({ clientX: 700, clientY: 300 }).tap(detailsButton('Next'));
+    await release();
+
+    expect(counter()).toHaveTextContent('1 / 3');
   });
 
   it('neither closes nor moves a frame on a short swipe down', async () => {

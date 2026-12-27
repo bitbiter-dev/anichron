@@ -16,6 +16,8 @@ import {
   setHiddenAnswers,
 } from '../../test/handlers/hidden';
 import { drag, swipe } from '../../test/drag';
+import { listen } from '../../shared/listen';
+import { secondFinger } from '../../test/second-finger';
 import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { intoView, outOfViewFromNow, watchedMargins } from '../../test/intersections';
@@ -621,6 +623,42 @@ describe('the viewer', () => {
     await release();
 
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ignores a second finger while the first drags', async () => {
+    server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 17))));
+    await openHidden();
+    await openViewer(tileName(1));
+    const release = await drag(0, 50, middle());
+
+    await secondFinger({ clientX: 700, clientY: 300 }).tap(zone('Next'));
+    await release();
+
+    expect(caption()).toHaveTextContent('Taken Nov 1, 2019');
+    await user().click(zone('Next'));
+    expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
+  });
+
+  it("does not end the first finger's hold with a second one after more memories load", async () => {
+    const next = hold();
+    server.use(laterPagesAfter(next.until, [hidden(1, at(11, 18))], [hidden(2, at(11, 17))]));
+    await openHidden();
+    await openViewer(tileName(1));
+    const first = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+    const unhide = () => within(viewer()).queryByRole('button', { name: 'Unhide' });
+    fireEvent.pointerDown(middle(), first);
+    await advance(600);
+    next.release();
+    await waitFor(() => {
+      expect(neighbours()).toHaveLength(1);
+    });
+
+    await secondFinger({ clientX: 700, clientY: 300 }).tap(zone('Next'));
+    expect(unhide()).toBeNull();
+
+    fireEvent.pointerUp(middle(), first);
+    await advance(0);
+    expect(unhide()).toBeVisible();
   });
 
   it('hides its controls while held', async () => {
@@ -1578,6 +1616,100 @@ describe('painting a run of tiles', () => {
 
     expect(checkedTiles()).toEqual([2, 3, 4].map((day) => tileName(day)));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('with a second finger on the screen', () => {
+    const names = (...days: number[]) => days.map((day) => tileName(day));
+
+    it('selects only what the first drags over, and carries on when the second lifts', async () => {
+      await selectingSix();
+      fireEvent.pointerDown(box(1), onTile(1, 'touch'));
+      fireEvent.pointerMove(document.body, onTile(2, 'touch'));
+
+      const second = secondFinger(onTile(6));
+      second.down(box(6));
+      second.move(onTile(5));
+      expect(checkedTiles()).toEqual(names(1, 2));
+      await second.lift(box(6));
+      second.cancel();
+      expect(checkedTiles()).toEqual(names(1, 2));
+
+      fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+      fireEvent.pointerUp(document.body, onTile(3, 'touch'));
+      expect(checkedTiles()).toEqual(names(1, 2, 3));
+    });
+
+    it('selects nothing from its tap on a tile or on Select all', async () => {
+      await selectingSix();
+      fireEvent.pointerDown(box(1), onTile(1, 'touch'));
+      fireEvent.pointerMove(document.body, onTile(2, 'touch'));
+
+      await secondFinger(onTile(6)).tap(box(6));
+      await secondFinger(onTile(6)).tap(
+        within(topBar()).getByRole('button', { name: 'Select all' }),
+      );
+
+      expect(checkedTiles()).toEqual(names(1, 2));
+    });
+
+    it('lets only the first decide whether it slides or scrolls', async () => {
+      await selectingSix();
+      fireEvent.pointerDown(box(1), onTile(1, 'touch'));
+
+      const second = secondFinger(onTile(6));
+      second.down(box(6));
+      second.move(onTile(5));
+      await second.lift(box(6));
+      expect(checkedTiles()).toEqual([]);
+
+      fireEvent.pointerMove(document.body, onTile(2, 'touch'));
+      expect(checkedTiles()).toEqual(names(1, 2));
+    });
+
+    it('keeps the drag that a long press began to the finger that pressed', async () => {
+      server.use(onePage(...sixOverTwoHeadings()));
+      await openHidden();
+      fireEvent.pointerDown(tile(tileName(2)), onTile(2, 'touch'));
+      await advance(500);
+
+      const second = secondFinger(onTile(6));
+      second.down(box(6));
+      second.move(onTile(5));
+      await second.lift(box(6));
+      expect(checkedTiles()).toEqual(names(2));
+
+      fireEvent.pointerMove(document.body, onTile(3, 'touch'));
+      expect(checkedTiles()).toEqual(names(2, 3));
+    });
+
+    it('stops listening once the page is left, even with the first still down', async () => {
+      server.use(onePage(...sixOverTwoHeadings()));
+      const { router } = await openHidden();
+      fireEvent.pointerDown(tile(tileName(1)), onTile(1, 'touch'));
+      await act(() => router.navigate({ to: '/settings' }));
+      const pressed = vi.fn();
+      const stop = listen(document.body, 'pointerdown', pressed);
+
+      secondFinger(onTile(6)).down(document.body);
+      stop();
+
+      expect(pressed).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the next touch once the first has lifted, even while the second rests', async () => {
+      await selectingSix();
+      fireEvent.pointerDown(box(1), onTile(1, 'touch'));
+      fireEvent.pointerMove(document.body, onTile(2, 'touch'));
+      const second = secondFinger(onTile(6));
+      second.down(box(6));
+      fireEvent.pointerUp(document.body, onTile(2, 'touch'));
+      second.move(onTile(5));
+      expect(checkedTiles()).toEqual(names(1, 2));
+
+      await secondFinger(onTile(4), 3).tap(box(4));
+
+      expect(checkedTiles()).toEqual(names(1, 2, 4));
+    });
   });
 });
 

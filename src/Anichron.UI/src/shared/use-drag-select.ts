@@ -1,6 +1,6 @@
 import { type PointerEvent, useState } from 'react';
+import { createFirstFinger } from './first-finger';
 import { lockPixels } from './frames';
-import { listen } from './listen';
 import { reducesMotion } from './reduced-motion';
 
 const edgePixels = 80;
@@ -54,6 +54,7 @@ function idsIn(list: HTMLElement) {
 }
 
 function createDrag<Base>() {
+  const finger = createFirstFinger();
   let drag: Drag<Base> | null = null;
   let claimed: boolean | undefined;
   let list: HTMLElement | null = null;
@@ -86,8 +87,8 @@ function createDrag<Base>() {
     drag = null;
   }
 
-  function move(current: Drag<Base>, event: Event) {
-    ({ clientX: current.x, clientY: current.y } = event as globalThis.PointerEvent);
+  function move(current: Drag<Base>, event: globalThis.PointerEvent) {
+    ({ clientX: current.x, clientY: current.y } = event);
     follow(current);
     steer(current);
   }
@@ -107,11 +108,11 @@ function createDrag<Base>() {
       stop: () => undefined,
     };
     const stops = [
-      listen(window, 'pointermove', (event) => {
+      finger.listen('pointermove', (event) => {
         move(current, event);
       }),
-      listen(window, 'pointerup', end),
-      listen(window, 'pointercancel', end),
+      finger.listen('pointerup', end),
+      finger.listen('pointercancel', end),
     ];
     // Stryker disable next-line ObjectLiteral
     window.addEventListener('touchmove', holdTouch, { passive: false });
@@ -128,17 +129,16 @@ function createDrag<Base>() {
       for (const stop of stops) stop();
     };
     stops.push(
-      listen(window, 'pointermove', (event) => {
-        const { clientX, clientY } = event as globalThis.PointerEvent;
-        const way = slideOf(clientX - x, clientY - y);
+      finger.listen('pointermove', (event) => {
+        const way = slideOf(event.clientX - x, event.clientY - y);
         if (way === null) return;
         quit();
         if (way === 'scroll') return;
         begin(target, target.begin(index), index, x, y);
         move(drag as Drag<Base>, event);
       }),
-      listen(window, 'pointerup', quit),
-      listen(window, 'pointercancel', quit),
+      finger.listen('pointerup', quit),
+      finger.listen('pointercancel', quit),
     );
   }
 
@@ -147,7 +147,11 @@ function createDrag<Base>() {
     slide,
     attach: (node: HTMLElement | null) => {
       list = node;
-      return end;
+      const stop = finger.attach();
+      return () => {
+        stop();
+        end();
+      };
     },
     pressStart: () => {
       claimed = false;

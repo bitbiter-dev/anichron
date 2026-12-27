@@ -1,5 +1,6 @@
 import { fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { createFirstFinger } from './first-finger';
 import { createGestures, listenToInput, releaseOf, type Sequence } from './viewer';
 
 function sequence(close = vi.fn(), has: Sequence['has'] = () => true) {
@@ -74,7 +75,7 @@ it.each([
   [' ', false, 'middle'],
 ] as const)('takes %j (shift %s) as %s unless the mode has its own key', (key, shiftKey, press) => {
   const browsing = sequence();
-  const stop = listenToInput(browsing);
+  const stop = listenToInput(browsing, createFirstFinger());
 
   fireEvent.keyDown(document, { key, shiftKey });
   stop();
