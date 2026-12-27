@@ -13,6 +13,11 @@ interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overl
   close: () => void;
   label?: string;
   closeFocused?: boolean;
+  edges?: boolean;
+}
+
+function picturesOf({ previous, next }: BrowsingView['viewer']['neighbours']) {
+  return { previous: neighbourOf(previous), next: neighbourOf(next) };
 }
 
 export function BrowsingViewer({
@@ -24,20 +29,19 @@ export function BrowsingViewer({
   slot,
   close,
   closeFocused = true,
+  edges,
   ...props
 }: BrowsingViewerProps) {
   const { t } = useTranslation();
   const { viewer, pause, name } = browsing;
-  const { live, sound, controls, circle, neighbours, ...shown } = viewer;
+  const { live, sound, controls, circle, neighbours, beyond, ...shown } = viewer;
   return (
     <Viewer
       {...shown}
       {...props}
       current={{ ...viewer.current, label: label ?? t(name) }}
-      neighbours={{
-        previous: neighbourOf(neighbours.previous),
-        next: neighbourOf(neighbours.next),
-      }}
+      neighbours={picturesOf(neighbours)}
+      beyond={edges ? picturesOf(beyond) : undefined}
       chrome={() => (
         <>
           <ViewerTop
