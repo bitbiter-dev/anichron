@@ -291,7 +291,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
     [Fact]
     public Task WithoutARecordedRun_ItRefuses() => RefusesAsync(none);
 
-    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "failed", "failed with kills", "failed beside", "old record", "old unit tests", "gone"];
+    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "only tests", "failed", "failed with kills", "failed beside", "old record", "old unit tests", "gone"];
 
     [Theory]
     [MemberData(nameof(Unusable))]
@@ -305,6 +305,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
             "no base" => WithSurvivor with { MergeBase = null },
             "stopped" => WithSurvivor with { ExitCode = null },
             "tests" => WithSurvivor with { Steps = [UnitTests(1)] },
+            "only tests" => WithSurvivor with { Steps = [UnitTests(0)] },
             "failed" => Run(Sweep("App", 1)),
             "failed with kills" => Run(Sweep("App", 1, Killed("src/App/Foo.cs"))),
             "failed beside" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")), Sweep("Other", 1)),
