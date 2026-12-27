@@ -88,14 +88,6 @@
       ]
     },
     {
-      "do": "Signed in as alice here, reset her passphrase as admin on the other device, sign out here at once, press Back and reopen the app.",
-      "setup": [["passphrases"]],
-      "refs": ["#1185", "#1211"],
-      "checks": [
-        { "id": "session.reset-elsewhere", "see": "The sign-in screen shows each time, and never alice's memories.", "needs": "second-device" }
-      ]
-    },
-    {
       "do": "Make scratch an admin on the other device, open Work queue as scratch here, make scratch a user again there, press t and return here.",
       "setup": [["scratch-user"]],
       "wait": 20,
@@ -189,6 +181,15 @@
       "devices": ["iphone-app", "android-app"],
       "checks": [
         { "id": "session.reopen-after-eviction", "see": "Home shows, still signed in.", "notCovered": "The OS evicts an app on its own schedule, over hours." }
+      ]
+    },
+    {
+      "do": "Sign in as alice here, reset her passphrase as admin on the other device, sign out here within ten minutes, press Back and reopen the app.",
+      "setup": [["passphrases"], ["normal"]],
+      "refs": ["#1185", "#1211"],
+      "checks": [
+        { "id": "session.reset-unnoticed", "see": "Until you sign out, the app here still shows alice signed in.", "needs": "second-device" },
+        { "id": "session.reset-sign-out-forgets", "see": "Signed out, the sign-in screen shows each time, and never alice's memories.", "needs": "second-device" }
       ]
     }
   ]

@@ -11,8 +11,8 @@
     {
       "do": "Sign out, then sign in as mira in one tab.",
       "checks": [
-        { "id": "tabs.tabs-sign-out", "see": "Signing out shows the sign-in screen in both tabs." },
-        { "id": "tabs.tabs-sign-in", "see": "Signing in shows Home in the other tab without asking." }
+        { "id": "tabs.signed-out-both", "see": "Signing out shows the sign-in screen in both tabs." },
+        { "id": "tabs.signed-in-other", "see": "Signing in shows Home in the other tab without asking." }
       ]
     },
     {
