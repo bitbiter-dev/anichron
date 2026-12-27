@@ -40,5 +40,5 @@ function Viewer<Item>({ screen, start, title, action, children }: ViewerProps<It
 }
 
 export function ViewerCaption({ children }: { children: ReactNode }) {
-  return <p className="flex min-h-11 items-center text-small font-semibold">{children}</p>;
+  return <p className="text-small font-semibold">{children}</p>;
 }
