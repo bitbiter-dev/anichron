@@ -39,6 +39,7 @@ import {
   type LanguageSources,
 } from '../shared/language';
 import { createGlassChoice, type GlassChoice } from '../shared/glass';
+import { selectionSearch } from '../shared/selection-entry';
 import { createSettings, type Settings } from '../shared/settings';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
@@ -48,6 +49,7 @@ import type { Install } from './install';
 import { NotFound } from './NotFound';
 import type { Updates } from './register-service-worker';
 import { returnPath } from './return-path';
+import { enterUnselected, staysPut } from './selection-route';
 import { Shell } from './Shell';
 import { SignedIn } from './SignedIn';
 import { StartFailed } from './StartFailed';
@@ -163,6 +165,8 @@ function routeTree() {
   const hiddenRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: '/hidden',
+    validateSearch: selectionSearch,
+    beforeLoad: enterUnselected,
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: hiddenKey() });
     },
@@ -173,6 +177,8 @@ function routeTree() {
   const removedRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: '/removed',
+    validateSearch: selectionSearch,
+    beforeLoad: enterUnselected,
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: removedKey() });
     },
@@ -313,10 +319,11 @@ export function createAppRouter(
   const history = makeHistory();
   const toasts = createToasts();
   const settings = createSettings(api, sources.tabs, toasts);
+  let scrolls: boolean;
   const router = createRouter({
     routeTree: routeTree(),
     history,
-    scrollRestoration: true,
+    scrollRestoration: () => scrolls,
     defaultNotFoundComponent: NotFound,
     context: {
       api,
@@ -333,6 +340,9 @@ export function createAppRouter(
       toasts,
     },
   });
+  router.subscribe('onBeforeLoad', (move) => {
+    scrolls = !staysPut(move);
+  });
   api.session.onUserChange(() => {
     queryClient.clear();
     toasts.clear();
@@ -346,6 +356,9 @@ export function createAppRouter(
 declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof createAppRouter>;
+  }
+  interface HistoryState {
+    overScreen?: true;
   }
   interface StaticDataRouteOption {
     screen?: { title?: ParseKeys; parent?: string };
