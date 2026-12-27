@@ -11,7 +11,9 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="TimedOut">How many timed out.</param>
 /// <param name="Errored">How many ended in an error.</param>
 /// <param name="Tests">The tests that cover them, summed over the mutants.</param>
-internal sealed record FileResult(string File, int Killed, int Survived, int Uncovered, int TimedOut, int Errored, int Tests)
+/// <param name="Seconds">How long their tests ran, summed over the mutants, or <c>null</c> when the report measures none.</param>
+internal sealed record FileResult(
+    string File, int Killed, int Survived, int Uncovered, int TimedOut, int Errored, int Tests, double? Seconds = null)
 {
     [JsonIgnore]
     public int Tested => Killed + Survived + TimedOut + Errored;
@@ -28,11 +30,13 @@ internal sealed record FileResult(string File, int Killed, int Survived, int Unc
     private static FileResult Of(string file, IEnumerable<JsonNode> mutants)
     {
         var counted = mutants
-            .Select(mutant => (Status: StrykerReport.Status(mutant), Tests: mutant["coveredBy"]?.AsArray().Count ?? 0))
+            .Select(mutant => (Status: StrykerReport.Status(mutant), Tests: mutant["coveredBy"]?.AsArray().Count ?? 0, Milliseconds: mutant["duration"]?.GetValue<double>()))
             .Where(mutant => Tally.IsValid(mutant.Status) || Tally.IsErrored(mutant.Status))
             .ToList();
+        var measured = counted.Select(mutant => mutant.Milliseconds).OfType<double>().ToList();
         return new FileResult(
-            file, With("Killed"), With("Survived"), counted.Count(mutant => Tally.IsUncovered(mutant.Status)), With("Timeout"), counted.Count(mutant => Tally.IsErrored(mutant.Status)), counted.Sum(mutant => mutant.Tests));
+            file, With("Killed"), With("Survived"), counted.Count(mutant => Tally.IsUncovered(mutant.Status)), With("Timeout"), counted.Count(mutant => Tally.IsErrored(mutant.Status)), counted.Sum(mutant => mutant.Tests),
+            measured.Count == 0 ? null : Math.Round(measured.Sum() / 1000, 3));
 
         int With(string status) => counted.Count(mutant => mutant.Status == status);
     }

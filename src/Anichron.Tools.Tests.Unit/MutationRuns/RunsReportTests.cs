@@ -114,6 +114,25 @@ public sealed class RunsReportTests
             .Should().Equal("file|times|time|mutants tested|tests per mutant", "a.cs|2|1m 30s|10|3.0", "b.cs|1|1m 10s|10|6.0");
 
     [Fact]
+    public void TheCostliestFiles_ShareAStepsMutantTimeByTheTimesItsReportMeasured()
+        => Table(
+                "The 15 files",
+                Run(2, Mutation(
+                    "UI",
+                    10,
+                    100,
+                    Killed("many.ts", 9, 90) with { Seconds = 20 },
+                    Killed("slow.ts", 1, 1) with { Seconds = 60 },
+                    new FileResult("errored.ts", 0, 0, 0, 0, 1, 5))),
+                Run(3, Mutation("UI", 10, 40, Killed("none.ts", 1, 1) with { Seconds = 0 })))
+            .Should().Equal(
+                "file|times|time|mutants tested|tests per mutant",
+                "slow.ts|1|1m 15s|1|1.0",
+                "none.ts|1|0m 40s|1|1.0",
+                "many.ts|1|0m 25s|9|10.0",
+                "errored.ts|1|0m 00s|1|5.0");
+
+    [Fact]
     public void OnlyFifteenFiles_AreNamed()
         => Table("The 15 files", Run(2, Mutation("App", 0, 100, [.. Enumerable.Range(1, 16).Select(number => Killed($"{number}.cs", number))])))
             .Should().HaveCount(16).And.NotContain(row => row.StartsWith("1.cs", StringComparison.Ordinal));

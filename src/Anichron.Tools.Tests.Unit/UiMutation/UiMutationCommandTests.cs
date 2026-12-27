@@ -636,8 +636,8 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         run.Steps.Select(step => (step.Kind, step.ExitCode)).Should().Equal(("mutation", 1), ("re-run", 0));
         run.Steps.Select(step => string.Join(' ', step.Files)).Should().Equal(
             "src/Anichron.UI/src/shared/a.ts src/Anichron.UI/src/shared/a.test.ts", "src/Anichron.UI/src/shared/a.ts:4:2-4:8 src/Anichron.UI/src/shared/a.ts:12:2-12:8");
-        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, Uncovered: 1, TimedOut: 2, Errored: 1, 0));
-        run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 2, 0, 0, 0, 0, 0));
+        run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, Uncovered: 1, TimedOut: 2, Errored: 1, 0, Seconds: 0.023));
+        run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 2, 0, 0, 0, 0, 0, Seconds: 0.014));
         run.Steps[0].Phases.Select(phase => phase.Name).Should().Equal("start", "initial test run", "mutants");
         recorded.Fingerprinted.Should().AllSatisfy(paths => paths.Should().Equal("src/Anichron.UI"));
         recorded.Said.Should().BeEmpty();

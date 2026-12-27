@@ -79,7 +79,7 @@ internal static class RunsReport
 
     private static IEnumerable<string> Files(IReadOnlyList<RanStep> steps)
         => TextTable.Of(
-            $"The {filesShown} files whose mutants took longest: each step's time shared out by mutants and the tests that cover them",
+            $"The {filesShown} files whose mutants took longest: each step's time shared out by the times its report measured, or else by mutants and the tests that cover them",
             ["file", "times", "time", "mutants tested", "tests per mutant"],
             Costliest(steps.SelectMany(ran => FileCost.In(ran.Step)).GroupBy(cost => cost.Result.File), cost => cost.Seconds)
                 .Take(filesShown)
@@ -159,11 +159,14 @@ internal static class RunsReport
     {
         public static IEnumerable<FileCost> In(MutationStep step)
         {
-            var all = step.Results.Sum(Weight);
+            Func<FileResult, double> weight = step.Results.Any(result => result.Seconds > 0) ? Measured : Estimated;
+            var all = step.Results.Sum(weight);
             return step.Results.Where(result => result.Tested > 0)
-                .Select(result => new FileCost(result, step.SecondsIn(PhaseNames.Mutants) * Weight(result) / all));
+                .Select(result => new FileCost(result, step.SecondsIn(PhaseNames.Mutants) * weight(result) / all));
         }
 
-        private static double Weight(FileResult result) => result.Tested + result.Tests;
+        private static double Measured(FileResult result) => result.Seconds ?? 0;
+
+        private static double Estimated(FileResult result) => result.Tested + result.Tests;
     }
 }

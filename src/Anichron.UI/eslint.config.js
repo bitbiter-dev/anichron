@@ -79,7 +79,10 @@ const noEffects =
 const intrinsic = ':matches([name.name=/^[a-z]/], [name.object.name=/^(m|motion)$/])';
 const widgetRoles =
   'button|checkbox|combobox|gridcell|link|listbox|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|option|radio|radiogroup|scrollbar|searchbox|slider|spinbutton|switch|tab|tablist|textbox|tree|treegrid|treeitem';
+const buildsClient =
+  'The API client is built in src/api/client.ts alone; a data call goes through the client it is handed.';
 const syntaxGuards = {
+  ownClient: ['ImportExpression[source.value="openapi-fetch"]'].map(only(buildsClient)),
   controls: [
     `JSXOpeningElement${intrinsic}:matches([name.name=/^(button|input|select|textarea)$/], [name.property.name=/^(button|input|select|textarea)$/])`,
     `JSXOpeningElement${intrinsic} > JSXAttribute[name.name="role"] > Literal[value=/^(${widgetRoles})$/]`,
@@ -199,8 +202,12 @@ const contextImports = (message) => [
 const adminCall =
   'An admin data call goes through the client it is handed, a Client<AdminPaths> (src/api/admin/paths.ts), which knows only the admin paths (ADR 0033).';
 const adminCallImports = [
-  { regex: '(^|/)generated/v1$', importNames: ['paths'], message: adminCall },
+  { regex: '(^|/)generated/v1(\\.[a-z]+)*$', importNames: ['paths'], message: adminCall },
+  { regex: '(^|/)session(\\.[a-z]+)*$', importNames: ['createSession'], message: adminCall },
 ];
+const adminCallSyntax = ['TSImportType', 'ImportExpression[source.value=/session/]'].map(
+  only(adminCall),
+);
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
@@ -208,8 +215,7 @@ const importGuards = {
     {
       name: 'openapi-fetch',
       importNames: ['default', 'createPathBasedClient'],
-      message:
-        'The API client is built in src/api/client.ts alone; a data call goes through the client it is handed.',
+      message: buildsClient,
     },
   ],
   effects: [{ name: 'react', importNames: effectHooks, message: noEffects }],
@@ -272,12 +278,13 @@ const guarded = (guards, exempt) =>
     .filter(([name]) => !exempt.includes(name))
     .flatMap(([, entries]) => entries);
 
-function syntax({ mutated = false, view = false, exempt = [] } = {}) {
+function syntax({ mutated = false, view = false, adminCalls = false, exempt = [] } = {}) {
   return [
     'error',
     ...catalogText,
     ...(mutated ? importTime : []),
     ...(view ? viewHooks : []),
+    ...(adminCalls ? adminCallSyntax : []),
     ...guarded(syntaxGuards, exempt),
   ];
 }
@@ -447,6 +454,11 @@ export default defineConfig([
     rules: { 'no-restricted-imports': imports({ adminCalls: true }) },
   },
   {
+    files: adminApi,
+    ignores: ['src/api/admin/paths.ts', ...tests],
+    rules: { 'no-restricted-syntax': syntax({ mutated: true, adminCalls: true }) },
+  },
+  {
     files: ['src/shared/**/*.{ts,tsx}'],
     ignores: [...tests, ...sharedContextReaders],
     rules: {
@@ -551,6 +563,7 @@ export default defineConfig([
       'react/jsx-no-literals': 'off',
       'no-restricted-syntax': [
         'error',
+        ...syntaxGuards.ownClient,
         ...syntaxGuards.controls,
         ...syntaxGuards.effects,
         ...syntaxGuards.interaction,

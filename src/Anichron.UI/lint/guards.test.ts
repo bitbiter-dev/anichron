@@ -81,6 +81,27 @@ const snippets = {
     "import type * as v1 from '../generated/v1';\nexport type F = v1.paths;",
     'the client it is handed',
   ],
+  everyPathExtension: [
+    "import type { paths } from '../generated/v1.js';\nexport type F = paths;",
+    'the client it is handed',
+  ],
+  everyPathInline: ["export type F = import('../generated/v1').paths;", 'the client it is handed'],
+  everyPathOfSession: [
+    "import type { createSession } from '../session';\nexport type F = Parameters<typeof createSession>[0];",
+    'the client it is handed',
+  ],
+  everyPathOfLoadedSession: [
+    "export const f = async () => (await import('../session')).createSession;",
+    'the client it is handed',
+  ],
+  loadedClient: [
+    "export const f = async () => (await import('openapi-fetch')).default;",
+    'the client it is handed',
+  ],
+  loadedStream: [
+    "import { noContent, type Authorized } from '../session';\nexport const f = async (a: Authorized) => [a, noContent, await import('../event-stream')];",
+    'the client it is handed',
+  ],
   handedClient: [
     "import type { Client } from 'openapi-fetch';\nimport type { components } from '../generated/v1';\nimport type { AdminPaths } from './paths';\nexport type F = [Client<AdminPaths>, components];",
     'the client it is handed',
@@ -594,7 +615,14 @@ const routerContext: readonly Snippet[] = [
 
 const ownClient: readonly Snippet[] = ['ownClient', 'ownClientNamed', 'ownPathClient'];
 
-const everyPath: readonly Snippet[] = ['everyPath', 'everyPathNamespace'];
+const everyPath: readonly Snippet[] = [
+  'everyPath',
+  'everyPathNamespace',
+  'everyPathExtension',
+  'everyPathInline',
+  'everyPathOfSession',
+  'everyPathOfLoadedSession',
+];
 
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
 
@@ -630,6 +658,7 @@ const everywhere: readonly Snippet[] = [
   ...interaction,
   'glass',
   ...ownClient,
+  'loadedClient',
   'useForm',
   'pagedQuery',
   'memoryGrid',
@@ -709,8 +738,16 @@ for (const hook of contextReaders)
 check('src/shared/x.test.ts', ['timers'], routerContext);
 check(
   'src/api/admin/x.ts',
-  [...ownClient, ...everyPath, 'networkGlobal', 'networkProperty', 'visibilityState'],
-  ['handedClient'],
+  [
+    ...ownClient,
+    'loadedClient',
+    ...everyPath,
+    'networkGlobal',
+    'networkProperty',
+    'visibilityState',
+    'importTime',
+  ],
+  ['handedClient', 'loadedStream'],
 );
 check(
   'src/api/admin/paths.ts',
@@ -721,7 +758,7 @@ check('src/api/x.ts', ownClient, everyPath);
 for (const file of ['src/api/client.ts', 'src/api/x.test.ts', 'src/test/x.test.ts'])
   check(file, ['zodClassic'], ownClient);
 for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx', 'src/app/x.ts', 'src/design/x.ts'])
-  check(file, ownClient, []);
+  check(file, [...ownClient, 'loadedClient'], []);
 check(
   'src/features/x/X.tsx',
   [
