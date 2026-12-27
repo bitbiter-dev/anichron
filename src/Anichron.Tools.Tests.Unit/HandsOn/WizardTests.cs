@@ -1324,6 +1324,31 @@ public sealed class WizardTests : IAsyncDisposable
         doc["areasDone"]!.ToJsonString().Should().Be("""["session"]""");
     }
 
+    [Theory]
+    [InlineData("Open the `burst` case's day, then `undated`, then `burst` again.", "links burst undated", "links to burst undated\n")]
+    [InlineData("Open the `undated` case.", "links undated", "links to undated\n")]
+    public async Task ACheckThatNamesCases_ShowsTheirLinksUnderItsText(string text, string call, string links)
+    {
+        Variant(c => c["areas"]![1]!["checks"]![0]!["text"] = text);
+
+        await RunAsync(Reports("links"), NewRun() + "\nr\n\n\n\nq");
+
+        output.Should().Contain($"home.a\n{text}\n{links}refs: #2 #3\nEnter ok");
+        testbed.Calls.Where(c => c.StartsWith("links", StringComparison.Ordinal)).Should().Equal(call);
+    }
+
+    [Fact]
+    public async Task ACheckWhoseLinksFail_SaysSo_AndIsAsked()
+    {
+        testbed.Failing.Add("links");
+        Variant(c => c["areas"]![1]!["checks"]![0]!["text"] = "Open `burst`.");
+
+        await RunAsync(Reports("links-fail"), NewRun() + "\nr\n\n\n\n\nq");
+
+        output.Should().Contain("Open `burst`.\nlinks failed\nrefs: #2 #3\nEnter ok");
+        Answers(NewReport("links-fail")).Should().Be("session.a ok,session.b ok,home.a ok");
+    }
+
     [Fact]
     public async Task ACheckAddedBeforeAnsweredOnes_IsAsked_AndTheAnsweredOnesAreNot()
     {
