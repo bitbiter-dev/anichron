@@ -47,7 +47,7 @@ export function SampleCard({ busy, state }: { busy?: boolean; state?: Interactio
           key: 0,
           source: snow,
           blurhash: tileMemory.blurhash,
-          date: '11 Dec 2021',
+          label: 'On This Day (2021)',
           shown: true,
         },
       ]}

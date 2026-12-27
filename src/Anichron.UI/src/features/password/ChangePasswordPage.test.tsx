@@ -45,6 +45,9 @@ async function openForced() {
   return rendered;
 }
 
+const accountName = (container: HTMLElement) =>
+  container.querySelector<HTMLInputElement>('form input[autocomplete="username"]');
+
 async function fillIn(current: string, next: string, confirm: string) {
   const typing = user();
   if (current) await typing.type(screen.getByLabelText('Current password'), current);
@@ -114,6 +117,31 @@ describe('changing the password from settings', () => {
       'new-password',
     );
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it.each([
+    ['in settings', openVoluntary, miraSession.user.username],
+    ['after a reset', openForced, forcedSession.user.username],
+  ])('tells a password manager whose password it is, %s', async (_, open, username) => {
+    const { container } = await open();
+
+    expect(accountName(container)).toHaveValue(username);
+    expect(accountName(container)).toHaveAttribute('readonly');
+    expect(accountName(container)).toHaveClass('sr-only');
+    expect(screen.getAllByRole('textbox', { hidden: true })).toEqual([accountName(container)]);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('never stops the keyboard on the account name', async () => {
+    const { container } = await openVoluntary();
+    const typing = user();
+    await typing.click(screen.getByLabelText('Current password'));
+
+    await typing.tab({ shift: true });
+
+    expect(accountName(container)).toBeInTheDocument();
+    expect(accountName(container)).not.toHaveFocus();
   });
 
   it('sends the current and new password with the session, then goes home with a toast', async () => {

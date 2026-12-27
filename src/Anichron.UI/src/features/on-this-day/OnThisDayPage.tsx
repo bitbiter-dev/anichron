@@ -8,6 +8,7 @@ import { useDayView } from './use-day-view';
 import { dayTitleFormat, utcDay } from './day';
 import { Failed } from '../../shared/ui/Failed';
 import { Skeleton } from '../../shared/ui/Skeleton';
+import { placeOf } from '../../shared/pop';
 import { FlashbackCard } from '../../shared/ui/FlashbackCard';
 import { PopFrame } from '../../shared/ui/PopFrame';
 import { RecentDays } from './RecentDays';
@@ -60,9 +61,15 @@ function Shrinking({ closing }: { closing: ClosingRecord }) {
       ref={play}
       aria-hidden
       data-closing="fade"
-      className="pointer-events-none fixed inset-0 z-20 bg-player"
+      className="pointer-events-none fixed inset-0 z-20"
     >
-      {closing.image && <img src={closing.image} alt="" className="size-full object-contain" />}
+      <div style={{ opacity: closing.dims.backdrop }} className="absolute inset-0 bg-player" />
+      <div data-card style={placeOf(closing.from)} className="absolute overflow-hidden">
+        <div style={{ opacity: closing.dims.fill }} className="absolute inset-0 bg-player" />
+        {closing.image && (
+          <img src={closing.image} alt="" className="absolute inset-0 size-full object-contain" />
+        )}
+      </div>
     </div>
   );
 }
@@ -81,7 +88,7 @@ function DayScreen({ today }: { today: string }) {
   const tray = useRecentDays(today);
   return (
     <>
-      <ul className="-mx-4 -mb-8 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-9">
+      <ul className="-mx-4 -mb-9 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-10">
         <Today date={today} firstScreenShown={!tray.loading} />
       </ul>
       <RecentDays tray={tray} />
@@ -132,9 +139,8 @@ const cardPlace = 'flex w-3/4 max-w-78 shrink-0 snap-start flex-col justify-cent
 
 function CardSkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-2">
+    <div aria-hidden>
       <Skeleton className="aspect-[4/5] w-full rounded-card" />
-      <Skeleton className="h-4 w-24 rounded-full" />
     </div>
   );
 }
@@ -145,7 +151,6 @@ interface TodayCardProps extends TodayProps {
 }
 
 function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
-  const { t } = useTranslation();
   const card = useTodayCard(date, years, seen, firstScreenShown);
   return (
     <ThumbnailLink
@@ -159,8 +164,7 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       look={() => 'rounded-card outline-none'}
       face={(state) => (
         <FlashbackCard
-          name={t('onThisDay.title')}
-          spoken={card.spoken}
+          name={card.name}
           pictures={card.pictures}
           busy={card.opening}
           state={state}
