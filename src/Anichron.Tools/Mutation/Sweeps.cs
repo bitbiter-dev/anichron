@@ -19,22 +19,16 @@ internal static class SweepPhases
         ]);
 }
 
-/// <summary>The report a sweep of <paramref name="project"/> writes after this was created, among those of earlier ones.</summary>
+/// <summary>The report a sweep writes.</summary>
 /// <param name="root">The checkout's top level.</param>
-/// <param name="project">The project's folder under <c>src/</c>.</param>
-internal sealed class SweepReport(string root, string project)
+/// <param name="folder">The sweep's report folder.</param>
+internal sealed class SweepReport(string root, string folder)
 {
-    private readonly HashSet<string> earlier = [.. Reports(root, project)];
+    private readonly string report = Path.Combine(folder, "reports", "mutation-report.json");
 
     /// <summary>What came of the sweep's mutants, or nothing when it wrote no report.</summary>
     public IReadOnlyList<FileResult> Results()
-        => Reports(root, project).Except(earlier).FirstOrDefault() is { } report ? FileResult.Of(StrykerReport.Read(report), InCheckout, (_, _) => true) : [];
-
-    private static IEnumerable<string> Reports(string root, string project)
-    {
-        var output = Path.Combine(root, "src", project, "StrykerOutput");
-        return Directory.Exists(output) ? Directory.EnumerateFiles(output, "mutation-report.json", SearchOption.AllDirectories) : [];
-    }
+        => File.Exists(report) ? FileResult.Of(StrykerReport.Read(report), InCheckout, (_, _) => true) : [];
 
     private string InCheckout(string file)
     {

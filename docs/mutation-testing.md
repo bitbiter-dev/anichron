@@ -36,7 +36,8 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 - **What it retests,** and which recorded run it starts from ("The record of local runs"): `MutationRetest`. A merge of master, a rebase onto another commit or another `--base` leaves none.
 - **It refuses** without a usable run, and after a change that can alter any earlier result, such as a project file or a package. `RetestScope` lists what each changed file means.
-- **What it cannot see:** a kill that a changed test or test support file lost in a file it does not retest. Its result names those files, an earlier retest's included. A changed file that a test opens by its path is not named.
+- **What it cannot see:** a kill lost in a file it does not retest. Its result names the changed test support files, and the changed tests whose own subject it does not retest, an earlier retest's included.
+  - What else can lose such a kill is not named: a changed test whose subject it retests, a changed source file, and a changed file that a test opens by its path.
 - **Before landing** a passing retest with the default `--base` is enough when its result names no test support file. One that names any is followed by a full scoped run. CI runs the whole scope either way.
 
 ### Changed tests in CI

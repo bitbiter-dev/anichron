@@ -139,9 +139,9 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
         return project is null ? 0 : TestsExitCodes.GetValueOrDefault(project);
     }
 
-    public async Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct)
+    public async Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, string reports, TextWriter? output, CancellationToken ct)
     {
-        Runs.Add(new ScriptRun(root, arguments, temporary, Directory.Exists(temporary)));
+        Runs.Add(new ScriptRun(root, arguments, temporary, Directory.Exists(temporary), Reports: reports));
         if (StrykerFailure is { } failure)
             throw failure;
         var project = arguments[arguments.ToList().IndexOf("--project") + 1];
@@ -197,5 +197,6 @@ internal sealed record Outcome(int ExitCode, string Output, string Error)
 /// <param name="Temporary">A sweep's <c>TMPDIR</c>.</param>
 /// <param name="TemporaryExisted">Whether that directory existed when it started.</param>
 /// <param name="TestsOf">The project whose unit tests ran; <c>null</c> for the whole suite or a sweep.</param>
+/// <param name="Reports">The folder of a sweep's reports.</param>
 internal sealed record ScriptRun(
-    string Root, IReadOnlyList<string>? Arguments, string? Temporary, bool TemporaryExisted, string? TestsOf = null);
+    string Root, IReadOnlyList<string>? Arguments, string? Temporary, bool TemporaryExisted, string? TestsOf = null, string? Reports = null);

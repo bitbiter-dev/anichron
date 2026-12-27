@@ -5,8 +5,8 @@
 # Hands a local mutation run over when the clone's git config names an
 # executable (absolute path) in <key>: runs it with the arguments in the
 # caller's place. Returns when <key> is unset or empty, for --print and
-# --matrix, and with ANICHRON_MUTATION_HERE=1, with which a runner that has the
-# run done here calls the script again.
+# --matrix, and with ANICHRON_MUTATION_HERE=1. The runner gets that variable, so
+# calling the script again has the run done here.
 #
 # Exit: the runner's status, 126 or 127 when it cannot start; 1 when <key>
 # cannot be read.
@@ -23,5 +23,7 @@ hand_over() {
     echo "mutation-hand-over: cannot read $key from the git config" >&2
     exit 1
   }
-  [ -z "$runner" ] || exec "$runner" "$@"
+  [ -n "$runner" ] || return 0
+  export ANICHRON_MUTATION_HERE=1
+  exec "$runner" "$@"
 }

@@ -27,7 +27,9 @@ public sealed class MutationRetestTests : IAsyncLifetime
     private static MutationStep UnitTests(int exitCode) => new("App", MutationStep.UnitTests, null, [], "f00d", [], 0, [], [], exitCode, []);
 
     private static MutationRun Run(params MutationStep[] steps)
-        => new(MutationRun.Backend, started, "feature", commit, null, 60, 1, [UnitTests(0), .. steps], FakeMutationGit.MergeBase);
+        => new(
+            MutationRun.Backend, started, "feature", commit, null, 60, 1, [UnitTests(0), .. steps], FakeMutationGit.MergeBase,
+            Planned: [.. steps.Select(step => step.Project)]);
 
     /// <summary>A scoped run in which Foo.cs held a survivor and Bar.cs none.</summary>
     private static MutationRun WithSurvivor => Run(Sweep("App", 1, Survived("src/App/Foo.cs"), Killed("src/App/Sub/Bar.cs")));
@@ -74,12 +76,13 @@ public sealed class MutationRetestTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(1, 0, 0)]
-    [InlineData(0, 1, 0)]
-    [InlineData(0, 0, 1)]
-    public async Task EveryKindOfUndetectedMutant_HasItsFileRetested(int survived, int uncovered, int errored)
+    [InlineData(1, 0, 0, 0)]
+    [InlineData(0, 1, 0, 0)]
+    [InlineData(0, 0, 1, 0)]
+    [InlineData(0, 0, 0, 1)]
+    public async Task EveryKindOfUndetectedMutant_HasItsFileRetested(int survived, int uncovered, int errored, int pending)
     {
-        Record(Run(Sweep("App", 1, new FileResult("src/App/Foo.cs", 1, survived, uncovered, 0, errored, 1))));
+        Record(Run(Sweep("App", 1, new FileResult("src/App/Foo.cs", 1, survived, uncovered, 0, errored, 1, Pending: pending))));
 
         await RetestAsync();
 
@@ -291,7 +294,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
     [Fact]
     public Task WithoutARecordedRun_ItRefuses() => RefusesAsync(none);
 
-    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "only tests", "failed", "failed with kills", "failed beside", "old record", "old unit tests", "gone"];
+    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "only tests", "failed", "failed with kills", "failed beside", "not all planned", "only tests planned", "old plan", "old record", "old unit tests", "gone"];
 
     [Theory]
     [MemberData(nameof(Unusable))]
@@ -309,6 +312,9 @@ public sealed class MutationRetestTests : IAsyncLifetime
             "failed" => Run(Sweep("App", 1)),
             "failed with kills" => Run(Sweep("App", 1, Killed("src/App/Foo.cs"))),
             "failed beside" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")), Sweep("Other", 1)),
+            "not all planned" => WithSurvivor with { Planned = ["App", "Other"] },
+            "only tests planned" => WithSurvivor with { Steps = [UnitTests(0)], Planned = [] },
+            "old plan" => WithSurvivor with { Planned = null },
             "old record" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")) with { Uncommitted = null }),
             "old unit tests" => WithSurvivor with { Steps = [UnitTests(0) with { Uncommitted = null }, .. WithSurvivor.Steps.Skip(1)] },
             _ => WithSurvivor with { Commit = "90ne" },

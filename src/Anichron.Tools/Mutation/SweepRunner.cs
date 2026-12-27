@@ -51,7 +51,8 @@ internal sealed record SweepOutcome(int ExitCode, bool Mutated);
 
 /// <summary>
 /// Runs a plan's unit tests, then <c>scripts/stryker-sweep.sh</c> over each project against its own unit test project,
-/// one after another under the heavy lock, each with a <c>TMPDIR</c> of its own. A failing unit test runs no Stryker.
+/// one after another under the heavy lock, each with a <c>TMPDIR</c> and a report folder of its own. A failing unit
+/// test runs no Stryker.
 /// </summary>
 /// <param name="scripts">The scripts it runs.</param>
 /// <param name="recorder">Records the run.</param>
@@ -67,6 +68,7 @@ internal sealed class SweepRunner(
         var exitCode = await recorder.RunAsync(
             plan.MergeBase,
             plan.Retest,
+            [.. plan.Sweeps.Select(sweep => sweep.Folder)],
             async () =>
             {
                 if (!await UnitTestsPassAsync(plan, ct))
@@ -89,18 +91,19 @@ internal sealed class SweepRunner(
     private async Task<int> SweepAsync(SweepPlan plan, Sweep sweep, ScratchDirectory temporary, CancellationToken ct)
     {
         var name = Path.GetFileNameWithoutExtension(sweep.Project);
+        var reports = Path.Combine(plan.Src, sweep.Folder, "StrykerOutput", Path.GetFileName(temporary.Path));
         var step = new RecordedStep(sweep.Folder, MutationStep.Mutation, SweepPhases.Stryker)
         {
             Whole = sweep.Whole,
             Files = [.. sweep.Files.Select(file => MutationOptions.Src + file)],
             Inputs = () => plan.Setup.InputsOf(plan.Src, sweep.Folder),
             Compared = plan.Compared,
-            Results = () => new SweepReport(plan.Root, sweep.Folder).Results,
+            Results = () => new SweepReport(plan.Root, reports).Results,
         };
         await Lines.WriteAsync(output, $"== {name}");
         var status = await recorder.StepAsync(
             step,
-            shown => scripts.SweepAsync(plan.Root, sweep.Args, Directory.CreateDirectory(Path.Combine(temporary.Path, name)).FullName, shown, ct),
+            shown => scripts.SweepAsync(plan.Root, sweep.Args, Directory.CreateDirectory(Path.Combine(temporary.Path, name)).FullName, reports, shown, ct),
             ct);
         await Lines.WriteAsync(output, $"== {name}: exit {status}");
         return status;

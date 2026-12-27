@@ -2,7 +2,7 @@ using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Mutation;
 
-/// <summary>The repository's own scripts <see cref="MutationChanged"/> runs, from the checkout at a top level it names.</summary>
+/// <summary>The repository's own scripts a local mutation run starts (<see cref="SweepRunner"/>), from the checkout at a top level it names.</summary>
 internal interface IMutationScripts
 {
     /// <summary>The csproj paths, relative to <c>src/</c>, that <c>scripts/mutation-targets.sh</c> lists.</summary>
@@ -20,14 +20,15 @@ internal interface IMutationScripts
 
     /// <summary>
     /// Runs <c>scripts/stryker-sweep.sh</c> on <paramref name="arguments"/> under the heavy lock, with
-    /// <paramref name="temporary"/> as its <c>TMPDIR</c>; its exit code.
+    /// <paramref name="temporary"/> as its <c>TMPDIR</c> and its reports in <paramref name="reports"/>; its exit code.
     /// </summary>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="arguments">The sweep's arguments.</param>
     /// <param name="temporary">Its temporary directory.</param>
+    /// <param name="reports">The folder of its reports, an absolute path.</param>
     /// <param name="output">Where its output and error go as they come, or <c>null</c> for this process's own.</param>
     /// <param name="ct">A signal.</param>
-    Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct);
+    Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, string reports, TextWriter? output, CancellationToken ct);
 }
 
 /// <summary>The mutation target projects, which no run does without.</summary>
@@ -62,9 +63,9 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
         return HeavyLock.RunAsync(runner, root, ["dotnet", "test", .. scope], Src(root), new Dictionary<string, string>(), output, ct);
     }
 
-    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct)
+    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, string reports, TextWriter? output, CancellationToken ct)
         => HeavyLock.RunAsync(
-            runner, root, [Script(root, "stryker-sweep.sh"), .. arguments], Src(root), new Dictionary<string, string> { ["TMPDIR"] = temporary }, output, ct);
+            runner, root, [Script(root, "stryker-sweep.sh"), .. arguments, "--output", reports], Src(root), new Dictionary<string, string> { ["TMPDIR"] = temporary }, output, ct);
 
     private static string Src(string root) => Path.Combine(root, "src");
 
