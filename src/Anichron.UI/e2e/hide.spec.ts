@@ -148,34 +148,37 @@ test('a selection started by a long press and ended by going back leaves the scr
   const token = await signIn(request, username, password);
   const ids = (await assetsOfDay(request, token)).map(({ id }) => id);
   await setHidden(request, ids, true);
-  await page.setViewportSize({ width: 320, height: 360 });
-  await page.goto('/hidden');
-  const control = (name: string) => page.getByRole('button', { name, exact: true });
-  const select = control(text('select.select'));
-  await expect(select).toBeVisible();
-  const scrollY = () => page.evaluate(() => window.scrollY);
-  await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-  });
-  await expect(select).not.toBeInViewport();
-  const scrolled = await scrollY();
-  expect(scrolled).toBeGreaterThan(0);
+  try {
+    await page.setViewportSize({ width: 320, height: 360 });
+    await page.goto('/hidden');
+    const control = (name: string) => page.getByRole('button', { name, exact: true });
+    const select = control(text('select.select'));
+    await expect(select).toBeVisible();
+    const scrollY = () => page.evaluate(() => window.scrollY);
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await expect(select).not.toBeInViewport();
+    const scrolled = await scrollY();
+    expect(scrolled).toBeGreaterThan(0);
 
-  const last = page.locator('[data-index]').last();
-  await last.hover();
-  await page.mouse.down();
-  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
-  await page.mouse.up();
+    const last = page.locator('[data-index]').last();
+    await last.hover();
+    await page.mouse.down();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+    await page.mouse.up();
 
-  await expect(control(text('cancel'))).toBeInViewport({ ratio: 1 });
-  await expect(control(text('select.selectAll'))).toBeInViewport({ ratio: 1 });
-  expect(await scrollY()).toBe(scrolled);
-  await expectAccessible(page);
+    await expect(control(text('cancel'))).toBeInViewport({ ratio: 1 });
+    await expect(control(text('select.selectAll'))).toBeInViewport({ ratio: 1 });
+    expect(await scrollY()).toBe(scrolled);
+    await expectAccessible(page);
 
-  await page.goBack();
+    await page.goBack();
 
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await expect(page).toHaveURL('/hidden');
-  expect(await scrollY()).toBe(scrolled);
-  await setHidden(request, ids, false);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page).toHaveURL('/hidden');
+    expect(await scrollY()).toBe(scrolled);
+  } finally {
+    await setHidden(request, ids, false);
+  }
 });

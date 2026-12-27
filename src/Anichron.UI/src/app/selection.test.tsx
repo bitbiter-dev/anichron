@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { RequestHandler } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   browserBack,
   browserForward,
@@ -20,6 +20,7 @@ const id = (n: number) => `0199a1b2-c3d4-7e5f-8a9b-${String(n).padStart(12, '0')
 
 interface Page {
   count: number;
+  from?: number;
   next: string | null;
   total: number;
 }
@@ -34,8 +35,8 @@ interface Selectable {
   sends: (until: Promise<void>) => RequestHandler;
 }
 
-const upTo = <Item,>(count: number, item: (n: number) => Item) =>
-  Array.from({ length: count }, (_, index) => item(index + 1));
+const upTo = <Item,>(count: number, from = 1, item: (n: number) => Item) =>
+  Array.from({ length: count }, (_, index) => item(index + from));
 
 const screens: Selectable[] = [
   {
@@ -46,8 +47,8 @@ const screens: Selectable[] = [
     act: 'Unhide',
     list: (answer) =>
       hiddenAnswers(async () => {
-        const { count, ...page } = await answer();
-        return { ...page, items: upTo(count, (n) => hiddenMemory(id(n), new Date())) };
+        const { count, from, ...page } = await answer();
+        return { ...page, items: upTo(count, from, (n) => hiddenMemory(id(n), new Date())) };
       }),
     sends: (until) => setHiddenAnswers([], ({ ids }) => until.then(() => ids)),
   },
@@ -59,10 +60,10 @@ const screens: Selectable[] = [
     act: 'Forget',
     list: (answer) =>
       softDeletedAnswers(async () => {
-        const { count, ...page } = await answer();
+        const { count, from, ...page } = await answer();
         return {
           ...page,
-          items: upTo(count, (n) => removedMemory(id(n), `IMG_${String(n)}.HEIC`)),
+          items: upTo(count, from, (n) => removedMemory(id(n), `IMG_${String(n)}.HEIC`)),
         };
       }),
     sends: (until) => purgeAnswers([], (ids) => until.then(() => ids)),
@@ -96,6 +97,10 @@ describe.each(screens)(
         refreshSucceeds(),
         list(() => ({ count: 3, next: null, total: 3 })),
       );
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'elementFromPoint');
     });
 
     async function openFromSettings() {
@@ -310,7 +315,6 @@ describe.each(screens)(
       await startSelecting();
 
       expect(checked()).toEqual([]);
-      Reflect.deleteProperty(document, 'elementFromPoint');
     });
 
     describe('whose work is still being sent', () => {
@@ -367,6 +371,16 @@ describe.each(screens)(
         expect(checked()).toHaveLength(1);
       });
 
+      it('leaves it on when it ended and a forward brought it back', async () => {
+        const { answer } = await sending();
+        await browserBack();
+        await browserForward();
+
+        await sent(answer);
+
+        expect(place()).toBe(selectingPath);
+      });
+
       it('goes nowhere when the screen was left before', async () => {
         const { answer } = await sending();
         fireEvent.click(tab('Settings'));
@@ -394,6 +408,51 @@ describe.each(screens)(
       await waitFor(() => {
         expect(scrollTo).toHaveBeenCalled();
       });
+    });
+
+    it('moves no scroll when the session renews while it is on or after it ended', async () => {
+      const history = browserHistoryAt(path);
+      const { router } = renderApp(path, { history });
+      await screen.findByRole('button', { name: 'Select' });
+      await startSelecting();
+      await browserTraversal();
+      const scrollTo = vi.spyOn(window, 'scrollTo');
+
+      await act(() => router.invalidate());
+      await user().click(cancel());
+      await browserTraversal();
+      await act(() => router.invalidate());
+
+      notSelecting();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('selects nothing from a Select all that loads until after a back and a forward', async () => {
+      const more = hold();
+      let pages = 0;
+      server.use(
+        list(async () => {
+          if (pages++ === 0) return { count: 2, next: 'more', total: 3 };
+          await more.until;
+          return { count: 1, from: 3, next: null, total: 3 };
+        }),
+      );
+      await openFromSettings();
+      await startSelecting();
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
+      await user().click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: /select/i }),
+      );
+
+      await browserBack();
+      await browserForward();
+      more.release();
+      await browserTraversal();
+      await waitFor(() => {
+        expect(boxes()).toHaveLength(3);
+      });
+
+      expect(checked()).toEqual([]);
     });
 
     it('has its row between the title and the list, empty while the list loads', async () => {

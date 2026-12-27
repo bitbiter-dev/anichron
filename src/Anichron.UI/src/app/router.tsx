@@ -49,7 +49,7 @@ import type { Install } from './install';
 import { NotFound } from './NotFound';
 import type { Updates } from './register-service-worker';
 import { returnPath } from './return-path';
-import { enterUnselected, turnsSelection } from './selection-route';
+import { enterUnselected, staysPut } from './selection-route';
 import { Shell } from './Shell';
 import { SignedIn } from './SignedIn';
 import { StartFailed } from './StartFailed';
@@ -341,7 +341,7 @@ export function createAppRouter(
     },
   });
   router.subscribe('onBeforeLoad', (move) => {
-    scrolls = !turnsSelection(move);
+    scrolls = !staysPut(move);
   });
   api.session.onUserChange(() => {
     queryClient.clear();

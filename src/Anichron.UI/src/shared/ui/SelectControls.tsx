@@ -37,7 +37,7 @@ function ControlsRow({ attach, selecting, children }: ControlsRowProps) {
     <div
       ref={attach}
       data-selecting={selecting || undefined}
-      className="pointer-events-none z-1 flex min-h-11 items-center data-selecting:sticky data-selecting:top-(--select-row-top)"
+      className="pointer-events-none z-1 flex min-h-(--select-row-height) items-center data-selecting:sticky data-selecting:top-(--select-row-top)"
     >
       {children}
     </div>

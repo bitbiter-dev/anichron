@@ -9,15 +9,17 @@ export function useRemoved() {
   const { query, items, paging } = list;
   const rows = items.map(rowOf);
 
-  const forget = useForget({
-    sent: (sent) => {
-      if (rows.length === sent.length) list.close();
-      paging.drop(sent);
+  const forget = useForget(
+    {
+      sent: (sent) => {
+        if (rows.length === sent.length) list.close();
+        paging.drop(sent);
+      },
+      refused: () => void query.refetch(),
+      done: list.select.end,
     },
-    refused: () => void query.refetch(),
-    done: list.select.end,
-    during: list.select.selecting,
-  });
+    list.select.selecting,
+  );
 
   return {
     ...list,

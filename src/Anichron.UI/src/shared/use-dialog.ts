@@ -9,12 +9,12 @@ export function whileOpen<Args extends unknown[], Result>(
   return (...args: Args) => (isOpen ? act(...args) : undefined);
 }
 
-export function useDialog<Value>(during?: boolean) {
+export function useDialog<Value>(closesWith?: boolean) {
   const [value, setValue] = useState<Value>();
   const close = () => {
     setValue(undefined);
   };
-  useReset(during, close);
+  useReset(closesWith, close);
   const { isOpen, shown } = useHeld(value);
   return {
     isOpen,

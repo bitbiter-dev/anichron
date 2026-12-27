@@ -24,7 +24,7 @@ interface Turn {
 }
 
 export function useSelect(ids: readonly string[], backTo: BackTo) {
-  const { selecting, underway, holds, start, ...entry } = useSelectionEntry();
+  const { selecting, isOn, sameIsOn, start, ...entry } = useSelectionEntry();
   const end = () => {
     entry.end(backTo);
   };
@@ -49,7 +49,7 @@ export function useSelect(ids: readonly string[], backTo: BackTo) {
       setStored(range ? ranged(selection, ids, index) : toggled(selection, ids, index));
     },
     selectAll: (all: readonly string[] = ids) => {
-      if (holds()) setStored(allOf(all));
+      if (sameIsOn()) setStored(allOf(all));
     },
     clear: () => {
       setStored(noSelection());
@@ -70,7 +70,7 @@ export function useSelect(ids: readonly string[], backTo: BackTo) {
       first: number,
       last: number,
     ) => {
-      if (underway()) setStored(painted(from, all, first, last, select));
+      if (isOn()) setStored(painted(from, all, first, last, select));
     },
   };
 }

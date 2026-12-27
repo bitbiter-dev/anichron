@@ -1,4 +1,4 @@
-import { type HistoryState, redirect } from '@tanstack/react-router';
+import { type HistoryState, type ParsedLocation, redirect } from '@tanstack/react-router';
 import type { selectionSearch } from '../shared/selection-entry';
 import type { Back } from './back';
 
@@ -15,14 +15,21 @@ export function enterUnselected({ cause, context, location, search }: Entering) 
   throw redirect({ search: {} });
 }
 
-interface Move {
-  fromLocation?: { pathname: string; search: object };
-  toLocation: { pathname: string; search: object };
+interface Place {
+  pathname: string;
+  search: object;
+  state: ParsedLocation['state'];
 }
 
-export function turnsSelection({ fromLocation, toLocation }: Move) {
+interface Move {
+  fromLocation?: Place;
+  toLocation: Place;
+}
+
+export function staysPut({ fromLocation, toLocation }: Move) {
+  if (fromLocation?.pathname !== toLocation.pathname) return false;
   return (
-    fromLocation?.pathname === toLocation.pathname &&
+    fromLocation.state.__TSR_key === toLocation.state.__TSR_key ||
     'selecting' in fromLocation.search !== 'selecting' in toLocation.search
   );
 }
