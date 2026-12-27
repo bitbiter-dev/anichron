@@ -373,19 +373,27 @@ describe('funnel', () => {
       ),
     ).toEqual([
       {
-        transform: 'scale(1, 1)',
+        transform: 'translateY(0px) scale(1, 1)',
         transformOrigin: '80.0px 210.0px',
         easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)',
       },
       {
-        transform: 'scale(1, 0.92)',
+        transform: 'translateY(0.0px) scale(1, 0.920)',
         transformOrigin: '80.0px 210.0px',
         offset: 0.25,
         easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)',
       },
-      { transform: 'scale(0.8, 0.55)', transformOrigin: '80.0px 210.0px', offset: 0.7 },
-      { transform: 'scale(0.2, 0)', transformOrigin: '80.0px 210.0px', offset: 0.875 },
-      { transform: 'scale(0.2, 0)', transformOrigin: '80.0px 210.0px' },
+      {
+        transform: 'translateY(0.0px) scale(0.8, 0.550)',
+        transformOrigin: '80.0px 210.0px',
+        offset: 0.7,
+      },
+      {
+        transform: 'translateY(0.0px) scale(0.2, 0.000)',
+        transformOrigin: '80.0px 210.0px',
+        offset: 0.875,
+      },
+      { transform: 'translateY(0.0px) scale(0.2, 0.000)', transformOrigin: '80.0px 210.0px' },
     ]);
     card.remove();
   });
@@ -530,6 +538,42 @@ describe('funnel', () => {
       [inward, 208],
       [inward, 210],
     ]);
+    card.remove();
+  });
+
+  it('stretches a picture that ends above the eye down into it, its corners staying round', () => {
+    const spies = animated();
+    const { card, picture, eye } = viewer();
+    picture.append(image(400, 200));
+
+    funnel(eye, () => undefined);
+
+    const [frames] = spies.html.mock.calls[0] as [Keyframe[]];
+    expect(frames.map(({ transform }) => transform)).toEqual([
+      'translateY(0px) scale(1, 1)',
+      'translateY(60.0px) scale(1, 1.840)',
+      'translateY(60.0px) scale(0.8, 1.100)',
+      'translateY(60.0px) scale(0.2, 0.000)',
+      'translateY(60.0px) scale(0.2, 0.000)',
+    ]);
+    for (const { transformOrigin } of frames) expect(transformOrigin).toBe('80.0px 150.0px');
+    const [full, pinched] = shapesOf(spies) as [[number, number][], [number, number][]];
+    expect([full[6]?.[1], full[18]?.[1]]).toEqual([114, 126]);
+    expect(pinched[0]).toEqual([96, 90]);
+    expect([6, 12, 18, 24].map((index) => pinched[index]?.[1])).toEqual([102, 122.5, 143, 150]);
+    card.remove();
+  });
+
+  it("rounds a stretched panorama's corners by its height once stretched", () => {
+    const spies = animated();
+    const { card, picture, eye } = viewer();
+    picture.append(image(1200, 200));
+
+    funnel(eye, () => undefined);
+
+    const pinched = shapesOf(spies)[1] as [number, number][];
+    expect(pinched[0]).toEqual([96, 110]);
+    expect(pinched[6]?.[1]).toBe(114.8);
     card.remove();
   });
 
