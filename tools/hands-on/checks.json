@@ -407,7 +407,7 @@
         },
         {
           "id": "video.sound",
-          "text": "Tap the speaker: sound plays as testbed/CHECKLIST.md says for the `video-sound` case. The next video plays with sound too, without another tap.",
+          "text": "Tap the speaker: sound plays as listed for the `video-sound` case. The next video plays with sound too, without another tap.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#547", "#626"]
@@ -435,7 +435,7 @@
         },
         {
           "id": "video.long",
-          "text": "Open the `long-video` case's day and let it play: the story moves on as testbed/CHECKLIST.md says for that case.",
+          "text": "Open the `long-video` case's day and let it play: the story moves on as listed.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#666"]
@@ -646,7 +646,7 @@
         },
         {
           "id": "hidden-removed.removed-list",
-          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
+          "text": "Removed shows the `scenario-delete` case's files as listed, each with its reason; one opens in the viewer.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#634"]
@@ -1277,7 +1277,7 @@
         },
         {
           "id": "admin.crawl-result",
-          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md, and Waiting for space is 0.",
+          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match those of the `skipped` and `broken` cases, and Waiting for space is 0.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": ["#773", "#1251"]
@@ -1472,14 +1472,14 @@
         },
         {
           "id": "library.phone-cases",
-          "text": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases: each story shows as testbed/CHECKLIST.md says for its case.",
+          "text": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases: each story shows as listed for its case.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#727", "#965"]
         },
         {
           "id": "library.scenario-move",
-          "text": "Press r: the `scenario-move` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-move` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1487,7 +1487,7 @@
         },
         {
           "id": "library.scenario-copy",
-          "text": "Press r: the `scenario-copy` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-copy` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1495,7 +1495,7 @@
         },
         {
           "id": "library.scenario-copy-over",
-          "text": "Press r: the `scenario-copy-over` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-copy-over` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1503,7 +1503,7 @@
         },
         {
           "id": "library.scenario-move-over",
-          "text": "Press r: the `scenario-move-over` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-move-over` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1511,7 +1511,7 @@
         },
         {
           "id": "library.scenario-edit",
-          "text": "Press r: the `scenario-edit` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-edit` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1519,7 +1519,7 @@
         },
         {
           "id": "library.scenario-delete",
-          "text": "Press r: the `scenario-delete` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-delete` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1527,7 +1527,7 @@
         },
         {
           "id": "library.scenario-restore",
-          "text": "Press r: the `scenario-restore` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-restore` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1535,7 +1535,7 @@
         },
         {
           "id": "library.scenario-restore-elsewhere",
-          "text": "Press r: the `scenario-restore-elsewhere` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-restore-elsewhere` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1543,7 +1543,7 @@
         },
         {
           "id": "library.scenario-swap",
-          "text": "Press r: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the first crawl.",
+          "text": "Press r: the `scenario-swap` case shows as listed for the first crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1551,7 +1551,7 @@
         },
         {
           "id": "library.scenario-swap-crawled",
-          "text": "Press r, right after the check before: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the second crawl.",
+          "text": "Press r, right after the check before: the `scenario-swap` case shows as listed for the second crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1559,7 +1559,7 @@
         },
         {
           "id": "library.scenario-live-delete-mov",
-          "text": "Press r: the `scenario-live-delete-mov` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-live-delete-mov` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1567,7 +1567,7 @@
         },
         {
           "id": "library.scenario-live-newer-mov",
-          "text": "Press r: the `scenario-live-newer-mov` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-live-newer-mov` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1575,7 +1575,7 @@
         },
         {
           "id": "library.scenario-incomplete-walk",
-          "text": "Press r: the `scenario-incomplete-walk` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-incomplete-walk` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1583,7 +1583,7 @@
         },
         {
           "id": "library.scenario-incomplete-walk-end",
-          "text": "Press r: the `scenario-incomplete-walk-end` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-incomplete-walk-end` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],

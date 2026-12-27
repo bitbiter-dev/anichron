@@ -1023,28 +1023,45 @@ touch "$testbed/.env"
 cat > "$testbed/CHECKLIST.md" <<'LIST'
 - Odd shapes, once a month: `/day/2026-01-15`.
 
+### Burst
+
 `burst` · `/day/2026-08-02` · memories of 2022
+
+- [ ] One stack of `5`.
+- [ ] Its cover is sharp.
+
+### Live burst
 
 `burst-live` · `/day/2026-08-14` · memories of 2022
 
 - [ ] Looks like `burst` · `/day/2026-01-01`.
 
+### Leap days
+
 `leap-days` · `/day/2026-02-28` · `/day/2028-02-29` · memories of 2024
+
+- [ ] Both years.
+
+## Pages
+
+- [ ] No case's line.
+
+### Undated
 
 `undated` · `/undated`
 LIST
 printf '#!/usr/bin/env bash\necho "QR of ${*: -1}"\n' > "$work/bin/qrencode"
 chmod +x "$work/bin/qrencode"
 run links burst
-assert_eq "links prints a case's link and its QR code" \
-  "0 $(printf '  burst  https://testbed.example/day/2026-08-02\nQR of https://testbed.example/day/2026-08-02')" "$status $out"
+assert_eq "links prints a case's link, what it shows and its QR code" \
+  "0 $(printf '  burst  https://testbed.example/day/2026-08-02\n    One stack of `5`.\n    Its cover is sharp.\nQR of https://testbed.example/day/2026-08-02')" "$status $out"
 assert_contains_file "links serves the running API's port" 'http://127.0.0.1:8123' "$work/tailscale-calls"
 run links burst-live undated
 assert_eq "links prints several cases' links without a QR code" \
-  "$(printf '  burst-live  https://testbed.example/day/2026-08-14\n  undated  https://testbed.example/undated')" "$out"
+  "$(printf '  burst-live  https://testbed.example/day/2026-08-14\n    Looks like `burst` · `/day/2026-01-01`.\n  undated  https://testbed.example/undated')" "$out"
 run links leap-days
 assert_eq "links prints each of a case's links" \
-  "$(printf '  leap-days  https://testbed.example/day/2026-02-28\n  leap-days  https://testbed.example/day/2028-02-29')" "$out"
+  "$(printf '  leap-days  https://testbed.example/day/2026-02-28\n  leap-days  https://testbed.example/day/2028-02-29\n    Both years.')" "$out"
 rm "$work/bin/qrencode"
 run links undated
 assert_eq 'links prints no QR code without qrencode' '  undated  https://testbed.example/undated' "$out"

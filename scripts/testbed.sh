@@ -90,8 +90,8 @@
 #
 # For scripts/hands-on.sh: `cases` prints the checklist's case ids and `arities`
 # the commands a check may run, both without the generator image. `links <case>...`,
-# on a running testbed, does step 7 again and prints each case's links from
-# testbed/CHECKLIST.md, and a single link's QR code when qrencode is installed.
+# on a running testbed, does step 7 again and prints each case's links and what they
+# show, from testbed/CHECKLIST.md, and a single link's QR code when qrencode is installed.
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -928,7 +928,7 @@ cases() {
   names cases
 }
 
-# links <case>...: each case's links, a line each.
+# links <case>...: each case's links and what the checklist says they show, a line each.
 links() {
   [ $# -gt 0 ] || misused 'links <case>...'
   local url name paths path urls=()
@@ -941,6 +941,10 @@ links() {
       urls+=("$url$path")
       printf '  %s  %s\n' "$name" "$url$path"
     done <<<"$paths"
+    awk -F '`' -v name="$name" '
+      /^#/ { found = 0 }
+      $1 == "" && $2 == name { found = 1 }
+      found && sub(/^- \[ \] /, "    ")' "$testbed/CHECKLIST.md"
   done
   [ ${#urls[@]} -ne 1 ] || qr "${urls[0]}"
 }
