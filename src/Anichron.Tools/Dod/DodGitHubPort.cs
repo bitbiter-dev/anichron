@@ -1,3 +1,4 @@
+using Anichron.Tools.MarkReady;
 using static Anichron.Tools.GhCli;
 
 namespace Anichron.Tools.Dod;
@@ -18,7 +19,7 @@ internal sealed class DodGitHubPort(GhCli gh) : IDodGitHub
     {
         var view = await gh.JsonAsync<IssueJson>(["issue", "view", Argument(number), "--json", "number,url,author,title,body,comments"], CamelCase, ct);
         var author = view.Author?.Login ?? "";
-        var counts = author == AppLogin("github-actions") || author == view.Url.Split('/')[3];
+        var counts = author == AppLogin(ReadyMarker.Bot) || author == view.Url.Split('/')[3];
         return new Issue(view.Number, author, counts, view.Title, view.Body, ToComments(view.Comments));
     }
 

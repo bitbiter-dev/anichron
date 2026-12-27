@@ -435,7 +435,7 @@ internal sealed class MutationChanged(
         return await recorder.StepAsync(step, shown => scripts.UnitTestsAsync(root, project, shown, ct), ct) == 0;
     }
 
-    /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests reads: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include, but not those a test opens by their path.</summary>
+    /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests is built from: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include. A file a test opens by its path is not among them.</summary>
     /// <param name="folder">The project's folder.</param>
     private IReadOnlyList<string> InputsOf(string folder)
         => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){src}*", .. MutationSetup.BuiltFrom(Src, folder).Select(built => src + built),

@@ -55,7 +55,7 @@ internal static class RunsReport
                 reasons.Add(("stopped before it ended", ran));
             else if (step.Inputs is { } inputs && passed.Contains((step.Project, step.Kind, inputs)))
                 reasons.Add(("nothing it is built from had changed since it last passed", ran));
-            else if (step.Kind != MutationStep.UnitTests && step.Tested == 0)
+            else if (step.Kind != MutationStep.UnitTests && step.Results.Count == 0)
                 reasons.Add(("it tested no mutant", ran));
 
             if (step is { ExitCode: 0, Inputs: { } passedOn })

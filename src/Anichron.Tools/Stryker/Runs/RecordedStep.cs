@@ -10,7 +10,7 @@ internal sealed record RecordedStep(string Project, string Kind, PhaseMarkers Ma
 
     public IReadOnlyList<string> Files { get; init; } = [];
 
-    /// <summary>Lists the pathspecs of the files it reads, before it starts.</summary>
+    /// <summary>Lists the pathspecs of the files it is built from, before it starts.</summary>
     public Func<IReadOnlyList<string>> Inputs { get; init; } = () => [];
 
     /// <summary>Called before it starts; what it returns reads what came of its mutants once it has ended.</summary>

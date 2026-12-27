@@ -94,6 +94,14 @@ const snippets = {
     "export const f = async () => (await import('../session')).createSession;",
     'the client it is handed',
   ],
+  everyPathOfTemplateSession: [
+    'export const f = async () => (await import(`../session`)).createSession;',
+    'the client it is handed',
+  ],
+  templateClient: [
+    'export const f = async () => (await import(`openapi-fetch`)).default;',
+    'the client it is handed',
+  ],
   loadedClient: [
     "export const f = async () => (await import('openapi-fetch')).default;",
     'the client it is handed',
@@ -613,6 +621,7 @@ const routerContext: readonly Snippet[] = [
   'routeContextImport',
 ];
 
+const loadedClient: readonly Snippet[] = ['loadedClient', 'templateClient'];
 const ownClient: readonly Snippet[] = ['ownClient', 'ownClientNamed', 'ownPathClient'];
 
 const everyPath: readonly Snippet[] = [
@@ -622,6 +631,7 @@ const everyPath: readonly Snippet[] = [
   'everyPathInline',
   'everyPathOfSession',
   'everyPathOfLoadedSession',
+  'everyPathOfTemplateSession',
 ];
 
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
@@ -658,7 +668,7 @@ const everywhere: readonly Snippet[] = [
   ...interaction,
   'glass',
   ...ownClient,
-  'loadedClient',
+  ...loadedClient,
   'useForm',
   'pagedQuery',
   'memoryGrid',
@@ -740,7 +750,7 @@ check(
   'src/api/admin/x.ts',
   [
     ...ownClient,
-    'loadedClient',
+    ...loadedClient,
     ...everyPath,
     'networkGlobal',
     'networkProperty',
@@ -758,7 +768,7 @@ check('src/api/x.ts', ownClient, everyPath);
 for (const file of ['src/api/client.ts', 'src/api/x.test.ts', 'src/test/x.test.ts'])
   check(file, ['zodClassic'], ownClient);
 for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx', 'src/app/x.ts', 'src/design/x.ts'])
-  check(file, [...ownClient, 'loadedClient'], []);
+  check(file, [...ownClient, ...loadedClient], []);
 check(
   'src/features/x/X.tsx',
   [

@@ -79,10 +79,14 @@ const noEffects =
 const intrinsic = ':matches([name.name=/^[a-z]/], [name.object.name=/^(m|motion)$/])';
 const widgetRoles =
   'button|checkbox|combobox|gridcell|link|listbox|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|option|radio|radiogroup|scrollbar|searchbox|slider|spinbutton|switch|tab|tablist|textbox|tree|treegrid|treeitem';
+const loads = (module) => [
+  `ImportExpression[source.value=${module}]`,
+  `ImportExpression[source.quasis.0.value.raw=${module}]`,
+];
 const buildsClient =
   'The API client is built in src/api/client.ts alone; a data call goes through the client it is handed.';
 const syntaxGuards = {
-  ownClient: ['ImportExpression[source.value="openapi-fetch"]'].map(only(buildsClient)),
+  ownClient: loads('/^openapi-fetch$/').map(only(buildsClient)),
   controls: [
     `JSXOpeningElement${intrinsic}:matches([name.name=/^(button|input|select|textarea)$/], [name.property.name=/^(button|input|select|textarea)$/])`,
     `JSXOpeningElement${intrinsic} > JSXAttribute[name.name="role"] > Literal[value=/^(${widgetRoles})$/]`,
@@ -205,9 +209,7 @@ const adminCallImports = [
   { regex: '(^|/)generated/v1(\\.[a-z]+)*$', importNames: ['paths'], message: adminCall },
   { regex: '(^|/)session(\\.[a-z]+)*$', importNames: ['createSession'], message: adminCall },
 ];
-const adminCallSyntax = ['TSImportType', 'ImportExpression[source.value=/session/]'].map(
-  only(adminCall),
-);
+const adminCallSyntax = ['TSImportType', ...loads('/session/')].map(only(adminCall));
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {

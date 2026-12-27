@@ -61,6 +61,13 @@ public sealed class RunsReportTests
             .Should().Be("App|mutation|1|0m 40s|0|-|lock wait 100%");
 
     [Fact]
+    public void AStepThatFoundOnlyUncoveredMutants_MeasuredSomethingNew()
+        => Table(
+                "Steps that measured nothing new",
+                Run(2, Mutation("UI", 5, 0, new FileResult("a.ts", 0, 0, 1, 0, 0, 0)), Mutation("UI", 5, 0)))
+            .Should().Equal("reason|project|step|times|time", "it tested no mutant|UI|mutation|1|0m 05s");
+
+    [Fact]
     public void StepsThatMeasuredNothingNew_AreCountedOnceEachByReason()
     {
         var first = Mutation("App", 10, 50, Killed("a.cs", 3)) with { Inputs = "f00d" };

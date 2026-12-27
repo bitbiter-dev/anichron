@@ -96,15 +96,14 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     }
 
     /// <summary>
-    /// Whether <paramref name="error"/> comes from the file, not from this machine. libtiff reports a broken file and
-    /// memory it cannot get as the same type, told apart only by the message.
+    /// Whether <paramref name="error"/> comes from the file, not from this machine.
     /// </summary>
     /// <param name="error">What Magick threw.</param>
     internal static bool BlamesTheFile(MagickErrorException error)
         => error is MagickCorruptImageErrorException
             || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message));
 
-    [GeneratedRegex("memory|alloc|no space", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("^(?!.*greater than filesize).*(memory|alloc|no space)", RegexOptions.IgnoreCase)]
     private static partial Regex OutOfMemory();
 
     private static void EnsureWithinBudget(ulong pixels)

@@ -196,13 +196,6 @@
           "refs": ["#1185"]
         },
         {
-          "id": "session.reset-elsewhere",
-          "text": "Signed in as alice here with Sign out in view, reset her passphrase as admin on another device, then sign out here: the sign-in screen shows, and neither Back nor reopening shows her memories. When the sign-in screen is there before you sign out, the app noticed the reset first and this check hasn't run: sign in with the temporary passphrase, set her testbed one again and start over. At the end, do the same.",
-          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
-          "blocking": true,
-          "refs": ["#1185", "#1211"]
-        },
-        {
           "id": "session.demoted-elsewhere",
           "text": "Make alice an admin on another device, sign in as alice here and open Work queue; make her a user again there, press t, return here: before the timer ends Admin's tab is gone, and Admin's screens no longer load for her.",
           "wait": 20,
@@ -255,6 +248,14 @@
           "blocking": true,
           "refs": [],
           "notCovered": "The OS evicts an app on its own schedule, over hours."
+        },
+        {
+          "id": "session.reset-elsewhere",
+          "text": "Press r, then sign in as alice here. Reset her passphrase as admin on another device, then sign out here within ten minutes: the sign-in screen shows, and neither Back nor reopening shows her memories. If the sign-in screen is there before you sign out, the app noticed the reset first and this check hasn't run: sign in with the temporary passphrase, set her testbed one again and start over. At the end, do the same.",
+          "command": ["normal"],
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": ["#1185", "#1211"]
         }
       ]
     },

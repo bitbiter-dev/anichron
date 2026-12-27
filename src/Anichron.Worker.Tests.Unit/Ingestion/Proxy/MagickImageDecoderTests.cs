@@ -172,6 +172,7 @@ public sealed class MagickImageDecoderTests
 
     [Theory]
     [InlineData("Read error on strip 5; got 5868 bytes, expected 7800. `TIFFFillStrip' @ error/tiff.c/TIFFErrors/571", true)]
+    [InlineData("Requested memory size for StripArray of 80000 is greater than filesize 5868. Memory not allocated. `allocChoppedUpStripArrays' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Failed to allocate space for list of custom values. `TIFFReadDirectory' @ error/tiff.c/TIFFErrors/571", false)]
     [InlineData("Out of memory (TIFF structure). `TIFFClientOpen' @ error/tiff.c/TIFFErrors/571", false)]
     [InlineData("No space for LogLuv state block. `LogLuvInitState' @ error/tiff.c/TIFFErrors/571", false)]
