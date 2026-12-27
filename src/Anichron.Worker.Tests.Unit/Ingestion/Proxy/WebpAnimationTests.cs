@@ -61,6 +61,12 @@ public sealed class WebpAnimationTests
         => FirstFrame([.. Riff(Animated + Loop + Frame(Lossy)), .. Hex(Exif)])
             .Should().Be(Expected(Animated + Loop + Frame(Lossy)));
 
+    [Theory]
+    [InlineData(Exif + "414E4D46 10000000 " + Area)]
+    [InlineData("414E4D46 10000000 " + Area + "58585858 00000000")]
+    public void FirstFrame_ChunksEndingWhereTheirHeaderSays_AreKept(string chunks)
+        => FirstFrame(Riff(Animated + Loop + chunks)).Should().Be(Expected(Animated + Loop + chunks));
+
     [Fact]
     public void FirstFrame_LastChunkWithoutItsPadding_IsKeptPadded()
         => FirstFrame(Riff(Animated + Loop + Frame(Lossy) + "45584946 03000000 4D4D00"))
@@ -101,6 +107,7 @@ public sealed class WebpAnimationTests
     [InlineData(Still + Lossy + Exif)]
     [InlineData(Lossy)]
     [InlineData("56503858")]
+    [InlineData("56503858 0A000000")]
     [InlineData("")]
     [InlineData("58585858 0A000000 02000000 070000 070000")]
     public void FirstFrame_StillPicture_IsTheFileItself(string chunks)

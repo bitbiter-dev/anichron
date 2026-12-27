@@ -33,7 +33,7 @@ internal static class TiffDirectory
 
         var width = Largest(tiff, tileWidth);
         var length = Largest(tiff, tileLength);
-        var isTiled = (width ?? length) is not null;
+        var isTiled = width is not null || length is not null;
         EnsureWithinByteBudget(tiff, isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff), samples);
         return (ulong)(width ?? 0) * (length ?? 0);
     }
