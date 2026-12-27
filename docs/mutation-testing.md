@@ -29,6 +29,16 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
 
+### The retest
+
+`scripts/mutation-changed.sh --retest [--base <ref>]`, after a local run with survivors is fixed. It is a run of its own beside the scoped one (`GLOSSARY.md`, "Mutation retest").
+
+- **It retests** whole each file in which the earlier run left a mutant undetected, and each source file changed since, after the unit tests of those projects and of those whose tests changed.
+- **The earlier run** is the branch's newest usable one in the record ("The record of local runs"), itself a retest or not. `MutationRetest` says what makes one usable; a merge of master, a rebase onto another commit or another `--base` leaves none.
+- **It refuses** without one, and after a change that can alter any earlier result, such as a project file or a package. `RetestScope` lists what each changed file means.
+- **What it cannot see:** a kill that a changed test or test support file lost in a file it does not retest. Its result names those files, an earlier retest's included. A changed file that a test opens by its path is not named.
+- **Before landing** a passing retest with the default `--base` is enough when its result names no test support file. One that names any is followed by a full scoped run. CI runs the whole scope either way.
+
 ### Changed tests in CI
 
 - A changed `*Tests.cs` that names no source file plans `<Project> (changed tests)`: `--since:<merge-base>` on the test's own project. Stryker runs every mutant a test in a changed file covers.
@@ -91,7 +101,8 @@ Every local run of either script records what it did, so a change to the scope o
 - **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
-- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationChanged.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it.
+- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationSetup.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it. `Uncommitted` names those of the files that differed from the run's commit.
+- **A retest reads the record** ("The retest"); nothing else depends on it.
 - Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
 ## CI

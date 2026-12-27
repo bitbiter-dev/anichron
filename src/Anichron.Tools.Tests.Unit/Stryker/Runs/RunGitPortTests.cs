@@ -31,6 +31,7 @@ public sealed class RunGitPortTests : IDisposable
 
         (await git.BranchAsync(Ct)).Should().Be("feature");
         (await git.HeadAsync(Ct)).Should().Be(await GitAsync("rev-parse", "HEAD"));
+        (await git.ChangedAsync("HEAD", ["a.txt", "b.txt"], Ct)).Should().Equal("a.txt");
         (await git.CommonDirectoryAsync(Ct)).Should().Be(await GitAsync("rev-parse", "--absolute-git-dir"));
         (await git.FingerprintAsync(["a.txt"], [], Ct)).Should().NotBe(await git.FingerprintAsync(["none"], [], Ct));
         (await git.FingerprintAsync(["a.txt"], [], Ct)).Should().NotBe(await git.FingerprintAsync(["a.txt"], ["line"], Ct));

@@ -19,9 +19,16 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
     /// <summary>Runs <paramref name="run"/>, whose steps go through <see cref="StepAsync"/>, and returns its exit code.</summary>
     /// <param name="run">The run.</param>
     /// <param name="ct">A signal.</param>
-    public async Task<int> RunAsync(Func<Task<int>> run, CancellationToken ct)
+    public Task<int> RunAsync(Func<Task<int>> run, CancellationToken ct) => RunAsync(null, null, run, ct);
+
+    /// <summary>As the other, for a run planned from a merge-base.</summary>
+    /// <param name="mergeBase">Its <see cref="MutationRun.MergeBase"/>.</param>
+    /// <param name="retest">Its <see cref="MutationRun.Retest"/>.</param>
+    /// <param name="run">The run.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<int> RunAsync(string? mergeBase, RetestOf? retest, Func<Task<int>> run, CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(seams.Environment("CI")) || await TryAsync(() => OpenAsync(ct)) is not { } opened)
+        if (!string.IsNullOrEmpty(seams.Environment("CI")) || await TryAsync(() => OpenAsync(mergeBase, retest, ct)) is not { } opened)
             return await run();
 
         recording = opened;
@@ -51,6 +58,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
 
         var pathspecs = await TryAsync(() => Task.FromResult(step.Inputs()));
         var before = await FingerprintAsync(ct);
+        var uncommitted = await UncommittedAsync(ct);
         var readResults = await TryAsync(() => Task.FromResult(step.Results()));
         var usedBefore = processorTime();
         using var ended = new CancellationTokenSource();
@@ -67,14 +75,19 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
             var used = Math.Round((processorTime() - usedBefore).TotalSeconds, 1);
             await ended.CancelAsync();
             var inputs = before is not null && exitCode is not null && await FingerprintAsync(CancellationToken.None) == before ? before : null;
+            var uncommittedAfter = await UncommittedAsync(CancellationToken.None);
             var results = readResults is null ? null : await TryAsync(() => Task.FromResult(readResults()));
             var recorded = new MutationStep(
-                step.Project, step.Kind, step.Whole, step.Files, inputs, spent, used, await samples ?? [], results ?? [], exitCode);
+                step.Project, step.Kind, step.Whole, step.Files, inputs, spent, used, await samples ?? [], results ?? [], exitCode,
+                uncommitted is null || uncommittedAfter is null ? null : [.. uncommitted.Union(uncommittedAfter).Order(StringComparer.Ordinal)]);
             await SaveAsync(open, open.Run with { Steps = [.. open.Run.Steps, recorded] });
         }
 
         async Task<string?> FingerprintAsync(CancellationToken token)
             => pathspecs is null ? null : await TryAsync(() => git.FingerprintAsync(pathspecs, step.Files, token));
+
+        async Task<IReadOnlyList<string>?> UncommittedAsync(CancellationToken token)
+            => pathspecs is null ? null : await TryAsync(() => git.ChangedAsync(open.Run.Commit, pathspecs, token));
     }
 
     /// <summary>
@@ -99,12 +112,12 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
         }
     }
 
-    private async Task<Recording> OpenAsync(CancellationToken ct)
+    private async Task<Recording> OpenAsync(string? mergeBase, RetestOf? retest, CancellationToken ct)
     {
         var common = await git.CommonDirectoryAsync(ct);
         var machine = new Machine(seams.Runner, HeavyLock.QueueIn(common));
         var run = new MutationRun(
-            stack, seams.Clock.GetUtcNow(), await git.BranchAsync(ct), await git.HeadAsync(ct), await machine.PowerAsync(ct), 0, null, []);
+            stack, seams.Clock.GetUtcNow(), await git.BranchAsync(ct), await git.HeadAsync(ct), await machine.PowerAsync(ct), 0, null, [], mergeBase, retest);
         return new Recording(new RunStore(common), machine, seams.Clock.GetTimestamp(), run);
     }
 

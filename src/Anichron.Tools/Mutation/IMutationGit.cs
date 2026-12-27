@@ -30,4 +30,6 @@ internal interface IMutationGit
     /// <param name="path">The file.</param>
     /// <param name="ct">A signal.</param>
     Task<string?> ShowAsync(string commit, string path, CancellationToken ct);
+
+    Task<bool> HasCommitAsync(string sha, CancellationToken ct);
 }

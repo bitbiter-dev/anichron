@@ -36,5 +36,7 @@ public sealed class MutationGitPortTests : IAsyncLifetime
         (await git.MergeBaseAsync("master", Ct)).Should().Be(mergeBase);
         (await git.ChangedAsync(mergeBase, ["."], deleted: false, Ct)).Should().Equal("feature.txt", "src/New.cs");
         (await git.ShowAsync(mergeBase, "shared.txt", Ct)).Should().Be("one\n");
+        (await git.HasCommitAsync(mergeBase, Ct)).Should().BeTrue();
+        (await git.HasCommitAsync(new string('a', 40), Ct)).Should().BeFalse();
     }
 }

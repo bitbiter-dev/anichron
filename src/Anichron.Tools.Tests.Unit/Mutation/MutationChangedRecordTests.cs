@@ -161,6 +161,27 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData]
+    [InlineData("--all")]
+    public async Task ARun_IsRecordedWithTheMergeBaseItPlannedFrom(params string[] arguments)
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+
+        await ws.RunAsync(["--base", "base", .. arguments]);
+
+        ws.Recorded.Run.MergeBase.Should().Be(FakeMutationGit.MergeBase);
+        ws.Recorded.Run.Retest.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TheFullSweep_NeedsNoMergeBase()
+    {
+        (await ws.RunAsync("--all")).ExitCode.Should().Be(0);
+
+        ws.Recorded.Run.MergeBase.Should().BeNull();
+    }
+
+    [Theory]
     [InlineData("--print")]
     [InlineData("--matrix")]
     public async Task APlan_IsNotRecorded(string mode)

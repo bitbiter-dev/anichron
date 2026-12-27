@@ -12,4 +12,6 @@ internal sealed class MutationGitPort(GitCli git) : IMutationGit
         => git.ChangedAsync(mergeBase, pathspecs, deleted, ct);
 
     public Task<string?> ShowAsync(string commit, string path, CancellationToken ct) => git.ShowAsync(commit, path, ct);
+
+    public Task<bool> HasCommitAsync(string sha, CancellationToken ct) => git.HasCommitAsync(sha, ct);
 }

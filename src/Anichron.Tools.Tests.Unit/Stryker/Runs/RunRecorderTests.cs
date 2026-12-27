@@ -49,8 +49,40 @@ public sealed class RunRecorderTests : IAsyncDisposable
         run.Should().BeEquivalentTo(
             new MutationRun(MutationRun.Backend, started, "feature", "c0ffee", "low", 10, 3, []), options => options.Excluding(actual => actual.Steps));
         run.Steps.Should().ContainSingle().Which.Should().BeEquivalentTo(new MutationStep(
-            "App", MutationStep.Mutation, null, ["src/App/Foo.cs"], "f00d", [new Phase("build", 4), new Phase("mutants", 6)], 30, [], [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)], 3));
+            "App", MutationStep.Mutation, null, ["src/App/Foo.cs"], "f00d", [new Phase("build", 4), new Phase("mutants", 6)], 30, [], [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)], 3, []));
         checkout.Said.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhatWasUncommittedWhenAStepStartedOrEnded_IsRecorded()
+    {
+        checkout.Uncommitted = ["src/App/B.cs", "src/App/C.cs"];
+
+        await RunAsync(_ =>
+        {
+            checkout.Uncommitted = ["src/App/A.cs", "src/App/B.cs"];
+            return Task.FromResult(0);
+        });
+
+        checkout.Run.Steps[0].Uncommitted.Should().Equal("src/App/A.cs", "src/App/B.cs", "src/App/C.cs");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatWasUncommitted_IsUnknownWhenGitCouldNotTellOnce(bool atStart)
+    {
+        IReadOnlyList<string>? known = ["src/App/A.cs"];
+        checkout.Uncommitted = atStart ? null : known;
+
+        (await RunAsync(_ =>
+        {
+            checkout.Uncommitted = atStart ? known : null;
+            return Task.FromResult(0);
+        })).Should().Be(0);
+
+        checkout.Run.Steps[0].Uncommitted.Should().BeNull();
+        checkout.Said.Should().Be("not recorded: no status\n");
     }
 
     [Fact]

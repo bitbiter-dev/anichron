@@ -23,6 +23,12 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
     /// <summary>The files at the merge-base that <see cref="ShowAsync"/> reads.</summary>
     public Dictionary<string, string> AtBase { get; } = [];
 
+    /// <summary>What changed since each earlier commit that still exists, a retest's pathspecs not read.</summary>
+    public Dictionary<string, IReadOnlyList<string>> Since { get; } = [];
+
+    /// <summary>The pathspecs of the last read of <see cref="Since"/>.</summary>
+    public IReadOnlyList<string> SincePathspecs { get; private set; } = [];
+
     public List<IReadOnlyList<string>> Pathspecs { get; } = [];
 
     public Task<string> TopLevelAsync(CancellationToken ct) => Task.FromResult(root);
@@ -33,6 +39,13 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
     public Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
     {
+        if (Since.TryGetValue(mergeBase, out var since))
+        {
+            deleted.Should().BeTrue("a deleted file is a change too");
+            SincePathspecs = pathspecs;
+            return Task.FromResult(since);
+        }
+
         mergeBase.Should().Be(MergeBase);
         Pathspecs.Add(pathspecs);
         Func<string, bool> matches = pathspecs[0] switch
@@ -59,6 +72,8 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
             .Order(StringComparer.Ordinal)];
         return Task.FromResult(changed);
     }
+
+    public Task<bool> HasCommitAsync(string sha, CancellationToken ct) => Task.FromResult(Since.ContainsKey(sha));
 
     private static Regex Glob(string pattern)
         => new("^" + Regex.Escape(pattern).Replace(@"\*\*/", "(.*/)?", StringComparison.Ordinal)

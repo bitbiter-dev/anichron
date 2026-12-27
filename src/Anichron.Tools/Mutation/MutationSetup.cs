@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -37,6 +38,19 @@ internal sealed partial record MutationSetup(
 
         return folders;
     }
+
+    /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests is built from: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include. A file a test opens by its path is not among them.</summary>
+    /// <param name="src">The checkout's <c>src/</c>.</param>
+    /// <param name="folder">The project's folder.</param>
+    public IReadOnlyList<string> InputsOf(string src, string folder)
+        => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){MutationOptions.Src}*",
+            .. BuiltFrom(src, folder).Select(built => MutationOptions.Src + built),
+            .. TestInputs.Where(input => input.Value.Contains(folder)).Select(input => Pathspec(input.Key))];
+
+    /// <summary>The folders of the projects whose unit tests include <paramref name="path"/>. A <c>*</c> in an include matches a <c>/</c> too.</summary>
+    /// <param name="path">Relative to <c>src/</c>.</param>
+    public IReadOnlyList<string> TestedWith(string path)
+        => [.. TestInputs.Where(input => FileSystemName.MatchesSimpleExpression(input.Key, path, ignoreCase: false)).SelectMany(input => input.Value)];
 
     /// <summary>The git pathspec of <paramref name="include"/>, a path or MSBuild glob under <c>src/</c>.</summary>
     /// <param name="include">A key of <see cref="TestInputs"/>.</param>
