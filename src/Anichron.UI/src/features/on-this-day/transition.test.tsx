@@ -71,6 +71,12 @@ const growth = () => story().querySelector<HTMLElement>('[data-entrance]');
 const standIn = () => story().querySelector<HTMLElement>('[data-pop]');
 const shrinkingFrame = () => shrinking().querySelector('[data-pop]') as HTMLElement;
 
+const fadingCard = () => shrinking().querySelector('[data-card]') as HTMLElement;
+const dims = () =>
+  [shrinking(), fadingCard()].map((layer) =>
+    Number((layer.firstElementChild as HTMLElement).style.opacity),
+  );
+
 const px = (value: string) => parseFloat(value);
 function expectBox(frame: HTMLElement, box: Box) {
   const { left, top, width, height } = frame.style;
@@ -92,12 +98,19 @@ function heldDay(date: string, years: ReturnType<typeof yearGroup>[]) {
   return answer;
 }
 
-function springsBackOnBack() {
-  const go = window.history.go.bind(window.history);
-  vi.spyOn(window.history, 'go').mockImplementation((steps) => {
-    storyBox = fullScreen;
-    go(steps);
+async function left() {
+  for (let turn = 0; turn < 5; turn++) await advance(10);
+}
+
+async function letGo(pulled = 400) {
+  fireEvent.pointerUp(middle(), {
+    clientX: 200,
+    clientY: 300 + pulled,
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
   });
+  await left();
 }
 
 async function appeared() {
@@ -509,9 +522,46 @@ describe.each([
     fireEvent.click(close());
     await advance(0);
     expect(shrinking()).toHaveAttribute('data-closing', 'fade');
+    expectBox(fadingCard(), fullScreen);
+    expect(fadingCard().style.borderRadius).toBe('0px');
+    expect(dims()).toEqual([1, 1]);
     await advance(fadeOutMilliseconds + frameMilliseconds);
     expect(closing()).toBeNull();
     expect(thumbnailOf(await todayCard())).not.toHaveAttribute('data-landing');
+  });
+});
+
+describe('a story pulled down that only fades', () => {
+  const share = 400 / 768;
+
+  it('vanishes from where it was let go with the Opening off, the page as dimmed as it was', async () => {
+    server.use(refreshSucceeds(sessionWith({ storyOpeningEnabled: false })));
+    renderApp('/');
+    await tapped(todayCard());
+    await drag(0, 400, middle(), 500);
+    storyBox = pulledBox;
+
+    await letGo();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(shrinking()).toHaveAttribute('data-closing', 'fade');
+    expectBox(fadingCard(), pulledBox);
+    expect(fadingCard().style.borderRadius).toBe('24px');
+    expect(fadingCard().querySelector('img')).toHaveAttribute('src', preview(id('2026-11-11')));
+    expect(dims()).toEqual([expect.closeTo(1 - share, 5), 1]);
+  });
+
+  it('goes on from the dimming the pull left under reduced motion', async () => {
+    reduceMotion();
+    renderApp('/');
+    await tapped(todayCard());
+    await drag(0, 400, middle(), 500);
+
+    await letGo();
+
+    expectBox(fadingCard(), fullScreen);
+    expect(fadingCard().style.borderRadius).toBe('0px');
+    expect(dims()).toEqual([expect.closeTo(1 - share, 5), expect.closeTo(1 - share, 5)]);
   });
 });
 
@@ -670,25 +720,41 @@ describe('a tapped story closing', () => {
     expectBox(shrinkingFrame(), pressedThumbnail);
   });
 
-  it('starts from where a pull let go, not from where it springs back to', async () => {
-    renderApp('/', { history: browserHistoryAt('/') });
+  it('starts from where a pull let go, the story staying there until it leaves', async () => {
+    const { router } = renderApp('/', { history: browserHistoryAt('/') });
     await tapped(todayCard());
+    const leave = vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
     await drag(0, 400, middle(), 500);
     storyBox = pulledBox;
-    springsBackOnBack();
+    const card = story().querySelector('[data-viewer]') as HTMLElement;
+    const pulled = card.style.transform;
 
-    fireEvent.pointerUp(middle(), {
-      clientX: 200,
-      clientY: 700,
-      pointerId: 1,
-      isPrimary: true,
-      button: 0,
-    });
-    for (let turn = 0; turn < 5; turn++) await advance(10);
+    await letGo();
+    await advance(1000);
 
+    expect(pulled).toContain('translateY(400px)');
+    expect(card.style.transform).toBe(pulled);
+    leave.mockRestore();
+    router.history.back();
+    await left();
     expect(screen.queryByRole('dialog')).toBeNull();
     expectBox(shrinkingFrame(), pulledBox);
     expectPicture(shrinkingFrame(), 512, 384);
+  });
+
+  it('stays where it was let go when the pull caught it springing back', async () => {
+    const { router } = renderApp('/', { history: browserHistoryAt('/') });
+    await tapped(todayCard());
+    vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
+    await drag(0, 100, middle(), 500);
+    await letGo(100);
+    await drag(0, 400, middle());
+    const card = story().querySelector('[data-viewer]') as HTMLElement;
+
+    await letGo();
+    await advance(1000);
+
+    expect(card.style.transform).toContain('translateY(400px)');
   });
 
   it('forgets a pull that sprang back', async () => {

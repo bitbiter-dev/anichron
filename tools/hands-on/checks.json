@@ -364,17 +364,17 @@
         },
         {
           "id": "story.reactions",
-          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
+          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide a portrait, a landscape and a square picture, and a video: each funnels right into the eye, wherever it ends, with rounded corners from start to end; the eye blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#974", "#1364"]
+          "refs": ["#974", "#1364", "#1365"]
         },
         {
           "id": "story.press-pop",
-          "text": "Press Today's card and hold: only its picture presses in. Release: the story pops open out of it, the picture growing from the card's crop to the whole photo, with no swap as it lands. Close: the story shrinks back into the card, which stays hidden until the frame lands and then springs back to its size. Do the same with a recent day's circle, and close with a pull down too. Turn Opening off in Settings → Animations: the story fades in and out, and the card never hides; turn it on again.",
+          "text": "Press Today's card and hold: only its picture presses in. Release: the story pops open out of it, the picture growing from the card's crop to the whole photo, with no swap as it lands. Close: the story shrinks back into the card, which stays hidden until the frame lands and then springs back to its size. Do the same with a recent day's circle, and close with a pull down too. Turn Opening off in Settings → Animations: the story fades in and out, and the card never hides; pulled down and let go, it vanishes from where it was, never showing at full size again. With the device's Reduce Motion on, a pull down closes it without a flicker too. Turn both back.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#973"]
+          "refs": ["#973", "#1365"]
         },
         {
           "id": "story.edge-swipe-doubled",
@@ -487,10 +487,10 @@
         },
         {
           "id": "bursts.dot-window",
-          "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and the row slides only near its end, keeping the lit dot full size, and at the last frame that end's dots are full size.",
+          "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and, from the fifth frame, the row slides with each step while the lit dot stays in the middle; near the last frame the row stands still, the lit dot moves to the end and that end's dots are full size.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#964"]
+          "refs": ["#964", "#1369"]
         },
         {
           "id": "bursts.pull-down",
@@ -1739,7 +1739,7 @@
     {
       "id": "browser-floor",
       "name": "Browser floor",
-      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the Simulator's Features, Toggle Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the simulator's Settings app, Developer, Dark Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error. When the menu lists no page, wait a few minutes after the start, then close Safari in the simulator and reopen it.",
       "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
       "tapAround": "Go through the app as mira in light and dark: open stories, videos and bursts, scroll the lists, change settings.",
       "setup": [

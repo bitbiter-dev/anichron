@@ -17,6 +17,7 @@ mkdir -p "$work/bin"
 #   simctl-broken     the Xcode versions whose runtimes can't be listed; missing: none
 #   devices           simctl's devices JSON
 #   safari            MobileSafari's version
+#   safari-closed     present: Safari is not running when it is closed
 fake() { printf '#!/usr/bin/env bash\nstate=%q; calls=%q\n%s\n' "$work/state" "$work/calls" "$2" > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
 
 fake pnpm 'case "$*" in *"/src/Anichron.UI --silent browser-floor") cat "$state/resolved" ;; *) echo "unexpected pnpm $*" >&2; exit 1 ;; esac'
@@ -50,6 +51,8 @@ case "$1 $2" in
   "bootstatus "*) echo "boot $2 $3 with $version" >> "$calls" ;;
   "getenv "*) echo "/system-of-$2" ;;
   "openurl "*) echo "openurl $2 $3" >> "$calls" ;;
+  "terminate "*) echo "$1 $2 $3" >> "$calls"; [ ! -e "$state/safari-closed" ] ;;
+  "launch "*) echo "$1 $2 $3" >> "$calls" ;;
   *) echo "unexpected simctl $*" >&2; exit 1 ;;
 esac'
 
@@ -57,9 +60,12 @@ fake plutil '[ "$*" = "-extract CFBundleShortVersionString raw -o - /system-of-$
   || { echo "unexpected plutil $*" >&2; exit 1; }
 cat "$state/safari"'
 
+fake sleep 'echo "sleep" >> "$calls"'
+
 fake open 'echo "open $*" >> "$calls"'
 
-xcode() { mkdir -p "$work/apps/$1/Contents/Developer"; printf '%s\n' "$2" > "$work/apps/$1/Contents/Developer/version"; }
+# xcode <app> <version>: one that shows simulators in Simulator.app.
+xcode() { mkdir -p "$work/apps/$1/Contents/Developer/Applications/Simulator.app"; printf '%s\n' "$2" > "$work/apps/$1/Contents/Developer/version"; }
 
 # a_mac: one Xcode, no floor runtime or simulator yet, Apple offering 17.5, the testbed running over HTTPS.
 a_mac() {
@@ -89,12 +95,15 @@ echo "a first run"
 a_mac
 run
 assert_ran "it succeeds and names the next step" 0 'scripts/hands-on.sh' "$status" "$out"
-assert_eq "it downloads the runtime, creates the newest plain iPhone, boots it and opens the testbed" \
+assert_eq "it downloads the runtime, creates the newest plain iPhone, boots it, opens the testbed and relaunches Safari on it" \
 "download 17.5 with 27.1
 create anichron-floor | type iPhone 15 | runtime-17.5 with 27.1
 boot NEW -b with 27.1
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID NEW
-openurl NEW https://laptop.example.ts.net" "$calls"
+openurl NEW https://laptop.example.ts.net
+sleep
+terminate NEW com.apple.mobilesafari
+launch NEW com.apple.mobilesafari" "$calls"
 
 echo "a later run"
 
@@ -113,7 +122,10 @@ assert_eq "it succeeds" 0 "$status"
 assert_eq "it downloads and creates nothing, and boots the simulator it made on the floor's iOS" \
 "boot OLD -b with 27.1
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID OLD
-openurl OLD https://laptop.example.ts.net" "$calls"
+openurl OLD https://laptop.example.ts.net
+sleep
+terminate OLD com.apple.mobilesafari
+launch OLD com.apple.mobilesafari" "$calls"
 
 a_mac
 echo '17.5 any' >> "$work/state/runtimes"
@@ -200,8 +212,10 @@ a_mac
 rm "$work/state/offered"
 xcode Xcode_26.app 26.3
 run
-assert_ran "a version Apple does not offer fails" 1 'Apple offers no such simulator' "$status" "$out"
+assert_ran "a version Apple does not offer fails" 1 'download "iOS 17.5 Simulator Runtime"' "$status" "$out"
 assert_contains "with xcodebuild's own words" 'not available for download' "$out"
+assert_contains "and how to import it with the newest Xcode" \
+  "DEVELOPER_DIR='$apps/Xcode.app/Contents/Developer' xcodebuild -importPlatform" "$out"
 assert_eq "after every Xcode tried" 'download 17.5 with 27.1
 download 17.5 with 26.3' "$calls"
 
@@ -209,6 +223,19 @@ a_mac
 rm -r "$apps/Xcode.app"
 run
 assert_ran "no Xcode fails" 1 "no usable Xcode in $apps" "$status" "$out"
+
+a_mac
+rm -r "$apps/Xcode.app/Contents/Developer/Applications"
+run
+assert_eq "an Xcode without Simulator.app succeeds" 0 "$status"
+assert_contains "and shows the simulator in DeviceHub" \
+  "open -a $apps/Xcode.app/Contents/Developer/../Applications/DeviceHub.app --args -CurrentDeviceUDID NEW" "$calls"
+
+a_mac
+touch "$work/state/safari-closed"
+run
+assert_eq "a Safari that already closed is no failure" 0 "$status"
+assert_contains "and is started again" 'launch NEW com.apple.mobilesafari' "$calls"
 
 echo "the testbed"
 
