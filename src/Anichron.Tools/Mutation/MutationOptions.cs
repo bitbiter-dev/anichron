@@ -18,10 +18,14 @@ internal enum MutationMode
 /// <param name="Mode">What it does with the plan.</param>
 /// <param name="All">Every target project, whole.</param>
 /// <param name="Explicit">Source files passed by hand, relative to <c>src/</c>.</param>
-internal sealed record MutationOptions(string Base, MutationMode Mode, bool All, IReadOnlyList<string> Explicit)
+/// <param name="Retest">Only what an earlier run left undetected and what changed since it (<see cref="MutationRetest"/>).</param>
+internal sealed record MutationOptions(string Base, MutationMode Mode, bool All, IReadOnlyList<string> Explicit, bool Retest = false)
 {
     /// <summary>Where every project lives, as a prefix of a path from the top level.</summary>
     public const string Src = "src/";
+
+    /// <summary>The refusal of a <see cref="Base"/> that shares no commit with HEAD.</summary>
+    public ToolStopException NoMergeBase => new($"cannot find a merge-base with '{Base}'; fetch it or pass --base <ref>", 2);
 
     public static MutationOptions Parse(IReadOnlyList<string> arguments)
     {
@@ -46,6 +50,9 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
                 case "--all":
                     options = options with { All = true };
                     break;
+                case "--retest":
+                    options = options with { Retest = true };
+                    break;
                 case ['-', ..]:
                     throw new ToolStopException($"unknown option: {argument}", 2);
                 default:
@@ -54,7 +61,9 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
             }
         }
 
-        return options with { Explicit = files };
+        return options.Retest && (options.All || options.Mode != MutationMode.Run || files.Count > 0)
+            ? throw new ToolStopException("--retest takes only --base", 2)
+            : options with { Explicit = files };
     }
 
     private static MutationOptions WithMode(MutationOptions options, MutationMode mode)

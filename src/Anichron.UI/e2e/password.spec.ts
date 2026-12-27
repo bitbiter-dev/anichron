@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, fillInSignIn } from './accounts';
 import { homeHeading } from '../src/test/home';
@@ -13,6 +13,15 @@ async function submitPasswordChange(page: Page, current: string, next: string) {
   await page.getByLabel(text('password.confirm'), { exact: true }).fill(next);
   await page.getByRole('button', { name: text('password.submit'), exact: true }).click();
 }
+
+const offCentre = (message: Locator) =>
+  message.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const words = range.getBoundingClientRect();
+    const card = (element.closest('[role="alertdialog"]') as HTMLElement).getBoundingClientRect();
+    return Math.abs(words.left + words.right - card.left - card.right) / 2;
+  });
 
 test('a temporary password is changed first, then the requested page opens', async ({
   page,
@@ -57,6 +66,7 @@ test('a password changed from settings goes home with a toast', async ({ page, r
       return (shown?.y ?? Infinity) + (shown?.height ?? 0);
     })
     .toBeLessThanOrEqual((bar?.y ?? 0) - 12);
+  expect(await offCentre(page.getByText(toast))).toBeLessThanOrEqual(1);
   await expect(page).toHaveURL('/');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: text('settings.title') })).toBeVisible();
