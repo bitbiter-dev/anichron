@@ -161,7 +161,7 @@ internal static class PngMetadata
 
             return text.ToArray();
         }
-        catch (InvalidDataException)
+        catch (Exception e) when (e is InvalidDataException or IOException)
         {
             return null;
         }
