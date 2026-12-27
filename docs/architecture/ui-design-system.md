@@ -93,7 +93,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A dialog (`Modal`) stays mounted and takes `isOpen`, or its `DialogTrigger`'s state, so it can leave. While it closes it shows what it showed when open (`useDialog` in `shared/use-dialog.ts`, or the screen's own frozen values; a form that starts empty each time is keyed by `shared/use-count.ts`), and its action ignores a press and a submit (`whileOpen`).
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
   - The tab knob still follows the finger; only its settle jumps.
-- A pressable control presses in through `pressVariant`, from its React Aria state, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouteLink.tsx`. Home's thumbnail links take it from `usePress` (`ThumbnailLink.tsx`) and hand it to their picture, which alone presses in (`press-inner`).
+- A pressable control presses in through `pressVariant`, from its React Aria state, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouteLink.tsx`. Home's thumbnail links take it from `usePress`, for the first finger only (`use-first-finger-press.ts`), and hand it to their picture, which alone presses in (`press-inner`).
   - Under reduced motion nothing scales; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring (`loading-ring`) fades in after `--delay-loading-ring`, so a quick load shows none, and stops spinning under reduced motion. An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
 - An unseen recent day has the `badge` on its circle's top-right edge (`DayCircle.tsx`); a seen day has none. No picture is greyed when seen, and a card carries no seen mark. The loading ring draws over the circle.
@@ -117,6 +117,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
+  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 - Interaction state reaches a look only through the style function (ADR 0029).
 
@@ -128,6 +129,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
 - A caller's `className` goes on the outer element.
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
+  - A new toast with an action replaces the one showing in its queue; one without an action replaces nothing and is never replaced (`show`).
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.

@@ -364,10 +364,10 @@
         },
         {
           "id": "story.reactions",
-          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
+          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#974"]
+          "refs": ["#974", "#1364"]
         },
         {
           "id": "story.press-pop",
@@ -401,10 +401,10 @@
       "checks": [
         {
           "id": "video.autoplay-muted",
-          "text": "Open the `video-sound` case's day: the first video plays muted on its own, and the sound hint shrinks into the speaker button.",
+          "text": "Open the `video-sound` case's day: the first video plays muted on its own with only Anichron's controls on it, and the sound hint shrinks into the speaker button.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#547", "#626"]
+          "refs": ["#547", "#626", "#1360"]
         },
         {
           "id": "video.sound",
@@ -429,10 +429,10 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows.",
+          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows, and no ring around the pause button or the tap zones.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666", "#972"]
+          "refs": ["#666", "#972", "#1361"]
         },
         {
           "id": "video.long",
@@ -547,6 +547,13 @@
           "refs": ["#1006"]
         },
         {
+          "id": "home.two-fingers",
+          "text": "Press two recent days at once with two fingers and release: only the first one pressed opens. No ring shows in its story, nor after a hold or two fingers at once on its tap zones.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1361"]
+        },
+        {
           "id": "home.seen",
           "text": "Watch an unseen recent day's story to its last memory and close it: its badge is gone at once, and its picture keeps its colours.",
           "devices": ["iphone-safari"],
@@ -654,10 +661,10 @@
         },
         {
           "id": "hidden-removed.leaving-motion",
-          "text": "Unhide two in Hidden and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden brings them back. With Reduce Motion on, all cut.",
+          "text": "Select two in Hidden and unhide them together, and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden brings them back. With Reduce Motion on, all cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1001"]
+          "refs": ["#1001", "#1364"]
         },
         {
           "id": "hidden-removed.long-press",
@@ -1033,10 +1040,10 @@
         },
         {
           "id": "shell.toast-motion",
-          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar. Tap the older one's Undo: it shrinks away and the other moves down into its place; wait and the last one leaves the same way. With Reduce Motion on, both come and go at once.",
+          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar, and as the second arrives the first shrinks away and the second moves down into its place. Tap Undo: the toast leaves the same way, and only the second memory comes back. With Reduce Motion on, both come and go at once.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1066"]
+          "refs": ["#1066", "#1364"]
         },
         {
           "id": "shell.tab-taps",
