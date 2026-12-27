@@ -78,8 +78,6 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
         var text = new StringBuilder();
         while (await ReadAsync(pasting: true, ct) is var (key, sequence) && sequence != pasteEnd)
         {
-            if (sequence is not null)
-                continue;
             text.Append(key.KeyChar);
             if (!HasKey && text.ToString().EndsWith(endWithoutEsc, StringComparison.Ordinal))
                 return text.ToString()[..^endWithoutEsc.Length];

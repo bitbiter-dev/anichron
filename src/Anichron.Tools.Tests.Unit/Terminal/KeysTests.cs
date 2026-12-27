@@ -240,6 +240,16 @@ public sealed class KeysTests : IAsyncDisposable
             .Should().Be(new Line(typed, false));
 
     [Fact]
+    public async Task TerminalKeys_AKeyReadTogetherWithABracket_IsThereWithoutAWait()
+    {
+        var keys = await TerminalKeys.OpenAsync(new FakeConsole("[b"), TextWriter.Null, timeline.Clock);
+        var ct = TestContext.Current.CancellationToken;
+
+        (await BoundedAsync(keys.ReadKeyAsync(null, ct))).Should().Be(Keystroke.Of('['));
+        (await BoundedAsync(keys.ReadKeyAsync(TimeSpan.Zero, ct))).Should().Be(Keystroke.Of('b'));
+    }
+
+    [Fact]
     public async Task TerminalKeys_ABracketNothingFollows_IsTyped()
     {
         var console = new FakeConsole("a[") { Later = ["b\r"] };
