@@ -35,7 +35,7 @@ class StaticLeaksReporter {
     if (leaks.length === 0) return;
     console.error(
       [
-        'tests cover these static mutants, so each would rerun the whole suite:',
+        'these mutants are static, so each would rerun the whole suite, yet tests cover them:',
         ...leaks.map((leak) => `  ${leak}`),
       ].join('\n'),
     );

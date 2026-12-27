@@ -84,9 +84,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - Both scoped scripts run their heavy commands under the machine-wide `heavy` lock (`scripts/with-lock.sh` sets how many hold it at once), so parallel worktrees take turns in arrival order instead of competing for CPU.
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
-- **A static mutant that tests also cover aborts the run** after the dry run, listing its lines and those tests. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. Two causes, each closed by `src/test/setup.ts`:
-  - Something outlived its test: the setup settles `renderApp`'s queries and mutations before a test ends.
-  - An `afterEach` threw, which skips the hooks after it, Stryker's included: the setup's `aroundEach` throws what its `afterEach` found.
+- **A static mutant that tests also cover aborts the run** after the dry run, listing its lines and those tests. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. Known causes:
+  - Something outlived its test. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
+  - An `afterEach` threw in an expected failure (`it.fails`), which skips the hooks after it, Stryker's included. The setup's own never throws: its `aroundEach` throws what the `afterEach` found.
 - **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and its kept worker, a thread, dies with it; the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards. `plan` copies them and the seed beside the plan, and `shard` puts them back (`PlanFile.Carries`). No baseline, no hints.
