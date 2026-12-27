@@ -407,7 +407,7 @@
         },
         {
           "id": "video.sound",
-          "text": "Tap the speaker: sound plays as listed for the `video-sound` case. The next video plays with sound too, without another tap.",
+          "text": "Tap the speaker: sound plays as listed for the `video-sound` case. The next video starts with its sound on too, without another tap.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#547", "#626"]
@@ -646,7 +646,7 @@
         },
         {
           "id": "hidden-removed.removed-list",
-          "text": "Removed shows the `scenario-delete` case's files as listed, each with its reason; one opens in the viewer.",
+          "text": "Removed shows the `scenario-delete` case's files as listed (its command has already run), each with its reason; one opens in the viewer.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#634"]
@@ -1543,7 +1543,7 @@
         },
         {
           "id": "library.scenario-swap",
-          "text": "Press r: the `scenario-swap` case shows as listed for the first crawl.",
+          "text": "Press r: the `scenario-swap` case shows as listed up to the second crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1551,7 +1551,7 @@
         },
         {
           "id": "library.scenario-swap-crawled",
-          "text": "Press r, right after the check before: the `scenario-swap` case shows as listed for the second crawl.",
+          "text": "Press r, right after the check before: the `scenario-swap` case shows as listed after the second crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],

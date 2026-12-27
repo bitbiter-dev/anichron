@@ -931,7 +931,7 @@ cases() {
 # links <case>...: each case's links and what the checklist says they show, a line each.
 links() {
   [ $# -gt 0 ] || misused 'links <case>...'
-  local url name paths path urls=()
+  local url name paths path shows urls=()
   existing
   url="$(running_url)"
   for name in "$@"; do
@@ -941,10 +941,12 @@ links() {
       urls+=("$url$path")
       printf '  %s  %s\n' "$name" "$url$path"
     done <<<"$paths"
-    awk -F '`' -v name="$name" '
+    shows="$(awk -F '`' -v name="$name" '
       /^#/ { found = 0 }
       $1 == "" && $2 == name { found = 1 }
-      found && sub(/^- \[ \] /, "    ")' "$testbed/CHECKLIST.md"
+      found && sub(/^- \[ \] /, "    ")' "$testbed/CHECKLIST.md")"
+    [ -n "$shows" ] || die "testbed/CHECKLIST.md doesn't say what $name shows"
+    printf '%s\n' "$shows"
   done
   [ ${#urls[@]} -ne 1 ] || qr "${urls[0]}"
 }
