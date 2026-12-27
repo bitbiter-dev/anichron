@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
-import { dayLabel, pictureLabel, seenName } from './day';
+import { dayLabel, seenName } from './day';
 import { type CardPicture, cardThumbnails } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
@@ -56,11 +56,11 @@ export function useTodayCard(
     ...thumbnail,
     tap: useTap(date, newest.year, sources[shown] as string | null),
     focusProps: ring.focusProps as DOMAttributes<Element>,
-    pictures: shownWith.map(({ blurhash, day }, place) => ({
+    pictures: shownWith.map(({ blurhash, year }, place) => ({
       key: place,
       source: sources[place] as string | null,
       blurhash,
-      label: pictureLabel(t, date, day),
+      label: t('onThisDay.pictureLabel', { year }),
       shown: place === shown || undefined,
     })),
   };

@@ -210,7 +210,7 @@ describe('the landing screen', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
-  it("dates a picture that isn't from today's date with its own day, a 29 February shown on the 28th", async () => {
+  it('says On This Day on every picture, a 29 February shown on the 28th included', async () => {
     vi.setSystemTime(new Date(2027, 1, 28, 8));
     server.use(
       refreshSucceeds(),
@@ -223,19 +223,6 @@ describe('the landing screen', () => {
     await screen.findByRole('link', { name: 'On This Day, 28 Feb, not seen yet' });
     expect(
       screen.getByRole('link', { name: 'On This Day, 28 Feb, not seen yet' }),
-    ).toHaveTextContent('Feb 29, 2024');
-  });
-
-  it('says On This Day on a picture from a single-digit month and day', async () => {
-    vi.setSystemTime(new Date(2027, 1, 3, 8));
-    server.use(
-      refreshSucceeds(),
-      today([yearGroup(2024, memory(ids.first2025, 2024, { month: 2, day: 3 }))]),
-    );
-    renderApp('/');
-
-    expect(
-      await screen.findByRole('link', { name: 'On This Day, 3 Feb, not seen yet' }),
     ).toHaveTextContent('On This Day (2024)');
   });
 

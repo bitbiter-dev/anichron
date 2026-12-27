@@ -5,7 +5,6 @@
   },
   "onThisDay": {
     "headline": "{{date, datetime}}",
-    "memoryDate": "{{date, datetime}}",
     "pictureLabel": "An diesem Tag ({{year}})",
     "yearsAgo_one": "Vor {{count}} Jahr ({{year}})",
     "yearsAgo_other": "Vor {{count}} Jahren ({{year}})",
