@@ -18,14 +18,8 @@ assert_labels() { assert_output "$1" "$2" "$3" "$work/scripts/state-labels.sh"; 
 echo "the document in the repo"
 
 cp "$here/../docs/agents/triage-labels.md" "$doc"
-out=$("$work/scripts/state-labels.sh" 2>&1); status=$?
-for label in needs-triage needs-info ready-for-agent ready-for-human wontfix needs-design; do
-  if [ "$status" -eq 0 ] && grep -qx -- "$label" <<<"$out"; then
-    pass "it names $label"
-  else
-    fail "it names $label" "$label among the labels" "exit $status with: $out"
-  fi
-done
+assert_labels 'it names the states alone, no release label' 0 \
+  $'needs-triage\nneeds-info\nready-for-agent\nready-for-human\nwontfix\nneeds-design'
 
 echo "the tables it reads"
 
@@ -35,6 +29,8 @@ cat > "$doc" <<'DOC'
 | `needs-triage`      | `to-triage`          | Ours differs from the skill's |
 | `wontfix`           | `wontfix`            | Will not be actioned |
 
+## Repo-specific states
+
 | Label          | Meaning |
 | -------------- | ------- |
 | `needs-design` | Needs a note, `in prose` |
@@ -42,8 +38,14 @@ cat > "$doc" <<'DOC'
 | `a b`          | Not a label either |
 
 A paragraph naming `alpha` is no table.
+
+## Other labels
+
+| Label   | Gates |
+| ------- | ----- |
+| `alpha` | `beta` |
 DOC
-assert_labels 'it takes our tracker column of a mapping, and the label column of a list' 0 $'to-triage\nwontfix\nneeds-design'
+assert_labels 'it takes our tracker column of a mapping, and the label column of the repo-specific states' 0 $'to-triage\nwontfix\nneeds-design'
 
 printf '# Triage labels\n\nNo table.\n' > "$doc"
 assert_labels 'a document naming none fails' 1 "no state labels in $work/scripts/../docs/agents/triage-labels.md"

@@ -78,9 +78,7 @@ internal static class KillerHints
 
     /// <summary>
     /// How many of the hinted mutants the run re-tested in the files <paramref name="owns"/> takes their hinted test
-    /// killed alone (one test completed, the hint its killer); <c>null</c> when it re-tested none. Only a re-tested
-    /// mutant has a <c>duration</c>: StrykerJS gives a reused result none, and a result carried forward from another
-    /// run's file keeps that run's.
+    /// killed alone (one test completed, the hint its killer); <c>null</c> when it re-tested none.
     /// </summary>
     /// <param name="report">The run's report.</param>
     /// <param name="paths">The checkout, whose hints file the run read.</param>
@@ -91,13 +89,20 @@ internal static class KillerHints
         IReadOnlyList<KillerHint> hints = File.Exists(file) ? [.. JsonNode.Parse(File.ReadAllText(file))!.AsArray().Select(hint => KillerHint.FromJson(hint!))] : [];
         var hinted = hints.Select(hint => hint.Mutant).ToHashSet();
         var ran = Mutants(Report(report))
-            .Where(mutant => owns(mutant.Hint.File) && mutant.Json["duration"] is not null && hinted.Contains(mutant.Hint.Mutant))
+            .Where(mutant => owns(mutant.Hint.File) && IsRetested(mutant.Json) && hinted.Contains(mutant.Hint.Mutant))
             .ToList();
         var killed = ran.Count(mutant => StrykerReport.Status(mutant.Json) == "Killed"
             && mutant.Json["testsCompleted"]?.GetValue<int>() == 1
             && hints.Contains(mutant.Hint));
         return ran.Count == 0 ? null : $"killed by their hinted test alone: {killed} of {ran.Count} hinted mutants";
     }
+
+    /// <summary>
+    /// Whether the run that wrote the report tested <paramref name="mutant"/>: only then has it a <c>duration</c>.
+    /// StrykerJS gives a reused result none, and a result carried forward from another run's file keeps that run's.
+    /// </summary>
+    /// <param name="mutant">A mutant's object.</param>
+    public static bool IsRetested(JsonNode mutant) => mutant["duration"] is not null;
 
     /// <summary>The hints file <paramref name="paths"/>' config names.</summary>
     /// <param name="paths">The checkout.</param>

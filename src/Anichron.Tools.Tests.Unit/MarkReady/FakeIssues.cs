@@ -23,10 +23,24 @@ internal sealed class FakeIssues : IIssues
         return Task.FromResult(Next(Views, "view"));
     }
 
+    public List<string> RepositoryLabels { get; } = ["alpha"];
+
+    /// <summary>What each edit does after it is recorded: nothing, or a failure.</summary>
+    public Queue<Exception?> Edits { get; } = [];
+
+    public List<CancellationToken> EditSignals { get; } = [];
+
+    public Task<bool> LabelExistsAsync(string label, CancellationToken ct)
+    {
+        Calls.Add($"exists {label}");
+        return Task.FromResult(RepositoryLabels.Contains(label));
+    }
+
     public Task EditLabelsAsync(int number, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken ct)
     {
+        EditSignals.Add(ct);
         Calls.Add($"edit {number}{string.Concat(add.Select(label => $" +{label}"))}{string.Concat(remove.Select(label => $" -{label}"))}");
-        return Task.CompletedTask;
+        return Edits.TryDequeue(out var failure) && failure is not null ? Task.FromException(failure) : Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<DateTimeOffset>> LabelledAsync(int number, string label, CancellationToken ct)

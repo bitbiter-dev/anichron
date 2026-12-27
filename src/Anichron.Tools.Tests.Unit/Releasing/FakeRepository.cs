@@ -33,6 +33,9 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
 
     public HashSet<string> Unpublished { get; } = [];
 
+    /// <summary>What a commit's <c>sha-</c> tag points to.</summary>
+    public string Digests { get; set; } = "api@sha256:1";
+
     public string? VersionTaken { get; set; }
 
     public GateCheck? Gate { get; set; } = new("completed", "success", null);
@@ -176,7 +179,7 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
             return Task.FromResult(new ImagesAnswer(null, $"no image of {commit}"));
         return Task.FromResult(version is not null && version == VersionTaken
             ? new ImagesAnswer(null, $"{version} is taken")
-            : new ImagesAnswer($"sha-{commit[^3..]}", ""));
+            : new ImagesAnswer(new PublishedImages($"sha-{commit[^3..]}", Digests), ""));
     }
 
     public Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<FloorReport>>(Floor);

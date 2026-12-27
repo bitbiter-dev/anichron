@@ -122,7 +122,7 @@ public sealed class SessionEndTests(PostgresServer server) : IDisposable
     }
 
     private static TokenService TokenService(AnichronDbContext db, Instant? at = null) => new(
-        new EfRefreshTokenRepository(db), Clock(at), Guids(),
+        new EfUserRepository(db), new EfRefreshTokenRepository(db), Clock(at), Guids(),
         Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
         Substitute.For<IJwtFactory>());
 

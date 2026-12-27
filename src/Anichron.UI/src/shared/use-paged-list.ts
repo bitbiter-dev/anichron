@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type { MemoryMedia } from '../api/memories';
 import { type Counted, shownTotal } from './use-select-all';
 import { pageStateOf, type PagingOptions, usePaging } from './use-paging';
-import { useSelecting } from './use-selecting';
 
 export function usePagedList<Item, Page extends Counted<Item>, Key extends QueryKey>(
   options: PagingOptions<Page, Key>,
@@ -24,7 +23,6 @@ export function usePagedList<Item, Page extends Counted<Item>, Key extends Query
     setOpened(null);
     paging.close();
   }
-  const selecting = useSelecting(query, items, idOf, open);
   return {
     query,
     items,
@@ -33,10 +31,10 @@ export function usePagedList<Item, Page extends Counted<Item>, Key extends Query
     open,
     close,
     memoryOf,
+    idOf,
     ...pageStateOf(query, items.length, failed),
     total: items.length > 0 ? shownTotal(query, items.length) : undefined,
     move: paging.move,
     attach: paging.attach,
-    ...selecting,
   };
 }

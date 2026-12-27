@@ -5,6 +5,7 @@ import type { LanguageChoice } from '../shared/language';
 import type { Settings } from '../shared/settings';
 import type { ThemeChoice } from '../shared/theme';
 import { stopTouchMenus } from './long-press';
+import { keepTouchFocusHidden } from './touch-focus';
 
 export interface AppContext {
   api: ApiClient;
@@ -29,6 +30,7 @@ export function startApp({ api, theme, language, glass, settings, i18n }: AppCon
     glass.watch(),
     settings.watch(),
     stopTouchMenus(),
+    keepTouchFocusHidden(),
     () => {
       i18n.off('languageChanged', followLanguage);
     },

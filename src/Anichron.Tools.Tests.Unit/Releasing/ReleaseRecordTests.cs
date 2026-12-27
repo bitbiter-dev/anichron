@@ -17,7 +17,7 @@ public sealed class ReleaseRecordTests
             Gate = new GateOverride([new(12, "a --> b")], "<!-- release-record\n-->\n"),
             PromiseKept = true,
             Floor = new FloorOverride(new FloorReport(Sha(2), ["a"], []), "why"),
-            Stack = new StackResult(DateTimeOffset.UnixEpoch, "\n-->\n"),
+            Stack = new StackResult(DateTimeOffset.UnixEpoch, "\n-->\n", "api@sha256:1"),
             Note = new UpgradeNote("`x`"),
         };
 

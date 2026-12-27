@@ -36,7 +36,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     }
 
     private static IssueView Issue(IReadOnlyList<string> labels, params IssueViewComment[] comments)
-        => new(5, Title, "## Design", labels, comments);
+        => new(5, "https://github.com/o/r/issues/5", "mira", Title, "## Design", labels, comments);
 
     private static ReadinessRun Run(string status, string? conclusion, string title = Title) => new(title, status, conclusion);
 
@@ -79,6 +79,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         log.ToString().Should().Be($"mark-ready: #5 labelled ready-for-agent; waiting for the Issue readiness run{Environment.NewLine}");
         issues.Calls.Should().Equal(
             "view 5",
+            "exists alpha",
             "labelled 5 ready-for-agent",
             "edit 5 +ready-for-agent +alpha -needs-triage",
             "labelled 5 ready-for-agent",
@@ -89,12 +90,14 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
             "view 5");
     }
 
-    [Fact]
-    public async Task SkippedRuns_AreNoCheck_SoTheWaitGoesOn()
+    [Theory]
+    [InlineData("skipped")]
+    [InlineData("cancelled")]
+    public async Task ARunThatCheckedNothing_IsPassedOver_SoTheWaitGoesOn(string conclusion)
     {
         issues.Views.AddRange([Issue(["needs-triage"]), Issue(["ready-for-agent"])]);
         issues.Runs.Clear();
-        issues.Runs.AddRange([[Run("completed", "skipped")], [Run("completed", "skipped"), Run("completed", "success")]]);
+        issues.Runs.AddRange([[Run("completed", conclusion)], [Run("completed", conclusion), Run("completed", "success")]]);
 
         var marking = MarkAsync();
         await PollOnceAsync();
@@ -105,7 +108,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
 
     [Theory]
     [InlineData("failure")]
-    [InlineData("cancelled")]
+    [InlineData("timed_out")]
     public async Task ARunThatFails_Stops(string conclusion)
     {
         issues.Views.Add(Issue(["needs-triage"]));
@@ -127,7 +130,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
 
         await MarkAsync();
 
-        asked.Should().BeEquivalentTo(new IssueText(5, "## Design", ["needs-triage", "ready-for-agent"], ["## Agent Brief"]));
+        asked.Should().BeEquivalentTo(new IssueText(5, "https://github.com/o/r/issues/5", "mira", "## Design", ["needs-triage", "ready-for-agent"], ["## Agent Brief"]));
     }
 
     [Fact]
@@ -138,6 +141,73 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         (await MarkAsync()).Should().Be(0);
 
         issues.Calls.Should().ContainInOrder("edit 5 -ready-for-agent", "edit 5 +ready-for-agent -needs-design");
+    }
+
+    [Fact]
+    public async Task AReleaseLabelTheRepositoryLacks_StopsBeforeAnyLabelChanges()
+    {
+        issues.Views.Add(Issue(["ready-for-agent"]));
+
+        (await MarkAsync(["5", "--release", "alhpa"])).Should().Be(1);
+
+        log.ToString().Should().Be($"mark-ready: the repository has no label alhpa, so no label of #5 changed{Environment.NewLine}");
+        issues.Calls.Should().Equal("view 5", "exists alhpa");
+    }
+
+    [Fact]
+    public async Task ARelabelThatFails_PutsReadyBack_EvenAfterASignal()
+    {
+        issues.Views.Add(Issue(["needs-design", "ready-for-agent"]));
+        issues.Edits.Enqueue(null);
+        issues.Edits.Enqueue(new GitHubException("issue edit", "HTTP 502", unreachable: true));
+
+        (await MarkAsync()).Should().Be(1);
+
+        log.ToString().Should().Be($"mark-ready: gh issue edit failed: HTTP 502{Environment.NewLine}");
+        issues.Calls.Should().EndWith(["edit 5 -ready-for-agent", "edit 5 +ready-for-agent -needs-design", "edit 5 +ready-for-agent"]);
+        issues.EditSignals.Should().HaveCount(3);
+        issues.EditSignals[^1].CanBeCanceled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReadyIsPutBack_WhenTakingItOffFails()
+    {
+        issues.Views.Add(Issue(["ready-for-agent"]));
+        issues.Edits.Enqueue(new GitHubException("issue edit", "HTTP 502", unreachable: true));
+
+        (await MarkAsync()).Should().Be(1);
+
+        log.ToString().Should().Be($"mark-ready: gh issue edit failed: HTTP 502{Environment.NewLine}");
+        issues.Calls.Should().EndWith(["edit 5 -ready-for-agent", "edit 5 +ready-for-agent"]);
+        issues.EditSignals[^1].CanBeCanceled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AReadyLabelThatCannotBePutBack_IsSaidToBeOff()
+    {
+        issues.Views.Add(Issue(["ready-for-agent"]));
+        issues.Edits.Enqueue(null);
+        issues.Edits.Enqueue(new GitHubException("issue edit", "HTTP 502", unreachable: true));
+        issues.Edits.Enqueue(new GitHubException("issue edit", "HTTP 503", unreachable: true));
+
+        (await MarkAsync()).Should().Be(1);
+
+        log.ToString().Should().Be(string.Join(
+            Environment.NewLine,
+            "mark-ready: gh issue edit failed: HTTP 502",
+            "mark-ready: #5 may have lost ready-for-agent, and putting it back failed too, so add it by hand: gh issue edit failed: HTTP 503",
+            ""));
+    }
+
+    [Fact]
+    public async Task AnIssueNotReadyYet_KeepsItsStateWhenTheEditFails()
+    {
+        issues.Views.Add(Issue(["needs-triage"]));
+        issues.Edits.Enqueue(new GitHubException("issue edit", "HTTP 502", unreachable: true));
+
+        (await MarkAsync()).Should().Be(1);
+
+        issues.Calls.Should().Equal("view 5", "labelled 5 ready-for-agent", "edit 5 +ready-for-agent -needs-triage");
     }
 
     [Fact]
@@ -156,7 +226,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         (await MarkAsync()).Should().Be(1);
 
         log.ToString().Should().EndWith(
-            $"mark-ready: the bot moved #5 back; fix the body and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {MovedBack}{Environment.NewLine}");
+            $"mark-ready: the bot moved #5 back; add what it lacks and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {MovedBack}{Environment.NewLine}");
         output.ToString().Should().BeEmpty();
     }
 
@@ -168,7 +238,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         (await MarkAsync()).Should().Be(1);
 
         log.ToString().Should().EndWith(
-            $"mark-ready: the bot moved #5 back; fix the body and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {Environment.NewLine}");
+            $"mark-ready: the bot moved #5 back; add what it lacks and run scripts/mark-ready.sh again:{Environment.NewLine}mark-ready: {Environment.NewLine}");
     }
 
     [Fact]
@@ -206,6 +276,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     [Theory]
     [InlineData("queued", null, Title)]
     [InlineData("completed", "skipped", Title)]
+    [InlineData("completed", "cancelled", Title)]
     [InlineData("completed", "success", "Another issue")]
     public async Task ARunThatNeverChecksTheIssue_StopsAtTheTimeout(string status, string? conclusion, string title)
     {

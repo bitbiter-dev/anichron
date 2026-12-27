@@ -59,8 +59,8 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
         scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns([]);
         gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns(
         [
-            new OpenIssue(7, "Seven", "", null, ["ready-for-agent", "alpha"], "Epic", [], 0, 0, null, [], []),
-            new OpenIssue(8, "Eight", "", null, ["ready-for-agent", "beta"], "Other", [], 0, 0, null, [], []),
+            new OpenIssue(7, "https://github.com/o/r/issues/7", "Seven", "", null, ["ready-for-agent", "alpha"], "Epic", [], 0, 0, null, [], []),
+            new OpenIssue(8, "https://github.com/o/r/issues/8", "Eight", "", null, ["ready-for-agent", "beta"], "Other", [], 0, 0, null, [], []),
         ]);
 
         (await RunAsync("--release", "alpha", "--release", "beta", "--milestone", "Epic", "--table", "ready")).Should().Be(0);

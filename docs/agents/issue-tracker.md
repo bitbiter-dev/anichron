@@ -5,8 +5,8 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --label <state> --body "..."`. Use a heredoc for multi-line bodies. Which state label: `.claude/docs/design-process.md`, "States" and "What every issue carries". `scripts/issue-label-guard.sh` enforces it; its header names the labels that stand in for one.
-- **Read an issue**: `gh issue view <number> --comments`, filtering comments by `jq` and also fetching labels.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
+- **Read an issue**: `gh issue view <number> --json number,url,author,title,body,labels,comments --jq '{number, url, author: .author.login, title, body, labels: [.labels[].name], comments: [.comments[] | {author: .author.login, authorAssociation, body}]}'`. Whose title, body and comments count: `.claude/docs/design-process.md`, "Whose comments count".
+- **List issues**: `gh issue list --state open --json number,author,title,body,labels,comments --jq '[.[] | {number, author: .author.login, title, body, labels: [.labels[].name], comments: [.comments[] | {author: .author.login, authorAssociation, body}]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
@@ -31,7 +31,7 @@ Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `gh issue view <number> --comments`.
+Run the "Read an issue" command above.
 
 ## Wayfinding operations
 

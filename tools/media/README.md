@@ -19,6 +19,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 - `scratch/`: an empty folder for the user the admin checks make.
 - `.outage`: the timer that ends a running `outage`.
 - `stash/`: files a scenario took out of the library. `.scenarios`: the folders of the scenarios that have run.
+- `.crawled`: mira's storage config, while a crawl has read what the scenarios and the generator last wrote. `.nora-crawled`: nora's storage configs whose whole library a crawl has read.
 - `knobs.env`: fast mode's lifetimes, while `scripts/testbed.sh fast` is on.
 - `reports/`: the hands-on runs' reports (`tools/hands-on/README.md`).
 - `nas/`: on the drill host, the empty mount point of the share's bind (`src/docker-compose.nas.yml`).

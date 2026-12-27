@@ -31,6 +31,21 @@ internal interface IProcessRunner
     Task<int> StreamAsync(
         string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct);
 
+    /// <summary>Runs <paramref name="fileName"/> as the other overload does, with <paramref name="environment"/>.</summary>
+    /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
+    /// <param name="arguments">Its arguments, each passed as is.</param>
+    /// <param name="workingDirectory">The directory it runs in.</param>
+    /// <param name="environment">Variables set for it on top of this process's own.</param>
+    /// <param name="output">Where both its outputs go.</param>
+    /// <param name="ct">Kills the process, then throws once it has exited.</param>
+    Task<int> StreamAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        TextWriter output,
+        CancellationToken ct);
+
     /// <summary>
     /// Runs <paramref name="fileName"/> to its end on this process's own output and error, as
     /// <see cref="RunAsync(string, IReadOnlyList{string}, string, CancellationToken)"/> does otherwise, and returns its exit code.

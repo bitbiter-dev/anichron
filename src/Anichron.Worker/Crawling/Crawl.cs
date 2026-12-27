@@ -29,7 +29,7 @@ internal sealed partial class CrawlHandler(
         if (crawl.Result.WaitingForSpace > 0)
         {
             var space = disk.Measure();
-            Log.WaitingForSpace(logger, space.FreeBytes, space.ReserveBytes, crawl.Result.WaitingForSpace, config.Id);
+            Log.WaitingForSpace(logger, crawl.Result.WaitingForSpace, config.Id, space.FreeBytes, space.ReserveBytes);
         }
 
         var missing = await sweep.SweepAsync(config, crawl, ct);
@@ -89,9 +89,9 @@ internal sealed partial class CrawlHandler(
 
         [LoggerMessage(
             Level = LogLevel.Warning,
-            Message = "The proxy disk is short of space ({FreeBytes} bytes free, {ReserveBytes} kept in reserve): {Waiting} files of "
-                + "storage config {Id} wait for the next crawl.")]
-        public static partial void WaitingForSpace(ILogger logger, long freeBytes, long reserveBytes, long waiting, Guid id);
+            Message = "{Waiting} files of storage config {Id} wait for the next crawl: their proxies don't fit on the proxy disk above "
+                + "the reserve ({FreeBytes} bytes free, {ReserveBytes} kept in reserve).")]
+        public static partial void WaitingForSpace(ILogger logger, long waiting, Guid id, long freeBytes, long reserveBytes);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Reporting duplicate content for storage config {Id} failed.")]
         public static partial void DuplicateReportFailed(ILogger logger, Guid id, Exception ex);

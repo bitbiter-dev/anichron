@@ -31,6 +31,8 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             log,
             new CancellationToken(signalled));
 
+    private static ConsoleKeyInfo Pressed(char key) => new(key, default, false, false, false);
+
     [Theory]
     [InlineData("check", "now")]
     [InlineData("now")]
@@ -156,15 +158,15 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             console.IsInputRedirected.Returns(redirected);
             console.In.Returns(new StringReader("1\ns"));
             console.KeyAvailable.Returns(true);
-            console.ReadKey().Returns('s');
-            console.ReadLine().Returns("1", (string?)null);
+            console.Width.Returns(80);
+            console.ReadKey().Returns(Pressed('1'), Pressed('\r'), Pressed('s'), Pressed('\u0004'));
             var environment = HandsOnEnvironment(checks, folder.Path);
             environment["HANDS_ON_TICK"] = "0.5";
 
             (await RunInAsync("/repo", environment.GetValueOrDefault, false)).Should().Be(0);
 
-            output.ToString().Should().Contain("  1 Phone\n  2 Laptop\nDevice? Pulling the latest build:").And.EndWith("Scope? \nStopped.\n");
-            console.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IConsole.ReadLine)).Should().Be(redirected ? 0 : 2);
+            output.ToString().Should().Contain("  1 Phone\n  2 Laptop\nDevice? ").And.Contain("Pulling the latest build:").And.Contain("Scope? ").And.EndWith("\nStopped.\n");
+            console.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IConsole.ReadKey)).Should().Be(redirected ? 0 : 4);
         }
         finally
         {

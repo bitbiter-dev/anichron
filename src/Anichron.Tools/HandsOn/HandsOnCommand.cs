@@ -26,7 +26,7 @@ internal static class HandsOnCommand
         => arguments switch
         {
             [] => Wizard.RunAsync(
-                settings, new WizardSeams(Keys(seams.Console, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct),
+                settings, new WizardSeams(Keys(seams.Console, seams.Output, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), ct),
             ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
             ["floor"] => FloorAsync(settings, seams, ct),
             _ => throw new ToolStopException("usage: scripts/hands-on.sh [check | floor]", 2),
@@ -45,10 +45,10 @@ internal static class HandsOnCommand
         return 0;
     }
 
-    private static IKeys Keys(IConsole console, TimeProvider clock)
+    private static IKeys Keys(IConsole console, TextWriter output, TimeProvider clock)
     {
         if (console.IsInputRedirected)
             return new StreamKeys(console.In, clock);
-        return new TerminalKeys(console, clock);
+        return new TerminalKeys(console, output, clock);
     }
 }

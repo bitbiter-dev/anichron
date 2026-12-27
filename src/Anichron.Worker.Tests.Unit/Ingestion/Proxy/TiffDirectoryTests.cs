@@ -1,0 +1,198 @@
+using Anichron.Worker.Ingestion.Proxy;
+
+namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
+
+public sealed class TiffDirectoryTests
+{
+    private static byte[] Bytes(string hex) => Convert.FromHexString(hex.Replace(" ", string.Empty, StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("49492A0008000000 0300 000104000100000008000000 420104000100000060EA0000 430103000100000002000000", 120000)]
+    [InlineData("4D4D002A00000008 0003 010000040000000100000008 0142000400000001 0000EA60 0143000300000001 00020000", 120000)]
+    [InlineData("49492A000A000000 FFFF 0200 420103000100000005000000 430103000100000007000000", 35)]
+    [InlineData("49492A0008000000 0400 420103000100000005000000 430103000100000007000000 420103000100000003000000 430103000100000002000000", 35)]
+    public void TilePixels_TiledPicture_IsTheTilesSize(string hex, ulong pixels)
+        => TiffDirectory.TilePixels(Bytes(hex)).Should().Be(pixels);
+
+    [Theory]
+    [InlineData("49492A00")]
+    [InlineData("49492A00080000")]
+    [InlineData("49492A00FFFFFFFF")]
+    [InlineData("49492A000800000002")]
+    [InlineData("49492A0008000000 0200 420103000100000005000000 4301030001000000070000")]
+    [InlineData("49492A0008000000 0100 420103000100000005000000 430103000100000007000000")]
+    [InlineData("49492A0008000000 0100 000104000100000008000000")]
+    public void TilePixels_NoWholeTileSize_IsZero(string hex)
+        => TiffDirectory.TilePixels(Bytes(hex)).Should().Be(0);
+
+    [Theory]
+    [InlineData("49492A0008000000 0100 150103000100000005000000")]
+    [InlineData("4D4D002A00000008 0001 011500030000000100050000")]
+    [InlineData("49492A0008000000 0100 150104000100000005000000")]
+    [InlineData("49492A0008000000 0100 160103000100000006000000")]
+    public void TilePixels_SamplesOfACmykPictureWithAlpha_AreRead(string hex)
+        => TiffDirectory.TilePixels(Bytes(hex)).Should().Be(0);
+
+    [Theory]
+    [InlineData("49492A0008000000 0100 150103000100000006000000", 6)]
+    [InlineData("4D4D002A00000008 0001 011500030000000100060000", 6)]
+    [InlineData("49492A0008000000 0300 150103000100000003000000 15010300010000001E000000 150103000100000004000000", 30)]
+    [InlineData("49492A0008000000 0100 150110000100000003000000", 4294967295)]
+    public void TilePixels_MoreSamplesThanACmykPictureWithAlpha_IsUnreadable(string hex, uint samples)
+    {
+        var act = () => TiffDirectory.TilePixels(Bytes(hex));
+
+        act.Should().Throw<UnreadableImageException>()
+            .WithMessage($"The TIFF has {samples} samples per pixel, more than the 5 the Worker decodes.");
+    }
+
+    // ==========================================================================
+    // The bytes a tile or strip takes
+    // ==========================================================================
+
+    private const ushort Width = 256;
+    private const ushort Length = 257;
+    private const ushort Bits = 258;
+    private const ushort Samples = 277;
+    private const ushort RowsPerStrip = 278;
+    private const ushort TileWidth = 322;
+    private const ushort TileLength = 323;
+
+    private const ushort Byte = 1;
+    private const ushort Short = 3;
+    private const ushort Long = 4;
+
+    private sealed record Entry(ushort Tag, ushort Type, params uint[] Values);
+
+    private static byte[] Tiff(bool bigEndian, params Entry[] entries)
+    {
+        byte[] Number(uint value, int size)
+        {
+            var bytes = BitConverter.GetBytes(value)[..size];
+            return bigEndian ? [.. bytes.Reverse()] : bytes;
+        }
+
+        List<byte> directory = [.. bigEndian ? "MM"u8 : "II"u8, .. Number(42, 2), .. Number(8, 4), .. Number((uint)entries.Length, 2)];
+        List<byte> after = [];
+        foreach (var entry in entries)
+        {
+            byte[] values = [.. entry.Values.SelectMany(value => Number(value, entry.Type == Short ? 2 : 4))];
+            directory.AddRange([.. Number(entry.Tag, 2), .. Number(entry.Type, 2), .. Number((uint)entry.Values.Length, 4)]);
+            if (values.Length > 4)
+            {
+                directory.AddRange(Number((uint)(10 + (12 * entries.Length) + after.Count), 4));
+                after.AddRange(values);
+            }
+            else
+            {
+                directory.AddRange([.. values, .. Enumerable.Repeat((byte)0xFF, 4 - values.Length)]);
+            }
+        }
+
+        return [.. directory, .. after];
+    }
+
+    private static void ShouldTake(UInt128 bytes, byte[] tiff)
+    {
+        var act = () => TiffDirectory.TilePixels(tiff);
+
+        act.Should().Throw<UnreadableImageException>()
+            .WithMessage($"A tile or strip of the TIFF takes {bytes} bytes, more than the 1250000000 the Worker decodes.");
+    }
+
+    private static void ShouldBeWithinTheBound(byte[] tiff)
+        => TiffDirectory.TilePixels(tiff).Should().Be(0);
+
+    private static byte[] LargeStrip(bool bigEndian, params Entry[] entries)
+        => Tiff(bigEndian, [new(Width, Long, 50000), new(Length, Long, 50000), .. entries]);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TilePixels_StripOfTheWholeByteBudget_IsRead(bool bigEndian)
+        => ShouldBeWithinTheBound(Tiff(bigEndian, new(Width, Short, 25000), new(Length, Short, 10000), new(Bits, Short, 8, 8, 8, 8, 8), new(Samples, Short, 5)));
+
+    [Fact]
+    public void TilePixels_StripOneRowOverTheByteBudget_IsUnreadable()
+        => ShouldTake(1250125000, Tiff(false, new(Width, Short, 25000), new(Length, Short, 10001), new(Bits, Short, 8, 8, 8, 8, 8), new(Samples, Short, 5)));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TilePixels_TileWithLargeSamples_IsUnreadable(bool bigEndian)
+        => ShouldTake(9995714560, Tiff(bigEndian, new(Width, Short, 8), new(Length, Short, 8),
+            new(Bits, Short, 64, 64, 64, 64, 64), new(Samples, Short, 5), new(TileWidth, Short, 15808), new(TileLength, Short, 15808)));
+
+    [Fact]
+    public void TilePixels_LargestTile_DoesNotOverflow()
+        => ShouldTake(UInt128.Parse("49517601548356780906512384000", System.Globalization.CultureInfo.InvariantCulture),
+            Tiff(false, new(Bits, Long, uint.MaxValue), new(Samples, Short, 5), new(TileWidth, Long, uint.MaxValue), new(TileLength, Long, uint.MaxValue)));
+
+    [Theory]
+    [InlineData(1, 2500000000)]
+    [InlineData(8, 2500000000)]
+    [InlineData(9, 5000000000)]
+    [InlineData(16, 5000000000)]
+    [InlineData(17, 7500000000)]
+    [InlineData(64, 20000000000)]
+    public void TilePixels_BitsPerSample_AreRoundedUpToBytes(uint bits, long bytes)
+        => ShouldTake((UInt128)bytes, LargeStrip(false, new Entry(Bits, Short, bits)));
+
+    [Fact]
+    public void TilePixels_NoBitsAndNoSamples_IsOneSampleOfOneByte()
+        => ShouldTake(2500000000, LargeStrip(false));
+
+    [Theory]
+    [InlineData(false, Short, new uint[] { 8, 16 }, 5000000000)]
+    [InlineData(true, Short, new uint[] { 16, 8 }, 5000000000)]
+    [InlineData(false, Short, new uint[] { 8, 8, 32 }, 10000000000)]
+    [InlineData(true, Short, new uint[] { 8, 8, 32 }, 10000000000)]
+    [InlineData(false, Long, new uint[] { 8, 24 }, 7500000000)]
+    public void TilePixels_SeveralBitsPerSample_CountTheLargest(bool bigEndian, ushort type, uint[] bits, long bytes)
+        => ShouldTake((UInt128)bytes, LargeStrip(bigEndian, new Entry(Bits, type, bits)));
+
+    [Fact]
+    public void TilePixels_ValuesOutsideTheFile_CountAsTheLargest()
+        => ShouldTake((UInt128)2500000000 * 536870912, LargeStrip(false, new Entry(Bits, Short, 8, 8, 8))[..^2]);
+
+    [Theory]
+    [InlineData(50000u)]
+    [InlineData(50001u)]
+    [InlineData(uint.MaxValue)]
+    [InlineData(0u)]
+    public void TilePixels_RowsPerStripOfThePictureOrMore_IsTheWholePicture(uint rows)
+        => ShouldTake(2500000000, LargeStrip(false, new Entry(RowsPerStrip, Long, rows)));
+
+    [Fact]
+    public void TilePixels_LargePictureInSmallStrips_IsRead()
+        => ShouldBeWithinTheBound(LargeStrip(false, new Entry(Bits, Short, 16, 16, 16), new Entry(Samples, Short, 3), new Entry(RowsPerStrip, Short, 16)));
+
+    [Theory]
+    [InlineData(Short, new uint[] { 1, 1 })]
+    [InlineData(Short, new uint[] { })]
+    [InlineData(Byte, new uint[] { 1 })]
+    public void TilePixels_EntryTheDecoderDoesNotTake_CountsAsTheLargest(ushort type, uint[] rows)
+        => ShouldTake(2500000000, LargeStrip(false, new Entry(RowsPerStrip, type, rows)));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TilePixels_LongTilesOfAWidePicture_TakeTheWidthOfThePicture(bool bigEndian)
+        => ShouldTake(2100000000, Tiff(bigEndian, new(Width, Short, 3500), new(Length, Short, 8), new(Bits, Short, 8, 8, 8),
+            new(Samples, Short, 3), new(TileWidth, Short, 16), new(TileLength, Long, 200000)));
+
+    [Fact]
+    public void TilePixels_SmallTilesOfALargePicture_AreRead()
+        => TiffDirectory.TilePixels(LargeStrip(false, new Entry(Bits, Short, 16), new Entry(TileWidth, Short, 256), new Entry(TileLength, Short, 512)))
+            .Should().Be(131072);
+
+    [Theory]
+    [InlineData(TileWidth)]
+    [InlineData(TileLength)]
+    public void TilePixels_OnlyOneSideOfATile_IsATiledPicture(ushort side)
+        => ShouldBeWithinTheBound(LargeStrip(false, new Entry(side, Short, 256)));
+
+    [Fact]
+    public void TilePixels_TileSizeOfATypeTheFormatDoesNotAllow_CountsAsTheLargest()
+        => ShouldTake(4294967295, Tiff(false, new(TileWidth, Byte, 5), new(TileLength, Short, 1)));
+}

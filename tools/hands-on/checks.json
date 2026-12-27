@@ -145,7 +145,7 @@
         {
           "id": "session.reopen-after-access-token",
           "text": "Signed in, close the app, press t and wait for the timer, reopen: Home shows, still signed in.",
-          "wait": 120,
+          "wait": 20,
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
           "refs": []
@@ -161,7 +161,7 @@
         {
           "id": "session.password-change-elsewhere",
           "text": "Signed in here, change mira's passphrase on another device (then back to her testbed one), press t, return here: before the timer ends the sign-in screen shows. Then the device where you changed it is still signed in, also after a reload.",
-          "wait": 60,
+          "wait": 20,
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
           "refs": ["#899"]
@@ -190,22 +190,15 @@
         {
           "id": "session.disabled-elsewhere",
           "text": "Signed in as alice here, disable alice as admin on another device, press t, return here: before the timer ends the sign-in screen shows, and signing in as alice says the account is disabled. Enable alice again.",
-          "wait": 60,
+          "wait": 20,
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
           "blocking": true,
           "refs": ["#1185"]
         },
         {
-          "id": "session.reset-elsewhere",
-          "text": "Signed in as alice here, reset her passphrase as admin on another device and at once sign out here: the sign-in screen shows, and neither Back nor reopening shows her memories. Sign in with the temporary passphrase and set her testbed one again.",
-          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
-          "blocking": true,
-          "refs": ["#1185", "#1211"]
-        },
-        {
           "id": "session.demoted-elsewhere",
           "text": "Make alice an admin on another device, sign in as alice here and open Work queue; make her a user again there, press t, return here: before the timer ends Admin's tab is gone, and Admin's screens no longer load for her.",
-          "wait": 60,
+          "wait": 20,
           "devices": ["iphone-safari", "android-chrome", "laptop"],
           "blocking": true,
           "refs": ["#1185"]
@@ -255,6 +248,14 @@
           "blocking": true,
           "refs": [],
           "notCovered": "The OS evicts an app on its own schedule, over hours."
+        },
+        {
+          "id": "session.reset-elsewhere",
+          "text": "Press r, then sign in as alice here. Reset her passphrase as admin on another device, then sign out here within ten minutes: the sign-in screen shows, and neither Back nor reopening shows her memories. If the sign-in screen is there before you sign out, the app noticed the reset first and this check hasn't run: sign in with the temporary passphrase, set her testbed one again and start over. At the end, do the same.",
+          "command": ["normal"],
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android", "laptop"],
+          "blocking": true,
+          "refs": ["#1185", "#1211"]
         }
       ]
     },
@@ -363,10 +364,10 @@
         },
         {
           "id": "story.reactions",
-          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
+          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#974"]
+          "refs": ["#974", "#1364"]
         },
         {
           "id": "story.press-pop",
@@ -400,14 +401,14 @@
       "checks": [
         {
           "id": "video.autoplay-muted",
-          "text": "Open the `video-sound` case's day: the first video plays muted on its own, and the sound hint shrinks into the speaker button.",
+          "text": "Open the `video-sound` case's day: the first video plays muted on its own with only Anichron's controls on it, and the sound hint shrinks into the speaker button.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#547", "#626"]
+          "refs": ["#547", "#626", "#1360"]
         },
         {
           "id": "video.sound",
-          "text": "Tap the speaker: sound plays as testbed/CHECKLIST.md says for the `video-sound` case. The next video plays with sound too, without another tap.",
+          "text": "Tap the speaker: sound plays as listed for the `video-sound` case. The next video starts with its sound on too, without another tap.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#547", "#626"]
@@ -428,14 +429,14 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows.",
+          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows, and no ring around the pause button or the tap zones.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666", "#972"]
+          "refs": ["#666", "#972", "#1361"]
         },
         {
           "id": "video.long",
-          "text": "Open the `long-video` case's day and let it play: the story moves on as testbed/CHECKLIST.md says for that case.",
+          "text": "Open the `long-video` case's day and let it play: the story moves on as listed.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#666"]
@@ -546,6 +547,13 @@
           "refs": ["#1006"]
         },
         {
+          "id": "home.two-fingers",
+          "text": "Press two recent days at once with two fingers and release: only the first one pressed opens. No ring shows in its story, nor after a hold or two fingers at once on its tap zones.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1361"]
+        },
+        {
           "id": "home.seen",
           "text": "Watch an unseen recent day's story to its last memory and close it: its badge is gone at once, and its picture keeps its colours.",
           "devices": ["iphone-safari"],
@@ -586,7 +594,7 @@
     {
       "id": "hidden-removed",
       "name": "Hidden, Removed & Undated",
-      "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
+      "summary": "Hidden, Removed and Undated: browsing, unhiding, forgetting and selecting.",
       "startIn": "Signed in as mira",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [
@@ -625,7 +633,7 @@
         },
         {
           "id": "hidden-removed.tick-motion",
-          "text": "Select in Hidden, Undated and Removed: each tapped tick pops in with a slight overshoot, and shrinks away when tapped again. With Reduce Motion on, both cut.",
+          "text": "Select in Hidden and Removed: each tapped tick pops in with a slight overshoot, and shrinks away when tapped again. With Reduce Motion on, both cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
           "refs": ["#999"]
@@ -639,28 +647,28 @@
         },
         {
           "id": "hidden-removed.bar-motion",
-          "text": "Select in Hidden, Undated and Removed: the action bar rises in with the first tick, and only its number pops at each tick after, unticking back to one included. With Reduce Motion on, both cut.",
+          "text": "Select in Hidden and Removed: the action bar rises in with the first tick, and only its number pops at each tick after, unticking back to one included. With Reduce Motion on, both cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
           "refs": ["#1001", "#1076"]
         },
         {
           "id": "hidden-removed.removed-list",
-          "text": "Removed lists what testbed/CHECKLIST.md says for the `scenario-delete` case, each with its reason; one opens in the viewer.",
+          "text": "Removed shows the `scenario-delete` case's files as listed (its command has already run), each with its reason; one opens in the viewer.",
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#634"]
         },
         {
           "id": "hidden-removed.leaving-motion",
-          "text": "Unhide two in Hidden, hide two in Undated and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden and Undated brings them back. With Reduce Motion on, all cut.",
+          "text": "Select two in Hidden and unhide them together, and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden brings them back. With Reduce Motion on, all cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1001"]
+          "refs": ["#1001", "#1364"]
         },
         {
           "id": "hidden-removed.long-press",
-          "text": "Long-press a thumbnail: selection starts with it selected, and no system menu opens.",
+          "text": "Long-press a thumbnail in Hidden: selection starts with it selected, and no system menu opens.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#634"]
@@ -710,31 +718,10 @@
         },
         {
           "id": "hidden-removed.undated-list",
-          "text": "Settings shows Undated's stack after Removed's; Undated lists the files of the `undated` case in a grid, and one opens in the viewer captioned Modified with its file's date.",
+          "text": "Settings shows Undated's stack after Removed's; Undated lists the files of the `undated` case in a grid, and one opens in the viewer captioned Modified with its file's date and offering no Hide. The list has no Select, and a long press on a thumbnail starts no selection.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#941"]
-        },
-        {
-          "id": "hidden-removed.undated-hide",
-          "text": "Hide a memory from Undated's viewer: it leaves Undated and shows in Hidden as undated.",
-          "devices": ["iphone-safari", "android-chrome"],
-          "blocking": true,
-          "refs": ["#941"]
-        },
-        {
-          "id": "hidden-removed.hidden-undated",
-          "text": "A hidden memory of the `undated` case shows in Hidden as undated, captioned Undated in its viewer, and Unhide takes it out.",
-          "devices": ["iphone-safari", "android-chrome"],
-          "blocking": true,
-          "refs": ["#940"]
-        },
-        {
-          "id": "hidden-removed.undated-hide-several",
-          "text": "In Undated, select two memories, then Hide 2: no question is asked, both leave Undated and show in Hidden as undated, and the toast says how many, with Undo.",
-          "devices": ["iphone-safari", "android-chrome"],
-          "blocking": true,
-          "refs": ["#942"]
+          "refs": ["#941", "#1366"]
         },
         {
           "id": "hidden-removed.title-line",
@@ -1053,10 +1040,10 @@
         },
         {
           "id": "shell.toast-motion",
-          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar. Tap the older one's Undo: it shrinks away and the other moves down into its place; wait and the last one leaves the same way. With Reduce Motion on, both come and go at once.",
+          "text": "In Hidden, unhide two memories one after the other: each toast slides up from the bottom bar, and as the second arrives the first shrinks away and the second moves down into its place. Tap Undo: the toast leaves the same way, and only the second memory comes back. With Reduce Motion on, both come and go at once.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1066"]
+          "refs": ["#1066", "#1364"]
         },
         {
           "id": "shell.tab-taps",
@@ -1277,7 +1264,7 @@
         },
         {
           "id": "admin.crawl-result",
-          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match the `skipped` and `broken` cases in testbed/CHECKLIST.md, and Waiting for space is 0.",
+          "text": "Queue a crawl of mira's storage config; right after it succeeds, its result's Not read counts match those of the `skipped` and `broken` cases, and Waiting for space is 0.",
           "devices": ["laptop", "iphone-safari"],
           "blocking": false,
           "refs": ["#773", "#1251"]
@@ -1472,14 +1459,14 @@
         },
         {
           "id": "library.phone-cases",
-          "text": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases: each story shows as testbed/CHECKLIST.md says for its case.",
+          "text": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases: each story shows as listed for its case.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
           "refs": ["#727", "#965"]
         },
         {
           "id": "library.scenario-move",
-          "text": "Press r: the `scenario-move` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-move` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1487,7 +1474,7 @@
         },
         {
           "id": "library.scenario-copy",
-          "text": "Press r: the `scenario-copy` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-copy` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1495,7 +1482,7 @@
         },
         {
           "id": "library.scenario-copy-over",
-          "text": "Press r: the `scenario-copy-over` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-copy-over` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1503,7 +1490,7 @@
         },
         {
           "id": "library.scenario-move-over",
-          "text": "Press r: the `scenario-move-over` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-move-over` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1511,7 +1498,7 @@
         },
         {
           "id": "library.scenario-edit",
-          "text": "Press r: the `scenario-edit` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-edit` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1519,7 +1506,7 @@
         },
         {
           "id": "library.scenario-delete",
-          "text": "Press r: the `scenario-delete` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-delete` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1527,7 +1514,7 @@
         },
         {
           "id": "library.scenario-restore",
-          "text": "Press r: the `scenario-restore` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-restore` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1535,7 +1522,7 @@
         },
         {
           "id": "library.scenario-restore-elsewhere",
-          "text": "Press r: the `scenario-restore-elsewhere` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-restore-elsewhere` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1543,7 +1530,7 @@
         },
         {
           "id": "library.scenario-swap",
-          "text": "Press r: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the first crawl.",
+          "text": "Press r: the `scenario-swap` case shows as listed up to the second crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1551,7 +1538,7 @@
         },
         {
           "id": "library.scenario-swap-crawled",
-          "text": "Press r, right after the check before: the `scenario-swap` case in testbed/CHECKLIST.md shows as it says for the second crawl.",
+          "text": "Press r, right after the check before: the `scenario-swap` case shows as listed after the second crawl.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1559,7 +1546,7 @@
         },
         {
           "id": "library.scenario-live-delete-mov",
-          "text": "Press r: the `scenario-live-delete-mov` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-live-delete-mov` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1567,7 +1554,7 @@
         },
         {
           "id": "library.scenario-live-newer-mov",
-          "text": "Press r: the `scenario-live-newer-mov` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-live-newer-mov` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1575,7 +1562,7 @@
         },
         {
           "id": "library.scenario-incomplete-walk",
-          "text": "Press r: the `scenario-incomplete-walk` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-incomplete-walk` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],
@@ -1583,7 +1570,7 @@
         },
         {
           "id": "library.scenario-incomplete-walk-end",
-          "text": "Press r: the `scenario-incomplete-walk-end` case in testbed/CHECKLIST.md shows as it says.",
+          "text": "Press r: the `scenario-incomplete-walk-end` case shows as listed.",
           "devices": ["laptop"],
           "blocking": true,
           "refs": ["#727", "#1240"],

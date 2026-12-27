@@ -527,6 +527,15 @@ assert_lacks 'and starts nothing' ' up ' "$(calls)"
 git -C "$repo" reset -q --hard HEAD~1
 
 reset
+long=$(printf '%060000d' 0) yq -i '.jobs."docker-publish".strategy.matrix.include +=
+  ([1, 2, 3, 4] | map({"repo": "mira-" + strenv(long) + ., "dockerfile": "src/Mira.Api/Dockerfile"}))' "$repo/.github/workflows/ci.yml"
+git_as_mira -C "$repo" commit -q -a -m 'publishes more image names than a pipe holds'
+out=$(trap '' PIPE; check --from HEAD 2>&1); status=$?
+assert_ran 'an upgrade from a ref whose image list is longer than a pipe holds passes' 0 '' "$status" "$out"
+assert_lacks 'and finding its images early breaks no pipe' 'Broken pipe' "$out"
+git -C "$repo" reset -q --hard HEAD~1
+
+reset
 assert_exit 'a ref that names no commit is refused' 2 'no commit nowhere' check --from nowhere
 
 echo 'outside the check'

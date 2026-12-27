@@ -29,7 +29,7 @@ internal static class ReleaseWizardTool
         return Wizard.RunAsync(
             home,
             new ReleaseSeams(
-                new TerminalKeys(console, seams.Clock),
+                new TerminalKeys(console, seams.Output, seams.Clock),
                 seams.Output,
                 new ReleaseGitPort(new GitCli(seams.Runner, root, seams.Log), seams.Ink),
                 new ReleaseGitHubPort(new GhCli(seams.Runner, root)),

@@ -82,6 +82,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 ```bash
 scripts/mutation-changed.sh                        # changed files only, one Stryker run per project
 scripts/mutation-changed.sh --all                  # full sweep, every target project
+scripts/mutation-runs.sh                           # where the time of the recorded local runs went
 ```
 
 - ⚠️ **Never run `dotnet stryker` directly**: `mutation-changed.sh` runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
@@ -120,7 +121,7 @@ Mutants that flip between runs:
 **Layout:** `src/app/` (entry, providers, `router.tsx`), `src/api/`, `src/i18n/`, `src/shared/`, `src/features/<name>/`, `src/test/`, `src/design/` (dev-only design page).
 
 - dependency-cruiser forbids: a feature importing another feature; `shared/` or `api/` importing `features/` or `app/`; anything but `app/` and the design page importing a feature, and the page anything but a feature's view file, and its pinned entries any feature; cycles; production code importing test code or the design page; `.ts` importing `.tsx`.
-  - An admin screen imports no media data call and reaches no viewer or tile (`admin-calls-no-media`, `admin-shows-no-media`).
+  - An admin screen imports no media data call and reaches no viewer or tile (`admin-calls-no-media`, `admin-shows-no-media`), and an admin data call imports no other area's (`admin-api-stays-admin`).
 - Only `src/api/` touches the network: ESLint bans `fetch`, `EventSource`, `XMLHttpRequest` and `WebSocket` elsewhere.
 - Repeated knowledge has one home, and an ESLint guard points to it (`eslint.config.js`, built per path category; `lint/guards.test.ts` pins each guard and exemption). Follow its message rather than copying.
 
@@ -160,8 +161,9 @@ Mutants that flip between runs:
 - **The Worker is the only writer of media data** (`MediaAsset`, `Metadata`, `ProxyFile`, `Burst`, `BurstCheck`, reconciliation, soft-deletes). The exceptions: an admin's removal of a storage config deletes it through `IStorageConfigRemovals`, and a user's deletion deletes the user's configs; each delete cascades to their media.
   - The API never touches `AnichronDbContext` outside DI wiring (`api-reaches-data-through-repositories`, `only-worker-writes-media`).
   - The one exception: `AssetInteraction`, written by the API through `IAssetInteractionWriter` (plain records in and out): one asset, or `hidden` on a batch. It checks only `VisibleTo`, never `NotHiddenFor`, so a hidden asset can be unhidden. A first write that loses the `(UserId, AssetId)` race reloads and reapplies once.
-- **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: refresh rotation runs its own transaction (`EfRefreshTokenRepository.RotateAsync`, ADR 0017), stopping a storage config (`IStorageConfigStopper`) or deleting a user (`IUserStopper`) runs its own, both in `EfStorageConfigStopper`, and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
+- **The API owns identity, auth and admin writes**, through its services and `IUnitOfWork.SaveChangesAsync`. The exceptions: stopping a storage config (`IStorageConfigStopper`) or deleting a user (`IUserStopper`) runs its own, both in `EfStorageConfigStopper`, and the Worker's `TokenCleanup` handler deletes expired refresh tokens.
   - An account change runs its own transaction too, under a lock on the user's row (`EfUserRepository.ChangeAccountAsync`, ADR 0031).
+  - A sign-in, a refresh and a sign-out write their session under that lock too; only registration saves a session outside it.
   - A removed storage config is deleted through `IStorageConfigRemovals`: by the API's stop when no work runs on it, otherwise by the Worker's next scheduler tick (`work-queue.md`, "Stopping a storage config").
   - A user's deletion deletes the user's configs only when none has running work (`StopUserAsync`, same section).
   - It also writes the user's seen days through `ISeenDayWriter`; a first write that loses the `(UserId, Date)` race counts as success.
@@ -232,8 +234,10 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`, which fails one left out), never into branch protection.
 - **Backend jobs skip** on a PR whose every path `scripts/changed-areas.sh` counts outside the backend (its header lists them). A job that should skip with the backend gets `needs: changes` and `if: needs.changes.outputs.backend == 'true'`; the gate reads its skips from each job's `if` (`scripts/ci-gate.sh`'s header).
 - **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (`Anichron.Tools.Land.Lander`); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
-  - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
+  - The one exception: Renovate's routine PR merges itself, and the maintainer merges its others (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
+- **A fork's PR** is never checked out, built or run on this machine, not even in a worktree: its hooks, scripts and build files are its author's code. Read it with `gh pr diff`, and never approve its CI run; that is the maintainer's.
+- **A new action** in a workflow is pinned as ADR 0024 says.
 - **Configuration** (env vars):
   - The PostgreSQL connection comes only from `POSTGRES_CONNECTION__*` or Docker secrets. The API and Worker connect as the runtime role, which `migrate` makes from `POSTGRES_RUNTIME__*` (`RuntimeRole`); only `migrate` connects as the owner.
   - `CORS__ALLOWEDORIGINS`: empty for same-origin. A listed origin must be same-site with the API (`docs/self-hosting.md`, "Cross-origin access").

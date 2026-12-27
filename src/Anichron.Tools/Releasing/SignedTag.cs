@@ -10,14 +10,14 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
 {
     private readonly string sshFolder = Path.Combine(home, ".ssh");
 
+    /// <summary>Why <see cref="KeysAsync"/> finds no key.</summary>
+    public string NoKey => $"no key in its .github/release-signers has its .pub file in {sshFolder}";
+
     /// <summary>The keys this machine can sign a release of <paramref name="commit"/> with: those the commit itself lists.</summary>
     /// <param name="commit">The commit.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">There is none.</exception>
     public async Task<IReadOnlyList<SigningKey>> KeysAsync(string commit, CancellationToken ct)
-        => await seams.Git.SignersAsync(commit, ct) is { } signers && SigningKey.Find(signers, sshFolder) is { Count: > 0 } keys
-            ? keys
-            : throw new ToolStopException($"this machine has none of the keys that may sign this commit: no key in its .github/release-signers has its .pub file in {sshFolder}");
+        => await seams.Git.SignersAsync(commit, ct) is { } signers ? SigningKey.Find(signers, sshFolder) : [];
 
     /// <summary>Signs and pushes the tag; only a tag the workflow would accept is pushed.</summary>
     /// <param name="record">The release.</param>
@@ -30,14 +30,18 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
             ? keys[0]
             : await prompts.PickAsync("Which key signs?", keys, key => $"{key.Principal} ({Path.GetFileName(key.PublicKey)})", ct);
         await prompts.SayAsync($"Next, your {key.Principal} key signs {record.Tag} on {record.CommitLabel()}.\n{seams.Ink.Warning("Pushing the tag starts the release and can't be undone.")}\n");
+        if (key.NeedsPluggingIn)
+            await prompts.SayAsync("Plug in your security key.\n");
         var step = "sign and push";
-        do
+        while (true)
         {
             await prompts.ChooseAsync([Choice.Enter(step), Choice.Stop], ct);
             await prompts.SayAsync("Touch the key when it asks.\n");
+            if (await seams.Git.SignTagAsync(record.Tag, record.Commit, key, ct))
+                break;
+            await prompts.SayAsync($"{seams.Ink.Error($"The tag wasn't signed.{(key.NeedsPluggingIn ? " Is your security key plugged in?" : "")}")}\n");
             step = "try again";
         }
-        while (!await seams.Git.SignTagAsync(record.Tag, record.Commit, key, ct));
 
         if (!await seams.Scripts.IsSignedAsync(record.Tag, ct))
         {

@@ -6,6 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import contextReaders from './lint/context-readers.json' with { type: 'json' };
 import stryker from './stryker.config.json' with { type: 'json' };
 
 const textAttributes = [
@@ -21,7 +22,7 @@ const attributePattern = (names) => `/^(${names.join('|')})$/`;
 const networkGlobals = ['fetch', 'EventSource', 'XMLHttpRequest', 'WebSocket'];
 const onlyApi = (name) => ({
   name,
-  message: `Only src/api/ talks to the network; call it instead of ${name}.`,
+  message: `Only src/api/ talks to the network, and src/api/admin/ only through the client it is handed; call it instead of ${name}.`,
 });
 const sharedWorkers = {
   object: 'vi',
@@ -78,7 +79,14 @@ const noEffects =
 const intrinsic = ':matches([name.name=/^[a-z]/], [name.object.name=/^(m|motion)$/])';
 const widgetRoles =
   'button|checkbox|combobox|gridcell|link|listbox|menu|menubar|menuitem|menuitemcheckbox|menuitemradio|option|radio|radiogroup|scrollbar|searchbox|slider|spinbutton|switch|tab|tablist|textbox|tree|treegrid|treeitem';
+const loads = (module) => [
+  `ImportExpression[source.value=${module}]`,
+  `ImportExpression[source.quasis.0.value.raw=${module}]`,
+];
+const buildsClient =
+  'The API client is built in src/api/client.ts alone; a data call goes through the client it is handed.';
 const syntaxGuards = {
+  ownClient: loads('/^openapi-fetch$/').map(only(buildsClient)),
   controls: [
     `JSXOpeningElement${intrinsic}:matches([name.name=/^(button|input|select|textarea)$/], [name.property.name=/^(button|input|select|textarea)$/])`,
     `JSXOpeningElement${intrinsic} > JSXAttribute[name.name="role"] > Literal[value=/^(${widgetRoles})$/]`,
@@ -188,16 +196,30 @@ const networkProperties = ['window', 'globalThis', 'self'].flatMap((object) =>
 );
 const adminContext =
   'An admin screen reaches the API only through useAdminContext (src/features/admin/use-admin-context.ts), which holds the admin client alone (ADR 0033).';
-const adminContextProperties = ['context', 'useRouteContext'].map((property) => ({
-  property,
-  message: adminContext,
-}));
-const adminContextImports = [
-  { name: '@tanstack/react-router', importNames: ['useRouteContext'], message: adminContext },
+const sharedContext =
+  'A shared hook takes what it needs as a parameter, so an admin screen reaches no media through it (ADR 0033). One that must read the router context is named in lint/context-readers.json: under "media" when it calls for media, which refuses it to an admin screen.';
+const contextProperties = (message) =>
+  ['context', 'useRouteContext'].map((property) => ({ property, message }));
+const contextImports = (message) => [
+  { name: '@tanstack/react-router', importNames: ['useRouteContext'], message },
 ];
+const adminCall =
+  'An admin data call goes through the client it is handed, a Client<AdminPaths> (src/api/admin/paths.ts), which knows only the admin paths (ADR 0033).';
+const adminCallImports = [
+  { regex: '(^|/)generated/v1(\\.[a-z]+)*$', importNames: ['paths'], message: adminCall },
+  { regex: '(^|/)session(\\.[a-z]+)*$', importNames: ['createSession'], message: adminCall },
+];
+const adminCallSyntax = ['TSImportType', ...loads('/session/')].map(only(adminCall));
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
+  ownClient: [
+    {
+      name: 'openapi-fetch',
+      importNames: ['default', 'createPathBasedClient'],
+      message: buildsClient,
+    },
+  ],
   effects: [{ name: 'react', importNames: effectHooks, message: noEffects }],
   useForm: [
     {
@@ -258,28 +280,33 @@ const guarded = (guards, exempt) =>
     .filter(([name]) => !exempt.includes(name))
     .flatMap(([, entries]) => entries);
 
-function syntax({ mutated = false, view = false, exempt = [] } = {}) {
+function syntax({ mutated = false, view = false, adminCalls = false, exempt = [] } = {}) {
   return [
     'error',
     ...catalogText,
     ...(mutated ? importTime : []),
     ...(view ? viewHooks : []),
+    ...(adminCalls ? adminCallSyntax : []),
     ...guarded(syntaxGuards, exempt),
   ];
 }
 
-function properties({ api = false, admin = false, exempt = [] } = {}) {
+function properties({ api = false, context, exempt = [] } = {}) {
   return [
     'error',
     sharedWorkers,
     ...(api ? [] : networkProperties),
-    ...(admin ? adminContextProperties : []),
+    ...(context ? contextProperties(context) : []),
     ...guarded(propertyGuards, exempt),
   ];
 }
 
-function imports({ admin = false, exempt = [] } = {}) {
-  const entries = [...guarded(importGuards, exempt), ...(admin ? adminContextImports : [])];
+function imports({ context, adminCalls = false, exempt = [] } = {}) {
+  const entries = [
+    ...guarded(importGuards, exempt),
+    ...(context ? contextImports(context) : []),
+    ...(adminCalls ? adminCallImports : []),
+  ];
   return [
     'error',
     {
@@ -291,6 +318,10 @@ function imports({ admin = false, exempt = [] } = {}) {
 
 const source = ['src/**/*.{ts,tsx}'];
 const api = ['src/api/**/*.{ts,tsx}'];
+const adminApi = ['src/api/admin/**/*.{ts,tsx}'];
+const sharedContextReaders = Object.values(contextReaders)
+  .flat()
+  .map((name) => `src/shared/${name}.ts`);
 const listenModule = ['src/shared/listen.ts'];
 const testSupport = ['src/test/**'];
 const tests = ['src/**/*.test.{ts,tsx}'];
@@ -401,24 +432,47 @@ export default defineConfig([
   },
   {
     files: api,
+    ignores: adminApi,
     rules: {
       'no-restricted-globals': 'off',
       'no-restricted-properties': properties({ api: true }),
     },
   },
   {
+    files: ['src/api/client.ts', 'src/api/**/*.test.ts'],
+    rules: { 'no-restricted-imports': imports({ exempt: ['ownClient'] }) },
+  },
+  {
     files: ['src/features/admin/**/*.{ts,tsx}'],
     ignores: [...tests, 'src/features/admin/use-admin-context.ts'],
     rules: {
-      'no-restricted-properties': properties({ admin: true }),
-      'no-restricted-imports': imports({ admin: true }),
+      'no-restricted-properties': properties({ context: adminContext }),
+      'no-restricted-imports': imports({ context: adminContext }),
+    },
+  },
+  {
+    files: adminApi,
+    ignores: ['src/api/admin/paths.ts'],
+    rules: { 'no-restricted-imports': imports({ adminCalls: true }) },
+  },
+  {
+    files: adminApi,
+    ignores: ['src/api/admin/paths.ts', ...tests],
+    rules: { 'no-restricted-syntax': syntax({ mutated: true, adminCalls: true }) },
+  },
+  {
+    files: ['src/shared/**/*.{ts,tsx}'],
+    ignores: [...tests, ...sharedContextReaders],
+    rules: {
+      'no-restricted-properties': properties({ context: sharedContext }),
+      'no-restricted-imports': imports({ context: sharedContext }),
     },
   },
   {
     files: listenModule,
     rules: {
       'no-restricted-syntax': syntax({ mutated: true, exempt: ['visibility', 'notifiers'] }),
-      'no-restricted-properties': properties({ exempt: ['visibility'] }),
+      'no-restricted-properties': properties({ context: sharedContext, exempt: ['visibility'] }),
     },
   },
   {
@@ -434,9 +488,13 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': syntax({ exempt: ['focusVariant', 'press', 'motion'] }) },
   },
   {
-    files: ['src/shared/ui/**', 'src/app/**'],
-    ignores: ['src/shared/ui/pinned.test.tsx'],
+    files: ['src/app/**'],
     rules: { 'no-restricted-imports': imports({ exempt: ['usePinned'] }) },
+  },
+  {
+    files: ['src/shared/ui/**'],
+    ignores: ['src/shared/ui/pinned.test.tsx'],
+    rules: { 'no-restricted-imports': imports({ context: sharedContext, exempt: ['usePinned'] }) },
   },
   {
     files: ['src/shared/ui/pinned.test.tsx'],
@@ -448,7 +506,9 @@ export default defineConfig([
   },
   {
     files: ['src/shared/ui/tv.ts'],
-    rules: { 'no-restricted-imports': imports({ exempt: ['classVariants'] }) },
+    rules: {
+      'no-restricted-imports': imports({ context: sharedContext, exempt: ['classVariants'] }),
+    },
   },
   {
     files: ['src/shared/ui/CentredPage.tsx'],
@@ -464,13 +524,12 @@ export default defineConfig([
   },
   {
     files: ['src/shared/paging.ts'],
-    rules: { 'no-restricted-imports': imports({ exempt: ['pagedQuery'] }) },
+    rules: { 'no-restricted-imports': imports({ context: sharedContext, exempt: ['pagedQuery'] }) },
   },
   {
     files: [
       'src/shared/ui/Card.tsx',
       'src/shared/ui/CloseButton.tsx',
-      'src/shared/ui/InfoButton.tsx',
       'src/shared/ui/Toast.tsx',
       'src/shared/ui/Pill.tsx',
     ],
@@ -490,14 +549,14 @@ export default defineConfig([
   },
   {
     files: ['src/shared/use-problem-form.ts'],
-    rules: { 'no-restricted-imports': imports({ exempt: ['useForm'] }) },
+    rules: { 'no-restricted-imports': imports({ context: sharedContext, exempt: ['useForm'] }) },
   },
   {
     files: testSupport,
     rules: {
       'no-restricted-syntax': syntax({ exempt: ['visibility', 'motion'] }),
       'no-restricted-properties': properties({ exempt: ['timers'] }),
-      'no-restricted-imports': imports({ exempt: ['userEvent'] }),
+      'no-restricted-imports': imports({ exempt: ['userEvent', 'ownClient'] }),
     },
   },
   {
@@ -506,6 +565,7 @@ export default defineConfig([
       'react/jsx-no-literals': 'off',
       'no-restricted-syntax': [
         'error',
+        ...syntaxGuards.ownClient,
         ...syntaxGuards.controls,
         ...syntaxGuards.effects,
         ...syntaxGuards.interaction,

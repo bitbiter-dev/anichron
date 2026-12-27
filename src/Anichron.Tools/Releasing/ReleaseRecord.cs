@@ -18,7 +18,8 @@ internal sealed record FloorOverride(FloorReport? Report, string Reason);
 /// <summary>How the maintainer's look at the images went.</summary>
 /// <param name="At">When.</param>
 /// <param name="Problem">What was wrong, or <c>null</c> when it passed.</param>
-internal sealed record StackResult(DateTimeOffset At, string? Problem);
+/// <param name="Digests">The <see cref="PublishedImages.Digests"/> looked at.</param>
+internal sealed record StackResult(DateTimeOffset At, string? Problem, string Digests);
 
 /// <summary>The maintainer's answer on what an upgrade needs.</summary>
 /// <param name="Text">The note, or <c>null</c> when none is needed.</param>

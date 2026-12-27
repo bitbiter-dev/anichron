@@ -19,7 +19,10 @@ public interface IAuthService
     Task<ServiceResult<AuthTokens, ILoginError>> LoginAsync(string usernameOrEmail, string password, CancellationToken ct);
     Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct);
 
-    /// <summary>Refuses every access token the user holds and revokes <paramref name="rawToken"/>.</summary>
+    /// <summary>
+    /// Refuses every access token the user holds and ends the session of <paramref name="rawToken"/>: a rotated token
+    /// ends the session that replaced it, or every session.
+    /// </summary>
     /// <param name="userId">The signed-in user.</param>
     /// <param name="rawToken">The session's refresh token, when the client sent one.</param>
     /// <param name="ct">Cancels the sign-out.</param>
@@ -147,14 +150,18 @@ public sealed class AuthService(
         if (user is null || !passwordValid)
             return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
-        if (user.IsDisabled)
-            return new AccountDisabled();
+        var verifiedHash = user.PasswordHash;
+        return await users.ChangeAccountAsync(user.Id, async (locked, _) =>
+        {
+            if (locked is null || locked.PasswordHash != verifiedHash)
+                return ServiceResult.Fail<AuthTokens, ILoginError>(WrongSignIn(counted, now));
 
-        await signInFailures.ClearAsync([name], ct);
-        var tokens = await tokenService.IssueAsync(user, ct);
-        await unitOfWork.SaveChangesAsync(ct);
+            if (locked.IsDisabled)
+                return new AccountDisabled();
 
-        return tokens;
+            await signInFailures.ClearAsync([name], ct);
+            return await tokenService.IssueAsync(locked, ct);
+        }, ct);
     }
 
     public Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string rawToken, CancellationToken ct)

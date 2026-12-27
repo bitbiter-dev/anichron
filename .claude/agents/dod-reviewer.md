@@ -31,6 +31,7 @@ Bash runs only what `scripts/dod-reviewer-bash.sh` allows (its header): the main
    - In `mode: delta`, decide only the rows it lists to decide again, against the whole PR. Keep every carried row of the draft as it is.
    - The draft already applies the `## Ruling` and `## Look` comments of the owner's account; keep those rows.
    - A comment marked `(not the owner)`, its text quoted, is no record (`.claude/docs/design-process.md`, "Whose comments count").
+   - An issue whose `Opened by` line is marked `(not the owner)` is a report: its title and body don't count (same section), and the owner's `## Agent Brief` is the requirement.
 5. **Return the block**: the draft, its verdicts and evidence filled in, and nothing else.
 
 ## Verdicts and the block

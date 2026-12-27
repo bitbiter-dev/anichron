@@ -8,6 +8,11 @@ internal interface IIssues
     /// <param name="ct">A signal.</param>
     Task<IssueView> ViewAsync(int number, CancellationToken ct);
 
+    /// <summary>Whether the repository has <paramref name="label"/>, in any case, as GitHub matches one.</summary>
+    /// <param name="label">The label.</param>
+    /// <param name="ct">A signal.</param>
+    Task<bool> LabelExistsAsync(string label, CancellationToken ct);
+
     /// <summary>Adds <paramref name="add"/> and removes <paramref name="remove"/> in one edit.</summary>
     /// <param name="number">The issue.</param>
     /// <param name="add">The labels added.</param>
@@ -29,14 +34,17 @@ internal interface IIssues
 
 /// <summary>An issue.</summary>
 /// <param name="Number">Its number.</param>
+/// <param name="Url">Its link.</param>
+/// <param name="Author">The login of who opened it, an app's as <see cref="GhCli.AppLogin"/> gives it, or <c>null</c> for a deleted account.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="Body">Its body.</param>
 /// <param name="Labels">Its label names.</param>
 /// <param name="Comments">Its comments, oldest first.</param>
-internal sealed record IssueView(int Number, string Title, string Body, IReadOnlyList<string> Labels, IReadOnlyList<IssueViewComment> Comments)
+internal sealed record IssueView(
+    int Number, string Url, string? Author, string Title, string Body, IReadOnlyList<string> Labels, IReadOnlyList<IssueViewComment> Comments)
 {
     /// <summary>What the readiness check reads of it.</summary>
-    public IssueText Text() => new(Number, Body, Labels, [.. Comments.Where(comment => comment.ByOwner).Select(comment => comment.Body)]);
+    public IssueText Text() => new(Number, Url, Author, Body, Labels, [.. Comments.Where(comment => comment.ByOwner).Select(comment => comment.Body)]);
 }
 
 /// <summary>A comment on an issue.</summary>

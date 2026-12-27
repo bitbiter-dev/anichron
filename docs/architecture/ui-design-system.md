@@ -29,7 +29,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - A new kind of colour starts as a semantic token with a value for each theme.
 - Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` or `glass-float` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top (`--shadow-band`), without hairlines in dark. Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
-- In dark, raised glass is lighter than the page. `--glass-tone` keeps that lift constant whatever opacity the user picks, so text on it stays readable.
+- In dark, raised glass is lighter than the page. `--glass-tone` keeps that lift constant at every opacity from `--glass-lift` up; below it the lift is weaker. Text on it stays readable at each.
 - **Elevation** is one scale, `--elevation-resting`, `-raised` and `-floating` (`tokens.css`): thumbs, knobs and bands rest, cards are raised, and the bottom bar, toasts, round glass buttons (`glass-float`) and bubbles (`--shadow-bubble`) float.
 - **Lifted photos** are only Today's card and the recent days' circles (`photo-card`, `photo-circle`, `src/app/base.css`). The shadow takes the picture's colour from its blurhash (`photoTint`, `src/shared/blurhash.ts`) and crossfades with the picture.
 - **Wells** are sunken: the segmented track (`track-well`), text fields (`field-well`, outline kept) and an empty shelf (`shelf-well`).
@@ -83,7 +83,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Motion timing has one home, `tokens.css`. Motion driven from JS reads its durations and easings, and their reduced-motion values (so a video's pause circle cuts), through `motionTiming()` (`src/shared/ui/motion-timing.ts`); a class reads one as `duration-(--token)` or `ease-(--token)`. The `motion` guard in `eslint.config.js` rejects a literal timing elsewhere, Tailwind's named easings included, and `lint/css-motion.test.ts` a literal easing in CSS.
 - A control's change of state draws on four motions, each a duration and easing token in `tokens.css` (an `animate-` utility where it enters), cut under reduced motion:
   - **pop** grows in with a slight overshoot (a `linear()` spring): a tick appearing, the Switch thumb landing, the action bar's count changing (its number alone, a `<count>` tag in the label).
-  - **shrink** scales down and fades out, quickly: the outgoing tick, and a tile or row leaving Hidden, Removed or Undated (`Leaving.tsx`): it shrinks in place, then `layout` closes the gap over `--duration-base`. One that comes back (`src/shared/leaving.ts`) grows into the opened gap; tiles of a new page just appear. Timing comes from `motionTiming()`.
+  - **shrink** scales down and fades out, quickly: the outgoing tick, and a tile or row leaving Hidden or Removed (`Leaving.tsx`): it shrinks in place, then `layout` closes the gap over `--duration-base`. One that comes back (`src/shared/leaving.ts`) grows into the opened gap; tiles of a new page just appear. Timing comes from `motionTiming()`.
     - A toast leaves through its queue's delayed close (`src/shared/toasts.ts`, `use-leaving-toast.ts`): its card shrinks, its space collapses, and only then does React Aria remove it, so its focus hand-off runs on removal. Motion's `layout` is for the lists only.
   - **rise** fades in moving up: a field's error, a form's status and an alert, replayed when the message changes, and the selection's action bar. The shared `Alert` keeps its `role="alert"` region mounted.
   - **sheet** scales in with a fade, and out the same way: the `Select` list, the info bubble and every dialog, on React Aria's `data-entering` and `data-exiting`. The update notice rises in and out instead, and a dialog's scrim fades.
@@ -93,7 +93,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A dialog (`Modal`) stays mounted and takes `isOpen`, or its `DialogTrigger`'s state, so it can leave. While it closes it shows what it showed when open (`useDialog` in `shared/use-dialog.ts`, or the screen's own frozen values; a form that starts empty each time is keyed by `shared/use-count.ts`), and its action ignores a press and a submit (`whileOpen`).
 - Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
   - The tab knob still follows the finger; only its settle jumps.
-- A pressable control presses in through `pressVariant`, from its React Aria state, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouteLink.tsx`. Home's thumbnail links take it from `usePress` (`ThumbnailLink.tsx`) and hand it to their picture, which alone presses in (`press-inner`).
+- A pressable control presses in through `pressVariant`, from its React Aria state, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouteLink.tsx`. Home's thumbnail links take it from `usePress`, for the first finger only (`use-first-finger-press.ts`), and hand it to their picture, which alone presses in (`press-inner`).
   - Under reduced motion nothing scales; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
 - A loading ring (`loading-ring`) fades in after `--delay-loading-ring`, so a quick load shows none, and stops spinning under reduced motion. An indeterminate progress bar slides a segment (`--animate-progress-slide`); under reduced motion it fills, dimmed.
 - An unseen recent day has the `badge` on its circle's top-right edge (`DayCircle.tsx`); a seen day has none. No picture is greyed when seen, and a card carries no seen mark. The loading ring draws over the circle.
@@ -117,6 +117,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
+  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 - Interaction state reaches a look only through the style function (ADR 0029).
 
@@ -128,11 +129,12 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - States are `tv` variants named after React Aria's render props, fed the component's state through `usePinned` (`pinned.ts`), which adds the design page's pinned state. A component the page shows in an interaction state names its part in `Part`; a list item adds its id.
 - A caller's `className` goes on the outer element.
 - Toasts (`src/shared/toasts.ts`, `Toast.tsx`): one region per layer, because a full-screen modal makes everything outside it inert. The shell's queue is `toasts` in the router context, rendered by `Shell`, so a toast outlives a navigation. A toast is announced politely and lasts a few seconds.
+  - A new toast with an action replaces the one showing in its queue; one without an action replaces nothing and is never replaced (`show`).
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
-  - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill. A hold hides the controls.
+  - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
   - `overlay` moves with the image; `ViewerControls`' `fixed` stays put and hides with the controls. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
@@ -173,7 +175,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, and the bubble, included; glass over pictures is checked by eye on the design page. An `oklch()` token is measured clipped to sRGB (`contrast.ts`).
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
+  - `contrast.ts` evaluates the tokens' own declarations, with `--glass-opacity` as the app sets it, an `oklch()` clipped to sRGB.
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
   1. Every control announces its role, name and state.

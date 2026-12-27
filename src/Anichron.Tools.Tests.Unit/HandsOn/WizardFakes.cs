@@ -12,7 +12,7 @@ internal sealed class FakeTestbed : ITestbed
 {
     public static JsonObject Commands => new() { ["fast"] = 0, ["normal"] = 0, ["expire-session"] = 1, ["unlock"] = 0, ["due"] = 1, ["delete"] = 0 };
 
-    public static JsonArray Cases => ["undated"];
+    public static JsonArray Cases => ["undated", "burst"];
 
     public List<string> Calls { get; } = [];
 
@@ -78,6 +78,8 @@ internal sealed class FakeTestbed : ITestbed
 
         if (command[0] is "fast" or "normal")
             Fast = command[0] == "fast";
+        if (command[0] == "links")
+            await output.WriteAsync($"links to {string.Join(' ', command.Skip(1))}\n".AsMemory(), ct);
         if (command[0] == "expire-session")
             Expired(output, command[1]);
         if (command[0] == "reload")

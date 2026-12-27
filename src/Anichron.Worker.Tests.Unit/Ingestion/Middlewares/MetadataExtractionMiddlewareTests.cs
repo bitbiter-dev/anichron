@@ -450,8 +450,13 @@ public sealed class MetadataExtractionMiddlewareTests
     private static byte[] Utf8(string value) => Encoding.UTF8.GetBytes(value);
 
     // Created 2026-10-30 06:10:41Z, a duration of 4 s.
-    private static byte[] MovieHeader()
-        => Atom("mvhd", new byte[4], UInt32(3_876_185_441), UInt32(3_876_185_441), UInt32(1000), UInt32(4000), new byte[80]);
+    private static byte[] MovieHeader(uint timeScale = 1000, uint duration = 4000)
+        => Atom("mvhd", new byte[4], UInt32(3_876_185_441), UInt32(3_876_185_441), UInt32(timeScale), UInt32(duration), new byte[80]);
+
+    // The same, with 64-bit times.
+    private static byte[] LongMovieHeader(uint timeScale, uint durationHigh, uint durationLow)
+        => Atom("mvhd", UInt32(0x01000000), UInt32(0), UInt32(3_876_185_441), UInt32(0), UInt32(3_876_185_441),
+            UInt32(timeScale), UInt32(durationHigh), UInt32(durationLow), new byte[80]);
 
     private static byte[] Keys(params string[] keys)
         => Atom("keys", [new byte[4], UInt32((uint)keys.Length), .. keys.Select(key => Atom("mdta", Utf8(key)))]);
@@ -459,7 +464,10 @@ public sealed class MetadataExtractionMiddlewareTests
     private static byte[] Item(uint keyIndex, string value) => Atom(keyIndex, Atom("data", UInt32(1), new byte[4], Utf8(value)));
 
     private static byte[] QuickTime(params byte[][] moovAfterTheHeader)
-        => [.. Atom("ftyp", Utf8("qt  "), new byte[4], Utf8("qt  ")), .. Atom("moov", [MovieHeader(), .. moovAfterTheHeader])];
+        => QuickTimeWith(MovieHeader(), moovAfterTheHeader);
+
+    private static byte[] QuickTimeWith(byte[] movieHeader, params byte[][] moovAfterTheHeader)
+        => [.. Atom("ftyp", Utf8("qt  "), new byte[4], Utf8("qt  ")), .. Atom("moov", [movieHeader, .. moovAfterTheHeader])];
 
     private const string CreationDateKey = "com.apple.quicktime.creationdate";
 
@@ -500,6 +508,25 @@ public sealed class MetadataExtractionMiddlewareTests
         extracted.Recorded.Should().Be(new RecordedDate.Moment(Instant.FromUtc(2026, 10, 30, 6, 10, 41)));
         extracted.Description.DurationInSeconds.Should().Be(4);
     }
+
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(600u)]
+    [InlineData(1000u)]
+    [InlineData(90_000u)]
+    [InlineData(10_000_000u)]
+    public async Task InvokeAsync_MovieHeaderOfUnknownLength_StoresNoDurationAsync(uint timeScale)
+        => (await ExtractVideoAsync(QuickTimeWith(MovieHeader(timeScale, uint.MaxValue)))).Description.DurationInSeconds.Should().BeNull();
+
+    [Fact]
+    public async Task InvokeAsync_LongestKnownMovieHeader_StoresItsDurationAsync()
+        => (await ExtractVideoAsync(QuickTimeWith(MovieHeader(1000, uint.MaxValue - 1)))).Description.DurationInSeconds.Should().Be(4_294_967);
+
+    [Theory]
+    [InlineData(0u, 4000u)]
+    [InlineData(uint.MaxValue, uint.MaxValue)]
+    public async Task InvokeAsync_MovieHeaderWith64BitTimes_WhichTheReaderMisreads_StoresNoDurationAsync(uint durationHigh, uint durationLow)
+        => (await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(1000, durationHigh, durationLow)))).Description.DurationInSeconds.Should().BeNull();
 
     // ==========================================================================
     // Broken files

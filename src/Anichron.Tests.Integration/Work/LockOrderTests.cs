@@ -10,6 +10,9 @@ namespace Anichron.Tests.Integration.Work;
 public sealed class LockOrderTests(PostgresServer server)
 {
     private static readonly Duration Lease = Duration.FromSeconds(60);
+    private const string Claimant = "held";
+    private const string Claims = $"""BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (NEW."ClaimedBy" = '{Claimant}')""";
+    private const string Inserts = """BEFORE INSERT ON "WorkItems" FOR EACH ROW""";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -20,7 +23,7 @@ public sealed class LockOrderTests(PostgresServer server)
     private async Task<Race<TOutcome>> RaceAClaimAsync<TOutcome>(
         WorkDatabase work, Guid config, Guid? requestedBy, Func<Task<TOutcome>> stop)
     {
-        await using var gate = await WorkGate.HoldingClaimsAsync(server, work, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Claims, Ct);
         var running = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
         await using var rival = work.CreateDbContext();
         await using var transaction = await rival.Database.BeginTransactionAsync(Ct);
@@ -28,7 +31,7 @@ public sealed class LockOrderTests(PostgresServer server)
             $"""UPDATE "WorkItems" SET "Status" = 'Running', "Attempt" = 1 WHERE "Id" = {running}""", Ct);
         var queued = (await work.TryEnqueueAsync(new ScopedPayload(config), Ct, requestedBy))!.Id;
 
-        var claiming = work.Store.ClaimAsync(WorkGate.Claimant, null, At(2), Lease, Ct);
+        var claiming = work.Store.ClaimAsync(Claimant, null, At(2), Lease, Ct);
         var claimer = await gate.BlockedByAsync(gate.Backend, claiming, Ct);
         await transaction.CommitAsync(Ct);
         var stopping = stop();
@@ -88,7 +91,7 @@ public sealed class LockOrderTests(PostgresServer server)
     {
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
-        await using var gate = await WorkGate.HoldingInsertsAsync(server, work, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Inserts, Ct);
 
         var enqueuing = work.TryEnqueueAsync(new ScopedPayload(configs[0]), Ct, user);
         var enqueuer = await gate.BlockedByAsync(gate.Backend, enqueuing, Ct);
@@ -165,7 +168,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var (alice, alices) = await work.UserWithConfigsAsync("alice", 1, Ct);
         var onAlices = await FinishedAsync(work, alices[0], mira);
         await FinishedAsync(work, miras[0], alice);
-        await using var gate = await WorkGate.HoldingAsync(server, work, $"""
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, $"""
             BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Id" = '{onAlices}' AND NEW."RequestedBy" IS NULL)
             """, Ct);
 
@@ -187,7 +190,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var user = await work.UserWithConfigsInOrderAsync("mira", [LastById, FirstById], Ct);
         await work.MarkRemovingAsync(LastById, Ct);
         await work.MarkRemovingAsync(FirstById, Ct);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", LastById), Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Deleting("StorageConfigs", LastById), Ct);
 
         var removing = work.CompleteRemovalsAsync(null, Ct);
         var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
@@ -223,7 +226,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var config = await work.ConfigAsync("mira", Ct);
         var running = await RunningWithAFreeSlotBeforeItAsync(work, new KeyedScopedPayload(config, "key"), null);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Requeues, Ct);
 
         var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
         var releaser = await gate.BlockedByAsync(gate.Backend, releasing, Ct);
@@ -244,7 +247,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
         var running = await RunningWithAFreeSlotBeforeItAsync(work, new KeyedPayload("key"), admin);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Requeues, Ct);
 
         var recovering = work.Store.RecoverExpiredLeasesAsync(At(62), 3, Ct);
         var recoverer = await gate.BlockedByAsync(gate.Backend, recovering, Ct);
@@ -268,7 +271,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var (admin, _) = await work.UserWithConfigsAsync("mira", 0, Ct);
         await work.TryEnqueueAsync(new KeyedPayload("key"), Ct, admin);
         var running = (await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct))!;
-        await using var gate = await WorkGate.HoldingAsync(server, work, Requeues, Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Requeues, Ct);
 
         var releasing = work.Store.ReleaseAsync(running.Attempt, At(2), Ct);
         var releaser = await gate.BlockedByAsync(gate.Backend, releasing, Ct);
@@ -295,7 +298,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var onFirst = await work.EnqueueAsync(new ScopedPayload(FirstById), Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
         await work.Store.ClaimAsync("worker", null, At(1), Lease, Ct);
-        await using var gate = await WorkGate.HoldingAsync(server, work, $"""
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, $"""
             BEFORE UPDATE ON "WorkItems" FOR EACH ROW WHEN (OLD."Id" = '{onLast}' AND NEW."Status" = 'Failed')
             """, Ct);
 
@@ -318,7 +321,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var user = await work.UserWithConfigsInOrderAsync("mira", [FirstById, LastById], Ct);
         var onLast = await FinishedAsync(work, LastById, null);
         await FinishedAsync(work, FirstById, null);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("WorkItems", onLast), Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Deleting("WorkItems", onLast), Ct);
 
         var retaining = work.Store.DeleteFinishedBeforeAsync(At(10), [], Ct);
         var retainer = await gate.BlockedByAsync(gate.Backend, retaining, Ct);
@@ -354,7 +357,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
         var asset = await work.AssetAsync(configs[0], "beach.jpg", Ct);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Deleting("StorageConfigs", configs[0]), Ct);
 
         var stopping = work.StopUserAsync(user, Ct);
         var stopper = await gate.BlockedByAsync(gate.Backend, stopping, Ct);
@@ -373,7 +376,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var work = await WorkDatabase.CreateAsync(server, Ct);
         var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
         Guid[] assets = [await work.AssetAsync(configs[0], "beach.jpg", Ct), await work.AssetAsync(configs[0], "sunset.jpg", Ct)];
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Deleting("StorageConfigs", configs[0]), Ct);
 
         var removing = work.StopAsync(configs[0], StopAction.Remove, Ct);
         var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);
@@ -395,7 +398,7 @@ public sealed class LockOrderTests(PostgresServer server)
         var (user, configs) = await work.UserWithConfigsAsync("mira", 1, Ct);
         var asset = await work.AssetAsync(configs[0], "beach.jpg", Ct);
         await work.ApplyAsync(user, asset, new InteractionChange(null, Liked: true, null), Ct);
-        await using var gate = await WorkGate.HoldingAsync(server, work, Deleting("StorageConfigs", configs[0]), Ct);
+        await using var gate = await WriteGate.HoldingAsync(server, work.ConnectionString, Deleting("StorageConfigs", configs[0]), Ct);
 
         var removing = work.StopAsync(configs[0], StopAction.Remove, Ct);
         var remover = await gate.BlockedByAsync(gate.Backend, removing, Ct);

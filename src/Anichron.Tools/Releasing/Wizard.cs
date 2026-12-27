@@ -104,26 +104,41 @@ internal sealed class Wizard
         var passed = (await seams.Scripts.FloorAsync(ct)).Where(report => report.Passed).Select(report => report.Commit).ToHashSet(StringComparer.Ordinal);
         var commits = (await seams.Git.MasterCommitsAsync(searched, ct)).Where((commit, i) => i < offered || passed.Contains(commit.Sha)).ToList();
         var images = await Task.WhenAll(commits.Select(commit => seams.Scripts.ImagesAsync(commit.Sha, null, ct)));
-        var published = commits.Where((_, i) => images[i].Tag is not null).ToList();
+        var published = commits.Where((_, i) => images[i].Images is not null).ToList();
         if (published.Count == 0)
             throw new ToolStopException($"none of master's last commits has its images published: {images.FirstOrDefault()?.Problem}");
+        if (published.Count < commits.Count)
+            await LeftOutAsync("their images can't be released", commits.Zip(images).Where(pair => pair.Second.Images is null).Select(pair => $"{pair.First.Short} {pair.First.Subject}: {pair.Second.Problem}"));
+        var keys = await Task.WhenAll(published.Select(commit => signedTag.KeysAsync(commit.Sha, ct)));
+        var signable = published.Where((_, i) => keys[i].Count > 0).ToList();
+        if (signable.Count == 0)
+            throw new ToolStopException($"this machine can sign none of master's last commits: {signedTag.NoKey}");
+        if (signable.Count < published.Count)
+            await LeftOutAsync($"this machine can't sign them ({signedTag.NoKey})", published.Except(signable).Select(commit => $"{commit.Short} {commit.Subject}"));
         return await prompts.PickAsync(
             "Which commit?",
-            published,
-            published.FindIndex(commit => passed.Contains(commit.Sha)),
+            signable,
+            signable.FindIndex(commit => passed.Contains(commit.Sha)),
             commit => $"{commit.Short} {ReleaseRecord.Title(commit.Subject)}{(passed.Contains(commit.Sha) ? "  (passed on the floor simulator)" : "")}",
             ct);
     }
+
+    private Task LeftOutAsync(string reason, IEnumerable<string> commits)
+        => prompts.SayAsync($"Left out, as {reason}:\n{string.Concat(commits.Select(commit => $"  - {commit}\n"))}");
 
     private async Task TagAsync(ReleaseIssue release, CancellationToken ct)
     {
         if (release.Record.Stack is { Problem: not null })
             await FailAsync(release, ct);
         var keys = await signedTag.KeysAsync(release.Record.Commit, ct);
-        var imageTag = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
-        if (release.Record.Stack is null)
+        if (keys.Count == 0)
+            throw new ToolStopException($"this machine has none of the keys that may sign this commit: {signedTag.NoKey}. Close {release.Url} to give the release up");
+        var images = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
+        if (release.Record.Stack?.Digests != images.Digests)
         {
-            await release.KeepAsync(release.Record with { Stack = await new StackCheck(prompts, seams).RunAsync(imageTag, ct) }, ct);
+            if (release.Record.Stack is not null)
+                await prompts.SayAsync($"The images at {images.Tag} are no longer the ones you looked at, so look again.\n");
+            await release.KeepAsync(release.Record with { Stack = await new StackCheck(prompts, seams).RunAsync(images, ct) }, ct);
             if (release.Record.Stack is { Problem: not null })
                 await FailAsync(release, ct);
         }

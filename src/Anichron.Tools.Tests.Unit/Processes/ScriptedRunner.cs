@@ -8,8 +8,11 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
 {
     public List<Call> Calls { get; } = [];
 
-    /// <summary>The variables each attached run was given, in order.</summary>
+    /// <summary>The variables each run that takes some was given, in order.</summary>
     public List<IReadOnlyDictionary<string, string>> Environments { get; } = [];
+
+    /// <summary>How many runs were attached to this process's output.</summary>
+    public int Attached { get; private set; }
 
     public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
         => RunAsync(fileName, arguments, workingDirectory, "", ct);
@@ -30,6 +33,18 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
         return result.ExitCode;
     }
 
+    public Task<int> StreamAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        TextWriter output,
+        CancellationToken ct)
+    {
+        Environments.Add(environment);
+        return StreamAsync(fileName, arguments, workingDirectory, output, ct);
+    }
+
     public async Task<int> RunAttachedAsync(
         string fileName,
         IReadOnlyList<string> arguments,
@@ -38,6 +53,7 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
         CancellationToken ct)
     {
         Environments.Add(environment);
+        Attached++;
         return (await RunAsync(fileName, arguments, workingDirectory, ct)).ExitCode;
     }
 

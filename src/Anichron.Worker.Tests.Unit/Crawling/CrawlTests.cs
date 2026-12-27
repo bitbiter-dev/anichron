@@ -109,7 +109,7 @@ public sealed class CrawlTests
         result!.WaitingForSpace.Should().Be(2);
         logger.Collector.GetSnapshot().Should().ContainSingle(e => e.Level >= LogLevel.Warning).Which.Should().Match<FakeLogRecord>(e =>
             e.Level == LogLevel.Warning
-            && e.Message == $"The proxy disk is short of space (4200000000 bytes free, 5000000000 kept in reserve): 2 files of storage config {config.Id} wait for the next crawl.");
+            && e.Message == $"2 files of storage config {config.Id} wait for the next crawl: their proxies don't fit on the proxy disk above the reserve (4200000000 bytes free, 5000000000 kept in reserve).");
     }
 
     [Fact]

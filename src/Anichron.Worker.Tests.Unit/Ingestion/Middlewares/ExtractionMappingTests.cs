@@ -608,7 +608,7 @@ public sealed class ExtractionMappingTests
     // ==========================================================================
 
     private MediaDescription Duration(object duration)
-        => Map(Movie((QuickTimeMovieHeaderDirectory.TagDuration, duration)));
+        => Map(Movie((QuickTimeMovieHeaderDirectory.TagTimeScale, 1000u), (QuickTimeMovieHeaderDirectory.TagDuration, duration)));
 
     [Fact]
     public void Extract_Duration_RoundsToWholeSeconds()
@@ -658,6 +658,12 @@ public sealed class ExtractionMappingTests
 
     [Fact]
     public void Extract_MovieHeaderDuration_WinsOverAvi()
-        => Map(Avi((AviDirectory.TagDuration, "00:00:09")), Movie((QuickTimeMovieHeaderDirectory.TagDuration, TimeSpan.FromSeconds(4))))
+        => Map(
+                Avi((AviDirectory.TagDuration, "00:00:09")),
+                Movie((QuickTimeMovieHeaderDirectory.TagTimeScale, 1000u), (QuickTimeMovieHeaderDirectory.TagDuration, TimeSpan.FromSeconds(4))))
             .DurationInSeconds.Should().Be(4);
+
+    [Fact]
+    public void Extract_MovieHeaderWithoutATimeScale_IsNull()
+        => Map(Movie((QuickTimeMovieHeaderDirectory.TagDuration, TimeSpan.FromSeconds(4)))).DurationInSeconds.Should().BeNull();
 }

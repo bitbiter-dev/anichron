@@ -28,6 +28,9 @@ internal sealed record Check(string Id, string Text, bool Blocking)
 
     public IReadOnlyList<string>? Command { get; init; }
 
+    /// <summary>The ids of the testbed cases its text names.</summary>
+    public IReadOnlyList<string> Cases { get; init; } = [];
+
     /// <summary>The seconds its timer counts down; 0 without one.</summary>
     public int Wait { get; init; }
 
@@ -92,6 +95,7 @@ internal static partial class Checks
         Devices = Words(check["devices"]),
         Refs = Words(check["refs"]),
         Command = check["command"] is { } command ? Words(command) : null,
+        Cases = [.. CasesIn(check["text"]).Distinct()],
         Wait = (int?)check["wait"] ?? 0,
         NotCovered = check.ContainsKey("notCovered"),
     };
@@ -146,7 +150,7 @@ internal static partial class Checks
 
         foreach (var reference in Items(check?["refs"]).Where(reference => reference?.GetValueKind() != JsonValueKind.String))
             yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
-        foreach (var name in Backticked().Matches($"{Text(check?["text"])}").Select(match => match.Groups[1].Value).Where(name => !cases.Contains(name)))
+        foreach (var name in CasesIn(check?["text"]).Where(name => !cases.Contains(name)))
             yield return $"{where}: unknown case {name}";
         if (check?["command"] is { } command && CommandError(where, command, commands) is { } commandError)
             yield return commandError;
@@ -155,6 +159,8 @@ internal static partial class Checks
         if (check?["id"] is JsonValue id && id.GetValueKind() == JsonValueKind.String && ((string)id!).EndsWith(anythingElse, StringComparison.Ordinal))
             yield return $"{where}: ids ending in {anythingElse} are reserved for anything-else entries";
     }
+
+    private static IEnumerable<string> CasesIn(JsonNode? text) => Backticked().Matches($"{Text(text)}").Select(match => match.Groups[1].Value);
 
     [GeneratedRegex("`([^`]*)`")]
     private static partial Regex Backticked();

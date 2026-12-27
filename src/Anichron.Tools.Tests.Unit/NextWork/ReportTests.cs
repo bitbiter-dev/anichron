@@ -40,6 +40,7 @@ public sealed class ReportTests
         IssueComment[]? comments = null)
         => new(
             number,
+            $"https://github.com/o/r/issues/{number}",
             title ?? $"Issue {number}",
             "",
             author,

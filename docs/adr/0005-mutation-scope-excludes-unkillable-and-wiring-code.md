@@ -79,7 +79,6 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | --- | --- |
 | `AnichronDbContext.ExecuteInTransactionAsync` | Real transactions |
 | `EfRefreshTokenRepository.RevokeAllActiveByUserIdAsync`, `DeleteExpiredAsync` | `ExecuteUpdate`/`ExecuteDelete` |
-| `EfRefreshTokenRepository.RotateAsync` | A transaction, and row locking on the `RevokedAt IS NULL` guard, so two refreshes cannot both rotate a token (ADR 0017); what to rotate is `TokenService`, in scope |
 | `EfBurstRepository.DeleteMemberlessAsync` | `ExecuteDelete` |
 | `EfMediaAssetRepository.SoftDeleteAsync` (batched) | `ExecuteUpdate`; which rows are missing is `MissingFileSweep`, in scope |
 | `EfWorkQueue.TryInsertAsync`, `SaveAndCommitAsync`, `TrySaveAsync` | The partial unique index on `DedupKey`, and a transaction around the insert and its row locks; the item's scope is `NewItem`, in scope |
@@ -88,7 +87,7 @@ Tested in `Anichron.Tests.Integration`, which is outside the Stryker run. Never 
 | `EfWorkItemCanceller.CancelAsync`, `CancelForConfigAsync`, `CancelWhereAsync` | Raw SQL and row locking; what to answer is `CancelStatuses`, in scope |
 | `EfStorageConfigStopper.StopAsync`, `EnableAsync`, `LockAsync` | A transaction and `FOR UPDATE` on the config; what to write and answer is `StopDecision`, in scope |
 | `EfStorageConfigStopper.StopUserAsync` | A transaction and `FOR UPDATE` on the user, its configs and those of every item it requested; what to answer is `StopDecision.UserWritten`, in scope |
-| `EfUserRepository.ChangeAccountAsync` | A transaction and `FOR NO KEY UPDATE` on the user, so account changes queue (ADR 0031); what each change writes is its service, in scope |
+| `EfUserRepository.ChangeAccountAsync` | A transaction and `FOR NO KEY UPDATE` on the user, so account changes and session writes queue (ADR 0031); what each writes is its service, in scope |
 | `EfStorageConfigRemovals.CompleteAsync` | Raw SQL deleting, `FOR UPDATE SKIP LOCKED`, under a `NOT EXISTS` on running work |
 | `EfProxyOrphanStore.RecordAsync` | Raw SQL with `ON CONFLICT`; which files are orphans is `ProxySweepHandler`, in scope |
 | `EfAssetPurgeStore.DeleteSoftDeletedAsync` | A data-modifying CTE whose `SELECT` sees the rows the cascade removes; what the counts and files are is `AssetPurgeHandler`, in scope |

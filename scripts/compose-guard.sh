@@ -11,7 +11,8 @@
 #   - the API, migrate and Worker drop every capability, add none back, are not
 #     privileged and set no-new-privileges, in every file (the release file's
 #     by matching the base file's);
-#   - WORKER_RUN_AS sets docker-compose.yml's Worker user, its image's when empty;
+#   - WORKER_RUN_AS sets docker-compose.yml's Worker user, its image's when empty,
+#     and is in its environment, where docs/self-hosting.md's chown reads it;
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
 #     volume; the API and Worker share one proxies volume, and not edge's;
@@ -89,6 +90,7 @@ checks='
     ($main.services | to_entries[] | select(.value.logging.options["max-size"] == null) | "docker-compose.yml sets no log limit on \(.key)"),
     (if ($main.services["anichron-worker"].user // "") != "" then "docker-compose.yml sets the Worker'"'"'s user without WORKER_RUN_AS" else empty end),
     (if $run_as.services["anichron-worker"].user != "1026:100" then "docker-compose.yml'"'"'s Worker does not run as WORKER_RUN_AS" else empty end),
+    (if $run_as.services["anichron-worker"].environment.WORKER_RUN_AS != "1026:100" then "docker-compose.yml'"'"'s Worker does not get WORKER_RUN_AS in its environment, where the documented chown reads it" else empty end),
     published($edge; "docker-compose.device.yml"),
     published($e2e_run; "docker-compose.e2e.yml"),
     restricted($main; "docker-compose.yml"),

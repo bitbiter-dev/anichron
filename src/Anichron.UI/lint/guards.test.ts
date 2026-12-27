@@ -33,33 +33,86 @@ async function messages(filePath: string, code: string) {
 }
 
 const snippets = {
-  adminContextMember: [
+  routerContextMember: [
     'export function f(r: { options: { context: unknown } }) { return r.options.context; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminContextDestructured: [
+  routerContextDestructured: [
     'export function f(o: { context: unknown }) { const { context } = o; return context; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminContextNested: [
+  routerContextNested: [
     'export function f(r: { options: { context: { api: unknown } } }) { const { options: { context: { api } } } = r; return api; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminContextParameter: [
+  routerContextParameter: [
     'export function f({ context }: { context: unknown }) { return context; }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminRouteContextMember: [
+  routeContextMember: [
     'export function f(r: { useRouteContext: () => unknown }) { return r.useRouteContext(); }',
-    'useAdminContext',
+    '(ADR 0033)',
   ],
-  adminRouteContextImport: [
+  routeContextImport: [
     "import { useRouteContext } from '@tanstack/react-router';\nexport const f = useRouteContext;",
-    'useAdminContext',
+    '(ADR 0033)',
   ],
   adminContextHook: [
     "import { useAdminContext } from './use-admin-context';\nexport function f() { return useAdminContext().api.users; }",
-    'useAdminContext',
+    '(ADR 0033)',
+  ],
+  ownClient: [
+    "import createClient from 'openapi-fetch';\nexport const f = createClient;",
+    'the client it is handed',
+  ],
+  ownClientNamed: [
+    "import { default as createClient } from 'openapi-fetch';\nexport const f = createClient;",
+    'the client it is handed',
+  ],
+  ownPathClient: [
+    "import { createPathBasedClient } from 'openapi-fetch';\nexport const f = createPathBasedClient;",
+    'the client it is handed',
+  ],
+  everyPath: [
+    "import type { Client } from 'openapi-fetch';\nimport type { components, paths } from '../generated/v1';\nexport type F = [Client<paths>, components];",
+    'the client it is handed',
+  ],
+  everyPathNamespace: [
+    "import type * as v1 from '../generated/v1';\nexport type F = v1.paths;",
+    'the client it is handed',
+  ],
+  everyPathExtension: [
+    "import type { paths } from '../generated/v1.js';\nexport type F = paths;",
+    'the client it is handed',
+  ],
+  everyPathInline: ["export type F = import('../generated/v1').paths;", 'the client it is handed'],
+  everyPathOfSession: [
+    "import type { createSession } from '../session';\nexport type F = Parameters<typeof createSession>[0];",
+    'the client it is handed',
+  ],
+  everyPathOfLoadedSession: [
+    "export const f = async () => (await import('../session')).createSession;",
+    'the client it is handed',
+  ],
+  everyPathOfTemplateSession: [
+    'export const f = async () => (await import(`../session`)).createSession;',
+    'the client it is handed',
+  ],
+  templateClient: [
+    'export const f = async () => (await import(`openapi-fetch`)).default;',
+    'the client it is handed',
+  ],
+  loadedClient: [
+    "export const f = async () => (await import('openapi-fetch')).default;",
+    'the client it is handed',
+  ],
+  loadedStream: [
+    "import { noContent, type Authorized } from '../session';\nexport const f = async (a: Authorized) => [a, noContent, await import('../event-stream')];",
+    'the client it is handed',
+  ],
+  handedClient: [
+    "import type { Client } from 'openapi-fetch';\nimport type { components } from '../generated/v1';\nimport type { AdminPaths } from './paths';\nexport type F = [Client<AdminPaths>, components];",
+    'the client it is handed',
   ],
   visibilityEvent: [
     "export function f(g: () => void) { document.addEventListener('visibilitychange', g); }",
@@ -559,13 +612,26 @@ const page: readonly Snippet[] = [
   'pagePress',
 ];
 
-const adminContext: readonly Snippet[] = [
-  'adminContextMember',
-  'adminContextDestructured',
-  'adminContextNested',
-  'adminContextParameter',
-  'adminRouteContextMember',
-  'adminRouteContextImport',
+const routerContext: readonly Snippet[] = [
+  'routerContextMember',
+  'routerContextDestructured',
+  'routerContextNested',
+  'routerContextParameter',
+  'routeContextMember',
+  'routeContextImport',
+];
+
+const loadedClient: readonly Snippet[] = ['loadedClient', 'templateClient'];
+const ownClient: readonly Snippet[] = ['ownClient', 'ownClientNamed', 'ownPathClient'];
+
+const everyPath: readonly Snippet[] = [
+  'everyPath',
+  'everyPathNamespace',
+  'everyPathExtension',
+  'everyPathInline',
+  'everyPathOfSession',
+  'everyPathOfLoadedSession',
+  'everyPathOfTemplateSession',
 ];
 
 const viewHooks: readonly Snippet[] = ['viewHook', 'viewHookConst', 'viewHookSpecifier'];
@@ -601,6 +667,8 @@ const everywhere: readonly Snippet[] = [
   'scalePressed',
   ...interaction,
   'glass',
+  ...ownClient,
+  ...loadedClient,
   'useForm',
   'pagedQuery',
   'memoryGrid',
@@ -631,16 +699,68 @@ check(
 for (const file of ['src/features/admin/x.ts', 'src/features/admin/x/X.tsx'])
   check(
     file,
-    [...adminContext, 'visibilityState', 'networkProperty', 'timers'],
+    [...routerContext, 'visibilityState', 'networkProperty', 'timers'],
     ['adminContextHook'],
   );
 check(
   'src/features/admin/use-admin-context.ts',
   ['visibilityState', 'networkProperty'],
-  adminContext,
+  routerContext,
 );
-check('src/features/x/x.ts', [], adminContext);
-check('src/features/admin/x.test.ts', ['timers'], adminContext);
+check('src/features/x/x.ts', [], routerContext);
+check('src/features/admin/x.test.ts', ['timers'], routerContext);
+for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx']) check(file, routerContext, []);
+const contextReaders = ['use-browsing', 'use-paging', 'use-recovering', 'use-sign-out', 'use-user'];
+void test('no shared file but the named readers may read the router context', async () => {
+  const allowed = new Set<string>();
+  for (const file of globSync('src/shared/**/*.{ts,tsx}').filter(
+    (path) => !path.includes('.test.'),
+  ))
+    for (const snippet of routerContext) if (!(await fires(file, snippet))) allowed.add(file);
+  assert.deepEqual(
+    [...allowed].toSorted(),
+    contextReaders.map((hook) => `src/shared/${hook}.ts`),
+  );
+});
+for (const [file, home] of [
+  ['src/features/admin/x.ts', 'src/features/admin/use-admin-context.ts'],
+  ['src/shared/x.ts', 'lint/context-readers.json'],
+] as const)
+  void test(`${file} is pointed to ${home} for the router context`, async () => {
+    for (const snippet of routerContext)
+      for (const message of await messages(file, snippets[snippet][0]))
+        assert.ok(message.includes(home), message);
+  });
+for (const hook of contextReaders)
+  check(
+    `src/shared/${hook}.ts`,
+    ['visibilityState', 'networkProperty', 'zodClassic'],
+    routerContext,
+  );
+check('src/shared/x.test.ts', ['timers'], routerContext);
+check(
+  'src/api/admin/x.ts',
+  [
+    ...ownClient,
+    ...loadedClient,
+    ...everyPath,
+    'networkGlobal',
+    'networkProperty',
+    'visibilityState',
+    'importTime',
+  ],
+  ['handedClient', 'loadedStream'],
+);
+check(
+  'src/api/admin/paths.ts',
+  [...ownClient, 'networkGlobal', 'networkProperty', 'zodClassic'],
+  everyPath,
+);
+check('src/api/x.ts', ownClient, everyPath);
+for (const file of ['src/api/client.ts', 'src/api/x.test.ts', 'src/test/x.test.ts'])
+  check(file, ['zodClassic'], ownClient);
+for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx', 'src/app/x.ts', 'src/design/x.ts'])
+  check(file, [...ownClient, ...loadedClient], []);
 check(
   'src/features/x/X.tsx',
   [
@@ -746,11 +866,15 @@ check(
 for (const file of [
   'src/shared/ui/Card.tsx',
   'src/shared/ui/CloseButton.tsx',
-  'src/shared/ui/InfoButton.tsx',
   'src/shared/ui/Toast.tsx',
   'src/shared/ui/Pill.tsx',
 ])
   check(file, [...effects, 'catalogText', 'backdrop', 'focusRing', 'networkGlobal'], ['glass']);
+check(
+  'src/shared/ui/InfoButton.tsx',
+  [...effects, 'catalogText', 'backdrop', 'glass', 'focusRing', 'networkGlobal'],
+  [],
+);
 check(
   'src/shared/use-problem-form.ts',
   [...effects, 'importTime', 'userEvent', 'sharedWorkers', 'networkProperty', 'visibilityEvent'],

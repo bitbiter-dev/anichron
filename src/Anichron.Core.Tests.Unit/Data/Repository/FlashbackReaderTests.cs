@@ -797,9 +797,9 @@ public sealed class FlashbackReaderTests
     // ==========================================================================
 
     [Fact]
-    public void Bounds_AreTheLastDayBeforeTheCalendarsEndAndAYearAfterItsStart()
-        => (IFlashbackReader.LatestDay, IFlashbackReader.EarliestBefore).Should().Be(
-            (new LocalDate(9999, 12, 30), new LocalDate(-9997, 1, 2)));
+    public void Bounds_ArePostgresFirstDayTheLastDayBeforeTheCalendarsEndAndAYearAfterItsStart()
+        => (IFlashbackReader.EarliestDay, IFlashbackReader.LatestDay, IFlashbackReader.EarliestBefore).Should().Be(
+            (new LocalDate(-4713, 11, 24), new LocalDate(9999, 12, 30), new LocalDate(-9997, 1, 2)));
 
     [Fact]
     public async Task ReadDay_OnTheLatestDay_ReadsAsync()

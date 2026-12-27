@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using static Anichron.Tools.GhCli;
 
 namespace Anichron.Tools.NextWork;
@@ -11,7 +12,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
     private const string issueQuery =
         "query($owner: String!, $repo: String!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
         + "issues(states: OPEN, first: 50, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { "
-        + "number title body author { login } milestone { title } issueDependenciesSummary { blockedBy blocking } parent { number } "
+        + "number url title body author { __typename login } milestone { title } issueDependenciesSummary { blockedBy blocking } parent { number } "
         + "labels(first: 100) { pageInfo { hasNextPage } nodes { name } } "
         + "assignees(first: 100) { pageInfo { hasNextPage } nodes { login } } "
         + "subIssues(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
@@ -30,9 +31,10 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
             var comments = await AllNodesAsync(issue.Number, "comments", commentFields, issue.Comments, ct);
             issues.Add(new OpenIssue(
                 issue.Number,
+                issue.Url,
                 issue.Title,
                 issue.Body,
-                issue.Author?.Login,
+                issue.Author is { Typename: "Bot" } app ? AppLogin(app.Login) : issue.Author?.Login,
                 [.. labels.Select(label => label.Name)],
                 issue.Milestone?.Title,
                 [.. assignees.Select(assignee => assignee.Login)],
@@ -53,8 +55,8 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
     public async Task<IReadOnlyList<PullRequestRef>> AllOpenPullRequestsAsync(CancellationToken ct)
     {
         var pullRequests = await gh.JsonAsync<List<PullRequestRefJson>>(
-            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,closingIssuesReferences"], CamelCase, ct);
-        return [.. pullRequests.Select(pr => new PullRequestRef(
+            ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,headRefName,isCrossRepository,closingIssuesReferences"], CamelCase, ct);
+        return [.. pullRequests.Where(pr => !pr.IsCrossRepository).Select(pr => new PullRequestRef(
             pr.Number, pr.Title, pr.HeadRefName, [.. pr.ClosingIssuesReferences.Select(issue => issue.Number)]))];
     }
 
@@ -72,11 +74,13 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         return [.. pages.SelectMany(page => page.Data.Repository.Issue.Values).SelectMany(connection => connection.Nodes)];
     }
 
-    private sealed record AuthorJson(string Login);
+    private sealed record AuthorJson([property: JsonPropertyName("__typename")] string Typename, string Login);
+
+    private sealed record AssigneeNode(string Login);
 
     private sealed record IssueReference(int Number);
 
-    private sealed record PullRequestRefJson(int Number, string Title, string HeadRefName, List<IssueReference> ClosingIssuesReferences);
+    private sealed record PullRequestRefJson(int Number, string Title, string HeadRefName, bool IsCrossRepository, List<IssueReference> ClosingIssuesReferences);
 
     private sealed record IssuesAnswer(IssuesData Data);
 
@@ -96,6 +100,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
 
     private sealed record IssueNode(
         int Number,
+        string Url,
         string Title,
         string Body,
         AuthorJson? Author,
@@ -103,7 +108,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         Dependencies IssueDependenciesSummary,
         IssueReference? Parent,
         Connection<LabelNode> Labels,
-        Connection<AuthorJson> Assignees,
+        Connection<AssigneeNode> Assignees,
         Connection<SubIssueNode> SubIssues,
         Connection<CommentNode> Comments);
 

@@ -10,14 +10,20 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
     public async Task<IssueView> ViewAsync(int number, CancellationToken ct)
     {
         var issue = await gh.JsonAsync<IssueJson>(
-            ["issue", "view", Argument(number), "--json", "number,title,body,labels,comments"], CamelCase, ct);
+            ["issue", "view", Argument(number), "--json", "number,url,author,title,body,labels,comments"], CamelCase, ct);
         return new IssueView(
             issue.Number,
+            issue.Url,
+            issue.Author?.Login,
             issue.Title,
             issue.Body,
             [.. issue.Labels.Select(label => label.Name)],
             [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, comment.AuthorAssociation == OwnerAssociation, comment.Body))]);
     }
+
+    public async Task<bool> LabelExistsAsync(string label, CancellationToken ct)
+        => (await gh.JsonAsync<List<Named>>(["label", "list", "--limit", "1000", "--json", "name"], CamelCase, ct))
+            .Exists(existing => existing.Name.Equals(label, StringComparison.OrdinalIgnoreCase));
 
     public Task EditLabelsAsync(int number, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken ct)
         => gh.RunAsync(
@@ -41,7 +47,8 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
 
     private sealed record CommentJson(string Body, string AuthorAssociation, AuthorJson? Author = null);
 
-    private sealed record IssueJson(int Number, string Title, string Body, List<Named> Labels, List<CommentJson> Comments);
+    private sealed record IssueJson(
+        int Number, string Url, string Title, string Body, List<Named> Labels, List<CommentJson> Comments, AuthorJson? Author = null);
 
     private sealed record RunsJson(List<ReadinessRun> WorkflowRuns);
 }

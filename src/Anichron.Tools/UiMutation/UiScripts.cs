@@ -21,11 +21,13 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
     public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
     {
         var sandboxes = JsonNode.Parse(await File.ReadAllTextAsync(paths.Config, ct))?["tempDirName"]?.GetValue<string>() ?? ".stryker-tmp";
-        var (script, locked) = HeavyLock.Around(
+        return await HeavyLock.RunAsync(
+            runner,
             paths.Root,
-            ["sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments]);
-        return output is null
-            ? await runner.RunAttachedAsync(script, locked, paths.Ui, new Dictionary<string, string>(), ct)
-            : await runner.StreamAsync(script, locked, paths.Ui, output, ct);
+            ["sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments],
+            paths.Ui,
+            new Dictionary<string, string>(),
+            output,
+            ct);
     }
 }

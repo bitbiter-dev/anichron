@@ -49,7 +49,7 @@ public static class FlashbackEndpoints
         LocalDate day;
         if (date is null)
             day = clock.GetCurrentInstant().InZone(zone).Date;
-        else if (Date(date) is { Success: true } parsed && parsed.Value <= IFlashbackReader.LatestDay)
+        else if (Date(date) is { Success: true } parsed && parsed.Value >= IFlashbackReader.EarliestDay && parsed.Value <= IFlashbackReader.LatestDay)
             day = parsed.Value;
         else
             return InvalidDate(nameof(date));

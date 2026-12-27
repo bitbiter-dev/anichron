@@ -282,16 +282,25 @@ internal sealed partial class Wizard
         var question = answers.QuestionAt(position);
         var check = question.Check;
         await prompts.SayAsync($"\n[{answers.Plan.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\n{check.Text}\n");
+        if (check.Cases.Count > 0)
+            await seams.Testbed.RunAsync(["links", .. check.Cases], seams.Output, ct);
         if (check.Refs.Count > 0)
             await prompts.SayAsync($"refs: {string.Join(' ', check.Refs)}\n");
+        if (check.Command is { } command)
+            await prompts.SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
         var undo = UndoOf(answers);
-        if (check.Command is not { } command)
-            return await AnswerAsync(await ChooseAnswerAsync(question, undo, ct), question, answers, ct);
-        await prompts.SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
-        var choice = await FirstRunAsync(command, question, undo, ct);
-        if (choice == Run)
-            choice = await ChooseAnswerAsync(question, undo, ct);
-        return await AnswerAsync(choice, question, answers, ct);
+        var hasRun = check.Command is null;
+        Outcome? outcome = null;
+        while (outcome is null)
+        {
+            var choice = hasRun ? await ChooseAnswerAsync(question, undo, ct) : await FirstRunAsync(check.Command!, question, undo, ct);
+            if (choice == Run)
+                hasRun = true;
+            else
+                outcome = await AnswerAsync(choice, question, answers, ct);
+        }
+
+        return outcome.Value;
     }
 
     private async Task<Choice> FirstRunAsync(IReadOnlyList<string> command, Question question, IReadOnlyList<Choice> undo, CancellationToken ct)
@@ -323,38 +332,85 @@ internal sealed partial class Wizard
     private async Task<Outcome> AskAnythingElseAsync(AreaAnswers answers, CancellationToken ct)
     {
         var question = answers.AnythingElse();
-        var choice = await prompts.ChooseAsync($"{question.Check.Text} ", [Issue, Note, .. UndoOf(answers), Done, Choice.Stop], ct);
-        return choice == Done ? Outcome.Done : await AnswerAsync(choice, question, answers, ct);
+        Outcome? outcome = null;
+        while (outcome is null)
+        {
+            var choice = await prompts.ChooseAsync($"{question.Check.Text} ", [Issue, Note, .. UndoOf(answers), Done, Choice.Stop], ct);
+            outcome = choice == Done ? Outcome.Done : await AnswerAsync(choice, question, answers, ct);
+        }
+
+        return outcome.Value;
     }
 
     private static IReadOnlyList<Choice> UndoOf(AreaAnswers answers) => answers.CanUndo ? [Undo] : [];
 
-    private async Task<Outcome> AnswerAsync(Choice choice, Question question, AreaAnswers answers, CancellationToken ct)
+    /// <summary>Records the answer <paramref name="choice"/> makes; <c>null</c> when Esc went back to the choice.</summary>
+    /// <param name="choice">The key pressed.</param>
+    /// <param name="question">The check.</param>
+    /// <param name="answers">Where it is recorded.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<Outcome?> AnswerAsync(Choice choice, Question question, AreaAnswers answers, CancellationToken ct)
     {
         if (choice == Undo)
             return Outcome.Undo;
-        var answer = await DetailsAsync(choice, ct);
-        var images = answer.Kind is AnswerKinds.Issue or AnswerKinds.Note
-            ? await prompts.FilesAsync("Images (drag them in, Enter when done; they move beside the report)?", settings.Home, ct)
-            : [];
-        await answers.RecordAsync(question, answer, images, ct);
+        var draft = question.Draft;
+        IReadOnlyList<string> images = [];
+        IReadOnlyList<Func<Task<bool>>> steps = choice switch
+        {
+            _ when choice == Issue => [SeenAsync, ExpectedAsync, ImagesAsync],
+            _ when choice == Note => [NoteAsync, ImagesAsync],
+            _ when choice == Skip => [ReasonAsync],
+            _ => [],
+        };
+        if (!await StepThroughAsync(steps))
+            return null;
+        await answers.RecordAsync(question, AnswerOf(choice, draft), images, ct);
         return Outcome.Answered;
+
+        async Task<bool> SeenAsync() => await EditedAsync("What did you see?", draft.Seen, text => draft.Seen = text, ct);
+        async Task<bool> ExpectedAsync() => await EditedAsync("What did you expect?", draft.Expected, text => draft.Expected = text, ct);
+        async Task<bool> NoteAsync() => await EditedAsync("Note:", draft.Seen, text => draft.Seen = text, ct);
+        async Task<bool> ReasonAsync() => await EditedAsync("Why (optional)?", draft.Reason, text => draft.Reason = text, ct);
+
+        async Task<bool> ImagesAsync()
+        {
+            (images, var left) = await prompts.FilesAsync(
+                "Images (drag them in, Enter when done; they move beside the report)?", draft.Images, settings.Home, ct);
+            if (left is null)
+                return true;
+            draft.Images = left;
+            return false;
+        }
     }
 
-    private async Task<Answer> DetailsAsync(Choice choice, CancellationToken ct)
+    /// <summary>Takes the steps in turn, and the one before again when a step is left; <c>false</c> when the first is.</summary>
+    /// <param name="steps">The steps, each <c>false</c> when Esc left it.</param>
+    private async Task<bool> StepThroughAsync(IReadOnlyList<Func<Task<bool>>> steps)
+    {
+        if (steps.Count > 0)
+            await prompts.SayAsync("  Esc goes back; what you typed stays\n");
+        var step = 0;
+        while (step >= 0 && step < steps.Count)
+            step += await steps[step]() ? 1 : -1;
+        return step >= 0;
+    }
+
+    private async Task<bool> EditedAsync(string prompt, string text, Action<string> keep, CancellationToken ct)
+    {
+        var line = await prompts.EditAsync(prompt, text, ct);
+        keep(line.Text);
+        return !line.WentBack;
+    }
+
+    private static Answer AnswerOf(Choice choice, Draft draft)
     {
         if (choice == Issue)
-        {
-            var seen = await prompts.AskAsync("What did you see?", ct);
-            return new Answer(AnswerKinds.Issue) { Seen = seen, Expected = await prompts.AskAsync("What did you expect?", ct) };
-        }
-
+            return new Answer(AnswerKinds.Issue) { Seen = draft.Seen, Expected = draft.Expected };
         if (choice == Note)
-            return new Answer(AnswerKinds.Note) { Note = await prompts.AskAsync("Note:", ct) };
-        if (choice != Skip)
-            return new Answer(AnswerKinds.Ok);
-        var reason = await prompts.AskAsync("Why (optional)?", ct);
-        return new Answer(AnswerKinds.Skip) { Reason = reason.Length == 0 ? null : reason };
+            return new Answer(AnswerKinds.Note) { Note = draft.Seen };
+        if (choice == Skip)
+            return new Answer(AnswerKinds.Skip) { Reason = draft.Reason.Length == 0 ? null : draft.Reason };
+        return new Answer(AnswerKinds.Ok);
     }
 
     private enum Outcome

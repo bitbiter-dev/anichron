@@ -30,6 +30,10 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     /// <param name="number">A PR, issue, run or other id.</param>
     public static string Argument(long number) => number.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>An app's login as <c>gh</c>'s own commands print it, which no user's can equal.</summary>
+    /// <param name="login">Its login in the GraphQL API.</param>
+    public static string AppLogin(string login) => $"app/{login}";
+
     /// <summary>What the call printed.</summary>
     /// <param name="arguments">The call.</param>
     /// <param name="ct">A signal.</param>

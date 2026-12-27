@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 # The script runs from a copy, so its testbed/ is $work/repo/testbed, never the real one.
 mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/repo/tools/media" "$work/bin"
 touch "$work/repo/tools/media/testbed.py"
-cp "$here/testbed.sh" "$work/repo/scripts/testbed.sh"
+cp "$here/testbed.sh" "$here/testbed-nas.sh" "$work/repo/scripts/"
 script="$work/repo/scripts/testbed.sh"
 testbed="$work/repo/testbed"
 
@@ -19,10 +19,12 @@ testbed="$work/repo/testbed"
 # $work/psql-out. With $work/no-api present, no container runs; with $work/db-tmpfs, the database is on
 # tmpfs. With $work/up-fails, `up` fails; with $work/migrate-fails too, anichron-migrate exited 1.
 # `stop` and `start` of the API set and clear $work/api-stopped, and it runs no container meanwhile.
-# The generator's `prepare` prints $work/prepare-out, by default that nothing changed.
+# The generator's `prepare` prints $work/prepare-out, by default that nothing changed, and fails with
+# $work/prepare-fails present.
 # A run that owns the proxies records its image in $work/own-image.
 # With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
+# The generator's `scenarios` prints $work/scenarios-out, when given.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
 env_of() { cat "$work/\$1-env" 2>/dev/null | jq -Rnc '[inputs]'; }
@@ -34,8 +36,8 @@ case "\$args" in
   *' stop anichron-api '*) touch "$work/api-stopped" ;;
   *' start --wait anichron-api '*) rm -f "$work/api-stopped" ;;
   *' /tools/testbed.py cases '*) echo '["undated", "scenario-move"]' ;;
-  *' /tools/testbed.py scenarios '*) echo '["move", "restore"]' ;;
-  *' /tools/testbed.py prepare '*) cat "$work/prepare-out" 2>/dev/null || echo '{"changed": false, "hide": [], "star": []}' ;;
+  *' /tools/testbed.py scenarios '*) cat "$work/scenarios-out" 2>/dev/null || echo '["move", "restore"]' ;;
+  *' /tools/testbed.py prepare '*) [ ! -f "$work/prepare-fails" ] || exit 1; cat "$work/prepare-out" 2>/dev/null || echo '{"changed": false, "hide": [], "star": []}' ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
   *' ps --all --format {{.ExitCode}} anichron-migrate '*) if [ -f "$work/migrate-fails" ]; then echo 1; else echo 0; fi ;;
@@ -121,7 +123,8 @@ case "\$method \$url" in
   *'group=Finished'*'after='*) body="\$(cat "$work/finished-out-2")" ;;
   *'group=Finished'*) body="\$(cat "$work/finished-out" 2>/dev/null || echo '{"items":[],"next":null}')" ;;
   *'/admin/work-items')
-    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}' ;;
+    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}'
+    [ -f "$work/crawl-incomplete" ] && body='{"id":"w","status":"Succeeded","result":{"reconciliation":{"skippedBecause":"IncompleteWalk"}}}' ;;
   *) body='{}' ;;
 esac
 printf '%s\n%s' "\$body" "\$code"
@@ -145,7 +148,7 @@ echo "fast and normal"
 
 run fast
 assert_eq 'fast succeeds' 0 "$status"
-assert_eq 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=1' "$(grep AccessToken "$testbed/knobs.env")"
+assert_eq 'fast writes the knobs file' 'Jwt__AccessTokenMinutes=0.25' "$(grep AccessToken "$testbed/knobs.env")"
 called 'up --detach --wait --no-deps --force-recreate anichron-api anichron-worker' \
   && pass 'fast recreates only the API and Worker' || fail 'fast recreates only the API and Worker' 'compose up ... --no-deps' "$(cat "$work/calls")"
 assert_eq 'fast keeps the running API image and port' 'anichron-api:local 8123' "$(cat "$work/up-env")"
@@ -169,7 +172,7 @@ in_fast() { { echo 'Jwt__Secret=secret'; cat "$testbed/knobs.env"; } > "$work/$1
 in_fast api; in_fast worker
 run status
 assert_eq 'status in fast mode prints the knobs and the build' \
-  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"1","Worker__IngestionRetryMaxDays":"0.0007","Worker__WorkLeaseSeconds":"15","Worker__WorkCancelGraceSeconds":"5","Worker__WorkItemRetentionDays":"0.0007","RateLimit__RefreshPermitLimit":"1000"}}' \
+  '{"build":{"api":{"image":"anichron-api:local","revision":null},"worker":{"image":"hub/anichron-worker:edge","revision":"abc123"}},"knobs":{"Jwt__AccessTokenMinutes":"0.25","Worker__IngestionRetryMaxDays":"0.0007","Worker__WorkLeaseSeconds":"15","Worker__WorkCancelGraceSeconds":"5","Worker__WorkItemRetentionDays":"0.0007","RateLimit__RefreshPermitLimit":"1000"}}' \
   "$out"
 
 touch "$work/up-fails"
@@ -636,7 +639,10 @@ echo "scenarios"
 
 crawl_call='curl POST /admin/work-items'
 move_call='python /tools/testbed.py scenario move'
+crawls() { grep -c '^/admin/work-items$' "$work/calls"; }
 echo '1 1' > "$work/psql-out"
+run move
+assert_eq 'a scenario on a library no crawl is known to have read crawls it twice, then what it did' '0 3' "$status $(crawls)"
 run move
 assert_eq 'a scenario on its Before state succeeds' 0 "$status"
 before 'python /tools/testbed.py prepare move' "$move_call" && before "$move_call" "$crawl_call" \
@@ -660,10 +666,58 @@ assert_eq 'a Before path that is no asset fails' 1 "$status"
 not_called "$move_call" && pass 'and the scenario does not run' || fail 'and the scenario does not run' "no $move_call" "$(cat "$work/calls")"
 rm "$work/prepare-out"
 
+touch "$work/prepare-fails"
+run move
+assert_eq 'a scenario whose files cannot be put back fails' 1 "$status"
+rm "$work/prepare-fails"
+echo '1 1' > "$work/psql-out"
+run move
+assert_eq 'and the next run crawls what was put back, twice, then what it did' '0 3' "$status $(grep -c '^/admin/work-items$' "$work/calls")"
+
+echo '{"changed": true, "hide": [], "star": []}' > "$work/prepare-out"
+touch "$work/crawl-fails"
+run move
+assert_eq 'a scenario whose restored folder is not crawled fails' 1 "$status"
+not_called "$move_call" && pass 'and does not run' || fail 'and does not run' "no $move_call" "$(cat "$work/calls")"
+rm "$work/crawl-fails" "$work/prepare-out"
+run move
+assert_eq 'and the next run crawls the folder it finds restored' '0 3' "$status $(grep -c '^/admin/work-items$' "$work/calls")"
+run move
+assert_eq 'and the one after that only what it did' '0 1' "$status $(crawls)"
+
+rm "$testbed/.stamp"
+run
+assert_eq 'a plain run that generates the library again succeeds' 0 "$status"
+run move
+assert_eq 'and the next scenario crawls what it wrote first' '0 3' "$status $(crawls)"
+
+echo another-database > "$testbed/.crawled"
+run restore
+assert_eq "a crawl of another database's library is not this one's" '0 3' "$status $(crawls)"
+
+touch "$work/crawl-fails"
+run move
+assert_eq 'a scenario whose own crawl fails fails' 1 "$status"
+called "$move_call" && pass 'after it ran' || fail 'after it ran' "$move_call" "$(cat "$work/calls")"
+rm "$work/crawl-fails"
+run restore
+assert_eq 'and the one that continues from it crawls first' '0 3' "$status $(crawls)"
+
+run move now
+assert_ran 'a scenario takes no argument' 2 'usage: scripts/testbed.sh move' "$status" "$out"
+run nonsense mira
+assert_ran 'an unknown command with an argument is a usage error that lists the scenarios' 2 'scenarios: move, restore' "$status" "$out"
 run nonsense
 assert_eq 'an unknown command is a usage error' 2 "$status"
 assert_out 'and lists the scenarios' 'scenarios: move, restore'
-assert_out "and prints the header's commands" 'arities [command]...'
+assert_out 'and prints the commands' 'scripts/testbed.sh arities [command]...'
+for flag in -h --help; do
+  run "$flag"
+  assert_ran "$flag prints the commands" 0 'scripts/testbed.sh hide <user> <count>' "$status" "$out"
+  assert_out 'and the header' 'The device compose (src/docker-compose.device.yml)'
+  assert_out 'and the NAS drill' "nora's step         creates nora"
+  assert_lacks 'and no code' 'set -euo' "$out"
+done
 
 echo "baseline"
 
@@ -739,9 +793,31 @@ mkdir -p "$work/with space/nora"
 run nas "$work/with space"
 assert_ran 'nas on a path a compose .env cannot hold fails' 1 "the folder's path may hold only" "$status" "$out"
 run nas
-assert_eq 'nas takes the folder' 2 "$status"
+assert_ran 'nas takes the folder' 2 'usage: scripts/testbed.sh nas <dir>' "$status" "$out"
 
-printf '0 0\n10 4\n' > "$work/next-queue"
+touch "$work/crawl-fails"
+echo 'config-1 0' > "$work/next-queue"
+run nas "$work/nasdir/"
+assert_eq "nas whose crawl of nora's library fails, fails" 1 "$status"
+grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing' 'no INSERT' "$(cat "$work/psql-in")" \
+  || pass 'and marks nothing'
+rm "$work/crawl-fails" "$share/.anichron-seeded"
+cp "$work/env-before" "$testbed/.env"
+echo 'JWT_SECRET=kept' >> "$testbed/.env"
+
+touch "$work/crawl-incomplete"
+echo 'config-1 0' > "$work/next-queue"
+run nas "$work/nasdir/"
+assert_eq "nas whose crawl read only part of nora's library succeeds" 0 "$status"
+assert_out 'and says why it marks nothing' "her crawl did not read her whole library (IncompleteWalk)"
+grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing' 'no INSERT' "$(cat "$work/psql-in")" \
+  || pass 'and marks nothing'
+[ ! -s "$testbed/.nora-crawled" ] && pass 'and records no crawl' || fail 'and records no crawl' 'none' "$(cat "$testbed/.nora-crawled")"
+rm "$work/crawl-incomplete" "$share/.anichron-seeded"
+cp "$work/env-before" "$testbed/.env"
+echo 'JWT_SECRET=kept' >> "$testbed/.env"
+
+printf 'config-1 0\n10 4\n' > "$work/next-queue"
 run nas "$work/nasdir/"
 assert_eq 'nas on a soft NFS mount succeeds' 0 "$status"
 assert_eq 'and writes the canonical folder to testbed/.env, keeping the rest' \
@@ -755,8 +831,8 @@ called 'curl GET /admin/storage-configs?userId=n' && pass "and sets nora up" \
   || fail "and sets nora up" 'GET /admin/storage-configs?userId=n' "$(cat "$work/calls")"
 assert_eq "and copies mira's library to the share" still "$(cat "$share/2024/a.jpg" 2>/dev/null)"
 assert_file 'and marks it seeded' "$share/.anichron-seeded"
-called 'curl POST /admin/work-items' && pass "and crawls nora's library, which has no assets" \
-  || fail "and crawls nora's library, which has no assets" 'POST /admin/work-items' "$(cat "$work/calls")"
+called 'curl POST /admin/work-items' && pass "and crawls nora's library, which no crawl has read whole" \
+  || fail "and crawls nora's library, which no crawl has read whole" 'POST /admin/work-items' "$(cat "$work/calls")"
 assert_contains 'naming her' "crawling nora's library" "$out"
 assert_psql 'and likes, stars and hides her memories on strides' 'n % 5 = 1, n % 3 = 0, CASE WHEN n % 7 = 2 THEN now() END'
 assert_psql 'as an upsert' 'ON CONFLICT ("UserId", "AssetId") DO UPDATE'
@@ -765,16 +841,27 @@ assert_out 'and says how many' "liked, starred or hid 4 of nora's memories"
 assert_out 'and prints her login' 'nora   nora testbed passphrase'
 
 rm "$share/2024/a.jpg"
-printf '12 4\n' > "$work/next-queue"
+printf 'config-1 4\n' > "$work/next-queue"
 run
 assert_eq 'a plain run with NAS_DIR succeeds' 0 "$status"
 called "$nas_compose up --detach --wait --quiet-pull" && pass 'under the NAS override' \
   || fail 'under the NAS override' "$nas_compose up" "$(cat "$work/calls")"
 assert_no_path 'and copies nothing again to a seeded share' "$share/2024/a.jpg"
-not_called 'curl POST /admin/work-items' && pass 'and does not crawl nora, who has assets' \
-  || fail 'and does not crawl nora, who has assets' 'no POST /admin/work-items' "$(cat "$work/calls")"
+not_called 'curl POST /admin/work-items' && pass 'and does not crawl nora again' \
+  || fail 'and does not crawl nora again' 'no POST /admin/work-items' "$(cat "$work/calls")"
 grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing again' 'no INSERT' "$(cat "$work/psql-in")" \
   || pass 'and marks nothing again'
+called "$psql_call name=nora -v value=/data/originals/nas/nora" && pass "having asked for nora's config at her root" \
+  || fail "having asked for nora's config at her root" 'value=/data/originals/nas/nora' "$(cat "$work/calls")"
+
+printf 'config-2 0\n10 4\n' > "$work/next-queue"
+run
+called 'curl POST /admin/work-items' && pass 'a new database, whose config is another, has nora crawled again' \
+  || fail 'a new database, whose config is another, has nora crawled again' 'POST /admin/work-items' "$(cat "$work/calls")"
+printf 'config-1 4\n' > "$work/next-queue"
+run
+not_called 'curl POST /admin/work-items' && pass 'and the first one keeps its crawl' \
+  || fail 'and the first one keeps its crawl' 'no POST /admin/work-items' "$(cat "$work/calls")"
 
 : > "$work/findmnt-out"
 run reload
@@ -909,11 +996,14 @@ called "-v $share:/share anichron-media python /tools/testbed.py stage-video /sh
 not_called "-v $testbed:/testbed anichron-media python /tools/testbed.py stage-video" && pass 'never into the testbed' \
   || fail 'never into the testbed' 'no testbed mount' "$(cat "$work/calls")"
 
-touch "$testbed/.count-nora.json"
+touch "$testbed/.count-nora.json" "$testbed/.crawled"
 echo '5 3' > "$work/psql-out"
+echo config-1 > "$testbed/.nora-crawled"
 run reset
 assert_eq 'reset succeeds' 0 "$status"
 assert_no_path 'and drops the counts, whose ids the wiped database no longer has' "$testbed/.count-nora.json"
+assert_no_path "and mira's old crawls" "$testbed/.crawled"
+assert_eq "and nora's old crawl, recording the new one" 5 "$(cat "$testbed/.nora-crawled")"
 
 cp "$work/env-before" "$testbed/.env"
 run stage-video nora
@@ -927,6 +1017,73 @@ assert_eq "cases prints the generator's case ids" '["undated", "scenario-move"]'
 called 'build --quiet --target names' && not_called "--tag anichron-media $work" \
   && pass 'cases builds only the bare stage' || fail 'cases builds only the bare stage' '--target names' "$(cat "$work/calls")"
 
+echo "links"
+
+mkdir -p "$testbed/mira"
+touch "$testbed/.env"
+cat > "$testbed/CHECKLIST.md" <<'LIST'
+- Odd shapes, once a month: `/day/2026-01-15`.
+
+### Burst
+
+`burst` · `/day/2026-08-02` · memories of 2022
+
+- [ ] One stack of `5`.
+- [ ] Its cover is sharp.
+
+### Live burst
+
+`burst-live` · `/day/2026-08-14` · memories of 2022
+
+- [ ] Looks like `burst` · `/day/2026-01-01`.
+
+### Leap days
+
+`leap-days` · `/day/2026-02-28` · `/day/2028-02-29` · memories of 2024
+
+- [ ] Both years.
+
+## Pages
+
+- [ ] No case's line.
+
+### Undated
+
+`undated` · `/undated`
+
+- [ ] No date.
+
+### Bare
+
+`bare` · `/day/2026-03-01`
+LIST
+printf '#!/usr/bin/env bash\necho "QR of ${*: -1}"\n' > "$work/bin/qrencode"
+chmod +x "$work/bin/qrencode"
+run links burst
+assert_eq "links prints a case's link, what it shows and its QR code" \
+  "0 $(printf '  burst  https://testbed.example/day/2026-08-02\n    One stack of `5`.\n    Its cover is sharp.\nQR of https://testbed.example/day/2026-08-02')" "$status $out"
+assert_contains_file "links serves the running API's port" 'http://127.0.0.1:8123' "$work/tailscale-calls"
+run links burst-live undated
+assert_eq "links prints several cases' links without a QR code" \
+  "$(printf '  burst-live  https://testbed.example/day/2026-08-14\n    Looks like `burst` · `/day/2026-01-01`.\n  undated  https://testbed.example/undated\n    No date.')" "$out"
+run links leap-days
+assert_eq "links prints each of a case's links" \
+  "$(printf '  leap-days  https://testbed.example/day/2026-02-28\n  leap-days  https://testbed.example/day/2028-02-29\n    Both years.')" "$out"
+rm "$work/bin/qrencode"
+run links undated
+assert_eq 'links prints no QR code without qrencode' \
+  "$(printf '  undated  https://testbed.example/undated\n    No date.')" "$out"
+run links nope
+assert_ran 'links fails on a case the checklist does not hold' 1 'nope has no link in testbed/CHECKLIST.md' "$status" "$out"
+run links bare
+assert_ran 'links fails on a case the checklist says nothing of' 1 "testbed/CHECKLIST.md doesn't say what bare shows" "$status" "$out"
+touch "$work/no-api"
+run links burst
+assert_ran 'links with no API running fails' 1 "the API isn't running: run scripts/testbed.sh first" "$status" "$out"
+rm "$work/no-api"
+run links
+assert_ran 'links without a case is a usage error' 2 'usage: scripts/testbed.sh links <case>...' "$status" "$out"
+
 echo "arities"
 
 run arities
@@ -938,11 +1095,17 @@ for command in logs baseline nas; do
   run arities unlock "$command"
   assert_eq "$command, which a check may not run, fails arities" "2 not a command a check may run: $command" "$status $out"
 done
+jq -n '[range(20000) | "scenario-\(.)"]' > "$work/scenarios-out"
+trap '' PIPE
+run arities fast
+trap - PIPE
+assert_eq 'a name found early in a list longer than a pipe holds prints only the arities' '0 {"fast":0}' "$status $out"
+rm "$work/scenarios-out"
 run unlock now
 assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
 run due
-assert_eq 'a command with fewer arguments than its arity is a usage error' 2 "$status"
+assert_ran 'a command with fewer arguments than its arity is a usage error' 2 'usage: scripts/testbed.sh due <kind>' "$status" "$out"
 run hide mira
-assert_eq 'hide without a count is a usage error' 2 "$status"
+assert_ran 'hide without a count is a usage error' 2 'usage: scripts/testbed.sh hide <user> <count>' "$status" "$out"
 
 finish_tests

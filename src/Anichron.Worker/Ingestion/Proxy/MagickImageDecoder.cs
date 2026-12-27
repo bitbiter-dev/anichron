@@ -1,5 +1,6 @@
 using ImageMagick;
 using ImageMagick.Formats;
+using System.Text.RegularExpressions;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
@@ -14,18 +15,18 @@ internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 /// <param name="original">The whole file.</param>
 internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
 
-internal sealed class MagickImageDecoder : IUprightImageDecoder
+internal sealed partial class MagickImageDecoder : IUprightImageDecoder
 {
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
 
-    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete, HiddenPixels? HiddenPixels = null);
+    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], byte[]>? FirstFrame = null);
 
     public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
         kind.EnsureComplete?.Invoke(original);
-        var image = Read(original, kind, bounds);
+        var image = Read(kind.FirstFrame?.Invoke(original) ?? original, kind, bounds);
         Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }
@@ -55,9 +56,9 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, ImageCompleteness.EnsurePng),
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
-            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp),
-        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffTileSize.Pixels),
-        [(byte)'B', (byte)'M', ..] => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
+            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, FirstFrame: WebpAnimation.FirstFrame),
+        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffDirectory.TilePixels),
+        [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),
         _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
@@ -81,17 +82,29 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         try
         {
             var settings = new MagickReadSettings { Format = kind.Format };
+            var hidden = kind.HiddenPixels?.Invoke(original) ?? 0;
             var header = new MagickImageInfo(original, settings);
-            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, kind.HiddenPixels?.Invoke(original) ?? 0));
+            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, hidden));
             if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
                 settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
             return new MagickImage(original, settings);
         }
-        catch (MagickCorruptImageErrorException ex)
+        catch (MagickErrorException ex) when (BlamesTheFile(ex))
         {
             throw new UnreadableImageException(ex.Message, ex);
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="error"/> comes from the file, not from this machine.
+    /// </summary>
+    /// <param name="error">What Magick threw.</param>
+    internal static bool BlamesTheFile(MagickErrorException error)
+        => error is MagickCorruptImageErrorException
+            || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message));
+
+    [GeneratedRegex("^(?!.*greater than filesize).*(memory|alloc|no space)", RegexOptions.IgnoreCase)]
+    private static partial Regex OutOfMemory();
 
     private static void EnsureWithinBudget(ulong pixels)
     {
