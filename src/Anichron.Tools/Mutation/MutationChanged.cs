@@ -11,7 +11,9 @@ namespace Anichron.Tools.Mutation;
 /// What changed is every C# file since the merge-base, committed, staged, unstaged or untracked. A changed test file
 /// selects its subject in the project it tests (<see cref="TestSubjects"/>); the tests of a project that is no mutation
 /// target (<c>scripts/mutation-targets.sh</c>) are not mutated. A changed <c>*Tests.cs</c> that names no source file
-/// refuses a local run unless the source files it covers are passed. The paths in <c>stryker-config.json</c>'s
+/// refuses a local run unless the source files it covers are passed. A changed test support file (a C# file in a unit
+/// test project that is no <c>*Tests.cs</c>) selects, in a local run, the source files whose kills it can weaken
+/// (<see cref="SupportNarrowing"/>), each narrowing printed. The paths in <c>stryker-config.json</c>'s
 /// <c>since.ignore-changes-in</c> are left out of every list (<see cref="MutationSetup"/>).
 /// </para>
 /// <para>
@@ -26,12 +28,13 @@ namespace Anichron.Tools.Mutation;
 /// <para>
 /// CI's plan (<see cref="PlanEntry"/>) has one entry per run. A changed <c>*Tests.cs</c> that names no single source
 /// file adds a run <c>&lt;Project&gt; (changed tests)</c> with <c>--since:&lt;merge-base&gt;</c>, minus that project's
-/// changed sources. A change a scoped run cannot see runs whole, locally as in the plan (<see cref="UnseenAsync"/>):
+/// changed sources. A change a scoped run cannot see runs whole, locally as in the plan (<see cref="UnseenAsync"/>,
+/// <see cref="NarrowAsync"/>):
 /// </para>
 /// <list type="bullet">
 /// <item>
-/// its own project: a non-C# file in a target project or its unit test project, a test support file (a C# file there
-/// that is no <c>*Tests.cs</c>), or a deleted <c>*Tests.cs</c> that names no source file;
+/// its own project: a non-C# file in a target project or its unit test project, a deleted <c>*Tests.cs</c> that names
+/// no source file, or a test support file, locally only when it cannot be narrowed;
 /// </item>
 /// <item>
 /// every target project: a root build input (<c>Directory.*</c>, <c>.editorconfig</c>, <c>stryker-config.json</c>, the
@@ -46,16 +49,18 @@ namespace Anichron.Tools.Mutation;
 /// <para>The plan's scope is <c>full</c> when every target project runs whole, else <c>changed</c>.</para>
 /// </remarks>
 /// <param name="git">The repository.</param>
+/// <param name="checkout">Where the earlier runs are recorded.</param>
 /// <param name="scripts">Lists the target projects.</param>
 /// <param name="runner">Runs the plan.</param>
 /// <param name="output">Where the plan goes.</param>
 /// <param name="error">Where the notes and refusals go.</param>
 internal sealed class MutationChanged(
-    IMutationGit git, IMutationScripts scripts, SweepRunner runner, TextWriter output, TextWriter error)
+    IMutationGit git, IRunGit checkout, IMutationScripts scripts, SweepRunner runner, TextWriter output, TextWriter error)
 {
     private const string src = MutationOptions.Src;
     private const string unseen = "changed beyond what a scoped run sees";
     private readonly Dictionary<string, List<string>> whole = [];
+    private readonly List<Narrowed> narrowings = [];
     private MutationOptions options = null!;
     private string root = null!;
     private MutationSetup setup = null!;
@@ -93,6 +98,7 @@ internal sealed class MutationChanged(
 
         var unmapped = new List<string>();
         var outsideTests = new List<string>();
+        var tests = new List<string>();
         foreach (var path in sources.Select(path => path[src.Length..]))
         {
             var project = TestSubjects.ProjectOf(path);
@@ -100,9 +106,14 @@ internal sealed class MutationChanged(
                 files.Add(path);
             else if (!await IsTargetAsync(project, ct))
                 outsideTests.Add(path);
-            else if (!path.EndsWith(TestSubjects.TestSuffix, StringComparison.Ordinal))
-                RunWhole(project, path);
-            else if (SubjectOf(project, path, []) is { } subject)
+            else
+                tests.Add(path);
+        }
+
+        foreach (var path in tests.Where(TestSubjects.IsTest))
+        {
+            var project = TestSubjects.ProjectOf(path)!;
+            if (SubjectOf(project, path, []) is { } subject)
                 files.Add(subject);
             else
                 unmapped.Add(path);
@@ -128,11 +139,13 @@ internal sealed class MutationChanged(
             }
         }
 
+        await NarrowAsync(tests, ct);
         if (outsideTests.Count > 0)
             await LineAsync(Notes, $"not mutated (tests of no mutation target project): {Joined(outsideTests)}");
 
+        var narrowed = narrowings.SelectMany(narrowing => narrowing.Lines());
         if (files.Count == 0 && unmapped.Count == 0 && reasons.Count == 0 && whole.Count == 0)
-            return await EmptyAsync($"nothing to mutate under src/ since {options.Base}");
+            return await EmptyAsync([.. narrowed, $"nothing to mutate under src/ since {options.Base}"]);
 
         var projects = await TargetsAsync(ct);
         var runs = projects
@@ -149,6 +162,7 @@ internal sealed class MutationChanged(
         var sinceRuns = projects
             .Where(project => unmapped.Exists(path => TestSubjects.ProjectOf(path) == MutationSetup.FolderOf(project)))
             .ToList();
+        await Lines.WriteAsync(Notes, narrowed);
         foreach (var project in runs)
         {
             if (WholeReason(project) is { } reason)
@@ -224,7 +238,7 @@ internal sealed class MutationChanged(
         {
             if (!await IsTargetAsync(project, ct))
                 return;
-            if (path.EndsWith(TestSubjects.TestSuffix, StringComparison.Ordinal))
+            if (TestSubjects.IsTest(path))
                 SelectDeletedTest(project, path, paths);
             else if (!csharp)
                 RunWhole(project, path);
@@ -276,6 +290,36 @@ internal sealed class MutationChanged(
         }
     }
 
+    /// <summary>
+    /// Selects what the changed test support files among <paramref name="tests"/> can weaken, or runs their project whole
+    /// when that cannot be told, when another change runs it whole, and in CI's plan.
+    /// </summary>
+    /// <param name="tests">The changed C# files in the unit tests of the target projects.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task NarrowAsync(IReadOnlyList<string> tests, CancellationToken ct)
+    {
+        foreach (var changed in tests.GroupBy(path => TestSubjects.ProjectOf(path)!))
+        {
+            var support = changed.Where(path => !TestSubjects.IsTest(path)).ToList();
+            if (support.Count == 0)
+                continue;
+            var narrowing = options.Mode == MutationMode.Matrix || whole.ContainsKey(changed.Key)
+                ? null
+                : (await SupportNarrowing.ReadAsync(root, checkout, ct)).Of(changed.Key, [.. changed], [.. changed]);
+            if (narrowing is { Unknown: null })
+            {
+                narrowings.Add(narrowing);
+                files.UnionWith(narrowing.Files);
+                continue;
+            }
+
+            foreach (var path in support)
+                RunWhole(changed.Key, path);
+            if (narrowing is not null)
+                RunWhole(changed.Key, $"({narrowing.Unknown})");
+        }
+    }
+
     private string? SubjectOf(string project, string test, IReadOnlyList<string> deleted)
         => TestSubjects.OfTest(Src, project, test, deleted);
 
@@ -312,9 +356,9 @@ internal sealed class MutationChanged(
         };
     }
 
-    private async Task<int> EmptyAsync(string message)
+    private async Task<int> EmptyAsync(IEnumerable<string> notes)
     {
-        await LineAsync(Notes, message);
+        await Lines.WriteAsync(Notes, notes);
         return options.Mode == MutationMode.Matrix ? await LinesAsync(PlanEntry.Json("changed", [])) : 0;
     }
 

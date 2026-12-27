@@ -8,12 +8,16 @@
 # the Stryker arguments instead, --matrix CI's plan as JSON, and --all runs
 # every target project whole, after the whole unit suite. Source files, relative
 # to src/, name what changed *Tests.cs files cover when they name no source file.
-# What a change selects and runs: Anichron.Tools.Mutation.MutationChanged. See
-# docs/mutation-testing.md, "The scoped local run".
+# A changed test support file sweeps only the sources whose kills it can weaken,
+# or its project whole when no earlier recorded run can tell; --matrix always
+# whole. The run says which. What a change selects and runs:
+# Anichron.Tools.Mutation.MutationChanged. See docs/mutation-testing.md, "The
+# scoped local run".
 #
 # --retest retests only the files in which the branch's last recorded run left a
-# mutant undetected and the source files changed since, and ends with what it
-# left out (Anichron.Tools.Mutation.MutationRetest). See "The retest" there.
+# mutant undetected, the source files changed since and those a changed test
+# support file narrows to, and ends with what it left out
+# (Anichron.Tools.Mutation.MutationRetest). See "The retest" there.
 #
 # Exit 0: planned, printed, or every run passed. Exit 1: unmapped test changes,
 # failing unit tests, a retest without a usable earlier run or after a change it

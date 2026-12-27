@@ -285,8 +285,12 @@ A mutant whose run ended in an error rather than a test result (Stryker's `Runti
 _Avoid_: Crashed kill, runtime kill
 
 **Mutation retest**:
-A local backend mutation run over only the files in which an earlier run left a mutant undetected and the source files changed since. It is not the scoped run it rests on, and its result names what it left out. An errored mutant's retest is another thing: it is part of the run that found it.
+A local backend mutation run over only the files in which an earlier run left a mutant undetected, the source files changed since and those whose kills a changed test support file can weaken. It is not the scoped run it rests on, and its result names what it left out. An errored mutant's retest is another thing: it is part of the run that found it.
 _Avoid_: Rerun, incremental run, partial run
+
+**Killer set**:
+The test files that killed one backend mutant in a recorded run. A source file's minimal sets tell which changed test support files can weaken its kills. The UI's hinted killer is another thing: one test, tried first.
+_Avoid_: Killers, killing tests
 
 **Hinted killer**:
 The test that first killed a UI mutant in the baseline a run starts from. The mutant runs it alone first, and its other covering tests only when it does not kill.

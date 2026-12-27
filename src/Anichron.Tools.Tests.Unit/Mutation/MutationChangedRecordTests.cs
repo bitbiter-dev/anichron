@@ -25,8 +25,26 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
             $"src/App/StrykerOutput/{run}/reports/mutation-report.json",
             new JsonObject
             {
-                ["files"] = new JsonObject(files.Select(file => KeyValuePair.Create<string, JsonNode?>(file.File, StrykerReports.File(file.Statuses)))),
+                ["files"] = new JsonObject(files.Select(file => KeyValuePair.Create<string, JsonNode?>(file.File, Reported(file.Statuses)))),
+                ["testFiles"] = new JsonObject
+                {
+                    [$"{ws.Root}/src/App.Tests.Unit/FooTests.cs"] = new JsonObject { ["tests"] = new JsonArray(new JsonObject { ["id"] = "t" }) },
+                },
             }.ToJsonString());
+
+    /// <summary>A file with the text <c>abc</c>, its mutants covered and killed by the one test.</summary>
+    /// <param name="statuses">Each mutant's status.</param>
+    private static JsonObject Reported(string[] statuses)
+    {
+        var file = StrykerReports.File(statuses);
+        file["source"] = "abc";
+        foreach (var mutant in file["mutants"]!.AsArray())
+            mutant!["killedBy"] = new JsonArray("t");
+        return file;
+    }
+
+    private static KillerSets Killers
+        => new("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", [["src/App.Tests.Unit/FooTests.cs"]]);
 
     private async Task SaysAsync(TextWriter output, params (double Seconds, string Line)[] lines)
     {
@@ -88,7 +106,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
             Kind = "mutation",
             Whole = (string?)null,
             Phases = new Phase[] { new("analysis", 3), new("build", 4), new("initial test run", 8), new("coverage", 16), new("mutants", 32) },
-            Results = new FileResult[] { new("src/App/Foo.cs", 1, 1, 0, 0, 0, 0), new("Generated.cs", 1, 0, 0, 0, 0, 0) },
+            Results = new FileResult[] { new("src/App/Foo.cs", 1, 1, 0, 0, 0, 0, Killers: Killers), new("Generated.cs", 1, 0, 0, 0, 0, 0, Killers: Killers) },
             ExitCode = 1,
         });
         run.Steps[1].Files.Should().Equal("src/App/Foo.cs");
@@ -123,7 +141,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         await ws.RunAsync("--base", "base");
 
         var step = ws.Recorded.Run.Steps[1];
-        step.Whole.Should().Be("changed beyond what a scoped run sees: App.Tests.Unit/Helper.cs");
+        step.Whole.Should().Be("changed beyond what a scoped run sees: App.Tests.Unit/Helper.cs (no test names App.Tests.Unit/Helper.cs)");
         step.Files.Should().BeEmpty();
     }
 
