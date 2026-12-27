@@ -1798,6 +1798,13 @@
           "refs": ["#1246"]
         },
         {
+          "id": "browser-floor.theme",
+          "text": "In Settings, choose Light, then Dark, then Light: at each choice the whole page changes at once, its coloured backdrop and any badge on the stacks included, and every text stays readable. Choose System again.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1378"]
+        },
+        {
           "id": "browser-floor.animations",
           "text": "Settings, Animations: the three switches show, and each preview plays.",
           "devices": ["ios-floor-simulator"],
