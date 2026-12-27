@@ -710,15 +710,7 @@ check(
 check('src/features/x/x.ts', [], routerContext);
 check('src/features/admin/x.test.ts', ['timers'], routerContext);
 for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx']) check(file, routerContext, []);
-const contextReaders = [
-  'use-browsing',
-  'use-hidden-several',
-  'use-hide-toggle',
-  'use-paging',
-  'use-recovering',
-  'use-sign-out',
-  'use-user',
-];
+const contextReaders = ['use-browsing', 'use-paging', 'use-recovering', 'use-sign-out', 'use-user'];
 void test('no shared file but the named readers may read the router context', async () => {
   const allowed = new Set<string>();
   for (const file of globSync('src/shared/**/*.{ts,tsx}').filter(
