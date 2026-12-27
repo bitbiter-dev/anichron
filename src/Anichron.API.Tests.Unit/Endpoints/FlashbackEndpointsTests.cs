@@ -146,6 +146,8 @@ public sealed class FlashbackEndpointsTests
     [InlineData("14.07.2026")]
     [InlineData("2025-02-29")]
     [InlineData("")]
+    [InlineData("-4713-11-23")]
+    [InlineData("9999-12-31")]
     public async Task OnThisDay_InvalidDate_ReturnsBadRequestWithoutReadingAsync(string date)
     {
         var fixture = new TestFixture();
@@ -159,31 +161,19 @@ public sealed class FlashbackEndpointsTests
         await fixture.Reader.DidNotReceiveWithAnyArgs().ReadDayAsync(Guid.Empty, default, CancellationToken.None);
     }
 
-    [Fact]
-    public async Task OnThisDay_OnTheLatestDayTheReaderTakes_ReadsItAsync()
+    [Theory]
+    [InlineData("-4713-11-24")]
+    [InlineData("9999-12-30")]
+    public async Task OnThisDay_OnTheFirstAndLastDayTheReaderTakes_ReadsItAsync(string date)
     {
         var fixture = new TestFixture();
         await using var app = await fixture.StartAsync();
         using var client = app.Client;
 
-        using var response = await client.SendAsync(Get("?date=9999-12-30"), TestContext.Current.CancellationToken);
+        using var response = await client.SendAsync(Get($"?date={date}"), TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        await fixture.Reader.Received(1).ReadDayAsync(UserId, new LocalDate(9999, 12, 30), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task OnThisDay_PastTheLatestDay_IsAnInvalidDateAsync()
-    {
-        var fixture = new TestFixture();
-        await using var app = await fixture.StartAsync();
-        using var client = app.Client;
-
-        using var response = await client.SendAsync(Get("?date=9999-12-31"), TestContext.Current.CancellationToken);
-
-        await ProblemAssertions.AssertFieldProblemAsync(
-            response, 400, "invalid_date", "date", "date must be a calendar date in the form YYYY-MM-DD.");
-        await fixture.Reader.DidNotReceiveWithAnyArgs().ReadDayAsync(Guid.Empty, default, CancellationToken.None);
+        await fixture.Reader.Received(1).ReadDayAsync(UserId, LocalDatePattern.Iso.Parse(date).Value, Arg.Any<CancellationToken>());
     }
 
     [Fact]

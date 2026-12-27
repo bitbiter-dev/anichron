@@ -1,5 +1,6 @@
 import type { LinkRenderProps } from 'react-aria-components';
 import type { BlurhashPicture } from '../../shared/blurhash';
+import type { StackDepth } from '../../shared/stack-depths';
 import { Blurhash } from '../../shared/ui/BlurhashCanvas';
 import { ProxyImage } from '../../shared/ui/ProxyImage';
 import { focusVariant, tv } from '../../shared/ui/tv';
@@ -17,14 +18,13 @@ const coverLayer = tv({
   },
 });
 
-type Depth = 0 | 1 | 2;
-
 const coverImage = tv({
   base: 'size-full object-cover',
   variants: { blurred: { true: 'blur-md scale-125' } },
 });
 
 interface StackCover {
+  depth: StackDepth;
   thumbnail: string | null;
   hash: BlurhashPicture | null;
 }
@@ -56,11 +56,8 @@ type CoversProps = Omit<StackFaceProps, 'name' | 'total'>;
 function Covers({ empty, covers, blurred, fresh, state }: CoversProps) {
   return (
     <span data-empty={empty || undefined} className="relative block aspect-square">
-      {covers.map((cover, depth) => (
-        <span
-          key={depth}
-          className={coverLayer({ ...(depth === 0 && state), empty, depth: depth as Depth })}
-        >
+      {covers.map(({ depth, ...cover }) => (
+        <span key={depth} className={coverLayer({ ...(depth === 0 && state), empty, depth })}>
           <CoverImage {...cover} className={coverImage({ blurred })} />
         </span>
       ))}

@@ -56,11 +56,15 @@ runtime_in() {
 }
 
 # find_runtime <developer folder>...: sets developer to the first Xcode that runs the floor, and runtime.
+# Ends the script when no Xcode's runtimes could be listed.
 find_runtime() {
+  local listed=false
   for developer in "$@"; do
-    runtime="$(runtime_in "$developer")" || runtime=''
+    runtime="$(runtime_in "$developer")" || continue
+    listed=true
     [ -z "$runtime" ] || return 0
   done
+  "$listed" || die "could not list the simulator runtimes of any Xcode in $xcodes (above)"
   return 1
 }
 
