@@ -39,7 +39,6 @@ import {
   type LanguageSources,
 } from '../shared/language';
 import { createGlassChoice, type GlassChoice } from '../shared/glass';
-import { selectionSearch } from '../shared/selection-entry';
 import { createSettings, type Settings } from '../shared/settings';
 import { createThemeChoice, type ThemeChoice } from '../shared/theme';
 import { createToasts, type Toasts } from '../shared/toasts';
@@ -49,7 +48,7 @@ import type { Install } from './install';
 import { NotFound } from './NotFound';
 import type { Updates } from './register-service-worker';
 import { returnPath } from './return-path';
-import { enterUnselected, staysPut } from './selection-route';
+import { selectsUnder, staysPut } from './selection-route';
 import { Shell } from './Shell';
 import { SignedIn } from './SignedIn';
 import { StartFailed } from './StartFailed';
@@ -165,25 +164,21 @@ function routeTree() {
   const hiddenRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: '/hidden',
-    validateSearch: selectionSearch,
-    beforeLoad: enterUnselected,
+    ...selectsUnder('/settings'),
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: hiddenKey() });
     },
     component: lazyRouteComponent(() => import('../features/hidden/HiddenPage'), 'HiddenPage'),
-    staticData: { screen: { parent: '/settings' } },
   });
 
   const removedRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: '/removed',
-    validateSearch: selectionSearch,
-    beforeLoad: enterUnselected,
+    ...selectsUnder('/settings'),
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: removedKey() });
     },
     component: lazyRouteComponent(() => import('../features/removed/RemovedPage'), 'RemovedPage'),
-    staticData: { screen: { parent: '/settings' } },
   });
 
   const undatedRoute = createRoute({
@@ -361,7 +356,7 @@ declare module '@tanstack/react-router' {
     overScreen?: true;
   }
   interface StaticDataRouteOption {
-    screen?: { title?: ParseKeys; parent?: string };
+    screen?: { title?: ParseKeys; parent?: string; selects?: true };
     area?: string;
     slot?: 'account';
   }

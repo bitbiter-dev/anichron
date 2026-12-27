@@ -11,19 +11,19 @@ interface SelectingProps {
 
 interface SelectControlsProps extends SelectingProps {
   className?: string;
-  available: boolean;
   loading: boolean;
 }
 
-export function SelectControls({ selecting, available, loading, className }: SelectControlsProps) {
-  if (!available && !loading) return null;
+export function SelectControls({ selecting, loading, className }: SelectControlsProps) {
+  const { turn } = selecting.controls;
+  if (!turn && !loading) return null;
   return (
     <ControlsRow
       attach={selecting.drag.attachControls}
       selecting={selecting.select.selecting}
       className={className}
     >
-      {available && <Controls selecting={selecting} />}
+      {turn && <Controls selecting={selecting} />}
     </ControlsRow>
   );
 }
@@ -47,11 +47,11 @@ function ControlsRow({ attach, selecting, className = '', children }: ControlsRo
   );
 }
 
-function Controls({ selecting: { select, selectAll } }: SelectingProps) {
+function Controls({ selecting: { select, selectAll, controls } }: SelectingProps) {
   const { t } = useTranslation();
   return (
     <>
-      {select.selecting && (
+      {controls.all && (
         <Button variant="secondary" onPress={selectAll.press} className="px-4">
           {t(selectAll.label)}
         </Button>

@@ -25,7 +25,6 @@ export function HiddenPage() {
       <ListTitle title={t('hidden.title')} about={t('hidden.about')} total={screen.total} />
       <SelectControls
         selecting={screen}
-        available={screen.items.length > 0}
         loading={screen.loading}
         className="-mb-[calc(var(--select-row-height)+--spacing(6))]"
       />
