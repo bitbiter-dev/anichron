@@ -1,9 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { mergeProps } from 'react-aria/mergeProps';
 import { useFocusRing } from 'react-aria/useFocusRing';
-import { usePress } from 'react-aria/usePress';
 import type { MemoryMedia } from '../../api/memories';
-import { tileOf } from '../memory-kinds';
 import { useBlurhash } from '../use-blurhash';
 import { Blurhash } from './BlurhashCanvas';
 import { LiveBadge } from './LiveBadge';
@@ -43,23 +41,5 @@ export function PhotoTile({ press, memory, label, live, children }: PhotoTilePro
       {live && <LiveBadge className="absolute top-1 right-1 size-5" />}
       {children}
     </div>
-  );
-}
-
-interface OpeningTileProps {
-  memory: MemoryMedia;
-  label: string;
-  open: () => void;
-}
-
-export function OpeningTile({ memory, label, open }: OpeningTileProps) {
-  const { pressProps } = usePress({ onPress: open });
-  return (
-    <PhotoTile
-      press={{ ...pressProps, role: 'button', tabIndex: 0 }}
-      memory={memory}
-      label={label}
-      live={tileOf(memory).live}
-    />
   );
 }

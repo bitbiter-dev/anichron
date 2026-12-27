@@ -587,7 +587,7 @@
     {
       "id": "hidden-removed",
       "name": "Hidden, Removed & Undated",
-      "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
+      "summary": "Hidden, Removed and Undated: browsing, unhiding, forgetting and selecting.",
       "startIn": "Signed in as mira",
       "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
       "setup": [
@@ -661,7 +661,7 @@
         },
         {
           "id": "hidden-removed.long-press",
-          "text": "Long-press a thumbnail: selection starts with it selected, and no system menu opens.",
+          "text": "Long-press a thumbnail in Hidden: selection starts with it selected, and no system menu opens.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#634"]

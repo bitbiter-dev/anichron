@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { usePress } from 'react-aria/usePress';
 import type { MemoryMedia } from '../../api/memories';
 import { tileOf } from '../memory-kinds';
 import type { Selecting } from '../use-selecting';
 import { Leaving } from './Leaving';
+import { PhotoTile } from './PhotoTile';
 import { SelectableTile } from './SelectableTile';
 import { Skeleton } from './Skeleton';
 
@@ -40,4 +42,22 @@ interface MemoryTileProps {
 
 export function MemoryTile({ memory, ...props }: MemoryTileProps) {
   return <SelectableTile {...props} memory={memory} live={tileOf(memory).live} />;
+}
+
+interface OpeningTileProps {
+  memory: MemoryMedia;
+  label: string;
+  open: () => void;
+}
+
+export function OpeningTile({ memory, label, open }: OpeningTileProps) {
+  const { pressProps } = usePress({ onPress: open });
+  return (
+    <PhotoTile
+      press={{ ...pressProps, role: 'button', tabIndex: 0 }}
+      memory={memory}
+      label={label}
+      live={tileOf(memory).live}
+    />
+  );
 }
