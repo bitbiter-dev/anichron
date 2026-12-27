@@ -24,6 +24,7 @@ public sealed class ProxyDeletionTests
     private static readonly Instant Now = Instant.FromUtc(2026, 10, 27, 12, 0);
 
     private readonly IProxyOrphanStore store = Substitute.For<IProxyOrphanStore>();
+    private readonly IProxyReferences references = Substitute.For<IProxyReferences>();
     private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IClock clock = Substitute.For<IClock>();
     private readonly IWorkProgress progress = Substitute.For<IWorkProgress>();
@@ -60,8 +61,7 @@ public sealed class ProxyDeletionTests
         var result = await new ProxyDeletionHandler(
                 store,
                 unitOfWork,
-                new ProxyFileRemover(directories ?? new TwoLevelHexShardStrategy(), fileSystem, new FakeLogger<ProxyFileRemover>(logger.Collector)),
-                fileSystem,
+                new ProxyFileRemover(references, directories ?? new TwoLevelHexShardStrategy(), fileSystem, new FakeLogger<ProxyFileRemover>(logger.Collector)),
                 clock,
                 logger)
             .RunAsync(payload, new WorkRun(Guid.NewGuid(), progress), Ct);
@@ -107,7 +107,7 @@ public sealed class ProxyDeletionTests
         File(fileSystem, Thumbnail);
         var orphan = Orphan(Thumbnail);
         Pending([orphan]);
-        store.IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>()).Returns(true);
+        references.IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await RunAsync(fileSystem);
 
@@ -175,7 +175,7 @@ public sealed class ProxyDeletionTests
         orphan.DeletionOutcome.Should().Be(ProxyDeletionOutcome.Failed);
         result.Should().Be(new ProxyDeletionResult(Deleted: 0, SkippedReferenced: 0, SkippedChanged: 0, Missing: 0, Failed: 1));
         logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Warning)
-            .Which.Message.Should().Be($"Did not delete orphaned proxy file {escaping}: it resolves outside the proxy root.");
+            .Which.Message.Should().Be($"Did not delete proxy file {escaping}: it resolves outside the proxy root.");
     }
 
     [Fact]
@@ -228,6 +228,18 @@ public sealed class ProxyDeletionTests
 
         fileSystem.Directory.Exists(ContentDirectory).Should().BeFalse();
         fileSystem.Directory.Exists(Shard).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RunAsync_FileGoneFromAnEmptyContentDirectory_RemovesTheDirectoryAsync()
+    {
+        var fileSystem = new MockFileSystem();
+        fileSystem.AddDirectory(ContentDirectory);
+        Pending([Orphan(Thumbnail)]);
+
+        await RunAsync(fileSystem);
+
+        fileSystem.Directory.Exists(ContentDirectory).Should().BeFalse();
     }
 
     [Fact]

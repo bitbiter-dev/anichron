@@ -8,6 +8,11 @@ internal static class ImageCompleteness
     private const byte endOfImage = 0xD9;
     private const int pngSignatureLength = 8;
     private const uint pngChunkFraming = 12;
+    private const int gifFlagsOffset = 10;
+    private const int gifHeaderLength = 13;
+    private const int gifImageLength = 10;
+    private const byte gifExtension = 0x21;
+    private const byte gifImage = 0x2C;
     private const byte gifTrailer = 0x3B;
 
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
@@ -68,9 +73,46 @@ internal static class ImageCompleteness
 
     public static void EnsureGif(ReadOnlySpan<byte> gif)
     {
-        if (gif[^1] != gifTrailer)
-            throw GifEndsEarly();
+        var rest = AfterColourTable(gif, gifFlagsOffset, gifHeaderLength);
+        while (!rest.IsEmpty)
+        {
+            switch (rest[0])
+            {
+                case gifTrailer:
+                    return;
+                case gifExtension:
+                    rest = AfterSubBlocks(From(rest, 2));
+                    break;
+                case gifImage:
+                    rest = AfterSubBlocks(From(AfterColourTable(rest, gifImageLength - 1, gifImageLength), 1));
+                    break;
+                default:
+                    rest = rest[1..];
+                    break;
+            }
+        }
+
+        throw GifEndsEarly();
     }
+
+    /// <summary>What follows a GIF's header or image descriptor and the colour table its flags announce.</summary>
+    /// <param name="block">The header or descriptor and all after it.</param>
+    /// <param name="flags">Where its flags are.</param>
+    /// <param name="length">Its length without the table.</param>
+    private static ReadOnlySpan<byte> AfterColourTable(ReadOnlySpan<byte> block, int flags, int length)
+    {
+        var table = flags < block.Length && (block[flags] & 0x80) != 0 ? 3 * (2 << (block[flags] & 0x07)) : 0;
+        return From(block, length + table);
+    }
+
+    private static ReadOnlySpan<byte> AfterSubBlocks(ReadOnlySpan<byte> blocks)
+    {
+        while (blocks is [not 0, ..])
+            blocks = From(blocks, blocks[0] + 1);
+        return From(blocks, 1);
+    }
+
+    private static ReadOnlySpan<byte> From(ReadOnlySpan<byte> bytes, int offset) => bytes[Math.Min(offset, bytes.Length)..];
 
     public static void EnsureBmp(ReadOnlySpan<byte> bmp)
     {

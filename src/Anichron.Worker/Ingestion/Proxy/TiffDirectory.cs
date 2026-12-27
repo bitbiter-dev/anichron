@@ -84,6 +84,7 @@ internal static class TiffDirectory
         var count = UInt32(entry[4..], bigEndian);
         var size = UInt16(entry[2..], bigEndian) switch
         {
+            1 => sizeof(byte),
             3 => sizeof(ushort),
             4 => sizeof(uint),
             _ => 0,
@@ -99,7 +100,12 @@ internal static class TiffDirectory
         for (var index = 0; index < count; index++)
         {
             var at = From(values, (uint)(index * size));
-            var value = size == sizeof(ushort) ? UInt16(at, bigEndian) : UInt32(at, bigEndian);
+            var value = size switch
+            {
+                sizeof(byte) => at.IsEmpty ? 0u : at[0],
+                sizeof(ushort) => UInt16(at, bigEndian),
+                _ => UInt32(at, bigEndian),
+            };
             if (value == 0)
                 return uint.MaxValue;
             largest = Math.Max(largest, value);

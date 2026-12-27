@@ -26,9 +26,23 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     {
         var kind = KindOf(original);
         kind.EnsureComplete?.Invoke(original);
-        var image = Read(kind.FirstFrame?.Invoke(original) ?? original, kind, bounds);
-        Normalise(image);
-        return Task.FromResult(new UprightImage(image));
+        return Task.FromResult(Upright(Read(kind.FirstFrame?.Invoke(original) ?? original, kind, bounds)));
+    }
+
+    /// <summary>The picture made ready for its proxies; disposed when that fails.</summary>
+    /// <param name="image">The picture as it was decoded.</param>
+    internal static UprightImage Upright(MagickImage image)
+    {
+        try
+        {
+            Normalise(image);
+            return new UprightImage(image);
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     private static void Normalise(MagickImage image)
@@ -38,17 +52,46 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
         var profile = image.GetColorProfile();
         if (image.ColorSpace == ColorSpace.CMYK)
         {
-            image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
+            TransformToSrgb(image);
             profile = null;
         }
 
         image.Strip();
         if (profile is not null)
-            image.SetProfile(profile);
+            SetProfileIfUsable(image, profile);
 
         image.BackgroundColor = MagickColors.White;
         image.Alpha(AlphaAction.Remove);
     }
+
+    private static void TransformToSrgb(MagickImage image)
+    {
+        try
+        {
+            image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
+        }
+        catch (MagickErrorException ex) when (BlamesTheProfile(ex))
+        {
+            image.RemoveProfile("icc");
+            image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
+        }
+    }
+
+    private static void SetProfileIfUsable(MagickImage image, IColorProfile profile)
+    {
+        try
+        {
+            image.SetProfile(profile);
+        }
+        catch (MagickErrorException ex) when (BlamesTheProfile(ex))
+        {
+            image.RemoveProfile("icc");
+        }
+    }
+
+    private static bool BlamesTheProfile(MagickErrorException error)
+        => error.Message.StartsWith("ColorspaceColorProfileMismatch", StringComparison.Ordinal)
+            || error.Message.StartsWith("UnableToCreateColorTransform", StringComparison.Ordinal);
 
     private static Kind KindOf(byte[] original) => original switch
     {
@@ -101,9 +144,10 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     /// <param name="error">What Magick threw.</param>
     internal static bool BlamesTheFile(MagickErrorException error)
         => error is MagickCorruptImageErrorException
-            || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message));
+            || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message))
+            || (error is MagickImageErrorException && error.Message.StartsWith("NegativeOrZeroImageSize", StringComparison.Ordinal));
 
-    [GeneratedRegex("^(?!.*greater than filesize).*(memory|alloc|no space)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("^(?!.*(greater than filesize|out of memory reading of|frame requires too much memory)).*(memory|alloc|no space)", RegexOptions.IgnoreCase)]
     private static partial Regex OutOfMemory();
 
     private static void EnsureWithinBudget(ulong pixels)

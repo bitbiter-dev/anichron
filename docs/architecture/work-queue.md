@@ -93,7 +93,7 @@ Orphaned proxy files are reported, never deleted unattended.
 2. `GET .../{sweepId}/orphans` pages the report.
 3. `POST .../{sweepId}/deletions` enqueues one `ProxyDeletion` per enabled config the orphans name, plus one unscoped item for the rest (`ProxyDeletionPlan`). A scoped item the queue refuses, its config disabled or removed meanwhile, joins the unscoped one.
    - Both predicates live in `StorageConfigIds`: deletions scope to `EnabledIds`, which matches what `EfWorkQueue` accepts. The report's `configsGone` counts configs missing from `ExistingIds`: a disabled config is not gone, but its orphans are deleted unscoped.
-4. `ProxyDeletionHandler` re-checks each orphan just before deleting it (still unreferenced, present, same size and write time) and records the outcome. It removes an emptied content folder, never a shard folder.
+4. `ProxyDeletionHandler` re-checks each orphan just before deleting it (still unreferenced, present, same size and write time) and records the outcome. `ProxyFileRemover` makes the checks and removes an emptied content folder, never a shard folder.
 
 ## Purges
 
@@ -101,5 +101,5 @@ Orphaned proxy files are reported, never deleted unattended.
 
 1. One statement deletes the rows still soft-deleted and returns their proxy paths (`EfAssetPurgeStore.DeleteSoftDeletedAsync`). Cascades remove the rest; a row restored meanwhile keeps its files.
 2. Ids still present were restored; the rest not purged are already gone, as on a retry.
-3. Each returned path that no `ProxyFile` row references is deleted with its emptied content folder (`ProxyFileRemover`, shared with `ProxyDeletionHandler`). A crash between the steps leaves orphans for the proxy sweep.
+3. Each returned path goes to `ProxyFileRemover`, which keeps a file any `ProxyFile` row still references. A crash between the steps leaves orphans for the proxy sweep.
 4. The next `BurstDetection` repairs bursts.

@@ -59,10 +59,13 @@ public sealed class TiffDirectoryTests
     private const ushort TileLength = 323;
 
     private const ushort Byte = 1;
+    private const ushort Ascii = 2;
     private const ushort Short = 3;
     private const ushort Long = 4;
 
     private sealed record Entry(ushort Tag, ushort Type, params uint[] Values);
+
+    private static int SizeOf(ushort type) => type switch { Byte or Ascii => 1, Short => 2, _ => 4 };
 
     private static byte[] Tiff(bool bigEndian, params Entry[] entries)
     {
@@ -76,7 +79,7 @@ public sealed class TiffDirectoryTests
         List<byte> after = [];
         foreach (var entry in entries)
         {
-            byte[] values = [.. entry.Values.SelectMany(value => Number(value, entry.Type == Short ? 2 : 4))];
+            byte[] values = [.. entry.Values.SelectMany(value => Number(value, SizeOf(entry.Type)))];
             directory.AddRange([.. Number(entry.Tag, 2), .. Number(entry.Type, 2), .. Number((uint)entry.Values.Length, 4)]);
             if (values.Length > 4)
             {
@@ -148,6 +151,8 @@ public sealed class TiffDirectoryTests
     [InlineData(false, Short, new uint[] { 8, 8, 32 }, 10000000000)]
     [InlineData(true, Short, new uint[] { 8, 8, 32 }, 10000000000)]
     [InlineData(false, Long, new uint[] { 8, 24 }, 7500000000)]
+    [InlineData(false, Byte, new uint[] { 8, 24, 16 }, 7500000000)]
+    [InlineData(true, Byte, new uint[] { 8, 8, 8, 8, 24 }, 7500000000)]
     public void TilePixels_SeveralBitsPerSample_CountTheLargest(bool bigEndian, ushort type, uint[] bits, long bytes)
         => ShouldTake((UInt128)bytes, LargeStrip(bigEndian, new Entry(Bits, type, bits)));
 
@@ -164,13 +169,23 @@ public sealed class TiffDirectoryTests
         => ShouldTake(2500000000, LargeStrip(false, new Entry(RowsPerStrip, Long, rows)));
 
     [Fact]
+    public void TilePixels_BytesOutsideTheFile_CountAsTheLargest()
+        => ShouldTake((UInt128)2500000000 * 536870912, LargeStrip(false, new Entry(Bits, Byte, 8, 8, 8, 8, 8))[..^1]);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TilePixels_SizeAndSamplesStoredAsBytes_AreRead(bool bigEndian)
+        => ShouldBeWithinTheBound(Tiff(bigEndian, new(Width, Byte, 8), new(Length, Byte, 8), new(Bits, Byte, 8, 8, 8), new(Samples, Byte, 3)));
+
+    [Fact]
     public void TilePixels_LargePictureInSmallStrips_IsRead()
         => ShouldBeWithinTheBound(LargeStrip(false, new Entry(Bits, Short, 16, 16, 16), new Entry(Samples, Short, 3), new Entry(RowsPerStrip, Short, 16)));
 
     [Theory]
     [InlineData(Short, new uint[] { 1, 1 })]
     [InlineData(Short, new uint[] { })]
-    [InlineData(Byte, new uint[] { 1 })]
+    [InlineData(Ascii, new uint[] { 1 })]
     public void TilePixels_EntryTheDecoderDoesNotTake_CountsAsTheLargest(ushort type, uint[] rows)
         => ShouldTake(2500000000, LargeStrip(false, new Entry(RowsPerStrip, type, rows)));
 
@@ -194,5 +209,5 @@ public sealed class TiffDirectoryTests
 
     [Fact]
     public void TilePixels_TileSizeOfATypeTheFormatDoesNotAllow_CountsAsTheLargest()
-        => ShouldTake(4294967295, Tiff(false, new(TileWidth, Byte, 5), new(TileLength, Short, 1)));
+        => ShouldTake(4294967295, Tiff(false, new(TileWidth, Ascii, 5), new(TileLength, Short, 1)));
 }

@@ -232,6 +232,48 @@ public sealed class ImageCompletenessTests
     public void EnsureGif_GifCutShort_Throws(int length)
         => CheckGif(ExifGif()[..length]).Should().Throw<IncompleteImageException>().WithMessage(GifEndsEarly);
 
+    [Theory]
+    [InlineData("00")]
+    [InlineData("0000 21 2C 474946")]
+    public void EnsureGif_BytesAfterTheTrailer_Pass(string hex)
+        => CheckGif([.. ExifGif(), .. Hex(hex)]).Should().NotThrow();
+
+    private const string ScreenWithoutColours = "474946383961 0100 0100 00 00 00 ";
+    private const string ScreenOfTwoColours = "474946383961 0100 0100 80 00 00 3B3B3B 3B3B3B ";
+    private const string ScreenOfFourColours = "474946383961 0100 0100 81 00 00 3B3B3B 3B3B3B 3B3B3B 3B3B3B ";
+    private const string Image = "2C 0000 0000 0100 0100 00 02 02 3B3B 01 3B 00 ";
+    private const string ImageOfTwoColours = "2C 0000 0000 0100 0100 80 3B3B3B 3B3B3B 02 01 3B 00 ";
+    private const string Comment = "21 FE 02 3B3B 01 3B 00 ";
+
+    [Theory]
+    [InlineData(ScreenWithoutColours)]
+    [InlineData(ScreenOfTwoColours)]
+    [InlineData(ScreenOfFourColours)]
+    [InlineData(ScreenWithoutColours + Image)]
+    [InlineData(ScreenWithoutColours + ImageOfTwoColours)]
+    [InlineData(ScreenWithoutColours + Comment)]
+    [InlineData(ScreenWithoutColours + "21 3B 00 ")]
+    [InlineData(ScreenWithoutColours + "00 ")]
+    [InlineData(ScreenOfFourColours + Comment + ImageOfTwoColours + "00 " + Image)]
+    public void EnsureGif_TrailerByteInsideABlock_IsNotTheTrailer(string blocks)
+    {
+        CheckGif(Hex(blocks)).Should().Throw<IncompleteImageException>().WithMessage(GifEndsEarly);
+        CheckGif(Hex(blocks + "3B")).Should().NotThrow();
+        CheckGif(Hex(blocks + "3B 00")).Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("474946383961 0100 0100 80")]
+    [InlineData(ScreenWithoutColours + "21")]
+    [InlineData(ScreenWithoutColours + "21 FE")]
+    [InlineData(ScreenWithoutColours + "21 FE 04 3B3B")]
+    [InlineData(ScreenWithoutColours + "2C 0000 0000 0100 0100")]
+    [InlineData(ScreenWithoutColours + "2C 0000 0000 0100 0100 00")]
+    [InlineData(ScreenWithoutColours + "2C 0000 0000 0100 0100 80 3B3B")]
+    [InlineData(ScreenWithoutColours + "2C 0000 0000 0100 0100 00 02 01")]
+    public void EnsureGif_BlockCutShort_Throws(string hex)
+        => CheckGif(Hex(hex)).Should().Throw<IncompleteImageException>().WithMessage(GifEndsEarly);
+
     // ==========================================================================
     // BMP
     // ==========================================================================
