@@ -469,6 +469,7 @@ describe('funnel', () => {
     ['a square picture', [image(300, 300)], [0, 60, 120, 120], 24],
     ['a picture narrower than the screen', [image(100, 400)], [30, 0, 60, 240], 24],
     ['a picture left of the eye', [image(20, 240)], [50, 0, 20, 240], 10],
+    ['a panorama flatter than two corners', [image(1200, 200)], [0, 110, 120, 20], 10],
     ['a video over its poster', [image(300, 300), clip(400, 200)], [0, 90, 120, 60], 24],
     ['a video with no size yet', [image(300, 300), clip(0, 0)], [0, 60, 120, 120], 24],
     [
