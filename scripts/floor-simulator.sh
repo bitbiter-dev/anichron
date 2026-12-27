@@ -10,11 +10,15 @@
 #   2. takes the testbed's URL from `scripts/testbed.sh phone`. It must be
 #      HTTPS (Tailscale), or Safari drops the session cookie;
 #   3. takes the newest installed Xcode that runs that iOS version, and
-#      downloads the version (several GB) when no Xcode has it yet;
+#      downloads the version (several GB) when no Xcode has it yet. A newer
+#      Xcode may refuse to download a version it can still run: the failure then
+#      says how to import Apple's disk image by hand;
 #   4. boots the simulator anichron-floor on it, created when missing on the
 #      newest plain iPhone ("iPhone 15") that version supports;
 #   5. fails unless the simulator's Safari is the floor's version, then opens
-#      the URL.
+#      the URL and relaunches Safari on it: Safari 17.4 and 17.5 can hide a
+#      tab from Web Inspector, but not a restored one (WebKit bug 271134,
+#      fixed in 17.6).
 # Needs Xcode, not only the command line tools. xcode-select stays as it is.
 #
 # For its tests: XCODES_DIR, where Xcode*.app are (default /Applications), and
@@ -81,7 +85,10 @@ choose_xcode() {
       || die "iOS $floor is downloaded, but no Xcode in $xcodes runs it: install an older Xcode beside it"
     return 0
   done
-  die "no Xcode in $xcodes could download iOS $floor (above): Apple offers no such simulator, or the download failed"
+  die "no Xcode in $xcodes could download iOS $floor (above). A newer Xcode may still run it from Apple's disk image:
+  1. sign in at https://developer.apple.com/download/all/ and download \"iOS $floor Simulator Runtime\"; when it isn't listed, Apple offers none
+  2. DEVELOPER_DIR='${found[0]}' xcodebuild -importPlatform <the .dmg>
+  3. run scripts/floor-simulator.sh again; when it fails here once more, install an older Xcode beside this one"
 }
 
 # simulator: the anichron-floor simulator's id on the runtime, created when missing.
@@ -121,6 +128,12 @@ safari="$(plutil -extract CFBundleShortVersionString raw -o - "$system/Applicati
   || die "could not read the simulator's Safari version"
 is_floor "$safari" || die "the simulator's Safari is $safari, not the floor's $floor"
 
-open -a "$developer/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
+# Xcode 27 shows simulators in DeviceHub.app, an older one in Simulator.app.
+viewer="$developer/Applications/Simulator.app"
+[ -d "$viewer" ] || viewer="$developer/../Applications/DeviceHub.app"
+open -a "$viewer" --args -CurrentDeviceUDID "$udid" || die "could not show the simulator with $viewer"
 xcrun simctl openurl "$udid" "$url" || die "could not open $url"
-printf 'Safari %s on %s shows %s\nNow run scripts/hands-on.sh and choose "iOS simulator, browser floor".\n' "$safari" "$name" "$url"
+sleep 5 # Safari saves the tab it restores
+xcrun simctl terminate "$udid" com.apple.mobilesafari || say 'Safari had already closed'
+xcrun simctl launch "$udid" com.apple.mobilesafari >&2 || die 'could not reopen Safari'
+printf 'Opened %s in Safari %s on %s. When it shows another page, open that address there.\nNow run scripts/hands-on.sh and choose "iOS simulator, browser floor".\n' "$url" "$safari" "$name"

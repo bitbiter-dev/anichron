@@ -236,10 +236,10 @@
         },
         {
           "id": "session.password-manager",
-          "text": "Sign in as mira from the device's password manager (iCloud Keychain, Google Password Manager): it offers her name and passphrase, and filling them signs in. Change her passphrase: it offers to update the saved one. Set her testbed one again.",
+          "text": "Sign in as mira from the device's password manager (iCloud Keychain, Google Password Manager): it offers her name and passphrase, and filling them signs in. Change her passphrase, filling the current one from it: both fields for the new one stay empty, and it offers to update the saved one. Set her testbed one again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "laptop"],
           "blocking": false,
-          "refs": []
+          "refs": ["#1373"]
         },
         {
           "id": "session.reopen-after-eviction",
@@ -328,6 +328,13 @@
           "refs": ["#554"]
         },
         {
+          "id": "story.second-finger",
+          "text": "Drag a memory a little sideways and rest there, then pull one down a little and rest there: meanwhile taps, holds and swipes with a second finger do nothing. Lift the first finger: the next tap works. The same in a burst's frames.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1362"]
+        },
+        {
           "id": "story.layout",
           "text": "In a story, the title clears the status bar and notch, and the progress bar, action pill and sound button sit inside the screen's safe areas.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -364,17 +371,17 @@
         },
         {
           "id": "story.reactions",
-          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide one, a video too: the picture funnels into the eye, which blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
+          "text": "In a story, star a memory: the star spins in yellow, throwing small stars, and shimmers now and then; a second tap while it spins does nothing. Like it: the outline shrinks to a dot and grows back as a red heart, a little past its size. Un-star: the star bursts with a flash into fragments. Un-like: the heart twists and breaks in two halves that fade. Hide a portrait, a landscape and a square picture, and a video: each funnels right into the eye, wherever it ends, with rounded corners from start to end; the eye blinks, and only then does the memory leave and the Undo toast appear, the story's time standing still meanwhile; Undo is not animated. Hide several one after the other: only one toast with Undo shows, each new one replacing the last, and Undo brings back only the last memory; unhide the others from Hidden. Do the same on a burst's frames. Turn Star, like and hide off in Settings → Animations: star and like only change colour, and Hide acts at once; turn it on again.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#974", "#1364"]
+          "refs": ["#974", "#1364", "#1365"]
         },
         {
           "id": "story.press-pop",
-          "text": "Press Today's card and hold: only its picture presses in. Release: the story pops open out of it, the picture growing from the card's crop to the whole photo, with no swap as it lands. Close: the story shrinks back into the card, which stays hidden until the frame lands and then springs back to its size. Do the same with a recent day's circle, and close with a pull down too. Turn Opening off in Settings → Animations: the story fades in and out, and the card never hides; turn it on again.",
+          "text": "Press Today's card and hold: only its picture presses in. Release: the story pops open out of it, the picture growing from the card's crop to the whole photo, with no swap as it lands. Close: the story shrinks back into the card, which stays hidden until the frame lands and then springs back to its size. Do the same with a recent day's circle, and close with a pull down too. Turn Opening off in Settings → Animations: the story fades in and out, and the card never hides; pulled down and let go, it vanishes from where it was, never showing at full size again. With the device's Reduce Motion on, a pull down closes it without a flicker too. Turn both back.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#973"]
+          "refs": ["#973", "#1365"]
         },
         {
           "id": "story.edge-swipe-doubled",
@@ -450,10 +457,10 @@
         },
         {
           "id": "video.live-button",
-          "text": "Press a Live Photo's Live button: its video plays again at once, the pill's icon pulsing; a hold during the play keeps it playing. Back on it later in the story, it plays at once.",
+          "text": "Open the `live-photo` case's day and press a Live Photo's Live button: its video plays at once, the pill's icon pulsing. Press Live again and hold the middle while it plays: it plays on to its end, never back to the photo or its start. Once it has ended, Live and a hold each play it again. Back on it later in the story, Live plays it at once.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#555", "#557"]
+          "refs": ["#555", "#557", "#1363"]
         }
       ]
     },
@@ -487,10 +494,10 @@
         },
         {
           "id": "bursts.dot-window",
-          "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and the row slides only near its end, keeping the lit dot full size, and at the last frame that end's dots are full size.",
+          "text": "Open the `burst-long` case's day and its frames: the dots stay one short row, the far end's last two dots drawn smaller; step on and, from the fifth frame, the row slides with each step while the lit dot stays in the middle; near the last frame the row stands still, the lit dot moves to the end and that end's dots are full size.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#964"]
+          "refs": ["#964", "#1369"]
         },
         {
           "id": "bursts.pull-down",
@@ -612,10 +619,10 @@
         },
         {
           "id": "hidden-removed.hidden-list",
-          "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes.",
+          "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes. While one finger drags a memory, a second one does nothing.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#613"]
+          "refs": ["#613", "#1362"]
         },
         {
           "id": "hidden-removed.unhide-one",
@@ -626,10 +633,10 @@
         },
         {
           "id": "hidden-removed.drag-select",
-          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, every thumbnail passed is selected, and touch scrolling doesn't fight it.",
+          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, every thumbnail passed is selected, and touch scrolling doesn't fight it. Touch and drag with a second finger meanwhile: it selects and unselects nothing, and the first finger's drag goes on.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#634"]
+          "refs": ["#634", "#1362"]
         },
         {
           "id": "hidden-removed.tick-motion",
@@ -1739,7 +1746,7 @@
     {
       "id": "browser-floor",
       "name": "Browser floor",
-      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the Simulator's Features, Toggle Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+      "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each check's screen, switch between light and dark (the simulator's Settings app, Developer, Dark Appearance): it looks right in both, and Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error. When the menu lists no page, wait a few minutes after the start, then close Safari in the simulator and reopen it.",
       "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
       "tapAround": "Go through the app as mira in light and dark: open stories, videos and bursts, scroll the lists, change settings.",
       "setup": [

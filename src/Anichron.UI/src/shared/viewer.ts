@@ -1,4 +1,5 @@
 import type { MotionValue } from 'motion/react';
+import type { FirstFinger } from './first-finger';
 import {
   createTapGuard,
   downSwipeOf,
@@ -46,14 +47,16 @@ function keyOf(sequence: Sequence, event: KeyboardEvent) {
   return keys[event.key]?.[Number(event.shiftKey)];
 }
 
-export function listenToInput(sequence: Sequence) {
+export function listenToInput(sequence: Sequence, finger: FirstFinger) {
   const onKey = (event: Event) => {
     const press = keyOf(sequence, event as KeyboardEvent);
     if (press && !sequence.keysBlocked()) press();
   };
   const stops = [
     listen(document, 'keydown', onKey),
-    ...['pointerup', 'pointercancel'].map((type) => listen(window, type, sequence.release)),
+    finger.attach(),
+    finger.listen('pointerup', sequence.release),
+    finger.listen('pointercancel', sequence.release),
   ];
   return () => {
     for (const stop of stops) stop();
@@ -115,7 +118,13 @@ export function createGestures(sequence: Sequence) {
 
 export type Gestures = ReturnType<typeof createGestures>;
 
+export interface Dims {
+  backdrop: number;
+  fill: number;
+}
+
 export interface ViewerHandle {
   track: MotionValue<number>;
   card: () => HTMLDivElement | null;
+  dims: () => Dims;
 }
