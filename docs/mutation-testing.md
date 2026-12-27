@@ -26,7 +26,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
 - **A change a scoped run cannot see** runs whole only the projects it reaches, locally as in CI, each named with its `reason`; the others keep their scoped runs. `MutationChanged` (`src/Anichron.Tools/Mutation`) lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. A file a unit-test project includes can, so a change to one still runs the project those tests cover whole (`MutationSetup.TestInputs`).
-- **A clone can hand its runs to a runner of its own,** such as one that uses another machine: `git config anichron.mutationRunner <absolute path>`. The script's header has the contract. CI and a clone without the setting run in place.
+- **A clone can hand its runs to a runner of its own,** such as one that uses another machine: `git config anichron.mutationRunner <absolute path>` for the backend's, `anichron.uiMutationRunner` for the UI's. The contract is in the header of `scripts/mutation-hand-over.sh`. CI and a clone without the setting run in place.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
 
@@ -88,6 +88,13 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
 - **A static mutant that tests also cover aborts the run** after the dry run, listing its lines: something outlived its test. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
 - **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and its kept worker, a thread, dies with it; the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
+- **The time limits allow for a busy machine,** so that load alone fails no run. They count real time, which other worktrees' runs take from this one:
+  - per test: `testTimeout` in `vite.config.ts`, for a plain run and a mutation run alike. `timeoutMS` stays above it, so a slow test fails by name before its mutant times out;
+  - the initial test run: `dryRunTimeoutMinutes` in `stryker.config.json`.
+- **A local `vitest` run caps its workers** (`maxWorkers` in `vite.config.ts`), because it takes no `heavy` lock. CI has its runner to itself and keeps Vitest's default; under StrykerJS the runner's patch sets one worker each.
+- **The tool picks each StrykerJS run's shuffle seed** (`UiScripts.SeedVariable`) and says it when the initial test run fails, with the kind of failure and the failed tests (`StrykerLog.FailureOfInitialRun`, its lines pinned by `stryker/initial-run.test.ts`).
+  - Replay the order with `pnpm exec vitest run --maxWorkers=1 --sequence.seed=<seed>`.
+  - The initial run bails, so it names the first failed test, not every one that would fail.
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards. `plan` copies them and the seed beside the plan, and `shard` puts them back (`PlanFile.Carries`). No baseline, no hints.
   - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many of the hinted mutants it re-tested their hint alone killed.
@@ -102,6 +109,7 @@ Every run of either script on this machine records what it did, so a change to t
 - A record is one JSON file under the common git directory (`RunStore`), so all worktrees share it and no commit can hold it. It names the branch, files and machine state of its run: quote nothing from it in an issue, a PR or a commit.
 - **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
+- **A failed initial test run** of the UI is kept as `InitialRunFailure`; the report lists each with the machine's load.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
 - **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationSetup.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it. `Uncommitted` names the files of every target project that differed from the run's commit.
 - **A retest reads the record** ("The retest"); nothing else depends on it.

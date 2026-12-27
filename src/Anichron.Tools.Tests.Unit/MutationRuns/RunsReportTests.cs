@@ -87,6 +87,25 @@ public sealed class RunsReportTests
     }
 
     [Fact]
+    public void FailedInitialRuns_AreNamedWithTheirKindLoadSeedAndTests()
+    {
+        var failed = Mutation("UI", 10, 0);
+
+        Table(
+                "Initial test runs that failed",
+                Run(2, failed with
+                {
+                    Machine = Samples((5, "nominal", 100, 0), (10, "nominal", 60, 0)),
+                    InitialRunFailure = new InitialRunFailure(InitialRunFailure.FailedTests, ["a page shows", "a burst opens"], 42),
+                }),
+                Run(3, failed, failed with { Kind = MutationStep.Rerun, InitialRunFailure = new InitialRunFailure(InitialRunFailure.TimeLimit, [], 7) }))
+            .Should().Equal(
+                "day|project|step|kind|load|shuffle seed|failed tests",
+                "2030-01-02|UI|mutation|failed tests|80.0|42|a page shows; a burst opens",
+                "2030-01-03|UI|re-run|time limit|-|7|-");
+    }
+
+    [Fact]
     public void ARerunAfterAFailedStep_WasNeeded()
     {
         var tests = Step("App", MutationStep.UnitTests, new Phase("tests", 7)) with { Inputs = "f00d" };

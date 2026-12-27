@@ -21,7 +21,8 @@ internal interface IUiScripts
     /// <param name="paths">The checkout.</param>
     /// <param name="turn">How long it takes.</param>
     /// <param name="arguments">Its arguments after <c>stryker run</c>.</param>
-    /// <param name="output">Where its output and error go as they come, or <c>null</c> for this process's own.</param>
+    /// <param name="output">Where its output and error go as they come.</param>
+    /// <param name="seed">Shuffles its tests.</param>
     /// <param name="ct">Kills the run.</param>
-    Task<int> StrykerAsync(UiPaths paths, TurnKind turn, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct);
+    Task<int> StrykerAsync(UiPaths paths, TurnKind turn, IReadOnlyList<string> arguments, TextWriter output, int seed, CancellationToken ct);
 }

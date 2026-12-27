@@ -55,7 +55,7 @@ public sealed class UiScriptsTests
     [Theory]
     [InlineData(/*lang=json,strict*/ """{"tempDirName":"sandboxes"}""", "sandboxes")]
     [InlineData(/*lang=json,strict*/ """{"testRunner":"vitest"}""", ".stryker-tmp")]
-    public async Task Stryker_ClearsTheSandboxesAndRunsUnderTheHeavyLock(string config, string sandboxes)
+    public async Task Stryker_ClearsTheSandboxesAndStreamsUnderTheHeavyLock_ShuffledByTheSeed(string config, string sandboxes)
     {
         var root = new ScratchDirectory();
         try
@@ -63,59 +63,27 @@ public sealed class UiScriptsTests
             var checkout = new UiPaths(root.Path);
             Directory.CreateDirectory(checkout.Ui);
             await File.WriteAllTextAsync(checkout.Config, config, TestContext.Current.CancellationToken);
-            IReadOnlyDictionary<string, string>? environment = null;
-            using var stop = new CancellationTokenSource();
-            runner.RunAttachedAsync(
-                    Arg.Do<string>(name => fileName = name),
-                    Arg.Do<IReadOnlyList<string>>(args => arguments = args),
-                    Arg.Do<string>(where => directory = where),
-                    Arg.Do<IReadOnlyDictionary<string, string>>(variables => environment = variables),
-                    stop.Token)
-                .Returns(3);
-
-            (await scripts.StrykerAsync(checkout, TurnKind.Short, ["--mutate", "src/a b.ts"], null, stop.Token)).Should().Be(3);
-
-            fileName.Should().Be("dotnet");
-            arguments.Should().Equal(
-                HeavyLockTests.Tools, "heavy-turn", "short", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
-            directory.Should().Be(checkout.Ui);
-            environment.Should().BeEmpty();
-        }
-        finally
-        {
-            root.Dispose();
-        }
-    }
-
-    [Fact]
-    public async Task StrykerWithAnOutput_StreamsItThereUnderTheHeavyLock()
-    {
-        var root = new ScratchDirectory();
-        try
-        {
-            var checkout = new UiPaths(root.Path);
-            Directory.CreateDirectory(checkout.Ui);
-            await File.WriteAllTextAsync(checkout.Config, "{}", TestContext.Current.CancellationToken);
             await using var output = new StringWriter();
+            IReadOnlyDictionary<string, string>? environment = null;
             TextWriter? streamedTo = null;
             using var stop = new CancellationTokenSource();
             runner.StreamAsync(
                     Arg.Do<string>(name => fileName = name),
                     Arg.Do<IReadOnlyList<string>>(args => arguments = args),
                     Arg.Do<string>(where => directory = where),
-                    Arg.Is<IReadOnlyDictionary<string, string>>(variables => variables.Count == 0),
+                    Arg.Do<IReadOnlyDictionary<string, string>>(variables => environment = variables),
                     Arg.Do<TextWriter>(writer => streamedTo = writer),
                     stop.Token)
-                .Returns(4);
+                .Returns(3);
 
-            (await scripts.StrykerAsync(checkout, TurnKind.Sweep, ["--force"], output, stop.Token)).Should().Be(4);
+            (await scripts.StrykerAsync(checkout, TurnKind.Short, ["--mutate", "src/a b.ts"], output, 1234567, stop.Token)).Should().Be(3);
 
             fileName.Should().Be("dotnet");
             arguments.Should().Equal(
-                HeavyLockTests.Tools, "heavy-turn", "sweep", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", ".stryker-tmp", "pnpm", "exec", "stryker", "run", "--force");
+                HeavyLockTests.Tools, "heavy-turn", "short", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
             directory.Should().Be(checkout.Ui);
+            environment.Should().Equal(new Dictionary<string, string> { ["ANICHRON_SHUFFLE_SEED"] = "1234567" });
             streamedTo.Should().BeSameAs(output);
-            await runner.DidNotReceiveWithAnyArgs().RunAttachedAsync(default!, default!, default!, default!, TestContext.Current.CancellationToken);
         }
         finally
         {
