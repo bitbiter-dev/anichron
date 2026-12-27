@@ -38,6 +38,15 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
     /// <summary>The fingerprint of any files, or <c>null</c> when git cannot take one.</summary>
     public string? Fingerprint { get; set; } = "f00d";
 
+    /// <summary>The branch, or <c>null</c> on a detached HEAD.</summary>
+    public string? Branch { get; set; } = "feature";
+
+    /// <summary>What differs from the run's commit, or <c>null</c> when git cannot tell.</summary>
+    public IReadOnlyList<string>? Uncommitted { get; set; } = [];
+
+    /// <summary>The pathspecs of each read of <see cref="Uncommitted"/>, in order.</summary>
+    public List<IReadOnlyList<string>> Compared { get; } = [];
+
     /// <summary>The pathspecs of each fingerprint taken, in order.</summary>
     public List<IReadOnlyList<string>> Fingerprinted { get; } = [];
 
@@ -65,7 +74,7 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
         return NoRepository ? throw new GitException("no repository") : Task.FromResult(common.Path);
     }
 
-    public Task<string?> BranchAsync(CancellationToken ct) => Task.FromResult<string?>("feature");
+    public Task<string?> BranchAsync(CancellationToken ct) => Task.FromResult(Branch);
 
     public Task<string> HeadAsync(CancellationToken ct) => Task.FromResult("c0ffee");
 
@@ -73,6 +82,13 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
     {
         Fingerprinted.Add(pathspecs);
         return Task.FromResult(Fingerprint ?? throw new GitException("no files"));
+    }
+
+    public Task<IReadOnlyList<string>> ChangedAsync(string commit, IReadOnlyList<string> pathspecs, CancellationToken ct)
+    {
+        commit.Should().Be("c0ffee");
+        Compared.Add(pathspecs);
+        return Task.FromResult(Uncommitted ?? throw new GitException("no status"));
     }
 
     public RunRecorder Recorder(string stack)

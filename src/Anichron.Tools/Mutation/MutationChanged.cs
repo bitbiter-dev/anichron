@@ -20,10 +20,8 @@ namespace Anichron.Tools.Mutation;
 /// with it. A rename is a deletion and a new file.
 /// </para>
 /// <para>
-/// A run goes through <c>scripts/stryker-sweep.sh</c> against the project's own unit test project, one after another
-/// under the heavy lock, each with its own <c>TMPDIR</c>; the unit tests of the projects it mutates run first, and
-/// a failing one runs no Stryker. <c>--all</c> runs every target project whole, after the whole unit suite.
-/// <see cref="RunRecorder"/> records each run.
+/// <see cref="SweepRunner"/> runs the plan, after the unit tests of the projects it mutates. <c>--all</c> runs every
+/// target project whole, after the whole unit suite.
 /// </para>
 /// <para>
 /// CI's plan (<see cref="PlanEntry"/>) has one entry per run. A changed <c>*Tests.cs</c> that names no single source
@@ -48,22 +46,21 @@ namespace Anichron.Tools.Mutation;
 /// <para>The plan's scope is <c>full</c> when every target project runs whole, else <c>changed</c>.</para>
 /// </remarks>
 /// <param name="git">The repository.</param>
-/// <param name="scripts">The scripts it runs.</param>
-/// <param name="output">Where the plan and the runs' progress go.</param>
+/// <param name="scripts">Lists the target projects.</param>
+/// <param name="runner">Runs the plan.</param>
+/// <param name="output">Where the plan goes.</param>
 /// <param name="error">Where the notes and refusals go.</param>
-/// <param name="temporaryRoot">Where the runs' temporary directories go: the <c>TMPDIR</c>.</param>
-/// <param name="recorder">Records the run.</param>
 internal sealed class MutationChanged(
-    IMutationGit git, IMutationScripts scripts, TextWriter output, TextWriter error, string temporaryRoot, RunRecorder recorder)
+    IMutationGit git, IMutationScripts scripts, SweepRunner runner, TextWriter output, TextWriter error)
 {
     private const string src = MutationOptions.Src;
-    private const string testSuffix = "Tests.cs";
     private const string unseen = "changed beyond what a scoped run sees";
     private readonly Dictionary<string, List<string>> whole = [];
     private MutationOptions options = null!;
     private string root = null!;
     private MutationSetup setup = null!;
     private IReadOnlyList<string>? targets;
+    private string? planned;
     private string mergeBase = null!;
     private readonly SortedSet<string> files = [with(StringComparer.Ordinal)];
 
@@ -77,11 +74,12 @@ internal sealed class MutationChanged(
 
     private static bool In(string folder, string file) => file.StartsWith($"{folder}/", StringComparison.Ordinal);
 
-    public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+    public async Task<int> RunAsync(MutationOptions asked, CancellationToken ct)
     {
-        options = MutationOptions.Parse(arguments);
+        options = asked;
         root = await git.TopLevelAsync(ct);
         setup = MutationSetup.Read(Src);
+        planned = await git.MergeBaseAsync(options.Base, ct);
         if (options.All)
         {
             return options.Mode == MutationMode.Print || (options.Mode == MutationMode.Run && options.Explicit.Count > 0)
@@ -89,9 +87,7 @@ internal sealed class MutationChanged(
                 : await FullAsync(MutationStep.AskedForAll, ct);
         }
 
-        mergeBase = await git.MergeBaseAsync(options.Base, ct)
-            ?? throw new ToolStopException(
-                $"cannot find a merge-base with '{options.Base}'; fetch it or pass --base <ref>", 2);
+        mergeBase = planned ?? throw options.NoMergeBase;
         var sources = await git.ChangedAsync(mergeBase, [$"{src}*.cs", .. setup.Unread], deleted: false, ct);
         var reasons = await UnseenAsync(sources, ct);
 
@@ -104,7 +100,7 @@ internal sealed class MutationChanged(
                 files.Add(path);
             else if (!await IsTargetAsync(project, ct))
                 outsideTests.Add(path);
-            else if (!path.EndsWith(testSuffix, StringComparison.Ordinal))
+            else if (!path.EndsWith(TestSubjects.TestSuffix, StringComparison.Ordinal))
                 RunWhole(project, path);
             else if (SubjectOf(project, path, []) is { } subject)
                 files.Add(subject);
@@ -161,9 +157,9 @@ internal sealed class MutationChanged(
 
         return options.Mode switch
         {
-            MutationMode.Print => await PrintAsync(runs.Select(LocalArgs)),
+            MutationMode.Print => await PrintAsync(runs.Select(project => SweepOf(project).Args)),
             MutationMode.Matrix => await MatrixAsync(runs, sinceRuns, projects.Count),
-            _ => await RunProjectsAsync([.. runs.Select(project => new Sweep(project, LocalArgs(project), WholeReason(project)))], ct),
+            _ => await RunProjectsAsync([.. runs.Select(SweepOf)], ct),
         };
     }
 
@@ -228,7 +224,7 @@ internal sealed class MutationChanged(
         {
             if (!await IsTargetAsync(project, ct))
                 return;
-            if (path.EndsWith(testSuffix, StringComparison.Ordinal))
+            if (path.EndsWith(TestSubjects.TestSuffix, StringComparison.Ordinal))
                 SelectDeletedTest(project, path, paths);
             else if (!csharp)
                 RunWhole(project, path);
@@ -281,7 +277,7 @@ internal sealed class MutationChanged(
     }
 
     private string? SubjectOf(string project, string test, IReadOnlyList<string> deleted)
-        => TestSubjects.SubjectOf(Src, project, Path.GetFileName(test)[..^testSuffix.Length], deleted);
+        => TestSubjects.OfTest(Src, project, test, deleted);
 
     private void RunWhole(string folder, string path)
     {
@@ -299,9 +295,7 @@ internal sealed class MutationChanged(
     }
 
     private async Task<IReadOnlyList<string>> TargetsAsync(CancellationToken ct)
-        => targets ??= await scripts.TargetsAsync(root, ct) is [_, ..] listed
-            ? listed
-            : throw new ToolStopException("scripts/mutation-targets.sh listed no projects", 2);
+        => targets ??= await scripts.ListedAsync(root, ct);
 
     private async Task<bool> IsTargetAsync(string folder, CancellationToken ct)
         => (await TargetsAsync(ct)).Any(project => MutationSetup.FolderOf(project) == folder);
@@ -312,9 +306,9 @@ internal sealed class MutationChanged(
         var projects = await TargetsAsync(ct);
         return options.Mode switch
         {
-            MutationMode.Print => await PrintAsync(projects.Select(WholeArgs)),
+            MutationMode.Print => await PrintAsync(projects.Select(project => Sweep.OfAll(project, setup, reason).Args)),
             MutationMode.Matrix => await LinesAsync(PlanEntry.Json("full", projects.Select(project => WholeEntry(project, reason)))),
-            _ => await RunProjectsAsync([.. projects.Select(project => new Sweep(project, WholeArgs(project), reason))], ct),
+            _ => await RunProjectsAsync([.. projects.Select(project => Sweep.OfAll(project, setup, reason))], ct),
         };
     }
 
@@ -333,7 +327,7 @@ internal sealed class MutationChanged(
         var entries = runs
             .Select(project => WholeReason(project) is { } reason
                 ? WholeEntry(project, reason)
-                : Entry(project, "", ScopedArgs(project)))
+                : Entry(project, "", Sweep.Of(project, setup, FilesOf(project)).Args))
             .Concat(sinceRuns
                 .Where(project => !whole.ContainsKey(MutationSetup.FolderOf(project)))
                 .Select(project => Entry(project, " (changed tests)", SinceArgs(project))))
@@ -353,100 +347,14 @@ internal sealed class MutationChanged(
     private string? WholeReason(string project)
         => whole.TryGetValue(MutationSetup.FolderOf(project), out var paths) ? $"{unseen}: {Joined(paths)}" : null;
 
-    private IReadOnlyList<string> LocalArgs(string project) => WholeReason(project) is null ? ScopedArgs(project) : WholeArgs(project);
-
-    private List<string> WholeArgs(string project) => ["--project", Path.GetFileName(project), .. setup.Exclusions];
-
-    private List<string> ScopedArgs(string project)
-        => ["--project", Path.GetFileName(project), .. FilesOf(project).SelectMany(file => new[] { "-m", $"**/{file}" }), .. setup.Exclusions];
-
     private List<string> SinceArgs(string project)
         => ["--project", Path.GetFileName(project), $"--since:{mergeBase}", .. setup.Exclusions,
             .. FilesOf(project).SelectMany(file => new[] { "-m", $"!**/{file}" })];
 
-    /// <summary>
-    /// Runs the unit tests first, then <c>scripts/stryker-sweep.sh</c> over each project, one after another under the
-    /// heavy lock, each with a <c>TMPDIR</c> of its own; the worst exit status wins.
-    /// </summary>
-    /// <param name="sweeps">The Stryker runs.</param>
-    /// <param name="ct">A signal.</param>
-    private Task<int> RunProjectsAsync(IReadOnlyList<Sweep> sweeps, CancellationToken ct)
-        => recorder.RunAsync(
-            async () =>
-            {
-                if (!await UnitTestsPassAsync(sweeps.Select(sweep => sweep.Folder), ct))
-                {
-                    await LineAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
-                    return 1;
-                }
+    private Sweep SweepOf(string project)
+        => WholeReason(project) is { } reason ? Sweep.OfAll(project, setup, reason) : Sweep.Of(project, setup, FilesOf(project));
 
-                using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
-                var worst = 0;
-                foreach (var sweep in sweeps)
-                    worst = Math.Max(worst, await SweepAsync(sweep, temporary, ct));
-                return worst;
-            },
-            ct);
-
-    private async Task<int> SweepAsync(Sweep sweep, ScratchDirectory temporary, CancellationToken ct)
-    {
-        var name = Path.GetFileNameWithoutExtension(sweep.Project);
-        var own = Directory.CreateDirectory(Path.Combine(temporary.Path, name));
-        var step = new RecordedStep(sweep.Folder, MutationStep.Mutation, SweepPhases.Stryker)
-        {
-            Whole = sweep.Whole,
-            Files = sweep.Whole is null ? [.. FilesOf(sweep.Project).Select(file => src + file)] : [],
-            Inputs = () => InputsOf(sweep.Folder),
-            Results = () => new SweepReport(root, sweep.Folder).Results,
-        };
-        await LineAsync(output, $"== {name}");
-        var status = await recorder.StepAsync(step, shown => scripts.SweepAsync(root, step.Turn, sweep.Args, own.FullName, shown, ct), ct);
-        await LineAsync(output, $"== {name}: exit {status}");
-        return status;
-    }
-
-    /// <summary>Whether every unit test passes: those of <paramref name="projects"/>, or the whole suite for <c>--all</c>.</summary>
-    /// <param name="projects">The folders of the projects to mutate.</param>
-    /// <param name="ct">A signal.</param>
-    private async Task<bool> UnitTestsPassAsync(IEnumerable<string> projects, CancellationToken ct)
-    {
-        if (options.All)
-        {
-            await LineAsync(output, "== unit tests");
-            return await TestsPassAsync(null, ct);
-        }
-
-        var passed = true;
-        foreach (var project in projects)
-        {
-            await LineAsync(output, $"== {project}: unit tests");
-            passed &= await TestsPassAsync(project, ct);
-        }
-
-        return passed;
-    }
-
-    private async Task<bool> TestsPassAsync(string? project, CancellationToken ct)
-    {
-        var step = new RecordedStep(project ?? "every project", MutationStep.UnitTests, SweepPhases.UnitTests)
-        {
-            Inputs = () => project is null ? ["src"] : InputsOf(project),
-        };
-        return await recorder.StepAsync(step, shown => scripts.UnitTestsAsync(root, project, shown, ct), ct) == 0;
-    }
-
-    /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests is built from: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include. A file a test opens by its path is not among them.</summary>
-    /// <param name="folder">The project's folder.</param>
-    private IReadOnlyList<string> InputsOf(string folder)
-        => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){src}*", .. MutationSetup.BuiltFrom(Src, folder).Select(built => src + built),
-            .. setup.TestInputs.Where(input => input.Value.Contains(folder)).Select(input => MutationSetup.Pathspec(input.Key))];
-
-    /// <summary>One Stryker run.</summary>
-    /// <param name="Project">The csproj path.</param>
-    /// <param name="Args">Its arguments.</param>
-    /// <param name="Whole">Why it mutates the whole project, or <c>null</c> when it does not.</param>
-    private sealed record Sweep(string Project, IReadOnlyList<string> Args, string? Whole)
-    {
-        public string Folder => MutationSetup.FolderOf(Project);
-    }
+    private async Task<int> RunProjectsAsync(IReadOnlyList<Sweep> sweeps, CancellationToken ct)
+        => (await runner.RunAsync(
+            new SweepPlan(root, setup, [.. (await TargetsAsync(ct)).Select(MutationSetup.FolderOf)], sweeps, options.All ? null : [.. sweeps.Select(sweep => sweep.Folder)], planned), ct)).ExitCode;
 }

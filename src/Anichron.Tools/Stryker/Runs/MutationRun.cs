@@ -11,8 +11,19 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="Seconds">How long it has run.</param>
 /// <param name="ExitCode">Its exit code, <see cref="Failed"/> when an error without one ended it, or <c>null</c> when a signal stopped it.</param>
 /// <param name="Steps">What it ran, in order.</param>
+/// <param name="MergeBase">The merge-base it planned from, or <c>null</c> when it has none or its stack plans without one.</param>
+/// <param name="Retest">What a retest rests on, or <c>null</c> for any other run.</param>
 internal sealed record MutationRun(
-    string Stack, DateTimeOffset Started, string? Branch, string Commit, string? Power, double Seconds, int? ExitCode, IReadOnlyList<MutationStep> Steps)
+    string Stack,
+    DateTimeOffset Started,
+    string? Branch,
+    string Commit,
+    string? Power,
+    double Seconds,
+    int? ExitCode,
+    IReadOnlyList<MutationStep> Steps,
+    string? MergeBase = null,
+    RetestOf? Retest = null)
 {
     public const string Backend = "backend";
     public const string Ui = "ui";
@@ -20,6 +31,13 @@ internal sealed record MutationRun(
     /// <summary>The exit code of a run or step that ended in an error without one of its own.</summary>
     public const int Failed = 1;
 }
+
+/// <summary>The scoped run a chain of retests began from, and what its retests have left out so far. The files are relative to the checkout.</summary>
+/// <param name="Started">When the scoped run started, in UTC.</param>
+/// <param name="Commit">Its HEAD.</param>
+/// <param name="Tests">The changed <c>*Tests.cs</c> files whose subjects no retest covered since.</param>
+/// <param name="Support">The changed test support files.</param>
+internal sealed record RetestOf(DateTimeOffset Started, string Commit, IReadOnlyList<string> Tests, IReadOnlyList<string> Support);
 
 /// <summary>One command of a run. Its files are relative to the checkout.</summary>
 /// <param name="Project">The project it tests or mutates.</param>
@@ -32,6 +50,7 @@ internal sealed record MutationRun(
 /// <param name="Machine">The machine's state while it ran.</param>
 /// <param name="Results">What came of its mutants, by file.</param>
 /// <param name="ExitCode">Its exit code, <see cref="MutationRun.Failed"/> when an error without one ended it, or <c>null</c> when a signal stopped it.</param>
+/// <param name="Uncommitted">The files of <see cref="RecordedStep.Compared"/> that differed from the run's commit when it started or ended, or <c>null</c> when none were asked for or they could not be read.</param>
 internal sealed record MutationStep(
     string Project,
     string Kind,
@@ -42,7 +61,8 @@ internal sealed record MutationStep(
     double ProcessorSeconds,
     IReadOnlyList<MachineSample> Machine,
     IReadOnlyList<FileResult> Results,
-    int? ExitCode)
+    int? ExitCode,
+    IReadOnlyList<string>? Uncommitted = null)
 {
     public const string UnitTests = "unit tests";
     public const string Mutation = "mutation";

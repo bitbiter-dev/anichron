@@ -140,6 +140,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
             ("every project", "unit tests"), ("App", "mutation"), ("Other", "mutation"), ("Third", "mutation"));
         run.Steps.Skip(1).Select(step => step.Whole).Should().OnlyContain(reason => reason == "asked for with --all");
         PathspecsOf(0).Should().Equal("src");
+        ws.Recorded.Said.Should().BeEmpty();
     }
 
     [Fact]
@@ -161,6 +162,38 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         string[] other = [.. tools, ":(glob)src/*", "src/Other"];
         PathspecsOf(1).Should().Equal(other);
         PathspecsOf(2).Should().Equal(app);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--all")]
+    public async Task ARun_IsRecordedWithTheMergeBaseItPlannedFrom(params string[] arguments)
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+
+        await ws.RunAsync(["--base", "base", .. arguments]);
+
+        ws.Recorded.Run.MergeBase.Should().Be(FakeMutationGit.MergeBase);
+        ws.Recorded.Run.Retest.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task EveryStep_RecordsWhatIsUncommittedInProjectsItDoesNotSweepToo()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+
+        await ws.RunAsync("--base", "base");
+
+        ws.Recorded.Compared.Should().HaveCount(4).And.AllSatisfy(pathspecs => pathspecs.Should().Equal(
+            ".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", ":(glob)src/*", "src/App", "src/App.Tests.Unit", "src/Other", "src/Third"));
+    }
+
+    [Fact]
+    public async Task TheFullSweep_NeedsNoMergeBase()
+    {
+        (await ws.RunAsync("--all")).ExitCode.Should().Be(0);
+
+        ws.Recorded.Run.MergeBase.Should().BeNull();
     }
 
     [Theory]
