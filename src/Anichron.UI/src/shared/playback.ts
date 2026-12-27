@@ -128,7 +128,7 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
     };
   };
   let position = at(start);
-  let paused = false;
+  let pausedUntil: 'played' | 'moved' | null = null;
   let muted = true;
   let resumed = false;
   const resumedClock = createClock(() => {
@@ -153,15 +153,19 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
   }
 
   return {
-    playing: (): Playing => ({ ...position, paused, muted, resumed }),
+    playing: (): Playing => ({ ...position, paused: pausedUntil !== null, muted, resumed }),
     resumedClock,
     settle,
     enter(place: At) {
       position = at(place);
       resumed = false;
+      if (pausedUntil === 'moved') pausedUntil = null;
     },
     unpause() {
-      paused = false;
+      pausedUntil = null;
+    },
+    pauseUntilMoved() {
+      pausedUntil ??= 'moved';
     },
     play(by: PlayedBy) {
       if (memoryKind(position.kind).liveButton && position.load === 'shown')
@@ -173,8 +177,8 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
     events: {
       togglePause: () => {
         update(() => {
-          paused = !paused;
-          resumed = !paused;
+          resumed = pausedUntil !== null;
+          pausedUntil = resumed ? null : 'played';
           resumedClock.set(resumedMilliseconds);
         });
       },

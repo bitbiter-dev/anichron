@@ -71,7 +71,7 @@ function RemovedViewer({ screen }: { screen: RemovedScreen }) {
 function Caption({ path, reason }: { path: string; reason: ReturnType<typeof reasonOf> }) {
   const { t } = useTranslation();
   return (
-    <p className="flex min-h-11 w-full flex-col justify-center text-small font-semibold">
+    <p className="text-small font-semibold">
       <span className="block truncate">{path}</span>
       <span className="block font-normal">{t(reason.key)}</span>
       <span className="block font-normal">{t(reason.when.key, reason.when)}</span>

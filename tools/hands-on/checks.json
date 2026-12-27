@@ -336,10 +336,10 @@
         },
         {
           "id": "story.top-spacing",
-          "text": "In a story, there is a clear gap under the progress bar, and a Live Photo's or a burst's pill sits under the title.",
+          "text": "In a story, there is a clear gap under the progress bar, the two-line title and the pause and close buttons share one centre line, and a Live Photo's or a burst's pill sits under the title. In a burst's frames and a memory opened from Hidden, Removed and Undated, the title and the buttons share one centre line too.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": false,
-          "refs": ["#972"]
+          "refs": ["#972", "#1368"]
         },
         {
           "id": "story.rests-on-last",
@@ -350,10 +350,10 @@
         },
         {
           "id": "story.interactions",
-          "text": "Star and like a memory, close the story and reopen it: both are kept. Hide one: the toast clears the action pill, and Undo brings the memory back.",
+          "text": "Star a memory: the story pauses, a video too, until Play, or a tap or swipe to the next memory, which plays. Like one: the same. Take a star or a like back while the story plays: it plays on. Close the story and reopen it: what is starred and liked is kept. Hide one: the toast clears the action pill, and Undo brings the memory back.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#539", "#656"]
+          "refs": ["#539", "#656", "#1368"]
         },
         {
           "id": "story.year-push",
@@ -429,10 +429,10 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows.",
+          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and so does tapping the burst's, with no frames opening. Holding the burst or pressing the pause button still pauses it. Tapping a photo's middle on any day moves on too. No pause circle shows.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666", "#972"]
+          "refs": ["#666", "#972", "#1368"]
         },
         {
           "id": "video.long",

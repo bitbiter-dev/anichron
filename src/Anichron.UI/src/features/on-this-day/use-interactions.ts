@@ -12,6 +12,7 @@ import type { Place } from './story';
 
 interface StoryControls {
   shown: ShownMemory;
+  stay: () => void;
   hiding: (on: boolean) => Place;
   hide: (place?: Place) => Place;
   undo: (place: Place) => void;
@@ -81,6 +82,7 @@ export function useInteractions(date: string, story: StoryControls) {
     toasts,
     toggle: (flag: Reaction) => (on: boolean) => {
       send(story.shown.cover, { [flag]: on });
+      if (on) story.stay();
     },
     toggleFrame: (frame: Memory) => (flag: Reaction) => (on: boolean) => {
       send(frame, { [flag]: on });

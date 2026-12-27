@@ -329,17 +329,17 @@ export function ViewerTop({
       className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2 bg-linear-to-b from-player/60 px-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-6 transition-opacity"
     >
       {children}
-      <div className="flex items-start">
-        <div className="flex min-w-0 flex-1 flex-col items-start">
-          {title}
-          <div className="flex gap-2">
-            <LiveButton shown={live.shown} live={live.state} play={live.play} />
-            {burst && <BurstBadge {...burst} />}
+      <div>
+        <div className="flex items-center">
+          <div className="min-w-0 flex-1">{title}</div>
+          <div style={{ visibility: controls }} className="pointer-events-auto flex">
+            {extra}
+            <CloseButton close={close} focusOnOpen={closeFocused} />
           </div>
         </div>
-        <div style={{ visibility: controls }} className="pointer-events-auto flex">
-          {extra}
-          <CloseButton close={close} focusOnOpen={closeFocused} />
+        <div className="flex gap-2">
+          <LiveButton shown={live.shown} live={live.state} play={live.play} />
+          {burst && <BurstBadge {...burst} />}
         </div>
       </div>
     </m.div>

@@ -165,6 +165,7 @@ export function useStory(
     togglePause: story.togglePause,
     toggleSound: story.toggleSound,
     replay: story.replay,
+    stay: story.stay,
     landed: story.landed,
     slid: story.slid,
     leaving: turn && leavingFrom(turn, left as ShownMemory),

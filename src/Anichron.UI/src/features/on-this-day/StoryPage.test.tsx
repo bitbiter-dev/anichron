@@ -1554,6 +1554,24 @@ describe('a video', () => {
       expect(button('Play')).toBeVisible();
     });
 
+    it('pauses when starred, showing its pause circle, and plays on from a tap in the middle', async () => {
+      server.use(interactionAnswers([]));
+      await openVideo();
+      await fire('playing');
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      await user().click(button('Star'));
+      expect(circleOf()).toBe('paused');
+      expect(pause).toHaveBeenCalled();
+      expect(play).not.toHaveBeenCalled();
+
+      await user().click(middle());
+      expect(circleOf()).toBe('resumed');
+      expect(button('Pause')).toBeVisible();
+      expect(play).toHaveBeenCalled();
+    });
+
     it('toggles once on Enter on the focused pause button', async () => {
       await openVideo();
       await fire('playing');
@@ -4123,18 +4141,86 @@ describe('starring, liking and hiding', () => {
     expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('neither moves nor restarts the story when a control is pressed', async () => {
+  const starred = { starred: true, liked: true, hidden: false, displayWeight: 1 };
+
+  it.each(['Star', 'Like'])(
+    '%s turned on pauses the story, which plays on from where it stopped with Play',
+    async (name) => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await advance(4000);
+
+      await user().click(button(name));
+      await advance(30_000);
+      expect(showing()).toBe(preview(ids.a2025));
+      expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
+
+      await user().click(button('Play'));
+      await advance(999);
+      expect(showing()).toBe(preview(ids.a2025));
+      await advance(1);
+      expect(showing()).toBe(preview(ids.b2025));
+    },
+  );
+
+  it.each(['Star', 'Like'])('%s turned off lets the story play on', async (name) => {
+    years = [
+      yearGroup(2025, memory(ids.a2025, 2025, { interaction: starred }), memory(ids.b2025, 2025)),
+    ];
     await openStory('/day/2026-11-11?year=2025');
     await shown();
     await advance(4000);
 
-    await user().click(button('Star'));
-    await user().click(button('Like'));
-    await advance(999);
+    await user().click(button(name));
 
+    expect(button('Pause')).toBeVisible();
+    await advance(999);
     expect(showing()).toBe(preview(ids.a2025));
     await advance(1);
     expect(showing()).toBe(preview(ids.b2025));
+  });
+
+  it.each([
+    ['a tap on an edge', () => user().click(button('Next'))],
+    ['a tap in the middle', () => user().click(middle())],
+    ['a swipe', () => swipe(-200, 0)],
+  ])('plays on from the next memory after %s once a star paused it', async (_, move) => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Star'));
+
+    await move();
+    await shown();
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(button('Pause')).toBeVisible();
+    await advance(5000);
+    expect(showing()).toBe(preview(ids.a2023));
+  });
+
+  it('stays paused through a star and a move when the pause button paused it', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Pause'));
+
+    await user().click(button('Star'));
+    expect(button('Play')).toBeVisible();
+    await user().click(button('Next'));
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(button('Play')).toBeVisible();
+  });
+
+  it('stays paused through a move when the pause button paused it after a star and Play', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Star'));
+    await user().click(button('Play'));
+    await user().click(button('Pause'));
+
+    await user().click(button('Next'));
+
+    expect(button('Play')).toBeVisible();
   });
 
   it('shows its toasts in the dark glass, over the player that is black in both themes', async () => {
@@ -4909,29 +4995,38 @@ describe('a burst', () => {
     });
   });
 
-  it('only pauses on a middle tap, opening nothing', async () => {
+  it('moves to the next memory on a middle tap, opening nothing', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     await user().click(middle());
-    await advance(30_000);
 
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(button('Pause')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(opened).toEqual([]);
+  });
+
+  it('pauses while held and from the pause button', async () => {
+    const pointer = user();
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    await pointer.pointer({ keys: '[MouseLeft>]', target: middle() });
+    await advance(30_000);
+    await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
     expect(showing()).toBe(preview(ids.a2025));
-    expect(button('Play')).toBeVisible();
 
-    await user().click(middle());
-
-    expect(button('Pause')).toBeVisible();
-    expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
+    await user().click(button('Pause'));
+    await advance(30_000);
+    expect(showing()).toBe(preview(ids.a2025));
   });
 
   it('shows its badge under the title, its icon, Burst with its frame count and a chevron, and no button at the bottom', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
-    const top = screen.getByRole('status').closest('.flex-col')?.parentElement as HTMLElement;
+    const top = screen.getByRole('status').closest('.pointer-events-none') as HTMLElement;
     expect(within(top).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveTextContent(
       /^Burst \(3\)$/,
     );
@@ -5456,7 +5551,7 @@ describe('a burst', () => {
     expect(counter()).toHaveTextContent('3 / 3');
   });
 
-  it('pauses on Enter, opening its frames only from its badge', async () => {
+  it('moves on from Enter, opening its frames only from its badge', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
     act(() => {
@@ -5464,8 +5559,9 @@ describe('a burst', () => {
     });
 
     await user().keyboard('{Enter}');
-    expect(button('Play')).toBeVisible();
+    expect(showing()).toBe(preview(ids.b2025));
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    await user().click(button('Previous'));
     act(() => {
       badge(3).focus();
     });
