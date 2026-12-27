@@ -88,6 +88,8 @@ internal static class ArchitectureRules
     private const string ThumbnailMatcher = @"^Anichron\.Worker\.Bursts\.OrbThumbnailMatcher(\+.*)?$";
     private const string OriginalFiles = @"^Anichron\.Worker\.Files\.ProcOriginalFiles(\+.*)?$";
     private const string CompactPreviews = @"^Anichron\.Worker\.CompactPreviews\.CompactPreviewHandler(\+.*)?$";
+    private const string ImageProxies = @"^Anichron\.Worker\.Ingestion\.Middlewares\.ImageProxyMiddleware(\+.*)?$";
+    private const string ProxyRootProbe = @"^Anichron\.Worker\.Startup\.ProxyRootCheck(\+.*)?$";
     private const string ReadsByPath =
         @" (System\.IO\.(Abstractions\.I)?File(Info)?::(Open(?!Write\()|Read|Copy)"
         + @"|System\.IO\.(FileStream|StreamReader)::\.ctor\(System\.String"
@@ -96,10 +98,18 @@ internal static class ArchitectureRules
         + @"|Anichron\.Worker\.Files\.LinuxFiles::OpenForReading\()";
     private const string FileSystemTypes =
         @"^System\.IO\.(Abstractions\..+|MemoryMappedFiles\..+|(File|Directory)(Info)?|DriveInfo|FileStream"
-        + @"|FileSystem(Info|Watcher)|RandomAccess|Enumeration\..+)$";
-    private const string StreamsByPath = @" System\.IO\.Stream(Reader|Writer)::\.ctor\(System\.String";
+        + @"|FileSystem(Info|Watcher)|RandomAccess|Enumeration\..+)$|^Microsoft\.Extensions\.FileProviders\.PhysicalFileProvider$";
+    private const string UsesAPath =
+        @" (System\.IO\.Stream(Reader|Writer)::\.ctor\(System\.String"
+        + @"|System\.IO\.Path::Exists\("
+        + @"|System\.Xml\.\S+::(Load|Save|Create)\(System\.String"
+        + @"|Microsoft\.AspNetCore\.Http\.(Typed)?Results::(Physical|Virtual)?File\(System\.String"
+        + @"|Microsoft\.AspNetCore\.Http\.\S+::SendFileAsync\((Microsoft\.AspNetCore\.Http\.HttpResponse,\s*)?System\.String)";
     private const string PutsAFileAtAPath =
-        @" System\.IO\.(Abstractions\.I)?(File|Directory)(Info)?::(Move|Copy|Replace)(To)?\(";
+        @" System\.IO\.(Abstractions\.I)?(File|Directory|FileSystem)(Info)?::((Move|Copy|Replace)(To)?|Create(As)?(Symbolic|Hard)Link)\(";
+    private const string WritesByPath =
+        @" (System\.IO\.(Abstractions\.I)?File(Info)?::(Create(Text)?\(|WriteAll|Append|OpenWrite\()"
+        + @"|System\.IO\.StreamWriter::\.ctor\(System\.String)";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
 
@@ -126,7 +136,8 @@ internal static class ArchitectureRules
                 .And().FollowCustomPredicate(CallsRequireAdmin, "call RequireAdmin")
                 .Should().ResideInNamespace(AdminNamespace)),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
-            PutsNoFileAtAPath(Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter))),
+            PutsNoFileAtAPath(Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter))
+                .And(WorkerWritesNoFileByPathBeyond(MayWriteByPath))),
         new(WorkerOpensOriginalsOnlyThroughOriginalFiles, WorkerOpensNoFileByPathBeyond(MayOpenByPath)),
         new(LoggingIsSourceGenerated,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
@@ -243,31 +254,48 @@ internal static class ArchitectureRules
     public static IArchRule ReadsNoFileSystem(GivenTypesConjunction subjects)
         => subjects.Should().NotDependOnAnyTypesThat().HaveFullNameMatching(FileSystemTypes)
             .AndShould().FollowCustomCondition(
-                type => CallsNone(type, StreamsByPath), "open no file by path", "opens a file by path");
+                type => CallsNone(type, UsesAPath), "reach no file by path", "reaches a file by path");
 
     public static IArchRule WritesNoMedia(GivenTypesConjunction subjects)
-        => subjects.Should().NotDependOnAny(
-            typeof(IMediaAssetRepository), typeof(IBurstRepository), typeof(IIngestionFailureRepository));
+        => subjects.Should().NotDependOnAny(MediaRepositories).AndShould().NotDependOnAny(MediaEntities);
 
     public static IArchRule TouchesNoMediaEntity(GivenTypesConjunction subjects)
-        => subjects.Should().NotDependOnAny(
-            typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(Burst), typeof(BurstCheck),
-            typeof(AssetInteraction), typeof(IngestionFailure));
+        => subjects.Should().NotDependOnAny(MediaEntities).AndShould().NotDependOnAny(typeof(AssetInteraction));
+
+    private static Type[] MediaRepositories
+        => [typeof(IMediaAssetRepository), typeof(IBurstRepository), typeof(IIngestionFailureRepository),
+            typeof(EfMediaAssetRepository), typeof(EfBurstRepository), typeof(EfIngestionFailureRepository)];
+
+    private static Type[] MediaEntities
+        => [typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(Burst), typeof(BurstCheck), typeof(IngestionFailure)];
 
     public static IArchRule PutsNoFileAtAPath(GivenTypesConjunction subjects)
         => subjects.Should().FollowCustomCondition(
-            type => CallsNone(type, PutsAFileAtAPath), "move, copy or replace no file or directory",
-            "moves, copies or replaces a file or directory");
+            type => CallsNone(type, PutsAFileAtAPath), "move, copy, replace or link no file or directory",
+            "moves, copies, replaces or links a file or directory");
+
+    public static IReadOnlyList<string> MayWriteByPath => [ImageProxies, CompactPreviews, ProxyRootProbe];
+
+    public static IArchRule WritesNoFileByPath(GivenTypesConjunction subjects)
+        => subjects.Should().FollowCustomCondition(
+            type => CallsNone(type, WritesByPath), "write no file by path", "writes a file by path");
+
+    public static IArchRule WorkerWritesNoFileByPathBeyond(IEnumerable<string> exempt)
+        => WritesNoFileByPath(WorkerTypesBeyond(exempt));
+
+    private static GivenTypesConjunction WorkerTypesBeyond(IEnumerable<string> exempt)
+        => exempt.Aggregate(
+            Types().That().ResideInAssembly(WorkerAssembly),
+            (types, name) => types.And().DoNotHaveFullNameMatching(name));
 
     public static IArchRule HasNoDataAnnotations(GivenTypesConjunction subjects)
-        => subjects.Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^System\.ComponentModel\.DataAnnotations(\..*)?$");
+        => subjects.Should().NotDependOnAnyTypesThat()
+            .ResideInNamespaceMatching(@"^(System\.ComponentModel\.DataAnnotations|Microsoft\.EntityFrameworkCore)(\..*)?$");
 
     public static IReadOnlyList<string> MayOpenByPath => [OriginalFiles, ThumbnailMatcher, CompactPreviews];
 
     public static IArchRule WorkerOpensNoFileByPathBeyond(IEnumerable<string> exempt)
-        => exempt.Aggregate(
-                Types().That().ResideInAssembly(WorkerAssembly),
-                (types, name) => types.And().DoNotHaveFullNameMatching(name))
+        => WorkerTypesBeyond(exempt)
             .Should().FollowCustomCondition(type => CallsNone(type, ReadsByPath), "open no file by path", "opens a file by path");
 
     public static IArchRule ReadsNoMedia(Func<IType, bool> subjects, string description)
