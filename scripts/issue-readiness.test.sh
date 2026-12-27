@@ -71,7 +71,8 @@ check 'an ADR link counts as the design' 0 '' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\nSee docs/adr/0006-design-before-implementation.md')"
 check 'a comment that is not an agent brief does not count' 1 'First caller' \
   "$(issue 300 ready-for-agent 'Original report.' $'**First caller:** someone\n**Design:** Design: not needed because reasons given.')"
-brief=$'## Agent Brief\n\n**First caller:** CI\n**Design:** not needed because it is docs only.'
+parts=$'**First caller:** CI\n**Design:** not needed because it is docs only.'
+brief=$'## Agent Brief\n\n**Desired behavior:**\nThe player stops at the end.\n\n'"$parts"
 check "another account's agent brief does not count" 1 'First caller' "$(association=NONE issue 300 ready-for-agent 'Original report.' "$brief")"
 check "a comment of no known author does not count" 1 'First caller' \
   "$(issue 300 ready-for-agent 'Original report.' "$brief" | jq 'del(.comments[].authorAssociation)')"
@@ -79,6 +80,44 @@ check "another account's body does not count" 1 'by the repository owner'"'"'s a
 check "both parts are missing from another account's body" 1 $'comment by the repository owner\'s account, as another account opened the issue\nDesign: ' \
   "$(author=mira issue 300 ready-for-agent "$complete")"
 check "the owner's agent brief makes another account's issue ready" 0 '' "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief")"
+check "a brief without a requirement leaves another account's issue unready" 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts")"
+check 'an empty requirement is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n\n'"$parts")"
+check 'an empty requirement in a list is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n- **Desired behavior:**\n- **First caller:** CI\n- **Design:** not needed because it is docs only.')"
+check 'an empty requirement section is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\n## Notes\nNone.')"
+check 'a requirement section holding only other fields is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n## Desired behavior\n\n'"$parts")"
+while IFS= read -r empty; do
+  check "a requirement of only '$empty' is missing" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n'"$empty"$'\n\n'"$parts")"
+done <<'EMPTY'
+<!-- fill in -->
+---
+-
+### On pause
+**Out of scope** the export
++ **Category:** bug
+1. **Summary:** the player
+EMPTY
+check 'a requirement of only a comment over two lines is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n<!-- fill\nin -->\n\n'"$parts")"
+check "a requirement in another account's comment does not count" 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts" "$brief" | jq '.comments[1].authorAssociation = "NONE"')"
+check 'a requirement on the line of its field counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:** the player stops.\n'"$parts")"
+check 'a requirement that opens with bold text counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:**\n**Always** stop.\n\n'"$parts")"
+check 'a requirement of labelled list items counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:**\n- **On pause:** the player stops\n\n'"$parts")"
+check 'a requirement under a subheading counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\n### On pause\nThe player stops.')"
+check 'a requirement in its own section counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\nThe player stops.')"
+check "a brief on the owner's own issue needs no requirement" 0 '' \
+  "$(issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts")"
 check "another account's body adds nothing to the owner's agent brief" 1 'Design' \
   "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**First caller:** CI')"
 check "another account's agent brief on its own issue does not count" 1 'First caller' \

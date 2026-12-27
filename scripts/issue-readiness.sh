@@ -6,7 +6,8 @@
 # .claude/docs/design-process.md ("What every issue carries") requires: a first
 # caller and a design part, in the issue body or in an `## Agent Brief` comment
 # the repository owner's account wrote. The body counts only when that account
-# or GitHub Actions opened the issue ("Whose comments count").
+# or GitHub Actions opened the issue ("Whose comments count"); on any other
+# issue the brief must state the requirement too.
 # A design part that names the Decision needs a non-empty `## Decision` there too.
 #
 # Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
@@ -44,7 +45,30 @@ part() {
   ' <<<"$texts"
 }
 
+# The text of every `**<name>:**` field and `## <name>` section, each up to the
+# next brief field or `##` heading, without subheadings and HTML comments.
+# Unlike `part`, it reads a field past its own line.
+field_block() {
+  jq -Rrs 'gsub("<!--[\\s\\S]*?-->"; "")' <<<"$texts" | awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
+    BEGIN {
+      marker = "^[[:space:]]*(([-*+]|[0-9]+[.])[[:space:]]+)?\\*\\*"
+      heading = "^##[[:space:]]+" name ":?[[:space:]]*$"
+      field = marker name ":?\\*\\*:?"
+      brief_field = marker "(category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?\\*\\*"
+    }
+    { line = tolower($0) }
+    line ~ heading { inside = 1; next }
+    line ~ field { inside = 1; match(line, field); print substr($0, RLENGTH + 1); next }
+    line ~ brief_field || /^##?[[:space:]]/ { inside = 0 }
+    inside && !/^###/
+  '
+}
+
 missing=()
+
+if [ "$own" != true ] && ! grep -q '[^[:space:][:punct:]]' <<<"$(field_block 'Desired behavior')"; then
+  missing+=('Requirement: a non-empty "**Desired behavior:**" field or "## Desired behavior" section')
+fi
 
 if ! grep -q '[^[:space:]]' <<<"$(part 'First caller')"; then
   missing+=('First caller: a non-empty "## First caller" section or "**First caller:**" field')
