@@ -82,7 +82,7 @@ public sealed class ArchitectureRulesTests
     [InlineData(typeof(PlantedTypes.LoadsAnXmlDocument))]
     [InlineData(typeof(PlantedTypes.ReadsXmlByPath))]
     [InlineData(typeof(PlantedTypes.AsksWhetherAPathExists))]
-    public void ATypeThatOpensFilesItself_BreaksApiReadsNoFileSystem(Type planted)
+    public void ATypeThatReachesFilesItself_BreaksApiReadsNoFileSystem(Type planted)
         => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().Equal(planted.FullName);
 
     [Theory]
