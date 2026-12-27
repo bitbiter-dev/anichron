@@ -149,7 +149,7 @@ test('a selection started by a long press and ended by going back leaves the scr
   const ids = (await assetsOfDay(request, token)).map(({ id }) => id);
   await setHidden(request, ids, true);
   try {
-    await page.setViewportSize({ width: 320, height: 360 });
+    await page.setViewportSize({ width: 320, height: 310 });
     await page.goto('/hidden');
     const control = (name: string) => page.getByRole('button', { name, exact: true });
     const select = control(text('select.select'));

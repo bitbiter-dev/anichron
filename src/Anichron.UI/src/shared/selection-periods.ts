@@ -2,12 +2,12 @@ import type { RouterHistory } from '@tanstack/react-router';
 import { selectionEntry } from './selection-entry';
 
 export function createSelectionPeriods(history: RouterHistory) {
-  let entry = selectionEntry(history.location);
-  let period = 0;
+  let entry: string | undefined;
+  let period: object | undefined;
   return () => {
     const now = selectionEntry(history.location);
-    if (now !== entry) period++;
+    if (now !== entry) period = now === undefined ? undefined : {};
     entry = now;
-    return now === undefined ? undefined : period;
+    return period;
   };
 }

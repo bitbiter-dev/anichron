@@ -319,7 +319,7 @@ export function createAppRouter(
   const history = makeHistory();
   const toasts = createToasts();
   const settings = createSettings(api, sources.tabs, toasts);
-  let scrolls = true;
+  let scrolls: boolean;
   const router = createRouter({
     routeTree: routeTree(),
     history,

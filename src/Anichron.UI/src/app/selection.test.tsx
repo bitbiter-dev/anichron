@@ -116,10 +116,12 @@ describe.each(screens)(
 
     async function reloadedWhileSelecting() {
       const history = browserHistoryAt('/settings');
-      history.push(path);
-      history.flush();
-      history.push(selectingPath, { overScreen: true });
-      history.flush();
+      const { unmount } = renderApp('/settings', { history });
+      await user().click(await screen.findByRole('link', { name: stack }));
+      await heading();
+      await screen.findByRole('button', { name: 'Select' });
+      await startSelecting();
+      unmount();
       renderApp(selectingPath, { history });
       await browserTraversal();
       await screen.findByRole('button', { name: 'Select' });
@@ -405,6 +407,21 @@ describe.each(screens)(
 
       await browserBack();
       await settings();
+      await waitFor(() => {
+        expect(scrollTo).toHaveBeenCalled();
+      });
+    });
+
+    it('scrolls the screen a tab goes to while it is on', async () => {
+      await openFromSettings();
+      await startSelecting();
+      await browserTraversal();
+      const scrollTo = vi.spyOn(window, 'scrollTo');
+
+      fireEvent.click(tab('Settings'));
+      await browserTraversal();
+      await settings();
+
       await waitFor(() => {
         expect(scrollTo).toHaveBeenCalled();
       });

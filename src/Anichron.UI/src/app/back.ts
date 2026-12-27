@@ -5,19 +5,18 @@ export type Back = ReturnType<typeof createBack>;
 export function createBack(history: RouterHistory) {
   const paths = new Map<number, string>();
   let landing: Promise<void> | undefined;
+  let land: (() => void) | undefined;
   const record = ({ pathname, state }: HistoryLocation) => paths.set(state.__TSR_index, pathname);
   record(history.location);
   history.subscribe(({ location }) => {
     landing = undefined;
     record(location);
+    land?.();
   });
 
   function travel(steps: number) {
     const landed = new Promise<void>((resolve) => {
-      const stop = history.subscribe(() => {
-        stop();
-        resolve();
-      });
+      land = resolve;
     });
     landing = landed;
     history.go(-steps);

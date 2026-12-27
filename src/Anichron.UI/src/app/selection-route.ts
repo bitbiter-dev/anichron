@@ -12,7 +12,7 @@ interface Entering {
 export function enterUnselected({ cause, context, location, search }: Entering) {
   if (cause !== 'enter' || !search.selecting) return undefined;
   if (location.state.overScreen) return context.back.leave();
-  throw redirect({ search: {} });
+  throw redirect({});
 }
 
 interface Place {
