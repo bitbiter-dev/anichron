@@ -62,14 +62,13 @@ void test('an admin screen importing a viewer, a tile or a hook that calls for m
     'shared/ui/MemoryImage',
     'shared/ui/PlayerControls',
     'shared/ui/PlayerDialog',
+    'shared/ui/PhotoTile',
     'shared/ui/PopFrame',
     'shared/ui/ProxyImage',
     'shared/ui/SelectableTile',
     'shared/ui/ThumbnailLink',
     'shared/ui/Viewer',
     'shared/use-browsing',
-    'shared/use-hidden-several',
-    'shared/use-hide-toggle',
     'shared/use-recovering',
   ];
   assert.deepEqual(await refused('admin-shows-no-media', views), views);

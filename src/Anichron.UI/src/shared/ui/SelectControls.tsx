@@ -39,7 +39,7 @@ export function SelectControls({ selecting, available }: SelectingProps & { avai
 }
 
 interface SelectionBarProps extends SelectingProps {
-  label: 'hidden.unhideCount' | 'removed.forgetCount' | 'undated.hideCount';
+  label: 'hidden.unhideCount' | 'removed.forgetCount';
   onPress: () => void;
 }
 

@@ -2,6 +2,7 @@ import {
   CalendarHeart,
   Eye,
   KeyRound,
+  type LucideIcon,
   Settings,
   ShieldUser,
   SquarePlus,
@@ -713,7 +714,13 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="List viewer">
         <State name="caption and action">
-          <ListViewerDemo />
+          <ListViewerDemo
+            caption="Taken 12 Nov 2019 · hidden 3 days ago"
+            action={{ icon: Eye, label: 'Unhide' }}
+          />
+        </State>
+        <State name="caption only">
+          <ListViewerDemo caption="Modified 20 Oct 2022" />
         </State>
       </States>
       <States title="Row">
@@ -1098,7 +1105,12 @@ function shown(memory: MemoryMedia) {
   return memory;
 }
 
-function ListViewerDemo() {
+interface ListViewerDemoProps {
+  caption: string;
+  action?: { icon: LucideIcon; label: string };
+}
+
+function ListViewerDemo({ caption, action }: ListViewerDemoProps) {
   const [opened, setOpened] = useState<number | null>(null);
   const close = () => {
     setOpened(null);
@@ -1115,8 +1127,8 @@ function ListViewerDemo() {
       <ListViewer
         label="Hidden"
         screen={{ items: [tileMemory], opened, close, move: () => undefined, memoryOf: shown }}
-        title={() => <ViewerCaption>Taken 12 Nov 2019 · hidden 3 days ago</ViewerCaption>}
-        action={() => ({ icon: Eye, label: 'Unhide', onPress: close })}
+        title={() => <ViewerCaption>{caption}</ViewerCaption>}
+        action={action && (() => ({ ...action, onPress: close }))}
       />
     </>
   );
