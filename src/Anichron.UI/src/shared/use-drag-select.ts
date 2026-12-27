@@ -26,8 +26,8 @@ interface Drag<Base> {
   scrolling?: ReturnType<typeof setInterval>;
 }
 
-export function edgeDirection(y: number, height: number) {
-  if (y < edgePixels) return -1;
+export function edgeDirection(y: number, top: number, height: number) {
+  if (y < top + edgePixels) return -1;
   return y > height - edgePixels ? 1 : 0;
 }
 
@@ -57,6 +57,7 @@ function createDrag<Base>() {
   let drag: Drag<Base> | null = null;
   let claimed: boolean | undefined;
   let list: HTMLElement | null = null;
+  let controls: HTMLElement | null = null;
 
   function follow(current: Drag<Base>) {
     const index = rowAt(current.x, current.y);
@@ -70,7 +71,8 @@ function createDrag<Base>() {
 
   function steer(current: Drag<Base>) {
     clearInterval(current.scrolling);
-    const direction = edgeDirection(current.y, innerHeight);
+    const { bottom } = (controls as HTMLElement).getBoundingClientRect();
+    const direction = edgeDirection(current.y, bottom, innerHeight);
     if (direction === 0) return;
     const { pixels, every } = autoScroll(direction, reducesMotion(), innerHeight);
     current.scrolling = setInterval(() => {
@@ -149,6 +151,9 @@ function createDrag<Base>() {
       list = node;
       return end;
     },
+    attachControls: (node: HTMLElement | null) => {
+      controls = node;
+    },
     pressStart: () => {
       claimed = false;
     },
@@ -166,6 +171,7 @@ export function useDragSelect<Base>(target: DragTarget<Base>) {
 
   return {
     attach: drag.attach,
+    attachControls: drag.attachControls,
     handle,
     hold: (index: number) => {
       drag.begin(target, target.hold(index), index, NaN, NaN);

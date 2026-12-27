@@ -4,12 +4,38 @@ export type Back = ReturnType<typeof createBack>;
 
 export function createBack(history: RouterHistory) {
   const paths = new Map<number, string>();
+  let travelling = false;
   const record = ({ pathname, state }: HistoryLocation) => paths.set(state.__TSR_index, pathname);
   record(history.location);
-  history.subscribe(({ location }) => record(location));
+  history.subscribe(({ location }) => {
+    travelling = false;
+    record(location);
+  });
+
+  function travel(steps: number) {
+    travelling = true;
+    return new Promise<void>((landed) => {
+      const stop = history.subscribe(() => {
+        stop();
+        landed();
+      });
+      history.go(-steps);
+    });
+  }
+
   return {
-    to(parent: string, href = parent) {
-      if (paths.get(history.location.state.__TSR_index - 1) === parent) history.back();
+    leave: () => travel(1),
+    to: (parent: string, href = parent) => {
+      if (travelling) return;
+      const { pathname, state } = history.location;
+      const index = state.__TSR_index;
+      let first = index;
+      while (pathname !== parent && paths.get(first - 1) === pathname) first--;
+      if (paths.get(first - 1) === parent) void travel(index - first + 1);
+      else if (first < index)
+        void travel(index - first).then(() => {
+          history.replace(href);
+        });
       else history.replace(href);
     },
   };

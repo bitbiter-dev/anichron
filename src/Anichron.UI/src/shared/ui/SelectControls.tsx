@@ -1,39 +1,61 @@
+import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useChangedSinceMount } from '../changed';
 import type { Selecting } from '../use-selecting';
 import { ActionBar } from './ActionBar';
 import { Button } from './Button';
-import { TopBarSlot } from './TopBarSlot';
+import { glassButton } from './CloseButton';
 
 interface SelectingProps {
   selecting: Selecting;
 }
 
-export function SelectControls({ selecting, available }: SelectingProps & { available: boolean }) {
+interface SelectControlsProps extends SelectingProps {
+  available: boolean;
+  loading: boolean;
+}
+
+const pill = `${glassButton} pointer-events-auto px-4`;
+
+export function SelectControls({ selecting, available, loading }: SelectControlsProps) {
+  if (!available && !loading) return null;
+  return (
+    <ControlsRow attach={selecting.drag.attachControls} selecting={selecting.select.selecting}>
+      {available && <Controls selecting={selecting} />}
+    </ControlsRow>
+  );
+}
+
+interface ControlsRowProps {
+  attach: (row: HTMLElement | null) => void;
+  selecting: boolean;
+  children: ReactNode;
+}
+
+function ControlsRow({ attach, selecting, children }: ControlsRowProps) {
+  return (
+    <div
+      ref={attach}
+      data-selecting={selecting || undefined}
+      className="pointer-events-none z-1 flex min-h-11 items-center data-selecting:sticky data-selecting:top-(--select-row-top)"
+    >
+      {children}
+    </div>
+  );
+}
+
+function Controls({ selecting: { select, selectAll } }: SelectingProps) {
   const { t } = useTranslation();
-  const { select, selectAll } = selecting;
-  if (!select.selecting)
-    return (
-      available && (
-        <TopBarSlot side="trailing">
-          <Button variant="secondary" onPress={select.start} className="px-3">
-            {t('select.select')}
-          </Button>
-        </TopBarSlot>
-      )
-    );
   return (
     <>
-      <TopBarSlot side="leading">
-        <Button variant="secondary" onPress={selectAll.press} className="px-3">
-          {t(selectAll.deselects ? 'select.deselectAll' : 'select.selectAll')}
+      {select.selecting && (
+        <Button variant="secondary" onPress={selectAll.press} className={pill}>
+          {t(selectAll.label)}
         </Button>
-      </TopBarSlot>
-      <TopBarSlot side="trailing">
-        <Button variant="secondary" onPress={select.cancel} className="px-3">
-          {t('cancel')}
-        </Button>
-      </TopBarSlot>
+      )}
+      <Button variant="secondary" onPress={select.turn.press} className={`${pill} ml-auto`}>
+        {t(select.turn.label)}
+      </Button>
     </>
   );
 }

@@ -8,6 +8,7 @@ interface ForgetEvents {
   sent: (ids: readonly string[]) => void;
   refused: () => void;
   done: () => void;
+  during: boolean;
 }
 
 export function useForget(on: ForgetEvents) {
@@ -32,6 +33,7 @@ export function useForget(on: ForgetEvents) {
       values: { count: ids.length },
     }),
     (ids) => void forget(ids),
+    on.during,
   );
   return {
     ask: (ids: readonly string[]) => () => {

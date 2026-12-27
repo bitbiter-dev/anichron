@@ -30,13 +30,17 @@ export function RemovedPage() {
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-2 p-4">
       <ListTitle title={t('removed.title')} about={t('removed.about')} total={screen.total} />
+      <SelectControls
+        selecting={screen}
+        available={screen.rows.length > 0}
+        loading={screen.loading}
+      />
       {screen.loading && <RowSkeletons count={6} />}
       <Rows screen={screen} />
       {screen.loadingMore && <RowSkeletons count={1} />}
       <Sentinel key={screen.rows.length} attach={screen.attach} />
       <MoreFailed paged={screen} message="removed.failedMore" className="py-2" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-      <SelectControls selecting={screen} available={screen.rows.length > 0} />
       <SelectionBar
         selecting={screen}
         label="removed.forgetCount"
@@ -126,7 +130,7 @@ interface RowViewProps {
 }
 
 const rowViewStyles = tv({
-  base: 'rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left data-selecting:touch-pan-y',
+  base: 'rounded-sm flex w-full cursor-default items-center gap-3 py-1 text-left data-selecting:touch-pan-y data-selecting:scroll-mt-(--below-select-row)',
   variants: focusVariant,
 });
 

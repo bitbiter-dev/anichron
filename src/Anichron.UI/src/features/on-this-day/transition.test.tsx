@@ -93,10 +93,10 @@ function heldDay(date: string, years: ReturnType<typeof yearGroup>[]) {
 }
 
 function springsBackOnBack() {
-  const back = window.history.back.bind(window.history);
-  vi.spyOn(window.history, 'back').mockImplementation(() => {
+  const go = window.history.go.bind(window.history);
+  vi.spyOn(window.history, 'go').mockImplementation((steps) => {
     storyBox = fullScreen;
-    back();
+    go(steps);
   });
 }
 

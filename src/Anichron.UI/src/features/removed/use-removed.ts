@@ -4,8 +4,8 @@ import { mediaOf, removedQuery, rowOf } from './removed';
 import { useForget } from './use-forget';
 
 export function useRemoved() {
-  const { api } = useRouter().options.context;
-  const list = useSelectableList(removedQuery(api), mediaOf, 'removed.failed');
+  const { api, back } = useRouter().options.context;
+  const list = useSelectableList(removedQuery(api), mediaOf, 'removed.failed', back.to);
   const { query, items, paging } = list;
   const rows = items.map(rowOf);
 
@@ -15,7 +15,8 @@ export function useRemoved() {
       paging.drop(sent);
     },
     refused: () => void query.refetch(),
-    done: list.select.cancel,
+    done: list.select.end,
+    during: list.select.selecting,
   });
 
   return {

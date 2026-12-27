@@ -23,12 +23,16 @@ export function HiddenPage() {
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
       <ListTitle title={t('hidden.title')} about={t('hidden.about')} total={screen.total} />
+      <SelectControls
+        selecting={screen}
+        available={screen.items.length > 0}
+        loading={screen.loading}
+      />
       {screen.loading && <SectionSkeleton />}
       <Sections screen={screen} />
       <Sentinel key={screen.items.length} attach={screen.attach} />
       <MoreFailed paged={screen} message="hidden.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-      <SelectControls selecting={screen} available={screen.items.length > 0} />
       <SelectionBar
         selecting={screen}
         label="hidden.unhideCount"

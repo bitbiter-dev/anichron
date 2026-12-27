@@ -619,10 +619,10 @@
         },
         {
           "id": "hidden-removed.drag-select",
-          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, every thumbnail passed is selected, and touch scrolling doesn't fight it.",
+          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, upwards from just below Select all and Cancel, which stay in view; every thumbnail passed is selected, and touch scrolling doesn't fight it.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#634"]
+          "refs": ["#634", "#1367"]
         },
         {
           "id": "hidden-removed.tick-motion",
@@ -661,10 +661,17 @@
         },
         {
           "id": "hidden-removed.long-press",
-          "text": "Long-press a thumbnail in Hidden: selection starts with it selected, and no system menu opens.",
+          "text": "Scroll down in Hidden and long-press a thumbnail: selection starts with it selected, the page stays where it is, Select all and Cancel show under the top bar, and no system menu opens.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#634"]
+          "refs": ["#634", "#1367"]
+        },
+        {
+          "id": "hidden-removed.back-ends-selection",
+          "text": "Open Hidden from Settings, tap Select and go back with the device's own back (Android's back, the iPhone's edge swipe): the selection ends and Hidden stays, scrolled as it was. Back again opens Settings. The return button does the same.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app", "firefox-android"],
+          "blocking": true,
+          "refs": ["#1367"]
         },
         {
           "id": "hidden-removed.unhide-several",
@@ -682,10 +689,10 @@
         },
         {
           "id": "hidden-removed.select-all",
-          "text": "On Removed, Select all, then Deselect all: the count follows each; Cancel leaves selection.",
+          "text": "On Removed, tap Select above the list, Select all, then Deselect all: the count follows each. Cancel, in Select's place, ends the selection.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#634"]
+          "refs": ["#634", "#1367"]
         },
         {
           "id": "hidden-removed.forget",

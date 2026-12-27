@@ -5103,13 +5103,13 @@ describe('a burst', () => {
     it('goes back once when closed twice before the first close lands', async () => {
       await storyOverHome();
       await openDetails();
-      const back = vi.spyOn(window.history, 'back');
+      const go = vi.spyOn(window.history, 'go');
 
       fireEvent.click(returnButton());
       fireEvent.click(returnButton());
       await browserTraversal();
 
-      expect(back).toHaveBeenCalledOnce();
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
       expect(framesShut()).toBe(true);
       expect(story()).toBeVisible();
       expect(place()).toBe(storyPath);
