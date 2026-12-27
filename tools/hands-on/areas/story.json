@@ -72,7 +72,8 @@
       ]
     },
     {
-      "do": "Open a burst's frames, then a memory from Hidden, one from Undated and one from Removed.",
+      "do": "Open the `burst` case's frames, then a memory from Hidden, one from Undated and one from Removed.",
+      "setup": [["hide", "mira", "1"], ["delete"]],
       "refs": ["#972", "#1368"],
       "blocking": false,
       "checks": [
