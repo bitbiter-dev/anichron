@@ -737,7 +737,7 @@ describe('a tapped story closing', () => {
   it('starts from where a pull let go, the story staying there until it leaves', async () => {
     const { router } = renderApp('/', { history: browserHistoryAt('/') });
     await tapped(todayCard());
-    const leave = vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
+    const leave = vi.spyOn(router.history, 'go').mockImplementation(() => undefined);
     await drag(0, 400, middle(), 500);
     storyBox = pulledBox;
     const card = story().querySelector('[data-viewer]') as HTMLElement;
@@ -759,7 +759,7 @@ describe('a tapped story closing', () => {
   it('stays where it was let go when the pull caught it springing back', async () => {
     const { router } = renderApp('/', { history: browserHistoryAt('/') });
     await tapped(todayCard());
-    vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
+    vi.spyOn(router.history, 'go').mockImplementation(() => undefined);
     await drag(0, 100, middle(), 500);
     await letGo(100);
     await drag(0, 400, middle());

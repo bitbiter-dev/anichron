@@ -6,8 +6,6 @@ internal static class ImageCompleteness
 {
     private const byte markerPrefix = 0xFF;
     private const byte endOfImage = 0xD9;
-    private const int pngSignatureLength = 8;
-    private const uint pngChunkFraming = 12;
     private const int gifFlagsOffset = 10;
     private const int gifHeaderLength = 13;
     private const int gifImageLength = 10;
@@ -59,13 +57,11 @@ internal static class ImageCompleteness
 
     public static void EnsurePng(ReadOnlySpan<byte> png)
     {
-        var rest = png[pngSignatureLength..];
-        while (BinaryPrimitives.TryReadUInt32BigEndian(rest, out var length)
-               && (ulong)length + pngChunkFraming <= (ulong)rest.Length)
+        var rest = png[PngChunk.SignatureLength..];
+        while (PngChunk.TryTake(ref rest, out var type, out _))
         {
-            if (rest[4..8].SequenceEqual("IEND"u8))
+            if (type.SequenceEqual("IEND"u8))
                 return;
-            rest = rest[(int)(length + pngChunkFraming)..];
         }
 
         throw PngEndsEarly();
