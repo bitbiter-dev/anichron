@@ -20,8 +20,11 @@ internal static class AnswerKinds
 /// <param name="Kind">One of <see cref="AnswerKinds"/>.</param>
 internal sealed record Answer(string Kind)
 {
-    /// <summary>The reason of each check of an area that was skipped whole.</summary>
+    /// <summary>The reason of each check of a leg that was skipped whole.</summary>
     public const string AreaSkipped = "area skipped";
+
+    /// <summary>The reason of each check of a condition's pass that was skipped whole.</summary>
+    public const string PassSkipped = "pass skipped";
 
     public string? Seen { get; init; }
 
@@ -46,7 +49,12 @@ internal sealed record Result(JsonObject Json)
 
     public string? Area => (string?)Json["area"];
 
-    public string? Text => (string?)Json["text"];
+    public string? Do => (string?)Json["do"];
+
+    public string? See => (string?)Json["see"];
+
+    /// <summary>The id of the condition it was answered under; <c>null</c> without one.</summary>
+    public string? Needs => (string?)Json["needs"];
 
     public string? Answer => (string?)Json["answer"];
 
@@ -87,13 +95,15 @@ internal sealed record Result(JsonObject Json)
         {
             ["id"] = check.Id,
             ["area"] = areaId,
-            ["text"] = check.Text,
+            ["do"] = check.Do,
+            ["see"] = check.See,
             ["blocking"] = check.Blocking,
             ["refs"] = RunReport.Listed(check.Refs),
             ["answer"] = answer.Kind,
         };
         (string Name, string? Value)[] optional =
         [
+            ("needs", check.Needs),
             ("seen", answer.Seen), ("expected", answer.Expected), ("note", answer.Note), ("reason", answer.Reason),
             ("shownAt", evidence?.ShownAt), ("log", evidence?.Log),
         ];
@@ -162,13 +172,14 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public static RunReport Load(string path) => new(path, JsonNode.Parse(File.ReadAllText(path))!.AsObject());
 
-    /// <summary>Whether <paramref name="areaId"/>'s "Anything else?" ended, or it was skipped.</summary>
+    /// <summary>Whether <paramref name="areaId"/>'s "Anything else?" ended, or its first leg was skipped.</summary>
     /// <param name="areaId">The area.</param>
     public bool IsAreaDone(string areaId) => document["areasDone"]?.AsArray().Any(area => (string?)area == areaId) == true;
 
-    public void Add(Result result)
+    public void Add(params IReadOnlyList<Result> results)
     {
-        Insert(result);
+        foreach (var result in results)
+            Insert(result);
         Save();
     }
 
@@ -183,11 +194,8 @@ internal sealed class RunReport(string path, JsonObject document)
     /// <param name="unasked">Their results.</param>
     public void EndArea(string areaId, params IReadOnlyList<Result> unasked)
     {
-        foreach (var result in unasked)
-            Insert(result);
-        if (!IsAreaDone(areaId))
-            (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId);
-        Save();
+        (document["areasDone"] ??= new JsonArray()).AsArray().Add(areaId);
+        Add(unasked);
     }
 
     public void Finish(string at)

@@ -1,0 +1,126 @@
+{
+  "id": "library",
+  "name": "Library",
+  "summary": "Each feature day of the made-up library, then each scenario that changes it, as testbed/CHECKLIST.md describes them.",
+  "startIn": "Signed in as mira, testbed/CHECKLIST.md open beside the app",
+  "tapAround": "Open feature days from CHECKLIST.md in any order.",
+  "devices": ["laptop"],
+  "refs": ["#727", "#1240"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Walk the feature days of testbed/CHECKLIST.md.",
+      "checks": [
+        { "id": "library.feature-days", "see": "Every case shows as it says, and nothing fails." }
+      ]
+    },
+    {
+      "do": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#727", "#965"],
+      "checks": [
+        { "id": "library.phone-cases", "see": "Each story shows as listed for its case." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["move"],
+      "checks": [
+        { "id": "library.scenario-move", "see": "The `scenario-move` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["copy"],
+      "checks": [
+        { "id": "library.scenario-copy", "see": "The `scenario-copy` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["copy-over"],
+      "checks": [
+        { "id": "library.scenario-copy-over", "see": "The `scenario-copy-over` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["move-over"],
+      "checks": [
+        { "id": "library.scenario-move-over", "see": "The `scenario-move-over` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["edit"],
+      "checks": [
+        { "id": "library.scenario-edit", "see": "The `scenario-edit` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["delete"],
+      "checks": [
+        { "id": "library.scenario-delete", "see": "The `scenario-delete` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["restore"],
+      "checks": [
+        { "id": "library.scenario-restore", "see": "The `scenario-restore` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["restore-elsewhere"],
+      "checks": [
+        { "id": "library.scenario-restore-elsewhere", "see": "The `scenario-restore-elsewhere` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["swap"],
+      "checks": [
+        { "id": "library.scenario-swap", "see": "The `scenario-swap` case shows as listed up to the second crawl." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the crawl is done.",
+      "setup": [["swap"]],
+      "command": ["crawl"],
+      "checks": [
+        { "id": "library.scenario-swap-crawled", "see": "The `scenario-swap` case shows as listed after the second crawl." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["live-delete-mov"],
+      "checks": [
+        { "id": "library.scenario-live-delete-mov", "see": "The `scenario-live-delete-mov` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["live-newer-mov"],
+      "checks": [
+        { "id": "library.scenario-live-newer-mov", "see": "The `scenario-live-newer-mov` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "command": ["incomplete-walk"],
+      "checks": [
+        { "id": "library.scenario-incomplete-walk", "see": "The `scenario-incomplete-walk` case shows as listed." }
+      ]
+    },
+    {
+      "do": "Press r and open the case's day once the command is done.",
+      "setup": [["incomplete-walk"]],
+      "command": ["incomplete-walk-end"],
+      "checks": [
+        { "id": "library.scenario-incomplete-walk-end", "see": "The `scenario-incomplete-walk-end` case shows as listed." }
+      ]
+    }
+  ]
+}

@@ -28,7 +28,13 @@ internal sealed class SweepReport(string root, string project)
 
     /// <summary>What came of the sweep's mutants, or nothing when it wrote no report.</summary>
     public IReadOnlyList<FileResult> Results()
-        => Reports(root, project).Except(earlier).FirstOrDefault() is { } report ? FileResult.Of(StrykerReport.Read(report), InCheckout, (_, _) => true) : [];
+    {
+        if (Reports(root, project).Except(earlier).FirstOrDefault() is not { } path)
+            return [];
+        var report = StrykerReport.Read(path);
+        var testFiles = KillerSets.TestFiles(report, InCheckout);
+        return FileResult.Of(report, InCheckout, (_, _) => true, file => KillerSets.Of(file, testFiles));
+    }
 
     private static IEnumerable<string> Reports(string root, string project)
     {

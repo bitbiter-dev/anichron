@@ -3,6 +3,7 @@ using Anichron.Tools.HandsOn;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Terminal;
 using Anichron.Tools.Tests.Unit.Processes;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
@@ -70,14 +71,13 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
             var scripted = Testbed(/*lang=json,strict*/ """{"fast":0,"normal":0,"unlock":0}""");
             var environment = HandsOnEnvironment(checks, folder.Path);
 
             (await RunInAsync("/repo", environment.GetValueOrDefault, false, "check")).Should().Be(1);
 
-            log.ToString().Should().Be("hands-on: check session.a: [\"expire-session\",\"mira\"] is not a command a check may run (fast, normal, unlock)\n");
+            log.ToString().Should().Be("hands-on: area session, step 1: [\"expire-session\",\"mira\"] is not a command a step may run (fast, normal, unlock)\n");
             scripted.Calls.Should().BeEquivalentTo(
                 [new ScriptedRunner.Call("/fake/testbed.sh", ["arities"], "/repo", ""), new ScriptedRunner.Call("/fake/testbed.sh", ["cases"], "/repo", "")]);
         }
@@ -93,8 +93,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
             Testbed(FakeTestbed.Commands.ToJsonString());
 
             (await RunInAsync("/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false, "check")).Should().Be(0);
@@ -113,8 +112,11 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text.Replace("laptop", "ios-floor-simulator", StringComparison.Ordinal), TestContext.Current.CancellationToken);
+            var files = HandsOnFixture.Files();
+            files.Index["devices"]!["ios-floor-simulator"] = "Floor";
+            files.CheckOf("session", 0)["devices"] = new JsonArray("ios-floor-simulator");
+            files.CheckOf("session", 2)["devices"] = new JsonArray("ios-floor-simulator");
+            var checks = files.WriteTo(folder.Path);
             Testbed(FakeTestbed.Commands.ToJsonString());
             var report = Path.Combine(folder.Path, "ios-floor-simulator", "1.json");
             Directory.CreateDirectory(Path.GetDirectoryName(report)!);
@@ -152,8 +154,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
             Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(redirected);
             console.In.Returns(new StringReader("1\ns"));
@@ -180,8 +181,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
             Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(true);
             console.In.Returns(new StringReader(""));
@@ -201,8 +201,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
             var unfinished = Path.Combine(folder.Path, "phone", "20260101T000000Z.json");
             Directory.CreateDirectory(Path.GetDirectoryName(unfinished)!);
             await File.WriteAllTextAsync(unfinished, HandsOnFixture.Unfinished(), TestContext.Current.CancellationToken);
@@ -226,8 +225,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
         try
         {
-            var checks = Path.Combine(folder.Path, "checks.json");
-            await File.WriteAllTextAsync(checks, HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
             Testbed(FakeTestbed.Commands.ToJsonString());
             console.IsInputRedirected.Returns(true);
             console.In.Returns(new StringReader(""));
@@ -250,8 +248,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         var root = new ScratchDirectory(Path.GetTempPath(), "hands-on-root-");
         try
         {
-            Directory.CreateDirectory(Path.Combine(root.Path, "tools", "hands-on"));
-            await File.WriteAllTextAsync(Path.Combine(root.Path, "tools", "hands-on", "checks.json"), HandsOnFixture.Text, TestContext.Current.CancellationToken);
+            HandsOnFixture.Files().WriteTo(Path.Combine(root.Path, "tools", "hands-on"));
             var unfinished = Path.Combine(root.Path, "testbed", "reports", "phone", "20260101T000000Z.json");
             Directory.CreateDirectory(Path.GetDirectoryName(unfinished)!);
             await File.WriteAllTextAsync(unfinished, HandsOnFixture.Unfinished(), TestContext.Current.CancellationToken);
