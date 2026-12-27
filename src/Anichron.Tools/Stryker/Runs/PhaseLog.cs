@@ -36,14 +36,23 @@ internal sealed class PhaseLog(TimeProvider clock, PhaseMarkers markers) : TextW
 
     public override Encoding Encoding => Encoding.UTF8;
 
-    public override void Write(char value)
+    public override void Write(char value) => Write([value]);
+
+    public override void Write(ReadOnlySpan<char> buffer)
     {
-        if (value != '\n')
+        var rest = buffer;
+        while (rest.IndexOf('\n') is var end and >= 0)
         {
-            line.Append(value);
-            return;
+            line.Append(rest[..end]);
+            EndLine();
+            rest = rest[(end + 1)..];
         }
 
+        line.Append(rest);
+    }
+
+    private void EndLine()
+    {
         var text = line.ToString();
         line.Clear();
         foreach (var (_, phase) in next.Where(marker => text.Contains(marker.Text, StringComparison.Ordinal)))

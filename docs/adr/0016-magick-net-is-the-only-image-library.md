@@ -32,11 +32,11 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A BMP that holds a whole JPEG or PNG (`BmpHeader`) is off the allow-list, because the header ping itself would decode it.
   - An animated WebP is cut to its first frame before Magick sees it (`WebpAnimation`), because its decoder holds every frame. That frame ends at its own bitstream: libwebp also reads frames nested after it.
   - `IsoBox` is the only walker of a HEIF's boxes. It throws on a box smaller than its header or ending after what holds it, so no reader stops early.
-- **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
+- **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. A TIFF's is read by libtiff, whose errors mean a broken file unless memory ran out (`MagickImageDecoder.BlamesTheFile`). Read warnings are ignored.
 - **Upright exactly once:** every image goes through `AutoOrient`. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, and Magick reads the HEIF as top-left, so its EXIF orientation turns nothing.
 - **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none. A grayscale source keeps its gray profile, which still describes its pixels.
 - **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position. A video proxy takes none of its source's container tags, chapters, subtitles, closed captions or data streams (`FfmpegVideoProcessor`, `VideoCodec`).
-- **A JPEG decodes scaled:** at the smallest libjpeg scale that still covers every proxy's bound (`jpeg:size`), so its full resolution is never held. Each proxy's bounded edge stays exact. Other formats decode at full size.
+- **A JPEG decodes scaled:** at the smallest libjpeg scale that still covers every proxy's bound (`jpeg:size`), so its pixels are never held at full resolution. libjpeg keeps a progressive JPEG's coefficients at full size, which the pixel budget bounds. Each proxy's bounded edge stays exact. Other formats decode at full size.
 - **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF, an animated WebP or a multi-page TIFF is kept.
 - A large native library in the Worker image. The publish stage keeps only the target platform's copy.
 - libheif and libde265 are LGPL-3.0. Shipping the HEVC decoder was accepted by the maintainer.

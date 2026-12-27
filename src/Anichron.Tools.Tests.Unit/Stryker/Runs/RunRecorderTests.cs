@@ -8,8 +8,8 @@ public sealed class RunRecorderTests : IAsyncDisposable
     private static readonly RecordedStep step = new("App", MutationStep.Mutation, new PhaseMarkers("build", [("testing", "mutants")]))
     {
         Files = ["src/App/Foo.cs"],
-        Inputs = ["src/App"],
-        Results = () => [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)],
+        Inputs = () => ["src/App"],
+        Results = () => () => [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)],
     };
 
     private readonly RecordedCheckout checkout = new("/repo");
@@ -105,15 +105,19 @@ public sealed class RunRecorderTests : IAsyncDisposable
     public async Task AStoppedRun_IsRecordedWithTheTimeItHad_AndStaysStopped()
     {
         using var stop = new CancellationTokenSource();
-        await stop.CancelAsync();
-
-        var run = () => RunAsync(async output =>
-        {
-            Pass(4);
-            await output!.WriteAsync("testing\n".AsMemory(), Ct);
-            Pass(2);
-            return await Task.FromCanceled<int>(stop.Token);
-        });
+        var run = () => recorder.RunAsync(
+            () => recorder.StepAsync(
+                step,
+                async output =>
+                {
+                    Pass(4);
+                    await output!.WriteAsync("testing\n".AsMemory(), Ct);
+                    Pass(2);
+                    await stop.CancelAsync();
+                    return await Task.FromCanceled<int>(stop.Token);
+                },
+                stop.Token),
+            stop.Token);
 
         await run.Should().ThrowAsync<OperationCanceledException>();
         checkout.Run.ExitCode.Should().BeNull();
@@ -170,7 +174,7 @@ public sealed class RunRecorderTests : IAsyncDisposable
     {
         checkout.Fingerprint = null;
 
-        (await RunAsync(step with { Results = () => throw new ToolStopException("report.json is not a Stryker report") }, TestsMutantsAsync)).Should().Be(3);
+        (await RunAsync(step with { Results = () => () => throw new ToolStopException("report.json is not a Stryker report") }, TestsMutantsAsync)).Should().Be(3);
 
         checkout.Said.Should().Be("not recorded: no files\nnot recorded: report.json is not a Stryker report\n");
         checkout.Run.Steps.Should().ContainSingle().Which.Should().Match<MutationStep>(recorded => recorded.Inputs == null && recorded.Results.Count == 0 && recorded.ExitCode == 3);
@@ -220,6 +224,27 @@ public sealed class RunRecorderTests : IAsyncDisposable
 
         await run.Should().ThrowAsync<ToolStopException>();
         checkout.Run.ExitCode.Should().Be(exitCode);
+    }
+
+    [Fact]
+    public async Task AnErrorWithoutAnExitCode_IsAFailureAndNoStop()
+    {
+        var run = () => RunAsync(_ => throw new IOException("no such program"));
+
+        await run.Should().ThrowAsync<IOException>();
+        checkout.Run.ExitCode.Should().Be(1);
+        checkout.Run.Steps.Should().ContainSingle().Which.ExitCode.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task InputsOrResultsThatCannotBeListedBeforeTheStep_AreSaid_AndTheStepRuns()
+    {
+        var recorded = step with { Inputs = () => throw new IOException("no project"), Results = () => throw new IOException("no folder") };
+
+        (await RunAsync(recorded, TestsMutantsAsync)).Should().Be(3);
+
+        checkout.Said.Should().Be("not recorded: no project\nnot recorded: no folder\n");
+        checkout.Run.Steps.Should().ContainSingle().Which.Should().Match<MutationStep>(ran => ran.Inputs == null && ran.Results.Count == 0 && ran.ExitCode == 3);
     }
 
     [Fact]
