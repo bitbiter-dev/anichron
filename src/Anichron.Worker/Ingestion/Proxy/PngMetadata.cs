@@ -1,0 +1,164 @@
+using System.Buffers;
+using System.IO.Compression;
+using System.Text;
+
+namespace Anichron.Worker.Ingestion.Proxy;
+
+/// <summary>Takes every chunk out of a PNG that is neither its picture nor its colours.</summary>
+internal static class PngMetadata
+{
+    /// <summary>The most bytes a text may hold, inflated; a longer one counts as missing.</summary>
+    internal const int TextLimit = 4 * 1024 * 1024;
+
+    private const string rawProfile = "Raw profile type ";
+    private const int endOfHeadLines = 2;
+
+    private static string[] ProfileKeywords() => [rawProfile + "icc", rawProfile + "icm"];
+
+    /// <summary>The texts that turn or colour a picture.</summary>
+    private static string[] Keywords()
+    {
+        return
+        [
+            "exif:Orientation", "tiff:Orientation", "XML:com.adobe.xmp",
+            rawProfile + "exif", rawProfile + "app1", rawProfile + "8bim", rawProfile + "xmp",
+            .. ProfileKeywords(),
+        ];
+    }
+
+    /// <summary>The file as Magick gets it, and the orientation its metadata gave.</summary>
+    /// <param name="png">The whole file, up to its end chunk at least.</param>
+    /// <remarks>Of two texts that say the same, the last one holds.</remarks>
+    public static BarePicture Strip(byte[] png)
+    {
+        var keywords = Keywords();
+        var texts = new Dictionary<string, Range>();
+        List<Range> dropped = [];
+        ReadOnlySpan<byte> exif = default;
+        ReadOnlySpan<byte> rest = png.AsSpan(PngChunk.SignatureLength);
+        var start = PngChunk.SignatureLength;
+        var ended = false;
+        while (!ended && PngChunk.TryTake(ref rest, out var type, out var body))
+        {
+            var chunk = start..(png.Length - rest.Length);
+            start = chunk.End.Value;
+            ended = type.SequenceEqual("IEND"u8);
+            if (IsPicture(type))
+                continue;
+
+            dropped.Add(chunk);
+            if (type.SequenceEqual("eXIf"u8))
+                exif = body;
+            else if (IsText(type) && KeywordOf(body, keywords) is { } keyword)
+                texts[keyword] = chunk;
+        }
+
+        if (start < png.Length)
+            dropped.Add(start..png.Length);
+        foreach (var keyword in ProfileKeywords())
+        {
+            if (texts.TryGetValue(keyword, out var chunk) && TextOf(png, chunk) is not null)
+                dropped.Remove(chunk);
+        }
+
+        return new(BarePicture.Without(png, dropped), Orientation(png, texts, exif));
+    }
+
+    private static uint? Orientation(byte[] png, Dictionary<string, Range> texts, ReadOnlySpan<byte> exif)
+    {
+        return EmbeddedOrientation.Number(Property("exif:Orientation"))
+            ?? EmbeddedOrientation.OfExif(exif)
+            ?? EmbeddedOrientation.OfExif(Profile("exif"))
+            ?? EmbeddedOrientation.OfExif(Profile("app1"))
+            ?? EmbeddedOrientation.OfPhotoshop(Profile("8bim"))
+            ?? EmbeddedOrientation.Number(Property("tiff:Orientation"))
+            ?? EmbeddedOrientation.OfXmp(Text("XML:com.adobe.xmp"))
+            ?? EmbeddedOrientation.OfXmp(Profile("xmp"));
+
+        byte[] Text(string keyword) => texts.TryGetValue(keyword, out var chunk) ? TextOf(png, chunk) ?? [] : [];
+
+        string Property(string keyword) => Encoding.Latin1.GetString(Text(keyword));
+
+        byte[] Profile(string type) => FromHex(Property(rawProfile + type));
+    }
+
+    /// <summary>The bytes of a profile as ImageMagick writes it into a text: a line of its type, one of its length, then hex.</summary>
+    /// <param name="text">The text.</param>
+    private static byte[] FromHex(string text)
+    {
+        var hex = string.Concat(text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(endOfHeadLines));
+        var bytes = new byte[hex.Length / 2];
+        Convert.FromHexString(hex, bytes, out _, out var written);
+        return bytes[..written];
+    }
+
+    /// <summary>Whether the decoder needs a chunk: a critical one, or one that says how the pixels look.</summary>
+    /// <param name="type">The chunk's type.</param>
+    private static bool IsPicture(ReadOnlySpan<byte> type)
+        => char.IsAsciiLetterUpper((char)type[0])
+           || type.SequenceEqual("tRNS"u8) || type.SequenceEqual("bKGD"u8) || type.SequenceEqual("pHYs"u8) || type.SequenceEqual("orNT"u8)
+           || type.SequenceEqual("gAMA"u8) || type.SequenceEqual("cHRM"u8) || type.SequenceEqual("sRGB"u8)
+           || type.SequenceEqual("iCCP"u8) || type.SequenceEqual("cICP"u8) || type.SequenceEqual("sBIT"u8);
+
+    private static bool IsText(ReadOnlySpan<byte> type)
+        => type.SequenceEqual("tEXt"u8) || type.SequenceEqual("zTXt"u8) || type.SequenceEqual("iTXt"u8);
+
+    private static string? KeywordOf(ReadOnlySpan<byte> body, string[] keywords)
+    {
+        foreach (var keyword in keywords)
+        {
+            if (body.Length > keyword.Length && body[keyword.Length] == 0 && Ascii.EqualsIgnoreCase(body[..keyword.Length], keyword))
+                return keyword;
+        }
+
+        return null;
+    }
+
+    /// <summary>What a text says; null when it is over <see cref="TextLimit"/>, broken or compressed in a way Magick does not read.</summary>
+    /// <summary>The file as Magick gets it, and the orientation its metadata gave.</summary>
+    /// <param name="png">The whole file.</param>
+    /// <param name="range">The text's chunk.</param>
+    private static byte[]? TextOf(byte[] png, Range range)
+    {
+        ReadOnlySpan<byte> chunk = png.AsSpan(range);
+        PngChunk.TryTake(ref chunk, out var type, out var body);
+        var text = body[(body.IndexOf((byte)0) + 1)..];
+        if (type.SequenceEqual("tEXt"u8))
+            return text.Length > TextLimit ? null : text.ToArray();
+        if (text is not [0, ..])
+            return null;
+        if (type.SequenceEqual("zTXt"u8))
+            return Inflate(text[1..]);
+
+        var international = AfterNul(AfterNul(text[Math.Min(2, text.Length)..]));
+        return international.Length > TextLimit ? null : international.ToArray();
+    }
+
+    private static ReadOnlySpan<byte> AfterNul(ReadOnlySpan<byte> text) => text[(text.IndexOf((byte)0) + 1)..];
+
+    private static byte[]? Inflate(ReadOnlySpan<byte> zlib)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            using var compressed = new ZLibStream(new MemoryStream(zlib.ToArray()), CompressionMode.Decompress);
+            using var text = new MemoryStream();
+            for (var read = compressed.Read(buffer); read > 0; read = compressed.Read(buffer))
+            {
+                text.Write(buffer, 0, read);
+                if (text.Length > TextLimit)
+                    return null;
+            }
+
+            return text.ToArray();
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+}

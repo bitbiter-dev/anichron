@@ -4,8 +4,6 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
-    private const byte markerPrefix = 0xFF;
-    private const byte endOfImage = 0xD9;
     private const byte gifTrailer = 0x3B;
 
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
@@ -17,31 +15,15 @@ internal static class ImageCompleteness
 
     public static void EnsureJpeg(ReadOnlySpan<byte> jpeg)
     {
-        var rest = jpeg[2..];
-        while (true)
+        var rest = jpeg[JpegSegment.SignatureLength..];
+        while (JpegSegment.TryTake(ref rest, out var marker, out _, out _))
         {
-            var prefix = rest.IndexOf(markerPrefix);
-            if (prefix < 0)
-                throw JpegEndsEarly();
-
-            rest = rest[(prefix + 1)..];
-            var code = rest.IndexOfAnyExcept(markerPrefix);
-            if (code < 0)
-                throw JpegEndsEarly();
-
-            var marker = rest[code];
-            rest = rest[(code + 1)..];
-            if (marker == endOfImage)
+            if (marker == JpegSegment.EndOfImage)
                 return;
-            if (marker is 0x00 or 0x01 or (>= 0xD0 and <= 0xD7))
-                continue;
-
-            rest = rest[Math.Min(SegmentLength(rest), rest.Length)..];
         }
-    }
 
-    private static ushort SegmentLength(ReadOnlySpan<byte> segment)
-        => BinaryPrimitives.TryReadUInt16BigEndian(segment, out var length) ? length : (ushort)0;
+        throw JpegEndsEarly();
+    }
 
     public static void EnsureWebp(ReadOnlySpan<byte> webp)
     {

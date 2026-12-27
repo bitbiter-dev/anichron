@@ -493,6 +493,76 @@ public sealed class MagickImageDecoderTests
     }
 
     // ==========================================================================
+    // Metadata
+    // ==========================================================================
+
+    private static byte[] WithMetadata(MagickFormat format, uint width, uint height, ushort orientation = 6)
+    {
+        using var image = TestImages.Marked(width, height);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, orientation);
+        exif.SetValue(ExifTag.Make, "camera");
+        image.SetProfile(exif);
+        image.SetProfile(new XmpProfile(Encoding.ASCII.GetBytes(PngParts.Xmp(orientation))));
+        image.SetProfile(ColorProfiles.AppleRGB);
+        image.SetArtifact("tiff:artist", "alice");
+        image.Orientation = (Orientation)orientation;
+        return image.ToByteArray(format);
+    }
+
+    private static string[] MetadataOf(IMagickImage<byte> image)
+        => [.. image.AttributeNames.Where(name => name.StartsWith("exif:", StringComparison.Ordinal) || name.StartsWith("xmp:", StringComparison.Ordinal) || name is "tiff:Orientation" or "tiff:artist")];
+
+    [Theory]
+    [InlineData(MagickFormat.Jpeg)]
+    [InlineData(MagickFormat.Png)]
+    [InlineData(MagickFormat.WebP)]
+    [InlineData(MagickFormat.Tiff)]
+    [InlineData(MagickFormat.Avif)]
+    public async Task DecodeAsync_PictureWithMetadata_HandsMagickOnlyItsProfileAndTurnsItOnceAsync(MagickFormat format)
+    {
+        var original = WithMetadata(format, 64, 32);
+        using var untouched = new MagickImage(original, format);
+        MetadataOf(untouched).Should().NotBeEmpty();
+
+        using var image = await DecodeAsync(original);
+
+        MetadataOf(image.Pixels).Should().BeEmpty();
+        image.Pixels.ProfileNames.Should().BeEquivalentTo("icc");
+        image.Size.Should().Be(new PixelSize(32, 64));
+        TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopRight);
+    }
+
+    [Theory]
+    [InlineData(MagickFormat.Jpeg)]
+    [InlineData(MagickFormat.WebP)]
+    public async Task DecodeAsync_OrientationOfNoMeaning_LeavesThePictureAsItIsAsync(MagickFormat format)
+    {
+        using var image = await DecodeAsync(WithMetadata(format, 64, 32, orientation: 9));
+
+        image.Size.Should().Be(new PixelSize(64, 32));
+        TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopLeft);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_GifWithXmp_HandsMagickNoneOfItAsync()
+    {
+        using var source = TestImages.Marked(16, 8);
+        var plain = source.ToByteArray(MagickFormat.Gif);
+        var firstBlock = 13 + (3 * (2 << (plain[10] & 0x07)));
+        byte[] resource = [.. PngParts.Photoshop(1060, Encoding.ASCII.GetBytes(PngParts.Xmp(6).PadRight(400)))];
+        byte[] extension = [0x21, 0xFF, 11, .. "MGK8BIM0000"u8, .. resource.Chunk(255).SelectMany(block => (byte[])[(byte)block.Length, .. block]), 0];
+        byte[] original = [.. plain[..firstBlock], .. extension, .. plain[firstBlock..]];
+        using var untouched = new MagickImage(original, MagickFormat.Gif);
+        untouched.ProfileNames.Should().NotBeEmpty();
+
+        using var image = await DecodeAsync(original);
+
+        MetadataOf(image.Pixels).Should().BeEmpty();
+        TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopLeft);
+    }
+
+    // ==========================================================================
     // A PNG's text
     // ==========================================================================
 
@@ -534,7 +604,7 @@ public sealed class MagickImageDecoderTests
 
         using var image = await DecodeAsync(PngWith(afterPixels, PngParts.Text("Software", "a"), exif, PngParts.Text("Comment", "b")), Preview);
 
-        TextChunksMagickSaw(image).Should().StartWith("1 ");
+        TextChunksMagickSaw(image).Should().BeNull();
         image.Size.Should().Be(new PixelSize(8, 12));
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xCF, 0xB7, 0xA7);
     }

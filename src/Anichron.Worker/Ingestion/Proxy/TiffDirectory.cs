@@ -11,10 +11,12 @@ internal static class TiffDirectory
     /// <summary>The most bytes a tile or strip may take: what a picture of the whole pixel budget takes at 8 bits per sample.</summary>
     internal const ulong ByteBudget = MagickImageDecoder.PixelBudget * SampleLimit;
 
-    private const int entryLength = 12;
+    internal const int EntryLength = 12;
+
     private const ushort imageWidth = 256;
     private const ushort imageLength = 257;
     private const ushort bitsPerSample = 258;
+    private const ushort orientation = 274;
     private const ushort samplesPerPixel = 277;
     private const ushort rowsPerStrip = 278;
     private const ushort tileWidth = 322;
@@ -37,6 +39,14 @@ internal static class TiffDirectory
         EnsureWithinByteBudget(tiff, isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff), samples);
         return (ulong)(width ?? 0) * (length ?? 0);
     }
+
+    /// <summary>The orientation the first directory gives; null when it gives none or the bytes are no TIFF.</summary>
+    /// <param name="tiff">The whole file, or an EXIF block without its header.</param>
+    public static uint? Orientation(ReadOnlySpan<byte> tiff) => IsTiff(tiff) ? Largest(tiff, orientation) : null;
+
+    public static bool IsTiff(ReadOnlySpan<byte> file) => file is [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..];
+
+    internal static bool IsBigEndian(ReadOnlySpan<byte> tiff) => tiff[0] == (byte)'M';
 
     private static void EnsureWithinByteBudget(ReadOnlySpan<byte> tiff, ulong pixels, uint samples)
     {
@@ -65,15 +75,15 @@ internal static class TiffDirectory
     /// <param name="valueLimit">The most values the tag may have.</param>
     private static uint? Largest(ReadOnlySpan<byte> tiff, ushort wanted, uint valueLimit = 1)
     {
-        var bigEndian = tiff[0] == (byte)'M';
+        var bigEndian = IsBigEndian(tiff);
         var directory = From(tiff, UInt32(From(tiff, 4), bigEndian));
         var entries = From(directory, 2);
         uint? largest = null;
-        for (var left = UInt16(directory, bigEndian); left > 0 && entries.Length >= entryLength; left--)
+        for (var left = UInt16(directory, bigEndian); left > 0 && entries.Length >= EntryLength; left--)
         {
             if (UInt16(entries, bigEndian) == wanted)
                 largest = Math.Max(largest ?? 0, LargestValue(tiff, entries, valueLimit, bigEndian));
-            entries = entries[entryLength..];
+            entries = entries[EntryLength..];
         }
 
         return largest;
@@ -108,16 +118,16 @@ internal static class TiffDirectory
         return largest;
     }
 
-    private static ReadOnlySpan<byte> From(ReadOnlySpan<byte> bytes, uint offset)
+    internal static ReadOnlySpan<byte> From(ReadOnlySpan<byte> bytes, uint offset)
         => bytes[(int)Math.Min(offset, (uint)bytes.Length)..];
 
-    private static ushort UInt16(ReadOnlySpan<byte> bytes, bool bigEndian)
+    internal static ushort UInt16(ReadOnlySpan<byte> bytes, bool bigEndian)
     {
         _ = BinaryPrimitives.TryReadUInt16LittleEndian(bytes, out var value);
         return bigEndian ? BinaryPrimitives.ReverseEndianness(value) : value;
     }
 
-    private static uint UInt32(ReadOnlySpan<byte> bytes, bool bigEndian)
+    internal static uint UInt32(ReadOnlySpan<byte> bytes, bool bigEndian)
     {
         _ = BinaryPrimitives.TryReadUInt32LittleEndian(bytes, out var value);
         return bigEndian ? BinaryPrimitives.ReverseEndianness(value) : value;

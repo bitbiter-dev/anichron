@@ -1,0 +1,88 @@
+using Anichron.Worker.Ingestion.Proxy;
+using System.Text;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
+
+namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
+
+public sealed class JpegMetadataTests
+{
+    private const string Table = "FFDB 0003 01 ";
+    private const string Scan = "FFDA 0003 01 A1FF00A2FFD0A3 ";
+    private const string End = "FFD9 ";
+
+    private static byte[] Segment(byte marker, params byte[] body) => [0xFF, marker, (byte)((body.Length + 2) >> 8), (byte)(body.Length + 2), .. body];
+
+    private static byte[] Exif(byte orientation) => Segment(0xE1, PngParts.ExifOrientation(orientation));
+
+    private static byte[] Xmp(int orientation) => Segment(0xE1, [.. "http://ns.adobe.com/xap/1.0/\0"u8, .. Encoding.ASCII.GetBytes(PngParts.Xmp(orientation))]);
+
+    private static byte[] Jpeg(params byte[][] parts) => [0xFF, 0xD8, .. parts.SelectMany(part => part)];
+
+    private static byte[] Picture => Hex(Table + Scan + End);
+
+    [Fact]
+    public void Strip_CommentsAndApplicationSegments_AreDroppedWhereverTheyAre()
+    {
+        byte[] metadata = [.. Segment(0xFE, "A"u8.ToArray()), .. Segment(0xE1, 1), .. Segment(0xE2, 2), .. Segment(0xED, 3), .. Segment(0xEF, 4)];
+
+        JpegMetadata.Strip(Jpeg(metadata, Hex(Table), metadata, Hex(Scan), metadata, Hex(Scan), metadata, Hex(End)))
+            .Should().BeEquivalentTo(new BarePicture(Jpeg(Hex(Table), Hex(Scan), Hex(Scan), Hex(End))));
+    }
+
+    [Fact]
+    public void Strip_WhatTheColoursNeed_IsTheFileItself()
+    {
+        var jpeg = Jpeg(Segment(0xE0, [.. "JFIF\0"u8]), Segment(0xE2, [.. "ICC_PROFILE\0"u8, 1, 1, 9]), Segment(0xEE, [.. "Adobe"u8]), Picture);
+
+        JpegMetadata.Strip(jpeg).File.Should().BeSameAs(jpeg);
+    }
+
+    [Fact]
+    public void Strip_MoreProfileSegmentsThanAProfileHas_KeepsAsManyAsItHas()
+    {
+        var segment = Segment(0xE2, [.. "ICC_PROFILE\0"u8, 1, 1]);
+
+        JpegMetadata.Strip(Jpeg([.. Enumerable.Repeat(segment, 256), Picture])).File
+            .Should().Equal(Jpeg([.. Enumerable.Repeat(segment, 255), Picture]));
+    }
+
+    [Fact]
+    public void Strip_FillBytesBeforeAComment_AreDroppedWithIt()
+        => JpegMetadata.Strip(Jpeg(Hex("FFFF"), Segment(0xFE, "A"u8.ToArray()), Picture)).File.Should().Equal(Jpeg(Picture));
+
+    [Theory]
+    [InlineData("FFFE 0000")]
+    [InlineData("FFFE 0001")]
+    [InlineData("FFFE 0002")]
+    public void Strip_CommentWithoutABody_IsDroppedWithItsLength(string comment)
+        => JpegMetadata.Strip(Jpeg(Hex(comment), Picture)).File.Should().Equal(Jpeg(Picture));
+
+    [Theory]
+    [InlineData("FF02 FFFF")]
+    [InlineData("FFBF FFFF")]
+    [InlineData("FFD7 FFFF")]
+    [InlineData("FF01 FFFF")]
+    public void Strip_CommentBehindAMarkerWithoutALength_IsDropped(string marker)
+        => JpegMetadata.Strip(Jpeg(Hex(marker[..4]), Hex("00FF00"), Segment(0xFE, "A"u8.ToArray()), Picture)).File
+            .Should().Equal(Jpeg(Hex(marker[..4]), Hex("00FF00"), Picture));
+
+    [Fact]
+    public void Strip_BytesAfterTheEnd_AreKept()
+    {
+        var jpeg = Jpeg(Picture, Segment(0xFE, "A"u8.ToArray()), Exif(6));
+
+        JpegMetadata.Strip(jpeg).Should().Be(new BarePicture(jpeg));
+    }
+
+    [Fact]
+    public void Strip_ExifAndXmp_GivesTheOrientationOfTheLastExif()
+        => JpegMetadata.Strip(Jpeg(Exif(3), Exif(6), Xmp(8), Picture)).Orientation.Should().Be(6);
+
+    [Fact]
+    public void Strip_OnlyXmp_GivesItsOrientation()
+        => JpegMetadata.Strip(Jpeg(Xmp(8), Picture)).Orientation.Should().Be(8);
+
+    [Fact]
+    public void Strip_ExifInAnotherSegment_GivesNoOrientation()
+        => JpegMetadata.Strip(Jpeg(Segment(0xE3, PngParts.ExifOrientation(6)), Segment(0xE3, Xmp(6)[4..]), Picture)).Orientation.Should().BeNull();
+}
