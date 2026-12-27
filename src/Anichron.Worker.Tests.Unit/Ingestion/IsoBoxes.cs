@@ -5,6 +5,12 @@ namespace Anichron.Worker.Tests.Unit.Ingestion;
 
 internal static class IsoBoxes
 {
+    public const string SmallerThanItsHeader = "A HEIF box is smaller than its header.";
+
+    public static byte[] SevenByteBox => [0, 0, 0, 7, (byte)'f', (byte)'r', (byte)'e'];
+
+    public static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));
+
     public static byte[] Box(string type, params byte[][] body)
     {
         byte[] payload = [.. body.SelectMany(part => part)];

@@ -56,7 +56,7 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp),
-        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffTileSize.Pixels),
+        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffDirectory.TilePixels),
         [(byte)'B', (byte)'M', ..] => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),
         _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels),
@@ -81,8 +81,9 @@ internal sealed class MagickImageDecoder : IUprightImageDecoder
         try
         {
             var settings = new MagickReadSettings { Format = kind.Format };
+            var hidden = kind.HiddenPixels?.Invoke(original) ?? 0;
             var header = new MagickImageInfo(original, settings);
-            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, kind.HiddenPixels?.Invoke(original) ?? 0));
+            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, hidden));
             if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
                 settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
             return new MagickImage(original, settings);

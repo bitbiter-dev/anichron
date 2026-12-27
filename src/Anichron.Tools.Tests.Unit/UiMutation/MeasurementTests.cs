@@ -131,7 +131,7 @@ public sealed class MeasurementTests : IDisposable
     {
         actions.Master("base", "{}");
         actions.WeeklyRuns = [901];
-        actions.RunListed[(901, ArtifactNames.Incremental)] = [new Artifact(92, ArtifactNames.Incremental, false, DateTimeOffset.MaxValue, null)];
+        actions.RunListed[(901, ArtifactNames.Incremental)] = [new Artifact(92, ArtifactNames.Incremental, false, DateTimeOffset.MaxValue, new ArtifactRun(901, "master", null))];
         actions.PullRequestRun(7, 500, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, "{}", "base", "fingerprint-head");
 
         await measurement.SeedAsync(7, log);

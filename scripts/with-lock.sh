@@ -7,10 +7,10 @@
 # in a queue under the common git dir: a symlink naming its PID and start time,
 # beside a <pid>.command file naming its command. It waits while every slot is
 # taken by a live ticket ahead of it, saying its place and the first holder
-# whenever they change, and removes the tickets of processes that have gone.
-# Its own ticket goes when it exits, so a caller that runs again joins the
-# back. TERM, HUP and INT go to the command, and the lock is released only once
-# it has exited.
+# whenever they change and when the wait ends, and removes the tickets of
+# processes that have gone. Its own ticket goes when it exits, so a caller that
+# runs again joins the back. TERM, HUP and INT go to the command, and the lock
+# is released only once it has exited.
 # WITH_LOCK_POLL_SECONDS is the wait between checks (default 10).
 #
 # Exit: the command's status; 2 on a usage error.
@@ -85,6 +85,7 @@ main() {
     fi
     sleep "$poll"
   done
+  [ -z "$announced" ] || echo "with-lock: took the $name lock" >&2
 
   local child status=0
   "$@" &

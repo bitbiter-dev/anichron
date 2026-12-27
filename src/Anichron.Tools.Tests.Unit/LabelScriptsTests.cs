@@ -10,7 +10,7 @@ public sealed class LabelScriptsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static IssueText Issue(int number, string body, IReadOnlyList<string> labels, params string[] comments)
-        => new(number, body, labels, comments);
+        => new(number, $"https://github.com/o/r/issues/{number}", "mira", body, labels, comments);
 
     [Fact]
     public async Task StateLabels_AreWhatTheirScriptLists()
@@ -45,7 +45,7 @@ public sealed class LabelScriptsTests
             "/repo/scripts/issue-readiness.sh",
             [],
             Root,
-            /*lang=json,strict*/ """{"number":7,"body":"## First caller","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision","authorAssociation":"OWNER"}]}"""));
+            /*lang=json,strict*/ """{"number":7,"url":"https://github.com/o/r/issues/7","author":{"login":"mira"},"body":"## First caller","labels":[{"name":"ready-for-agent"},{"name":"alpha"}],"comments":[{"body":"## Decision","authorAssociation":"OWNER"}]}"""));
     }
 
     [Fact]
@@ -78,6 +78,6 @@ public sealed class LabelScriptsTests
 
         await new LabelScripts(runner, Root).MissingPartsAsync(Issue(10, "", []), Ct);
 
-        runner.Calls.Single().StandardInput.Should().Be(/*lang=json,strict*/ """{"number":10,"body":"","labels":[],"comments":[]}""");
+        runner.Calls.Single().StandardInput.Should().Be(/*lang=json,strict*/ """{"number":10,"url":"https://github.com/o/r/issues/10","author":{"login":"mira"},"body":"","labels":[],"comments":[]}""");
     }
 }

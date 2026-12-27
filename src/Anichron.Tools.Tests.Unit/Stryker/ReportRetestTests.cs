@@ -105,7 +105,7 @@ public sealed class ReportRetestTests : IDisposable
     [Fact]
     public async Task EveryRunOfThePlan_RetestsWithItsProjectAlone()
     {
-        using var workspace = await MutationWorkspace.CreateAsync();
+        await using var workspace = await MutationWorkspace.CreateAsync();
         await workspace.ChangeAsync("src/App/Foo.cs", "class Foo { int x; }");
         await workspace.ChangeAsync("src/App.Tests.Unit/OrphanTests.cs", "class OrphanTests { }");
         var plan = JsonNode.Parse((await workspace.PlanAsync()).Output)!["projects"]!.AsArray();

@@ -80,6 +80,11 @@ public sealed class GitCliCheckoutTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheCommonDirectory_IsTheMainCheckoutsGitDirectory_FromAWorktreeToo()
+        => (await git.CommonDirectoryAsync(Ct)).Should().EndWith("/main/.git").And.Be(
+            await repositories.GitAsync(repositories.Main, "rev-parse", "--path-format=absolute", "--git-common-dir"));
+
+    [Fact]
     public async Task WorktreeBranches_AreTheBranchOfEachWorktreeThatHasOne()
     {
         await repositories.GitAsync(repositories.Main, "worktree", "add", "-q", "--detach", Path.Combine(repositories.Other, "..", "detached"));

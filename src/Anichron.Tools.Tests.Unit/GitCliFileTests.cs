@@ -46,6 +46,45 @@ public sealed class GitCliFileTests : IAsyncLifetime
                 .Should().ThrowAsync<GitException>())
             .Which.Message.Should().StartWith("git ls-tree failed: fatal: ").And.NotEndWith("\n");
 
+    private Task<string> WorkingAsync(params string[] appended) => git.WorkingFingerprintAsync(["src/Tool"], appended, Ct);
+
+    [Fact]
+    public async Task TheWorkingFingerprint_ChangesWithAFilesTextPathOrTheAppendedLines()
+    {
+        var before = await WorkingAsync();
+
+        (await WorkingAsync()).Should().Be(before).And.MatchRegex("^[0-9a-f]{16}$");
+        (await WorkingAsync("App.cs")).Should().NotBe(before);
+        repositories.Write("src/Tool/src/a.ts", "export const a = 3;\n");
+        var edited = await WorkingAsync();
+        edited.Should().NotBe(before);
+        File.Move(InWorktree("src/Tool/src/a.ts"), InWorktree("src/Tool/src/b.ts"));
+        (await WorkingAsync()).Should().NotBe(edited).And.NotBe(before);
+    }
+
+    [Fact]
+    public async Task TheWorkingFingerprint_IgnoresWhatGitIgnoresAndOtherPaths()
+    {
+        var before = await WorkingAsync();
+
+        repositories.Write("src/Tool/reports/out.json", "{}");
+        repositories.Write("README.md", "other\n");
+
+        (await WorkingAsync()).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task TheWorkingFingerprint_StaysWhenTheChangesAreCommitted()
+    {
+        repositories.Write("src/Tool/src/z.ts", "export const z = 1;\n");
+        repositories.Write("src/Tool/src/a.ts", "export const a = 3;\n");
+        var before = await WorkingAsync();
+
+        await repositories.CommitAllAsync("third");
+
+        (await WorkingAsync()).Should().Be(before);
+    }
+
     [Fact]
     public async Task AWorkingFile_IsItsTextUnderTheTopLevel()
     {

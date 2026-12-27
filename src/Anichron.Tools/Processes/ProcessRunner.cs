@@ -11,7 +11,7 @@ internal sealed class ProcessRunner : IProcessRunner
     public async Task<ProcessResult> RunAsync(
         string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
     {
-        using var process = Start(fileName, arguments, workingDirectory);
+        using var process = Start(fileName, arguments, workingDirectory, new Dictionary<string, string>());
         var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
         await process.StandardInput.WriteAsync(standardInput.AsMemory(), CancellationToken.None);
@@ -22,10 +22,19 @@ internal sealed class ProcessRunner : IProcessRunner
         return result;
     }
 
-    public async Task<int> StreamAsync(
+    public Task<int> StreamAsync(
         string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
+        => StreamAsync(fileName, arguments, workingDirectory, new Dictionary<string, string>(), output, ct);
+
+    public async Task<int> StreamAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        TextWriter output,
+        CancellationToken ct)
     {
-        using var process = Start(fileName, arguments, workingDirectory);
+        using var process = Start(fileName, arguments, workingDirectory, environment);
         process.StandardInput.Close();
         var shared = TextWriter.Synchronized(output);
         var copies = Task.WhenAll(CopyAsync(process.StandardOutput, shared), CopyAsync(process.StandardError, shared));
@@ -44,15 +53,21 @@ internal sealed class ProcessRunner : IProcessRunner
     {
         using var process = new Process();
         process.StartInfo = new ProcessStartInfo(fileName, arguments) { WorkingDirectory = workingDirectory };
-        foreach (var (name, value) in environment)
-            process.StartInfo.Environment[name] = value;
+        SetEnvironment(process, environment);
         process.Start();
         await ExitAsync(process, ct);
         ct.ThrowIfCancellationRequested();
         return process.ExitCode;
     }
 
-    private static Process Start(string fileName, IReadOnlyList<string> arguments, string workingDirectory)
+    private static void SetEnvironment(Process process, IReadOnlyDictionary<string, string> environment)
+    {
+        foreach (var (name, value) in environment)
+            process.StartInfo.Environment[name] = value;
+    }
+
+    private static Process Start(
+        string fileName, IReadOnlyList<string> arguments, string workingDirectory, IReadOnlyDictionary<string, string> environment)
     {
         var process = new Process
         {
@@ -64,6 +79,7 @@ internal sealed class ProcessRunner : IProcessRunner
                 RedirectStandardError = true,
             },
         };
+        SetEnvironment(process, environment);
         process.Start();
         return process;
     }

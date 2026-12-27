@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
-          gh issue view "$NUMBER" --json number,labels,body,comments > issue.json
+          gh issue view "$NUMBER" --json number,url,author,labels,body,comments > issue.json
           set +e
           missing=$(scripts/issue-readiness.sh < issue.json)
           status=$?

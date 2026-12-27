@@ -56,6 +56,27 @@ public sealed class WallClockTimeoutTests
         => WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4)), _ => true)
             .Should().ContainSingle().Which.Span.Should().Be("src/a.ts:4:2-4:8");
 
+    [Theory]
+    [InlineData("src/a.ts", 4, 3, 4, 9, true)]
+    [InlineData("src/a.ts", 4, 4, 4, 8, true)]
+    [InlineData("src/b.ts", 4, 3, 4, 9, false)]
+    [InlineData("src/a.ts", 4, 2, 4, 9, false)]
+    [InlineData("src/a.ts", 4, 3, 4, 10, false)]
+    [InlineData("src/a.ts", 3, 5, 4, 9, false)]
+    [InlineData("src/a.ts", 4, 3, 5, 1, false)]
+    public void ItsSpan_CoversTheMutantsWithinIt(string file, int line, int column, int endLine, int endColumn, bool covered)
+    {
+        var mutant = UiReports.Mutant(file, "Killed", line).Mutant;
+        mutant["location"] = new JsonObject
+        {
+            ["start"] = new JsonObject { ["line"] = line, ["column"] = column },
+            ["end"] = new JsonObject { ["line"] = endLine, ["column"] = endColumn },
+        };
+
+        WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4)))
+            .Should().ContainSingle().Which.Covers(file, mutant).Should().Be(covered);
+    }
+
     [Fact]
     public void TheNames_AreSpaceSeparated()
         => WallClockTimeout.Names(WallClockTimeout.In(Report(UiReports.Mutant("src/a.ts", "Timeout", 4), UiReports.Mutant("src/a.ts", "Timeout", 7)), _ => true))

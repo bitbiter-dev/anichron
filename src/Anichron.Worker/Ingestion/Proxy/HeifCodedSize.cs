@@ -7,9 +7,15 @@ internal static class HeifCodedSize
 {
     private const int typeLength = 4;
 
-    /// <summary>The pixels of the largest image any <c>ispe</c> property declares; 0 when there is none.</summary>
+    /// <summary>The pixels of the largest image any <c>ispe</c> property declares.</summary>
     /// <param name="file">The whole file.</param>
-    public static ulong LargestPixels(ReadOnlySpan<byte> file) => LargestPixels(file, "metaiprpipcoispe"u8);
+    /// <exception cref="UnreadableImageException">No property declares a size, or a box is smaller than its header.</exception>
+    /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
+    public static ulong LargestPixels(ReadOnlySpan<byte> file)
+    {
+        var largest = LargestPixels(file, "metaiprpipcoispe"u8);
+        return largest > 0 ? largest : throw new UnreadableImageException("The HEIF declares no coded size.");
+    }
 
     private static ulong LargestPixels(ReadOnlySpan<byte> boxes, ReadOnlySpan<byte> path)
     {

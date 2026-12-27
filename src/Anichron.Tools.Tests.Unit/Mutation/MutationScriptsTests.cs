@@ -39,13 +39,15 @@ public sealed class MutationScriptsTests
     [InlineData(1, "App", "--project", "App.Tests.Unit")]
     public async Task TheUnitTests_RunUnderTheHeavyLockInSrc(int exitCode, string? project, string option, string value)
     {
-        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "", ""));
+        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "ran", ""));
+        await using var output = new StringWriter();
 
-        (await new MutationScripts(runner).UnitTestsAsync(Root, project, Ct)).Should().Be(exitCode);
+        (await new MutationScripts(runner).UnitTestsAsync(Root, project, output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ScriptedRunner.Call("/repo/scripts/with-lock.sh", ["heavy", "dotnet", "test", option, value], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().BeEmpty();
+        output.ToString().Should().Be("ran");
     }
 
     [Theory]
@@ -53,12 +55,14 @@ public sealed class MutationScriptsTests
     [InlineData(2)]
     public async Task ASweep_RunsUnderTheHeavyLockInSrcWithItsOwnTemporaryDirectory(int exitCode)
     {
-        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "", ""));
+        var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "ran", ""));
+        await using var output = new StringWriter();
 
-        (await new MutationScripts(runner).SweepAsync(Root, ["--project", "App.csproj"], "/tmp/own", Ct)).Should().Be(exitCode);
+        (await new MutationScripts(runner).SweepAsync(Root, ["--project", "App.csproj"], "/tmp/own", output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ScriptedRunner.Call("/repo/scripts/with-lock.sh", ["heavy", "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj"], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own" });
+        output.ToString().Should().Be("ran");
     }
 }

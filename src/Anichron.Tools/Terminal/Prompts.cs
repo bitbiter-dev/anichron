@@ -100,6 +100,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     public Task<Choice> ChooseAsync(IReadOnlyList<Choice> choices, CancellationToken ct) => ChooseAsync("", choices, ct);
 
     /// <summary>Asks for files, line by line until an empty one. A line that names one not there or already given counts for nothing.</summary>
+    /// <remarks>A line that is itself a file's path, blanks and all, is that one file.</remarks>
     /// <param name="prompt">The question.</param>
     /// <param name="home">The home folder a leading <c>~</c> stands for.</param>
     /// <param name="ct">A signal.</param>
@@ -108,7 +109,9 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
         var picked = new List<string>();
         while (true)
         {
-            var paths = DraggedPaths.Split(await AskAsync(prompt, ct), home);
+            var answer = await AskAsync(prompt, ct);
+            var whole = answer.Trim();
+            var paths = File.Exists(whole) ? [whole] : DraggedPaths.Split(answer, home);
             if (paths.Count == 0)
                 return picked;
             var line = new List<string>();
@@ -122,7 +125,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
             }
 
             if (bad.Count > 0)
-                await SayAsync($"  not a file, or given twice; nothing on that line taken: {string.Join(' ', bad)}\n");
+                await SayAsync($"  not a file, or given twice; nothing on that line taken: {string.Join(' ', bad.Select(path => $"'{path}'"))}\n");
             else
                 picked.AddRange(line);
         }

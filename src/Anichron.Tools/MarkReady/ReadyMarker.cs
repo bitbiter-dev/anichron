@@ -76,7 +76,7 @@ internal sealed class ReadyMarker(IIssues issues, ILabelScripts scripts, TimePro
         if (!after.Labels.Contains(Ready))
         {
             var comment = after.Comments.LastOrDefault(comment => comment.Author == Bot)?.Body;
-            throw new ToolStopException($"the bot moved #{number} back; fix the body and run scripts/mark-ready.sh again:\n{comment}");
+            throw new ToolStopException($"the bot moved #{number} back; add what it lacks and run scripts/mark-ready.sh again:\n{comment}");
         }
 
         await output.WriteLineAsync($"#{number} is {Ready}".AsMemory(), ct);

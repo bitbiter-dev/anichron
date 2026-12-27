@@ -23,7 +23,7 @@ public sealed class IssuesPortTests
     public async Task View_ReadsTheTitleAndWhatTheReadinessCheckReads()
     {
         Answers(/*lang=json,strict*/ """
-            {"number":5,"title":"Stars","body":"## Design","labels":[{"name":"bug","color":"d73a4a"},{"name":"needs-triage"}],
+            {"number":5,"url":"https://github.com/o/r/issues/5","author":{"login":"alice","is_bot":false},"title":"Stars","body":"## Design","labels":[{"name":"bug","color":"d73a4a"},{"name":"needs-triage"}],
              "comments":[{"body":"first","author":{"login":"mira"},"authorAssociation":"OWNER"},{"body":"second","author":null,"authorAssociation":"NONE"},
                          {"body":"third","authorAssociation":"MEMBER"}]}
             """);
@@ -31,9 +31,17 @@ public sealed class IssuesPortTests
         var issue = await gh.ViewAsync(5, Ct);
 
         issue.Should().BeEquivalentTo(new IssueView(
-            5, "Stars", "## Design", ["bug", "needs-triage"], [new("mira", true, "first"), new(null, false, "second"), new(null, false, "third")]));
-        issue.Text().Should().BeEquivalentTo(new IssueText(5, "## Design", ["bug", "needs-triage"], ["first"]));
-        arguments.Should().Equal("issue", "view", "5", "--json", "number,title,body,labels,comments");
+            5, "https://github.com/o/r/issues/5", "alice", "Stars", "## Design", ["bug", "needs-triage"], [new("mira", true, "first"), new(null, false, "second"), new(null, false, "third")]));
+        issue.Text().Should().BeEquivalentTo(new IssueText(5, "https://github.com/o/r/issues/5", "alice", "## Design", ["bug", "needs-triage"], ["first"]));
+        arguments.Should().Equal("issue", "view", "5", "--json", "number,url,author,title,body,labels,comments");
+    }
+
+    [Fact]
+    public async Task View_OfAnIssueWhoseAccountIsDeleted_NamesNoAuthor()
+    {
+        Answers(/*lang=json,strict*/ """{"number":5,"url":"https://github.com/o/r/issues/5","author":null,"title":"Stars","body":"","labels":[],"comments":[]}""");
+
+        (await gh.ViewAsync(5, Ct)).Author.Should().BeNull();
     }
 
     [Theory]

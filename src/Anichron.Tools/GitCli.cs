@@ -1,5 +1,7 @@
 using Anichron.Tools.Processes;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Anichron.Tools;
 
@@ -30,6 +32,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
     public async Task<string> TopLevelAsync(CancellationToken ct)
         => root ??= (await CheckedAsync(workingDirectory, ["rev-parse", "--show-toplevel"], ct)).TrimEnd('\n');
+
+    /// <summary>The git directory every worktree of the checkout shares, an absolute path.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> CommonDirectoryAsync(CancellationToken ct)
+        => (await ReadAsync(["rev-parse", "--path-format=absolute", "--git-common-dir"], ct)).TrimEnd('\n');
 
     public async Task<string> HeadAsync(CancellationToken ct) => (await ReadAsync(["rev-parse", "HEAD"], ct)).TrimEnd();
 
@@ -113,6 +120,23 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var entries = Path.Combine(scratch.Path, "entries");
         await File.WriteAllTextAsync(entries, await ReadAsync(["ls-tree", commit, "--", .. paths], ct) + string.Concat(appended.Select(line => $"{line}\n")), ct);
         return (await ReadAsync(["hash-object", "--no-filters", entries], ct)).TrimEnd();
+    }
+
+    /// <summary>
+    /// A hash of the working tree's files under <paramref name="pathspecs"/>, their paths and content, then
+    /// <paramref name="appended"/>. Files git ignores are left out; committing a change does not alter it.
+    /// </summary>
+    /// <param name="pathspecs">The files.</param>
+    /// <param name="appended">Lines hashed after them.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> WorkingFingerprintAsync(IReadOnlyList<string> pathspecs, IReadOnlyList<string> appended, CancellationToken ct)
+    {
+        var top = await TopLevelAsync(ct);
+        var listed = Split(await ReadAsync(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", .. pathspecs], ct), '\0');
+        var entries = new List<string>();
+        foreach (var file in new SortedSet<string>(listed, StringComparer.Ordinal).Where(file => File.Exists(Path.Combine(top, file))))
+            entries.Add($"{file} {Hash(await File.ReadAllBytesAsync(Path.Combine(top, file), ct))}");
+        return Hash(Encoding.UTF8.GetBytes(string.Join('\n', [.. entries, .. appended])))[..16];
     }
 
     public Task<bool> FetchMasterAsync(CancellationToken ct) => ShownAsync(["fetch", "--quiet", "origin", "master"], ct);
@@ -273,6 +297,8 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         => [.. Lines(await ReadAsync(["rev-list", "--format=%H %h %s", "--no-commit-header", .. arguments], ct))
             .Select(line => line.Split(' ', 3))
             .Select(commit => new ListedCommit(commit[0], commit[1], commit[2]))];
+
+    private static string Hash(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
 
     private static string[] Lines(string output) => Split(output, '\n');
 

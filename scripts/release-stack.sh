@@ -33,7 +33,17 @@ usage() { echo 'usage: scripts/release-stack.sh start <version> | stop' >&2; exi
 
 compose() { docker compose --progress quiet --env-file /dev/null -f "$file" "$@"; }
 
-stop() { docker compose --progress quiet --project-name anichron-release down --volumes --remove-orphans >&2 || die 'cannot remove the stack'; }
+# left: the containers, volumes and networks of an earlier run.
+left() {
+  local label='label=com.docker.compose.project=anichron-release'
+  docker ps --all --quiet --filter "$label" && docker volume ls --quiet --filter "$label" && docker network ls --quiet --filter "$label"
+}
+
+stop() {
+  local found
+  found=$(left) || die 'cannot remove the stack'
+  [ -z "$found" ] || docker compose --progress quiet --project-name anichron-release down --volumes --remove-orphans >&2 || die 'cannot remove the stack'
+}
 
 query() { compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -U anichron_admin -d anichron -c "$1"; }
 

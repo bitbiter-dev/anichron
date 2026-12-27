@@ -82,6 +82,7 @@ scripts/script-tests.sh                                  # the helper-script tes
 ```bash
 scripts/mutation-changed.sh                        # changed files only, one Stryker run per project
 scripts/mutation-changed.sh --all                  # full sweep, every target project
+scripts/mutation-runs.sh                           # where the time of the recorded local runs went
 ```
 
 - ⚠️ **Never run `dotnet stryker` directly**: `mutation-changed.sh` runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
@@ -120,7 +121,7 @@ Mutants that flip between runs:
 **Layout:** `src/app/` (entry, providers, `router.tsx`), `src/api/`, `src/i18n/`, `src/shared/`, `src/features/<name>/`, `src/test/`, `src/design/` (dev-only design page).
 
 - dependency-cruiser forbids: a feature importing another feature; `shared/` or `api/` importing `features/` or `app/`; anything but `app/` and the design page importing a feature, and the page anything but a feature's view file, and its pinned entries any feature; cycles; production code importing test code or the design page; `.ts` importing `.tsx`.
-  - An admin screen imports no media data call and reaches no viewer or tile (`admin-calls-no-media`, `admin-shows-no-media`).
+  - An admin screen imports no media data call and reaches no viewer or tile (`admin-calls-no-media`, `admin-shows-no-media`), and an admin data call imports no other area's (`admin-api-stays-admin`).
 - Only `src/api/` touches the network: ESLint bans `fetch`, `EventSource`, `XMLHttpRequest` and `WebSocket` elsewhere.
 - Repeated knowledge has one home, and an ESLint guard points to it (`eslint.config.js`, built per path category; `lint/guards.test.ts` pins each guard and exemption). Follow its message rather than copying.
 

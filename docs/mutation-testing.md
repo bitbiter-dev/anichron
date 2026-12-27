@@ -43,6 +43,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **The tool** `src/Anichron.Tools/UiMutation` plans, seeds, runs StrykerJS, records, merges and promotes. Every caller goes through `scripts/tools.sh ui-mutation <command>`; `ui-mutation-changed.sh` is its `changed` command.
 - **Artifact names** come from `scripts/tools.sh ui-mutation artifacts` (the guard's header says where else one may appear).
 - **The baseline** is the `incremental` artifact, published by every master push and the weekly full run. Its commit is its run's head commit. A run without a local baseline seeds from the master one whose commit is the newest ancestor of `HEAD` (`Seeder.cs` in `src/Anichron.Tools/UiMutation`). A seed drops its errored mutants (`BaselineFiles.Place`), so the run re-tests them.
+- **Only a run on this repository's own branches** seeds or is promoted, never a fork's (`ActionsPort.cs`).
 - **What a run measured** travels with a PR's artifacts: the commit and the setup fingerprint (`ui-mutation fingerprint`). A run seeded under another setup records the seed's.
 - **A pull request's run** seeds first from that PR's newest run, passed or failed (its `run` artifact, `--pr`), unless it started before the newest weekly baseline or its fingerprint is not `HEAD`'s. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
 - **A split run** is `.github/workflows/ui-mutation-split.yml`: a pull request's (`UI mutation`) or a full sweep. Its plan (`scripts/tools.sh ui-mutation plan`, by the caller's `pr`) seeds once and takes a shard per `Planner.ShardCap` estimated re-tests, or source lines without a baseline (`ShardSplit.cs`).
@@ -80,6 +81,18 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
   - A hint whose test no longer covers the mutant is no hint. After a run the tool says how many of the hinted mutants it re-tested their hint alone killed.
 - **CI drives the patched runner both ways** (`stryker/vitest-runner.test.ts`): a mutant no test fails survives, and a filtered test inside a `describe` kills (stryker-js#6265). After a runner upgrade, recapture `stryker/killer-first.fixture.json` (a baseline mutant and what StrykerJS handed the runner for it, read by both test projects); a full sweep whose hints almost never kill means the key drifted.
 - Don't use `--logLevel debug`: it crashes the Vitest runner (stryker-js#6272).
+
+## The record of local runs
+
+Every local run of either script records what it did, so a change to the scope or the setup starts from data.
+
+- `scripts/mutation-runs.sh` reports on every recorded run (its header); a run prints its own times at the end.
+- A record is one JSON file under the common git directory (`RunStore`), so all worktrees share it and no commit can hold it. It names the branch, files and machine state of its run: quote nothing from it in an issue, a PR or a commit.
+- **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
+- **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
+- **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
+- **`Inputs`** is a fingerprint of the files a step reads and its scope, so a repeat that could only measure the same again shows.
+- Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
 ## CI
 

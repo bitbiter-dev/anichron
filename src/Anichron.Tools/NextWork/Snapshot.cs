@@ -4,9 +4,10 @@ internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 
 /// <summary>An open issue as GitHub reports it, every label and sub-issue read, and every comment the owner's account wrote.</summary>
 /// <param name="Number">Its number.</param>
+/// <param name="Url">Its link.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="Body">Its body.</param>
-/// <param name="Author">Its author's login, or <c>null</c> for a deleted account.</param>
+/// <param name="Author">Its author's login, an app's as <see cref="GhCli.AppLogin"/> gives it, or <c>null</c> for a deleted account.</param>
 /// <param name="Labels">Its labels, in GitHub's order.</param>
 /// <param name="Milestone">Its milestone's title.</param>
 /// <param name="Assignees">Its assignees' logins.</param>
@@ -17,6 +18,7 @@ internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 /// <param name="Comments">The comments the repository owner's account wrote, oldest first.</param>
 internal sealed record OpenIssue(
     int Number,
+    string Url,
     string Title,
     string Body,
     string? Author,

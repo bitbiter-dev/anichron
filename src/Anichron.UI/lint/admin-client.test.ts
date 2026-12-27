@@ -23,7 +23,35 @@ const shapes = {
 const allowed =
   'export function f(c: AdminClient, x: ReturnType<typeof useAdminContext>) { const { users } = x.api; return [c.workItems, users, x.api.workers, useAdminContext().api.storageConfigs]; }';
 
+const plantedCall = (name: string) => resolve(`src/api/admin/planted-${name}.ts`);
+
+const callHeader = [
+  "import type { Client } from 'openapi-fetch';",
+  "import type { paths } from '../generated/v1';",
+  "import type { AdminPaths } from './paths';",
+  'export type Unused = Client<paths> | AdminPaths;',
+].join('\n');
+
+const outside = {
+  media: "export const f = (c: Client<AdminPaths>) => c.GET('/api/v1/assets/soft-deleted', {});",
+  profile: "export const f = (c: Client<AdminPaths>) => c.GET('/api/v1/users/me', {});",
+  profileChange:
+    "export const f = (c: Client<AdminPaths>) => c.PUT('/api/v1/users/me/language', { body: { language: null } });",
+};
+
+const inside = [
+  "export const f = (c: Client<AdminPaths>) => [c.GET('/api/v1/admin/workers'), c.GET('/api/v1/users')];",
+  "export const g = (c: Client<AdminPaths>, userId: string) => c.POST('/api/v1/users/{userId}/password-reset', { params: { path: { userId } } });",
+  "export const h = (c: Client<AdminPaths>, userId: string) => c.GET('/api/v1/users/{userId}', { params: { path: { userId } } });",
+  'export const all = (c: Client<paths>): Client<AdminPaths> => c;',
+].join('\n');
+
 const sources = new Map<string, string>([
+  ...Object.entries(outside).map(([name, code]): [string, string] => [
+    plantedCall(name),
+    `${callHeader}\n${code}\n`,
+  ]),
+  [plantedCall('inside'), `${callHeader}\n${inside}\n`],
   ...Object.entries(shapes).map(([name, code]): [string, string] => [
     planted(name),
     `${header}\n${code}\n`,
@@ -50,9 +78,9 @@ function compile() {
 
 const program = compile();
 
-function errors(name: string) {
-  const file = program.getSourceFile(planted(name));
-  assert.ok(file, `planted-${name}.ts is in the program`);
+function errors(path: string) {
+  const file = program.getSourceFile(path);
+  assert.ok(file, `${path} is in the program`);
   return program
     .getSemanticDiagnostics(file)
     .map(
@@ -63,11 +91,20 @@ function errors(name: string) {
 
 for (const name of Object.keys(shapes))
   void test(`an admin screen reading a media area through ${name} fails to compile`, () => {
-    assert.deepEqual(errors(name), [
+    assert.deepEqual(errors(planted(name)), [
       "TS2339 Property 'flashbacks' does not exist on type 'AdminClient'.",
     ]);
   });
 
 void test('an admin screen reading the admin areas compiles', () => {
-  assert.deepEqual(errors('allowed'), []);
+  assert.deepEqual(errors(planted('allowed')), []);
+});
+
+for (const name of Object.keys(outside))
+  void test(`an admin data call reaching past its own paths through ${name} fails to compile`, () => {
+    assert.match(errors(plantedCall(name)).join('\n'), /^TS2345 /);
+  });
+
+void test('an admin data call to its own paths compiles', () => {
+  assert.deepEqual(errors(plantedCall('inside')), []);
 });

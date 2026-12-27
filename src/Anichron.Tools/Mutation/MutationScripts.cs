@@ -11,21 +11,23 @@ internal interface IMutationScripts
     /// <exception cref="ToolStopException">The script failed, exit code 2.</exception>
     Task<IReadOnlyList<string>> TargetsAsync(string root, CancellationToken ct);
 
-    /// <summary>Runs unit tests under the heavy lock (<c>scripts/with-lock.sh</c>) on this process's output; their exit code.</summary>
+    /// <summary>Runs unit tests under the heavy lock (<c>scripts/with-lock.sh</c>); their exit code.</summary>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="project">The folder of the project whose own tests run; <c>null</c> for the whole suite.</param>
+    /// <param name="output">Where their output and error go as they come, or <c>null</c> for this process's own.</param>
     /// <param name="ct">A signal.</param>
-    Task<int> UnitTestsAsync(string root, string? project, CancellationToken ct);
+    Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct);
 
     /// <summary>
     /// Runs <c>scripts/stryker-sweep.sh</c> on <paramref name="arguments"/> under the heavy lock, with
-    /// <paramref name="temporary"/> as its <c>TMPDIR</c>, on this process's output; its exit code.
+    /// <paramref name="temporary"/> as its <c>TMPDIR</c>; its exit code.
     /// </summary>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="arguments">The sweep's arguments.</param>
     /// <param name="temporary">Its temporary directory.</param>
+    /// <param name="output">Where its output and error go as they come, or <c>null</c> for this process's own.</param>
     /// <param name="ct">A signal.</param>
-    Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, CancellationToken ct);
+    Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct);
 }
 
 /// <summary>Runs the scripts through <paramref name="runner"/>, each in the checkout's <c>src/</c>.</summary>
@@ -40,22 +42,17 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
             : throw new ToolStopException(result.StandardError.TrimEnd('\n'), 2);
     }
 
-    public Task<int> UnitTestsAsync(string root, string? project, CancellationToken ct)
+    public Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct)
     {
         string[] scope = project is null ? ["--solution", "Anichron.slnx"] : ["--project", TestSubjects.TestsOf(project)];
-        return HeavyAsync(root, ["dotnet", "test", .. scope], new Dictionary<string, string>(), ct);
+        return HeavyLock.RunAsync(runner, root, ["dotnet", "test", .. scope], Src(root), new Dictionary<string, string>(), output, ct);
     }
 
-    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, CancellationToken ct)
-        => HeavyAsync(root, [Script(root, "stryker-sweep.sh"), .. arguments], new Dictionary<string, string> { ["TMPDIR"] = temporary }, ct);
+    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct)
+        => HeavyLock.RunAsync(
+            runner, root, [Script(root, "stryker-sweep.sh"), .. arguments], Src(root), new Dictionary<string, string> { ["TMPDIR"] = temporary }, output, ct);
 
     private static string Src(string root) => Path.Combine(root, "src");
 
     private static string Script(string root, string name) => Path.Combine(root, "scripts", name);
-
-    private Task<int> HeavyAsync(string root, IReadOnlyList<string> command, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
-    {
-        var (script, arguments) = HeavyLock.Around(root, command);
-        return runner.RunAttachedAsync(script, arguments, Src(root), environment, ct);
-    }
 }

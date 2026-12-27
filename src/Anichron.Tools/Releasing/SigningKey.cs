@@ -7,6 +7,9 @@ internal sealed record SigningKey(string Principal, string PublicKey)
 {
     private bool IsTouchId => Principal == "touch-id";
 
+    /// <summary>Whether it is a security key of its own, which has to be plugged in.</summary>
+    public bool NeedsPluggingIn => !IsTouchId;
+
     /// <summary>The <c>ssh-keygen</c> that signs with it: only macOS's own reaches the Touch ID key.</summary>
     public string Program => IsTouchId ? "/usr/bin/ssh-keygen" : "ssh-keygen";
 

@@ -166,6 +166,7 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         {
             var issue = await gitHub.IssueAsync(number, ct);
             Section($"Issue #{issue.Number}: {issue.Title}");
+            Line($"Opened by: {issue.Author}\n");
             Line(Quoted(issue.Body));
             PrintComments(issue.Comments);
         }

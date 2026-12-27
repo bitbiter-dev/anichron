@@ -29,16 +29,38 @@ public sealed class ActionsPortTests : IDisposable
     public async Task Artifacts_ListsTheRepositorysArtifactsByName()
     {
         Answers(/*lang=json,strict*/ """
-            {"total_count":2,"artifacts":[
+            {"total_count":3,"artifacts":[
               {"id":7,"name":"ui-mutation-incremental","expired":false,"created_at":"2026-12-02T10:00:00Z",
-               "workflow_run":{"id":500,"repository_id":1,"head_branch":"master","head_sha":"abc"}},
-              {"id":6,"name":"ui-mutation-incremental","expired":true,"created_at":null,"workflow_run":null}]}
+               "workflow_run":{"id":500,"repository_id":1,"head_repository_id":1,"head_branch":"master","head_sha":"abc"}},
+              {"id":6,"name":"ui-mutation-incremental","expired":true,"created_at":null,
+               "workflow_run":{"id":499,"repository_id":1,"head_repository_id":1,"head_branch":null,"head_sha":null}},
+              {"id":5,"name":"ui-mutation-incremental","expired":false,"created_at":null,"workflow_run":null}]}
             """);
 
         (await actions.ArtifactsAsync("ui-mutation-incremental", Ct)).Should().Equal(
             new Artifact(7, "ui-mutation-incremental", false, At("2026-12-02T10:00:00Z"), new ArtifactRun(500, "master", "abc")),
-            new Artifact(6, "ui-mutation-incremental", true, null, null));
+            new Artifact(6, "ui-mutation-incremental", true, null, new ArtifactRun(499, null, null)));
         arguments.Should().Equal("api", "repos/{owner}/{repo}/actions/artifacts?name=ui-mutation-incremental&per_page=100");
+    }
+
+    [Theory]
+    [InlineData("ui-mutation-run-7", "2")]
+    [InlineData("ui-mutation-run-7", "null")]
+    [InlineData("ui-mutation-pr-7ree", "2")]
+    [InlineData("ui-mutation-pr-7ree", "null")]
+    [InlineData("ui-mutation-incremental", "2")]
+    public async Task AForksArtifact_IsNeverListed(string name, string headRepository)
+    {
+        Answers($$$"""
+            {"artifacts":[
+              {"id":8,"name":"{{{name}}}","expired":false,"created_at":"2026-12-03T10:00:00Z",
+               "workflow_run":{"id":501,"repository_id":1,"head_repository_id":{{{headRepository}}},"head_branch":"master","head_sha":"bad"}},
+              {"id":7,"name":"{{{name}}}","expired":false,"created_at":"2026-12-02T10:00:00Z",
+               "workflow_run":{"id":500,"repository_id":1,"head_repository_id":1,"head_branch":"topic","head_sha":"abc"}}]}
+            """);
+
+        (await actions.ArtifactsAsync(name, Ct)).Should().ContainSingle().Which.Id.Should().Be(7);
+        (await actions.RunArtifactsAsync(501, name, Ct)).Should().ContainSingle().Which.Id.Should().Be(7);
     }
 
     [Fact]
@@ -140,13 +162,5 @@ public sealed class ActionsPortTests : IDisposable
             });
 
         (await actions.DownloadAsync(new Artifact(7, "x", false, null, new ArtifactRun(500, null, null)), directory.Path, Ct)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task AnArtifactWithoutARun_CannotBeDownloaded()
-    {
-        (await actions.DownloadAsync(new Artifact(7, "x", false, null, null), directory.Path, Ct)).Should().BeFalse();
-
-        runner.ReceivedCalls().Should().BeEmpty();
     }
 }

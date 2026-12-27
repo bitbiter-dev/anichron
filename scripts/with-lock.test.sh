@@ -64,6 +64,7 @@ if within_seconds 10 "grep -Eq \"behind 1, held by process [0-9]+: sh -c cat '\$
 release "$work/release-second"
 wait "$second" "$third"
 if [ "$(tr '\n' ' ' <"$work/order" 2>/dev/null)" = 'second third ' ]; then pass 'waiters run in the order they arrived'; else fail 'waiters run in the order they arrived' 'second third' "$(cat "$work/order" 2>/dev/null)"; fi
+if [ "$(tail -n 1 "$work/waiting-third")" = 'with-lock: took the land lock' ]; then pass 'a waiter says when its wait ends'; else fail 'a waiter says when its wait ends' 'with-lock: took the land lock' "$(cat "$work/waiting-third")"; fi
 
 rm -f "$work/order"
 locked "$work/repo" land sh -c "cat '$work/release' >/dev/null" &
