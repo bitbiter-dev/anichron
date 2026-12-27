@@ -86,7 +86,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
   - Short runs go ahead of whole sweeps until a sweep has waited its limit (`TurnOrder`), and labelled work ahead of both (`docs/agents/triage-labels.md`, "Skipping the queue"). A waiting run says why it waits.
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
-- **A static mutant that tests also cover aborts the run** after the dry run, listing its lines: something outlived its test. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
+- **A static mutant that tests also cover aborts the run** after the dry run, listing its lines and those tests. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. Known causes:
+  - Something outlived its test. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
+  - An `afterEach` threw in an expected failure (`it.fails`), which skips the hooks after it, Stryker's included. The setup's own never throws: its `aroundEach` throws what the `afterEach` found.
 - **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and its kept worker, a thread, dies with it; the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
 - **The time limits allow for a busy machine,** so that load alone fails no run. They count real time, which other worktrees' runs take from this one:
   - per test: `testTimeout` in `vite.config.ts`, for a plain run and a mutation run alike. `timeoutMS` stays above it, so a slow test fails by name before its mutant times out;
