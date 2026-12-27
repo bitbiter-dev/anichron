@@ -58,31 +58,30 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
 
         image.Strip();
         if (profile is not null)
-            _ = TakesTheProfile(() => image.SetProfile(profile));
+            ApplyProfile(() => image.SetProfile(profile));
 
         image.BackgroundColor = MagickColors.White;
         image.Alpha(AlphaAction.Remove);
     }
 
     private static void TransformToSrgb(MagickImage image)
-    {
-        if (TakesTheProfile(() => image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB)))
-            return;
+        => ApplyProfile(
+            () => image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB),
+            () =>
+            {
+                image.RemoveProfile("icc");
+                image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
+            });
 
-        image.RemoveProfile("icc");
-        image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
-    }
-
-    private static bool TakesTheProfile(Action apply)
+    private static void ApplyProfile(Action apply, Action? whenRefused = null)
     {
         try
         {
             apply();
-            return true;
         }
         catch (MagickErrorException ex) when (BlamesTheProfile(ex))
         {
-            return false;
+            whenRefused?.Invoke();
         }
     }
 
