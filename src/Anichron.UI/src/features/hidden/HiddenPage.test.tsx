@@ -1741,6 +1741,31 @@ describe('unhiding several', () => {
     });
   });
 
+  it('offers Undo for them only, one unhidden before staying out', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    await openHidden();
+    await openViewer(tileName(1));
+    await user().click(within(viewer()).getByRole('button', { name: 'Unhide' }));
+    await user().keyboard('{Escape}');
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(box(4));
+    await unhideSelected();
+    expect(await toast('2 memories unhidden')).toBeVisible();
+    await toastsLeft();
+
+    await user().click(screen.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => {
+      expect(changed).toEqual([
+        { ids: [id(2), id(4)], hidden: false },
+        { ids: [id(2), id(4)], hidden: true },
+      ]);
+    });
+    expect(allTiles()).toEqual([2, 3, 4, 5].map((day) => tileName(day)));
+    expect(sent).toEqual([{ id: id(1), body: { hidden: false } }]);
+  });
+
   it('takes them out again, counting them, when Undo fails', async () => {
     server.use(
       onePage(...firstFive()),
