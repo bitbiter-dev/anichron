@@ -31,9 +31,10 @@ export function tappedOpacity(growing: boolean) {
 
 export function useCard(date: string, year: number, picture: Leaving['picture']) {
   const { transitions } = useRouter().options.context;
-  const [card] = useState(() => (card: ViewerHandle['card']) => {
+  const [card] = useState(() => ({ card, dims }: ViewerHandle) => {
     transitions.show(date, year, {
       measure: () => placedOf(card() as HTMLDivElement),
+      dims,
       picture,
     });
   });

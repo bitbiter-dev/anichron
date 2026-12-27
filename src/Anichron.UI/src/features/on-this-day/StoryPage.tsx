@@ -233,7 +233,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
 interface StoryChromeProps {
   handle: ViewerHandle;
   sequence: StorySequence;
-  onCard: (card: ViewerHandle['card']) => void;
+  onCard: (handle: ViewerHandle) => void;
   top: Omit<ComponentProps<typeof ViewerTop>, 'style' | 'ref'>;
   controls: Omit<ComponentProps<typeof ViewerControls>, 'style' | 'barStyle'>;
 }

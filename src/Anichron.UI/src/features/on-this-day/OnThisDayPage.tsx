@@ -2,7 +2,7 @@ import { Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { cardKey, type DayView } from './day-view';
-import { useClosing, useShrinking } from './use-closing';
+import { placeOf, useClosing, useShrinking } from './use-closing';
 import type { Closing as ClosingRecord } from './transitions';
 import { useDayView } from './use-day-view';
 import { dayTitleFormat, utcDay } from './day';
@@ -60,9 +60,15 @@ function Shrinking({ closing }: { closing: ClosingRecord }) {
       ref={play}
       aria-hidden
       data-closing="fade"
-      className="pointer-events-none fixed inset-0 z-20 bg-player"
+      className="pointer-events-none fixed inset-0 z-20"
     >
-      {closing.image && <img src={closing.image} alt="" className="size-full object-contain" />}
+      <div style={{ opacity: closing.dims.backdrop }} className="absolute inset-0 bg-player" />
+      <div data-card style={placeOf(closing.from)} className="absolute overflow-hidden">
+        <div style={{ opacity: closing.dims.fill }} className="absolute inset-0 bg-player" />
+        {closing.image && (
+          <img src={closing.image} alt="" className="absolute inset-0 size-full object-contain" />
+        )}
+      </div>
     </div>
   );
 }

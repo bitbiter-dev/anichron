@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { Flag } from '../api/assets';
+import { cardRadius, contained, placedOf, sizeOf } from './pop';
 import { motionTiming } from './ui/motion-timing';
 
 export type Reaction = Exclude<Flag, 'hidden'>;
@@ -311,24 +312,58 @@ interface Funnel {
 }
 
 const funnelSteps = 12;
+const cornerSteps = 6;
 
 function point(x: number, y: number) {
-  return `${String(Math.round(x))}px ${String(Math.round(y))}px`;
+  return `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+}
+
+function cornerOf(radius: number) {
+  return Array.from({ length: cornerSteps + 1 }, (_, step) => {
+    const angle = (step / cornerSteps) * (Math.PI / 2);
+    return { along: radius * (1 - Math.cos(angle)), inset: radius * (1 - Math.sin(angle)) };
+  });
+}
+
+function rowsOf({ top, topHalf, bottom, bottomHalf }: Funnel) {
+  const radiusOf = (half: number) => Math.min(cardRadius, half, (bottom - top) / 2);
+  const upper = cornerOf(radiusOf(topHalf)).map(({ along, inset }) => ({ y: top + along, inset }));
+  const lower = cornerOf(radiusOf(bottomHalf)).map(({ along, inset }) => ({
+    y: bottom - along,
+    inset,
+  }));
+  const from = top + radiusOf(topHalf);
+  const to = bottom - radiusOf(bottomHalf);
+  const sides = Array.from({ length: funnelSteps - 1 }, (_, step) => ({
+    y: from + ((to - from) * (step + 1)) / funnelSteps,
+    inset: 0,
+  }));
+  return [...upper, ...sides, ...lower.toReversed()];
 }
 
 function funnelShape(funnel: Funnel) {
   const right: string[] = [];
   const left: string[] = [];
-  for (let step = 0; step <= funnelSteps; step++) {
-    const along = step / funnelSteps;
+  for (const { y, inset } of rowsOf(funnel)) {
+    const along = (y - funnel.top) / (funnel.bottom - funnel.top);
     const bend = (1 - Math.cos(Math.PI * along)) / 2;
-    const y = funnel.top + (funnel.bottom - funnel.top) * along;
     const x = funnel.topX + (funnel.bottomX - funnel.topX) * bend;
-    const half = funnel.topHalf + (funnel.bottomHalf - funnel.topHalf) * bend;
+    const half = funnel.topHalf + (funnel.bottomHalf - funnel.topHalf) * bend - inset;
     right.push(point(x + half, y));
     left.unshift(point(x - half, y));
   }
   return `polygon(${[...right, ...left].join(', ')})`;
+}
+
+function shapeOf(hides: HTMLElement) {
+  const video = hides.querySelector<HTMLVideoElement>('video:not([hidden])');
+  const images = [...hides.querySelectorAll('img')];
+  const blurhash = hides.querySelector('canvas');
+  return [
+    sizeOf(video?.videoWidth, video?.videoHeight),
+    ...images.map(({ naturalWidth, naturalHeight }) => sizeOf(naturalWidth, naturalHeight)),
+    sizeOf(blurhash?.width, blurhash?.height),
+  ].find((size) => size !== null);
 }
 
 function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
@@ -337,23 +372,26 @@ function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
   const target = eye.getBoundingClientRect();
   const x = target.left + target.width / 2 - box.left;
   const y = target.top + target.height / 2 - box.top;
-  const { width, height } = box;
+  const { width, height } = contained(placedOf(picture), shapeOf(picture) ?? box).picture;
+  const middle = box.width / 2;
+  const top = (box.height - height) / 2;
+  const bottom = Math.min(y, top + height);
+  const tail = (widest: number) => {
+    const bottomHalf = Math.min(widest, width / 2);
+    const furthest = width / 2 - bottomHalf;
+    const bottomX = Math.min(Math.max(x, middle - furthest), middle + furthest);
+    return { bottom, bottomX, bottomHalf };
+  };
   const full = {
-    top: 0,
-    topX: width / 2,
+    top,
+    topX: middle,
     topHalf: width / 2,
-    bottom: height,
-    bottomX: width / 2,
+    bottom: top + height,
+    bottomX: middle,
     bottomHalf: width / 2,
   };
-  const gone = funnelShape({
-    top: y - 2,
-    topX: x,
-    topHalf: 1,
-    bottom: y,
-    bottomX: x,
-    bottomHalf: 1,
-  });
+  const end = tail(1);
+  const gone = funnelShape({ ...end, top: bottom - 2, topX: end.bottomX, topHalf: 1 });
   const origin = point(x, y);
   return picture.animate(
     [
@@ -364,7 +402,7 @@ function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
         easing: motion.easing('ease-funnel-pinch'),
       },
       {
-        clipPath: funnelShape({ ...full, bottom: y, bottomX: x, bottomHalf: 14 }),
+        clipPath: funnelShape({ ...full, ...tail(14) }),
         transform: 'scale(1, 0.92)',
         transformOrigin: origin,
         offset: 0.25,
@@ -372,12 +410,10 @@ function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
       },
       {
         clipPath: funnelShape({
-          top: height / 2,
-          topX: (width / 2 + x) / 2,
+          ...tail(6),
+          top: box.height / 2,
+          topX: (middle + tail(6).bottomX) / 2,
           topHalf: width / 5,
-          bottom: y,
-          bottomX: x,
-          bottomHalf: 6,
         }),
         transform: 'scale(0.8, 0.55)',
         transformOrigin: origin,

@@ -19,6 +19,8 @@ export interface Frame {
   picture: Size;
 }
 
+export const cardRadius = 24;
+
 export interface PopTiming {
   duration: number;
   easing: string;
