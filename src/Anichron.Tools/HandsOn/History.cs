@@ -120,7 +120,7 @@ internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check>
 
     /// <summary>The step of the check at <paramref name="position"/>.</summary>
     /// <param name="position">Its index in <see cref="Checks"/>.</param>
-    public Step StepAt(int position) => Area.Steps.First(step => step.Checks.Contains(Checks[position]));
+    public Step StepAt(int position) => Array.Find([.. Area.Steps], step => step.Checks.Contains(Checks[position]))!;
 
     /// <summary>The testbed cases a step and its checks in this leg name.</summary>
     /// <param name="step">The step.</param>

@@ -261,6 +261,12 @@ internal sealed partial class Wizard
                 if (shown is null)
                     return false;
                 outcome = await AskCheckAsync(answers, position, shown, ct);
+                if (outcome == Outcome.Answered)
+                {
+                    position = answers.NextFrom(position + 1);
+                    if (position == leg.Checks.Count && leg.IsOwnStart)
+                        await prompts.SayAsync($"\nTap around: {leg.Area.TapAround}\n");
+                }
             }
             else if (leg.IsOwnStart)
             {
@@ -269,7 +275,7 @@ internal sealed partial class Wizard
             }
             else
             {
-                return true;
+                outcome = Outcome.Done;
             }
 
             if (outcome == Outcome.Done)
@@ -278,12 +284,6 @@ internal sealed partial class Wizard
             {
                 await answers.UndoAsync();
                 position = answers.NextFrom(0);
-            }
-            else if (position < leg.Checks.Count)
-            {
-                position = answers.NextFrom(position + 1);
-                if (position == leg.Checks.Count && leg.IsOwnStart)
-                    await prompts.SayAsync($"\nTap around: {leg.Area.TapAround}\n");
             }
         }
     }

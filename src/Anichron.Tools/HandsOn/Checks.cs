@@ -252,7 +252,7 @@ internal static partial class Checks
             yield return $"{where}: unknown device {device}";
         foreach (var reference in Items(refs).Where(reference => Type(reference) != stringType))
             yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
-        if (devices is JsonArray { Count: > 0 } && inherited.Devices is not null && Expanded(devices, known.Devices).ToHashSet().SetEquals(Expanded(inherited.Devices, known.Devices)))
+        if (devices is JsonArray && inherited.Devices is not null && Expanded(devices, known.Devices).ToHashSet().SetEquals(Expanded(inherited.Devices, known.Devices)))
             yield return $"{where}: devices repeats what it inherits";
         if (refs is JsonArray && Items(refs).Select(Text).ToHashSet().SetEquals(Items(inherited.Refs).Select(Text)))
             yield return $"{where}: refs repeats what it inherits";

@@ -1871,6 +1871,21 @@ public sealed class WizardTests : IAsyncDisposable
         Answers(NewReport("pass-undo")).Should().Be("session.a ok,session.b ok,home.a ok,home.b ok");
     }
 
+    [Fact]
+    public async Task U_InAResumedPass_TakesBackTheAnswerGivenBeforeTheResume()
+    {
+        Variant(c =>
+        {
+            AddConditions(c);
+            c.StepsOf("home").Add(HandsOnFixture.Step("home.cut2", "Do cut two.", "Cut two.", "reduce-motion"));
+        });
+        await RunAsync(Reports("pass-undo-resumed"), NewRun() + FirstLegs + "\n\n\nq");
+
+        await RunAsync(Reports("pass-undo-resumed"), Resume() + "\n\nuq");
+
+        output.Should().Contain("took back home.cut: ok\n\nDo: Do cut.\n");
+    }
+
     [Theory]
     [InlineData("pass skipped")]
     [InlineData("area skipped")]

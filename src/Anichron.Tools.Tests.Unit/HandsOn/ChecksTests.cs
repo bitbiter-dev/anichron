@@ -133,6 +133,25 @@ public sealed class ChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyTheAreasJsonFiles_AreRead_InTheirNamesOrder()
+    {
+        var files = HandsOnFixture.Files();
+        foreach (var name in new[] { "zoom", "about", "search" })
+            files.Areas[name] = new JsonObject();
+        var index = files.WriteTo(folder.Path);
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "areas", "notes.txt"), "{", TestContext.Current.CancellationToken);
+
+        var read = () => Checks.ReadAsync(index, testbed, TestContext.Current.CancellationToken);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).Which.Message.Split('\n').Should().StartWith(
+            [
+                "area about: the index doesn't list areas/about.json",
+                "area search: the index doesn't list areas/search.json",
+                "area zoom: the index doesn't list areas/zoom.json",
+            ]);
+    }
+
+    [Fact]
     public async Task AnIndexWithoutAnAreasFolder_MissesEachArea()
     {
         var index = HandsOnFixture.Files().WriteTo(folder.Path);
@@ -381,6 +400,7 @@ public sealed class ChecksTests : IDisposable
     [InlineData("[\"expire-session\"]")]
     [InlineData("[]")]
     [InlineData("""["unlock",1]""")]
+    [InlineData("""["expire-session",1]""")]
     [InlineData("[1]")]
     [InlineData("\"unlock\"")]
     [InlineData("null")]
@@ -444,6 +464,7 @@ public sealed class ChecksTests : IDisposable
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("[1]")]
+    [InlineData("""["home",1]""")]
     public void TheIndex_NeedsItsAreas(string areas)
         => Validate(f =>
             {
