@@ -44,6 +44,9 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
     /// <summary>What differs from the run's commit, or <c>null</c> when git cannot tell.</summary>
     public IReadOnlyList<string>? Uncommitted { get; set; } = [];
 
+    /// <summary>The pathspecs of each read of <see cref="Uncommitted"/>, in order.</summary>
+    public List<IReadOnlyList<string>> Compared { get; } = [];
+
     /// <summary>The pathspecs of each fingerprint taken, in order.</summary>
     public List<IReadOnlyList<string>> Fingerprinted { get; } = [];
 
@@ -84,7 +87,7 @@ internal sealed class RecordedCheckout(string root) : IRunGit, IAsyncDisposable
     public Task<IReadOnlyList<string>> ChangedAsync(string commit, IReadOnlyList<string> pathspecs, CancellationToken ct)
     {
         commit.Should().Be("c0ffee");
-        pathspecs.Should().Equal(Fingerprinted[^1], "it reads the files the fingerprint does");
+        Compared.Add(pathspecs);
         return Task.FromResult(Uncommitted ?? throw new GitException("no status"));
     }
 

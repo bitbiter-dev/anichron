@@ -100,7 +100,7 @@ The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishi
    - Its reason goes in ADR 0005, "Individual sites", which says how the rows are kept.
 5. **PostgreSQL-only code** gets a per-member `// Stryker disable all` and an ADR 0005 row. Never test it on SQLite or another stand-in.
 
-Done when the scoped run reports `100.00%` (or nothing to mutate), or a retest after it is enough ("Landing work", step 4). Never lower the thresholds (`docs/mutation-testing.md`, "Why there is no slack").
+Done when the scoped run reports `100.00%` (or nothing to mutate), or a retest after it is enough (`docs/mutation-testing.md`, "The retest"). Never lower the thresholds (`docs/mutation-testing.md`, "Why there is no slack").
 
 Mutants that flip between runs:
 
@@ -279,7 +279,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 4. Fix the findings and the surviving mutants. Then spawn the `dod-reviewer` once, last, with only the PR number, and replace `## Done` with its block.
    - After a later fix commit or a conflict resolved while merging master, spawn it again with `model: sonnet`: a delta review (`Anichron.Tools.Dod.Context`). Pass `sonnet` only when the body already has a `Reviewed at`. A clean merge needs no run.
    - Run mutation again only if the fix or the resolution changed code in the mutation scope.
-   - After fixing a local backend run's survivors, run `scripts/mutation-changed.sh --retest`. A pass is enough before `land.sh` unless its result names a changed test support file; then run the full scoped run.
+   - After fixing a local backend run's survivors, run `scripts/mutation-changed.sh --retest`. When its pass is enough before `land.sh`: `docs/mutation-testing.md`, "The retest".
    - After recording a `## Ruling` or a `## Look`, run `scripts/dod.sh apply <pr>` instead of the reviewer.
    - A merge commit holds only the merge and its conflict resolution; commit any fix after it (`pre-commit` runs `scripts/merge-review.sh --staged`).
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.

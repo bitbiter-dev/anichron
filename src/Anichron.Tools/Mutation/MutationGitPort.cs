@@ -8,8 +8,8 @@ internal sealed class MutationGitPort(GitCli git) : IMutationGit
 
     public Task<string?> MergeBaseAsync(string reference, CancellationToken ct) => git.MergeBaseAsync(reference, ct);
 
-    public Task<IReadOnlyList<string>> ChangedAsync(string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
-        => git.ChangedAsync(mergeBase, pathspecs, deleted, ct);
+    public Task<IReadOnlyList<string>> ChangedAsync(string commit, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
+        => git.ChangedAsync(commit, pathspecs, deleted, ct);
 
     public Task<string?> ShowAsync(string commit, string path, CancellationToken ct) => git.ShowAsync(commit, path, ct);
 

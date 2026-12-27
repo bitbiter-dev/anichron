@@ -37,16 +37,16 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
         => Task.FromResult(reference == "base" ? MergeBase : null);
 
     public Task<IReadOnlyList<string>> ChangedAsync(
-        string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
+        string commit, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
     {
-        if (Since.TryGetValue(mergeBase, out var since))
+        if (Since.TryGetValue(commit, out var since))
         {
             deleted.Should().BeTrue("a deleted file is a change too");
             SincePathspecs = pathspecs;
             return Task.FromResult(since);
         }
 
-        mergeBase.Should().Be(MergeBase);
+        commit.Should().Be(MergeBase);
         Pathspecs.Add(pathspecs);
         Func<string, bool> matches = pathspecs[0] switch
         {

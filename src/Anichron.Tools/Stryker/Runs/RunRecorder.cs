@@ -57,6 +57,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
             return await command(step.Unrecorded);
 
         var pathspecs = await TryAsync(() => Task.FromResult(step.Inputs()));
+        var compared = step.Compared is { } listed ? await TryAsync(() => Task.FromResult(listed())) : null;
         var before = await FingerprintAsync(ct);
         var uncommitted = await UncommittedAsync(ct);
         var readResults = await TryAsync(() => Task.FromResult(step.Results()));
@@ -87,7 +88,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
             => pathspecs is null ? null : await TryAsync(() => git.FingerprintAsync(pathspecs, step.Files, token));
 
         async Task<IReadOnlyList<string>?> UncommittedAsync(CancellationToken token)
-            => pathspecs is null ? null : await TryAsync(() => git.ChangedAsync(open.Run.Commit, pathspecs, token));
+            => compared is null ? null : await TryAsync(() => git.ChangedAsync(open.Run.Commit, compared, token));
     }
 
     /// <summary>

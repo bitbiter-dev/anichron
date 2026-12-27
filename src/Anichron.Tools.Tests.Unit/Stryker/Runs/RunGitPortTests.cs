@@ -26,12 +26,15 @@ public sealed class RunGitPortTests : IDisposable
     public async Task ItAnswersFromTheCheckout()
     {
         await GitAsync("init", "-q", "-b", "feature");
-        await GitAsync("commit", "-q", "--allow-empty", "-m", "first");
+        await File.WriteAllTextAsync(Path.Combine(checkout.Path, "b.txt"), "b", Ct);
+        await GitAsync("add", "b.txt");
+        await GitAsync("commit", "-q", "-m", "first");
+        File.Delete(Path.Combine(checkout.Path, "b.txt"));
         await File.WriteAllTextAsync(Path.Combine(checkout.Path, "a.txt"), "a", Ct);
 
         (await git.BranchAsync(Ct)).Should().Be("feature");
         (await git.HeadAsync(Ct)).Should().Be(await GitAsync("rev-parse", "HEAD"));
-        (await git.ChangedAsync("HEAD", ["a.txt", "b.txt"], Ct)).Should().Equal("a.txt");
+        (await git.ChangedAsync("HEAD", ["a.txt", "b.txt"], Ct)).Should().Equal("a.txt", "b.txt");
         (await git.CommonDirectoryAsync(Ct)).Should().Be(await GitAsync("rev-parse", "--absolute-git-dir"));
         (await git.FingerprintAsync(["a.txt"], [], Ct)).Should().NotBe(await git.FingerprintAsync(["none"], [], Ct));
         (await git.FingerprintAsync(["a.txt"], [], Ct)).Should().NotBe(await git.FingerprintAsync(["a.txt"], ["line"], Ct));

@@ -50,7 +50,7 @@ internal sealed record RetestOf(DateTimeOffset Started, string Commit, IReadOnly
 /// <param name="Machine">The machine's state while it ran.</param>
 /// <param name="Results">What came of its mutants, by file.</param>
 /// <param name="ExitCode">Its exit code, <see cref="MutationRun.Failed"/> when an error without one ended it, or <c>null</c> when a signal stopped it.</param>
-/// <param name="Uncommitted">The files it is built from that differed from the run's commit when it started or ended, or <c>null</c> when they could not be read.</param>
+/// <param name="Uncommitted">The files of <see cref="RecordedStep.Compared"/> that differed from the run's commit when it started or ended, or <c>null</c> when none were asked for or they could not be read.</param>
 internal sealed record MutationStep(
     string Project,
     string Kind,

@@ -15,7 +15,7 @@ namespace Anichron.Tools.Mutation;
 /// </para>
 /// <para>
 /// Changed since is what differs now from that run's commit, and what differed from it while the run went on, among the
-/// files the target projects' runs are built from (<see cref="MutationSetup.InputsOf"/>). What each changed file
+/// files every target project's run is built from (<see cref="SweepPlan.Compared"/>). What each changed file
 /// means for the retest: <see cref="RetestScope"/>.
 /// </para>
 /// </remarks>
@@ -35,13 +35,18 @@ internal sealed class MutationRetest(
         var mergeBase = await git.MergeBaseAsync(options.Base, ct) ?? throw options.NoMergeBase;
         var earlier = await EarlierAsync(mergeBase, ct);
         var targets = await scripts.ListedAsync(root, ct);
+        IReadOnlyList<string> folders = [.. targets.Select(MutationSetup.FolderOf)];
 
-        var steps = MutationsOf(earlier).ToList();
-        var inputs = targets.SelectMany(project => setup.InputsOf(src, MutationSetup.FolderOf(project))).Distinct().ToList();
-        var changed = await git.ChangedAsync(earlier.Commit, inputs, deleted: true, ct);
-        var undetected = steps.SelectMany(step => step.Results).Where(HasUndetected).Select(result => result.File);
+        var changed = await git.ChangedAsync(earlier.Commit, setup.InputsOf(src, folders), deleted: true, ct);
+        var undetected = earlier.Steps.SelectMany(step => step.Results).Where(result => result.HasUndetected).Select(result => result.File);
+        var onBranch = await git.ChangedAsync(mergeBase, [$"{MutationOptions.Src}*.cs"], deleted: true, ct);
         var scope = RetestScope.Of(
-            root, setup, [.. targets.Select(MutationSetup.FolderOf)], [.. changed, .. steps.SelectMany(step => step.Uncommitted!), .. undetected], earlier.Retest?.Tests ?? []);
+            root,
+            setup,
+            folders,
+            [.. changed, .. earlier.Steps.SelectMany(step => step.Uncommitted!), .. undetected],
+            earlier.Retest?.Tests ?? [],
+            onBranch.Where(path => !File.Exists(Path.Combine(root, path))));
         if (scope.Refused.Count > 0)
             throw Refusal($"the earlier results no longer hold: {string.Join(' ', scope.Refused)}");
 
@@ -54,13 +59,15 @@ internal sealed class MutationRetest(
             .Select(project => Sweep.Of(project, setup, scope.FilesOf(MutationSetup.FolderOf(project))))
             .Where(sweep => sweep.Files.Count > 0)
             .ToList();
-        var tested = targets.Select(MutationSetup.FolderOf)
+        var tested = folders
             .Where(folder => scope.Tested.Contains(folder) || sweeps.Exists(sweep => sweep.Folder == folder))
             .ToList();
-        var outcome = tested.Count == 0
-            ? new SweepOutcome(0, Mutated: false)
-            : await runner.RunAsync(new SweepPlan(root, setup, sweeps, tested, mergeBase, retest), ct);
-        await Lines.WriteAsync(output, Result(retest, outcome.Mutated ? scope.Files : []));
+        var retested = scope.Files.Count == 0 ? "retested no file" : $"retested whole: {string.Join(' ', scope.Files)}";
+        if (tested.Count == 0)
+            return await Lines.WriteAsync(output, Result(retest, retested));
+
+        var outcome = await runner.RunAsync(new SweepPlan(root, setup, folders, sweeps, tested, mergeBase, retest), ct);
+        await Lines.WriteAsync(output, Result(retest, outcome.Mutated ? retested : "retested no file: unit tests failed"));
         return outcome.ExitCode;
     }
 
@@ -84,21 +91,17 @@ internal sealed class MutationRetest(
     /// <param name="run">A recorded run.</param>
     private static bool Measured(MutationRun run)
         => run.ExitCode is not null
-            && MutationsOf(run).Any()
-            && MutationsOf(run).All(step => step.Uncommitted is not null && (step.ExitCode == 0 || step.Results.Any(HasUndetected)));
-
-    private static IEnumerable<MutationStep> MutationsOf(MutationRun run) => run.Steps.Where(step => step.Kind == MutationStep.Mutation);
-
-    private static bool HasUndetected(FileResult result) => result.Survived + result.Uncovered + result.Errored > 0;
+            && run.Steps.Any(step => step.Kind == MutationStep.Mutation)
+            && run.Steps.All(step => step.Uncommitted is not null && (step.ExitCode == 0 || step.Results.Any(result => result.HasUndetected)));
 
     private static ToolStopException Refusal(string reason) => new($"cannot retest: {reason}; run scripts/mutation-changed.sh instead");
 
-    private static IEnumerable<string> Result(RetestOf retest, IReadOnlyCollection<string> files)
+    private static IEnumerable<string> Result(RetestOf retest, string retested)
     {
         yield return string.Create(
             CultureInfo.InvariantCulture,
             $"== a retest, not the scoped run: it rests on the scoped run started {retest.Started:yyyy-MM-dd HH:mm:ss} UTC at {retest.Commit}");
-        yield return files.Count == 0 ? "retested no file" : $"retested whole: {string.Join(' ', files)}";
+        yield return retested;
         yield return "nothing else of that run was measured again";
         if (retest.Tests.Count > 0)
             yield return $"left out, changed tests whose subject was not retested: {string.Join(' ', retest.Tests)}";

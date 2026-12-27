@@ -24,14 +24,24 @@ internal sealed record Sweep(string Project, IReadOnlyList<string> Args, string?
 /// <summary>What <see cref="SweepRunner"/> runs.</summary>
 /// <param name="Root">The checkout's top level.</param>
 /// <param name="Setup">Its setup.</param>
+/// <param name="Targets">The folder of every mutation target project, swept or not.</param>
 /// <param name="Sweeps">The Stryker runs.</param>
 /// <param name="Tested">The folders of the projects whose unit tests run first, or <c>null</c> for the whole suite.</param>
 /// <param name="MergeBase">The merge-base it was planned from, if any.</param>
 /// <param name="Retest">What a retest rests on.</param>
 internal sealed record SweepPlan(
-    string Root, MutationSetup Setup, IReadOnlyList<Sweep> Sweeps, IReadOnlyList<string>? Tested, string? MergeBase, RetestOf? Retest = null)
+    string Root,
+    MutationSetup Setup,
+    IReadOnlyList<string> Targets,
+    IReadOnlyList<Sweep> Sweeps,
+    IReadOnlyList<string>? Tested,
+    string? MergeBase,
+    RetestOf? Retest = null)
 {
     public string Src => Path.Combine(Root, "src");
+
+    /// <summary>What every target's run is built from: a change to a project this plan does not sweep is recorded too.</summary>
+    public IReadOnlyList<string> Compared() => Setup.InputsOf(Src, Targets);
 }
 
 /// <summary>What came of a plan.</summary>
@@ -84,6 +94,7 @@ internal sealed class SweepRunner(
             Whole = sweep.Whole,
             Files = [.. sweep.Files.Select(file => MutationOptions.Src + file)],
             Inputs = () => plan.Setup.InputsOf(plan.Src, sweep.Folder),
+            Compared = plan.Compared,
             Results = () => new SweepReport(plan.Root, sweep.Folder).Results,
         };
         await Lines.WriteAsync(output, $"== {name}");
@@ -118,6 +129,7 @@ internal sealed class SweepRunner(
         var step = new RecordedStep(project ?? "every project", MutationStep.UnitTests, SweepPhases.UnitTests)
         {
             Inputs = () => project is null ? ["src"] : plan.Setup.InputsOf(plan.Src, project),
+            Compared = plan.Compared,
         };
         return await recorder.StepAsync(step, shown => scripts.UnitTestsAsync(plan.Root, project, shown, ct), ct) == 0;
     }

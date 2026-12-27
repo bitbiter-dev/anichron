@@ -33,8 +33,9 @@ internal sealed record RetestScope(
     /// <param name="targets">The target projects' folders.</param>
     /// <param name="paths">The changed files and those with an undetected mutant.</param>
     /// <param name="carried">The changed tests an earlier retest left out.</param>
+    /// <param name="gone">The C# files deleted before those changes, which a carried test may still name.</param>
     public static RetestScope Of(
-        string root, MutationSetup setup, IReadOnlyList<string> targets, IEnumerable<string> paths, IEnumerable<string> carried)
+        string root, MutationSetup setup, IReadOnlyList<string> targets, IEnumerable<string> paths, IEnumerable<string> carried, IEnumerable<string> gone)
     {
         var src = Path.Combine(root, "src");
         var files = Sorted([]);
@@ -42,7 +43,7 @@ internal sealed record RetestScope(
         var tests = Sorted(carried);
         var support = Sorted([]);
         var refused = Sorted([]);
-        var deleted = new List<string>();
+        var deleted = gone.Select(path => path[MutationOptions.Src.Length..]).ToList();
         foreach (var path in Sorted(paths))
         {
             var relative = Path.GetRelativePath(src, Path.Combine(root, path));
@@ -90,7 +91,7 @@ internal sealed record RetestScope(
         if (path.EndsWith(".csproj", StringComparison.Ordinal) || Path.GetFileName(path) == "packages.lock.json")
             return [];
         var including = setup.TestedWith(path);
-        return TestSubjects.ProjectOf(path) is { } project ? including.Append(project) : including;
+        return TestSubjects.ProjectOf(path) is { } project ? including.Union([project]) : including;
     }
 
     private static bool IsTest(string path)

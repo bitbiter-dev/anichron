@@ -18,6 +18,9 @@ internal sealed record FileResult(
     [JsonIgnore]
     public int Tested => Killed + Survived + TimedOut + Errored;
 
+    [JsonIgnore]
+    public bool HasUndetected => Survived + Uncovered + Errored > 0;
+
     /// <summary>The files of <paramref name="report"/> with a mutant the step tested or found uncovered.</summary>
     /// <param name="report">The step's report.</param>
     /// <param name="name">A reported file's path from the checkout.</param>

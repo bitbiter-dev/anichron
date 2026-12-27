@@ -47,6 +47,11 @@ internal sealed partial record MutationSetup(
             .. BuiltFrom(src, folder).Select(built => MutationOptions.Src + built),
             .. TestInputs.Where(input => input.Value.Contains(folder)).Select(input => Pathspec(input.Key))];
 
+    /// <summary>What the runs of all of <paramref name="folders"/>' projects are built from.</summary>
+    /// <param name="src">The checkout's <c>src/</c>.</param>
+    /// <param name="folders">The projects' folders.</param>
+    public IReadOnlyList<string> InputsOf(string src, IEnumerable<string> folders) => [.. folders.SelectMany(folder => InputsOf(src, folder)).Distinct()];
+
     /// <summary>The folders of the projects whose unit tests include <paramref name="path"/>. A <c>*</c> in an include matches a <c>/</c> too.</summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
     public IReadOnlyList<string> TestedWith(string path)

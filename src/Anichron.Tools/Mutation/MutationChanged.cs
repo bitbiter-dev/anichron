@@ -356,5 +356,5 @@ internal sealed class MutationChanged(
 
     private async Task<int> RunProjectsAsync(IReadOnlyList<Sweep> sweeps, CancellationToken ct)
         => (await runner.RunAsync(
-            new SweepPlan(root, setup, sweeps, options.All ? null : [.. sweeps.Select(sweep => sweep.Folder)], planned), ct)).ExitCode;
+            new SweepPlan(root, setup, [.. (await TargetsAsync(ct)).Select(MutationSetup.FolderOf)], sweeps, options.All ? null : [.. sweeps.Select(sweep => sweep.Folder)], planned), ct)).ExitCode;
 }

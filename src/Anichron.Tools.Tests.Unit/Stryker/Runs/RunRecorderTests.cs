@@ -9,6 +9,7 @@ public sealed class RunRecorderTests : IAsyncDisposable
     {
         Files = ["src/App/Foo.cs"],
         Inputs = () => ["src/App"],
+        Compared = () => ["src/App", "src/Other"],
         Results = () => () => [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)],
     };
 
@@ -65,6 +66,23 @@ public sealed class RunRecorderTests : IAsyncDisposable
         });
 
         checkout.Run.Steps[0].Uncommitted.Should().Equal("src/App/A.cs", "src/App/B.cs", "src/App/C.cs");
+    }
+
+    [Fact]
+    public async Task WhatWasUncommitted_IsReadAmongTheFilesTheStepCompares()
+    {
+        await RunAsync(_ => Task.FromResult(0));
+
+        checkout.Compared.Should().HaveCount(2).And.AllSatisfy(pathspecs => pathspecs.Should().Equal("src/App", "src/Other"));
+    }
+
+    [Fact]
+    public async Task AStepThatComparesNothing_RecordsNothingUncommitted()
+    {
+        await RunAsync(step with { Compared = null }, _ => Task.FromResult(0));
+
+        checkout.Run.Steps[0].Uncommitted.Should().BeNull();
+        checkout.Said.Should().BeEmpty();
     }
 
     [Theory]

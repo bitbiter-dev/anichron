@@ -110,8 +110,19 @@ public sealed class MutationRetestTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADeletedSource_HasNothingToRetest()
+    public async Task WhatWasUncommittedDuringTheUnitTests_CountsToo_InAProjectThatRunDidNotSweep()
     {
+        Record(Passed with { Steps = [UnitTests(0) with { Uncommitted = ["src/Other/Gadget.cs"] }, .. Passed.Steps.Skip(1)] });
+
+        await RetestAsync();
+
+        Mutated.Should().Equal("**/Other/Gadget.cs");
+    }
+
+    [Fact]
+    public async Task ADeletedSource_HasNothingToRetest_AndNoRunIsRecorded()
+    {
+        ws.Recorded.Environment.Remove("CI");
         Record(WithSurvivor);
         ws.Delete("src/App/Foo.cs");
         Change("src/App/Foo.cs");
@@ -121,6 +132,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
         outcome.ExitCode.Should().Be(0);
         ws.Runs.Should().BeEmpty();
         outcome.Lines.Should().Contain("retested no file");
+        ws.Recorded.Runs.Should().ContainSingle("only the earlier run is there");
     }
 
     [Fact]
@@ -199,6 +211,16 @@ public sealed class MutationRetestTests : IAsyncLifetime
             $"left out, changed test support: {path}; run scripts/mutation-changed.sh before landing");
     }
 
+    [Fact]
+    public async Task AFileWhoseNameDiffersInCaseFromAnInclude_IsNoTestSupport()
+    {
+        await ws.WriteAsync("src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project><ItemGroup><None Include=\"..\\..\\docs\\*.sql\" /></ItemGroup></Project>");
+        Record(WithSurvivor);
+        Change("docs/ONE.SQL");
+
+        await RefusesAsync("the earlier results no longer hold: docs/ONE.SQL");
+    }
+
     [Theory]
     [InlineData("global.json")]
     [InlineData("src/Directory.Packages.props")]
@@ -249,7 +271,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
 
         outcome.ExitCode.Should().Be(1);
         Mutated.Should().BeEmpty();
-        outcome.Lines.Should().Contain("retested no file");
+        outcome.Lines.Should().Contain("retested no file: unit tests failed");
     }
 
     [Fact]
@@ -269,7 +291,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
     [Fact]
     public Task WithoutARecordedRun_ItRefuses() => RefusesAsync(none);
 
-    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "failed", "failed with kills", "failed beside", "old record", "gone"];
+    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "failed", "failed with kills", "failed beside", "old record", "old unit tests", "gone"];
 
     [Theory]
     [MemberData(nameof(Unusable))]
@@ -287,6 +309,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
             "failed with kills" => Run(Sweep("App", 1, Killed("src/App/Foo.cs"))),
             "failed beside" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")), Sweep("Other", 1)),
             "old record" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")) with { Uncommitted = null }),
+            "old unit tests" => WithSurvivor with { Steps = [UnitTests(0) with { Uncommitted = null }, .. WithSurvivor.Steps.Skip(1)] },
             _ => WithSurvivor with { Commit = "90ne" },
         });
 
@@ -354,6 +377,15 @@ public sealed class MutationRetestTests : IAsyncLifetime
         run.Steps.Select(step => step.Kind).Should().Equal("unit tests", "mutation");
         run.Steps[1].Files.Should().Equal("src/App/Foo.cs");
         run.Retest.Should().BeEquivalentTo(new RetestOf(started, commit, ["src/App.Tests.Unit/BarTests.cs"], ["src/App.Tests.Unit/Helper.cs"]));
+    }
+
+    [Fact]
+    public async Task ACarriedTestWhoseSubjectWasDeletedBefore_StaysNamed_ThoughAnotherSourceSharesItsStem()
+    {
+        Record(WithSurvivor with { Retest = Began(["src/App.Tests.Unit/FooHttpTests.cs"], []) });
+        ws.Delete("src/App/FooHttp.cs");
+
+        (await RetestAsync()).Lines[^1].Should().EndWith(": src/App.Tests.Unit/FooHttpTests.cs");
     }
 
     [Fact]
