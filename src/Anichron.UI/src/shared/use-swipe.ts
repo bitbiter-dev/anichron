@@ -1,9 +1,10 @@
 import { animate, type PanInfo, useMotionValue, useTransform } from 'motion/react';
-import type { Gestures } from './viewer';
+import { useState } from 'react';
+import type { Dims, Gestures } from './viewer';
+import { cardRadius } from './pop';
 import { reducesMotion } from './reduced-motion';
 
 const cardScale = 0.6;
-const cardRadius = 24;
 
 function pullLook(pulled: number, height: number, reduced: boolean) {
   const share = Math.min(pulled / height, 1);
@@ -26,7 +27,11 @@ export function useSwipe(gestures: Gestures) {
   const pulled = useMotionValue(0);
   const x = useMotionValue(0);
   const look = (value: number) => pullLook(value, window.innerHeight, reducesMotion());
+  const fill = useTransform(pulled, (value) => look(value).fill);
+  const backdrop = useTransform(pulled, (value) => look(value).backdrop);
+  const [dims] = useState(() => (): Dims => ({ backdrop: backdrop.get(), fill: fill.get() }));
   return {
+    dims,
     card: {
       y: useTransform(pulled, (value) => look(value).y),
       scale: useTransform(pulled, (value) => look(value).scale),
@@ -34,9 +39,12 @@ export function useSwipe(gestures: Gestures) {
       touchAction: 'none',
     },
     track: { x },
-    fill: { opacity: useTransform(pulled, (value) => look(value).fill) },
-    backdrop: { opacity: useTransform(pulled, (value) => look(value).backdrop) },
-    onPanStart: gestures.dragStart,
+    fill: { opacity: fill },
+    backdrop: { opacity: backdrop },
+    onPanStart: () => {
+      pulled.stop();
+      gestures.dragStart();
+    },
     onPan: (_: unknown, { offset }: PanInfo) => {
       const axis = gestures.drag(offset);
       if (axis === 'x') x.set(gestures.trackOffset(offset.x));
@@ -47,7 +55,7 @@ export function useSwipe(gestures: Gestures) {
       x.set(x.get() + settledBy(move) * window.innerWidth);
       if (reducesMotion()) x.set(0);
       else void animate(x, 0);
-      void animate(pulled, 0);
+      if (move !== 'close') void animate(pulled, 0);
     },
   };
 }

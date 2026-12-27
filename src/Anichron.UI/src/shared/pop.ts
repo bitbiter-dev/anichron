@@ -19,6 +19,8 @@ export interface Frame {
   picture: Size;
 }
 
+export const cardRadius = 24;
+
 export interface PopTiming {
   duration: number;
   easing: string;
@@ -112,6 +114,10 @@ function boxFrame({ x, y, width, height, radius }: Box): Keyframe {
 
 function pictureFrame({ width, height }: Size): Keyframe {
   return { width: px(width), height: px(height) };
+}
+
+export function placeOf({ x, y, width, height, radius }: Box) {
+  return { left: x, top: y, width, height, borderRadius: radius };
 }
 
 export function pop(
