@@ -1002,6 +1002,20 @@ describe('a video', () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('shows no native controls in a browser that turns them on for every new video', async () => {
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(
+      (tag: string, options?: ElementCreationOptions) => {
+        const element = create(tag, options);
+        if (element instanceof HTMLVideoElement) element.controls = true;
+        return element;
+      },
+    );
+    await openVideo();
+
+    expect(video().controls).toBe(false);
+  });
+
   it('rests on its end when it is the last memory', async () => {
     years = [yearGroup(2025, film(ids.a2025, 2025))];
     await openVideo();
