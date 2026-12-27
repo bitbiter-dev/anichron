@@ -15,20 +15,65 @@ internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 /// <param name="original">The whole file.</param>
 internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
 
-internal sealed partial class MagickImageDecoder : IUprightImageDecoder
+/// <summary>The part of a picture a format's decoder holds whole at the file's own sample size.</summary>
+/// <param name="original">The whole file.</param>
+internal delegate TiffBlock LargestBlock(ReadOnlySpan<byte> original);
+
+internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprightImageDecoder
 {
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
 
-    private readonly record struct Kind(MagickFormat Format, CompletenessCheck EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], byte[]>? Cut = null);
+    /// <summary>How the Worker reads a format.</summary>
+    /// <param name="Format">The coder.</param>
+    /// <param name="BytesPerPixel">
+    /// The most memory a decode and its first shrink took per pixel, beside the file and its <paramref name="LargestBlock"/>,
+    /// measured in the Worker's image over the format's variants and rounded up.
+    /// </param>
+    /// <param name="EnsureComplete">Fails a cut file.</param>
+    /// <param name="HiddenPixels">Pixels the header ping misses.</param>
+    /// <param name="LargestBlock">What the decoder holds beside its pixels.</param>
+    /// <param name="Cut">Drops what the decoder must not see.</param>
+    private readonly record struct Kind(
+        MagickFormat Format,
+        int BytesPerPixel,
+        CompletenessCheck EnsureComplete,
+        HiddenPixels? HiddenPixels = null,
+        LargestBlock? LargestBlock = null,
+        Func<byte[], byte[]>? Cut = null);
 
-    public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
+    public async Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
         kind.EnsureComplete(original);
-        var image = Read(kind.Cut?.Invoke(original) ?? original, kind, bounds);
-        Normalise(image);
-        return Task.FromResult(new UprightImage(image));
+        var visible = kind.Cut?.Invoke(original) ?? original;
+        var settings = new MagickReadSettings { Format = kind.Format };
+        var hidden = kind.HiddenPixels?.Invoke(visible) ?? 0;
+        var header = new MagickImageInfo();
+        BlamingTheFile(() => header.Read(visible, settings));
+        var pixels = Math.Max((ulong)header.Width * header.Height, hidden);
+        EnsureWithinBudget(pixels);
+        if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
+            settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
+
+        var image = new UprightImage(new MagickImage(), await memory.ReserveAsync(EstimatedBytes(original, kind, pixels), ct));
+        try
+        {
+            BlamingTheFile(() => image.Pixels.Read(visible, settings));
+            Normalise(image.Pixels);
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
+    }
+
+    private static long EstimatedBytes(byte[] original, Kind kind, ulong pixels)
+    {
+        var block = kind.LargestBlock?.Invoke(original) ?? default;
+        return original.Length + (long)block.Bytes + ((long)Math.Max(pixels, block.Pixels) * kind.BytesPerPixel);
     }
 
     private static void Normalise(MagickImage image)
@@ -52,15 +97,15 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
 
     private static Kind KindOf(byte[] original) => original switch
     {
-        [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, ImageCompleteness.EnsureJpeg),
-        [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, ImageCompleteness.EnsurePng, Cut: PngText.Cut),
-        [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif),
+        [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg),
+        [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, 12, ImageCompleteness.EnsurePng, Cut: PngText.Cut),
+        [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, 6, ImageCompleteness.EnsureGif),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
-            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, Cut: WebpAnimation.FirstFrame),
-        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels),
-        [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
-        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),
-        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels),
+            => new(MagickFormat.WebP, 9, ImageCompleteness.EnsureWebp, Cut: WebpAnimation.FirstFrame),
+        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels, TiffDirectory.LargestBlock),
+        [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, 9, ImageCompleteness.EnsureBmp),
+        _ when IsHeicStill(original) => new(MagickFormat.Heic, 13, ImageCompleteness.EnsureHeif, HeifPixels),
+        _ when IsAvifStill(original) => new(MagickFormat.Avif, 26, ImageCompleteness.EnsureHeif, HeifPixels),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
 
@@ -77,17 +122,11 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     private static ReadOnlySpan<byte> MajorBrand(byte[] original)
         => original is [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p', _, _, _, _, ..] ? original.AsSpan(8, 4) : [];
 
-    private static MagickImage Read(byte[] original, Kind kind, IReadOnlyCollection<ProxyBound> bounds)
+    private static void BlamingTheFile(Action read)
     {
         try
         {
-            var settings = new MagickReadSettings { Format = kind.Format };
-            var hidden = kind.HiddenPixels?.Invoke(original) ?? 0;
-            var header = new MagickImageInfo(original, settings);
-            EnsureWithinBudget(Math.Max((ulong)header.Width * header.Height, hidden));
-            if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
-                settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
-            return new MagickImage(original, settings);
+            read();
         }
         catch (MagickErrorException ex) when (BlamesTheFile(ex))
         {

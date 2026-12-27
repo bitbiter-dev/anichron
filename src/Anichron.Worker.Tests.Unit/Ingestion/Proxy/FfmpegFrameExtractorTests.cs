@@ -1,5 +1,6 @@
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
 using Microsoft.Extensions.Options;
 
@@ -36,7 +37,7 @@ public sealed class FfmpegFrameExtractorTests
     public FfmpegFrameExtractorTests() => ProbeAnswers("bt709", "bt709", "bt709");
 
     private FfmpegFrameExtractor Build()
-        => new(launcher, new MagickImageDecoder(), Options.Create(new WorkerSettings { FfmpegPath = "/usr/bin/ffmpeg", FfprobePath = "/usr/bin/ffprobe" }));
+        => new(launcher, PictureMemories.Decoder(), Options.Create(new WorkerSettings { FfmpegPath = "/usr/bin/ffmpeg", FfprobePath = "/usr/bin/ffprobe" }));
 
     private void ProbeAnswers(string transfer, string primaries, string matrix)
         => launcher.RunAsync("/usr/bin/ffprobe", Arg.Is<IReadOnlyList<string>>(a => a.SequenceEqual(ColourProbe)), Arg.Any<CancellationToken>())

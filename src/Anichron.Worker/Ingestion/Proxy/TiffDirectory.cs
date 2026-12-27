@@ -2,6 +2,11 @@ using System.Buffers.Binary;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
+/// <summary>The largest tile or strip of a TIFF, which its decoder holds whole.</summary>
+/// <param name="Pixels">Its pixels, a tile at least as wide as the picture.</param>
+/// <param name="Bytes">What they take at the file's own sample size.</param>
+internal readonly record struct TiffBlock(ulong Pixels, UInt128 Bytes);
+
 /// <summary>What the directory of a TIFF's first picture says of its tiles and strips: what the decoder must hold, and where the tiles' data ends.</summary>
 internal static class TiffDirectory
 {
@@ -37,11 +42,22 @@ internal static class TiffDirectory
         if (samples > SampleLimit)
             throw new UnreadableImageException($"The TIFF has {samples} samples per pixel, more than the {SampleLimit} the Worker decodes.");
 
+        var bytes = LargestBlock(tiff).Bytes;
+        if (bytes > ByteBudget)
+            throw new UnreadableImageException($"A tile or strip of the TIFF takes {bytes} bytes, more than the {ByteBudget} the Worker decodes.");
+        return (ulong)(Largest(tiff, tileWidth) ?? 0) * (Largest(tiff, tileLength) ?? 0);
+    }
+
+    /// <summary>The largest tile or strip of the picture.</summary>
+    /// <param name="tiff">The whole file.</param>
+    public static TiffBlock LargestBlock(ReadOnlySpan<byte> tiff)
+    {
         var width = Largest(tiff, tileWidth);
         var length = Largest(tiff, tileLength);
         var isTiled = width is not null || length is not null;
-        EnsureWithinByteBudget(tiff, isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff), samples);
-        return (ulong)(width ?? 0) * (length ?? 0);
+        var pixels = isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff);
+        var bytesPerSample = ((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8;
+        return new(pixels, (UInt128)pixels * (Largest(tiff, samplesPerPixel) ?? 1) * bytesPerSample);
     }
 
     /// <summary>Where the tile data that reaches furthest ends; 0 when the picture has no tiles.</summary>
@@ -94,14 +110,6 @@ internal static class TiffDirectory
         size = SizeOf(entry, bigEndian);
         var values = Values(tiff, entry, size, bigEndian);
         return values[..(int)Math.Min((ulong)UInt32(From(entry, 4), bigEndian) * size, (ulong)values.Length)];
-    }
-
-    private static void EnsureWithinByteBudget(ReadOnlySpan<byte> tiff, ulong pixels, uint samples)
-    {
-        var bytesPerSample = ((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8;
-        var bytes = (UInt128)pixels * samples * bytesPerSample;
-        if (bytes > ByteBudget)
-            throw new UnreadableImageException($"A tile or strip of the TIFF takes {bytes} bytes, more than the {ByteBudget} the Worker decodes.");
     }
 
     /// <summary>The pixels of a tile as Magick holds it: at least as wide as the picture.</summary>
