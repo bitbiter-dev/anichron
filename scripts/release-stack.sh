@@ -66,11 +66,8 @@ fail() {
   die "$1"
 }
 
-# post <url> [option...]: the API's answer to the JSON on stdin.
-post() { curl --silent --show-error --fail --max-time 30 --header 'Content-Type: application/json' --data-binary @- "${@:2}" "$1"; }
-
 start() {
-  local namespace="${DOCKERHUB_USERNAME:-}" passphrase fresh port api token answer crawl thumbnails tries=90
+  local namespace="${DOCKERHUB_USERNAME:-}" fresh port reason answer crawl thumbnails tries=90
   [ -n "$namespace" ] || namespace=$(cd "$root" && gh variable get DOCKERHUB_USERNAME) || die 'cannot read the repository variable DOCKERHUB_USERNAME'
   export DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$1" TZ=UTC
   DB_PW=$(openssl rand -hex 24)
@@ -95,15 +92,11 @@ start() {
     sleep 2
   done
 
-  passphrase=$("$root/scripts/migrate-passphrase.sh" --env-file /dev/null "$file") || die 'cannot read the temporary password'
   port=$(compose port anichron-api 8080) || die 'cannot read the port of the API'
   port="${port##*:}"
-  api="http://127.0.0.1:$port/api/v1"
   fresh=$(openssl rand -hex 16)
-  token=$(jq -n --arg password "$passphrase" '{usernameOrEmail: "admin", password: $password}' \
-    | post "$api/auth/login/mobile" | jq -er .accessToken) || fail 'cannot sign in' anichron-api
-  jq -n --arg old "$passphrase" --arg new "$fresh" '{currentPassword: $old, newPassword: $new}' \
-    | post "$api/users/me/password" --header "Authorization: Bearer $token" >/dev/null || fail 'cannot change the temporary password' anichron-api
+  reason=$(printf %s "$fresh" | "$root/scripts/first-sign-in.sh" --env-file /dev/null "$file" "http://127.0.0.1:$port/api/v1" 2>&1) \
+    || fail "$reason" anichron-api
 
   printf 'URL:      http://localhost:%s\nUser:     admin\nPassword: %s\n' "$port" "$fresh"
   if printf %s "$fresh" | pbcopy 2>/dev/null; then echo 'The password is on your clipboard.'; else paint 33 'Copy the password yourself: the clipboard did not take it.'; fi

@@ -15,7 +15,7 @@
 #   5. starts the containers; when anichron-migrate fails, stops with the end
 #      of its log and the way out, `reset` (never run for you: it deletes data);
 #   6. changes the bootstrap admin's passphrase from the temporary one that
-#      anichron-migrate logged (scripts/migrate-passphrase.sh), creates mira
+#      anichron-migrate logged (scripts/first-sign-in.sh), creates mira
 #      and alice with their storage configs, and gives them the passphrases
 #      below;
 #   7. runs `tailscale serve` when Tailscale is installed;
@@ -428,11 +428,8 @@ setup() {
   local admin
   admin="$(admin_login)" || true
   if [ -z "$admin" ]; then
-    local temporary
-    temporary="$("$root/scripts/migrate-passphrase.sh" --env-file "$compose_vars" --env-file "$testbed/.env" \
-      "$root/src/docker-compose.device.yml")" \
-      || die "cannot read the admin's temporary password from anichron-migrate's log"
-    change_passphrase admin "$temporary" "$admin_passphrase"
+    printf %s "$admin_passphrase" | "$root/scripts/first-sign-in.sh" --env-file "$compose_vars" --env-file "$testbed/.env" \
+      "$root/src/docker-compose.device.yml" "$base" || die "the admin's first sign-in failed"
     say "set the admin's passphrase"
     admin="$(admin_login)" || true
     [ -n "$admin" ] || die "cannot sign in as the admin"

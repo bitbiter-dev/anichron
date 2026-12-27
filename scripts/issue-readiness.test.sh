@@ -39,6 +39,25 @@ check 'a missing first caller is named' 1 'First caller' \
   "$(issue 300 ready-for-agent $'## What to build\nA thing.\n\n## Design\nDesign: not needed because it is docs only.')"
 check 'an empty first caller section is missing' 1 'First caller' \
   "$(issue 300 ready-for-agent $'## First caller\n\n## Design\nDesign: not needed because it is docs only.')"
+while IFS= read -r empty; do
+  check "a first caller of only '$empty' is missing" 1 'First caller' \
+    "$(issue 300 ready-for-agent $'**First caller:** '"$empty"$'\n\n## Design\nDesign: not needed because it is docs only.')"
+  check "a first caller section of only '$empty' is missing" 1 'First caller' \
+    "$(issue 300 ready-for-agent $'## First caller\n'"$empty"$'\n\n## Design\nDesign: not needed because it is docs only.')"
+done <<'EMPTY'
+-
+<!-- fill in -->
+EMPTY
+check 'a first caller section of only a subheading is missing' 1 'First caller' \
+  "$(issue 300 ready-for-agent $'## First caller\n### Who\n\n## Design\nDesign: not needed because it is docs only.')"
+check 'a design reason inside a comment is missing' 1 'Design' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Design\n<!-- not needed because of a reason -->')"
+check 'a first caller below its field counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:**\nCI.\n\n**Design:** not needed because it is docs only.')"
+check 'a section keeps its labelled paragraphs' 0 '' \
+  "$(issue 300 ready-for-agent $'## First caller\n\n**Endpoint:** On This Day\n\n## Design\nDesign: not needed because it is docs only.')"
+check 'an unclosed comment named in code hides nothing' 0 '' \
+  "$(issue 300 ready-for-agent $'An open `<!--` breaks it.\n\n'"$complete")"
 check 'a missing design part is named' 1 'Design' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.')"
 check '"not needed" without a reason is missing' 1 'Design' \
@@ -102,6 +121,21 @@ done <<'EMPTY'
 + **Category:** bug
 1. **Summary:** the player
 EMPTY
+while IFS= read -r other; do
+  check "an empty requirement before '$other' is missing" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n**Desired behavior:**\n'"$other")"
+done <<'OTHER'
+**Notes:** x
+**Blocked by:** #5
+**Blocked by**: #5
+<!-- fill in
+OTHER
+check 'an empty requirement in a list before any other item is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n- **Desired behavior:**\n- **Notes:** x')"
+check 'a requirement of labelled items below its own list item counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n- **Desired behavior:**\n  - **On pause:** the player stops')"
+check "an unclosed comment in one brief leaves the next one whole" 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n<!-- old' "$brief")"
 check 'a requirement of only a comment over two lines is missing' 1 'Requirement' \
   "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n<!-- fill\nin -->\n\n'"$parts")"
 check "a requirement in another account's comment does not count" 1 'Requirement' \
