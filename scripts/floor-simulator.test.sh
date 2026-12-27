@@ -16,6 +16,7 @@ mkdir -p "$work/bin"
 #   runtimes          an installed runtime per line: <version> <Xcode version that runs it, or any>
 #   devices           simctl's devices JSON
 #   safari            MobileSafari's version
+#   safari-closed     present: Safari is not running when it is closed
 fake() { printf '#!/usr/bin/env bash\nstate=%q; calls=%q\n%s\n' "$work/state" "$work/calls" "$2" > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
 
 fake pnpm 'case "$*" in *"/src/Anichron.UI --silent browser-floor") cat "$state/resolved" ;; *) echo "unexpected pnpm $*" >&2; exit 1 ;; esac'
@@ -48,7 +49,8 @@ case "$1 $2" in
   "bootstatus "*) echo "boot $2 $3 with $version" >> "$calls" ;;
   "getenv "*) echo "/system-of-$2" ;;
   "openurl "*) echo "openurl $2 $3" >> "$calls" ;;
-  "terminate "* | "launch "*) echo "$1 $2 $3" >> "$calls" ;;
+  "terminate "*) echo "$1 $2 $3" >> "$calls"; [ ! -e "$state/safari-closed" ] ;;
+  "launch "*) echo "$1 $2 $3" >> "$calls" ;;
   *) echo "unexpected simctl $*" >&2; exit 1 ;;
 esac'
 
@@ -56,7 +58,7 @@ fake plutil '[ "$*" = "-extract CFBundleShortVersionString raw -o - /system-of-$
   || { echo "unexpected plutil $*" >&2; exit 1; }
 cat "$state/safari"'
 
-fake sleep ''
+fake sleep 'echo "sleep" >> "$calls"'
 
 fake open 'echo "open $*" >> "$calls"'
 
@@ -97,6 +99,7 @@ create anichron-floor | type iPhone 15 | runtime-17.5 with 27.1
 boot NEW -b with 27.1
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID NEW
 openurl NEW https://laptop.example.ts.net
+sleep
 terminate NEW com.apple.mobilesafari
 launch NEW com.apple.mobilesafari" "$calls"
 
@@ -118,6 +121,7 @@ assert_eq "it downloads and creates nothing, and boots the simulator it made on 
 "boot OLD -b with 27.1
 open -a $apps/Xcode.app/Contents/Developer/Applications/Simulator.app --args -CurrentDeviceUDID OLD
 openurl OLD https://laptop.example.ts.net
+sleep
 terminate OLD com.apple.mobilesafari
 launch OLD com.apple.mobilesafari" "$calls"
 
@@ -206,8 +210,15 @@ assert_ran "no Xcode fails" 1 "no usable Xcode in $apps" "$status" "$out"
 a_mac
 rm -r "$apps/Xcode.app/Contents/Developer/Applications"
 run
-assert_contains "an Xcode without Simulator.app shows the simulator in DeviceHub" \
+assert_eq "an Xcode without Simulator.app succeeds" 0 "$status"
+assert_contains "and shows the simulator in DeviceHub" \
   "open -a $apps/Xcode.app/Contents/Developer/../Applications/DeviceHub.app --args -CurrentDeviceUDID NEW" "$calls"
+
+a_mac
+touch "$work/state/safari-closed"
+run
+assert_eq "a Safari that already closed is no failure" 0 "$status"
+assert_contains "and is started again" 'launch NEW com.apple.mobilesafari' "$calls"
 
 echo "the testbed"
 
