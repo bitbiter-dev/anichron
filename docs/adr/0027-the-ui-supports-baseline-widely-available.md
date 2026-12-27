@@ -4,7 +4,8 @@ Status: accepted (decided and designed on #938)
 
 ## Decision
 
-- **The supported browsers are Baseline Widely available:** the browserslist query in `src/Anichron.UI/package.json` is the only place the set is written. The JS build, the CSS minify pass, `eslint-plugin-compat` and the floor e2e run read it.
+- **The supported browsers are Baseline Widely available:** the browserslist query in `src/Anichron.UI/package.json` is the only place that set is written. The JS build, the CSS minify pass, `eslint-plugin-compat` and the floor e2e run read it.
+- **Firefox for iOS is supported too:** its current version, on any iOS version the Safari floor allows. No query names it, because iOS supplies its engine.
 - **Full fidelity at the floor:** the whole app works and looks right at the lowest version of each browser the query resolves to. Below it nothing is promised, and nothing tells the user.
 - **The gates:**
   - `eslint-plugin-compat` flags a browser API newer than the floor, in production code.
@@ -12,6 +13,7 @@ Status: accepted (decided and designed on #938)
   - The build lowers syntax and CSS.
   - The `chrome-floor` Playwright project runs the whole e2e suite on Chrome for Testing at the floor and fails on any uncaught page error.
   - The hands-on "Browser floor" area looks at every screen in real iOS Safari at the floor, on a simulator (`scripts/floor-simulator.sh`), before each release (`docs/releasing.md`, "Prerequisites").
+  - The hands-on "Firefox iOS" area looks at what differs there on an iPhone.
 - **Raising the floor is the maintainer's call:** a feature newer than the floor takes one of the three paths in `.claude/docs/design-process.md`, "The browser floor".
 
 ## Why
@@ -20,12 +22,15 @@ Status: accepted (decided and designed on #938)
 - The build, the lint and the floor run move forward on their own as `caniuse-lite` and `baseline-browser-mapping` move, with no versions kept by hand.
 - It covers most users, older iPhones included.
 - The minify pass lowers newer CSS for the floor, so a new CSS feature does not silently break older Safari.
+- Firefox for iOS runs on Safari's engine, so the Safari floor holds for it; what differs comes from Firefox's own page scripts, which change with its version and not with iOS.
 - A runtime run catches what lints cannot: CSS, and a dependency bump calling an API the floor lacks.
 
 ## Rejected
 
 - **`last 2` versions:** it understates what works, and lets older Safari break silently.
 - **An explicit wide floor** below `light-dark()` and lookbehind: a lookbehind rewrite, layout fallbacks and old-iOS testing.
+- **Older versions of Firefox for iOS:** each brings other page scripts, and no list says which work.
+- **Every iPhone Safari check in Firefox for iOS too:** the engine is the same, so most answers would be.
 - **A weekly old Firefox/WebKit runtime job:** a hand-kept Playwright-to-browser table, and Playwright's WebKit is not Safari.
 - **A weekly automated run on real iOS Safari at the floor:** revisited when a hosted runner's `safaridriver` drives the floor.
   - The hosted runner's `safaridriver`, from a newer Safari, doesn't attach to a simulator at the floor.

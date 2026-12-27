@@ -1,0 +1,59 @@
+{
+  "id": "firefox-ios",
+  "name": "Firefox iOS",
+  "summary": "What differs in Firefox on the iPhone, whose own page scripts add a long-press menu and change videos: stories, video, selection and installing.",
+  "startIn": "Signed in as mira in Firefox, the phone not in silent mode and its volume up",
+  "tapAround": "Use stories, videos, Hidden and Settings the way you would in Safari.",
+  "devices": ["firefox-ios"],
+  "blocking": false,
+  "refs": ["#1386"],
+  "steps": [
+    {
+      "do": "Open a story, hold it, swipe it and pull it down.",
+      "checks": [
+        { "id": "firefox-ios.story-plays", "see": "It plays on its own, and a hold pauses it with no menu from Firefox." },
+        { "id": "firefox-ios.story-moves", "see": "A swipe moves one memory, and the pull down closes it." }
+      ]
+    },
+    {
+      "do": "Open the `video-sound` case's day, tap the speaker and play on into the next video.",
+      "refs": ["#547", "#626", "#1360"],
+      "checks": [
+        { "id": "firefox-ios.video-plays", "see": "The first video plays muted on its own, inside the story and not full screen." },
+        { "id": "firefox-ios.video-controls", "see": "Only Anichron's controls show on both videos." },
+        { "id": "firefox-ios.video-sound", "see": "The speaker turns the sound on, and the next video starts with its sound on." }
+      ]
+    },
+    {
+      "do": "Tap a video's middle, then tap it again.",
+      "refs": ["#666", "#1360"],
+      "checks": [
+        { "id": "firefox-ios.video-pause", "see": "It pauses, then plays on, with only Anichron's controls on it both times." }
+      ]
+    },
+    {
+      "do": "Open the `live-photo` case's day, hold a Live Photo, then press Live.",
+      "refs": ["#557", "#1360"],
+      "checks": [
+        { "id": "firefox-ios.live", "see": "Each plays its video, with only Anichron's controls on it." }
+      ]
+    },
+    {
+      "do": "On Hidden, long-press a thumbnail, then drag-select across others.",
+      "setup": [["hide", "mira", "25"]],
+      "refs": ["#634"],
+      "checks": [
+        { "id": "firefox-ios.long-press", "see": "Selection starts with the thumbnail selected, and no menu from Firefox opens." },
+        { "id": "firefox-ios.select", "see": "The thumbnails passed are selected, and touch scrolling doesn't fight it." }
+      ]
+    },
+    {
+      "do": "Open the hint Add Anichron to your Home Screen and follow its steps.",
+      "refs": ["#587"],
+      "checks": [
+        { "id": "firefox-ios.install-steps", "see": "The steps match Firefox's menus." },
+        { "id": "firefox-ios.install-works", "see": "Following them puts the app on the Home Screen." }
+      ]
+    }
+  ]
+}

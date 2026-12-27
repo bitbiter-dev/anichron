@@ -59,7 +59,7 @@ readme
 resolved "${floors[@]}"
 run
 assert_eq "it succeeds" '0' "$status"
-assert_eq "a row per Baseline core browser with its oldest version; Android takes its desktop engine's" \
+assert_eq "a row per Baseline core browser with its oldest version, Android taking its desktop engine's, and one for Firefox for iOS on iOS Safari's floor" \
 "# App
 
 Intro.
@@ -74,6 +74,7 @@ $(row chrome/chrome_48x48.png 'Chrome for Android' 125)
 $(row edge/edge_48x48.png Edge 125)
 $(row firefox/firefox_48x48.png Firefox 127)
 $(row firefox/firefox_48x48.png 'Firefox for Android' 127)
+$(row firefox/firefox_48x48.png 'Firefox for iOS' 'Current version, on iOS 17.5 or later')
 <!-- browser-support:end -->
 
 ## After" "$(cat "$work/README.md")"

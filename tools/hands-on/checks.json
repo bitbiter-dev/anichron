@@ -5,6 +5,7 @@
     "android-chrome": "Android, Chrome",
     "android-app": "Android, installed app",
     "firefox-android": "Android, Firefox",
+    "firefox-ios": "iPhone, Firefox",
     "laptop": "Laptop",
     "nas-host": "Linux host, NAS share",
     "ios-floor-simulator": "iOS simulator, browser floor"
@@ -75,6 +76,7 @@
     "library",
     "bad-network",
     "firefox-android",
+    "firefox-ios",
     "browser-floor"
   ]
 }
