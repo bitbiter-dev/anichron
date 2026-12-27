@@ -107,6 +107,9 @@ internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check>
     /// <summary>How many checks the run asks.</summary>
     public int Total { get; init; }
 
+    /// <summary>Whether this is the area's own part, whose end is the area's end.</summary>
+    public bool IsOwnStart => Condition is null;
+
     public string Name => Condition is null ? Area.Name : $"{Condition.Name}, {Area.Name}";
 
     public string Heading => $"{Name} (area {Number} of {AreaCount})";

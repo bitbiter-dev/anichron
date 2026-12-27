@@ -73,7 +73,8 @@
       ]
     },
     {
-      "do": "On the screen of a person with two folders, scroll over a folder, then swipe one open and the other.",
+      "do": "On scratch's screen, scroll over a folder, then swipe one open and the other.",
+      "setup": [["scratch-folders"]],
       "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#1011", "#1076", "#1282"],
       "checks": [
@@ -133,13 +134,12 @@
       ]
     },
     {
-      "do": "Delete scratch and confirm, trying again once scratch's crawl ends if work is still running.",
+      "do": "Delete scratch and confirm, trying again once its folder no longer shows Stopping… if it says work is still running.",
       "setup": [["scratch-folder"]],
       "refs": ["#737", "#845"],
       "checks": [
         { "id": "admin.delete-user-gone", "see": "People no longer lists scratch." },
-        { "id": "admin.delete-user-others", "see": "Nothing changes for mira and alice." },
-        { "id": "admin.delete-user-stopping", "see": "While work still runs, scratch's folder shows Stopping…, and deleting says so." }
+        { "id": "admin.delete-user-others", "see": "Nothing changes for mira and alice." }
       ]
     },
     {

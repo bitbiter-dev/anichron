@@ -71,19 +71,24 @@
 #   baseline                 ends an outage, returns to normal mode, undoes every
 #                            scenario, unhides mira's and alice's memories, runs
 #                            unlock, unsee, unvisit and default-settings, and sets
-#                            the passphrases below where sign-in fails.
+#                            does passphrases.
 #   scratch                  deletes the user scratch, once no work runs on it, and
-#                            leaves testbed/scratch an empty folder.
+#                            leaves testbed/scratch and testbed/scratch-2 empty.
 #   scratch-user             does scratch, then makes the user scratch, with a
 #                            passphrase it prints and no folder.
 #   scratch-folder           does scratch-user and adds testbed/scratch as its folder.
+#   scratch-folders          does scratch-folder and adds testbed/scratch-2 as well.
 #   passphrases              sets the passphrases below where sign-in fails.
 #   hide <user> <count>      hides that many of the user's shown memories, now, from
 #                            outside features/.
+#   unhide <user>            shows all the user's hidden memories again.
 #   age-hides <user> <days>  moves the user's hides that many days back.
 #   unsee <user>             marks every day unseen.
 #   unvisit <user>           forgets the visits of the library's lists.
 #   default-settings <user>  puts the user's settings back to a new user's.
+#   failed-run               marks the last succeeded work item as failed, with an error.
+#   new-version              makes the running API serve a changed service worker, which
+#                            the app takes for a new version, until it is recreated.
 #   outage <seconds>         stops the API and returns; the API starts again after
 #                            the seconds, or at `outage-end`. Another `outage`
 #                            starts the time again.
@@ -154,12 +159,16 @@ commands=(
   'check scratch'
   'check scratch-user'
   'check scratch-folder'
+  'check scratch-folders'
   'check passphrases'
   'check hide <user> <count>'
+  'check unhide <user>'
   'check age-hides <user> <days>'
   'check unsee <user>'
   'check unvisit <user>'
   'check default-settings <user>'
+  'check failed-run'
+  'check new-version'
   'check outage <seconds>'
   'check outage-end'
   '-     nas <dir>'
@@ -403,10 +412,10 @@ account() {
 
 # folder <admin token> <name>: adds the user's storage config at their root when missing.
 folder() {
-  local admin="$1" name="$2" id
+  local admin="$1" name="$2" root="${3:-$2}" id
   id="$(user_id "$admin" "$name")"
-  [ -z "$(storage_config "$admin" "$id" "$name")" ] || return 0
-  api POST /admin/storage-configs "$admin" "$(jq -nc --arg u "$id" --arg r "$(root_of "$name")" '{userId: $u, rootPath: $r}')" >/dev/null \
+  [ -z "$(storage_config "$admin" "$id" "$root")" ] || return 0
+  api POST /admin/storage-configs "$admin" "$(jq -nc --arg u "$id" --arg r "$(root_of "$root")" '{userId: $u, rootPath: $r}')" >/dev/null \
     || die "cannot add $name's storage config"
   say "added $name's storage config"
 }
@@ -826,9 +835,9 @@ scratch() {
     done
     say "deleted the user scratch"
   fi
-  mkdir -p "$testbed/scratch"
-  find "$testbed/scratch" -mindepth 1 -delete
-  say "testbed/scratch is empty"
+  mkdir -p "$testbed/scratch" "$testbed/scratch-2"
+  find "$testbed/scratch" "$testbed/scratch-2" -mindepth 1 -delete
+  say "testbed/scratch and testbed/scratch-2 are empty"
 }
 
 scratch_user() {
@@ -846,9 +855,35 @@ scratch_folder() {
   folder "$admin" scratch
 }
 
+scratch_folders() {
+  local admin
+  scratch_folder
+  admin="$(need_admin)" || exit
+  folder "$admin" scratch scratch-2
+}
+
 passphrases() {
   existing
   setup
+}
+
+failed_run() {
+  change failed "no work item has succeeded yet" >/dev/null <<'SQL'
+WITH failed AS (
+  UPDATE "WorkItems" SET "Status" = 'Failed', "Error" = 'A made-up failure, for the hands-on checks'
+  WHERE "Id" = (SELECT "Id" FROM "WorkItems" WHERE "Status" = 'Succeeded' ORDER BY "FinishedAt" DESC LIMIT 1)
+  RETURNING 1)
+SELECT count(*), count(*) FROM failed;
+SQL
+  say "the last succeeded work item now shows as failed"
+}
+
+new_version() {
+  need_api
+  compose exec -T --user 0 anichron-api \
+    sh -c 'cd /app/wwwroot && rm -f sw.js.br sw.js.gz && echo "// $1" >>sw.js' sh "$(date -u +%s)" \
+    || die "cannot change the service worker the API serves"
+  say "the API serves a new version"
 }
 
 start_api() {

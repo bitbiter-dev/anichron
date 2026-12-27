@@ -24,7 +24,7 @@
       "refs": ["#1282"],
       "blocking": false,
       "checks": [
-        { "id": "home.lifted", "see": "They look lifted, each over a soft shadow in its picture's colour." },
+        { "id": "home.lifted", "see": "In light, they look lifted, each over a soft shadow in its picture's colour." },
         { "id": "home.lifted-shadow-fades", "see": "The card's shadow fades over with its picture." },
         { "id": "home.lifted-dark", "see": "They look lifted, each over a soft shadow in its picture's colour.", "needs": "dark" },
         { "id": "home.lifted-stands-still", "see": "The card stands still, its shadow too.", "needs": "reduce-motion" }
@@ -57,8 +57,8 @@
       "do": "Watch an unseen recent day's story to its last memory and close it.",
       "setup": [["unsee", "mira"]],
       "checks": [
-        { "id": "home.unseen-badge-light", "see": "An unseen day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
-        { "id": "home.unseen-badge-dark", "see": "An unseen day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour.", "needs": "dark", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
+        { "id": "home.unseen-badge-light", "see": "In light, an unseen day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
+        { "id": "home.unseen-badge-dark", "see": "An unseen day has the lagoon badge, cut out in the band's colour, and the watched day has none.", "needs": "dark", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
         { "id": "home.seen-badge-gone", "see": "The watched day's badge is gone at once.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#769", "#968", "#1006"] },
         { "id": "home.seen-colours", "see": "Its picture keeps its colours.", "devices": ["iphone-safari"], "refs": ["#769", "#1006"] }
       ]

@@ -13,22 +13,22 @@ internal static partial class Checks
 
     private const int seeWords = 25;
 
-    private const string text = "a string";
+    private const string stringType = "a string";
 
-    private const string list = "an array";
+    private const string arrayType = "an array";
 
-    private const string flag = "a boolean";
+    private const string booleanType = "a boolean";
 
-    private static (string Name, string Type)[] ConditionFields => [("id", text), ("name", text), ("set", text), ("unset", text)];
+    private static (string Name, string Type)[] ConditionFields => [("id", stringType), ("name", stringType), ("set", stringType), ("unset", stringType)];
 
     private static (string Name, string Type)[] AreaFields
-        => [("id", text), ("name", text), ("summary", text), ("startIn", text), ("tapAround", text), ("steps", list)];
+        => [("id", stringType), ("name", stringType), ("summary", stringType), ("startIn", stringType), ("tapAround", stringType), ("steps", arrayType)];
 
-    private static (string Name, string Type)[] StepFields => [("do", text), ("checks", list)];
+    private static (string Name, string Type)[] StepFields => [("do", stringType), ("checks", arrayType)];
 
-    private static (string Name, string Type)[] CheckFields => [("id", text), ("see", text)];
+    private static (string Name, string Type)[] CheckFields => [("id", stringType), ("see", stringType)];
 
-    private static (string Name, string Type)[] SharedFields => [("devices", list), ("refs", list), ("blocking", flag)];
+    private static (string Name, string Type)[] SharedFields => [("devices", arrayType), ("refs", arrayType), ("blocking", booleanType)];
 
     /// <summary>What an area ends with, recorded as if it were a check.</summary>
     /// <param name="area">The area.</param>
@@ -141,7 +141,7 @@ internal static partial class Checks
     private static IEnumerable<string> IndexErrors(JsonNode? index)
     {
         var devices = Field(index, "devices") as JsonObject;
-        if (devices is not { Count: > 0 } || devices.Any(device => Type(device.Value) != text))
+        if (devices is not { Count: > 0 } || devices.Any(device => Type(device.Value) != stringType))
             yield return "devices: an object of device id to name";
         foreach (var (name, members) in Field(index, "groups") as JsonObject ?? [])
         {
@@ -161,7 +161,7 @@ internal static partial class Checks
 
         foreach (var error in Duplicates("condition", Items(Field(index, "conditions")).Select(condition => Text(Field(condition, "id")))))
             yield return error;
-        if (Field(index, "areas") is not JsonArray areas || areas.Any(area => Type(area) != text))
+        if (Field(index, "areas") is not JsonArray areas || areas.Any(area => Type(area) != stringType))
             yield return "areas: a list of area ids";
     }
 
@@ -223,7 +223,7 @@ internal static partial class Checks
     /// <param name="known">What it may name.</param>
     private static IEnumerable<string> FormErrors(string where, string field, JsonNode? item, int cap, Known known)
     {
-        if (Type(Field(item, field)) != text)
+        if (Type(Field(item, field)) != stringType)
             yield break;
         var sentence = (string)Field(item, field)!;
         if (!OneSentence().IsMatch(sentence) || SentenceBreak().IsMatch(sentence))
@@ -250,7 +250,7 @@ internal static partial class Checks
         var (devices, refs, blocking) = Shared.None.Under(item);
         foreach (var device in UnknownDevices(devices, known.Devices.ContainsKey))
             yield return $"{where}: unknown device {device}";
-        foreach (var reference in Items(refs).Where(reference => Type(reference) != text))
+        foreach (var reference in Items(refs).Where(reference => Type(reference) != stringType))
             yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
         if (devices is JsonArray { Count: > 0 } && inherited.Devices is not null && Expanded(devices, known.Devices).ToHashSet().SetEquals(Expanded(inherited.Devices, known.Devices)))
             yield return $"{where}: devices repeats what it inherits";
@@ -261,7 +261,7 @@ internal static partial class Checks
     }
 
     private static IEnumerable<string?> UnknownDevices(JsonNode? devices, Func<string, bool> isKnown)
-        => Items(devices).Where(device => Type(device) != text || !isKnown((string)device!)).Select(Text);
+        => Items(devices).Where(device => Type(device) != stringType || !isKnown((string)device!)).Select(Text);
 
     /// <summary>What each name a <c>devices</c> list may hold stands for: a device for itself, a group for its devices.</summary>
     /// <param name="index">The parsed index.</param>
@@ -295,7 +295,7 @@ internal static partial class Checks
     private static IEnumerable<string> CommandErrors(string where, JsonNode? command, Known known)
     {
         var valid = command is JsonArray { Count: > 0 } words
-            && words.All(word => Type(word) == text)
+            && words.All(word => Type(word) == stringType)
             && known.Arities[(string)words[0]!] is JsonValue arity
             && (int)arity == words.Count - 1;
         return valid
@@ -324,9 +324,9 @@ internal static partial class Checks
 
     private static string? Type(JsonNode? value) => value?.GetValueKind() switch
     {
-        JsonValueKind.Array => list,
-        JsonValueKind.String => text,
-        JsonValueKind.True or JsonValueKind.False => flag,
+        JsonValueKind.Array => arrayType,
+        JsonValueKind.String => stringType,
+        JsonValueKind.True or JsonValueKind.False => booleanType,
         _ => null,
     };
 

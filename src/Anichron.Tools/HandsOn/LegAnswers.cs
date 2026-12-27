@@ -45,7 +45,7 @@ internal sealed class LegAnswers
     public Leg Leg { get; }
 
     /// <summary>Whether the run goes past the leg: it was ended, or it has nothing left to ask and nothing to take back.</summary>
-    public bool IsOver => Leg.Condition is null
+    public bool IsOver => Leg.IsOwnStart
         ? report.IsAreaDone(Leg.Area.Id) || (IsAnswered && !Own.Any())
         : IsAnswered;
 
@@ -127,7 +127,7 @@ internal sealed class LegAnswers
         var skip = new Answer(AnswerKinds.Skip) { Reason = reason };
         IReadOnlyList<Result> skipped =
             [.. Leg.Checks.Where(check => !answered.Contains(check.Id)).Select(check => Result.Of(Leg.Area.Id, check, skip, null, status, at))];
-        if (Leg.Condition is null)
+        if (Leg.IsOwnStart)
             report.EndArea(Leg.Area.Id, skipped);
         else
             report.Add(skipped);

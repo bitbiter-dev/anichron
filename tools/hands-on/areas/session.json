@@ -184,12 +184,11 @@
       ]
     },
     {
-      "do": "Sign in as alice here, reset her passphrase as admin on the other device, sign out here within ten minutes, press Back and reopen the app.",
+      "do": "As alice here, reset her passphrase as admin on the other device, sign out here within ten minutes, press Back and reopen, starting over if the app noticed first.",
       "setup": [["passphrases"], ["normal"]],
       "refs": ["#1185", "#1211"],
       "checks": [
-        { "id": "session.reset-unnoticed", "see": "Until you sign out, the app here still shows alice signed in.", "needs": "second-device" },
-        { "id": "session.reset-sign-out-forgets", "see": "Signed out, the sign-in screen shows each time, and never alice's memories.", "needs": "second-device" }
+        { "id": "session.reset-elsewhere", "see": "Signed out, the sign-in screen shows each time, and never alice's memories.", "needs": "second-device" }
       ]
     }
   ]

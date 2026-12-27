@@ -41,7 +41,7 @@
       ]
     },
     {
-      "do": "Open a story and look at its edges.",
+      "do": "Open the `burst-live` case's story and look at its edges.",
       "checks": [
         { "id": "story.layout-title", "see": "The title clears the status bar and notch.", "refs": ["#523", "#539", "#553"] },
         { "id": "story.layout-controls", "see": "The progress bar, action pill and sound button sit inside the screen's safe areas.", "refs": ["#523", "#539", "#553"] },
@@ -131,7 +131,7 @@
       ]
     },
     {
-      "do": "Turn the three switches off in Settings, Animations, then open the `years` case's day from Home, change the year, and star, like and hide a memory.",
+      "do": "Turn the three switches off in Settings, Animations, then open the `years` case's day from Home, change the year, star, like and hide a memory, and close the story.",
       "checks": [
         { "id": "story.off-year-cuts", "see": "The year changes at once.", "refs": ["#971", "#972", "#973", "#974"] },
         { "id": "story.off-opening-fades", "see": "The story fades in and out, and Home's picture never hides.", "refs": ["#972", "#973", "#974"] },

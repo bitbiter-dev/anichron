@@ -18,6 +18,7 @@
     },
     {
       "do": "Open each of the library stacks and come back.",
+      "setup": [["hide", "mira", "3"]],
       "refs": ["#1007"],
       "checks": [
         { "id": "settings.stacks-look", "see": "Hidden, Removed and Undated lead as three photo stacks in a row, each with its name and count below." },
@@ -26,10 +27,11 @@
       ]
     },
     {
-      "do": "Look over Settings, a shelf with nothing in it included.",
+      "do": "Look over Settings, Hidden's empty shelf included.",
+      "setup": [["unhide", "mira"]],
       "checks": [
-        { "id": "settings.backdrop", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
-        { "id": "settings.band", "see": "Appearance sits on one glassy band, full width, with no lines inside and no scroll bar.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.backdrop", "see": "In light, it sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.band", "see": "In light, Appearance sits on one glassy band, full width, with no lines inside and no scroll bar.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
         { "id": "settings.empty-shelf", "see": "The empty shelf looks pressed into the page.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
         { "id": "settings.raised-knob", "see": "Theme's chosen word sits on a raised knob in a sunken track.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
         { "id": "settings.backdrop-dark", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007"] },
@@ -234,11 +236,12 @@
     },
     {
       "do": "Go through Settings, then open Account.",
+      "setup": [["unvisit", "mira"], ["delete"]],
       "refs": ["#500", "#1007"],
       "checks": [
         { "id": "settings.screen-reader-points", "see": "The five points hold.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"] },
         { "id": "settings.screen-reader-heading", "see": "Settings is a heading read before the content.", "needs": "screen-reader", "devices": ["iphone-safari"] },
-        { "id": "settings.screen-reader-stacks", "see": "Each stack reads its name, count and new.", "needs": "screen-reader", "devices": ["iphone-safari"] },
+        { "id": "settings.screen-reader-stacks", "see": "Each stack reads its name and count, and Removed also new.", "needs": "screen-reader", "devices": ["iphone-safari"] },
         { "id": "settings.screen-reader-account", "see": "The Account button opens a dialog whose Sign out is a button.", "needs": "screen-reader", "devices": ["iphone-safari"] }
       ]
     },

@@ -14,7 +14,7 @@
     {
       "id": "dark",
       "name": "Dark appearance",
-      "set": "Set the device to its dark appearance, with Theme on System in the app's Settings.",
+      "set": "Set the device to its dark appearance, with Theme on System in the app's Settings; the Simulator has it under Features, Toggle Appearance.",
       "unset": "Set the device back to light."
     },
     {

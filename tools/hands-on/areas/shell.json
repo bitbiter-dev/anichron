@@ -129,8 +129,15 @@
       "devices": ["iphone-safari", "iphone-app", "android-chrome"],
       "refs": ["#969", "#1006"],
       "checks": [
-        { "id": "shell.glass-blurs", "see": "They show through the bar, blurred, and its top edge is lit." },
-        { "id": "shell.glass-blurs-dark", "see": "They show through the bar, blurred, and its top edge is lit.", "needs": "dark" },
+        { "id": "shell.glass-blurs", "see": "In light, they show through the bar, blurred, and its top edge is lit." },
+        { "id": "shell.glass-blurs-dark", "see": "They show through the bar, blurred, and its top edge is lit.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "Look over Home and its bottom bar, then open Settings, Hidden.",
+      "devices": ["iphone-safari", "iphone-app"],
+      "refs": ["#969", "#1006"],
+      "checks": [
         { "id": "shell.glass-solid", "see": "The bar and its knob, the return button, the cards and the recent days' band are solid.", "needs": "reduce-transparency" }
       ]
     },
@@ -158,7 +165,7 @@
       ]
     },
     {
-      "do": "Touch and hold a bottom-bar tab, the return button, a button and a toast's Undo.",
+      "do": "Hide a memory in its story, then touch and hold the toast's Undo, a button, a bottom-bar tab and the return button.",
       "refs": ["#968", "#1016"],
       "blocking": false,
       "checks": [
@@ -226,7 +233,8 @@
       ]
     },
     {
-      "do": "With a new version deployed while a story is open, return to the app, close the story and tap Later.",
+      "do": "Open a story, leave the app, press r, return once the command is done, close the story and tap Later.",
+      "command": ["new-version"],
       "checks": [
         { "id": "shell.update-waits", "see": "No update notice shows until the story closes.", "refs": ["#670"] },
         { "id": "shell.update-rises", "see": "The notice rises in, and Later lets it sink away.", "devices": ["iphone-app", "android-app"], "refs": ["#1000"], "blocking": false },
@@ -234,7 +242,8 @@
       ]
     },
     {
-      "do": "After Later on an update notice, leave the app, return to it and tap Reload.",
+      "do": "Leave the app, return and tap Later on the update notice, then leave, return and tap Reload.",
+      "setup": [["new-version"]],
       "refs": ["#670"],
       "checks": [
         { "id": "shell.update-later", "see": "Later puts the notice away until the app is shown again." },
@@ -250,6 +259,7 @@
     },
     {
       "do": "As admin, long-press a failed run's error on Admin's work items.",
+      "setup": [["failed-run"]],
       "refs": ["#990"],
       "checks": [
         { "id": "shell.long-press-error", "see": "It selects and copies." }

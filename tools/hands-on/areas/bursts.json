@@ -74,7 +74,7 @@
       "refs": ["#1075"],
       "blocking": false,
       "checks": [
-        { "id": "bursts.frames-kept", "see": "The frames stay.", "needs": "link-off" }
+        { "id": "bursts.frames-kept", "see": "The frames stay, with no Try again.", "needs": "link-off" }
       ]
     },
     {

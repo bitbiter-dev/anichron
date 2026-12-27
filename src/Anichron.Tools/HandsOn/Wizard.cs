@@ -152,7 +152,7 @@ internal sealed partial class Wizard
             ? await StartAsync(device, history, ct)
             : (unfinished, await ResumeAsync(unfinished, device, history, ct));
         var legs = selection.Plan(checklist).Select(leg => new LegAnswers(seams.Testbed, seams.Clock, prompts, report, leg)).ToList();
-        foreach (var answers in legs.Where(answers => answers.Leg.Condition is null && !answers.IsOver))
+        foreach (var answers in legs.Where(answers => answers.Leg.IsOwnStart && !answers.IsOver))
             await RunLegAsync(report, answers, ct);
         foreach (var condition in checklist.Conditions)
             await RunPassAsync(report, condition, [.. legs.Where(answers => answers.Leg.Condition == condition && !answers.IsOver)], ct);
@@ -184,9 +184,9 @@ internal sealed partial class Wizard
     private async Task<Selection> ResumeAsync(RunReport report, Device device, History history, CancellationToken ct)
     {
         var scope = Scope.Named(report.Scope) ?? throw new ToolStopException($"{report.Path} has an unknown scope: {report.Scope}");
-        var areas = report.Areas?.ToList();
-        if (areas?.Except(checklist.Areas.Select(area => area.Id)).FirstOrDefault() is { } unknown)
-            throw new ToolStopException($"{report.Path} has an unknown area: {unknown}");
+        var areas = report.Areas?.Intersect(checklist.Areas.Select(area => area.Id)).ToList();
+        if (areas is { Count: 0 })
+            throw new ToolStopException($"{report.Path} has no area the checklist still has");
         resumable = report;
         await prompts.SayAsync($"Resuming {report.Path} ({scope.Name}{(areas is null ? "" : $"; {string.Join(", ", areas)}")}).\n");
         await preflight.ResumeAsync(report.Build, ct);
@@ -222,7 +222,7 @@ internal sealed partial class Wizard
     private async Task RunLegAsync(RunReport report, LegAnswers answers, CancellationToken ct)
     {
         var walked = await OpenAsync(answers, ct) && await AskLegAsync(answers, ct);
-        if (walked && answers.Leg.Condition is null)
+        if (walked && answers.Leg.IsOwnStart)
             report.EndArea(answers.Leg.Area.Id);
         await ResetAsync(ct);
         if (!walked)
@@ -262,7 +262,7 @@ internal sealed partial class Wizard
                     return false;
                 outcome = await AskCheckAsync(answers, position, shown, ct);
             }
-            else if (leg.Condition is null)
+            else if (leg.IsOwnStart)
             {
                 shown = null;
                 outcome = await AskAnythingElseAsync(answers, ct);
@@ -282,7 +282,7 @@ internal sealed partial class Wizard
             else if (position < leg.Checks.Count)
             {
                 position = answers.NextFrom(position + 1);
-                if (position == leg.Checks.Count && leg.Condition is null)
+                if (position == leg.Checks.Count && leg.IsOwnStart)
                     await prompts.SayAsync($"\nTap around: {leg.Area.TapAround}\n");
             }
         }

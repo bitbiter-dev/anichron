@@ -514,6 +514,24 @@ for count in 0 -1 many 2.5; do
   assert_eq "hide of $count memories is a usage error" 2 "$status"
 done
 
+assert_sql 'unhide' unhide "o'brien" 'SET "HiddenAt" = NULL'
+assert_out 'and names an unknown user' "no user o'brien"
+
+echo '1 1' > "$work/psql-out"
+run failed-run
+assert_eq 'failed-run succeeds' 0 "$status"
+assert_psql 'failed-run fails the last item that succeeded' "WHERE \"Status\" = 'Succeeded' ORDER BY \"FinishedAt\" DESC LIMIT 1"
+echo '0 0' > "$work/psql-out"
+run failed-run
+assert_eq 'failed-run with no succeeded item fails' 1 "$status"
+assert_out 'and says so' 'no work item has succeeded yet'
+
+run new-version
+assert_eq 'new-version succeeds' 0 "$status"
+called 'exec -T --user 0 anichron-api sh -c cd /app/wwwroot && rm -f sw.js.br sw.js.gz && echo "// $1" >>sw.js' \
+  && pass 'new-version changes the served service worker and drops its compressed copies' \
+  || fail 'new-version changes the served service worker and drops its compressed copies' 'exec ... sw.js' "$(cat "$work/calls")"
+
 echo '25 25' > "$work/psql-out"
 run age-hides mira 40
 assert_eq 'age-hides succeeds' 0 "$status"
@@ -594,6 +612,10 @@ run scratch-folder
 assert_eq 'scratch-folder succeeds' 0 "$status"
 called 'curl DELETE /users/s' && pass 'scratch-folder starts from a new user' || fail 'scratch-folder starts from a new user' 'DELETE /users/s' "$(cat "$work/calls")"
 called 'curl POST /admin/storage-configs' && pass 'and adds its folder' || fail 'and adds its folder' 'POST /admin/storage-configs' "$(cat "$work/calls")"
+run scratch-folders
+assert_eq 'scratch-folders succeeds' 0 "$status"
+[ "$(grep -c "added scratch's storage config" <<<"$out")" = 2 ] && [ -d "$testbed/scratch-2" ] \
+  && pass 'scratch-folders adds two folders' || fail 'scratch-folders adds two folders' 'two storage configs' "$out"
 rm -f "$work/scratch-user"
 
 echo "passphrases"
@@ -1116,7 +1138,7 @@ echo "arities"
 
 run arities
 assert_eq 'arities lists every command a step may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"scratch-user":0,"scratch-folder":0,"passphrases":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
+  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"scratch-user":0,"scratch-folder":0,"scratch-folders":0,"passphrases":0,"hide":2,"unhide":1,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"failed-run":0,"new-version":0,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
 run arities due unlock restore
 assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
 for command in logs baseline nas; do

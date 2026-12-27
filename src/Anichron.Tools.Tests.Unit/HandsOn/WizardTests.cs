@@ -345,13 +345,23 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AResumedReportWithAnUnknownArea_StopsTheRun()
+    public async Task AResumedReport_LeavesOutAnAreaTheChecklistNoLongerHas()
     {
-        var file = await UnfinishedAsync("unknown-area", areas: """["home","gone"]""");
+        await UnfinishedAsync("gone-area", areas: """["gone","home"]""");
 
-        (await RunAsync(Reports("unknown-area"), Resume())).Should().Be(1);
+        await RunAsync(Reports("gone-area"), Resume() + "q");
 
-        output.Should().EndWith($"q stop> \nhands-on: {file} has an unknown area: gone\n");
+        output.Should().Contain(".json (all; home).\n").And.Contain("== Home (area 1 of 1) ==");
+    }
+
+    [Fact]
+    public async Task AResumedReportWithNoAreaLeft_StopsTheRun()
+    {
+        var file = await UnfinishedAsync("no-area-left", areas: """["gone"]""");
+
+        (await RunAsync(Reports("no-area-left"), Resume())).Should().Be(1);
+
+        output.Should().EndWith($"q stop> \nhands-on: {file} has no area the checklist still has\n");
     }
 
     [Fact]
