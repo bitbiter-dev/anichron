@@ -322,11 +322,13 @@ describe('a story opened by a tap', () => {
     renderApp('/');
     const link = await yesterday();
     const second = secondFinger({ clientX: 0, clientY: 0 });
+    fireEvent.pointerDown(document.body, { pointerId: 1, isPrimary: true, pointerType: 'touch' });
 
     second.down(link);
 
     expect(thumbnailOf(link)).not.toHaveClass(pressedIn);
     await second.lift(link);
+    fireEvent.pointerUp(document.body, { pointerId: 1, isPrimary: true, pointerType: 'touch' });
   });
 
   it('only fades in from a click that opens elsewhere', async () => {
