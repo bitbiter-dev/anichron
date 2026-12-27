@@ -261,12 +261,13 @@ public sealed class MutationRetestTests : IAsyncLifetime
     public async Task ATestChangedSince_CountsWithASupportFileChangedSince()
     {
         await UsedByTheirTestsAsync();
-        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["StoreTests"]), ws.Killed("Store.cs", ["StoreTests"]), ws.Killed("Sub/Bar.cs", ["BarTests", "FooTests"]))));
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["StoreTests"]), ws.Killed("Sub/Bar.cs", ["BarTests", "FooTests"]))));
         Change("src/App.Tests.Unit/Helper.cs", "src/App.Tests.Unit/BarTests.cs");
 
         var outcome = await RetestAsync();
 
-        Mutated.Should().Equal("**/App/Sub/Bar.cs");
+        Mutated.Should().Equal("**/App/Store.cs", "**/App/Sub/Bar.cs");
+        outcome.Lines.Should().Contain("App, without a usable earlier result: App/Store.cs");
         outcome.Output.Should().NotContain("left out", "the changed test's subject is retested");
     }
 
