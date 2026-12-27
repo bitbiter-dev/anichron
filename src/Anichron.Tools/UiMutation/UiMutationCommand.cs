@@ -180,8 +180,8 @@ internal static class UiMutationCommand
         /// <summary>A pass as the recorder takes it, its scope left out.</summary>
         public RecordedStep Pass => new(UiPaths.Project, MutationStep.Mutation, StrykerLog.Phases)
         {
-            Inputs = [UiPaths.UiDirectory],
-            Results = () => Results((_, _) => true),
+            Inputs = () => [UiPaths.UiDirectory],
+            Results = () => () => Results((_, _) => true),
         };
 
         private IReadOnlyList<FileResult> Results(Func<string, JsonNode, bool> mutated)
@@ -189,8 +189,16 @@ internal static class UiMutationCommand
                 ? FileResult.Of(
                     StrykerReport.Read(measurement.Baseline.Report),
                     UiPaths.InCheckout,
-                    (file, mutant) => KillerHints.IsRetested(mutant) && mutated(file, mutant))
+                    (file, mutant) => HasResultOfThisRun(mutant) && mutated(file, mutant))
                 : [];
+
+        /// <summary>Whether <paramref name="mutant"/> counts for this run: re-tested, or of a status StrykerJS gives no <c>duration</c>.</summary>
+        /// <param name="mutant">A mutant's object.</param>
+        private static bool HasResultOfThisRun(JsonNode mutant)
+        {
+            var status = StrykerReport.Status(mutant);
+            return KillerHints.IsRetested(mutant) || Tally.IsUncovered(status) || Tally.IsErrored(status);
+        }
 
         /// <summary>
         /// Runs StrykerJS with <paramref name="arguments"/>, then re-runs once the wall-clock timeouts the report holds
@@ -219,7 +227,7 @@ internal static class UiMutationCommand
                 {
                     Kind = MutationStep.Rerun,
                     Files = [.. timeouts.Select(timeout => UiPaths.InCheckout(timeout.Span))],
-                    Results = () => Results((file, mutant) => timeouts.Any(timeout => timeout.Covers(file, mutant))),
+                    Results = () => () => Results((file, mutant) => timeouts.Any(timeout => timeout.Covers(file, mutant))),
                 });
             var report = StrykerReport.Read(measurement.Baseline.Report);
             var whole = Mutants(report).SetEquals(Mutants(first));

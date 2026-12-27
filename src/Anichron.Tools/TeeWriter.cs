@@ -15,6 +15,12 @@ internal sealed class TeeWriter(TextWriter first, TextWriter second) : TextWrite
         second.Write(value);
     }
 
+    public override void Write(ReadOnlySpan<char> buffer)
+    {
+        first.Write(buffer);
+        second.Write(buffer);
+    }
+
     public override async Task WriteAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
     {
         await first.WriteAsync(buffer, cancellationToken);

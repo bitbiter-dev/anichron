@@ -20,8 +20,8 @@ internal sealed class JwtSettingsValidator : IValidateOptions<JwtSettings>
             failures.Add("Jwt:Issuer is missing.");
         if (string.IsNullOrEmpty(options.Audience))
             failures.Add("Jwt:Audience is missing.");
-        if (options.AccessTokenMinutes is not > 0)
-            failures.Add("Jwt:AccessTokenMinutes must be above 0.");
+        if ((options.AccessTokenMinutes * 60) is not (>= 1 and <= int.MaxValue))
+            failures.Add($"Jwt:AccessTokenMinutes must give a lifetime of 1 to {int.MaxValue} seconds.");
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

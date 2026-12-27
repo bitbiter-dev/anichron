@@ -33,7 +33,8 @@ internal sealed record Comment(string Author, bool ByOwner, string Body, string 
 /// <summary>An issue the PR closes.</summary>
 /// <param name="Number">The number.</param>
 /// <param name="Author">The login of who opened it, an app's as <see cref="GhCli.AppLogin"/> gives it; empty for a deleted account.</param>
+/// <param name="TextCounts">Whether the title and body count: the repository owner's account or GitHub Actions opened it (<c>.claude/docs/design-process.md</c>, "Whose comments count").</param>
 /// <param name="Title">The title.</param>
 /// <param name="Body">The body.</param>
 /// <param name="Comments">The comments, oldest first.</param>
-internal sealed record Issue(int Number, string Author, string Title, string Body, IReadOnlyList<Comment> Comments);
+internal sealed record Issue(int Number, string Author, bool TextCounts, string Title, string Body, IReadOnlyList<Comment> Comments);

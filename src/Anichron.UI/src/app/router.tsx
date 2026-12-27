@@ -227,6 +227,7 @@ function routeTree() {
     id: 'admin',
     beforeLoad: ({ context }) => {
       if (!context.user.isAdmin) throw notFound();
+      return { api: context.api.admin };
     },
   });
 
@@ -260,9 +261,9 @@ function routeTree() {
     loaderDeps: ({ search }) => search,
     loader: ({ context: { api, queryClient }, deps }) => {
       for (const group of groups())
-        queryClient.infiniteQuery(listQuery(api.admin, group)).catch(() => undefined);
-      queryClient.query(countsQuery(api.admin)).catch(() => undefined);
-      return deps.item ? linkedItem(api.admin, queryClient, deps.item) : null;
+        queryClient.infiniteQuery(listQuery(api, group)).catch(() => undefined);
+      queryClient.query(countsQuery(api)).catch(() => undefined);
+      return deps.item ? linkedItem(api, queryClient, deps.item) : null;
     },
     onLeave: ({ context }) => {
       context.queryClient.removeQueries({ queryKey: workItemsKey() });

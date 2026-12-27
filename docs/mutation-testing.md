@@ -91,7 +91,7 @@ Every local run of either script records what it did, so a change to the scope o
 - **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
-- **`Inputs`** is a fingerprint of the files a step reads and its scope, so a repeat that could only measure the same again shows.
+- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationChanged.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it.
 - Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
 ## CI

@@ -9,13 +9,16 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="Commit">HEAD's sha.</param>
 /// <param name="Power">The machine's power mode, or <c>null</c> when it tells none.</param>
 /// <param name="Seconds">How long it has run.</param>
-/// <param name="ExitCode">Its exit code, or <c>null</c> when it was stopped.</param>
+/// <param name="ExitCode">Its exit code, <see cref="Failed"/> when an error without one ended it, or <c>null</c> when a signal stopped it.</param>
 /// <param name="Steps">What it ran, in order.</param>
 internal sealed record MutationRun(
     string Stack, DateTimeOffset Started, string? Branch, string Commit, string? Power, double Seconds, int? ExitCode, IReadOnlyList<MutationStep> Steps)
 {
     public const string Backend = "backend";
     public const string Ui = "ui";
+
+    /// <summary>The exit code of a run or step that ended in an error without one of its own.</summary>
+    public const int Failed = 1;
 }
 
 /// <summary>One command of a run. Its files are relative to the checkout.</summary>
@@ -23,12 +26,12 @@ internal sealed record MutationRun(
 /// <param name="Kind"><see cref="UnitTests"/>, <see cref="Mutation"/> or <see cref="Rerun"/>.</param>
 /// <param name="Whole">Why it mutates the whole project, or <c>null</c> when it does not.</param>
 /// <param name="Files">The files it was scoped to.</param>
-/// <param name="Inputs">A fingerprint of what it reads and its scope, or <c>null</c> when it could not be taken, or changed while the step waited or ran.</param>
+/// <param name="Inputs">A fingerprint of the files it is built from and its scope, or <c>null</c> when it could not be taken, or changed while the step waited or ran.</param>
 /// <param name="Phases">Where its time went.</param>
-/// <param name="ProcessorSeconds">The processor time of the processes it started, on every core; build servers that outlive it are not in it.</param>
+/// <param name="ProcessorSeconds">The processor time of the processes it started, on every core; build servers that outlive it are not in it, nor those a stopped step left running.</param>
 /// <param name="Machine">The machine's state while it ran.</param>
 /// <param name="Results">What came of its mutants, by file.</param>
-/// <param name="ExitCode">Its exit code, or <c>null</c> when it was stopped.</param>
+/// <param name="ExitCode">Its exit code, <see cref="MutationRun.Failed"/> when an error without one ended it, or <c>null</c> when a signal stopped it.</param>
 internal sealed record MutationStep(
     string Project,
     string Kind,

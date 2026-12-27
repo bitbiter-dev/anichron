@@ -7,7 +7,7 @@ import { neighbourOf, Viewer, ViewerControls, ViewerTop } from './Viewer';
 interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overlay' | 'children'> {
   browsing: BrowsingView;
   title: ReactNode;
-  pill: ReactNode;
+  pill?: ReactNode;
   fixed?: ReactNode;
   slot?: ReactNode;
   close: () => void;

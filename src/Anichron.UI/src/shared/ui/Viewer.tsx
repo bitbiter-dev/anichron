@@ -105,7 +105,7 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
 interface ControlsProps {
   controls: 'visible' | 'hidden';
   circle: Circle | null;
-  pill: ReactNode;
+  pill?: ReactNode;
   sound: ComponentProps<typeof Sound>;
   fixed?: ReactNode;
   slot?: ReactNode;
@@ -132,7 +132,7 @@ export function ViewerControls({
           {pill}
         </SlotRow>
       ) : (
-        <ViewerBar style={barStyle}>{pill}</ViewerBar>
+        pill && <ViewerBar style={barStyle}>{pill}</ViewerBar>
       )}
       <Sound {...sound} />
     </div>
