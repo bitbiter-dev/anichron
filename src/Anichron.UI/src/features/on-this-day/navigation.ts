@@ -5,7 +5,7 @@ type Crosses = (step: Step) => boolean;
 
 export type StorySequence = Sequence & { crosses: Crosses };
 
-export function storySequence(story: Story, holdPull: () => void): StorySequence {
+export function storySequence(story: Story): StorySequence {
   return {
     ...story,
     has: (step) => {
@@ -13,10 +13,6 @@ export function storySequence(story: Story, holdPull: () => void): StorySequence
       return step === 'next' ? upcoming.length > 0 : before !== null;
     },
     crosses: (step) => story.state().across[step] !== null,
-    close: () => {
-      holdPull();
-      story.close();
-    },
     keysBlocked: () => story.state().details,
     keys: {
       ArrowLeft: [story.previous, story.previousGroup],
