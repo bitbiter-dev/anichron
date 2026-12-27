@@ -1,0 +1,33 @@
+using Anichron.Tools.Terminal;
+
+namespace Anichron.Tools.Tests.Unit.Terminal;
+
+public sealed class ColumnsTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData("a b", 1, 1, 1)]
+    [InlineData("é…→", 1, 1, 1)]
+    [InlineData("✅❌⭐", 2, 2, 2)]
+    [InlineData("😀🚀", 2, 2)]
+    [InlineData("✔", 1)]
+    [InlineData("✔\ufe0f", 2)]
+    [InlineData("👍🏽", 2)]
+    [InlineData("👩\u200d👩\u200d👧", 2)]
+    [InlineData("🇨🇭🈁", 2, 2)]
+    [InlineData("写한あ", 2, 2, 2)]
+    [InlineData("Ａ！", 2, 2)]
+    [InlineData("ｱｶ", 1, 1)]
+    [InlineData("ｶ\uff9eﾊ\uff9f", 2, 2)]
+    [InlineData("\uff9e", 1)]
+    [InlineData("✄✅✆", 1, 2, 1)]
+    [InlineData("e\u0301a", 1, 1)]
+    [InlineData("\u20dd", 0)]
+    [InlineData("\u0915\u093f", 1)]
+    [InlineData("\u0301", 0)]
+    [InlineData("\u200b\u0007a", 0, 0, 1)]
+    [InlineData("\u001b[31mab\u001b[0m", 1, 1)]
+    [InlineData("\u001b[1;38:5:9ma\u001b[?25l\u001b[0 q写", 1, 2)]
+    public void EachCharacterTakesItsColumns(string text, params int[] columns)
+        => Columns.OfEach(text).Should().Equal(columns);
+}

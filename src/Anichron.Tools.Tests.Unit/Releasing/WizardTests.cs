@@ -826,6 +826,18 @@ public sealed class WizardTests : IAsyncDisposable
         repository.LastBody.Should().EndWith("- **Upgrade note:** \n\nSet `X`.\n\nThen restart.\n");
     }
 
+    [Theory]
+    [InlineData("Set `X`.\n.\n\nThen restart.\n", ".\n")]
+    [InlineData("Set `X`.\n.\n\nThen restart.", "\n.\n")]
+    public async Task APastedNote_KeepsItsLines_AndEndsWithATypedFullStop(string pasted, string typed)
+    {
+        Drafted();
+
+        (await RunAsync("w", new ScriptedKeys.Paste(pasted), typed, Publish)).Should().Be(0);
+
+        repository.Notes.Should().Be("## Upgrade note\n\nSet `X`.\n.\n\nThen restart.\n\n## What's Changed\n");
+    }
+
     [Fact]
     public async Task AnEmptyNote_IsAskedForAgain()
     {

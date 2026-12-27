@@ -1,5 +1,6 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Terminal;
+using System.Collections.Concurrent;
 
 namespace Anichron.Tools.Tests.Unit.Terminal;
 
@@ -135,13 +136,138 @@ public sealed class KeysTests : IAsyncDisposable
         screen.Cursor.Should().Be((2, 0));
     }
 
+    /// <summary>Lets as much time pass as keys wait for the rest of an escape sequence.</summary>
+    private async Task NothingFollowsAsync()
+    {
+        for (var waited = TimeSpan.Zero; waited < TimeSpan.FromMilliseconds(100); waited += TerminalKeys.Poll)
+        {
+            await timeline.ExpectAsync(new TimerArmed(TerminalKeys.Poll));
+            timeline.Clock.Advance(TerminalKeys.Poll);
+            await timeline.ExpectAsync(new TimerFired(TerminalKeys.Poll));
+        }
+    }
+
     [Theory]
-    [InlineData(true, "x\u001b", "x", true)]
-    [InlineData(false, "x\u001by\n", "xy", false)]
-    public async Task TerminalKeys_EscLeavesALineOnlyWhereItCan(bool canGoBack, string typed, string text, bool wentBack)
-        => (await BoundedAsync(LineAsync(
-                new TerminalKeys(new FakeConsole(typed) { TypesSlowly = true }, TextWriter.Null, timeline.Clock), canGoBack: canGoBack)))
-            .Should().Be(new Line(text, wentBack));
+    [InlineData("x\u001b")]
+    [InlineData("x\u001b\u001b")]
+    public async Task TerminalKeys_EscAlone_LeavesALine(string typed)
+    {
+        var line = LineAsync(new TerminalKeys(new FakeConsole(typed), TextWriter.Null, timeline.Clock), canGoBack: true);
+        await NothingFollowsAsync();
+
+        (await BoundedAsync(line)).Should().Be(new Line("x", true));
+    }
+
+    [Fact]
+    public async Task TerminalKeys_EscAlone_DoesNothingInALineItCantLeave()
+    {
+        var console = new FakeConsole("x\u001b");
+        var line = LineAsync(new TerminalKeys(console, TextWriter.Null, timeline.Clock));
+        await NothingFollowsAsync();
+        console.Press("y\r");
+
+        (await BoundedAsync(line)).Should().Be(new Line("xy", false));
+    }
+
+    [Theory]
+    [InlineData("a\u001b[1;9Db\r")]
+    [InlineData("a\u001b[?1;2$yb\r")]
+    [InlineData("a\u001bO5Pb\r")]
+    [InlineData("a\u001b\u001b[1;9Db\r")]
+    [InlineData("a\u001b[1;9@b\r")]
+    [InlineData("a\u001b[1 ~b\r")]
+    public async Task TerminalKeys_AnUnknownEscapeSequence_ChangesNothing(string typed)
+        => (await BoundedAsync(LineAsync(new TerminalKeys(new FakeConsole(typed), TextWriter.Null, timeline.Clock), canGoBack: true)))
+            .Should().Be(new Line("ab", false));
+
+    [Theory]
+    [InlineData("a\u001b", "[1;9Db\r")]
+    [InlineData("a\u001b[", "1;9Db\r")]
+    [InlineData("a\u001b[1;", "9Db\r")]
+    public async Task TerminalKeys_AnUnknownEscapeSequenceInTwoReads_ChangesNothing(string first, string rest)
+    {
+        var console = new FakeConsole(first);
+        var line = LineAsync(new TerminalKeys(console, TextWriter.Null, timeline.Clock), canGoBack: true);
+        await timeline.ExpectAsync(new TimerArmed(TerminalKeys.Poll));
+        console.Press(rest);
+        timeline.Clock.Advance(TerminalKeys.Poll);
+
+        (await BoundedAsync(line)).Should().Be(new Line("ab", false));
+    }
+
+    [Fact]
+    public async Task TerminalKeys_ASequenceTheConsoleReadsAsAltAndItsFirstCharacter_ChangesNothing()
+    {
+        var console = new FakeConsole("a");
+        console.Press(new ConsoleKeyInfo('[', default, false, true, false), "1;9Db\r");
+
+        (await BoundedAsync(LineAsync(new TerminalKeys(console, TextWriter.Null, timeline.Clock)))).Should().Be(new Line("ab", false));
+    }
+
+    [Fact]
+    public async Task TerminalKeys_AfterASequenceThatNeverEnds_TheNextKeyIsTyped()
+    {
+        var console = new FakeConsole("a\u001b[");
+        var line = LineAsync(new TerminalKeys(console, TextWriter.Null, timeline.Clock), canGoBack: true);
+        await NothingFollowsAsync();
+        console.Press("b\r");
+
+        (await BoundedAsync(line)).Should().Be(new Line("ab", false));
+    }
+
+    [Theory]
+    [InlineData("a\u001b[1\r")]
+    [InlineData("a\u001b[1\u001b[2D\r")]
+    [InlineData("a\u001b[1\u007f\r")]
+    public async Task TerminalKeys_AControlKeyCutsASequenceShort_AndCounts(string typed)
+        => (await BoundedAsync(LineAsync(new TerminalKeys(new FakeConsole(typed), TextWriter.Null, timeline.Clock))))
+            .Should().Be(new Line("a", false));
+
+    [Fact]
+    public async Task TerminalKeys_APaste_GoesIntoTheLineWithItsLineBreaks_AndOnlyATypedEnterEndsIt()
+    {
+        var console = new FakeConsole("a\u001b[200~one\r\rtwo\u001b[1;9D\u0004\n\u001b[201~!\rs");
+        var keys = new TerminalKeys(console, TextWriter.Null, timeline.Clock);
+
+        (await BoundedAsync(LineAsync(keys, canGoBack: true))).Should().Be(new Line("aone\n\ntwo\n!", false));
+        (await BoundedAsync(keys.ReadKeyAsync(null, TestContext.Current.CancellationToken))).Should().Be(Keystroke.Of('s'));
+    }
+
+    [Theory]
+    [InlineData("\u001b[200~n\ry\r\u001b[201~s")]
+    [InlineData("\u001b[110us")]
+    public async Task TerminalKeys_APasteOrAnUnknownSequence_IsNoKey(string typed)
+        => (await BoundedAsync(new TerminalKeys(new FakeConsole(typed), TextWriter.Null, timeline.Clock)
+                .ReadKeyAsync(Tick, TestContext.Current.CancellationToken)))
+            .Should().Be(Keystroke.Of('s'));
+
+    [Fact]
+    public async Task TerminalKeys_HaveTheTerminalMarkPastes_OnlyWhileTheyRead()
+    {
+        await using var output = new StringWriter();
+        var keys = new TerminalKeys(new FakeConsole("xy\r"), output, timeline.Clock);
+
+        await BoundedAsync(keys.ReadKeyAsync(null, TestContext.Current.CancellationToken));
+        output.ToString().Should().Be("\u001b[?2004h\u001b[?2004l");
+
+        await BoundedAsync(LineAsync(keys));
+        output.ToString().Should().StartWith("\u001b[?2004h\u001b[?2004l\u001b[?2004h ").And.EndWith("\n\u001b[?2004l");
+    }
+
+    [Fact]
+    public async Task TerminalKeys_Cancelled_StopTheMarking()
+    {
+        using var stop = new CancellationTokenSource();
+        await using var output = new StringWriter();
+        var read = new TerminalKeys(new FakeConsole(""), output, timeline.Clock).ReadKeyAsync(Tick, stop.Token);
+        await timeline.ExpectAsync(new TimerArmed(TerminalKeys.Poll));
+        await stop.CancelAsync();
+
+        await Task.WhenAny(read).WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
+
+        read.IsCanceled.Should().BeTrue();
+        output.ToString().Should().EndWith("\u001b[?2004l");
+    }
 
     [Fact]
     public async Task TerminalKeys_AnEscWithAKeyRightBehindIt_IsThatKeyWithAlt()
@@ -188,27 +314,25 @@ public sealed class KeysTests : IAsyncDisposable
 
     private sealed class FakeConsole : IConsole
     {
-        public FakeConsole(string keys) => Press(keys);
+        private readonly BlockingCollection<ConsoleKeyInfo> waiting = [];
 
-        public Queue<ConsoleKeyInfo> Keys { get; } = new();
+        public FakeConsole(string keys) => Press(keys);
 
         public bool IsInputRedirected => false;
 
         public TextReader In => TextReader.Null;
 
-        /// <summary>No key ever waits behind another.</summary>
-        public bool TypesSlowly { get; init; }
-
-        public bool KeyAvailable => !TypesSlowly && Keys.Count > 0;
+        public bool KeyAvailable => waiting.Count > 0;
 
         public int Width { get; init; } = 80;
 
-        public ConsoleKeyInfo ReadKey() => Keys.Dequeue();
+        public ConsoleKeyInfo ReadKey()
+            => waiting.TryTake(out var key, Timeline.DefaultSilenceLimit) ? key : throw new TimeoutException("no key came");
 
         public void Press(params object[] keys)
         {
             foreach (var key in keys.SelectMany(key => key is string typed ? typed.Select(Typed) : [(ConsoleKeyInfo)key]))
-                Keys.Enqueue(key);
+                waiting.Add(key);
         }
 
         private static ConsoleKeyInfo Typed(char key) => new(key, default, false, false, false);

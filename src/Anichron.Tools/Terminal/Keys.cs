@@ -23,7 +23,7 @@ internal readonly record struct Keystroke(char Key, bool TimedOut, bool Ended)
 }
 
 /// <summary>A line read: its text, and whether Esc left it rather than Enter.</summary>
-/// <param name="Text">What was typed.</param>
+/// <param name="Text">What was typed or pasted; only a paste has line breaks, each a <c>\n</c>.</param>
 /// <param name="WentBack">Esc left it.</param>
 internal sealed record Line(string Text, bool WentBack);
 
@@ -99,63 +99,81 @@ internal sealed class StreamKeys : IKeys
     }
 }
 
-/// <summary>Keys from a terminal, one key press at a time; Ctrl-D ends the input.</summary>
+/// <summary>
+/// Keys from a terminal, one key press at a time; Ctrl-D ends the input. A paste goes into a line and never ends it, and is
+/// no key where one is asked for.
+/// </summary>
 /// <param name="console">The terminal.</param>
 /// <param name="output">Shows the line being typed.</param>
 /// <param name="clock">Times a timeout.</param>
 internal sealed class TerminalKeys(IConsole console, TextWriter output, TimeProvider clock) : IKeys
 {
+    private const string markPastes = "\u001b[?2004h";
+    private const string leavePastes = "\u001b[?2004l";
+
+    private readonly KeyPresses presses = new(console, clock, Poll);
+
     public static TimeSpan Poll => TimeSpan.FromMilliseconds(10);
 
-    public async Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
-    {
-        if (timeout is { } wait)
+    public Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
+        => MarkingPastesAsync(async () =>
         {
-            var deadline = clock.GetUtcNow() + wait;
-            while (!console.KeyAvailable)
+            var deadline = clock.GetUtcNow() + timeout;
+            while (await presses.NextAsync(deadline, ct) is { } press)
             {
-                if (clock.GetUtcNow() >= deadline)
-                    return Keystroke.Timeout;
-                await Task.Delay(Poll, clock, ct);
+                if (press.Pasted is null)
+                    return Keystroke.Of(press.Key.KeyChar) is { IsCtrlD: false } key ? key : Keystroke.End;
             }
-        }
 
-        var key = Keystroke.Of((await PressedAsync(ct)).KeyChar);
-        return key.IsCtrlD ? Keystroke.End : key;
-    }
+            return Keystroke.Timeout;
+        });
 
-    public async Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
+    public Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
+        => MarkingPastesAsync(() => EditedAsync(new LineEditor(prompt, text), canGoBack, ct));
+
+    private async Task<Line?> EditedAsync(LineEditor editor, bool canGoBack, CancellationToken ct)
     {
-        var editor = new LineEditor(prompt, text);
         while (true)
         {
             await ShowAsync(editor.Draw(console.Width));
-            var pressed = await PressedAsync(ct);
-            if (Keystroke.Of(pressed.KeyChar).IsEscape && console.KeyAvailable)
-                pressed = WithAlt(await PressedAsync(ct));
+            var (pressed, pasted) = (await presses.NextAsync(null, ct))!.Value;
             var key = Keystroke.Of(pressed.KeyChar);
-            if (key.IsCtrlD)
+            if (pasted is not null)
+            {
+                editor.Paste(pasted);
+            }
+            else if (key.IsCtrlD)
+            {
                 return null;
-            if (key.IsEnter || (key.IsEscape && canGoBack))
+            }
+            else if (key.IsEnter || (key.IsEscape && canGoBack))
             {
                 editor.MoveToEnd();
                 await ShowAsync($"{editor.Draw(console.Width)}\n");
                 return new Line(editor.Text, key.IsEscape);
             }
-
-            editor.Press(pressed);
+            else
+            {
+                editor.Press(pressed);
+            }
         }
     }
 
-    /// <summary>
-    /// The key an Esc right before it makes: a terminal sends Option as an Esc before the key, and the console reads the
-    /// two apart when more keys wait.
-    /// </summary>
-    /// <param name="key">The key after the Esc.</param>
-    private static ConsoleKeyInfo WithAlt(ConsoleKeyInfo key)
-        => new(key.KeyChar, key.Key, key.Modifiers.HasFlag(ConsoleModifiers.Shift), true, key.Modifiers.HasFlag(ConsoleModifiers.Control));
-
-    private Task<ConsoleKeyInfo> PressedAsync(CancellationToken ct) => Task.Run(console.ReadKey, ct).WaitAsync(ct);
+    /// <summary>Has the terminal mark where a paste starts and ends, only while a read lasts: a program run between two reads may ask at the terminal itself.</summary>
+    /// <typeparam name="T">What is read.</typeparam>
+    /// <param name="read">The read.</param>
+    private async Task<T> MarkingPastesAsync<T>(Func<Task<T>> read)
+    {
+        await ShowAsync(markPastes);
+        try
+        {
+            return await read();
+        }
+        finally
+        {
+            await ShowAsync(leavePastes);
+        }
+    }
 
     private Task ShowAsync(string drawing) => output.WriteAsync(drawing.AsMemory(), CancellationToken.None);
 }

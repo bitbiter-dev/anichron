@@ -39,6 +39,11 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
 
     public async Task<string> AskAsync(string prompt, CancellationToken ct) => (await LineAsync(prompt, "", false, ct)).Text;
 
+    /// <summary>Asks for a line, and returns the lines a paste made of it.</summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyList<string>> AskLinesAsync(string prompt, CancellationToken ct) => (await TypedAsync(prompt, "", false, ct)).Text.Split('\n');
+
     /// <summary>Asks for a line that starts with <paramref name="text"/> and that Esc leaves.</summary>
     /// <param name="prompt">The question.</param>
     /// <param name="text">The text to edit.</param>
@@ -144,6 +149,14 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     }
 
     private async Task<Line> LineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
+    {
+        var line = await TypedAsync(prompt, text, canGoBack, ct);
+        return line.Text.Contains('\n')
+            ? line with { Text = string.Join(' ', line.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) }
+            : line;
+    }
+
+    private async Task<Line> TypedAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
     {
         await SayAsync($"{prompt} ");
         return await keys.ReadLineAsync($"{prompt[(prompt.LastIndexOf('\n') + 1)..]} ", text, canGoBack, ct) ?? throw new QuitException();

@@ -1,0 +1,106 @@
+using System.Text;
+
+namespace Anichron.Tools.Terminal;
+
+/// <summary>A key pressed, or a text pasted.</summary>
+/// <param name="Key">The key; none for a paste.</param>
+/// <param name="Pasted">The text; <c>null</c> for a key.</param>
+internal readonly record struct Press(ConsoleKeyInfo Key, string? Pasted);
+
+/// <summary>
+/// The key presses and pastes in what the console reads. The console hands on an escape sequence it doesn't know, or that
+/// arrives in parts, one character at a time; here it is put together again, and counts for nothing.
+/// </summary>
+/// <param name="console">The terminal, which marks its pastes.</param>
+/// <param name="clock">Times the waits.</param>
+/// <param name="poll">How often to look for a key.</param>
+internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan poll)
+{
+    private const string pasteStart = "200~";
+    private const string pasteEnd = "201~";
+
+    /// <summary>The key that cut a sequence short.</summary>
+    private ConsoleKeyInfo? next;
+
+    /// <summary>How long after its last character the rest of an escape sequence may come.</summary>
+    private static TimeSpan SequenceGap => TimeSpan.FromMilliseconds(100);
+
+    /// <summary>The next key or paste, or <c>null</c> when none starts by the deadline.</summary>
+    /// <param name="deadline">When to give up; <c>null</c> waits for good.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<Press?> NextAsync(DateTimeOffset? deadline, CancellationToken ct)
+    {
+        while (deadline is not { } end || await ComesByAsync(end, ct))
+        {
+            var (key, sequence) = await ReadAsync(ct);
+            if (sequence is null)
+                return new Press(key, null);
+            if (sequence == pasteStart)
+                return new Press(default, await PastedAsync(ct));
+        }
+
+        return null;
+    }
+
+    private async Task<string> PastedAsync(CancellationToken ct)
+    {
+        var text = new StringBuilder();
+        while (await ReadAsync(ct) is var (key, sequence) && sequence != pasteEnd)
+            text.Append(key.KeyChar);
+        return text.ToString();
+    }
+
+    /// <summary>A key, with Alt when an Esc came right before it; or what follows the start of an escape sequence.</summary>
+    /// <param name="ct">A signal.</param>
+    private async Task<(ConsoleKeyInfo Key, string? Sequence)> ReadAsync(CancellationToken ct)
+    {
+        var key = await PressedAsync(ct);
+        while (Keystroke.Of(key.KeyChar).IsEscape && await FollowsAsync(ct))
+            key = WithAlt(await PressedAsync(ct));
+        return key.Modifiers.HasFlag(ConsoleModifiers.Alt) && key.KeyChar is '[' or 'O' ? (default, await SequenceAsync(ct)) : (key, null);
+    }
+
+    private async Task<string> SequenceAsync(CancellationToken ct)
+    {
+        var sequence = new StringBuilder();
+        while (await FollowsAsync(ct))
+        {
+            var key = await PressedAsync(ct);
+            if (key.KeyChar is < ' ' or > '~')
+            {
+                next = key;
+                break;
+            }
+
+            sequence.Append(key.KeyChar);
+            if (key.KeyChar >= '@')
+                break;
+        }
+
+        return sequence.ToString();
+    }
+
+    private static ConsoleKeyInfo WithAlt(ConsoleKeyInfo key)
+        => new(key.KeyChar, key.Key, key.Modifiers.HasFlag(ConsoleModifiers.Shift), true, key.Modifiers.HasFlag(ConsoleModifiers.Control));
+
+    private Task<bool> FollowsAsync(CancellationToken ct) => ComesByAsync(clock.GetUtcNow() + SequenceGap, ct);
+
+    private async Task<bool> ComesByAsync(DateTimeOffset deadline, CancellationToken ct)
+    {
+        while (next is null && !console.KeyAvailable)
+        {
+            if (clock.GetUtcNow() >= deadline)
+                return false;
+            await Task.Delay(poll, clock, ct);
+        }
+
+        return true;
+    }
+
+    private async Task<ConsoleKeyInfo> PressedAsync(CancellationToken ct)
+    {
+        var key = next ?? await Task.Run(console.ReadKey, ct).WaitAsync(ct);
+        next = null;
+        return key;
+    }
+}

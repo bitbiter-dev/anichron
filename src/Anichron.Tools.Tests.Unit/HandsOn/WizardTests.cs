@@ -1052,6 +1052,15 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task APasteWithLineBreaks_IsOneNote_AndAnswersNoLaterCheck()
+    {
+        await RunAsync(Reports("paste"), NewRun() + "\nrn", new ScriptedKeys.Paste("torn\n\nskips a frame\n"), "\n\nq");
+
+        Answers(NewReport("paste")).Should().Be("session.a note");
+        NewReport("paste")["results"]![0]!["note"]!.GetValue<string>().Should().Be("torn skips a frame");
+    }
+
+    [Fact]
     public async Task Esc_LeavesANote_ForAnIssue_WithItsText()
     {
         await RunAsync(Reports("esc"), NewRun() + $"\nrntorn{Esc}i edge\nwhole\n\nq");
