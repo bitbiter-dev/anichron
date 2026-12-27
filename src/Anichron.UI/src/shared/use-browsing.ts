@@ -92,6 +92,7 @@ export function useBrowsing(
         },
       },
       neighbours: { previous: stillAt(index - 1), next: stillAt(index + 1) },
+      beyond: { previous: stillAt(index - 2), next: stillAt(index + 2) },
       video: { events: player.events, shown: videoShown(state, memory), next: null },
       failed,
       live: {

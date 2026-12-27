@@ -1,4 +1,5 @@
 import { animate, type PanInfo, useMotionValue, useTransform } from 'motion/react';
+import type { RefObject } from 'react';
 import type { Gestures } from './viewer';
 import { reducesMotion } from './reduced-motion';
 
@@ -17,12 +18,16 @@ function pullLook(pulled: number, height: number, reduced: boolean) {
   };
 }
 
-function settledBy(move: ReturnType<Gestures['dragEnd']>) {
-  const steps = { previous: -1, next: 1, close: 0 };
-  return move ? steps[move] : 0;
+function stepsOf(track: HTMLElement) {
+  const steps: Partial<Record<string, number>> = {};
+  for (const neighbour of track.querySelectorAll<HTMLElement>('[data-neighbour]')) {
+    const { dataset, offsetLeft, offsetWidth } = neighbour;
+    steps[String(dataset.neighbour)] = offsetLeft + offsetWidth / 2 - track.offsetWidth / 2;
+  }
+  return steps;
 }
 
-export function useSwipe(gestures: Gestures) {
+export function useSwipe(gestures: Gestures, track: RefObject<HTMLDivElement | null>) {
   const pulled = useMotionValue(0);
   const x = useMotionValue(0);
   const look = (value: number) => pullLook(value, window.innerHeight, reducesMotion());
@@ -43,8 +48,9 @@ export function useSwipe(gestures: Gestures) {
       if (axis === 'y') pulled.set(Math.max(offset.y, 0));
     },
     onPanEnd: (_: unknown, { offset, velocity }: PanInfo) => {
+      const steps = stepsOf(track.current as HTMLDivElement);
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);
-      x.set(x.get() + settledBy(move) * window.innerWidth);
+      x.set(x.get() + ((move && steps[move]) ?? 0));
       if (reducesMotion()) x.set(0);
       else void animate(x, 0);
       void animate(pulled, 0);
