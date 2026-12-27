@@ -33,8 +33,8 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - An animated WebP is cut to its first frame before Magick sees it (`WebpAnimation`), because its decoder holds every frame. That frame ends at its own bitstream: libwebp also reads frames nested after it.
   - `IsoBox` is the only walker of a HEIF's boxes. It throws on a box smaller than its header or ending after what holds it, so no reader stops early.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
-  - What stays is an allow-list, except in a JPEG, where only comments and application segments are metadata. In a HEIF the items stay but are renamed, so no offset moves.
-  - `EmbeddedOrientation` reads the orientation from what was taken out, in Magick's order of precedence. Of several texts, segments or tags that say the same, it reads one.
+  - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
+  - `EmbeddedMetadata` reads the orientation from what was taken out, and a colour profile that only a Photoshop block holds. It owns their precedence. Of several texts, segments or blocks that say the same, it reads one.
   - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. A TIFF's is read by libtiff, whose errors mean a broken file unless memory ran out (`MagickImageDecoder.BlamesTheFile`). Read warnings are ignored.
 - **Upright exactly once:** every image goes through `AutoOrient`, by the orientation `Strip` returns or else the one its coder reads. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, so `HeifMetadata` returns no orientation.

@@ -142,7 +142,7 @@ public sealed class PngMetadataTests
 
     private static byte[] Raw(string type, byte[] profile) => Text($"Raw profile type {type}", RawProfile(type, profile));
 
-    public static TheoryData<string> Sources() => ["property", "chunk", "exif", "app1", "8bim", "tiff", "xmp", "raw-xmp"];
+    public static TheoryData<string> Sources() => ["property", "exif", "app1", "chunk", "8bim", "xmp", "raw-xmp", "tiff"];
 
     private static byte[] Source(string kind, byte orientation) => kind switch
     {
@@ -165,6 +165,18 @@ public sealed class PngMetadataTests
 
         OrientationOf([.. later.Select(other => Source(other, 3)), Source(kind, 6)]).Should().Be(6);
     }
+
+    [Theory]
+    [InlineData("\nexif\n")]
+    [InlineData("exif\n")]
+    [InlineData("\n\nexif\n")]
+    public void Strip_RawProfileOfManyShortLines_IsRead(string type)
+        => OrientationOf(Text("Raw profile type exif", type + "26\n" + string.Concat(Convert.ToHexString(ExifOrientation(6)).Select(digit => $"{digit}\n")))).Should().Be(6);
+
+    [Fact]
+    public void Strip_ColourProfileInAPhotoshopText_GivesIt()
+        => PngMetadata.Strip(Png(Header, Raw("8bim", Photoshop(1039, [1, 2])), Pixels, End))
+            .Should().BeEquivalentTo(new BarePicture(Png(Header, Pixels, End), null, [1, 2]));
 
     [Fact]
     public void Strip_RawProfileWithBrokenHex_IsReadUpToIt()

@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
 using System.Globalization;
+using System.Text;
 using System.Xml;
 
 namespace Anichron.Worker.Ingestion.Proxy;
@@ -8,32 +8,28 @@ namespace Anichron.Worker.Ingestion.Proxy;
 internal static class EmbeddedOrientation
 {
     private const string tiffNamespace = "http://ns.adobe.com/tiff/1.0/";
-    private const int propertyDepth = 3;
-    private const ushort exifResource = 1058;
-    private const ushort xmpResource = 1060;
+    private const string rdfNamespace = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    private const int depthBelowRdf = 2;
+
+    /// <summary>What a JPEG's EXIF starts with, and what other formats may put before theirs.</summary>
+    public static ReadOnlySpan<byte> ExifHeader => "Exif\0\0"u8;
 
     /// <summary>The orientation of an EXIF block; null when it has none.</summary>
     /// <param name="exif">The block, with or without its <c>Exif</c> header.</param>
     public static uint? OfExif(ReadOnlySpan<byte> exif)
     {
-        var header = "Exif\0\0"u8;
-        return TiffDirectory.Orientation(exif.StartsWith(header) ? exif[header.Length..] : exif);
+        return TiffDirectory.Orientation(exif.StartsWith(ExifHeader) ? exif[ExifHeader.Length..] : exif);
     }
 
     /// <summary>The orientation an XMP packet has as an element of its description; null when it has none.</summary>
-    /// <param name="xmp">The packet.</param>
+    /// <param name="xmp">The packet. It is read as UTF-8 whatever it declares, as Magick reads it.</param>
     public static uint? OfXmp(ReadOnlySpan<byte> xmp)
     {
         try
         {
-            using var reader = XmlReader.Create(new MemoryStream(xmp.ToArray()), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
-            while (reader.Read())
-            {
-                if (reader is { NodeType: XmlNodeType.Element, Depth: propertyDepth, LocalName: "Orientation", NamespaceURI: tiffNamespace })
-                    return Number(reader.ReadElementContentAsString());
-            }
-
-            return null;
+            using var text = new StringReader(Encoding.UTF8.GetString(xmp[Math.Max(xmp.IndexOf((byte)'<'), 0)..]));
+            using var reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
+            return reader.ReadToFollowing("RDF", rdfNamespace) ? OfRdf(reader) : null;
         }
         catch (XmlException)
         {
@@ -41,44 +37,20 @@ internal static class EmbeddedOrientation
         }
     }
 
-    /// <summary>The orientation of the EXIF or XMP among Photoshop's image resources; null when they have none.</summary>
-    /// <param name="resources">The resource blocks.</param>
-    public static uint? OfPhotoshop(ReadOnlySpan<byte> resources)
+    private static uint? OfRdf(XmlReader reader)
     {
-        uint? exif = null;
-        uint? xmp = null;
-        while (TryTakeResource(ref resources, out var id, out var data))
+        var depth = reader.Depth + depthBelowRdf;
+        while (reader.ReadToFollowing("Orientation", tiffNamespace))
         {
-            if (id == exifResource)
-                exif = OfExif(data);
-            else if (id == xmpResource)
-                xmp = OfXmp(data);
+            if (reader.Depth == depth)
+                return Number(Encoding.UTF8.GetBytes(reader.ReadElementContentAsString()));
         }
 
-        return exif ?? xmp;
+        return null;
     }
 
     /// <summary>The number a text property holds; null when it is none.</summary>
     /// <param name="text">The property's text.</param>
-    public static uint? Number(string text)
+    public static uint? Number(ReadOnlySpan<byte> text)
         => uint.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
-
-    private static bool TryTakeResource(ref ReadOnlySpan<byte> resources, out ushort id, out ReadOnlySpan<byte> data)
-    {
-        id = 0;
-        data = default;
-        if (!resources.StartsWith("8BIM"u8) || resources.Length < 7)
-            return false;
-
-        id = BinaryPrimitives.ReadUInt16BigEndian(resources[4..]);
-        var name = 1 + resources[6];
-        var size = resources[Math.Min(6 + name + (name % 2), resources.Length)..];
-        if (!BinaryPrimitives.TryReadUInt32BigEndian(size, out var length) || length > (uint)(size.Length - sizeof(uint)))
-            return false;
-
-        data = size.Slice(sizeof(uint), (int)length);
-        var after = sizeof(uint) + data.Length;
-        resources = size[Math.Min(after + (after % 2), size.Length)..];
-        return true;
-    }
 }

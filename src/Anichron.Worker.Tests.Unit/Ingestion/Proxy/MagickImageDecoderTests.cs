@@ -544,6 +544,23 @@ public sealed class MagickImageDecoderTests
         TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopLeft);
     }
 
+    [Theory]
+    [InlineData(false, "Adobe RGB (1998)")]
+    [InlineData(true, "Apple RGB")]
+    public async Task DecodeAsync_ColourProfileInAPhotoshopBlock_IsCarriedUnlessThePictureHasItsOwnAsync(bool ownProfile, string expected)
+    {
+        using var source = TestImages.Marked(16, 8);
+        if (ownProfile)
+            source.SetProfile(ColorProfiles.AppleRGB);
+        var plain = source.ToByteArray(MagickFormat.Jpeg);
+        byte[] block = [.. "Photoshop 3.0\0"u8, .. PngParts.Photoshop(1039, ColorProfiles.AdobeRGB1998.ToByteArray())];
+        byte[] original = [.. plain[..2], 0xFF, 0xED, (byte)((block.Length + 2) >> 8), (byte)(block.Length + 2), .. block, .. plain[2..]];
+
+        using var image = await DecodeAsync(original);
+
+        image.Pixels.GetColorProfile()!.Description.Should().Be(expected);
+    }
+
     [Fact]
     public async Task DecodeAsync_GifWithXmp_HandsMagickNoneOfItAsync()
     {

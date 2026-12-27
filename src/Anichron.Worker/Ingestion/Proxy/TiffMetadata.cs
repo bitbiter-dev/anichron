@@ -31,14 +31,14 @@ internal static class TiffMetadata
                 packet = Bytes(tiff, entry, bigEndian);
             else if (tag == photoshop)
                 resources = Bytes(tiff, entry, bigEndian);
-            else if (IsPicture(tag))
+            else if (ShapesThePicture(tag))
                 entry.CopyTo(file.AsSpan(directory + 2 + (kept++ * TiffDirectory.EntryLength)));
         }
 
         WriteUInt16(file.AsSpan(directory), (ushort)kept, bigEndian);
         var keptEnd = directory + 2 + (kept * TiffDirectory.EntryLength);
         file.AsSpan(keptEnd..Math.Min(end + sizeof(uint), file.Length)).Clear();
-        return new(file, EmbeddedOrientation.OfPhotoshop(resources) ?? EmbeddedOrientation.OfXmp(packet));
+        return new EmbeddedMetadata { Xmp = packet, Photoshop = resources }.Of(file);
     }
 
     private static ReadOnlySpan<byte> Bytes(ReadOnlySpan<byte> tiff, ReadOnlySpan<byte> entry, bool bigEndian)
@@ -50,7 +50,7 @@ internal static class TiffMetadata
     private static void WriteUInt16(Span<byte> at, ushort value, bool bigEndian)
         => BinaryPrimitives.WriteUInt16LittleEndian(at, bigEndian ? BinaryPrimitives.ReverseEndianness(value) : value);
 
-    private static bool IsPicture(ushort tag) => tag is
+    private static bool ShapesThePicture(ushort tag) => tag is
         254 or 255 // subfile type
         or (>= 256 and <= 259) // size, bits per sample, compression
         or 262 or 266 // photometric interpretation, fill order

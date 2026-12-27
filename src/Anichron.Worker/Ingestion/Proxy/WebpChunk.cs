@@ -10,13 +10,14 @@ internal static class WebpChunk
     public const int FlagsOffset = RiffHeaderLength + HeaderLength;
     private const int riffSizeOffset = 4;
 
+    /// <summary>The bytes the RIFF header says the file has.</summary>
+    /// <param name="webp">The file.</param>
+    public static ulong DeclaredLength(ReadOnlySpan<byte> webp) => (ulong)BinaryPrimitives.ReadUInt32LittleEndian(webp[riffSizeOffset..]) + HeaderLength;
+
     /// <summary>The chunks the RIFF header says the file has.</summary>
     /// <param name="webp">The whole file, no shorter than its RIFF header says.</param>
     public static ReadOnlySpan<byte> All(ReadOnlySpan<byte> webp)
-    {
-        var end = (int)BinaryPrimitives.ReadUInt32LittleEndian(webp[riffSizeOffset..]) + HeaderLength;
-        return webp[RiffHeaderLength..Math.Max(end, RiffHeaderLength)];
-    }
+        => webp[RiffHeaderLength..Math.Max((int)DeclaredLength(webp), RiffHeaderLength)];
 
     /// <summary>Takes the first chunk off <paramref name="chunks"/>; false when it is cut or none is left.</summary>
     /// <param name="chunks">The chunks, left at the one after.</param>

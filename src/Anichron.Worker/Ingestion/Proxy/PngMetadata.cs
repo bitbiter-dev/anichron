@@ -11,7 +11,6 @@ internal static class PngMetadata
     internal const int TextLimit = 4 * 1024 * 1024;
 
     private const string rawProfile = "Raw profile type ";
-    private const int endOfHeadLines = 2;
 
     private static string[] ProfileKeywords() => [rawProfile + "icc", rawProfile + "icm"];
 
@@ -43,7 +42,7 @@ internal static class PngMetadata
             var chunk = start..(png.Length - rest.Length);
             start = chunk.End.Value;
             ended = type.SequenceEqual("IEND"u8);
-            if (IsPicture(type))
+            if (ShapesThePicture(type))
                 continue;
 
             dropped.Add(chunk);
@@ -61,40 +60,51 @@ internal static class PngMetadata
                 dropped.Remove(chunk);
         }
 
-        return new(BarePicture.Without(png, dropped), Orientation(png, texts, exif));
+        return Described(BarePicture.Without(png, dropped), png, texts, exif);
     }
 
-    private static uint? Orientation(byte[] png, Dictionary<string, Range> texts, ReadOnlySpan<byte> exif)
+    private static BarePicture Described(byte[] file, byte[] png, Dictionary<string, Range> texts, ReadOnlySpan<byte> exif)
     {
-        return EmbeddedOrientation.Number(Property("exif:Orientation"))
-            ?? EmbeddedOrientation.OfExif(exif)
-            ?? EmbeddedOrientation.OfExif(Profile("exif"))
-            ?? EmbeddedOrientation.OfExif(Profile("app1"))
-            ?? EmbeddedOrientation.OfPhotoshop(Profile("8bim"))
-            ?? EmbeddedOrientation.Number(Property("tiff:Orientation"))
-            ?? EmbeddedOrientation.OfXmp(Text("XML:com.adobe.xmp"))
-            ?? EmbeddedOrientation.OfXmp(Profile("xmp"));
+        var xmp = Text("XML:com.adobe.xmp");
+        var metadata = new EmbeddedMetadata { Exif = exif, Xmp = xmp.Length > 0 ? xmp : Profile("xmp"), Photoshop = Profile("8bim") };
+        var picture = metadata.Of(file);
+        return picture with
+        {
+            Orientation = EmbeddedOrientation.Number(Text("exif:Orientation"))
+                ?? EmbeddedOrientation.OfExif(Profile("exif"))
+                ?? EmbeddedOrientation.OfExif(Profile("app1"))
+                ?? picture.Orientation
+                ?? EmbeddedOrientation.Number(Text("tiff:Orientation")),
+        };
 
         byte[] Text(string keyword) => texts.TryGetValue(keyword, out var chunk) ? TextOf(png, chunk) ?? [] : [];
 
-        string Property(string keyword) => Encoding.Latin1.GetString(Text(keyword));
-
-        byte[] Profile(string type) => FromHex(Property(rawProfile + type));
+        byte[] Profile(string type) => FromHex(Text(rawProfile + type));
     }
 
     /// <summary>The bytes of a profile as ImageMagick writes it into a text: a line of its type, one of its length, then hex.</summary>
     /// <param name="text">The text.</param>
-    private static byte[] FromHex(string text)
+    private static byte[] FromHex(ReadOnlySpan<byte> text)
     {
-        var hex = string.Concat(text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(endOfHeadLines));
-        var bytes = new byte[hex.Length / 2];
+        var head = text.TrimStart((byte)'\n');
+        var afterType = head[(head.IndexOf((byte)'\n') + 1)..];
+        var lines = afterType[(afterType.IndexOf((byte)'\n') + 1)..];
+        var hex = new byte[lines.Length - lines.Count((byte)'\n')];
+        var length = 0;
+        foreach (var digit in lines)
+        {
+            if (digit != (byte)'\n')
+                hex[length++] = digit;
+        }
+
+        var bytes = new byte[length / 2];
         Convert.FromHexString(hex, bytes, out _, out var written);
         return bytes[..written];
     }
 
     /// <summary>Whether the decoder needs a chunk: a critical one, or one that says how the pixels look.</summary>
     /// <param name="type">The chunk's type.</param>
-    private static bool IsPicture(ReadOnlySpan<byte> type)
+    private static bool ShapesThePicture(ReadOnlySpan<byte> type)
         => char.IsAsciiLetterUpper((char)type[0])
            || type.SequenceEqual("tRNS"u8) || type.SequenceEqual("bKGD"u8) || type.SequenceEqual("pHYs"u8) || type.SequenceEqual("orNT"u8)
            || type.SequenceEqual("gAMA"u8) || type.SequenceEqual("cHRM"u8) || type.SequenceEqual("sRGB"u8)
@@ -115,7 +125,6 @@ internal static class PngMetadata
     }
 
     /// <summary>What a text says; null when it is over <see cref="TextLimit"/>, broken or compressed in a way Magick does not read.</summary>
-    /// <summary>The file as Magick gets it, and the orientation its metadata gave.</summary>
     /// <param name="png">The whole file.</param>
     /// <param name="range">The text's chunk.</param>
     private static byte[]? TextOf(byte[] png, Range range)

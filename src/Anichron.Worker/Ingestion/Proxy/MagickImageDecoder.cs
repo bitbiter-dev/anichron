@@ -30,6 +30,8 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
         var image = Read(picture.File, kind, bounds);
         if (picture.Orientation is { } orientation)
             image.Orientation = (Orientation)orientation;
+        if (picture.ColourProfile is { } profile && image.GetColorProfile() is null)
+            image.SetProfile(new ColorProfile(profile));
         Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }

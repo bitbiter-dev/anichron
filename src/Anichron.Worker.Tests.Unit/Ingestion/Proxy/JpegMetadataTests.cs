@@ -82,6 +82,21 @@ public sealed class JpegMetadataTests
     public void Strip_OnlyXmp_GivesItsOrientation()
         => JpegMetadata.Strip(Jpeg(Xmp(8), Picture)).Orientation.Should().Be(8);
 
+    private static byte[] Photoshop(params byte[] blocks) => Segment(0xED, [.. "Photoshop 3.0\0"u8, .. blocks]);
+
+    [Fact]
+    public void Strip_PhotoshopBlocksOverSeveralSegments_AreReadAsOne()
+    {
+        byte[] blocks = [.. PngParts.Photoshop(1039, [1, 2]), .. PngParts.Photoshop(1058, PngParts.ExifOrientation(6))];
+
+        JpegMetadata.Strip(Jpeg(Photoshop(blocks[..20]), Segment(0xED, 200), Photoshop(blocks[20..]), Picture))
+            .Should().BeEquivalentTo(new BarePicture(Jpeg(Picture), 6, [1, 2]));
+    }
+
+    [Fact]
+    public void Strip_PhotoshopBlocksInAnotherSegment_AreNotRead()
+        => JpegMetadata.Strip(Jpeg(Segment(0xEC, Photoshop(PngParts.Photoshop(1058, PngParts.ExifOrientation(6)))[4..]), Picture)).Orientation.Should().BeNull();
+
     [Fact]
     public void Strip_ExifInAnotherSegment_GivesNoOrientation()
         => JpegMetadata.Strip(Jpeg(Segment(0xE3, PngParts.ExifOrientation(6)), Segment(0xE3, Xmp(6)[4..]), Picture)).Orientation.Should().BeNull();

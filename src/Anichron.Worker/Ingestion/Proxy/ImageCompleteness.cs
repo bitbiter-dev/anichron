@@ -27,8 +27,7 @@ internal static class ImageCompleteness
 
     public static void EnsureWebp(ReadOnlySpan<byte> webp)
     {
-        var size = BinaryPrimitives.ReadUInt32LittleEndian(webp[4..]);
-        if ((ulong)size + 8 > (ulong)webp.Length)
+        if (WebpChunk.DeclaredLength(webp) > (ulong)webp.Length)
             throw WebpEndsEarly();
     }
 

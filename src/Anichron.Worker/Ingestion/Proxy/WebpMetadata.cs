@@ -26,7 +26,7 @@ internal static class WebpMetadata
             else if (xmp.IsEmpty && name.SequenceEqual("XMP "u8))
                 xmp = body;
 
-            if (!IsPicture(name))
+            if (!ShapesThePicture(name))
             {
                 dropped.Add(start..next);
                 chunkBytes -= next - start;
@@ -42,7 +42,7 @@ internal static class WebpMetadata
             ClearMetadataFlags(file);
         }
 
-        return new(file, EmbeddedOrientation.OfExif(exif) ?? EmbeddedOrientation.OfXmp(xmp));
+        return new EmbeddedMetadata { Exif = exif, Xmp = xmp }.Of(file);
     }
 
     /// <summary>Makes the header announce no EXIF or XMP: libwebp gives no colour profile of a file without a chunk it announces.</summary>
@@ -53,7 +53,7 @@ internal static class WebpMetadata
             webp[WebpChunk.FlagsOffset] &= unchecked((byte)~metadataFlags);
     }
 
-    private static bool IsPicture(ReadOnlySpan<byte> name)
+    private static bool ShapesThePicture(ReadOnlySpan<byte> name)
         => name.SequenceEqual("VP8 "u8) || name.SequenceEqual("VP8L"u8) || name.SequenceEqual("VP8X"u8) || name.SequenceEqual("ALPH"u8)
            || name.SequenceEqual("ANIM"u8) || name.SequenceEqual("ANMF"u8) || name.SequenceEqual("ICCP"u8);
 }

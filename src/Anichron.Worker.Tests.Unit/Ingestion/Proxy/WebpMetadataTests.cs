@@ -1,6 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
+using static Anichron.Worker.Tests.Unit.Ingestion.Proxy.WebpParts;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -14,15 +15,6 @@ public sealed class WebpMetadataTests
     private const string Lossless = "5650384C 03000000 C1C2C3 00 ";
     private const string Unknown = "58585858 03000000 D1D2D3 00 ";
     private const string NulXmp = "584D5000 02000000 3C78 ";
-
-    private static byte[] Riff(params byte[][] chunks)
-    {
-        byte[] body = [.. chunks.SelectMany(chunk => chunk)];
-        return [.. "RIFF"u8, .. BitConverter.GetBytes(body.Length + 4), .. "WEBP"u8, .. body];
-    }
-
-    private static byte[] Chunk(string name, byte[] body)
-        => [.. Encoding.ASCII.GetBytes(name), .. BitConverter.GetBytes(body.Length), .. body, .. new byte[body.Length % 2]];
 
     private static byte[] Exif(byte orientation) => Chunk("EXIF", PngParts.ExifOrientation(orientation)[6..]);
 

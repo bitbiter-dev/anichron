@@ -30,45 +30,30 @@ public sealed class EmbeddedOrientationTests
     [InlineData("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF " + Rdf + "><rdf:Description " + Tiff + "><tiff:Thumbnail><tiff:Orientation>6</tiff:Orientation></tiff:Thumbnail></rdf:Description></rdf:RDF></x:xmpmeta>", null)]
     [InlineData("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>", null)]
     [InlineData("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF", null)]
-    [InlineData("<!DOCTYPE a [<!ENTITY b '6'>]><x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF " + Rdf + "><rdf:Description " + Tiff + "><tiff:Orientation>6</tiff:Orientation></rdf:Description></rdf:RDF></x:xmpmeta>", null)]
+    [InlineData("<!DOCTYPE a [<!ENTITY b '6'>]><rdf:RDF " + Rdf + "><rdf:Description " + Tiff + "><tiff:Orientation>&b;</tiff:Orientation></rdf:Description></rdf:RDF>", null)]
+    [InlineData("<rdf:RDF " + Rdf + "><rdf:Description " + Tiff + "><tiff:Orientation>6</tiff:Orientation></rdf:Description></rdf:RDF>", 6u)]
+    [InlineData("<rdf:RDF " + Rdf + "><rdf:Description " + Tiff + "><tiff:Thumbnail><tiff:Orientation>3</tiff:Orientation></tiff:Thumbnail><tiff:Orientation>6</tiff:Orientation></rdf:Description></rdf:RDF>", 6u)]
+    [InlineData("<rdf:RDF xmlns:rdf='urn:other'><rdf:Description " + Tiff + "><tiff:Orientation>6</tiff:Orientation></rdf:Description></rdf:RDF>", null)]
     [InlineData("", null)]
     public void OfXmp_IsTheElementOfTheDescription(string xmp, uint? expected)
         => EmbeddedOrientation.OfXmp(Encoding.UTF8.GetBytes(xmp)).Should().Be(expected);
 
-    [Fact]
-    public void OfPhotoshop_ExifAndXmp_IsTheOneOfTheExif()
-        => EmbeddedOrientation.OfPhotoshop([
-            .. Photoshop(1058, ExifOrientation(6)), .. Photoshop(1060, Even(Xmp(8)))]).Should().Be(6);
-
-    [Fact]
-    public void OfPhotoshop_OnlyXmp_IsTheOneOfTheXmp()
-        => EmbeddedOrientation.OfPhotoshop([
-            .. Photoshop(1039, ExifOrientation(3)), .. Photoshop(1060, Even(Xmp(8)))]).Should().Be(8);
-
     [Theory]
-    [InlineData("3842494D 040F 00 00 00000001 41 00")]
-    [InlineData("3842494D 040F 02 4142 00 00000002 4142")]
-    [InlineData("3842494D 040F 03 414243 00000000")]
-    public void OfPhotoshop_ResourceAfterAPaddedOne_IsFound(string before)
-        => EmbeddedOrientation.OfPhotoshop([.. Hex(before), .. Photoshop(1058, ExifOrientation(6))]).Should().Be(6);
-
-    [Theory]
-    [InlineData("3842494D 0422 00 00 0000001B")]
-    [InlineData("3842494D 0422 00 00 0000")]
-    [InlineData("3842494D 0422 FF")]
-    [InlineData("3842494D 0422")]
-    [InlineData("4D655361 0422 00 00 0000001A")]
     [InlineData("")]
-    public void OfPhotoshop_BrokenResource_EndsThem(string header)
-        => EmbeddedOrientation.OfPhotoshop([.. Hex(header), .. header.Length > 26 ? ExifOrientation(6)[6..] : []]).Should().BeNull();
+    [InlineData("\uFEFF")]
+    [InlineData("\n ")]
+    [InlineData("<?xml version='1.0' encoding='utf-16'?>")]
+    [InlineData("<?xml version='1.0' encoding='none'?>")]
+    [InlineData("<!DOCTYPE a [<!ENTITY b 'c'>]>")]
+    public void OfXmp_WhateverIsBeforeIt_IsRead(string before)
+        => EmbeddedOrientation.OfXmp(Encoding.UTF8.GetBytes(before + Xmp(6))).Should().Be(6);
 
-    [Fact]
-    public void OfPhotoshop_LastResourceWithoutItsPadding_IsRead()
-    {
-        byte[] odd = [.. ExifOrientation(6), 0];
-
-        EmbeddedOrientation.OfPhotoshop([.. Hex("3842494D 0422 00 00"), .. UInt32((uint)odd.Length), .. odd]).Should().Be(6);
-    }
-
-    private static byte[] Even(string text) => Encoding.ASCII.GetBytes(text.Length % 2 == 0 ? text : text + " ");
+    [Theory]
+    [InlineData("6", 6u)]
+    [InlineData(" 6 ", 6u)]
+    [InlineData("-1", null)]
+    [InlineData("left", null)]
+    [InlineData("", null)]
+    public void Number_IsTheOneTheTextHolds(string text, uint? expected)
+        => EmbeddedOrientation.Number(Encoding.ASCII.GetBytes(text)).Should().Be(expected);
 }
