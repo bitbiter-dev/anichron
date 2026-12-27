@@ -11,7 +11,7 @@ internal interface IMutationScripts
     /// <exception cref="ToolStopException">The script failed, exit code 2.</exception>
     Task<IReadOnlyList<string>> TargetsAsync(string root, CancellationToken ct);
 
-    /// <summary>Runs unit tests under the heavy lock (<c>scripts/with-lock.sh</c>); their exit code.</summary>
+    /// <summary>Runs unit tests under the heavy lock (<see cref="HeavyLock"/>), as a short turn; their exit code.</summary>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="project">The folder of the project whose own tests run; <c>null</c> for the whole suite.</param>
     /// <param name="output">Where their output and error go as they come, or <c>null</c> for this process's own.</param>
@@ -23,11 +23,12 @@ internal interface IMutationScripts
     /// <paramref name="temporary"/> as its <c>TMPDIR</c>; its exit code.
     /// </summary>
     /// <param name="root">The checkout's top level.</param>
+    /// <param name="turn">How long it takes.</param>
     /// <param name="arguments">The sweep's arguments.</param>
     /// <param name="temporary">Its temporary directory.</param>
     /// <param name="output">Where its output and error go as they come, or <c>null</c> for this process's own.</param>
     /// <param name="ct">A signal.</param>
-    Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct);
+    Task<int> SweepAsync(string root, TurnKind turn, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct);
 }
 
 /// <summary>Runs the scripts through <paramref name="runner"/>, each in the checkout's <c>src/</c>.</summary>
@@ -45,12 +46,12 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
     public Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct)
     {
         string[] scope = project is null ? ["--solution", "Anichron.slnx"] : ["--project", TestSubjects.TestsOf(project)];
-        return HeavyLock.RunAsync(runner, root, ["dotnet", "test", .. scope], Src(root), new Dictionary<string, string>(), output, ct);
+        return HeavyLock.RunAsync(runner, TurnKind.Short, ["dotnet", "test", .. scope], Src(root), new Dictionary<string, string>(), output, ct);
     }
 
-    public Task<int> SweepAsync(string root, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct)
+    public Task<int> SweepAsync(string root, TurnKind turn, IReadOnlyList<string> arguments, string temporary, TextWriter? output, CancellationToken ct)
         => HeavyLock.RunAsync(
-            runner, root, [Script(root, "stryker-sweep.sh"), .. arguments], Src(root), new Dictionary<string, string> { ["TMPDIR"] = temporary }, output, ct);
+            runner, turn, [Script(root, "stryker-sweep.sh"), .. arguments], Src(root), new Dictionary<string, string> { ["TMPDIR"] = temporary }, output, ct);
 
     private static string Src(string root) => Path.Combine(root, "src");
 

@@ -1,0 +1,125 @@
+namespace Anichron.Tools.Processes;
+
+/// <summary>
+/// One run's wait in a queue. Each look, in the queue's critical section, removes the tickets of processes that have
+/// gone, heals the run's own after a trade that a kill cut off, trades, and decides whether to start.
+/// </summary>
+/// <param name="machineLock">The lock.</param>
+/// <param name="directory">Its queue.</param>
+/// <param name="seams">What it runs against.</param>
+/// <param name="poll">The time between looks.</param>
+/// <param name="arrived">The run as it joins.</param>
+/// <param name="command">Its command.</param>
+internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory, LockSeams seams, TimeSpan poll, Turn arrived, string command)
+{
+    private Turn own = arrived;
+    private string? place;
+    private string label = LabelReading.Ordinary.Says;
+    private DateTimeOffset nextReading;
+
+    /// <summary>The time between reads of a label that was read.</summary>
+    private static TimeSpan LabelInterval => TimeSpan.FromSeconds(60);
+
+    public async Task EndAsync(CancellationToken ct)
+    {
+        while (!await StartsAsync(ct) && !(await LabelChangedAsync(ct) && await StartsAsync(ct)))
+            await Task.Delay(TurnOrder.NextLook(own, poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
+        if (place is not null)
+            await SayAsync(WaitingLine.End(machineLock.Name));
+    }
+
+    /// <summary>Whether the run starts now; otherwise says its place, when it changed.</summary>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> StartsAsync(CancellationToken ct)
+    {
+        if (await LookAsync(ct) is not { } line)
+            return true;
+        if (line != place)
+            await SayAsync(line);
+        place = line;
+        return false;
+    }
+
+    /// <summary>Reads the label when it is time to, says what changed, and returns whether the run's place may have.</summary>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> LabelChangedAsync(CancellationToken ct)
+    {
+        if (seams.Clock.GetUtcNow() < nextReading)
+            return false;
+        var reading = await seams.ReadLabel(ct);
+        nextReading = seams.Clock.GetUtcNow() + (reading.Answered ? LabelInterval : TimeSpan.Zero);
+        if (reading.Says != label)
+            await SayAsync(reading.Says + reading.Reason);
+        label = reading.Says;
+        var before = own;
+        own = own with { Labelled = reading.Labelled };
+        return own != before;
+    }
+
+    /// <summary>Looks at the queue once: <c>null</c> when the run starts, otherwise the line that says its place.</summary>
+    /// <param name="ct">A signal.</param>
+    private async Task<string?> LookAsync(CancellationToken ct)
+    {
+        using var alone = await directory.EnterAsync(seams.Clock, ct);
+        directory.Write(own, command);
+        if (!directory.Tickets().Any(IsOwn))
+            directory.Take(own.Owner);
+        var live = await LiveAsync(ct);
+        Trade([.. live.Skip(machineLock.Slots)]);
+
+        var ahead = directory.Tickets().TakeWhile(ticket => !IsOwn(ticket)).ToList();
+        return ahead.Count < machineLock.Slots
+            ? null
+            : WaitingLine.Of(
+                machineLock.Name,
+                own,
+                [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.TurnOf(ticket.Owner)))],
+                directory.CommandOf(ahead[0].Owner),
+                seams.Clock.LocalTimeZone);
+    }
+
+    /// <summary>The tickets of running processes, once those of others and the run's own second one are removed.</summary>
+    /// <param name="ct">A signal.</param>
+    private async Task<IReadOnlyList<Ticket>> LiveAsync(CancellationToken ct)
+    {
+        var tickets = directory.Tickets();
+        var running = await seams.Processes.RunningAsync(tickets.Select(ticket => ticket.ProcessId), ct);
+        var live = new List<Ticket>();
+        foreach (var ticket in tickets)
+        {
+            if (running.GetValueOrDefault(ticket.ProcessId) != ticket.Owner)
+                await SkipAsync(ticket, running.ContainsKey(ticket.ProcessId));
+            else if (IsOwn(ticket) && live.Exists(IsOwn))
+                directory.Remove(ticket);
+            else
+                live.Add(ticket);
+        }
+
+        return live;
+    }
+
+    /// <summary>Removes the ticket of a process that has gone.</summary>
+    /// <param name="ticket">The ticket.</param>
+    /// <param name="reused">Whether another process has its id, and with it the files named after it.</param>
+    private Task SkipAsync(Ticket ticket, bool reused)
+    {
+        directory.Remove(ticket);
+        if (!reused)
+            directory.Forget(ticket.Owner);
+        return SayAsync($"skipped process {ticket.Owner.Split('@')[0]} in the {machineLock.Name} queue, which has exited");
+    }
+
+    /// <summary>Gives the tickets of those of <paramref name="waiting"/> that say what they are to the same runs, in their order.</summary>
+    /// <param name="waiting">The tickets of the runs that hold no slot.</param>
+    private void Trade(IReadOnlyList<Ticket> waiting)
+    {
+        var traded = waiting.Select(ticket => (Ticket: ticket, Turn: directory.TurnOf(ticket.Owner))).Where(run => run.Turn is not null).ToList();
+        var order = TurnOrder.Sort(traded.Select(run => run.Turn!), seams.Clock.GetUtcNow());
+        foreach (var ((ticket, _), turn) in traded.Zip(order).Where(pair => pair.First.Ticket.Owner != pair.Second.Owner))
+            directory.Give(ticket, turn.Owner);
+    }
+
+    private Task SayAsync(string line) => seams.Say.WriteLineAsync(line);
+
+    private bool IsOwn(Ticket ticket) => ticket.Owner == own.Owner;
+}

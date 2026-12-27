@@ -1,5 +1,6 @@
 using Anichron.Tools.Dod;
 using Anichron.Tools.HandsOn;
+using Anichron.Tools.HeavyTurn;
 using Anichron.Tools.Land;
 using Anichron.Tools.MarkReady;
 using Anichron.Tools.Mutation;
@@ -51,6 +52,7 @@ internal static class ToolCommand
             ("hands-on", HandsOnTool.RunAsync),
             ("release-wizard", ReleaseWizardTool.RunAsync),
             ("mark-ready", MarkReadyTool.RunAsync),
+            (HeavyLock.Tool, HeavyTurnTool.RunAsync),
         ];
 
     /// <summary>

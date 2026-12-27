@@ -1,3 +1,5 @@
+using Anichron.Tools.Processes;
+
 namespace Anichron.Tools.Stryker.Runs;
 
 /// <summary>A command to record as a <see cref="MutationStep"/>, whose parameters its own explain.</summary>
@@ -7,6 +9,9 @@ namespace Anichron.Tools.Stryker.Runs;
 internal sealed record RecordedStep(string Project, string Kind, PhaseMarkers Markers)
 {
     public string? Whole { get; init; }
+
+    /// <summary>How long it holds the heavy lock.</summary>
+    public TurnKind Turn => Whole is null ? TurnKind.Short : TurnKind.Sweep;
 
     public IReadOnlyList<string> Files { get; init; } = [];
 

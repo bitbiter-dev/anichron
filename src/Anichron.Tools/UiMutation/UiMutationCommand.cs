@@ -69,6 +69,8 @@ internal static class UiMutationCommand
             if (changed.Count == 0)
                 return await Lines.WriteAsync(log, $"nothing changed under {UiPaths.UiDirectory} since {options.Base}; nothing to mutate");
             await measurement.NoteDriftAsync(await measurement.SeedAsync(options.PullRequest, log), log);
+            if (!measurement.Baseline.Exists)
+                pass = stryker.Pass with { Whole = MutationStep.NoBaseline };
         }
 
         var arguments = StrykerArguments.Changed(options.All);
@@ -259,7 +261,7 @@ internal static class UiMutationCommand
         private Task<int> PassAsync(IReadOnlyList<string> arguments, RecordedStep pass)
         {
             measurement.Baseline.Pin();
-            return recorder.StepAsync(pass, shown => scripts.StrykerAsync(paths, arguments, shown, ct), ct);
+            return recorder.StepAsync(pass, shown => scripts.StrykerAsync(paths, pass.Turn, arguments, shown, ct), ct);
         }
     }
 

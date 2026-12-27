@@ -18,12 +18,12 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
             : throw new ToolStopException($"the scope check failed: {result.StandardError.TrimEnd()}");
     }
 
-    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
+    public async Task<int> StrykerAsync(UiPaths paths, TurnKind turn, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
     {
         var sandboxes = JsonNode.Parse(await File.ReadAllTextAsync(paths.Config, ct))?["tempDirName"]?.GetValue<string>() ?? ".stryker-tmp";
         return await HeavyLock.RunAsync(
             runner,
-            paths.Root,
+            turn,
             ["sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments],
             paths.Ui,
             new Dictionary<string, string>(),

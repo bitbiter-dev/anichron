@@ -400,7 +400,7 @@ internal sealed class MutationChanged(
             Results = () => new SweepReport(root, sweep.Folder).Results,
         };
         await LineAsync(output, $"== {name}");
-        var status = await recorder.StepAsync(step, shown => scripts.SweepAsync(root, sweep.Args, own.FullName, shown, ct), ct);
+        var status = await recorder.StepAsync(step, shown => scripts.SweepAsync(root, step.Turn, sweep.Args, own.FullName, shown, ct), ct);
         await LineAsync(output, $"== {name}: exit {status}");
         return status;
     }

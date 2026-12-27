@@ -1,0 +1,38 @@
+using Anichron.Tools.Processes;
+
+namespace Anichron.Tools.Tests.Unit.Processes;
+
+public sealed class WaitingLineTests
+{
+    private const string Place = "waiting for the heavy lock, behind 3, held by process 7: dotnet test";
+
+    private static DateTimeOffset Noon => new(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+
+    private static Turn Run(TurnKind kind, double minutes, bool labelled = false) => new("9@start", kind, Noon.AddMinutes(minutes), labelled);
+
+    private static string Of(Turn own, params Turn?[] ahead)
+        => WaitingLine.Of(
+            "heavy",
+            own,
+            [.. ahead.Select((turn, index) => new RunAhead(7 + index, turn))],
+            "dotnet test",
+            TimeZoneInfo.CreateCustomTimeZone("reader", TimeSpan.FromHours(2), null, null));
+
+    [Fact]
+    public void ARunNobodyOvertook_SaysItsPlaceAndTheFirstHolder()
+        => Of(Run(TurnKind.Short, 5), Run(TurnKind.Sweep, 1), null, Run(TurnKind.Short, 6)).Should().Be(Place);
+
+    [Fact]
+    public void ASweep_SaysHowManyShortRunsWentAhead_AndFromWhenNoneWill()
+        => Of(Run(TurnKind.Sweep, 5), Run(TurnKind.Short, 6), Run(TurnKind.Short, 5), Run(TurnKind.Short, 7))
+            .Should().Be($"{Place}; short runs that went ahead: 2, none will from 14:20");
+
+    [Fact]
+    public void AShortRunBehindALaterSweep_SaysWhy()
+        => Of(Run(TurnKind.Short, 5), null, null, Run(TurnKind.Sweep, 6)).Should().Be($"{Place}; a sweep that has waited 15 minutes goes first");
+
+    [Fact]
+    public void LabelledRunsAhead_AreCounted_AndNotAsOvertakingShortRuns()
+        => Of(Run(TurnKind.Sweep, 5), Run(TurnKind.Short, 6, labelled: true), Run(TurnKind.Sweep, 1, labelled: true), Run(TurnKind.Short, 8))
+            .Should().Be($"{Place}; with skips-queue ahead: 2; short runs that went ahead: 1, none will from 14:20");
+}

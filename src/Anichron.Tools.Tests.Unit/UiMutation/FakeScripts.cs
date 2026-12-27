@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
@@ -24,6 +25,9 @@ internal sealed class FakeScripts : IUiScripts
 
     public List<IReadOnlyList<string>> Runs { get; } = [];
 
+    /// <summary>How long each run said it takes, in order.</summary>
+    public List<TurnKind> Turns { get; } = [];
+
     public int Status { get; set; }
 
     public Action Measures { get; set; } = () => { };
@@ -33,10 +37,11 @@ internal sealed class FakeScripts : IUiScripts
     /// <summary>Whether each run was given an output, in order.</summary>
     public List<bool> Streamed { get; } = [];
 
-    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
+    public async Task<int> StrykerAsync(UiPaths paths, TurnKind turn, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Runs.Add(arguments);
+        Turns.Add(turn);
         Streamed.Add(output is not null);
         Measures();
         if (output is not null)

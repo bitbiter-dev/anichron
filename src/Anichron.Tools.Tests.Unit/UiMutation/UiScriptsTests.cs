@@ -1,4 +1,5 @@
 using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
@@ -72,11 +73,11 @@ public sealed class UiScriptsTests
                     stop.Token)
                 .Returns(3);
 
-            (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], null, stop.Token)).Should().Be(3);
+            (await scripts.StrykerAsync(checkout, TurnKind.Short, ["--mutate", "src/a b.ts"], null, stop.Token)).Should().Be(3);
 
-            fileName.Should().Be(Path.Combine(root.Path, "scripts", "with-lock.sh"));
+            fileName.Should().Be("dotnet");
             arguments.Should().Equal(
-                "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
+                HeavyLockTests.Tools, "heavy-turn", "short", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
             directory.Should().Be(checkout.Ui);
             environment.Should().BeEmpty();
         }
@@ -107,11 +108,11 @@ public sealed class UiScriptsTests
                     stop.Token)
                 .Returns(4);
 
-            (await scripts.StrykerAsync(checkout, ["--force"], output, stop.Token)).Should().Be(4);
+            (await scripts.StrykerAsync(checkout, TurnKind.Sweep, ["--force"], output, stop.Token)).Should().Be(4);
 
-            fileName.Should().Be(Path.Combine(root.Path, "scripts", "with-lock.sh"));
+            fileName.Should().Be("dotnet");
             arguments.Should().Equal(
-                "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", ".stryker-tmp", "pnpm", "exec", "stryker", "run", "--force");
+                HeavyLockTests.Tools, "heavy-turn", "sweep", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", ".stryker-tmp", "pnpm", "exec", "stryker", "run", "--force");
             directory.Should().Be(checkout.Ui);
             streamedTo.Should().BeSameAs(output);
             await runner.DidNotReceiveWithAnyArgs().RunAttachedAsync(default!, default!, default!, default!, TestContext.Current.CancellationToken);
