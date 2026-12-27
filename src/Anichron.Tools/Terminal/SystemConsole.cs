@@ -8,7 +8,7 @@ internal sealed class SystemConsole : IConsole
 
     public bool KeyAvailable => Console.KeyAvailable;
 
-    public char ReadKey() => Console.ReadKey(intercept: true).KeyChar;
+    public int Width => Console.WindowWidth;
 
-    public string? ReadLine() => Console.ReadLine();
+    public ConsoleKeyInfo ReadKey() => Console.ReadKey(intercept: true);
 }

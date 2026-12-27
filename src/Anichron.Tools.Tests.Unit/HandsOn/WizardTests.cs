@@ -152,7 +152,7 @@ public sealed class WizardTests : IAsyncDisposable
             .And.Contain("expired 1 of mira's sessions\nEnter ok  i issue  s skip  n note  r run again  q stop> i")
             .And.Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop>")
             .And.Contain("Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>")
-            .And.Contain("i\nWhat did you see? What did you expect? Images (drag them in, Enter when done; they move beside the report)? ")
+            .And.Contain("i\n  Esc goes back; what you typed stays\nWhat did you see? What did you expect? Images (drag them in, Enter when done; they move beside the report)? ")
             .And.EndWith(
                 $"\nReport: {Path.Combine(phone, stem)}.json\n"
                 + "Answers: 0 ok, 2 issue, 2 note, 1 skip\n"
@@ -160,7 +160,7 @@ public sealed class WizardTests : IAsyncDisposable
                 + $"Turn it into issues with:\n/hands-on-report {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
         output.Should().Contain("Areas (numbers, Enter for all)? OS and version? Browser and version (or the app)? ")
-            .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\nNote: ");
+            .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\n  Esc goes back; what you typed stays\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\n  Esc goes back; what you typed stays\nNote: ");
     }
 
     [Fact]
@@ -1041,6 +1041,160 @@ public sealed class WizardTests : IAsyncDisposable
             .And.Contain("took back session.b: note")
             .And.Contain("took back session.a: ok");
         output[output.IndexOf("took back session.a", StringComparison.Ordinal)..].Should().Contain("[Session 1/2 · run 1/4] session.a");
+    }
+
+    private async Task<string> DroppedAsync(string name)
+    {
+        var file = Path.Combine(root, "drop's", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "", TestContext.Current.CancellationToken);
+        return file;
+    }
+
+    [Fact]
+    public async Task Esc_LeavesANote_ForAnIssue_WithItsText()
+    {
+        await RunAsync(Reports("esc"), NewRun() + $"\nrntorn{Esc}i edge\nwhole\n\nq");
+
+        var result = NewReport("esc")["results"]![0]!;
+        result["answer"]!.GetValue<string>().Should().Be("issue");
+        result["seen"]!.GetValue<string>().Should().Be("torn edge");
+        result["expected"]!.GetValue<string>().Should().Be("whole");
+        result["note"].Should().BeNull();
+        output.Should().Contain("n\n  Esc goes back; what you typed stays\nNote: ");
+        output.Should().Contain("Note: Enter ok  i issue", "Esc in the first line asks for the answer again, the command not run again");
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
+    }
+
+    [Fact]
+    public async Task Esc_GoesBackALine_WithTheTextAndImagesOfTheLinesAfterIt()
+    {
+        var (first, second) = (await DroppedAsync("a b.png"), await DroppedAsync("c.png"));
+
+        await RunAsync(Reports("esc-line"), NewRun() + $"\nriseen\nwant\n{first}\n\"{second}\"{Esc}{Esc}!\ned\n\n\nq");
+
+        var result = NewReport("esc-line")["results"]![0]!;
+        result["seen"]!.GetValue<string>().Should().Be("seen!");
+        result["expected"]!.GetValue<string>().Should().Be("wanted");
+        result["images"]!.AsArray().Should().HaveCount(2);
+        File.Exists(first).Should().BeFalse("the image moved beside the report");
+    }
+
+    [Fact]
+    public async Task Esc_FromTheImages_LetsOneBeDropped()
+    {
+        var file = await DroppedAsync("a.png");
+
+        await RunAsync(Reports("esc-image"), NewRun() + $"\nrnx\n{file}\n{Esc}\n{Clear}\nq");
+
+        NewReport("esc-image")["results"]![0]!["images"].Should().BeNull();
+        File.Exists(file).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Esc_LeavesASkip_BeforeTheCommandRan_AndKeepsItsReason()
+    {
+        await RunAsync(Reports("esc-skip"), NewRun() + $"\nslat{Esc}se\nq");
+
+        output.Should().Contain("Why (optional)? r run  s skip  q stop>");
+        NewReport("esc-skip")["results"]![0]!["reason"]!.GetValue<string>().Should().Be("late");
+        testbed.Changes.Should().Be("fast,normal,unlock");
+    }
+
+    [Fact]
+    public async Task Esc_LeavesAnAnythingElseNote_ForItsChoice_AndTheNextOneStartsEmpty()
+    {
+        await RunAsync(Reports("esc-else"), NewRun() + $"\nr\n\nnon{Esc}ne\n\nntwo\n\nq");
+
+        NewReport("esc-else")["results"]!.AsArray().Select(result => (string?)result!["note"]).OfType<string>().Should().Equal("one", "two");
+    }
+
+    [Fact]
+    public async Task Esc_KeepsAFileWhosePathHasBlanks_AndARejectedLineLosesNoneGivenBefore()
+    {
+        var (first, second) = (await DroppedAsync("a.png"), await DroppedAsync("b c.png"));
+
+        await RunAsync(Reports("esc-kept"), NewRun() + $"\nrnx\n\"{first}\"\n{second}{Esc}\n /missing.png\n\n\nq");
+
+        output.Should().Contain("nothing on that line taken: '/missing.png'");
+        NewReport("esc-kept")["results"]![0]!["images"]!.AsArray().Should().HaveCount(2);
+        File.Exists(first).Should().BeFalse();
+        File.Exists(second).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ANoteLeftWithEsc_IsThereAfterTheCheckBeforeIsTakenBackAndAnswered()
+    {
+        await RunAsync(Reports("esc-undo"), NewRun() + $"\nr\nnto{Esc}ur\nnrn\n\nq");
+
+        Answers(NewReport("esc-undo")).Should().Be("session.a ok,session.b note");
+        NewReport("esc-undo")["results"]!.AsArray().Select(result => (string?)result!["note"]).Should().Contain("torn");
+    }
+
+    [Fact]
+    public async Task U_BringsBackEachAnythingElseNote()
+    {
+        await RunAsync(Reports("undo-else"), NewRun() + "\nr\n\nnone\n\nntwo\n\nuun\n\nn\n\n\nq");
+
+        NewReport("undo-else")["results"]!.AsArray().Select(result => (string?)result!["note"]).OfType<string>().Should().Equal("one", "two");
+    }
+
+    [Fact]
+    public async Task U_BringsBackAnIssuesTextAndImages()
+    {
+        var file = await DroppedAsync("a.png");
+
+        await RunAsync(Reports("undo-text"), NewRun() + $"\nriseen\nwant\n{file}\n\nuri!\ned\n\n\nq");
+
+        var result = NewReport("undo-text")["results"]!.AsArray().Should().ContainSingle().Which!;
+        result["seen"]!.GetValue<string>().Should().Be("seen!");
+        result["expected"]!.GetValue<string>().Should().Be("wanted");
+        result["images"]!.AsArray().Should().ContainSingle();
+        File.Exists(file).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("no", "note", "no", "note")]
+    [InlineData("so", "reason", "so", "soon")]
+    public async Task U_BringsBackANote_OrASkipsReason(string answer, string field, string first, string second)
+    {
+        var key = answer[0];
+        var end = key == 'n' ? "\n\n" : "\n";
+
+        await RunAsync(Reports("undo-line"), NewRun() + $"\nr{key}{first}{end}ur{key}{second[first.Length..]}{end}q");
+
+        NewReport("undo-line")["results"]!.AsArray().Should().ContainSingle().Which![field]!.GetValue<string>().Should().Be(second);
+    }
+
+    [Fact]
+    public async Task U_OfAnOk_LeavesEveryLineEmpty()
+    {
+        await RunAsync(Reports("undo-ok"), NewRun() + "\nr\nuriseen\nwant\n\nuri\n\n\n\nq");
+        await RunAsync(Reports("undo-ok-skip"), NewRun() + "\nr\nurslate\nq");
+
+        var issue = NewReport("undo-ok")["results"]![0]!;
+        issue["seen"]!.GetValue<string>().Should().Be("seen");
+        issue["expected"]!.GetValue<string>().Should().Be("want");
+        NewReport("undo-ok-skip")["results"]![0]!["reason"]!.GetValue<string>().Should().Be("late");
+    }
+
+    [Fact]
+    public async Task AnAnswer_DropsTheTextTypedForAnotherKind()
+    {
+        await RunAsync(Reports("drop-text"), NewRun() + $"\nrnold{Esc}\nurnnew\n\nq");
+
+        NewReport("drop-text")["results"]![0]!["note"]!.GetValue<string>().Should().Be("new");
+    }
+
+    [Fact]
+    public async Task U_BringsBackNoImageThatStaysWhereItIs()
+    {
+        var file = await DroppedAsync("a.png");
+
+        await RunAsync(Reports("undo-taken"), [NewRun() + $"\nrnx\n{file}\n\n", () => File.WriteAllText(file, "new"), "urn\n\nq"]);
+
+        output.Should().Contain($"  {file} stays at ");
+        NewReport("undo-taken")["results"]![0]!["images"].Should().BeNull();
     }
 
     [Fact]

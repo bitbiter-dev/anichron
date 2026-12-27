@@ -234,8 +234,10 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - **Branch protection** requires only `CI gate` and `CodeQL`. A new required job goes into the gate's `needs` (`scripts/ci-gate.sh`, which fails one left out), never into branch protection.
 - **Backend jobs skip** on a PR whose every path `scripts/changed-areas.sh` counts outside the backend (its header lists them). A job that should skip with the backend gets `needs: changes` and `if: needs.changes.outputs.backend == 'true'`; the gate reads its skips from each job's `if` (`scripts/ci-gate.sh`'s header).
 - **Merging a PR:** only through `scripts/land.sh` ("Landing work"), from an open PR. It merges once `CI gate` and `CodeQL` pass and `## Done` is clean (`Anichron.Tools.Land.Lander`); no other confirmation from the maintainer is needed (a changed look's is a `## Done` row).
-  - The one exception: Renovate's PRs merge themselves (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
+  - The one exception: Renovate's routine PR merges itself, and the maintainer merges its others (`renovate.json5`, ADR 0024). Never turn on auto-merge for another PR, and don't push to Renovate's branches.
   - When a Renovate PR fails on one package, bump that package with its code change in your own PR; Renovate then drops it from its PR.
+- **A fork's PR** is never checked out, built or run on this machine, not even in a worktree: its hooks, scripts and build files are its author's code. Read it with `gh pr diff`, and never approve its CI run; that is the maintainer's.
+- **A new action** in a workflow is pinned as ADR 0024 says.
 - **Configuration** (env vars):
   - The PostgreSQL connection comes only from `POSTGRES_CONNECTION__*` or Docker secrets. The API and Worker connect as the runtime role, which `migrate` makes from `POSTGRES_RUNTIME__*` (`RuntimeRole`); only `migrate` connects as the owner.
   - `CORS__ALLOWEDORIGINS`: empty for same-origin. A listed origin must be same-site with the API (`docs/self-hosting.md`, "Cross-origin access").
