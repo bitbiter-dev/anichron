@@ -983,6 +983,37 @@ describe('a video and a Live Photo in the viewer', () => {
     expect(video()).toBeVisible();
   });
 
+  it('plays a Live Photo to its end, through a hold and another press of Live', async () => {
+    server.use(onePage(liveMemory(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1, 'Live Photo'));
+    fireEvent.load(await arrives('Live Photo'));
+    await advance(0);
+    await user().click(liveButton() as HTMLElement);
+    await waitFor(() => {
+      expect(video()).toHaveAttribute('src', keptSource('/api/v1/proxies/mov1/video?v=1'));
+    });
+    fireEvent.playing(video());
+    await advance(0);
+    const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+
+    const pointer = user();
+    await pointer.pointer({ keys: '[MouseLeft>]', target: middle() });
+    await advance(1000);
+    expect(liveButton()).toHaveAttribute('data-live', 'playing');
+    await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
+    await user().click(liveButton() as HTMLElement);
+
+    expect(video()).toBeVisible();
+    expect(src).not.toHaveBeenCalled();
+    expect(pause).not.toHaveBeenCalled();
+    fireEvent.ended(video());
+    await advance(0);
+    await user().click(liveButton() as HTMLElement);
+    expect(src).toHaveBeenCalledOnce();
+  });
+
   it('shows a Live Photo still again each time it appears', async () => {
     server.use(onePage(liveMemory(1, at(11, 18)), hidden(2, at(11, 17))));
     await openHidden();

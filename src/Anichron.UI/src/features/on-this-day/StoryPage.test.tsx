@@ -1957,17 +1957,57 @@ describe('a Live Photo', () => {
       expect(segment(0).style.animationPlayState).toBe('running');
     });
 
-    it('starts its video again when held during a play', async () => {
+    it('leaves the video its button plays running, during the hold and after it', async () => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
       await user().click(button('Play Live Photo'));
       await fire('playing');
       const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
 
       const release = await hold();
-
-      expect(src).toHaveBeenCalledExactlyOnceWith(keptSource);
+      expect(button('Play Live Photo')).toHaveAttribute('data-live', 'playing');
+      expect(video()).toBeVisible();
       await release();
+
+      expect(video()).toBeVisible();
+      expect(src).not.toHaveBeenCalled();
+      expect(pause).not.toHaveBeenCalled();
+      await fire('ended');
+      const releaseAgain = await hold();
+      expect(src).toHaveBeenCalledExactlyOnceWith(keptSource);
+      await releaseAgain();
+    });
+
+    it('plays its video while the one its button asked for still loads, and brings the photo back', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await user().click(button('Play Live Photo'));
+      await user().click(button('Pause'));
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      const release = await hold();
+      expect(play).toHaveBeenCalledOnce();
+      await fire('playing');
+      expect(video()).toBeVisible();
+      await release();
+
+      expect(video()).not.toBeVisible();
+    });
+
+    it('leaves the video its button plays paused with the story', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await user().click(button('Play Live Photo'));
+      await fire('playing');
+      await user().click(button('Pause'));
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      const release = await hold();
+      await release();
+
+      expect(play).not.toHaveBeenCalled();
+      expect(video()).toBeVisible();
     });
 
     it('stops its video when released, and the story plays on', async () => {
@@ -2235,26 +2275,46 @@ describe('a Live Photo', () => {
       expect(showing()).toBe(preview(ids.b2025));
     });
 
-    it('plays the video again from its start during a play, and holds the story', async () => {
+    it('does nothing while its video plays, and plays it again once it ended', async () => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
       await advance(1000);
+      const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
       await replay();
       await fire('playing');
-      const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
 
       await replay();
-      expect(src.mock.calls).toEqual([[keptSource]]);
-      expect(video()).not.toBeVisible();
-      await fire('playing');
+      expect(src).toHaveBeenCalledExactlyOnceWith(keptSource);
+      expect(video()).toBeVisible();
       await advance(30_000);
       expect(showing()).toBe(preview(ids.a2025));
       await fire('ended');
+      expect(video()).not.toBeVisible();
 
+      await replay();
+      expect(src.mock.calls).toEqual([[keptSource], [keptSource]]);
+      await fire('playing');
+      await fire('ended');
       await advance(3999);
       expect(showing()).toBe(preview(ids.a2025));
       await advance(1);
       expect(showing()).toBe(preview(ids.b2025));
+    });
+
+    it('plays its video on from where the story was paused', async () => {
+      await watched();
+      await replay();
+      await fire('playing');
+      await user().click(button('Pause'));
+      const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      await replay();
+
+      expect(play).toHaveBeenCalledOnce();
+      expect(src).not.toHaveBeenCalled();
+      expect(video()).toBeVisible();
+      expect(button('Pause')).toBeVisible();
     });
 
     it('plays the story on when it was paused', async () => {
