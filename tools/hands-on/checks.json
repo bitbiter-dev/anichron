@@ -336,7 +336,7 @@
         },
         {
           "id": "story.top-spacing",
-          "text": "In a story, there is a clear gap under the progress bar, the two-line title and the pause and close buttons share one centre line, and a Live Photo's or a burst's pill sits under the title. In a burst's frames and a memory opened from Hidden, Removed and Undated, the title and the buttons share one centre line too.",
+          "text": "In a story, there is a clear gap under the progress bar, the two-line title and the pause and close buttons share one centre line, and a Live Photo's or a burst's pill sits under the title. In a burst's frames and a memory opened from Hidden and Undated, the title and the buttons share one centre line too; in Removed, the buttons sit at the top of its three-line title.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": false,
           "refs": ["#972", "#1368"]

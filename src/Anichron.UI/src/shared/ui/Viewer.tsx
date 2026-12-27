@@ -330,8 +330,8 @@ export function ViewerTop({
     >
       {children}
       <div>
-        <div className="flex items-center">
-          <div className="min-w-0 flex-1">{title}</div>
+        <div className="flex items-start">
+          <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">{title}</div>
           <div style={{ visibility: controls }} className="pointer-events-auto flex">
             {extra}
             <CloseButton close={close} focusOnOpen={closeFocused} />
