@@ -97,7 +97,8 @@ interface Stops {
 }
 
 export function playsMediaOf({ paused, held, ended, play }: Stops) {
-  return held ? play.by === 'hold' : !paused && (play.by === 'button' || !ended);
+  if (play.by === 'hold') return true;
+  return !paused && (play.by === 'button' || !(held || ended));
 }
 
 export function liveOf({ play, playsMedia }: Pick<Playback, 'play' | 'playsMedia'>): LiveState {
@@ -164,7 +165,8 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
       paused = false;
     },
     play(by: PlayedBy) {
-      if (memoryKind(position.kind).liveButton && position.load === 'shown')
+      const { kind, load, play } = position;
+      if (memoryKind(kind).liveButton && load === 'shown' && play.state === 'still')
         position = { ...position, play: { state: 'loading', by }, playId: ++visits };
     },
     stopPlay(by?: PlayedBy) {
