@@ -33,12 +33,12 @@ internal sealed class SupportNarrowing(string root, IReadOnlyList<MutationRun> r
     /// <summary>What a change to the unit tests of <paramref name="project"/> selects.</summary>
     /// <param name="project">The project's folder.</param>
     /// <param name="changed">The changed C# files of its unit test project that still exist, relative to <c>src/</c>.</param>
-    /// <param name="recent">Those of <paramref name="changed"/> no earlier run has measured: a kill must depend on one of them.</param>
-    public Narrowed Of(string project, IReadOnlyCollection<string> changed, IReadOnlyCollection<string> recent)
+    /// <param name="changedSince">Those of <paramref name="changed"/> no earlier run has measured: a kill must depend on one of them.</param>
+    public Narrowed Of(string project, IReadOnlyCollection<string> changed, IReadOnlyCollection<string> changedSince)
     {
         var use = TestUse.Read(Src, project);
         var support = changed.Where(file => !TestSubjects.IsTest(file)).ToList();
-        var testsOf = recent.Where(file => !TestSubjects.IsTest(file)).ToDictionary(
+        var testsOf = changedSince.Where(file => !TestSubjects.IsTest(file)).ToDictionary(
             file => file, IReadOnlyList<string> (file) => [.. use.ReachedFrom([file]).Where(TestSubjects.IsTest)], StringComparer.Ordinal);
         var unknown = support.SelectMany(file => Unknown(use, file)).Distinct().ToList();
         if (unknown.Count > 0)
@@ -46,15 +46,15 @@ internal sealed class SupportNarrowing(string root, IReadOnlyList<MutationRun> r
 
         var affected = use.ReachedFrom(changed);
         var bySupport = use.ReachedFrom(support);
-        var byRecent = use.ReachedFrom(recent);
+        var byChangedSince = use.ReachedFrom(changedSince);
         var weakened = new List<string>();
         var unmeasured = new List<string>();
         var sources = TestSubjects.FilesOf(Src, project);
         foreach (var file in sources.Order(StringComparer.Ordinal))
         {
-            if (UsableKillers(file) is not { } sets)
+            if (UsableSets(file) is not { } sets)
                 unmeasured.Add(file);
-            else if (sets.Any(set => affected.IsSupersetOf(set) && bySupport.Overlaps(set) && byRecent.Overlaps(set)))
+            else if (sets.Any(set => affected.IsSupersetOf(set) && bySupport.Overlaps(set) && byChangedSince.Overlaps(set)))
                 weakened.Add(file);
         }
 
@@ -74,12 +74,12 @@ internal sealed class SupportNarrowing(string root, IReadOnlyList<MutationRun> r
 
     /// <summary>The killer sets of <paramref name="file"/>'s usable result, their test files relative to <c>src/</c>, or <c>null</c> without one.</summary>
     /// <param name="file">A source file, relative to <c>src/</c>.</param>
-    private List<List<string>>? UsableKillers(string file)
+    private List<List<string>>? UsableSets(string file)
     {
         var hash = KillerSets.Hash(File.ReadAllText(Path.Combine(Src, file)));
-        return results[src + file].LastOrDefault(result => result.Killers?.Source == hash) is { HasUndetected: false } newest
-            && newest.Killers!.Sets.All(set => set.Count > 0 && set.All(test => File.Exists(Path.Combine(root, test))))
-                ? [.. newest.Killers.Sets.Select(set => set.Select(test => test[src.Length..]).ToList())]
+        return results[src + file].LastOrDefault(result => result.KillerSets?.Source == hash) is { HasUndetected: false } newest
+            && newest.KillerSets!.Sets.All(set => set.Count > 0 && set.All(test => File.Exists(Path.Combine(root, test))))
+                ? [.. newest.KillerSets.Sets.Select(set => set.Select(test => test[src.Length..]).ToList())]
                 : null;
     }
 }
@@ -110,7 +110,7 @@ internal sealed record Narrowed(
 
         foreach (var (file, tests) in TestsOf)
             yield return $"narrowed {file} to the tests that use it: {string.Join(' ', tests)}";
-        yield return $"{Project}, only those tests kill a mutant of: {(Weakened.Count == 0 ? "no file" : string.Join(' ', Weakened))}";
+        yield return $"{Project}, only tests the changes reach kill a mutant of: {(Weakened.Count == 0 ? "no file" : string.Join(' ', Weakened))}";
         if (Unmeasured.Count > 0)
             yield return $"{Project}, without a usable earlier result: {string.Join(' ', Unmeasured)}";
     }

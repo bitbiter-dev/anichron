@@ -121,7 +121,7 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
     /// <param name="source">The file, in App's folder.</param>
     /// <param name="killers">The killer sets, each the names of test files in App's test project.</param>
     public FileResult Killed(string source, params string[][] killers)
-        => new($"src/App/{source}", killers.Length, 0, 0, 0, 0, killers.Length, Killers: new KillerSets(
+        => new($"src/App/{source}", killers.Length, 0, 0, 0, 0, killers.Length, KillerSets: new KillerSets(
             KillerSets.Hash(File.ReadAllText(Path.Combine(Src, "App", source))),
             [.. killers.Select(set => set.Select(test => $"src/App.Tests.Unit/{test}.cs").ToArray())]));
 

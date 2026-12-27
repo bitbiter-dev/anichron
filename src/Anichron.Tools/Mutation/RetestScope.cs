@@ -6,7 +6,8 @@ namespace Anichron.Tools.Mutation;
 /// <item>A C# file in a target project is retested whole; a deleted one has no mutants.</item>
 /// <item>
 /// A <c>*Tests.cs</c> runs its project's unit tests, and is left out unless the source file it names
-/// (<see cref="TestSubjects"/>) is retested.
+/// (<see cref="TestSubjects"/>) is retested. Beside a test support file the branch changed before, it has the source
+/// files retested whose kills the two can weaken together.
 /// </item>
 /// <item>
 /// Any other C# file in a target project's unit test project runs them, and has the source files retested whose kills
@@ -58,7 +59,7 @@ internal sealed record RetestScope(
         var support = Sorted([]);
         var refused = Sorted([]);
         var deleted = onBranch.Where(path => !Exists(path)).Select(path => path[MutationOptions.Src.Length..]).ToList();
-        var recent = new List<string>();
+        var changedSince = new List<string>();
         foreach (var path in Sorted(paths))
         {
             var relative = Path.GetRelativePath(src, Path.Combine(root, path));
@@ -79,15 +80,22 @@ internal sealed record RetestScope(
             {
                 (IsTest(relative) ? tests : support).Add(path);
                 if (readers is [var reader] && reader == TestSubjects.ProjectOf(relative) && relative.EndsWith(".cs", StringComparison.Ordinal) && Exists(path))
-                    recent.Add(relative);
+                    changedSince.Add(relative);
             }
         }
 
         var narrowings = new List<Narrowed>();
-        foreach (var changes in recent.GroupBy(path => TestSubjects.ProjectOf(path)!).Where(changes => !changes.All(TestSubjects.IsTest)))
+        foreach (var changes in changedSince.GroupBy(path => TestSubjects.ProjectOf(path)!))
         {
             var branch = onBranch.Where(Exists).Select(path => path[MutationOptions.Src.Length..]).Where(path => TestSubjects.ProjectOf(path) == changes.Key);
             var narrowed = narrowing.Of(changes.Key, [.. branch.Union(changes)], [.. changes]);
+            if (changes.All(TestSubjects.IsTest))
+            {
+                if (narrowed.Weakened.Count == 0)
+                    continue;
+                narrowed = narrowed with { Unmeasured = [] };
+            }
+
             narrowings.Add(narrowed);
             files.UnionWith(narrowed.Files.Select(file => MutationOptions.Src + file));
             if (narrowed.Unknown is null)

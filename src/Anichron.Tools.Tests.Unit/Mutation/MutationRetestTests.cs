@@ -236,7 +236,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
             $"== a retest, not the scoped run: it rests on the scoped run started 1999-12-31 10:00:05 UTC at {commit}",
             "retested whole: src/App/Store.cs",
             "narrowed App.Tests.Unit/Helper.cs to the tests that use it: App.Tests.Unit/FooTests.cs",
-            "App, only those tests kill a mutant of: App/Store.cs",
+            "App, only tests the changes reach kill a mutant of: App/Store.cs",
             "nothing else of that run was measured again");
         ws.Recorded.Runs[^1].Retest!.Support.Should().BeEmpty();
     }
@@ -271,18 +271,35 @@ public sealed class MutationRetestTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ATestChangedSince_NarrowsNothing_ThoughASupportFileChangedBefore()
+    public async Task ATestChangedSince_CountsWithASupportFileChangedBefore()
     {
         await UsedByTheirTestsAsync();
-        Record(Run(Sweep("App", 0, ws.Killed("Store.cs", ["BarTests", "FooTests"]))));
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["BarTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]))));
         await ws.ChangeAsync("src/App.Tests.Unit/Older.cs", "class Older { int o; }");
         Change("src/App.Tests.Unit/FooTests.cs");
 
         var outcome = await RetestAsync();
 
-        Mutated.Should().BeEmpty();
+        Mutated.Should().Equal(["**/App/Store.cs"], "the earlier run measured what the support file alone can weaken");
+        outcome.Lines.Should().Contain("App, only tests the changes reach kill a mutant of: App/Store.cs");
+        outcome.Output.Should().NotContain("without a usable earlier result");
         outcome.Lines[^1].Should().Be("left out, changed tests whose subject was not retested: src/App.Tests.Unit/FooTests.cs");
-        outcome.Output.Should().NotContain("narrowed");
+    }
+
+    [Theory]
+    [InlineData("class Older { int o; }")]
+    [InlineData("global using static Older;")]
+    public async Task ATestChangedSince_ThatWeakensNothingWithASupportFileChangedBefore_IsOnlyLeftOut(string older)
+    {
+        await UsedByTheirTestsAsync();
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["FooTests"]), ws.Killed("Store.cs", ["BarTests"]))));
+        await ws.ChangeAsync("src/App.Tests.Unit/Older.cs", older);
+        Change("src/App.Tests.Unit/FooTests.cs");
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().BeEmpty();
+        outcome.Output.Should().NotContain("App, only").And.NotContain("narrowed").And.NotContain("changed test support");
     }
 
     [Fact]

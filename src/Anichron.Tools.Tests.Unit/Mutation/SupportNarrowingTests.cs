@@ -40,19 +40,19 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
     // What it selects
 
     [Fact]
-    public async Task ASourceWithAMutantOnlyItsUsersKill_IsRetested_AndTheRunSaysSo()
+    public async Task ASourceWithAMutantOnlyItsUsersKill_IsSelected_AndTheRunSaysSo()
     {
         await ChangeHelperAsync();
         ws.Record(ws.Killed("Foo.cs", ["StoreTests"], ["FooTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]), ws.Killed("Sub/Bar.cs", ["BarTests"]));
 
         (await LinesAsync()).Should().Equal(
             "narrowed App.Tests.Unit/Helper.cs to the tests that use it: App.Tests.Unit/FooTests.cs",
-            "App, only those tests kill a mutant of: App/Foo.cs",
+            "App, only tests the changes reach kill a mutant of: App/Foo.cs",
             "--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
 
     [Fact]
-    public async Task TheChangedSourcesAndTheSubjectsOfChangedTests_AreRetestedToo()
+    public async Task TheChangedSourcesAndTheSubjectsOfChangedTests_AreSelectedToo()
     {
         await ChangeHelperAsync();
         await ChangeAsync("StoreTests", "class StoreTests { int t; }");
@@ -72,7 +72,7 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
         (await LinesAsync()).Take(3).Should().Equal(
             "narrowed App.Tests.Unit/Helper.cs to the tests that use it: App.Tests.Unit/FooTests.cs",
             "narrowed App.Tests.Unit/Other.cs to the tests that use it: App.Tests.Unit/BarTests.cs",
-            "App, only those tests kill a mutant of: App/Store.cs");
+            "App, only tests the changes reach kill a mutant of: App/Store.cs");
     }
 
     [Fact]
@@ -86,14 +86,14 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task WhenNothingDependsOnItsTestsAlone_NothingIsRetested_AndTheRunSaysSo()
+    public async Task WhenNothingDependsOnItsTestsAlone_NothingIsSelected_AndTheRunSaysSo()
     {
         await ChangeHelperAsync();
         ws.Record(ws.Killed("Foo.cs", ["StoreTests"]), ws.Killed("Store.cs", ["StoreTests"]), ws.Killed("Sub/Bar.cs"));
 
         (await LinesAsync()).Should().Equal(
             "narrowed App.Tests.Unit/Helper.cs to the tests that use it: App.Tests.Unit/FooTests.cs",
-            "App, only those tests kill a mutant of: no file",
+            "App, only tests the changes reach kill a mutant of: no file",
             "nothing to mutate under src/ since base");
     }
 
@@ -128,33 +128,67 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
 
     private FileResult Bar => ws.Killed("Sub/Bar.cs", ["BarTests"]);
 
-    public static TheoryData<string> Unusable => ["none", "no killers", "another text", "survivor", "newer survivor", "deleted test", "names no test"];
-
-    [Theory]
-    [MemberData(nameof(Unusable))]
-    public async Task ASourceWithoutAUsableResult_IsRetested_AndNamedApart(string why)
+    private async Task BarIsSelectedForWantOfAResultAsync()
     {
         await ChangeHelperAsync();
-        RecordEach();
-        if (why is "none" or "no killers")
-            new DirectoryInfo(ws.Recorded.CommonDirectory).GetDirectories().Single().Delete(recursive: true);
-        ws.Record(ws.Killed("Foo.cs", ["FooTests"]), ws.Killed("Store.cs", ["StoreTests"]));
-        if (why == "another text")
-            await ws.WriteAsync("src/App/Sub/Bar.cs", "class Bar { int b; }\n");
-        else if (why == "no killers")
-            ws.Record(Bar with { Killers = null });
-        else if (why is "survivor" or "newer survivor")
-            ws.Record(Bar with { Survived = 1 });
-        else if (why == "deleted test")
-            ws.Record(ws.Killed("Sub/Bar.cs", ["BarTests"], ["GoneTests", "StoreTests"]));
-        else if (why == "names no test")
-            ws.Record(ws.Killed("Sub/Bar.cs", ["BarTests"], []));
 
         var lines = await LinesAsync();
 
-        lines.Should().HaveElementAt(1, "App, only those tests kill a mutant of: App/Foo.cs");
+        lines.Should().HaveElementAt(1, "App, only tests the changes reach kill a mutant of: App/Foo.cs");
         lines.Should().HaveElementAt(2, "App, without a usable earlier result: App/Sub/Bar.cs");
         lines.Should().ContainInConsecutiveOrder("-m", "**/App/Foo.cs", "-m", "**/App/Sub/Bar.cs", "-m", "!**/Migrations/**");
+    }
+
+    [Fact]
+    public Task ASourceNoRunMutated_IsSelected_AndNamedApart()
+    {
+        ws.Record(ws.Killed("Foo.cs", ["FooTests"]), ws.Killed("Store.cs", ["StoreTests"]));
+
+        return BarIsSelectedForWantOfAResultAsync();
+    }
+
+    [Fact]
+    public Task ASourceWhoseResultHasNoKillerSets_IsSelected_AndNamedApart()
+    {
+        ws.Record(ws.Killed("Foo.cs", ["FooTests"]), ws.Killed("Store.cs", ["StoreTests"]), Bar with { KillerSets = null });
+
+        return BarIsSelectedForWantOfAResultAsync();
+    }
+
+    [Fact]
+    public async Task ASourceChangedSinceItsResult_IsSelected_AndNamedApart()
+    {
+        RecordEach();
+        await ws.WriteAsync("src/App/Sub/Bar.cs", "class Bar { int b; }\n");
+
+        await BarIsSelectedForWantOfAResultAsync();
+    }
+
+    [Fact]
+    public Task ASourceWithASurvivorNewerThanItsPass_IsSelected_AndNamedApart()
+    {
+        RecordEach();
+        ws.Record(Bar with { Survived = 1 });
+
+        return BarIsSelectedForWantOfAResultAsync();
+    }
+
+    [Fact]
+    public Task ASourceAMutantOfWhichADeletedTestKilled_IsSelected_AndNamedApart()
+    {
+        RecordEach();
+        ws.Record(ws.Killed("Sub/Bar.cs", ["BarTests"], ["GoneTests", "StoreTests"]));
+
+        return BarIsSelectedForWantOfAResultAsync();
+    }
+
+    [Fact]
+    public Task ASourceWithADetectedMutantThatNamesNoTest_IsSelected_AndNamedApart()
+    {
+        RecordEach();
+        ws.Record(ws.Killed("Sub/Bar.cs", ["BarTests"], []));
+
+        return BarIsSelectedForWantOfAResultAsync();
     }
 
     [Fact]
@@ -164,9 +198,9 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
         ws.Record(ws.Killed("Foo.cs", ["FooTests"]));
         RecordEach();
         ws.Record(ws.Killed("Foo.cs", ["StoreTests"]));
-        ws.Record(ws.Killed("Foo.cs", ["FooTests"]) with { Killers = new KillerSets("another", [["src/App.Tests.Unit/FooTests.cs"]]) });
+        ws.Record(ws.Killed("Foo.cs", ["FooTests"]) with { KillerSets = new KillerSets("another", [["src/App.Tests.Unit/FooTests.cs"]]) });
 
-        (await LinesAsync()).Should().HaveElementAt(1, "App, only those tests kill a mutant of: no file");
+        (await LinesAsync()).Should().HaveElementAt(1, "App, only tests the changes reach kill a mutant of: no file");
     }
 
     // When it cannot tell

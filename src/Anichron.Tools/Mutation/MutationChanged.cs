@@ -60,6 +60,7 @@ internal sealed class MutationChanged(
     private const string src = MutationOptions.Src;
     private const string unseen = "changed beyond what a scoped run sees";
     private readonly Dictionary<string, List<string>> whole = [];
+    private readonly Dictionary<string, string> cannotNarrow = [];
     private readonly List<Narrowed> narrowings = [];
     private MutationOptions options = null!;
     private string root = null!;
@@ -316,7 +317,7 @@ internal sealed class MutationChanged(
             foreach (var path in support)
                 RunWhole(changed.Key, path);
             if (narrowing is not null)
-                RunWhole(changed.Key, $"({narrowing.Unknown})");
+                cannotNarrow[changed.Key] = $" ({narrowing.Unknown})";
         }
     }
 
@@ -389,7 +390,9 @@ internal sealed class MutationChanged(
     private IEnumerable<string> FilesOf(string project) => files.Where(file => In(MutationSetup.FolderOf(project), file));
 
     private string? WholeReason(string project)
-        => whole.TryGetValue(MutationSetup.FolderOf(project), out var paths) ? $"{unseen}: {Joined(paths)}" : null;
+        => whole.TryGetValue(MutationSetup.FolderOf(project), out var paths)
+            ? $"{unseen}: {Joined(paths)}{cannotNarrow.GetValueOrDefault(MutationSetup.FolderOf(project))}"
+            : null;
 
     private List<string> SinceArgs(string project)
         => ["--project", Path.GetFileName(project), $"--since:{mergeBase}", .. setup.Exclusions,

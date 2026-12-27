@@ -43,7 +43,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         return file;
     }
 
-    private static KillerSets Killers
+    private static KillerSets KillerSets
         => new("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", [["src/App.Tests.Unit/FooTests.cs"]]);
 
     private async Task SaysAsync(TextWriter output, params (double Seconds, string Line)[] lines)
@@ -106,7 +106,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
             Kind = "mutation",
             Whole = (string?)null,
             Phases = new Phase[] { new("analysis", 3), new("build", 4), new("initial test run", 8), new("coverage", 16), new("mutants", 32) },
-            Results = new FileResult[] { new("src/App/Foo.cs", 1, 1, 0, 0, 0, 0, Killers: Killers), new("Generated.cs", 1, 0, 0, 0, 0, 0, Killers: Killers) },
+            Results = new FileResult[] { new("src/App/Foo.cs", 1, 1, 0, 0, 0, 0, KillerSets: KillerSets), new("Generated.cs", 1, 0, 0, 0, 0, 0, KillerSets: KillerSets) },
             ExitCode = 1,
         });
         run.Steps[1].Files.Should().Equal("src/App/Foo.cs");

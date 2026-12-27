@@ -289,7 +289,7 @@ A local backend mutation run over only the files in which an earlier run left a 
 _Avoid_: Rerun, incremental run, partial run
 
 **Killer set**:
-The test files that killed one backend mutant in a recorded run. A source file's minimal sets tell which changed test support files can weaken its kills. The UI's hinted killer is another thing: one test, tried first.
+The test files one detected backend mutant of a recorded run depends on: those that killed it, or any one that covers it when it timed out. A source file's minimal sets tell which changed test support files can weaken its kills. The UI's hinted killer is another thing: one test, tried first.
 _Avoid_: Killers, killing tests
 
 **Hinted killer**:

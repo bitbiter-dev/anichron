@@ -12,9 +12,9 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="Errored">How many ended in an error.</param>
 /// <param name="Tests">The tests that cover them, summed over the mutants.</param>
 /// <param name="Seconds">How long their tests ran, summed over the mutants, or <c>null</c> when the report measures none.</param>
-/// <param name="Killers">Which tests its detected mutants depend on, or <c>null</c> for a UI run's file.</param>
+/// <param name="KillerSets">Which tests its detected mutants depend on, or <c>null</c> for a UI run's file.</param>
 internal sealed record FileResult(
-    string File, int Killed, int Survived, int Uncovered, int TimedOut, int Errored, int Tests, double? Seconds = null, KillerSets? Killers = null)
+    string File, int Killed, int Survived, int Uncovered, int TimedOut, int Errored, int Tests, double? Seconds = null, KillerSets? KillerSets = null)
 {
     [JsonIgnore]
     public int Tested => Killed + Survived + TimedOut + Errored;
@@ -26,11 +26,11 @@ internal sealed record FileResult(
     /// <param name="report">The step's report.</param>
     /// <param name="name">A reported file's path from the checkout.</param>
     /// <param name="ran">Whether the step, not an earlier one, gave a mutant of a reported file its result.</param>
-    /// <param name="killers">Reads a reported file's <see cref="Killers"/>, or <c>null</c> to read none.</param>
+    /// <param name="killerSets">Reads a reported file's <see cref="KillerSets"/>, or <c>null</c> to read none.</param>
     public static IReadOnlyList<FileResult> Of(
-        StrykerReport report, Func<string, string> name, Func<string, JsonNode, bool> ran, Func<JsonNode, KillerSets>? killers = null)
+        StrykerReport report, Func<string, string> name, Func<string, JsonNode, bool> ran, Func<JsonNode, KillerSets>? killerSets = null)
         => [.. report.Files
-            .Select(file => Of(name(file.Key), StrykerReport.Mutants(file.Value).Where(mutant => ran(file.Key, mutant))) with { Killers = killers?.Invoke(file.Value!) })
+            .Select(file => Of(name(file.Key), StrykerReport.Mutants(file.Value).Where(mutant => ran(file.Key, mutant))) with { KillerSets = killerSets?.Invoke(file.Value!) })
             .Where(result => result.Tested + result.Uncovered > 0)];
 
     private static FileResult Of(string file, IEnumerable<JsonNode> mutants)
