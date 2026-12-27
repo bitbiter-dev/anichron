@@ -457,10 +457,10 @@
         },
         {
           "id": "video.live-button",
-          "text": "Press a Live Photo's Live button: its video plays again at once, the pill's icon pulsing; a hold during the play keeps it playing. Back on it later in the story, it plays at once.",
+          "text": "Open the `live-photo` case's day and press a Live Photo's Live button: its video plays at once, the pill's icon pulsing. Press Live again and hold the middle while it plays: it plays on to its end, never back to the photo or its start. Once it has ended, Live and a hold each play it again. Back on it later in the story, Live plays it at once.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#555", "#557"]
+          "refs": ["#555", "#557", "#1363"]
         }
       ]
     },
