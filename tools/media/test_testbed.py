@@ -275,6 +275,17 @@ class Writing(InRoot):
                                str(self.root / "mira/a.jpg")], check=True, capture_output=True, text=True).stdout
         self.assertEqual("2023:04:03 09:30:00\nAnichron\nTestbed Camera\n64x48\n", tags)
 
+    def test_a_tiled_tiff_holds_its_picture_and_its_date(self):
+        from PIL import Image, ImageChops
+        from drawing import labelled, scene
+        target = self.root / "tiled.tiff"
+        testbed._tiled_tiff(target, 3, datetime(2024, 3, 8, 8, 50), ("one",))
+        with Image.open(target) as image:
+            self.assertEqual("raw", image.tile[0][0])
+            self.assertGreater(len(image.tile), 1)
+            self.assertIsNone(ImageChops.difference(image.convert("RGB"), labelled(scene(3, testbed.FEATURE), "one")).getbbox())
+            self.assertEqual("2024:03:08 08:50:00", image.getexif().get_ifd(0x8769)[0x9003])
+
     def test_an_oversized_png_declares_its_side_in_a_valid_header(self):
         make = partial(testbed._still, seed=1, taken=None, lines=("a",), size=(64, 48))
         testbed.write(File("mira/a.png", partial(testbed._oversized, make=make, side=50_000)))
