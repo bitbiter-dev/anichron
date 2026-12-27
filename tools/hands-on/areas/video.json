@@ -69,16 +69,23 @@
       ]
     },
     {
-      "do": "Press a Live Photo's Live button, then hold the picture during the play.",
-      "refs": ["#555", "#557"],
+      "do": "Open the `live-photo` case's day, press a Live Photo's Live button, then press it again and hold the middle while it plays.",
+      "refs": ["#555", "#557", "#1363"],
       "checks": [
-        { "id": "video.live-button-plays", "see": "Its video plays again at once, the pill's icon pulsing." },
-        { "id": "video.live-button-held", "see": "The hold keeps it playing." }
+        { "id": "video.live-button-plays", "see": "Its video plays at once, the pill's icon pulsing." },
+        { "id": "video.live-button-held", "see": "It plays on to its end, never back to the photo or its start." }
       ]
     },
     {
-      "do": "Step on from a played Live Photo and back to it.",
-      "refs": ["#555", "#557"],
+      "do": "In the `live-photo` case's day, let a Live Photo's video end, press Live, let it end again and hold the picture.",
+      "refs": ["#555", "#557", "#1363"],
+      "checks": [
+        { "id": "video.live-ended-plays", "see": "Live and the hold each play it again." }
+      ]
+    },
+    {
+      "do": "In the `live-photo` case's day, step on from a played Live Photo and back to it, then press Live.",
+      "refs": ["#555", "#557", "#1363"],
       "checks": [
         { "id": "video.live-plays-again", "see": "It plays at once." }
       ]
