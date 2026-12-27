@@ -31,6 +31,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A TIFF's largest tile or strip is bounded in bytes too (`TiffDirectory.ByteBudget`), so large samples cannot multiply it. Magick holds a tile as wide as the picture, so it counts so. libtiff replaces some invalid tags with a default, so an invalid one counts as the largest value.
   - A BMP that holds a whole JPEG or PNG (`BmpHeader`) is off the allow-list, because the header ping itself would decode it.
   - An animated WebP is cut to its first frame before Magick sees it (`WebpAnimation`), because its decoder holds every frame. That frame ends at its own bitstream: libwebp also reads frames nested after it.
+  - A PNG's text is cut before Magick sees it (`PngText`), because its decoder inflates and holds every text chunk. Only text Magick takes an orientation or a colour profile from stays, the last ones first, up to `PngText.ByteBudget`.
   - `IsoBox` is the only walker of a HEIF's boxes. It throws on a box smaller than its header or ending after what holds it, so no reader stops early.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
   - A TIFF's tiles are checked (`ImageCompleteness.EnsureTiff`), because Magick drops libtiff's error on a cut tile and leaves it black.
