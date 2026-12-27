@@ -56,7 +56,7 @@ From any other account it decides, approves and blocks nothing. The tools read i
 
 A `ready-for-agent` issue has three parts:
 
-- **Requirement:** what is wanted, with acceptance criteria. It says *what*, not *how*. This is the skill's own behaviour section.
+- **Requirement:** what is wanted, with acceptance criteria. It says *what*, not *how*.
 - **First caller:** the code, endpoint or user that first uses what is built. It ships in the same PR, or a blocking link connects the two issues.
   - A media feature that depends on the files also adds its case to the testbed's table (`tools/media/README.md`).
 - **Design:** a link to the approved design note (`#issuecomment-…`), the maintainer's `## Decision` that settles it, or ADR, or `Design: not needed because <reason>`.

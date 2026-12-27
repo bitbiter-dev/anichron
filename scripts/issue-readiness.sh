@@ -46,26 +46,27 @@ part() {
 }
 
 # The text of every `**<name>:**` field and `## <name>` section, each up to the
-# next field or heading.
-block() {
-  awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
+# next brief field or `##` heading, without subheadings and HTML comments.
+# Unlike `part`, it reads a field past its own line.
+field_block() {
+  jq -Rrs 'gsub("<!--[\\s\\S]*?-->"; "")' <<<"$texts" | awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
     BEGIN {
-      marker = "^[[:space:]]*([-*][[:space:]]+)?\\*\\*"
+      marker = "^[[:space:]]*(([-*+]|[0-9]+[.])[[:space:]]+)?\\*\\*"
       heading = "^##[[:space:]]+" name ":?[[:space:]]*$"
       field = marker name ":?\\*\\*:?"
-      any = marker "[^*]+(:\\*\\*|\\*\\*:)"
+      brief_field = marker "(category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?\\*\\*"
     }
     { line = tolower($0) }
     line ~ heading { inside = 1; next }
     line ~ field { inside = 1; match(line, field); print substr($0, RLENGTH + 1); next }
-    line ~ any || /^#+[[:space:]]/ { inside = 0 }
-    inside
-  ' <<<"$texts"
+    line ~ brief_field || /^##?[[:space:]]/ { inside = 0 }
+    inside && !/^###/
+  '
 }
 
 missing=()
 
-if [ "$own" != true ] && ! grep -q '[^[:space:]]' <<<"$(block 'Desired behavior')"; then
+if [ "$own" != true ] && ! grep -q '[^[:space:][:punct:]]' <<<"$(field_block 'Desired behavior')"; then
   missing+=('Requirement: a non-empty "**Desired behavior:**" field or "## Desired behavior" section')
 fi
 
