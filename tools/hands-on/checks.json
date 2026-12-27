@@ -343,10 +343,10 @@
         },
         {
           "id": "story.top-spacing",
-          "text": "In a story, there is a clear gap under the progress bar, and a Live Photo's or a burst's pill sits under the title.",
+          "text": "In a story, there is a clear gap under the progress bar, the two-line title and the pause and close buttons share one centre line, and a Live Photo's or a burst's pill sits under the title. In a burst's frames and a memory opened from Hidden and Undated, the title and the buttons share one centre line too; in Removed, the first of the title's three lines does.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": false,
-          "refs": ["#972"]
+          "refs": ["#972", "#1368"]
         },
         {
           "id": "story.rests-on-last",
@@ -361,6 +361,13 @@
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#539", "#656"]
+        },
+        {
+          "id": "story.reaction-pauses",
+          "text": "Open the `video-sound` case's day and star its first video: the story pauses, and Play goes on. Like it: the story pauses again, and a tap or swipe to the next memory plays that one. Take a star back while the story plays: it plays on.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1368"]
         },
         {
           "id": "story.year-push",
@@ -436,10 +443,10 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows, and no ring around the pause button or the tap zones.",
+          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and so does tapping the burst's, with no frames opening. Holding the burst or pressing the pause button still pauses it. Tapping a photo's middle on any day moves on too. No pause circle shows, and no ring around the pause button or the tap zones.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666", "#972", "#1361"]
+          "refs": ["#666", "#972", "#1361", "#1368"]
         },
         {
           "id": "video.long",
@@ -1796,6 +1803,13 @@
           "devices": ["ios-floor-simulator"],
           "blocking": true,
           "refs": ["#1246"]
+        },
+        {
+          "id": "browser-floor.theme",
+          "text": "In Settings, choose Light, then Dark, then Light: at each choice the whole page changes at once, its coloured backdrop and any badge on the stacks included, and every text stays readable. Choose System again.",
+          "devices": ["ios-floor-simulator"],
+          "blocking": true,
+          "refs": ["#1378"]
         },
         {
           "id": "browser-floor.animations",

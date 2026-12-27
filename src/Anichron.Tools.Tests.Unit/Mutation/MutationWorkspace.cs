@@ -74,9 +74,12 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
         await using var output = new StringWriter();
         await using var error = new StringWriter();
         var code = await Dispatched.RunAsync(
-            "mutation-changed", ct => new MutationChanged(Git, this, output, error, TemporaryRoot, Recorder).RunAsync(arguments, ct), error, CancellationToken.None);
+            "mutation-changed", ct => StartAsync(arguments, output, error, ct), error, CancellationToken.None);
         return new Outcome(code, output.ToString(), error.ToString());
     }
+
+    public Task<int> StartAsync(IReadOnlyList<string> arguments, TextWriter output, TextWriter error, CancellationToken ct)
+        => MutationChangedTool.RunAsync(arguments, Git, Recorded, this, Recorder, new MutationChangedTool.Destinations(output, error, TemporaryRoot), ct);
 
     /// <summary>Runs with <c>--base base --print</c> before <paramref name="arguments"/>.</summary>
     /// <param name="arguments">The rest.</param>

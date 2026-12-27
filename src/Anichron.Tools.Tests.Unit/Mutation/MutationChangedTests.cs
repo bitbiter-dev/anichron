@@ -1,5 +1,3 @@
-using Anichron.Tools.Mutation;
-
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
 public sealed class MutationChangedTests : IAsyncLifetime
@@ -1075,7 +1073,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await using var error = new StringWriter();
 
         var code = await Dispatched.RunAsync(
-            "mutation-changed", ct => new MutationChanged(ws.Git, ws, TextWriter.Null, error, ws.TemporaryRoot, ws.Recorder).RunAsync(["--base", "base"], ct), error, stop.Token);
+            "mutation-changed", ct => ws.StartAsync(["--base", "base"], TextWriter.Null, error, ct), error, stop.Token);
 
         code.Should().Be(Dispatched.SignalCode);
         error.ToString().Should().Be("mutation-changed: stopped by a signal\n");
