@@ -54,6 +54,14 @@
       ]
     },
     {
+      "do": "Press two recent days at once with two fingers and release, then hold the story's tap zones, and press them with two fingers at once.",
+      "refs": ["#1361"],
+      "checks": [
+        { "id": "home.two-fingers-first", "see": "Only the first day pressed opens." },
+        { "id": "home.two-fingers-no-ring", "see": "No ring shows in its story, nor after a hold or two fingers on its tap zones." }
+      ]
+    },
+    {
       "do": "Watch an unseen recent day's story to its last memory and close it.",
       "setup": [["unsee", "mira"]],
       "checks": [

@@ -1,7 +1,7 @@
 {
   "id": "browser-floor",
   "name": "Browser floor",
-  "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each step's screen, Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+  "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each step's screen, Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error. When the menu lists no page, wait a few minutes after the start, then close Safari in the simulator and reopen it.",
   "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
   "tapAround": "Go through the app as mira: open stories, videos and bursts, scroll the lists, change settings.",
   "setup": [["scratch"], ["hide", "mira", "25"], ["delete"]],

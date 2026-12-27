@@ -153,14 +153,15 @@
       ]
     },
     {
-      "do": "In Hidden, unhide two memories one after the other, tap the older toast's Undo and wait.",
+      "do": "In Hidden, unhide two memories one after the other, then tap Undo.",
       "setup": [["hide", "mira", "2"]],
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#1066"],
+      "refs": ["#1066", "#1364"],
       "blocking": false,
       "checks": [
         { "id": "shell.toast-slides", "see": "Each toast slides up from the bottom bar." },
-        { "id": "shell.toast-shrinks", "see": "The undone one shrinks away and the other moves down into its place, later leaving the same way." },
+        { "id": "shell.toast-shrinks", "see": "As the second arrives the first shrinks away and the second moves down into its place, later leaving the same way." },
+        { "id": "shell.toast-undo-last", "see": "Undo brings back only the second memory." },
         { "id": "shell.toast-cuts", "see": "Both toasts come and go at once.", "needs": "reduce-motion" }
       ]
     },

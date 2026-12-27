@@ -52,11 +52,11 @@
     {
       "do": "Open the `burst-long` case's frames and step to the last.",
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#964"],
+      "refs": ["#964", "#1369"],
       "checks": [
         { "id": "bursts.dots-short-row", "see": "The dots stay one short row, the far end's last two drawn smaller." },
-        { "id": "bursts.dots-slide", "see": "The row slides only near its end, keeping the lit dot full size." },
-        { "id": "bursts.dots-last-frame", "see": "At the last frame that end's dots are full size." }
+        { "id": "bursts.dots-slide", "see": "From the fifth frame the row slides with each step while the lit dot stays in the middle." },
+        { "id": "bursts.dots-last-frame", "see": "Near the last frame the row stands still, the lit dot moves to the end and that end's dots are full size." }
       ]
     },
     {

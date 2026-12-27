@@ -66,7 +66,7 @@
     },
     {
       "do": "Star a memory, tap the star again while it spins, then un-star it.",
-      "refs": ["#974"],
+      "refs": ["#974", "#1364", "#1365"],
       "checks": [
         { "id": "story.star-spins", "see": "The star spins in yellow, throwing small stars, and shimmers now and then." },
         { "id": "story.star-ignores-tap", "see": "The tap while it spins does nothing." },
@@ -75,24 +75,33 @@
     },
     {
       "do": "Like a memory, then un-like it.",
-      "refs": ["#974"],
+      "refs": ["#974", "#1364", "#1365"],
       "checks": [
         { "id": "story.heart-grows", "see": "The outline shrinks to a dot and grows back as a red heart, a little past its size." },
         { "id": "story.heart-breaks", "see": "Un-liked, the heart twists and breaks in two halves that fade." }
       ]
     },
     {
-      "do": "Hide a photo and a video in a story, tapping Undo each time.",
+      "do": "In stories, hide a portrait, a landscape and a square picture and a video, tapping Undo each time.",
       "checks": [
-        { "id": "story.hide-funnels", "see": "The picture funnels into the eye, which blinks, and only then the memory leaves.", "refs": ["#974"] },
-        { "id": "story.hide-stops-time", "see": "The story's time stands still until the Undo toast appears.", "refs": ["#974"] },
+        { "id": "story.hide-funnels", "see": "Each funnels right into the eye, wherever it ends, with rounded corners from start to end.", "refs": ["#974", "#1364", "#1365"] },
+        { "id": "story.hide-blinks", "see": "The eye blinks, and only then the memory leaves.", "refs": ["#974", "#1364", "#1365"] },
+        { "id": "story.hide-stops-time", "see": "The story's time stands still until the Undo toast appears.", "refs": ["#974", "#1364", "#1365"] },
         { "id": "story.hide-toast-clears", "see": "The toast clears the action pill.", "refs": ["#539", "#656"] },
-        { "id": "story.hide-undo", "see": "Undo brings the memory back without an animation.", "refs": ["#539", "#656", "#974"] }
+        { "id": "story.hide-undo", "see": "Undo brings the memory back without an animation.", "refs": ["#539", "#656", "#974", "#1364", "#1365"] }
+      ]
+    },
+    {
+      "do": "Hide several memories in a story one after the other, then tap Undo.",
+      "refs": ["#974", "#1364", "#1365"],
+      "checks": [
+        { "id": "story.hide-one-toast", "see": "Only one toast with Undo shows, each new one replacing the last." },
+        { "id": "story.hide-undo-last", "see": "Undo brings back only the last memory." }
       ]
     },
     {
       "do": "Star, like and hide a burst's frames.",
-      "refs": ["#974"],
+      "refs": ["#974", "#1364", "#1365"],
       "checks": [
         { "id": "story.reactions-on-frames", "see": "The same flourishes play as on a photo." }
       ]
@@ -123,7 +132,7 @@
     },
     {
       "do": "Press and hold Today's card, release it, and close the story, then do the same with a recent day's circle and a pull down.",
-      "refs": ["#973"],
+      "refs": ["#973", "#1365"],
       "checks": [
         { "id": "story.press-only-picture", "see": "While held, only the picture presses in." },
         { "id": "story.pop-opens", "see": "The story pops out of it, growing from its crop to the whole photo, with no swap as it lands." },
@@ -131,11 +140,25 @@
       ]
     },
     {
+      "do": "Turn Opening off in Settings, Animations, then open a story from Today's card, pull it down and let go.",
+      "refs": ["#973", "#1365"],
+      "checks": [
+        { "id": "story.off-pull-down", "see": "It vanishes from where it was, never showing at full size again." }
+      ]
+    },
+    {
+      "do": "Open a story from Today's card, pull it down and let go.",
+      "refs": ["#973", "#1365"],
+      "checks": [
+        { "id": "story.pull-down-no-flicker", "see": "It closes without a flicker.", "needs": "reduce-motion" }
+      ]
+    },
+    {
       "do": "Turn the three switches off in Settings, Animations, then open the `years` case's day from Home, change the year, star, like and hide a memory, and close the story.",
       "checks": [
         { "id": "story.off-year-cuts", "see": "The year changes at once.", "refs": ["#971", "#972", "#973", "#974"] },
-        { "id": "story.off-opening-fades", "see": "The story fades in and out, and Home's picture never hides.", "refs": ["#972", "#973", "#974"] },
-        { "id": "story.off-reactions-plain", "see": "Star and like only change colour, and Hide acts at once.", "refs": ["#972", "#973", "#974"] }
+        { "id": "story.off-opening-fades", "see": "The story fades in and out, and Home's picture never hides.", "refs": ["#972", "#973", "#974", "#1365"] },
+        { "id": "story.off-reactions-plain", "see": "Star and like only change colour, and Hide acts at once.", "refs": ["#972", "#973", "#974", "#1364", "#1365"] }
       ]
     },
     {

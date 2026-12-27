@@ -1,7 +1,7 @@
 {
   "id": "hidden-removed",
   "name": "Hidden, Removed & Undated",
-  "summary": "Hidden, Removed and Undated: browsing, hiding, unhiding, forgetting and selecting.",
+  "summary": "Hidden, Removed and Undated: browsing, unhiding, forgetting and selecting.",
   "startIn": "Signed in as mira",
   "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
   "setup": [["unvisit", "mira"], ["hide", "mira", "25"], ["delete"]],
@@ -60,7 +60,7 @@
       ]
     },
     {
-      "do": "In Hidden, Undated and Removed, select three memories and untick them back to one.",
+      "do": "In Hidden and Removed, select three memories and untick them back to one.",
       "blocking": false,
       "checks": [
         { "id": "hidden-removed.tick-pops", "see": "Each tick pops in with a slight overshoot, and shrinks away when tapped again.", "refs": ["#999"] },
@@ -131,13 +131,13 @@
       ]
     },
     {
-      "do": "Unhide two in Hidden and hide two in Undated, tapping Undo each time, then forget one in Removed.",
+      "do": "Select two in Hidden, unhide them together and tap Undo, then forget one in Removed.",
       "setup": [["delete"]],
-      "refs": ["#1001"],
+      "refs": ["#1001", "#1364"],
       "blocking": false,
       "checks": [
         { "id": "hidden-removed.leaving-shrinks", "see": "Each memory shrinks out and the rest slide into the gap, a section left empty shrinking out too." },
-        { "id": "hidden-removed.leaving-undo", "see": "Undo in Hidden and Undated brings the memories back." },
+        { "id": "hidden-removed.leaving-undo", "see": "Undo in Hidden brings the memories back." },
         { "id": "hidden-removed.leaving-cuts", "see": "The memories go and come back in a cut.", "needs": "reduce-motion" }
       ]
     },
@@ -160,27 +160,19 @@
     },
     {
       "do": "On Settings, open Undated and one of its memories.",
-      "refs": ["#941"],
+      "refs": ["#941", "#1366"],
       "checks": [
         { "id": "hidden-removed.undated-stack", "see": "Undated's stack comes after Removed's on Settings." },
         { "id": "hidden-removed.undated-grid", "see": "Undated lists the files of the `undated` case in a grid." },
-        { "id": "hidden-removed.undated-caption", "see": "The memory opens in the viewer, captioned Modified with its file's date." }
+        { "id": "hidden-removed.undated-caption", "see": "The memory opens in the viewer, captioned Modified with its file's date." },
+        { "id": "hidden-removed.undated-no-hide", "see": "The viewer offers no Hide." }
       ]
     },
     {
-      "do": "Hide a memory of the `undated` case from Undated's viewer, open it in Hidden and unhide it.",
+      "do": "In Undated, long-press a thumbnail.",
+      "refs": ["#941", "#1366"],
       "checks": [
-        { "id": "hidden-removed.undated-hide-leaves", "see": "It leaves Undated.", "refs": ["#941"] },
-        { "id": "hidden-removed.undated-hide-shows", "see": "It shows in Hidden as undated, captioned Undated in its viewer.", "refs": ["#940", "#941"] },
-        { "id": "hidden-removed.undated-unhide", "see": "Unhiding takes it out of Hidden.", "refs": ["#940"] }
-      ]
-    },
-    {
-      "do": "In Undated, select two memories and tap Hide 2.",
-      "refs": ["#942"],
-      "checks": [
-        { "id": "hidden-removed.undated-hide-no-question", "see": "No question is asked, and both leave Undated and show in Hidden as undated." },
-        { "id": "hidden-removed.undated-hide-toast", "see": "The toast says how many, with Undo." }
+        { "id": "hidden-removed.undated-no-select", "see": "The list has no Select, and the long press starts no selection." }
       ]
     },
     {

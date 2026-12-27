@@ -9,9 +9,10 @@
   "steps": [
     {
       "do": "Open the `video-sound` case's day.",
-      "refs": ["#547", "#626"],
+      "refs": ["#547", "#626", "#1360"],
       "checks": [
         { "id": "video.autoplay-first", "see": "The first video plays muted on its own." },
+        { "id": "video.autoplay-controls", "see": "Only Anichron's controls show on it." },
         { "id": "video.sound-hint", "see": "The sound hint shrinks into the speaker button." }
       ]
     },
@@ -44,11 +45,12 @@
     },
     {
       "do": "In the `burst-live` case's day, tap the Live Photo's middle, then the burst's twice, and a photo's on any day.",
-      "refs": ["#666", "#972"],
+      "refs": ["#666", "#972", "#1361"],
       "checks": [
         { "id": "video.middle-tap-moves-on", "see": "The Live Photo's and the photo's tap move to the next memory." },
         { "id": "video.middle-tap-burst", "see": "The burst's tap pauses the story and another plays it on, with no frames opening." },
-        { "id": "video.middle-tap-no-circle", "see": "No pause circle shows." }
+        { "id": "video.middle-tap-no-circle", "see": "No pause circle shows." },
+        { "id": "video.middle-tap-no-ring", "see": "No ring shows around the pause button or the tap zones." }
       ]
     },
     {
