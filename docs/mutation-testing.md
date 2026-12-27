@@ -28,7 +28,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **What a narrowed run cannot see** besides, until CI's whole run:
   - use of a support file without its name: reflection, a collection fixture named by a string, or static state it leaves for another file's tests;
   - a kill that moved since the recorded run because a test changed and the source did not, or that a test on another branch made.
-- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
+- **On a pull request** CI runs the same scope (`--matrix`), without the narrowing of a changed test support file. A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
 - **A change a scoped run cannot see** runs whole only the projects it reaches, locally as in CI, each named with its `reason`; the others keep their scoped runs. `MutationChanged` (`src/Anichron.Tools/Mutation`) lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. A file a unit-test project includes can, so a change to one still runs the project those tests cover whole (`MutationSetup.TestInputs`).
 - **A clone can hand its runs to a runner of its own,** such as one that uses another machine: `git config anichron.mutationRunner <absolute path>`. The script's header has the contract. CI and a clone without the setting run in place.
