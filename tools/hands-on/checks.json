@@ -428,10 +428,10 @@
         },
         {
           "id": "video.middle-tap-others",
-          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows.",
+          "text": "Open the `burst-live` case's day: tapping the Live Photo's middle moves to the next memory, and tapping the burst's middle pauses the story, another tap playing it on, with no frames opening. Tapping a photo's middle on any day moves on too. No pause circle shows, and no ring around the pause button or the tap zones.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#666", "#972"]
+          "refs": ["#666", "#972", "#1361"]
         },
         {
           "id": "video.long",
@@ -544,6 +544,13 @@
           "devices": ["iphone-safari"],
           "blocking": true,
           "refs": ["#1006"]
+        },
+        {
+          "id": "home.two-fingers",
+          "text": "Press two recent days at once with two fingers and release: only the first one pressed opens. In its story, tap, hold and press with two fingers at once: no ring shows around the pause button or the tap zones.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1361"]
         },
         {
           "id": "home.seen",
