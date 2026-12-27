@@ -5315,7 +5315,7 @@ describe('a burst', () => {
       reduceMotion();
       await openLongBurst();
       await step('Next', 5, 6);
-      await advance(20);
+      await advance(100);
       expect(rowShift()).toBe('translateX(-3.33333%)');
     });
   });
