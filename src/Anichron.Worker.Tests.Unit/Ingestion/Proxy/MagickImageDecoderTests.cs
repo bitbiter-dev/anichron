@@ -170,6 +170,98 @@ public sealed class MagickImageDecoderTests
         (await act.Should().ThrowAsync<Exception>()).Which.Should().BeOfType(expected);
     }
 
+    private static byte[] GreyTiff(string layout, bool bigEndian) => layout switch
+    {
+        "tiles" => TiffFiles.Tiled(bigEndian),
+        "two-strips" => TiffFiles.InStrips(bigEndian, 256, 256),
+        "one-strip" => TiffFiles.InStrips(bigEndian, TiffFiles.PictureBytes),
+        _ => throw new InvalidOperationException($"Not a layout: {layout}."),
+    };
+
+    private static async Task ShouldDecodeWholeAsync(byte[] greyTiff)
+    {
+        using var image = await DecodeAsync(greyTiff);
+
+        image.Size.Should().Be(new PixelSize(32, 16));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 2, 2), 200, 200, 200);
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 30, 14), 200, 200, 200);
+    }
+
+    [Theory]
+    [InlineData("tiles", false)]
+    [InlineData("tiles", true)]
+    [InlineData("two-strips", false)]
+    [InlineData("two-strips", true)]
+    [InlineData("one-strip", false)]
+    [InlineData("one-strip", true)]
+    public Task DecodeAsync_WholeTiffWithItsDirectoryFirst_DecodesAsync(string layout, bool bigEndian)
+        => ShouldDecodeWholeAsync(GreyTiff(layout, bigEndian));
+
+    [Theory]
+    [InlineData("tiles", false, typeof(IncompleteImageException))]
+    [InlineData("tiles", true, typeof(IncompleteImageException))]
+    [InlineData("two-strips", false, typeof(UnreadableImageException))]
+    [InlineData("two-strips", true, typeof(UnreadableImageException))]
+    [InlineData("one-strip", false, typeof(UnreadableImageException))]
+    [InlineData("one-strip", true, typeof(UnreadableImageException))]
+    public async Task DecodeAsync_TiffCutInsideItsPictureData_ThrowsThatTheFileIsBrokenAsync(string layout, bool bigEndian, Type expected)
+    {
+        var tiff = GreyTiff(layout, bigEndian);
+
+        foreach (var missing in (int[])[1, 51, 256, 461, TiffFiles.PictureBytes])
+        {
+            var act = () => DecodeAsync(tiff[..^missing]);
+
+            (await act.Should().ThrowAsync<Exception>($"{missing} bytes are missing")).Which.Should().BeOfType(expected);
+        }
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TiledTiffCutInsideItsDirectory_ThrowsUnreadableAsync()
+    {
+        var tiff = TiffFiles.Tiled();
+
+        for (var length = 8; length < tiff.Length - TiffFiles.PictureBytes; length++)
+        {
+            var act = () => DecodeAsync(tiff[..length]);
+
+            (await act.Should().ThrowAsync<Exception>($"only {length} bytes are left"))
+                .Which.Should().Match(e => e is UnreadableImageException || e is IncompleteImageException);
+        }
+    }
+
+    [Fact]
+    public Task DecodeAsync_WholeStripWhoseByteCountIsTooLarge_DecodesAsync()
+        => ShouldDecodeWholeAsync(TiffFiles.InStrips(false, TiffFiles.PictureBytes + 1));
+
+    [Fact]
+    public Task DecodeAsync_WholeTilesWithASurplusTileListed_DecodesAsync()
+        => ShouldDecodeWholeAsync(TiffFiles.TiledWithASurplusTile());
+
+    [Theory]
+    [InlineData(CompressionMethod.NoCompression)]
+    [InlineData(CompressionMethod.RLE)]
+    [InlineData(CompressionMethod.LZW)]
+    [InlineData(CompressionMethod.Zip)]
+    [InlineData(CompressionMethod.Zstd)]
+    [InlineData(CompressionMethod.LZMA)]
+    [InlineData(CompressionMethod.JPEG)]
+    [InlineData(CompressionMethod.WebP)]
+    public async Task DecodeAsync_WholeTiledTiffOfAnyCompression_DecodesAsync(CompressionMethod compression)
+    {
+        using var source = new MagickImage(new MagickColor("#A07050"), 200, 150);
+        source.Settings.Compression = compression;
+        source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
+        source.Settings.SetDefine(MagickFormat.Tiff, "tile-geometry", "64x64");
+        var tiff = source.ToByteArray(MagickFormat.Tiff);
+        BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(TiffEntry(tiff, TiffFiles.TileOffsets) + 4)).Should().Be(12);
+
+        using var image = await DecodeAsync(tiff);
+
+        image.Size.Should().Be(new PixelSize(200, 150));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 198, 148), 0xA0, 0x70, 0x50);
+    }
+
     [Theory]
     [InlineData("Read error on strip 5; got 5868 bytes, expected 7800. `TIFFFillStrip' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Requested memory size for StripArray of 80000 is greater than filesize 5868. Memory not allocated. `allocChoppedUpStripArrays' @ error/tiff.c/TIFFErrors/571", true)]
