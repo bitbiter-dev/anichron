@@ -19,8 +19,9 @@ runner="$work/a runner"
 printf '#!/usr/bin/env bash\nprintf "runner"; printf " <%%s>" "$@"; echo; exit 4\n' >"$runner"
 chmod +x "$repo/scripts/tools.sh" "$runner"
 
-run() { (cd "$repo" && scripts/mutation-changed.sh "$@"); }
-here_run() { (export ANICHRON_MUTATION_HERE=1; run "$@"); }
+run_in() { (cd "$1" && shift && scripts/mutation-changed.sh "$@"); }
+run() { run_in "$repo" "$@"; }
+run_in_place() { (export ANICHRON_MUTATION_HERE=1; run "$@"); }
 
 echo 'mutation-changed.sh'
 
@@ -31,16 +32,21 @@ assert_output 'a runner gets the arguments unchanged, and its status is the run'
 assert_output '--print stays here' 3 'tool <mutation-changed> <--all> <--print>' run --all --print
 assert_output '--matrix stays here' 3 'tool <mutation-changed> <--matrix>' run --matrix
 assert_exit '--help stays here' 0 'Usage: scripts/mutation-changed.sh' run --help
-assert_output 'a runner can have the run done here' 3 'tool <mutation-changed> <--all>' here_run --all
+assert_output 'a runner can have the run done here' 3 'tool <mutation-changed> <--all>' run_in_place --all
 
-git -C "$repo" worktree add -q --orphan -b other "$work/other" 2>/dev/null
-mkdir -p "$work/other" && cp -R "$repo/scripts" "$work/other/"
-other_run() { (cd "$work/other" && scripts/mutation-changed.sh "$@"); }
-assert_output 'every worktree of the clone uses the runner' 4 'runner <--all>' other_run --all
+git -C "$repo" -c user.name=mira -c user.email=mira@example.com commit -q --allow-empty -m base
+git -C "$repo" worktree add -q "$work/other"
+cp -R "$repo/scripts" "$work/other/"
+assert_output 'every worktree of the clone uses the runner' 4 'runner <--all>' run_in "$work/other" --all
 
 git -C "$repo" config anichron.mutationRunner "$work/gone"
 assert_exit 'a missing runner fails the run' 127 "$work/gone" run --all
 : >"$work/gone"
 assert_exit 'a runner that cannot start fails the run' 126 "$work/gone" run --all
+
+git -C "$repo" config anichron.mutationRunner '~nosuchuser/run'
+assert_exit 'an unreadable setting fails the run' 1 'cannot read anichron.mutationRunner' run --all
+git -C "$repo" config anichron.mutationRunner ''
+assert_output 'an empty setting is none' 3 'tool <mutation-changed> <--all>' run --all
 
 finish_tests

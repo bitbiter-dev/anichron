@@ -10,7 +10,7 @@
 # What a change selects and runs: Anichron.Tools.Mutation.MutationChanged. See
 # docs/mutation-testing.md, "The scoped local run".
 #
-# A clone whose git config names an executable in anichron.mutationRunner hands
+# A clone whose git config names an executable (absolute path) in anichron.mutationRunner hands
 # its runs to it, arguments unchanged, --print and --matrix excepted. A runner
 # that has the run done here calls this script with ANICHRON_MUTATION_HERE=1.
 #
@@ -22,7 +22,13 @@
 set -euo pipefail
 
 runner=''
-[ -n "${ANICHRON_MUTATION_HERE:-}" ] || runner=$(git config --type=path --get anichron.mutationRunner || true)
+if [ -z "${ANICHRON_MUTATION_HERE:-}" ]; then
+  unset_status=1
+  runner=$(git config --type=path --get anichron.mutationRunner) || [ $? -eq "$unset_status" ] || {
+    echo 'mutation-changed: cannot read anichron.mutationRunner from the git config' >&2
+    exit 1
+  }
+fi
 
 for arg in "$@"; do
   case "$arg" in
