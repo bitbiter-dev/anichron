@@ -1061,6 +1061,7 @@ public sealed class WizardTests : IAsyncDisposable
         result["seen"]!.GetValue<string>().Should().Be("torn edge");
         result["expected"]!.GetValue<string>().Should().Be("whole");
         result["note"].Should().BeNull();
+        output.Should().Contain("n\n  Esc goes back; what you typed stays\nNote: ");
         output.Should().Contain("Note: Enter ok  i issue", "Esc in the first line asks for the answer again, the command not run again");
         testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
     }
@@ -1163,6 +1164,18 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("undo-line"), NewRun() + $"\nr{key}{first}{end}ur{key}{second[first.Length..]}{end}q");
 
         NewReport("undo-line")["results"]!.AsArray().Should().ContainSingle().Which![field]!.GetValue<string>().Should().Be(second);
+    }
+
+    [Fact]
+    public async Task U_OfAnOk_LeavesEveryLineEmpty()
+    {
+        await RunAsync(Reports("undo-ok"), NewRun() + "\nr\nuriseen\nwant\n\nuri\n\n\n\nq");
+        await RunAsync(Reports("undo-ok-skip"), NewRun() + "\nr\nurslate\nq");
+
+        var issue = NewReport("undo-ok")["results"]![0]!;
+        issue["seen"]!.GetValue<string>().Should().Be("seen");
+        issue["expected"]!.GetValue<string>().Should().Be("want");
+        NewReport("undo-ok-skip")["results"]![0]!["reason"]!.GetValue<string>().Should().Be("late");
     }
 
     [Fact]

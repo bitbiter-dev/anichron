@@ -112,10 +112,27 @@ public sealed class KeysTests : IAsyncDisposable
 
         (await BoundedAsync(LineAsync(new TerminalKeys(console, output, timeline.Clock), "a", prompt: "Say? "))).Should().Be(new Line("abcd", false));
 
+        output.ToString().Should().Contain("Say? abd", "each key shows at once");
         var screen = new Screen(10);
         screen.Write(output.ToString());
         screen.Rows.Should().Equal("Say? abcd", "");
         screen.Cursor.Should().Be((1, 0), "the next text starts under the line, wherever its cursor was");
+    }
+
+    [Fact]
+    public async Task TerminalKeys_ALineLeftFromItsFirstRow_LeavesTheNextTextUnderItsLast()
+    {
+        var console = new FakeConsole("") { Width = 6 };
+        console.Press(new ConsoleKeyInfo('\0', ConsoleKey.Home, false, false, false), "\r");
+        await using var output = new StringWriter();
+        await output.WriteAsync("? ".AsMemory(), TestContext.Current.CancellationToken);
+
+        await BoundedAsync(LineAsync(new TerminalKeys(console, output, timeline.Clock), "abcdefgh", prompt: "? "));
+
+        var screen = new Screen(6);
+        screen.Write(output.ToString());
+        screen.Rows.Should().Equal("? abcd", "efgh", "");
+        screen.Cursor.Should().Be((2, 0));
     }
 
     [Theory]

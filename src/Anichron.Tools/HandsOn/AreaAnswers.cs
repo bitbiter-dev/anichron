@@ -104,7 +104,6 @@ internal sealed class AreaAnswers
         var evidence = new Evidence(question.ShownAt, log, [.. moved.Select(image => image.To)]);
         var result = Result.Of(Plan.Area.Id, question.Check, answer, evidence, status, at);
         report.Add(result);
-        drafts.Remove(question.Name);
         recorded.Push(new Recorded(result, moved));
     }
 

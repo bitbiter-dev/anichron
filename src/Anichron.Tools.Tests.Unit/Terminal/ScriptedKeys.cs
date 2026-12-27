@@ -47,7 +47,8 @@ internal sealed class ScriptedKeys(params object[] steps) : IKeys
                 return new Line(line, false);
             if (read.IsEscape && canGoBack)
                 return new Line(line, true);
-            line = read.Key == Clear ? "" : line + read.Key;
+            if (!read.IsEscape)
+                line = read.Key == Clear ? "" : line + read.Key;
         }
 
         return null;

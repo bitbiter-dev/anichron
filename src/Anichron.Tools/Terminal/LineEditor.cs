@@ -8,6 +8,8 @@ namespace Anichron.Tools.Terminal;
 /// <param name="text">The text it starts with.</param>
 internal sealed class LineEditor(string prompt, string text)
 {
+    /// <summary>Moves on to the next row when the one before is full, where a terminal waits for one more character.</summary>
+    private const string leaveFullRow = " \r";
     private const char firstWide = '\u2e80';
     private const char ctrlA = '\u0001';
     private const char ctrlE = '\u0005';
@@ -81,14 +83,9 @@ internal sealed class LineEditor(string prompt, string text)
     public string Draw(int width)
     {
         var (row, column) = After(prompt + Text[..cursor], width);
-        var (lastRow, lastColumn) = After(prompt + Text, width);
-        var drawing = new StringBuilder();
-        if (drawnRow is null && After(prompt, width) is { Row: > 0, Column: 0 })
-            drawing.Append(" \r");
-        drawing.Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J").Append(prompt).Append(Text);
-        if (lastRow > 0 && lastColumn == 0)
-            drawing.Append(" \r");
-        drawing.Append(Up(lastRow - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
+        var lastRow = After(prompt + Text, width).Row;
+        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J").Append(prompt).Append(Text);
+        drawing.Append(leaveFullRow).Append(Up(lastRow - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
         drawnRow = row;
         return drawing.ToString();
     }

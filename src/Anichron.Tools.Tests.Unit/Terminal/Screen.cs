@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Tests.Unit.Terminal;
 
-/// <summary>A terminal's screen: it wraps a row only once the character after a full one comes, as a real one does.</summary>
+/// <summary>A terminal's screen: it wraps a row only once the character after a full one comes, and takes a count of 0 as 1, as a real one does.</summary>
 /// <param name="width">Its columns.</param>
 internal sealed partial class Screen(int width)
 {
@@ -27,7 +27,7 @@ internal sealed partial class Screen(int width)
 
     private int Do(Match escape)
     {
-        var count = int.TryParse(escape.Groups[1].Value, CultureInfo.InvariantCulture, out var n) ? n : 1;
+        var count = int.TryParse(escape.Groups[1].Value, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : 1;
         switch (escape.Groups[2].Value)
         {
             case "A":
