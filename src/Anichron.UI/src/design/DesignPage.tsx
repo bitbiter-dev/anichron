@@ -2,6 +2,7 @@ import {
   CalendarHeart,
   Eye,
   KeyRound,
+  type LucideIcon,
   Settings,
   ShieldUser,
   SquarePlus,
@@ -44,7 +45,7 @@ import { Switch } from '../shared/ui/Switch';
 import { Modal } from '../shared/ui/Modal';
 import { TemporaryPasswordDialog } from '../shared/ui/TemporaryPasswordDialog';
 import { LeavingItem } from '../shared/ui/Leaving';
-import { GridSkeleton, MemoryGrid, MemoryTile } from '../shared/ui/MemoryGrid';
+import { GridSkeleton, MemoryGrid, MemoryTile, OpeningTile } from '../shared/ui/MemoryGrid';
 import { ListViewer, ViewerCaption } from '../shared/ui/ListViewer';
 import { TickMark } from '../shared/ui/TickMark';
 import type { MemoryMedia } from '../api/memories';
@@ -705,6 +706,15 @@ function Components({ theme }: { theme: Theme }) {
             <MemoryGridDemo />
           </div>
         </State>
+        <State name="tiles that only open">
+          <div className="w-full max-w-72">
+            <MemoryGrid>
+              <li>
+                <OpeningTile memory={tileMemory} label="Photo" open={nothing} />
+              </li>
+            </MemoryGrid>
+          </div>
+        </State>
         <State name="loading">
           <div className="w-full max-w-72">
             <GridSkeleton />
@@ -713,7 +723,14 @@ function Components({ theme }: { theme: Theme }) {
       </States>
       <States title="List viewer">
         <State name="caption and action">
-          <ListViewerDemo />
+          <ListViewerDemo
+            label="Hidden"
+            caption="Taken 12 Nov 2019 · hidden 3 days ago"
+            action={{ icon: Eye, label: 'Unhide' }}
+          />
+        </State>
+        <State name="caption only">
+          <ListViewerDemo label="Undated" caption="Modified 20 Oct 2022" />
         </State>
       </States>
       <States title="Row">
@@ -1098,7 +1115,13 @@ function shown(memory: MemoryMedia) {
   return memory;
 }
 
-function ListViewerDemo() {
+interface ListViewerDemoProps {
+  label: string;
+  caption: string;
+  action?: { icon: LucideIcon; label: string };
+}
+
+function ListViewerDemo({ label, caption, action }: ListViewerDemoProps) {
   const [opened, setOpened] = useState<number | null>(null);
   const close = () => {
     setOpened(null);
@@ -1113,10 +1136,10 @@ function ListViewerDemo() {
         Open
       </Button>
       <ListViewer
-        label="Hidden"
+        label={label}
         screen={{ items: [tileMemory], opened, close, move: () => undefined, memoryOf: shown }}
-        title={() => <ViewerCaption>Taken 12 Nov 2019 · hidden 3 days ago</ViewerCaption>}
-        action={() => ({ icon: Eye, label: 'Unhide', onPress: close })}
+        title={() => <ViewerCaption>{caption}</ViewerCaption>}
+        action={action && (() => ({ ...action, onPress: close }))}
       />
     </>
   );
