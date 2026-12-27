@@ -7,6 +7,9 @@ namespace Anichron.Tools.Tests.Unit.HeavyTurn;
 /// <summary>The built tool, beside <c>scripts/with-lock.sh</c> where a test says so; every process is real.</summary>
 public sealed class HeavyTurnToolTests : IAsyncLifetime
 {
+    /// <summary>Keeps the tools a script starts, which are the mutated build, out of Stryker's coverage (<c>docs/mutation-testing.md</c>).</summary>
+    private const string outsideStryker = "unset STRYKER_COVERAGE_FILE STRYKER_COVERAGE_EPOCH_FILE STRYKER_MUTANT_FILE";
+
     private readonly ScratchDirectory scratch = new(Path.GetTempPath(), "heavy-turn-");
     private readonly BoundedRunner runner = new();
     private readonly StringWriter log = new() { NewLine = "\n" };
@@ -28,7 +31,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             ["heavy-turn", .. arguments], new ToolSeams(runner, scratch.Path, TimeProvider.System, _ => null, log, log), () => Dispatched.SignalCode, ct);
 
     private Task<ProcessResult> ShAsync(string script)
-        => runner.RunAsync("sh", ["-c", script, "sh", HeavyLockTests.Tools, RepositoryFile.Find("scripts/with-lock.sh")], scratch.Path, Ct);
+        => runner.RunAsync("sh", ["-c", $"{outsideStryker}\n{script}", "sh", HeavyLockTests.Tools, RepositoryFile.Find("scripts/with-lock.sh")], scratch.Path, Ct);
 
     [Theory]
     [InlineData]
