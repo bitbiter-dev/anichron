@@ -11,7 +11,7 @@ The device `ios-floor-simulator` is a simulator on this Mac: `scripts/floor-simu
 - `devices`: each device id and its name. A check names its devices by id.
 - `areas`: in risk order, so a run stopped early has covered what matters most. An area holds its `id`, `name`, a one-line `summary`, `startIn` (the state to be in, and what must exist, before its first check), a one-line `tapAround` prompt asked with "Anything else?", its `checks` in order, and an optional `setup` and `reset`.
 - A check holds a stable `id`, its one-line `text` (what to do, what to see), its `devices`, whether it is `blocking`, and its `refs` (the PRs or issues behind it).
-  - `text` names a testbed feature day or scenario by its case id in backticks (`scripts/testbed.sh cases`), never by its date or what it shows: `testbed/CHECKLIST.md` holds those, and the wizard links them (`scripts/testbed.sh links`). Nothing else in a `text` takes backticks.
+  - `text` names a testbed feature day or scenario by its case id in backticks (`scripts/testbed.sh cases`), never by its date or what it shows: `testbed/CHECKLIST.md` holds those, and the wizard prints them with the case's links (`scripts/testbed.sh links`), so a `text` that names its cases doesn't send the reader to the file. Nothing else in a `text` takes backticks.
   - `command`: one testbed command the maintainer runs at the right moment with `r`.
   - `wait`: seconds the wizard's timer counts down (`t`); the `text` says "wait for the timer", never the duration.
   - `notCovered`: the reason a check can't be made fast. It is never asked.
