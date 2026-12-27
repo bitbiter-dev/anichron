@@ -480,10 +480,10 @@
       "checks": [
         {
           "id": "bursts.open",
-          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame a clear gap above star, like and hide, which stay where the story showed them, and a round Return to story button at the right edge.",
+          "text": "Open the `burst` case's day: the burst shows as its cover, with a pill under the title in the Live pill's look reading its layers icon, Burst, its frame count in brackets and a chevron, and no round button at the bottom right. Tap the pill: the frames open, the dots marking the current frame a clear gap above star, like and hide, which stay where the story showed them, and a round Return to story button at the right edge. The frame shown leaves about a tenth of the screen at each side: the next frame's edge shows on the right, nothing on the left of the first or on the right of the last, and in between both edges show for as long as the frames are open, upright and with the phone on its side.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#756", "#972", "#964"]
+          "refs": ["#756", "#972", "#964", "#1370"]
         },
         {
           "id": "bursts.frames",

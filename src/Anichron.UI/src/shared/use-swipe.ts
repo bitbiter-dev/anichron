@@ -1,6 +1,6 @@
 import { animate, type PanInfo, useMotionValue, useTransform } from 'motion/react';
-import { useState } from 'react';
-import type { Dims, Gestures } from './viewer';
+import { type RefObject, useState } from 'react';
+import type { Dims, Gestures, Step } from './viewer';
 import { cardRadius } from './pop';
 import { reducesMotion } from './reduced-motion';
 
@@ -18,12 +18,16 @@ function pullLook(pulled: number, height: number, reduced: boolean) {
   };
 }
 
-function settledBy(move: ReturnType<Gestures['dragEnd']>) {
-  const steps = { previous: -1, next: 1, close: 0 };
-  return move ? steps[move] : 0;
+function stepsOf(track: HTMLElement) {
+  const steps: Partial<Record<Step | 'close', number>> = {};
+  for (const neighbour of track.querySelectorAll<HTMLElement>('[data-neighbour]')) {
+    const { dataset, offsetLeft, offsetWidth } = neighbour;
+    steps[dataset.neighbour as Step] = offsetLeft + offsetWidth / 2 - track.offsetWidth / 2;
+  }
+  return steps;
 }
 
-export function useSwipe(gestures: Gestures) {
+export function useSwipe(gestures: Gestures, track: RefObject<HTMLDivElement | null>) {
   const pulled = useMotionValue(0);
   const x = useMotionValue(0);
   const look = (value: number) => pullLook(value, window.innerHeight, reducesMotion());
@@ -54,8 +58,10 @@ export function useSwipe(gestures: Gestures) {
       }
     },
     onPanEnd: (_: unknown, { offset, velocity }: PanInfo) => {
+      if (!track.current) return;
+      const steps = stepsOf(track.current);
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);
-      x.set(x.get() + settledBy(move) * window.innerWidth);
+      x.set(x.get() + ((move && steps[move]) ?? 0));
       if (reducesMotion()) x.set(0);
       else void animate(x, 0);
       if (move !== 'close') void animate(pulled, 0);
