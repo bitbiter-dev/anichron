@@ -1,4 +1,5 @@
 import type { MotionValue } from 'motion/react';
+import { createFirstFinger } from './first-finger';
 import {
   createTapGuard,
   downSwipeOf,
@@ -51,9 +52,12 @@ export function listenToInput(sequence: Sequence) {
     const press = keyOf(sequence, event as KeyboardEvent);
     if (press && !sequence.keysBlocked()) press();
   };
+  const finger = createFirstFinger();
+  const onLift = finger.own(sequence.release);
   const stops = [
     listen(document, 'keydown', onKey),
-    ...['pointerup', 'pointercancel'].map((type) => listen(window, type, sequence.release)),
+    finger.attach(),
+    ...['pointerup', 'pointercancel'].map((type) => listen(window, type, onLift)),
   ];
   return () => {
     for (const stop of stops) stop();

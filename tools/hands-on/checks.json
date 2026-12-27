@@ -327,6 +327,13 @@
           "refs": ["#554"]
         },
         {
+          "id": "story.second-finger",
+          "text": "Drag a memory a little sideways and rest there, then pull one down a little and rest there: meanwhile taps, holds and swipes with a second finger do nothing. Lift the first finger: the next tap works. The same in a burst's frames and in Hidden.",
+          "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
+          "blocking": true,
+          "refs": ["#1362"]
+        },
+        {
           "id": "story.layout",
           "text": "In a story, the title clears the status bar and notch, and the progress bar, action pill and sound button sit inside the screen's safe areas.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
@@ -618,10 +625,10 @@
         },
         {
           "id": "hidden-removed.drag-select",
-          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, every thumbnail passed is selected, and touch scrolling doesn't fight it.",
+          "text": "Tap Select and drag across thumbnails past the screen's edge: the page scrolls with the drag, every thumbnail passed is selected, and touch scrolling doesn't fight it. Touch and drag with a second finger meanwhile: it selects and unselects nothing, and the first finger's drag goes on.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#634"]
+          "refs": ["#634", "#1362"]
         },
         {
           "id": "hidden-removed.tick-motion",
