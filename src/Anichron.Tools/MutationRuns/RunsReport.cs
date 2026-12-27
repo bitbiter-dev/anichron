@@ -20,6 +20,7 @@ internal static class RunsReport
             "",
             .. Projects(steps),
             .. NothingNew(steps),
+            .. FailedInitialRuns(steps),
             .. Whole(steps),
             .. Files(steps),
             .. MachineStates(steps),
@@ -70,6 +71,22 @@ internal static class RunsReport
                     [group.Key.Reason, group.Key.Project, group.Key.Kind, Count(group), Time(group, step => step.WorkSeconds)]));
     }
 
+    private static IEnumerable<string> FailedInitialRuns(IReadOnlyList<RanStep> steps)
+        => TextTable.Of(
+            "Initial test runs that failed, so no mutant was tested",
+            ["day", "project", "step", "kind", "load", "shuffle seed", "failed tests"],
+            steps.Where(ran => ran.Step.InitialRunFailure is not null)
+                .Select(IReadOnlyList<string> (ran) =>
+                [
+                    Day(ran.Run),
+                    ran.Step.Project,
+                    ran.Step.Kind,
+                    ran.Step.InitialRunFailure!.Kind,
+                    Load([ran]),
+                    $"{ran.Step.InitialRunFailure.Seed}",
+                    ran.Step.InitialRunFailure.Tests is [_, ..] tests ? string.Join("; ", tests) : unknown,
+                ]));
+
     private static IEnumerable<string> Whole(IReadOnlyList<RanStep> steps)
         => TextTable.Of(
             "Projects mutated whole, without the wait for the lock",
@@ -116,7 +133,7 @@ internal static class RunsReport
                     Breakdown.Time(group.Average(ran => ran.Step.WorkSeconds - ran.Step.SecondsIn(PhaseNames.Mutants))),
                     Ratio(group.Sum(ran => ran.Step.SecondsIn(PhaseNames.Mutants)), group.Sum(ran => ran.Step.Tested), "0.00"),
                     Cores(group),
-                    group.SelectMany(ran => ran.Step.AtWork).Average(sample => sample.Load) is { } load ? Tenths(load, 1) : unknown,
+                    Load(group),
                 ]));
 
     private static IOrderedEnumerable<IGrouping<TKey, T>> Costliest<TKey, T>(IEnumerable<IGrouping<TKey, T>> groups, Func<T, double> seconds)
@@ -140,6 +157,9 @@ internal static class RunsReport
         var ended = steps.Where(ran => ran.Step.ExitCode is not null).ToList();
         return Tenths(ended.Sum(ran => ran.Step.ProcessorSeconds), ended.Sum(ran => ran.Step.WorkSeconds));
     }
+
+    private static string Load(IEnumerable<RanStep> steps)
+        => steps.SelectMany(ran => ran.Step.AtWork).Average(sample => sample.Load) is { } load ? Tenths(load, 1) : unknown;
 
     private static string Tenths(double sum, double by) => Ratio(sum, by, "0.0");
 

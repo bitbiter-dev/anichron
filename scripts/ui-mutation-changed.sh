@@ -10,9 +10,22 @@
 # command workflows call through `scripts/tools.sh ui-mutation`. See
 # docs/mutation-testing.md, "The UI".
 #
-# Exit 0: nothing to mutate, printed, or the run passed. Exit 1: refused, or
-# the tool did not build. Exit 2: usage, or no merge-base with <ref>.
-# A signal's code: scripts/tools.sh. Otherwise StrykerJS's status.
+# Exit 0: nothing to mutate, printed, or the run passed. Exit 1: refused, an
+# unreadable runner setting, or the tool did not build. Exit 2: usage, or no merge-base with <ref>.
+# A signal's code: scripts/tools.sh. Otherwise StrykerJS's status, or a
+# handed-over run's.
+#
+# A clone's git config anichron.uiMutationRunner can hand the run over
+# (scripts/mutation-hand-over.sh).
 set -euo pipefail
 
-exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tools.sh" ui-mutation changed "$@"
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
+  esac
+done
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/mutation-hand-over.sh"
+hand_over anichron.uiMutationRunner "$@"
+exec "$here/tools.sh" ui-mutation changed "$@"

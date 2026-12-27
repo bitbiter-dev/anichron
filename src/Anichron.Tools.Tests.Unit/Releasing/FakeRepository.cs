@@ -70,6 +70,9 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
 
     public bool Pushes { get; set; } = true;
 
+    /// <summary>Runs as a program that may ask at the terminal does.</summary>
+    public Action OnProgram { get; set; } = () => { };
+
     public Action OnStart { get; set; } = () => { };
 
     public Dictionary<string, string?> Signers { get; } = [];
@@ -154,6 +157,7 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
     {
         Changes.Add($"sign {tag} {commit}");
         SignedWith = key;
+        OnProgram();
         return Task.FromResult(!Signatures.TryDequeue(out var signed) || signed);
     }
 
@@ -166,6 +170,7 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
     public Task<bool> PushTagAsync(string tag, CancellationToken ct)
     {
         Changes.Add($"push {tag}");
+        OnProgram();
         if (Pushes)
             Tags[tag] = Record.Commit;
         if (Pushes && OpensDraft)
