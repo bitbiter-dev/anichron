@@ -55,6 +55,15 @@ internal static class ImageCompleteness
             throw BmpEndsEarly();
     }
 
+    /// <summary>Checks the tiles only: a strip that is cut short makes libtiff fail, a tile only comes out black.</summary>
+    /// <param name="tiff">The whole file.</param>
+    /// <exception cref="IncompleteImageException">A tile's data ends after the file does.</exception>
+    public static void EnsureTiff(ReadOnlySpan<byte> tiff)
+    {
+        if (TiffDirectory.TilesEnd(tiff) > (ulong)tiff.Length)
+            throw TiffEndsEarly();
+    }
+
     private static IncompleteImageException JpegEndsEarly()
         => new("The image data is incomplete: the file ends before the JPEG's end-of-image marker.");
 
@@ -69,4 +78,7 @@ internal static class ImageCompleteness
 
     private static IncompleteImageException BmpEndsEarly()
         => new("The image data is incomplete: the file ends before the size its BMP header gives.");
+
+    private static IncompleteImageException TiffEndsEarly()
+        => new("The image data is incomplete: the file ends before a tile of the TIFF does.");
 }

@@ -1,0 +1,250 @@
+{
+  "id": "hidden-removed",
+  "name": "Hidden, Removed & Undated",
+  "summary": "Hidden, Removed and Undated: browsing, unhiding, forgetting and selecting.",
+  "startIn": "Signed in as mira",
+  "tapAround": "Browse Hidden and Removed, open memories, select by tap, drag and long press.",
+  "setup": [["unvisit", "mira"], ["hide", "mira", "25"], ["delete"]],
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "On Settings, look at the stacks, then open Removed and go back.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "hidden-removed.badge-on-removed", "see": "At first the lagoon badge shows on Removed's stack and none on Hidden's." },
+        { "id": "hidden-removed.badge-gone", "see": "After the visit the badge is gone." }
+      ]
+    },
+    {
+      "do": "Open a memory from Hidden, swipe, then Close.",
+      "refs": ["#613", "#1362"],
+      "checks": [
+        { "id": "hidden-removed.hidden-under-today", "see": "Hidden lists the memories just hidden under Today." },
+        { "id": "hidden-removed.hidden-viewer", "see": "The memory plays in the viewer, a swipe moves to the next, and Close closes." }
+      ]
+    },
+    {
+      "do": "Unhide a memory from its viewer, then open its day's story.",
+      "refs": ["#613"],
+      "checks": [
+        { "id": "hidden-removed.unhide-one", "see": "It leaves Hidden and is back in the story." }
+      ]
+    },
+    {
+      "do": "On Hidden, Removed and Undated, tap the info button by the title, then anywhere else.",
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "hidden-removed.title-line-order", "see": "The info button is right after the title and the count at the line's end." },
+        { "id": "hidden-removed.title-bubble", "see": "A speech bubble pointing at the button says what the list holds, and the tap elsewhere closes it." }
+      ]
+    },
+    {
+      "do": "In Hidden, tap Select and drag across thumbnails past the screen's edge, then scroll by touch.",
+      "refs": ["#634", "#1362", "#1367"],
+      "checks": [
+        { "id": "hidden-removed.drag-scrolls", "see": "The page scrolls with the drag, and every thumbnail passed is selected." },
+        { "id": "hidden-removed.drag-scrolls-up", "see": "Upwards it scrolls from just below Select all and Cancel, which stay in view." },
+        { "id": "hidden-removed.drag-touch-scroll", "see": "Touch scrolling doesn't fight the selection." }
+      ]
+    },
+    {
+      "do": "In Hidden, tap Select, drag across thumbnails with one finger, and touch and drag with a second one meanwhile.",
+      "refs": ["#634", "#1362", "#1367"],
+      "checks": [
+        { "id": "hidden-removed.drag-second-finger", "see": "The second finger selects and unselects nothing, and the first finger's drag goes on." }
+      ]
+    },
+    {
+      "do": "In Hidden's viewer, drag a memory with one finger and touch and swipe with a second one meanwhile.",
+      "refs": ["#613", "#1362"],
+      "checks": [
+        { "id": "hidden-removed.viewer-second-finger", "see": "The second finger does nothing." }
+      ]
+    },
+    {
+      "do": "Scroll down in Hidden and long-press a thumbnail.",
+      "setup": [["hide", "mira", "25"]],
+      "refs": ["#634", "#1367"],
+      "checks": [
+        { "id": "hidden-removed.long-press", "see": "Selection starts with it selected, and no system menu opens." },
+        { "id": "hidden-removed.long-press-stays", "see": "The page stays where it is, and Select all and Cancel show under the top bar." }
+      ]
+    },
+    {
+      "do": "Open Hidden from Settings, scroll down, tap Select, go back with the device's own back, then back again.",
+      "devices": ["phones", "firefox-android"],
+      "refs": ["#1367"],
+      "checks": [
+        { "id": "hidden-removed.back-ends-selection", "see": "The first back ends the selection, and Hidden stays, scrolled as it was." },
+        { "id": "hidden-removed.back-then-settings", "see": "The second back opens Settings." }
+      ]
+    },
+    {
+      "do": "Open Hidden from Settings, scroll down, tap Select, then tap the return button twice.",
+      "devices": ["phones", "firefox-android"],
+      "refs": ["#1367"],
+      "checks": [
+        { "id": "hidden-removed.return-ends-selection", "see": "The first tap ends the selection with Hidden scrolled as it was, and the second opens Settings." }
+      ]
+    },
+    {
+      "do": "In Hidden and Removed, select three memories and untick them back to one.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "blocking": false,
+      "checks": [
+        { "id": "hidden-removed.tick-pops", "see": "Each tick pops in with a slight overshoot, and shrinks away when tapped again.", "refs": ["#999"] },
+        { "id": "hidden-removed.tick-cuts", "see": "The ticks come and go in a cut.", "needs": "reduce-motion", "refs": ["#999"] },
+        { "id": "hidden-removed.bar-rises", "see": "The action bar rises in with the first tick.", "refs": ["#1001", "#1076"] },
+        { "id": "hidden-removed.bar-number-pops", "see": "At each tick after, unticking back to one included, only its number pops.", "refs": ["#1001", "#1076"] },
+        { "id": "hidden-removed.bar-cuts", "see": "The action bar and its number change in a cut.", "needs": "reduce-motion", "refs": ["#1001", "#1076"] }
+      ]
+    },
+    {
+      "do": "Select two in Hidden and tap Unhide twice quickly, then Cancel.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1000"],
+      "blocking": false,
+      "checks": [
+        { "id": "hidden-removed.dialog-scales-in", "see": "The dialog scales in over a fading scrim." },
+        { "id": "hidden-removed.dialog-scales-out", "see": "Cancel scales it out with its count unchanged." },
+        { "id": "hidden-removed.dialog-second-tap", "see": "The second tap does nothing." },
+        { "id": "hidden-removed.dialog-cuts", "see": "The dialog appears and goes in a cut.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Open and close the info bubble in Hidden, then reopen Hidden, Undated and Removed.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1000"],
+      "blocking": false,
+      "checks": [
+        { "id": "hidden-removed.bubble-scales", "see": "The bubble scales in and out." },
+        { "id": "hidden-removed.lists-fade", "see": "Each list fades in." },
+        { "id": "hidden-removed.bubble-and-lists-cut", "see": "The bubble and the lists appear in a cut.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Open Removed and one of its memories.",
+      "setup": [["delete"]],
+      "devices": ["iphone-safari"],
+      "refs": ["#634"],
+      "checks": [
+        { "id": "hidden-removed.removed-listed", "see": "Removed shows the `scenario-delete` case's files as listed, each with its reason." },
+        { "id": "hidden-removed.removed-viewer", "see": "The memory opens in the viewer." }
+      ]
+    },
+    {
+      "do": "On Removed, tap Select above the list, Select all, Deselect all and Cancel.",
+      "refs": ["#634", "#1367"],
+      "checks": [
+        { "id": "hidden-removed.select-all-count", "see": "The count follows Select all and Deselect all." },
+        { "id": "hidden-removed.select-all-cancel", "see": "Cancel, in Select's place, ends the selection." }
+      ]
+    },
+    {
+      "do": "On Removed, select one memory.",
+      "devices": ["phones", "firefox-android", "laptop"],
+      "refs": ["#943", "#988"],
+      "checks": [
+        { "id": "hidden-removed.gap-above-bar", "see": "A visible gap separates the Forget 1 pill from the bottom bar." },
+        { "id": "hidden-removed.bar-icons-inside", "see": "The bar's icons sit inside its pill." }
+      ]
+    },
+    {
+      "do": "On Removed, select one memory, tap Forget 1 and confirm, then reload.",
+      "setup": [["delete"]],
+      "devices": ["laptop"],
+      "refs": ["#634"],
+      "checks": [
+        { "id": "hidden-removed.forget", "see": "It leaves Removed and stays gone after the reload." }
+      ]
+    },
+    {
+      "do": "Select two in Hidden, unhide them together and tap Undo, then forget one in Removed.",
+      "setup": [["delete"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1001", "#1364"],
+      "blocking": false,
+      "checks": [
+        { "id": "hidden-removed.leaving-shrinks", "see": "Each memory shrinks out and the rest slide into the gap, a section left empty shrinking out too." },
+        { "id": "hidden-removed.leaving-undo", "see": "Undo in Hidden brings the memories back." },
+        { "id": "hidden-removed.leaving-cuts", "see": "The memories go and come back in a cut.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Select two hidden memories, tap Unhide 2 and confirm.",
+      "refs": ["#768", "#1372"],
+      "checks": [
+        { "id": "hidden-removed.unhide-several-label", "see": "The button reads Unhide 2, with the space." },
+        { "id": "hidden-removed.unhide-several-leaves", "see": "Both leave Hidden." },
+        { "id": "hidden-removed.unhide-several-toast", "see": "The toast says how many, above the bottom bar." }
+      ]
+    },
+    {
+      "do": "With selection on in Hidden, unhide a memory from its viewer.",
+      "refs": ["#656"],
+      "checks": [
+        { "id": "hidden-removed.toast-over-selection", "see": "The toast sits above the selection bar, never over it." }
+      ]
+    },
+    {
+      "do": "On Settings, open Undated and one of its memories.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#941", "#1366"],
+      "checks": [
+        { "id": "hidden-removed.undated-stack", "see": "Undated's stack comes after Removed's on Settings." },
+        { "id": "hidden-removed.undated-grid", "see": "Undated lists the files of the `undated` case in a grid." },
+        { "id": "hidden-removed.undated-caption", "see": "The memory opens in the viewer, captioned Modified with its file's date." },
+        { "id": "hidden-removed.undated-no-hide", "see": "The viewer offers no Hide." }
+      ]
+    },
+    {
+      "do": "In Undated, long-press a thumbnail.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#941", "#1366"],
+      "checks": [
+        { "id": "hidden-removed.undated-no-select", "see": "The list has no Select, and the long press starts no selection." }
+      ]
+    },
+    {
+      "do": "Open Hidden.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "blocking": false,
+      "checks": [
+        { "id": "bad-network.skeleton", "see": "A pulsing skeleton shows until the list arrives.", "needs": "slow-link" }
+      ]
+    },
+    {
+      "do": "Go through Hidden and Removed, with selection on too.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "checks": [
+        { "id": "accessibility.voiceover-hidden-removed", "see": "The five points hold.", "needs": "screen-reader" }
+      ]
+    },
+    {
+      "do": "Look at Hidden's labels.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "checks": [
+        { "id": "hidden-removed.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
+      ]
+    },
+    {
+      "do": "Press r, which makes every hide so far 40 days older, and reload Hidden.",
+      "setup": [["hide", "mira", "25"]],
+      "command": ["age-hides", "mira", "40"],
+      "checks": [
+        { "id": "hidden-removed.hidden-older", "see": "They are all under the month of 40 days ago, with its year, and Today is gone." }
+      ]
+    },
+    {
+      "do": "Unhide every hidden memory.",
+      "setup": [["hide", "mira", "1"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "hidden-removed.empty", "see": "Hidden says only Nothing here yet., in the middle of the screen." }
+      ]
+    }
+  ]
+}

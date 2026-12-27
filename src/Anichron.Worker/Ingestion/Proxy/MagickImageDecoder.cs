@@ -20,12 +20,12 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
 
-    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], BarePicture>? Strip = null);
+    private readonly record struct Kind(MagickFormat Format, CompletenessCheck EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], BarePicture>? Strip = null);
 
     public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
-        kind.EnsureComplete?.Invoke(original);
+        kind.EnsureComplete(original);
         var picture = kind.Strip?.Invoke(original) ?? new BarePicture(original);
         var image = Read(picture.File, kind, bounds);
         if (picture.Orientation is { } orientation)
@@ -62,7 +62,7 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
-        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, null, TiffDirectory.TilePixels, TiffMetadata.Strip),
+        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels, TiffMetadata.Strip),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels, HeifMetadata.Strip),
         _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels, HeifMetadata.Strip),

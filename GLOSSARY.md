@@ -236,9 +236,21 @@ _Avoid_: Manual test, QA step, device check
 A group of hands-on checks with one state to start in, and the testbed setup and reset they need.
 _Avoid_: Section, suite
 
+**Step** (of hands-on checks):
+One action done once, and the hands-on checks that look at what it does.
+_Avoid_: Task, instruction
+
+**Condition** (of a device):
+A state of the device that some hands-on checks need beyond their area's start, such as Reduce Motion or a slow link.
+_Avoid_: Mode, setting, precondition
+
+**Pass** (of a condition):
+The part of a run that asks the hands-on checks of one condition together, over every area.
+_Avoid_: Round, phase
+
 **Run** (hands-on):
-One pass through the hands-on checks on one device, in one scope, over every area or the picked ones. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
-_Avoid_: Session, pass, test run
+One walk through the hands-on checks on one device, in one scope, over every area or the picked ones. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
+_Avoid_: Session, test run
 
 **Baseline** (of the testbed):
 The state a hands-on run starts from: nothing hidden, no day seen, default settings, and every scenario undone. Reaching it keeps the database and every sign-in.
@@ -285,8 +297,12 @@ A mutant whose run ended in an error rather than a test result (Stryker's `Runti
 _Avoid_: Crashed kill, runtime kill
 
 **Mutation retest**:
-A local backend mutation run over only the files in which an earlier run left a mutant undetected and the source files changed since. It is not the scoped run it rests on, and its result names what it left out. An errored mutant's retest is another thing: it is part of the run that found it.
+A local backend mutation run over only the files in which an earlier run left a mutant undetected, the source files changed since and those whose kills a changed test support file can weaken. It is not the scoped run it rests on, and its result names what it left out. An errored mutant's retest is another thing: it is part of the run that found it.
 _Avoid_: Rerun, incremental run, partial run
+
+**Killer set**:
+The test files one detected backend mutant of a recorded run depends on: those that killed it, or any one that covers it when it timed out. A source file's minimal sets tell which changed test support files can weaken its kills. The UI's hinted killer is another thing: one test, tried first.
+_Avoid_: Killers, killing tests
 
 **Hinted killer**:
 The test that first killed a UI mutant in the baseline a run starts from. The mutant runs it alone first, and its other covering tests only when it does not kill.

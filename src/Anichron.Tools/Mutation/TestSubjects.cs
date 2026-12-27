@@ -10,6 +10,10 @@ internal static partial class TestSubjects
 
     private const string unitTests = ".Tests.Unit";
 
+    /// <summary>Whether <paramref name="path"/> is named as a test file; any other C# file of a unit test project is test support.</summary>
+    /// <param name="path">A path in a unit test project.</param>
+    public static bool IsTest(string path) => path.EndsWith(TestSuffix, StringComparison.Ordinal);
+
     /// <summary><c>&lt;Name&gt;</c> for a path in <c>&lt;Name&gt;.Tests.Unit</c>, else <c>null</c>.</summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
     public static string? ProjectOf(string path)
@@ -42,7 +46,7 @@ internal static partial class TestSubjects
     /// <returns>The file, relative to <paramref name="src"/>.</returns>
     public static string? SubjectOf(string src, string project, string name, IReadOnlyList<string> deleted)
     {
-        var sources = Sources(src, project);
+        var sources = FilesOf(src, project);
         var match = Named(sources, deleted, name);
         if (match.Count == 0)
             match = [.. sources.Where(file => Declares(Path.Combine(src, file), name))];
@@ -59,7 +63,10 @@ internal static partial class TestSubjects
         return match.Count == 1 ? match[0] : null;
     }
 
-    private static List<string> Sources(string src, string project)
+    /// <summary>The C# files of <paramref name="project"/>, relative to <paramref name="src"/>, its build output left out.</summary>
+    /// <param name="src">The <c>src/</c> folder.</param>
+    /// <param name="project">The project's folder under it.</param>
+    public static List<string> FilesOf(string src, string project)
         => [.. Directory.EnumerateFiles(Path.Combine(src, project), "*.cs", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(src, file))
             .Where(file => !file.Split('/').Intersect(["obj", "bin"]).Any())];

@@ -19,11 +19,16 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 - It collects every changed `.cs` file (committed, staged, unstaged, untracked) and runs Stryker once per project (ADR 0010). It runs those projects' unit tests first, because a failing test fails its project's run. Only `--all` runs the whole unit suite; otherwise CI does.
 - **Test → source mapping** for a changed `<Name>Tests.cs`: `<Name>.cs`, else the file declaring type `<Name>`, else the file named after the longest leading CamelCase part. A test it cannot map exits `1`; pass the sources it covers.
-- **A changed test support file** (a C# file in `<X>.Tests.Unit` that is no `*Tests.cs`) runs `<X>` whole, and only it: no other project runs against those tests (ADR 0010).
+- **A changed test support file** (a C# file in `<X>.Tests.Unit` that is no `*Tests.cs`) reaches only `<X>`: no other project runs against those tests (ADR 0010). CI runs `<X>` whole.
+  - A local run narrows it to the sources with a mutant that only the affected tests kill, by the killer sets (`GLOSSARY.md`) earlier runs recorded, and those without a usable result: `SupportNarrowing`.
+  - It prints each narrowing. When it cannot tell what uses the file, or no usable result is recorded, it runs `<X>` whole and says why.
 - **A deleted C# file** plans nothing by itself: what used it is changed too. A deleted `*Tests.cs` maps as a changed one does; one named after a file deleted with it plans nothing, and one that names no source file runs its project whole. A rename is a deletion and a new file.
 - **Mutation targets** are the projects where `IsMutationTarget` is `true` (`scripts/mutation-targets.sh`). An opted-out project also needs `!**/<Name>/**` in `stryker-config.json`; `mutation-guard.sh` keeps the two in agreement.
 - **What it cannot see:** a change that weakens the tests of an untouched file, a deleted test's kills in files it did not name included, or a change to a shared base class. The weekly full run catches those; run the full sweep for a shared base class.
-- **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
+- **What a narrowed run cannot see** besides, until CI's whole run:
+  - use of a support file without its name: reflection, a collection fixture named by a string, or static state it leaves for another file's tests;
+  - a kill that moved since the recorded run because a test changed and the source did not, or that a test on another branch made.
+- **On a pull request** CI runs the same scope (`--matrix`), without the narrowing of a changed test support file. A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
 - **A change a scoped run cannot see** runs whole only the projects it reaches, locally as in CI, each named with its `reason`; the others keep their scoped runs. `MutationChanged` (`src/Anichron.Tools/Mutation`) lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. A file a unit-test project includes can, so a change to one still runs the project those tests cover whole (`MutationSetup.TestInputs`).
 - **A clone can hand its runs to a runner of its own,** such as one that uses another machine: `git config anichron.mutationRunner <absolute path>` for the backend's, `anichron.uiMutationRunner` for the UI's. The contract is in the header of `scripts/mutation-hand-over.sh`. CI and a clone without the setting run in place.
@@ -36,8 +41,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 - **What it retests,** and which recorded run it starts from ("The record of local runs"): `MutationRetest`. A merge of master, a rebase onto another commit or another `--base` leaves none.
 - **It refuses** without a usable run, and after a change that can alter any earlier result, such as a project file or a package. `RetestScope` lists what each changed file means.
-- **What it cannot see:** a kill that a changed test or test support file lost in a file it does not retest. Its result names those files, an earlier retest's included. A changed file that a test opens by its path is not named.
-- **Before landing** a passing retest with the default `--base` is enough when its result names no test support file. One that names any is followed by a full scoped run. CI runs the whole scope either way.
+- **A changed test support file** is narrowed as in the scoped run, and its result says to what. One it cannot narrow, a deleted one or one that is not C# is left out. A changed test counts together with one the branch changed before.
+- **What it cannot see:** what a narrowed run cannot, and a kill that a changed test or a left-out support file lost in a file it does not retest. Its result names those files, an earlier retest's included. A changed file that a test opens by its path is not named.
+- **Before landing** a passing retest with the default `--base` is enough when its result leaves out no test support file. One that leaves out any is followed by a full scoped run. CI runs the whole scope either way.
 
 ### Changed tests in CI
 
@@ -84,7 +90,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - Both scoped scripts run their heavy commands under the machine-wide `heavy` lock (`scripts/with-lock.sh` sets how many hold it at once), so parallel worktrees take turns in arrival order instead of competing for CPU.
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
-- **A static mutant that tests also cover aborts the run** after the dry run, listing its lines: something outlived its test. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
+- **A static mutant that tests also cover aborts the run** after the dry run, listing its lines and those tests. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. Known causes:
+  - Something outlived its test. `src/test/setup.ts` settles `renderApp`'s queries and mutations before a test ends.
+  - An `afterEach` threw in an expected failure (`it.fails`), which skips the hooks after it, Stryker's included. The setup's own never throws: its `aroundEach` throws what the `afterEach` found.
 - **`timeoutMS` is generous on purpose.** A timeout restarts the runner, and its kept worker, a thread, dies with it; the next mutant then runs on a cold Vitest and can time out too: that one is a wall-clock timeout as well. Loops are caught by Stryker's hit limit, not by the timeout.
 - **The time limits allow for a busy machine,** so that load alone fails no run. They count real time, which other worktrees' runs take from this one:
   - per test: `testTimeout` in `vite.config.ts`, for a plain run and a mutation run alike. `timeoutMS` stays above it, so a slow test fails by name before its mutant times out;
@@ -105,12 +113,12 @@ Every run of either script on this machine records what it did, so a change to t
 
 - `scripts/mutation-runs.sh` reports on every recorded run (its header); a run prints its own times at the end.
 - A record is one JSON file under the common git directory (`RunStore`), so all worktrees share it and no commit can hold it. It names the branch, files and machine state of its run: quote nothing from it in an issue, a PR or a commit.
-- **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
+- **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept; a backend result keeps its file's killer sets (`KillerSets`).
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
 - **A failed initial test run** of the UI is kept as `InitialRunFailure`; the report lists each with the machine's load.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
 - **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationSetup.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it. `Uncommitted` names the files of every target project that differed from the run's commit.
-- **A retest reads the record** ("The retest"); nothing else depends on it.
+- **A retest and a narrowed run read the record** ("The retest", "The scoped local run"); nothing else depends on it.
 - Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
 ## CI
