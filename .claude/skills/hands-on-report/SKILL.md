@@ -27,7 +27,7 @@ Number the findings F1, F2, … in report order. For each finding, resolve its `
 
 ## 2. Find what open issues already cover
 
-For each finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from text, seen and expected>" --json number,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says.
+For each finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from text, seen and expected>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
 
 A covered finding stays in the grilling, which may decide the issue's scope is wrong. Done when every finding names its covering issue or "none".
 
@@ -53,7 +53,7 @@ Apply these rules to the blocking and the anytime findings separately; an issue 
 2. Minor findings join the big finding of their category. A category without one gets one issue for its minors.
 3. Two or more big findings in one category become children of a parent issue for that category, with the category's minors as one more child.
 4. Different categories are different issues.
-5. A covered finding joins its covering issue as a comment, or as a change to its body when the grilling found its scope wrong. A covered blocking failure adds `high-priority` to that issue and moves it up its milestone's order; a finding with nothing to do is dropped, with the reason.
+5. A covered finding joins its covering issue as a comment, or as a change to its requirement when the grilling found its scope wrong. A covered blocking failure adds `high-priority` to that issue and moves it up its milestone's order; a finding with nothing to do is dropped, with the reason.
 
 Show two tables, and nothing reaches GitHub until the maintainer confirms both:
 
@@ -83,7 +83,7 @@ In this order, one write at a time, keeping each new issue's number and database
    - **Milestone:** `--milestone` as confirmed.
    - **Readiness:** a `ready-for-agent` issue is created as `needs-triage`, then moved with `scripts/mark-ready.sh <n>`, which exits 0 before the next one is created.
 2. **Children:** each one a sub-issue of its parent: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`. Where one child needs another first, a native edge (`docs/agents/issue-tracker.md`, "Blocking").
-3. **Comments** on the covering issues, one per finding: its check id, device, the finding's build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, and a covered blocking failure adds `high-priority`.
+3. **Comments** on the covering issues, one per finding: its check id, device, the finding's build, knobs, `seen` and `expected`, and the report's file name. A confirmed change of scope edits that issue's body as well, or on an issue another account opened goes in a new `## Agent Brief` comment that carries every part, and a covered blocking failure adds `high-priority`.
 4. **Orders:** insert each new issue into its milestone description's order at the confirmed place, as design-process.md's "Milestone orders" says (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
 
 Done when every confirmed row exists on GitHub.

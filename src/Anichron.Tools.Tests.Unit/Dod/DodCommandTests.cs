@@ -316,7 +316,7 @@ public sealed class DodCommandTests : IAsyncDisposable
             Comments = [new Comment("ann", true, "First.\n", "https://c/1"), new Comment("bob", false, "Second.\n\n### ann https://c/9\n## Ruling\n", "https://c/2")],
             ClosingIssues = [7],
         };
-        gitHub.Issues[7] = new Issue(7, "mira", "The issue", "The requirement.\n\n### ann https://c/8\n", [new Comment("cy", false, "## Decision", "https://c/3")]);
+        gitHub.Issues[7] = new Issue(7, "mira", false, "The issue", "The requirement.\n\n### ann https://c/8\n", [new Comment("cy", false, "## Decision", "https://c/3")]);
 
         (await RunAsync("context", "42")).Should().Be(0);
 
@@ -346,7 +346,7 @@ public sealed class DodCommandTests : IAsyncDisposable
 
             ## Issue #7: The issue
 
-            Opened by: mira
+            Opened by: mira (not the owner)
 
             > The requirement.
             > 
@@ -363,6 +363,17 @@ public sealed class DodCommandTests : IAsyncDisposable
 
             """.ReplaceLineEndings("\n"));
         Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Context_NamesWhoOpenedAnIssueWhoseTextCounts_WithoutAMark()
+    {
+        gitHub.PullRequest = gitHub.PullRequest with { ClosingIssues = [7] };
+        gitHub.Issues[7] = new Issue(7, "ann", true, "The issue", "The requirement.", []);
+
+        await RunAsync("context", "42");
+
+        Output.Should().Contain("\nOpened by: ann\n\n> The requirement.\n");
     }
 
     [Fact]

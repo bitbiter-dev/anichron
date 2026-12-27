@@ -46,20 +46,16 @@ tag="sha-${commit:0:length}"
 images=$("$root/scripts/published-images.sh" "$workflow") || die "cannot tell which images $workflow publishes"
 mapfile -t repos < <(cut -f1 <<<"$images")
 
-errors=$(mktemp)
-trap 'rm -f "$errors"' EXIT
-digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' 2>"$errors" | jq -er .digest 2>>"$errors"; }
-
 found=()
 for repo in "${repos[@]}"; do
-  digest=$(digest_of "$namespace/$repo:$tag") || die "$namespace/$repo:$tag is not published. docker: $(cat "$errors")"
+  digest=$("$root/scripts/image-digest.sh" "$namespace/$repo:$tag") || exit 1
   found+=("$repo"$'\t'"$tag"$'\t'"$digest")
   [ -n "$version" ] || continue
-  if existing=$(digest_of "$namespace/$repo:$version"); then
-    [ "$existing" = "$digest" ] \
-      || die "$namespace/$repo:$version already points to $existing, not $digest: an exact version never moves"
-  elif ! grep -q 'not found' "$errors"; then
-    die "cannot tell whether $namespace/$repo:$version exists. docker: $(cat "$errors")"
-  fi
+  existing=$("$root/scripts/image-digest.sh" "$namespace/$repo:$version" 2>&1) || {
+    [ "$?" -eq 3 ] || die "$existing"
+    continue
+  }
+  [ "$existing" = "$digest" ] \
+    || die "$namespace/$repo:$version already points to $existing, not $digest: an exact version never moves"
 done
 printf '%s\n' "${found[@]}"

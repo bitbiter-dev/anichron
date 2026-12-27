@@ -64,14 +64,13 @@ images=$("$root/scripts/release-images.sh" --version "$version" "$commit" "$work
 mapfile -t repos < <(cut -f1 <<<"$images")
 declare -A digests=()
 while IFS=$'\t' read -r repo _ digest; do digests[$repo]="$digest"; done <<<"$images"
-digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
 
 for repo in "${repos[@]}"; do
   digest="${digests[$repo]}"
   for tag_name in "${tags[@]}"; do
     target="$namespace/$repo:$tag_name"
     docker buildx imagetools create -t "$target" "$namespace/$repo@$digest" >&2 || die "cannot tag $target"
-    landed=$(digest_of "$target") || die "cannot read $target back"
+    landed=$("$root/scripts/image-digest.sh" "$target") || die "cannot read $target back"
     [ "$landed" = "$digest" ] || die "$target points to $landed, not $digest"
     say "$target is $digest"
   done

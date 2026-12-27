@@ -48,6 +48,19 @@ public sealed class PhaseLogTests : IAsyncDisposable
     }
 
     [Fact]
+    public void AChunkOfLines_IsReadAsItsCharactersAre()
+    {
+        timeline.Clock.Advance(TimeSpan.FromSeconds(4));
+        log.Write("built\nTests st".AsSpan());
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+        log.Write("arted\nmutants".AsSpan());
+        timeline.Clock.Advance(TimeSpan.FromSeconds(2));
+        log.Write(" will be tested\n".AsSpan());
+
+        EndAfter(3).Should().Equal(new Phase("build", 5), new Phase("tests", 2), new Phase("mutants", 3));
+    }
+
+    [Fact]
     public void ALineInParts_IsReadOnceItEnds()
     {
         After(1, "Tests st");

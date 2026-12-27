@@ -428,9 +428,25 @@ public sealed class ApiServiceRegistrationTests
     [InlineData("0")]
     [InlineData("-0.25")]
     [InlineData("NaN")]
-    public async Task AddAuthServices_AccessTokenMinutesNotAboveZero_FailsAtStart(string minutes)
+    [InlineData("Infinity")]
+    [InlineData("1e300")]
+    [InlineData("0.005")]
+    [InlineData("0.0166")]
+    [InlineData("35791395")]
+    public async Task AddAuthServices_AccessTokenLifetimeUnderASecondOrTooLong_FailsAtStart(string minutes)
         => (await StartAuthServices(new() { ["Jwt:AccessTokenMinutes"] = minutes }).Should().ThrowAsync<OptionsValidationException>())
-            .Which.Failures.Should().Equal("Jwt:AccessTokenMinutes must be above 0.");
+            .Which.Failures.Should().Equal("Jwt:AccessTokenMinutes must give a lifetime of 1 to 2147483647 seconds.");
+
+    [Theory]
+    [InlineData("0.016666666666666666", 1)]
+    [InlineData("35791394.11666667", 2147483647)]
+    public async Task AddAuthServices_ShortestAndLongestAccessTokenLifetime_Start(string minutes, int seconds)
+    {
+        await StartAuthServices(new() { ["Jwt:AccessTokenMinutes"] = minutes }).Should().NotThrowAsync();
+
+        await using var provider = AuthServices(Configuration(new() { ["Jwt:AccessTokenMinutes"] = minutes })).BuildServiceProvider();
+        ((int)provider.GetRequiredService<IOptions<JwtSettings>>().Value.AccessTokenLifetime.TotalSeconds).Should().Be(seconds);
+    }
 
     [Fact]
     public async Task AddAuthServices_FractionOfAMinute_IsTheLifetimeOfTheTokenAndTheMediaCookie()

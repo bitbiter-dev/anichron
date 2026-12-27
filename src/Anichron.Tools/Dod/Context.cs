@@ -166,7 +166,7 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
         {
             var issue = await gitHub.IssueAsync(number, ct);
             Section($"Issue #{issue.Number}: {issue.Title}");
-            Line($"Opened by: {issue.Author}\n");
+            Line($"Opened by: {issue.Author}{OwnerMark(issue.TextCounts)}\n");
             Line(Quoted(issue.Body));
             PrintComments(issue.Comments);
         }
@@ -178,11 +178,13 @@ internal sealed partial class Context(IDodGit git, IDodGitHub gitHub, TextWriter
 
     private static string Quoted(string body) => $"> {body.TrimEnd().ReplaceLineEndings("\n> ")}";
 
+    private static string OwnerMark(bool counts) => counts ? "" : " (not the owner)";
+
     private void PrintComments(IReadOnlyList<Comment> comments)
     {
         foreach (var comment in comments)
         {
-            Line($"### {comment.Author} {comment.Url}{(comment.ByOwner ? "" : " (not the owner)")}");
+            Line($"### {comment.Author} {comment.Url}{OwnerMark(comment.ByOwner)}");
             Line(comment.ByOwner ? comment.Body.TrimEnd() : Quoted(comment.Body));
         }
     }

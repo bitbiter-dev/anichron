@@ -396,8 +396,8 @@ internal sealed class MutationChanged(
         {
             Whole = sweep.Whole,
             Files = sweep.Whole is null ? [.. FilesOf(sweep.Project).Select(file => src + file)] : [],
-            Inputs = InputsOf(sweep.Folder),
-            Results = new SweepReport(root, sweep.Folder).Results,
+            Inputs = () => InputsOf(sweep.Folder),
+            Results = () => new SweepReport(root, sweep.Folder).Results,
         };
         await LineAsync(output, $"== {name}");
         var status = await recorder.StepAsync(step, shown => scripts.SweepAsync(root, sweep.Args, own.FullName, shown, ct), ct);
@@ -430,12 +430,12 @@ internal sealed class MutationChanged(
     {
         var step = new RecordedStep(project ?? "every project", MutationStep.UnitTests, SweepPhases.UnitTests)
         {
-            Inputs = project is null ? ["src"] : InputsOf(project),
+            Inputs = () => project is null ? ["src"] : InputsOf(project),
         };
         return await recorder.StepAsync(step, shown => scripts.UnitTestsAsync(root, project, shown, ct), ct) == 0;
     }
 
-    /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests reads: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include.</summary>
+    /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests is built from: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include. A file a test opens by its path is not among them.</summary>
     /// <param name="folder">The project's folder.</param>
     private IReadOnlyList<string> InputsOf(string folder)
         => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){src}*", .. MutationSetup.BuiltFrom(Src, folder).Select(built => src + built),

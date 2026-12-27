@@ -88,7 +88,7 @@ git_as_mira -C "$checkout" commit --quiet --allow-empty -m 'chore: Start'
 commit=$(git -C "$checkout" rev-parse HEAD)
 short="${commit:0:7}"
 mkdir -p "$checkout/scripts" "$checkout/.github"
-cp "$here"/{release,release-images,release-signature,release-version,published-images}.sh "$checkout/scripts"
+cp "$here"/{release,release-images,release-signature,release-version,published-images,image-digest}.sh "$checkout/scripts"
 signers="$checkout/.github/release-signers"
 
 accepts() { printf '%s namespaces="git" %s\n' "$1" "$(cat "$work/keys/$1.pub")"; }
@@ -283,6 +283,10 @@ rm "$state/images/mira_anichron-worker_sha-$short"
 refuses 'a missing second image is refused before the first is tagged' v1.0.0 "mira/anichron-worker:sha-$short is not published"
 assert_contains 'its message says to rerun once master has published' 'rerun this job once it has published' "$out"
 assert_contains 'its message says to tag another commit if the run failed' 'tag a master commit whose publish succeeded' "$out"
+
+fresh
+touch "$state/images/mira_anichron-worker_sha-$short.unreadable"
+refuses 'an image that cannot be read is refused' v1.0.0 "cannot tell whether mira/anichron-worker:sha-$short exists. docker: ERROR: unauthorized"
 
 fresh
 touch "$state/images/mira_anichron-worker_1.0.0.unreadable"

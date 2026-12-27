@@ -56,6 +56,17 @@ public sealed class FileResultTests
     }
 
     [Fact]
+    public void TheTimesTheReportMeasures_AreSummedInSeconds()
+    {
+        var (first, second) = (Mutant("Killed", "a"), Mutant("Survived", "a"));
+        first["duration"] = 1200.25;
+        second["duration"] = 34.5;
+
+        FileResult.Of(Report(("a.ts", [first, second, Mutant("NoCoverage")])), file => file, (_, _) => true)
+            .Should().Equal(new FileResult("a.ts", 1, 1, 1, 0, 0, 2, Seconds: 1.235));
+    }
+
+    [Fact]
     public void TheTestedMutants_AreAllButTheUncovered()
         => new FileResult("a.ts", 1, 2, 4, 8, 16, 0).Tested.Should().Be(27);
 }

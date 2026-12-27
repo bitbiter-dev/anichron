@@ -10,11 +10,11 @@ internal sealed record RecordedStep(string Project, string Kind, PhaseMarkers Ma
 
     public IReadOnlyList<string> Files { get; init; } = [];
 
-    /// <summary>The pathspecs of the files it reads.</summary>
-    public IReadOnlyList<string> Inputs { get; init; } = [];
+    /// <summary>Lists the pathspecs of the files it is built from, before it starts.</summary>
+    public Func<IReadOnlyList<string>> Inputs { get; init; } = () => [];
 
-    /// <summary>Reads what came of its mutants once it has ended.</summary>
-    public Func<IReadOnlyList<FileResult>> Results { get; init; } = () => [];
+    /// <summary>Called before it starts; what it returns reads what came of its mutants once it has ended.</summary>
+    public Func<Func<IReadOnlyList<FileResult>>> Results { get; init; } = () => () => [];
 
     /// <summary>Where its output goes when no run is recorded, or <c>null</c> for this process's own.</summary>
     public TextWriter? Unrecorded { get; init; }
