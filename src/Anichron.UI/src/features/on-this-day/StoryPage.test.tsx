@@ -4415,6 +4415,7 @@ describe('starring, liking and hiding', () => {
     await toastsLeft();
     expect(screen.getByRole('alertdialog', { name: "Couldn't save" })).toBeVisible();
     expect(screen.getByRole('alertdialog', { name: 'Memory hidden' })).toBeVisible();
+    expect(await axeResults(document.body)).toHaveNoViolations();
     await pushLands();
     expect(segments()).toHaveLength(1);
     fireEvent.click(button('Next'));

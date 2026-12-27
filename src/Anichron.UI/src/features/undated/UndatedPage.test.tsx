@@ -706,6 +706,33 @@ describe('hiding several', () => {
     });
   });
 
+  it('offers Undo for them only, one hidden before staying hidden', async () => {
+    server.use(onePage(...five()), setHiddenAnswers(changed));
+    await openUndated();
+    await openViewer(tileName(30));
+    await hide();
+    await user().keyboard('{Escape}');
+    await startSelecting();
+    await user().click(box(25));
+    await user().click(box(15));
+    await hideSelected();
+    expect(await toast('2 memories hidden')).toBeVisible();
+    await toastsLeft();
+
+    await user().click(screen.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => {
+      expect(allTiles()).toEqual([25, 20, 15, 10].map((day) => tileName(day)));
+    });
+    await waitFor(() => {
+      expect(changed).toEqual([
+        { ids: [id(25), id(15)], hidden: true },
+        { ids: [id(25), id(15)], hidden: false },
+      ]);
+    });
+    expect(sent).toEqual([{ id: id(30), body: { hidden: true } }]);
+  });
+
   it('takes them out again, counting them, when Undo fails', async () => {
     server.use(
       onePage(...five()),

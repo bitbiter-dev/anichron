@@ -654,10 +654,10 @@
         },
         {
           "id": "hidden-removed.leaving-motion",
-          "text": "Unhide two in Hidden, hide two in Undated and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden and Undated brings them back. With Reduce Motion on, all cut.",
+          "text": "Select two in Hidden and unhide them together, do the same with Hide in Undated, and forget one in Removed: each shrinks out and the rest slide into the gap, a section with nothing left shrinking out too; Undo in Hidden and Undated brings them back. With Reduce Motion on, all cut.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": false,
-          "refs": ["#1001"]
+          "refs": ["#1001", "#1364"]
         },
         {
           "id": "hidden-removed.long-press",

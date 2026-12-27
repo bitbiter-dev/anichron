@@ -25,13 +25,19 @@ function leave(shell: HTMLElement, card: HTMLElement, done: () => void) {
   collapsing.onfinish = done;
 }
 
+function refocus(shell: HTMLElement) {
+  if (!shell.contains(document.activeElement)) return;
+  (shell.closest('[role="region"]') as HTMLElement).focus();
+  shell.focus();
+}
+
 export function useLeavingToast(toasts: Toasts, toast: QueuedToast) {
   const leaving = useSyncExternalStore(toasts.leaving.watch, () => toasts.leaving.has(toast));
   const [play] = useState(() => (card: HTMLDivElement | null) => {
     if (!card) return;
     const shell = card.parentElement as HTMLElement;
     leave(shell, card, () => {
-      if (shell.contains(document.activeElement)) shell.focus();
+      refocus(shell);
       toasts.remove(toast.key);
     });
   });

@@ -118,11 +118,16 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
-  it('hands keyboard focus to the toast that replaces it', async () => {
+  it.each([
+    ['its action', undo],
+    ['the toast itself', (text: string) => toast(text) as HTMLElement],
+  ])('hands keyboard focus on %s to the toast that replaces it', async (__, focused) => {
     motion();
     const { show } = await openHome();
     show('story.hidden');
-    focusUndo('Memory hidden');
+    act(() => {
+      focused('Memory hidden').focus();
+    });
     await user().keyboard('{ArrowDown}');
 
     show('hidden.unhidden');
