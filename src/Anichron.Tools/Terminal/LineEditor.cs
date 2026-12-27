@@ -65,15 +65,21 @@ internal sealed class LineEditor(string prompt, string text)
     /// <summary>Puts the cursor after the text, to leave the line.</summary>
     public void MoveToEnd() => cursor = Text.Length;
 
-    /// <summary>What draws the line over how it was last drawn.</summary>
+    /// <summary>What draws the line over how it was last drawn: of a line taller than the terminal, only the rows up to the cursor's that fit.</summary>
     /// <param name="width">The terminal's width, in columns.</param>
-    public string Draw(int width)
+    /// <param name="height">Its height, in rows; 0 when it gives none.</param>
+    public string Draw(int width, int height)
     {
+        var line = prompt + Shown;
         var (row, column) = After(prompt + Shown[..cursor], width);
-        var lastRow = After(prompt + Shown, width).Row;
-        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J").Append(prompt).Append(Shown);
-        drawing.Append(leaveFullRow).Append(Up(lastRow - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
-        drawnRow = row;
+        var rows = Wrapped(line, width).RowStarts;
+        var fitting = Math.Max(1, height);
+        var first = Math.Max(0, row - fitting + 1);
+        var end = Math.Min(first + fitting, rows.Count);
+        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J");
+        drawing.Append(end < rows.Count ? line[rows[first]..rows[end]] : line[rows[first]..] + leaveFullRow);
+        drawing.Append(Up(end - 1 - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
+        drawnRow = row - first;
         return drawing.ToString();
     }
 
@@ -136,14 +142,33 @@ internal sealed class LineEditor(string prompt, string text)
     /// <param name="width">The terminal's width, in columns.</param>
     private static (int Row, int Column) After(string shown, int width)
     {
-        var (row, column) = (0, 0);
-        foreach (var cells in Columns.OfEach(shown))
+        var (rowStarts, column) = Wrapped(shown, width);
+        return (rowStarts.Count - 1, column);
+    }
+
+    /// <summary>Where each row of <paramref name="shown"/> starts in it, and the column after it; after a full last row comes an empty one.</summary>
+    /// <param name="shown">What is drawn.</param>
+    /// <param name="width">The terminal's width, in columns.</param>
+    private static (List<int> RowStarts, int Column) Wrapped(string shown, int width)
+    {
+        List<int> rowStarts = [0];
+        var (at, column) = (0, 0);
+        foreach (var (text, cells) in Columns.OfEach(shown))
         {
             if (column + cells > width)
-                (row, column) = (row + 1, 0);
+                StartRow();
             column += cells;
+            at += text.Length;
         }
 
-        return column >= width ? (row + 1, 0) : (row, column);
+        if (column >= width)
+            StartRow();
+        return (rowStarts, column);
+
+        void StartRow()
+        {
+            rowStarts.Add(at);
+            column = 0;
+        }
     }
 }

@@ -122,15 +122,17 @@ public sealed class LineEditorTests
     public void ALineBreak_IsDrawnAsASign()
         => Drawn("? ", new LineEditor("? ", "a\nbc")).Rows.Should().Equal("above", "? a⏎bc", "");
 
-    private static Screen Drawn(string prompt, LineEditor line, params ConsoleKeyInfo[] keys)
+    private static Screen Drawn(string prompt, LineEditor line, params ConsoleKeyInfo[] keys) => DrawnWithin(24, prompt, line, keys);
+
+    private static Screen DrawnWithin(int height, string prompt, LineEditor line, params ConsoleKeyInfo[] keys)
     {
-        var screen = new Screen(6);
+        var screen = new Screen(6, height);
         screen.Write("above\n" + prompt);
-        screen.Write(line.Draw(6));
+        screen.Write(line.Draw(6, height));
         foreach (var key in keys)
         {
             line.Press(key);
-            screen.Write(line.Draw(6));
+            screen.Write(line.Draw(6, height));
         }
 
         return screen;
@@ -165,6 +167,34 @@ public sealed class LineEditorTests
         screen.Cursor.Should().Be((row, column));
     }
 
+    [Theory]
+    [InlineData("? ", "abcdefghijklmnopqrstuvwx", 0, "klmnop|qrstuv|wx", 3, 2)]
+    [InlineData("? ", "abcdefghijklmnopqrstuvwx", 3, "efghij|klmnop|qrstuv", 3, 5)]
+    [InlineData("? ", "abcdefghijklmnopqrstuvwx", 14, "? abcd|efghij|klmnop", 3, 0)]
+    [InlineData("? ", "abcdefghijklmnopqrstuvwx", 24, "? abcd|efghij|klmnop", 1, 2)]
+    [InlineData("? ", "abcdefghijklmnop", 0, "efghij|klmnop|", 3, 0)]
+    [InlineData("? ", "abcdefghij", 0, "? abcd|efghij|", 3, 0)]
+    [InlineData("\u001b[31m?\u001b[0m ", "abcdefghijklmnopqrst", 5, "? abcd|efghij|klmnop", 3, 5)]
+    [InlineData("\u001b[31m?\u001b[0m ", "abcdefghijklmnopqrst", 0, "efghij|klmnop|qrst", 3, 4)]
+    public void OfALineTallerThanTheScreen_OnlyTheRowsUpToTheCursorsAreDrawn(string prompt, string text, int left, string rows, int row, int column)
+    {
+        var screen = DrawnWithin(3, prompt, new LineEditor(prompt, text), [.. Enumerable.Repeat(Key(ConsoleKey.LeftArrow), left)]);
+
+        screen.Rows.Should().Equal($"above|{rows}".Split('|').AsEnumerable(), "nothing is left above the screen");
+        screen.Cursor.Should().Be((row, column));
+    }
+
+    [Fact]
+    public void OnATerminalThatGivesNoHeight_TheCursorsRowIsDrawn()
+    {
+        var screen = new Screen(6);
+        screen.Write("? ");
+
+        screen.Write(new LineEditor("? ", "abcdef").Draw(6, 0));
+
+        screen.Rows.Should().Equal("ef");
+    }
+
     [Fact]
     public void AShorterLineLeavesNothingOfTheLongerOne()
     {
@@ -182,7 +212,7 @@ public sealed class LineEditorTests
         screen.Cursor.Should().Be((1, 2));
 
         line.MoveToEnd();
-        screen.Write(line.Draw(6));
+        screen.Write(line.Draw(6, 24));
 
         screen.Cursor.Should().Be((2, 4));
     }

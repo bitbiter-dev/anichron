@@ -33,13 +33,16 @@ internal static partial class Columns
         0x1f90c, 0x1f93b, 0x1f93c, 0x1f946, 0x1f947, 0x1fa00, 0x1fa70, 0x1faf9, 0x20000, 0x3fffe,
     ];
 
-    /// <summary>The columns of each character a reader sees, in turn; a colour code is none.</summary>
+    /// <summary>Each character a reader sees, and each colour code, in turn, with its columns; a colour code takes none.</summary>
     /// <param name="text">The text.</param>
-    public static IEnumerable<int> OfEach(string text)
+    public static IEnumerable<(string Text, int Columns)> OfEach(string text)
     {
-        var elements = StringInfo.GetTextElementEnumerator(ControlSequence().Replace(text, ""));
-        while (elements.MoveNext())
-            yield return Of(elements.GetTextElement());
+        for (var at = 0; at < text.Length;)
+        {
+            var element = ControlSequence().Match(text, at) is { Success: true } code ? code.Value : StringInfo.GetNextTextElement(text, at);
+            yield return (element, Of(element));
+            at += element.Length;
+        }
     }
 
     private static int Of(string element)
@@ -55,6 +58,6 @@ internal static partial class Columns
     /// <param name="character">The character.</param>
     private static bool IsWide(int character) => int.IsEvenInteger(Wide.BinarySearch(character));
 
-    [GeneratedRegex(@"\u001b\[[0-?]*[ -/]*[@-~]")]
+    [GeneratedRegex(@"\G\u001b\[[0-?]*[ -/]*[@-~]")]
     private static partial Regex ControlSequence();
 }

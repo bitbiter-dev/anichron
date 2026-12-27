@@ -34,6 +34,8 @@ public sealed class WizardTests : IAsyncDisposable
 
     private string Reports(string name) => Path.Combine(root, name);
 
+    private ScriptedKeys scripted = new();
+
     private Task<int> RunAsync(string reports, params object[] keys) => RunSignalledAsync(reports, null, CancellationToken.None, keys);
 
     private async Task<int> RunSignalledAsync(string reports, string? tick, CancellationToken signal, params object[] keys)
@@ -42,7 +44,8 @@ public sealed class WizardTests : IAsyncDisposable
         git.Calls.Clear();
         await using var writer = new StringWriter();
         var settings = new HandsOnSettings(checks, reports, Path.Combine(root, "home"), tick);
-        var seams = new WizardSeams(new ScriptedKeys(keys), writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, timeline.Clock);
+        scripted = new ScriptedKeys(keys);
+        var seams = new WizardSeams(scripted, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, timeline.Clock);
         var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, ct), writer, signal);
         output = writer.ToString();
         return status;
@@ -772,6 +775,18 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("level"), NewRun() + "q");
 
         output.Should().NotContain("behind origin/master");
+    }
+
+    [Fact]
+    public async Task TheFetchOfMaster_HasTheTerminalToItself()
+    {
+        testbed.Build = testbed.Pulled = /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":"abc"},"worker":{"image":"worker:edge","revision":"w1"}}""";
+        var lent = new List<bool>();
+        git.OnFetch = () => lent.Add(scripted.IsLent);
+
+        await RunAsync(Reports("lent"), NewRun() + "q");
+
+        lent.Should().Equal(true);
     }
 
     [Fact]

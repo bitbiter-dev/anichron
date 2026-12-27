@@ -23,17 +23,20 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
 
     public static TimeSpan Poll => TimeSpan.FromMilliseconds(10);
 
-    /// <summary>How long after its last character the rest of an escape sequence may come.</summary>
-    private static TimeSpan SequenceGap => TimeSpan.FromMilliseconds(50);
+    /// <summary>How long after an Esc the key it belongs to may come.</summary>
+    private static TimeSpan EscGap => TimeSpan.FromMilliseconds(50);
+
+    /// <summary>How long after its last character the rest of an escape sequence may come; within a paste, any time.</summary>
+    private static TimeSpan SequenceGap => TimeSpan.FromSeconds(1);
 
     /// <summary>The next key or paste, or <c>null</c> when none starts by the deadline.</summary>
     /// <param name="deadline">When to give up; <c>null</c> waits for good.</param>
     /// <param name="ct">A signal.</param>
     public async Task<Entry?> NextAsync(DateTimeOffset? deadline, CancellationToken ct)
     {
-        while (deadline is not { } end || await ComesByAsync(end, ct))
+        while (await ComesByAsync(deadline, ct))
         {
-            var (key, sequence) = await ReadAsync(ct);
+            var (key, sequence) = await ReadAsync(pasting: false, ct);
             if (sequence is null)
                 return new Entry(key, null);
             if (sequence == pasteStart)
@@ -46,7 +49,7 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
     private async Task<string> PastedAsync(CancellationToken ct)
     {
         var text = new StringBuilder();
-        while (await ReadAsync(ct) is var (key, sequence) && sequence != pasteEnd)
+        while (await ReadAsync(pasting: true, ct) is var (key, sequence) && sequence != pasteEnd)
         {
             if (sequence is null)
                 text.Append(key.KeyChar);
@@ -56,19 +59,20 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
     }
 
     /// <summary>A key, with Alt when an Esc came right before it; or what follows the start of an escape sequence.</summary>
+    /// <param name="pasting">Whether it is within a paste.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<(ConsoleKeyInfo Key, string? Sequence)> ReadAsync(CancellationToken ct)
+    private async Task<(ConsoleKeyInfo Key, string? Sequence)> ReadAsync(bool pasting, CancellationToken ct)
     {
         var key = await PressedAsync(ct);
-        while (Keystroke.Of(key.KeyChar).IsEscape && await FollowsAsync(ct))
+        while (Keystroke.Of(key.KeyChar).IsEscape && await FollowsAsync(EscGap, pasting, ct))
             key = WithAlt(await PressedAsync(ct));
-        return StartsSequence(key) ? (default, await SequenceAsync(ct)) : (key, null);
+        return StartsSequence(key) ? (default, await SequenceAsync(pasting, ct)) : (key, null);
     }
 
-    private async Task<string> SequenceAsync(CancellationToken ct)
+    private async Task<string> SequenceAsync(bool pasting, CancellationToken ct)
     {
         var sequence = new StringBuilder();
-        while (await FollowsAsync(ct))
+        while (await FollowsAsync(SequenceGap, pasting, ct))
         {
             var key = await PressedAsync(ct);
             if (StartsSequence(key) || key.KeyChar is < ' ' or > '~')
@@ -90,13 +94,14 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock)
     private static ConsoleKeyInfo WithAlt(ConsoleKeyInfo key)
         => new(key.KeyChar, key.Key, key.Modifiers.HasFlag(ConsoleModifiers.Shift), true, key.Modifiers.HasFlag(ConsoleModifiers.Control));
 
-    private Task<bool> FollowsAsync(CancellationToken ct) => ComesByAsync(clock.GetUtcNow() + SequenceGap, ct);
+    private Task<bool> FollowsAsync(TimeSpan gap, bool pasting, CancellationToken ct)
+        => ComesByAsync(pasting ? null : clock.GetUtcNow() + gap, ct);
 
-    private async Task<bool> ComesByAsync(DateTimeOffset deadline, CancellationToken ct)
+    private async Task<bool> ComesByAsync(DateTimeOffset? deadline, CancellationToken ct)
     {
-        while (next is null && !console.KeyAvailable)
+        while (deadline is { } end && next is null && !console.KeyAvailable)
         {
-            if (clock.GetUtcNow() >= deadline)
+            if (clock.GetUtcNow() >= end)
                 return false;
             await Task.Delay(Poll, clock, ct);
         }

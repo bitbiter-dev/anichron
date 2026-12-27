@@ -135,10 +135,25 @@ public sealed class KeysTests : IAsyncDisposable
         screen.Cursor.Should().Be((2, 0));
     }
 
-    /// <summary>Lets as much time pass as keys wait for the rest of an escape sequence.</summary>
-    private async Task NothingFollowsAsync()
+    [Fact]
+    public async Task TerminalKeys_ALineTallerThanTheTerminal_LeavesNothingAboveItsRows()
     {
-        for (var waited = TimeSpan.Zero; waited < TimeSpan.FromMilliseconds(50); waited += KeyPresses.Poll)
+        var console = new FakeConsole("abcdefghijklmno\r") { Width = 6, Height = 2 };
+        await using var output = new StringWriter();
+        await output.WriteAsync("? ".AsMemory(), TestContext.Current.CancellationToken);
+
+        await BoundedAsync(LineAsync(await TerminalKeys.OpenAsync(console, output, timeline.Clock), prompt: "? "));
+
+        var screen = new Screen(6, 2);
+        screen.Write(output.ToString());
+        screen.Rows.Should().Equal("efghij", "klmno", "");
+    }
+
+    /// <summary>Lets time pass without a key: by default as much as an Esc waits for one that belongs to it.</summary>
+    /// <param name="milliseconds">How much.</param>
+    private async Task NothingFollowsAsync(int milliseconds = 50)
+    {
+        for (var waited = TimeSpan.Zero; waited < TimeSpan.FromMilliseconds(milliseconds); waited += KeyPresses.Poll)
         {
             await timeline.ExpectAsync(new TimerArmed(KeyPresses.Poll));
             timeline.Clock.Advance(KeyPresses.Poll);
@@ -207,7 +222,7 @@ public sealed class KeysTests : IAsyncDisposable
     {
         var console = new FakeConsole("a\u001b[") { Later = "b\r" };
         var line = LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock), canGoBack: true);
-        await NothingFollowsAsync();
+        await NothingFollowsAsync(1000);
 
         (await BoundedAsync(line)).Should().Be(new Line("ab", false));
     }
@@ -228,6 +243,32 @@ public sealed class KeysTests : IAsyncDisposable
 
         (await BoundedAsync(LineAsync(keys, canGoBack: true))).Should().Be(new Line("aone\n\ntwo\n!", false));
         (await BoundedAsync(keys.ReadKeyAsync(null, TestContext.Current.CancellationToken))).Should().Be(Keystroke.Of('s'));
+    }
+
+    [Theory]
+    [InlineData("\u001b", "[201~!\r")]
+    [InlineData("\u001b[", "201~!\r")]
+    [InlineData("\u001b[20", "1~!\r")]
+    public async Task TerminalKeys_APasteWhoseEndComesInTwoParts_WaitsForTheRest_HoweverLate(string first, string rest)
+    {
+        var console = new FakeConsole($"\u001b[200~one{first}") { Later = rest };
+
+        (await BoundedAsync(LineAsync(await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock)))).Should().Be(new Line("one!", false));
+    }
+
+    [Theory]
+    [InlineData("\u001b[", "200~y\r\u001b[201~s")]
+    [InlineData("\u001b[20", "0~y\r\u001b[201~s")]
+    public async Task TerminalKeys_APasteWhoseStartComesInTwoParts_IsNoKey(string first, string rest)
+    {
+        var console = new FakeConsole(first);
+        var read = (await TerminalKeys.OpenAsync(console, TextWriter.Null, timeline.Clock)).ReadKeyAsync(null, TestContext.Current.CancellationToken);
+        await NothingFollowsAsync(990);
+        await timeline.ExpectAsync(new TimerArmed(KeyPresses.Poll));
+        console.Press(rest);
+        timeline.Clock.Advance(KeyPresses.Poll);
+
+        (await BoundedAsync(read)).Should().Be(Keystroke.Of('s'));
     }
 
     [Theory]
@@ -266,6 +307,29 @@ public sealed class KeysTests : IAsyncDisposable
         await FluentActions.Awaiting(() => keys.LendAsync(() => Task.FromException<int>(new IOException()))).Should().ThrowAsync<IOException>();
 
         output.ToString().Should().EndWith("\u001b[?2004l\u001b[?2004h");
+    }
+
+    [Fact]
+    public async Task TerminalKeys_ResumedAfterCtrlZ_MarkPastesAgain_ButNotForAProgramTheyAreLentTo()
+    {
+        var console = new FakeConsole("");
+        await using var output = new StringWriter();
+        await using (var keys = await TerminalKeys.OpenAsync(console, output, timeline.Clock))
+        {
+            console.Resume();
+            await output.WriteAsync(",".AsMemory(), TestContext.Current.CancellationToken);
+            await keys.LendAsync(() =>
+            {
+                console.Resume();
+                return Task.FromResult(0);
+            });
+            await output.WriteAsync(",".AsMemory(), TestContext.Current.CancellationToken);
+            console.Resume();
+        }
+
+        console.Resume();
+        output.ToString().Should().Be(
+            "\u001b[?2004h\u001b[?2004h,\u001b[?2004l\u001b[?2004l\u001b[?2004h,\u001b[?2004h\u001b[?2004l");
     }
 
     [Fact]
@@ -326,9 +390,10 @@ public sealed class KeysTests : IAsyncDisposable
         (await BoundedAsync(late)).Should().Be(Keystroke.Timeout);
     }
 
-    private sealed class FakeConsole : IConsole
+    private sealed class FakeConsole : IConsole, IDisposable
     {
         private readonly Queue<ConsoleKeyInfo> waiting = new();
+        private Action onResume = () => { };
 
         public FakeConsole(string keys) => Press(keys);
 
@@ -340,6 +405,8 @@ public sealed class KeysTests : IAsyncDisposable
 
         public int Width { get; init; } = 80;
 
+        public int Height { get; init; } = 24;
+
         /// <summary>The keys that come only once a read blocks for them.</summary>
         public string Later { get; init; } = "";
 
@@ -349,6 +416,18 @@ public sealed class KeysTests : IAsyncDisposable
                 Press(Later);
             return waiting.Dequeue();
         }
+
+        public IDisposable OnResume(Action resumed)
+        {
+            onResume = resumed;
+            return this;
+        }
+
+        /// <summary>Goes on after Ctrl-Z, as <c>fg</c> makes it.</summary>
+        public void Resume() => onResume();
+
+        /// <summary>Ends what <see cref="OnResume"/> started.</summary>
+        public void Dispose() => onResume = () => { };
 
         public void Press(params object[] keys)
         {

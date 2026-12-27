@@ -106,9 +106,13 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
 
     public int? Behind { get; set; } = 0;
 
+    /// <summary>Runs as a fetch, which may ask at the terminal, does.</summary>
+    public Action OnFetch { get; set; } = () => { };
+
     public async Task<bool> FetchMasterAsync(CancellationToken ct)
     {
         await Task.Yield();
+        OnFetch();
         Calls.Add("fetch");
         return !FetchFails;
     }
