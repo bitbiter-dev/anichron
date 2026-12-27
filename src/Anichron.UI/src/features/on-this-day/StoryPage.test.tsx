@@ -3739,6 +3739,28 @@ describe('a second finger in a story', () => {
 
     expect(showing()).toBe(preview(ids.a2021));
   });
+
+  it('works as usual once the browser has cancelled the first', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+    fireEvent.pointerCancel(middle(), firstFinger);
+
+    await secondFinger(elsewhere).tap(button('Next'));
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
+
+  it('works as usual after a lift that never came, once a new first finger lands', async () => {
+    await openMiddleYear();
+    fireEvent.pointerDown(middle(), firstFinger);
+
+    const landed = { ...firstFinger, pointerId: 5 };
+    fireEvent.pointerDown(button('Next'), landed);
+    fireEvent.pointerUp(button('Next'), landed);
+    await advance(100);
+
+    expect(showing()).toBe(preview(ids.a2021));
+  });
 });
 
 describe('pausing a story', () => {

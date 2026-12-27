@@ -16,6 +16,7 @@ import {
   setHiddenAnswers,
 } from '../../test/handlers/hidden';
 import { drag, swipe } from '../../test/drag';
+import { listen } from '../../shared/listen';
 import { secondFinger } from '../../test/second-finger';
 import { keptSource } from '../../test/object-urls';
 import { proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
@@ -635,6 +636,28 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent('Taken Nov 1, 2019');
     await user().click(zone('Next'));
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
+  });
+
+  it("does not end the first finger's hold with a second one after more memories load", async () => {
+    const next = hold();
+    server.use(laterPagesAfter(next.until, [hidden(1, at(11, 18))], [hidden(2, at(11, 17))]));
+    await openHidden();
+    await openViewer(tileName(1));
+    const first = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+    const unhide = () => within(viewer()).queryByRole('button', { name: 'Unhide' });
+    fireEvent.pointerDown(middle(), first);
+    await advance(600);
+    next.release();
+    await waitFor(() => {
+      expect(neighbours()).toHaveLength(1);
+    });
+
+    await secondFinger({ clientX: 700, clientY: 300 }).tap(zone('Next'));
+    expect(unhide()).toBeNull();
+
+    fireEvent.pointerUp(middle(), first);
+    await advance(0);
+    expect(unhide()).toBeVisible();
   });
 
   it('hides its controls while held', async () => {
@@ -1612,6 +1635,20 @@ describe('painting a run of tiles', () => {
 
       fireEvent.pointerMove(document.body, onTile(3, 'touch'));
       expect(checkedTiles()).toEqual(names(2, 3));
+    });
+
+    it('stops listening once the page is left, even with the first still down', async () => {
+      server.use(onePage(...sixOverTwoHeadings()));
+      const { router } = await openHidden();
+      fireEvent.pointerDown(tile(tileName(1)), onTile(1, 'touch'));
+      await act(() => router.navigate({ to: '/settings' }));
+      const pressed = vi.fn();
+      const stop = listen(document.body, 'pointerdown', pressed);
+
+      secondFinger(onTile(6)).down(document.body);
+      stop();
+
+      expect(pressed).toHaveBeenCalledTimes(1);
     });
 
     it('takes the next touch once the first has lifted, even while the second rests', async () => {

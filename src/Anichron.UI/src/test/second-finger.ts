@@ -12,19 +12,20 @@ interface Place {
 
 export function secondFinger({ clientX, clientY }: Place, pointerId = 2) {
   const at = { ...finger, clientX, clientY, pointerId };
+  const down = (target: Element) => fireEvent.pointerDown(target, at);
+  const lift = async (target: Element) => {
+    fireEvent.pointerUp(target, at);
+    await advance(pressMilliseconds);
+  };
   return {
-    down: (target: Element) => fireEvent.pointerDown(target, at),
+    down,
+    lift,
     move: (to: Place) =>
       fireEvent.pointerMove(document.body, { ...at, clientX: to.clientX, clientY: to.clientY }),
     cancel: () => fireEvent.pointerCancel(document.body, at),
-    lift: async (target: Element) => {
-      fireEvent.pointerUp(target, at);
-      await advance(pressMilliseconds);
-    },
     tap: async (target: Element) => {
-      fireEvent.pointerDown(target, at);
-      fireEvent.pointerUp(target, at);
-      await advance(pressMilliseconds);
+      down(target);
+      await lift(target);
     },
   };
 }

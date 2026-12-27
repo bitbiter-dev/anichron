@@ -1,7 +1,6 @@
 import { type PointerEvent, useState } from 'react';
 import { createFirstFinger } from './first-finger';
 import { lockPixels } from './frames';
-import { listen } from './listen';
 import { reducesMotion } from './reduced-motion';
 
 const edgePixels = 80;
@@ -109,15 +108,11 @@ function createDrag<Base>() {
       stop: () => undefined,
     };
     const stops = [
-      listen(
-        window,
-        'pointermove',
-        finger.own((event) => {
-          move(current, event);
-        }),
-      ),
-      listen(window, 'pointerup', finger.own(end)),
-      listen(window, 'pointercancel', finger.own(end)),
+      finger.listen('pointermove', (event) => {
+        move(current, event);
+      }),
+      finger.listen('pointerup', end),
+      finger.listen('pointercancel', end),
     ];
     // Stryker disable next-line ObjectLiteral
     window.addEventListener('touchmove', holdTouch, { passive: false });
@@ -134,20 +129,16 @@ function createDrag<Base>() {
       for (const stop of stops) stop();
     };
     stops.push(
-      listen(
-        window,
-        'pointermove',
-        finger.own((event) => {
-          const way = slideOf(event.clientX - x, event.clientY - y);
-          if (way === null) return;
-          quit();
-          if (way === 'scroll') return;
-          begin(target, target.begin(index), index, x, y);
-          move(drag as Drag<Base>, event);
-        }),
-      ),
-      listen(window, 'pointerup', finger.own(quit)),
-      listen(window, 'pointercancel', finger.own(quit)),
+      finger.listen('pointermove', (event) => {
+        const way = slideOf(event.clientX - x, event.clientY - y);
+        if (way === null) return;
+        quit();
+        if (way === 'scroll') return;
+        begin(target, target.begin(index), index, x, y);
+        move(drag as Drag<Base>, event);
+      }),
+      finger.listen('pointerup', quit),
+      finger.listen('pointercancel', quit),
     );
   }
 

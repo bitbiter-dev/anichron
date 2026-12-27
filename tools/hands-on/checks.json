@@ -328,7 +328,7 @@
         },
         {
           "id": "story.second-finger",
-          "text": "Drag a memory a little sideways and rest there, then pull one down a little and rest there: meanwhile taps, holds and swipes with a second finger do nothing. Lift the first finger: the next tap works. The same in a burst's frames and in Hidden.",
+          "text": "Drag a memory a little sideways and rest there, then pull one down a little and rest there: meanwhile taps, holds and swipes with a second finger do nothing. Lift the first finger: the next tap works. The same in a burst's frames.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#1362"]
@@ -611,10 +611,10 @@
         },
         {
           "id": "hidden-removed.hidden-list",
-          "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes.",
+          "text": "Hidden lists the memories just hidden under Today; open one: it plays in the viewer, a swipe moves to the next, and Close closes. While one finger drags a memory, a second one does nothing.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#613"]
+          "refs": ["#613", "#1362"]
         },
         {
           "id": "hidden-removed.unhide-one",
