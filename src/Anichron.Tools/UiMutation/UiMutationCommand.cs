@@ -38,7 +38,7 @@ internal static class UiMutationCommand
         var seeder = new Seeder(seams.Repository, seams.Actions, setup, paths, ct);
         var measurement = new Measurement(seams.Repository, seeder, setup, paths, ct);
         var rest = arguments.Skip(1).ToList();
-        var stryker = new Run(seams.Scripts, paths, measurement, seams.Recorder, log, ct);
+        var stryker = new Run(seams.Scripts, paths, measurement, seams.Recorder, output, log, ct);
         return arguments switch
         {
             ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output, ct),
@@ -166,10 +166,11 @@ internal static class UiMutationCommand
     /// <param name="paths">The checkout.</param>
     /// <param name="measurement">The baseline it measures.</param>
     /// <param name="recorder">Records each pass of a recorded run.</param>
-    /// <param name="log">Where it names the re-run.</param>
+    /// <param name="output">Where StrykerJS's output goes when no run is recorded.</param>
+    /// <param name="log">Where it names the re-run and a failed initial test run.</param>
     /// <param name="ct">Kills the run.</param>
     private sealed class Run(
-        IUiScripts scripts, UiPaths paths, Measurement measurement, RunRecorder recorder, TextWriter log, CancellationToken ct)
+        IUiScripts scripts, UiPaths paths, Measurement measurement, RunRecorder recorder, TextWriter output, TextWriter log, CancellationToken ct)
     {
         public IUiScripts Scripts => scripts;
 
@@ -256,10 +257,19 @@ internal static class UiMutationCommand
                     .Select(mutant => $"{file.Key} {mutant["mutatorName"]} {mutant["replacement"]} {mutant["location"]?.ToJsonString()}"))
                 .ToHashSet(StringComparer.Ordinal);
 
-        private Task<int> PassAsync(IReadOnlyList<string> arguments, RecordedStep pass)
+        private async Task<int> PassAsync(IReadOnlyList<string> arguments, RecordedStep pass)
         {
             measurement.Baseline.Pin();
-            return recorder.StepAsync(pass, shown => scripts.StrykerAsync(paths, arguments, shown, ct), ct);
+            var seed = Random.Shared.Next();
+            await using var logged = new StringWriter();
+            InitialRunFailure? Failure() => StrykerLog.FailureOfInitialRun(logged.ToString(), seed);
+            var status = await recorder.StepAsync(
+                pass with { InitialRunFailure = Failure },
+                shown => scripts.StrykerAsync(paths, arguments, new TeeWriter(shown ?? output, logged), seed, ct),
+                ct);
+            if (Failure() is { } failure)
+                await log.WriteLineAsync($"the initial test run failed: {string.Join("; ", [failure.Kind, .. failure.Tests])}; shuffle seed: {failure.Seed}");
+            return status;
         }
     }
 

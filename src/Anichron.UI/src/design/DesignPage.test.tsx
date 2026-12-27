@@ -4,7 +4,8 @@ import { expect, it } from 'vitest';
 import tokens from '../shared/ui/tokens.css?raw';
 import { advance, user } from '../test/time';
 import { toastsLeft } from '../test/toasts';
-import { DesignApp } from './DesignApp';
+import { DesignApp, DesignFrame } from './DesignApp';
+import { Motion } from './Motion';
 import { pinnedEntries } from './pinned-entries';
 
 async function renderDesignPage() {
@@ -13,13 +14,20 @@ async function renderDesignPage() {
   expect(await screen.findByRole('heading', { level: 1, name: 'Anichron design' })).toBeVisible();
 }
 
-const motion = () =>
-  screen.getByRole('heading', { level: 2, name: 'Motion' }).parentElement as HTMLElement;
+async function renderMotion() {
+  paintsBlurhashes();
+  const page = () => (
+    <section aria-label="Motion">
+      <Motion />
+    </section>
+  );
+  render(<DesignFrame page={page} />);
+  expect(await screen.findByRole('region', { name: 'Motion' })).toBeVisible();
+}
 
-const replayedToasts = () => {
-  const page = screen.getByRole('heading', { level: 1, name: 'Anichron design' }).parentElement;
-  return screen.queryAllByRole('alertdialog').filter((toast) => !page?.contains(toast));
-};
+const motion = () => screen.getByRole('region', { name: 'Motion' });
+
+const replayedToasts = () => screen.queryAllByRole('alertdialog');
 
 const replay = async (name: string) => {
   await user().click(within(motion()).getByRole('button', { name: `Replay ${name}` }));
@@ -28,16 +36,23 @@ const replay = async (name: string) => {
 it('renders every section of the design page', async () => {
   await renderDesignPage();
 
-  for (const section of ['Palette', 'Glass', 'Floating glass', 'Motion', 'Components'])
-    expect(screen.getByRole('heading', { level: 2, name: section })).toBeVisible();
+  const headings = screen.getAllByRole('heading', { level: 2 });
+  const titled = (section: string) => headings.filter((title) => title.textContent === section);
+  for (const section of ['Palette', 'Glass', 'Floating glass', 'Motion', 'Components']) {
+    expect(titled(section), section).toHaveLength(1);
+    expect(titled(section)[0], section).toBeVisible();
+  }
+  const replays = titled('Motion')[0]?.parentElement as HTMLElement;
+  expect(within(replays).getByText('Replay star')).toBeVisible();
 });
 
 it('shows every pinned entry in its section, in both themes', async () => {
   await renderDesignPage();
+  const headings = screen.getAllByRole('heading', { level: 4 });
 
   for (const key of Object.keys(pinnedEntries())) {
     const [section, name] = key.split(' / ') as [string, string];
-    const sections = screen.getAllByRole('heading', { level: 4, name: section });
+    const sections = headings.filter((title) => title.textContent === section);
     expect(sections, key).toHaveLength(2);
     for (const heading of sections)
       expect(within(heading.parentElement as HTMLElement).getByText(name), key).toBeVisible();
@@ -45,7 +60,7 @@ it('shows every pinned entry in its section, in both themes', async () => {
 });
 
 it('replays the tick shrinking away and popping back in', async () => {
-  await renderDesignPage();
+  await renderMotion();
   expect(within(motion()).getByText('Selected')).toBeVisible();
 
   await replay('pop and shrink');
@@ -55,7 +70,7 @@ it('replays the tick shrinking away and popping back in', async () => {
 });
 
 it('replays the switch flipping', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const toggle = () => within(motion()).getByRole('switch', { name: 'Year change' });
   expect(toggle()).toBeChecked();
 
@@ -66,7 +81,7 @@ it('replays the switch flipping', async () => {
 });
 
 it('replays the opening pop from the start', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const frame = () => motion().querySelector('[data-pop]');
   const first = frame();
 
@@ -77,7 +92,7 @@ it('replays the opening pop from the start', async () => {
 });
 
 it('replays the landing spring, which waits for its first replay', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const landing = () => motion().querySelector('[data-landing]');
   expect(landing()).toBeNull();
 
@@ -92,7 +107,7 @@ const block = (name: string) =>
     .closest('.flex-col') as HTMLElement;
 
 it('spins the star in with thrown stars, turns down a press while it plays, and bursts it when taken back', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const star = () => within(block('star')).getByRole('button', { name: 'star', pressed: true });
   const particles = () => block('star').querySelectorAll('[data-particle="starred"]');
 
@@ -116,7 +131,7 @@ it('spins the star in with thrown stars, turns down a press while it plays, and 
 });
 
 it('beats the heart on, and breaks it when taken back', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const heart = () => block('like').querySelector<SVGElement>('.reaction-icon');
   const shards = () => block('like').querySelectorAll('[data-shard]');
 
@@ -135,7 +150,7 @@ it('beats the heart on, and breaks it when taken back', async () => {
 });
 
 it('swells and blinks the eye on hide, from Replay or the eye itself', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const eye = () =>
     within(block('hide')).getByRole('button', { name: 'hide' }).firstElementChild as HTMLElement;
 
@@ -152,7 +167,7 @@ it('swells and blinks the eye on hide, from Replay or the eye itself', async () 
 });
 
 it('replays the reaction sample from the start', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const sample = () => within(motion()).getByTestId('reaction-sample');
   const selected = () => sample().querySelectorAll('.reaction-on');
   await advance(550);
@@ -165,7 +180,7 @@ it('replays the reaction sample from the start', async () => {
 });
 
 it('opens the dropdown on its chosen kind, with no replay of its own', async () => {
-  await renderDesignPage();
+  await renderMotion();
   expect(within(motion()).queryByRole('button', { name: 'Replay sheet' })).toBeNull();
 
   await user().click(within(motion()).getByRole('button', { name: /Kind$/ }));
@@ -176,7 +191,7 @@ it('opens the dropdown on its chosen kind, with no replay of its own', async () 
 });
 
 it('replays the error, alert and status rising in', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const shown = () => within(motion()).getByText('Fill in this field.');
   const before = shown();
 
@@ -189,7 +204,7 @@ it('replays the error, alert and status rising in', async () => {
 });
 
 it('replays the dialog sheeting in, and out on either button', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const dialog = () => screen.queryByRole('alertdialog', { name: 'Remove /data/originals/mira?' });
   expect(dialog()).toBeNull();
 
@@ -204,7 +219,7 @@ it('replays the dialog sheeting in, and out on either button', async () => {
 });
 
 it('replays the update notice rising in, and out on either button', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const notice = () => screen.queryByRole('dialog', { name: 'A new version is available' });
   expect(notice()).toBeNull();
 
@@ -219,7 +234,7 @@ it('replays the update notice rising in, and out on either button', async () => 
 });
 
 it('opens the info bubble from its button, with no replay of its own', async () => {
-  await renderDesignPage();
+  await renderMotion();
   expect(within(motion()).queryByRole('button', { name: 'Replay info sheet' })).toBeNull();
 
   await user().click(within(motion()).getByRole('button', { name: 'What is this?' }));
@@ -230,7 +245,7 @@ it('opens the info bubble from its button, with no replay of its own', async () 
 });
 
 it('replays the skeleton giving way to rows that fade in', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const rows = () => within(motion()).queryByRole('list', { name: 'Folders' });
   expect(rows()).toBeVisible();
 
@@ -245,7 +260,7 @@ it('replays the skeleton giving way to rows that fade in', async () => {
 });
 
 it('replays a tile shrinking out of the grid and coming back', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const tiles = () =>
     within(motion())
       .getAllByRole('button', { name: /^Photo \d$/ })
@@ -262,7 +277,7 @@ it('replays a tile shrinking out of the grid and coming back', async () => {
 });
 
 it('replays the action bar rising in and its count popping', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const bar = () => screen.queryByRole('button', { name: /^Unhide \d$/ });
   expect(bar()).toBeNull();
 
@@ -278,7 +293,7 @@ it('replays the action bar rising in and its count popping', async () => {
 });
 
 it('replays two toasts sheeting in, then the older shrinking out of the stack', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const toasts = () => replayedToasts().map((toast) => toast.textContent);
 
   await replay('toast sheet and shrink');
@@ -300,7 +315,7 @@ it('replays two toasts sheeting in, then the older shrinking out of the stack', 
 });
 
 it('lets a replay within the second start afresh, the first one closing nothing', async () => {
-  await renderDesignPage();
+  await renderMotion();
   const toasts = replayedToasts;
 
   await replay('toast sheet and shrink');

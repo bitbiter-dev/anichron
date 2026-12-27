@@ -80,7 +80,8 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
             var results = readResults is null ? null : await TryAsync(() => Task.FromResult(readResults()));
             var recorded = new MutationStep(
                 step.Project, step.Kind, step.Whole, step.Files, inputs, spent, used, await samples ?? [], results ?? [], exitCode,
-                uncommitted is null || uncommittedAfter is null ? null : [.. uncommitted.Union(uncommittedAfter).Order(StringComparer.Ordinal)]);
+                uncommitted is null || uncommittedAfter is null ? null : [.. uncommitted.Union(uncommittedAfter).Order(StringComparer.Ordinal)],
+                step.InitialRunFailure());
             await SaveAsync(open, open.Run with { Steps = [.. open.Run.Steps, recorded] });
         }
 
