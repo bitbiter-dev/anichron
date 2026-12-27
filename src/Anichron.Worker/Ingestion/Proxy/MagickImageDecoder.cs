@@ -85,11 +85,10 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
         }
         catch (MagickErrorException ex) when (BlamesTheProfile(ex))
         {
-            image.RemoveProfile("icc");
         }
     }
 
-    private static bool BlamesTheProfile(MagickErrorException error)
+    internal static bool BlamesTheProfile(MagickErrorException error)
         => error.Message.StartsWith("ColorspaceColorProfileMismatch", StringComparison.Ordinal)
             || error.Message.StartsWith("UnableToCreateColorTransform", StringComparison.Ordinal);
 

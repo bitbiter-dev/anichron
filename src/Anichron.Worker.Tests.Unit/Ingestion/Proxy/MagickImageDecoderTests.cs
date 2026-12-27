@@ -215,6 +215,13 @@ public sealed class MagickImageDecoderTests
     public void BlamesTheFile_ImageError_OnlyForASizeOfNothing(string message, bool blamed)
         => MagickImageDecoder.BlamesTheFile(new MagickImageErrorException(message)).Should().Be(blamed);
 
+    [Theory]
+    [InlineData("ColorspaceColorProfileMismatch `icc' @ error/profile.c/ProfileImage/1102", true)]
+    [InlineData("UnableToCreateColorTransform `icc' @ error/profile.c/ProfileImage/1457", true)]
+    [InlineData("NegativeOrZeroImageSize `' @ error/image.c/SetImageExtent/2690", false)]
+    public void BlamesTheProfile_OnlyForAProfileThatCannotBeApplied(string message, bool blamed)
+        => MagickImageDecoder.BlamesTheProfile(new MagickImageErrorException(message)).Should().Be(blamed);
+
     [Fact]
     public Task DecodeAsync_TiffTagWithADamagedCount_ThrowsUnreadableAsync()
         => ShouldBeBlamedAsync(
