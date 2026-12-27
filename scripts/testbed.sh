@@ -90,8 +90,8 @@
 #
 # For scripts/hands-on.sh: `cases` prints the checklist's case ids and `arities`
 # the commands a check may run, both without the generator image. `links <case>...`,
-# on a running testbed, prints each case's links from testbed/CHECKLIST.md, and a
-# single link's QR code when qrencode is installed.
+# on a running testbed, does step 7 again and prints each case's links from
+# testbed/CHECKLIST.md, and a single link's QR code when qrencode is installed.
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
