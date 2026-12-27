@@ -14,7 +14,7 @@ internal sealed record HandsOnSeams(IConsole Console, TextWriter Output, TextWri
 internal static class HandsOnCommand
 {
     /// <summary>
-    /// Runs the wizard, or validates the checks file with <c>check</c>, or prints <see cref="Floor.Read"/> with
+    /// Runs the wizard, or validates the checks with <c>check</c>, or prints <see cref="Floor.Read"/> with
     /// <c>floor</c>; returns the exit code.
     /// </summary>
     /// <param name="arguments">What <c>scripts/hands-on.sh</c> was given.</param>

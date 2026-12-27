@@ -4,163 +4,279 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.HandsOn;
 
-/// <summary>What <c>tools/hands-on/checks.json</c> holds (tools/hands-on/README.md).</summary>
-/// <param name="Devices">The devices, in the file's order.</param>
-/// <param name="Areas">The areas, in the file's order.</param>
-internal sealed record Checklist(IReadOnlyList<Device> Devices, IReadOnlyList<Area> Areas);
-
-internal sealed record Device(string Id, string Name);
-
-internal sealed record Area(string Id, string Name, string Summary, string StartIn, string TapAround)
-{
-    public IReadOnlyList<Check> Checks { get; init; } = [];
-
-    public IReadOnlyList<IReadOnlyList<string>> Setup { get; init; } = [];
-
-    public IReadOnlyList<IReadOnlyList<string>> Reset { get; init; } = [];
-}
-
-internal sealed record Check(string Id, string Text, bool Blocking)
-{
-    public IReadOnlyList<string> Devices { get; init; } = [];
-
-    public IReadOnlyList<string> Refs { get; init; } = [];
-
-    public IReadOnlyList<string>? Command { get; init; }
-
-    /// <summary>The ids of the testbed cases its text names.</summary>
-    public IReadOnlyList<string> Cases { get; init; } = [];
-
-    /// <summary>The seconds its timer counts down; 0 without one.</summary>
-    public int Wait { get; init; }
-
-    /// <summary>It names why it can't be made fast, and is never asked.</summary>
-    public bool NotCovered { get; init; }
-}
-
-/// <summary>Reads <c>tools/hands-on/checks.json</c> and holds its rules (tools/hands-on/README.md).</summary>
+/// <summary>Reads the index and the area files of <c>tools/hands-on/</c> and holds their rules (tools/hands-on/README.md).</summary>
 internal static partial class Checks
 {
     private const string anythingElse = ".anything-else";
 
-    private static (string Name, string Type)[] AreaFields
-        => [("id", "string"), ("name", "string"), ("summary", "string"), ("startIn", "string"), ("tapAround", "string"), ("checks", "array")];
+    private const int doWords = 30;
 
-    private static (string Name, string Type)[] CheckFields
-        => [("id", "string"), ("text", "string"), ("devices", "array"), ("blocking", "boolean"), ("refs", "array")];
+    private const int seeWords = 25;
+
+    private const string text = "a string";
+
+    private const string list = "an array";
+
+    private const string flag = "a boolean";
+
+    private static (string Name, string Type)[] ConditionFields => [("id", text), ("name", text), ("set", text), ("unset", text)];
+
+    private static (string Name, string Type)[] AreaFields
+        => [("id", text), ("name", text), ("summary", text), ("startIn", text), ("tapAround", text), ("steps", list)];
+
+    private static (string Name, string Type)[] StepFields => [("do", text), ("checks", list)];
+
+    private static (string Name, string Type)[] CheckFields => [("id", text), ("see", text)];
+
+    private static (string Name, string Type)[] SharedFields => [("devices", list), ("refs", list), ("blocking", flag)];
 
     /// <summary>What an area ends with, recorded as if it were a check.</summary>
-    /// <param name="areaId">The area.</param>
-    public static Check AnythingElse(string areaId) => new(areaId + anythingElse, "Anything else?", Blocking: false);
+    /// <param name="area">The area.</param>
+    public static Check AnythingElse(Area area) => new(area.Id + anythingElse, area.TapAround, "Anything else?", Blocking: false);
 
-    /// <summary>Reads the checks file, once it breaks no rule.</summary>
-    /// <param name="path">The file.</param>
-    /// <param name="testbed">Lists the commands and cases a check may name.</param>
+    /// <summary>Reads the index and the area files beside it, once they break no rule.</summary>
+    /// <param name="path">The index.</param>
+    /// <param name="testbed">Lists the commands and cases a step and its checks may name.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">It could not be read, or names each rule it breaks.</exception>
+    /// <exception cref="ToolStopException">A file could not be read, or names each rule they break.</exception>
     public static async Task<Checklist> ReadAsync(string path, ITestbed testbed, CancellationToken ct)
     {
-        JsonNode? checks;
-        try
-        {
-            checks = JsonNode.Parse(await File.ReadAllTextAsync(path, ct));
-        }
-        catch (Exception e) when (e is JsonException or IOException)
-        {
-            throw new ToolStopException($"{path} is not valid JSON");
-        }
+        var index = await ParseAsync(path, ct);
+        var folder = Path.Combine(Path.GetDirectoryName(path)!, "areas");
+        var areas = new Dictionary<string, JsonNode?>();
+        foreach (var file in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
+            areas[Path.GetFileNameWithoutExtension(file)] = await ParseAsync(file, ct);
 
         var commands = await testbed.CommandsAsync(ct)
             ?? throw new ToolStopException($"cannot read the commands' arguments from {testbed.Path}");
         var cases = await testbed.CasesAsync(ct)
             ?? throw new ToolStopException($"cannot read the cases' ids from {testbed.Path}");
-        var errors = Validate(checks, commands, cases);
+        var errors = Validate(index, areas, commands, cases);
         return errors.Count > 0
             ? throw new ToolStopException(string.Join('\n', errors))
-            : new Checklist(
-                [.. checks!["devices"]!.AsObject().Select(device => new Device(device.Key, (string)device.Value!))],
-                [.. checks["areas"]!.AsArray().Select(area => AreaOf(area!))]);
+            : ChecklistOf(index!, areas);
     }
 
-    private static Area AreaOf(JsonNode area)
+    private static async Task<JsonNode?> ParseAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            return JsonNode.Parse(await File.ReadAllTextAsync(path, ct));
+        }
+        catch (Exception e) when (e is JsonException or IOException)
+        {
+            throw new ToolStopException($"{path} is not valid JSON");
+        }
+    }
+
+    private static Checklist ChecklistOf(JsonNode index, Dictionary<string, JsonNode?> areas)
+    {
+        var names = DeviceNames(index);
+        return new Checklist(
+            [.. index["devices"]!.AsObject().Select(device => new Device(device.Key, (string)device.Value!))],
+            [.. Items(index["conditions"]).Select(c => new Condition((string)c!["id"]!, (string)c["name"]!, (string)c["set"]!, (string)c["unset"]!))],
+            [.. Words(index["areas"]).Select(id => AreaOf(areas[id]!, names))]);
+    }
+
+    private static Area AreaOf(JsonNode area, Dictionary<string, IReadOnlyList<string>> names)
         => new((string)area["id"]!, (string)area["name"]!, (string)area["summary"]!, (string)area["startIn"]!, (string)area["tapAround"]!)
         {
-            Checks = [.. area["checks"]!.AsArray().Select(check => CheckOf(check!.AsObject()))],
-            Setup = [.. Items(area["setup"]).Select(Words)],
-            Reset = [.. Items(area["reset"]).Select(Words)],
+            Steps = [.. Items(area["steps"]).Select(step => StepOf(step!, Shared.None.Under(area), names))],
+            Setup = Commands(area["setup"]),
+            Reset = Commands(area["reset"]),
         };
 
-    private static Check CheckOf(JsonObject check) => new((string)check["id"]!, (string)check["text"]!, (bool)check["blocking"]!)
-    {
-        Devices = Words(check["devices"]),
-        Refs = Words(check["refs"]),
-        Command = check["command"] is { } command ? Words(command) : null,
-        Cases = [.. CasesIn(check["text"]).Distinct()],
-        Wait = (int?)check["wait"] ?? 0,
-        NotCovered = check.ContainsKey("notCovered"),
-    };
-
-    private static IReadOnlyList<string> Words(JsonNode? list) => [.. Items(list).Select(word => (string)word!)];
-
-    /// <summary>Every rule the checks break, one line each.</summary>
-    /// <param name="checks">The parsed file.</param>
-    /// <param name="commands">The testbed commands a check may run, each with its number of arguments.</param>
-    /// <param name="cases">The ids of the checklist's cases, which a check's text names in backticks.</param>
-    public static IReadOnlyList<string> Validate(JsonNode? checks, JsonObject commands, JsonArray cases)
-    {
-        var errors = new List<string>();
-        var devices = checks?["devices"] as JsonObject;
-        if (devices is not { Count: > 0 } || devices.Any(device => device.Value?.GetValueKind() != JsonValueKind.String))
-            errors.Add("devices: an object of device id to name");
-        if (checks?["areas"] is not JsonArray)
-            errors.Add("areas: a list");
-        var areas = Items(checks?["areas"]);
-        var ids = cases.Select(Text).ToHashSet();
-        foreach (var area in areas)
+    private static Step StepOf(JsonNode step, Shared inherited, Dictionary<string, IReadOnlyList<string>> names)
+        => new((string)step["do"]!)
         {
-            var where = $"area {Text(area?["id"]) ?? "?"}";
-            errors.AddRange(Missing(where, area, AreaFields));
-            foreach (var list in new[] { area?["setup"], area?["reset"] })
-            {
-                if (list is null or JsonArray)
-                    errors.AddRange(Items(list).Select(command => CommandError(where, command, commands)).OfType<string>());
-                else
-                    errors.Add($"{where}: setup and reset are lists of commands");
-            }
+            Checks = [.. Items(step["checks"]).Select(check => CheckOf(check!.AsObject(), step["do"]!, inherited.Under(step), names))],
+            Setup = Commands(step["setup"]),
+            Command = step["command"] is { } command ? Words(command) : null,
+            Wait = (int?)step["wait"] ?? 0,
+        };
 
-            foreach (var check in Items(area?["checks"]))
-                errors.AddRange(CheckErrors(check, devices, commands, ids));
-        }
+    private static Check CheckOf(JsonObject check, JsonNode action, Shared inherited, Dictionary<string, IReadOnlyList<string>> names)
+    {
+        var shared = inherited.Under(check);
+        return new((string)check["id"]!, action.GetValue<string>(), (string)check["see"]!, (bool)shared.Blocking!)
+        {
+            Devices = Expanded(shared.Devices, names),
+            Refs = Words(shared.Refs),
+            Needs = (string?)check["needs"],
+            Cases = [.. CasesIn(action).Concat(CasesIn(check["see"])).Distinct()],
+            NotCovered = check.ContainsKey("notCovered"),
+        };
+    }
 
-        errors.AddRange(Duplicates("area", areas.Select(area => area?["id"])));
-        errors.AddRange(Duplicates("check", areas.SelectMany(area => Items(area?["checks"])).Select(check => check?["id"])));
+    private static IReadOnlyList<IReadOnlyList<string>> Commands(JsonNode? commands) => [.. Items(commands).Select(Words)];
+
+    private static IReadOnlyList<string> Words(JsonNode? words) => [.. Items(words).Select(word => (string)word!)];
+
+    /// <summary>Every rule the files break, one line each.</summary>
+    /// <param name="index">The parsed index.</param>
+    /// <param name="areas">The parsed area files, by their name without its extension.</param>
+    /// <param name="commands">The testbed commands a step may run, each with its number of arguments.</param>
+    /// <param name="cases">The ids of the checklist's cases, which a text names in backticks.</param>
+    public static IReadOnlyList<string> Validate(
+        JsonNode? index, IReadOnlyDictionary<string, JsonNode?> areas, JsonObject commands, JsonArray cases)
+    {
+        var errors = IndexErrors(index).ToList();
+        var listed = Items(Field(index, "areas")).Select(Text).OfType<string>().ToList();
+        errors.AddRange(listed.Except(areas.Keys).Select(id => $"area {id}: areas/{id}.json is missing"));
+        errors.AddRange(areas.Keys.Except(listed).Select(id => $"area {id}: the index doesn't list areas/{id}.json"));
+        var known = new Known(
+            DeviceNames(index),
+            [.. Items(Field(index, "conditions")).Select(condition => (Text(Field(condition, "id")), Text(Field(condition, "name"))))],
+            commands,
+            cases.Select(Text).ToHashSet());
+        var files = listed.Distinct().Where(areas.ContainsKey).Select(id => (Id: id, Area: areas[id])).ToList();
+        errors.AddRange(files.SelectMany(file => AreaErrors(file.Id, file.Area, known)));
+        errors.AddRange(Duplicates("area", listed));
+        errors.AddRange(Duplicates(
+            "check",
+            files.SelectMany(file => Items(Field(file.Area, "steps"))).SelectMany(step => Items(Field(step, "checks"))).Select(check => Text(Field(check, "id")))));
         return errors;
     }
 
-    private static IEnumerable<string> CheckErrors(JsonNode? check, JsonObject? devices, JsonObject commands, HashSet<string?> cases)
+    private static IEnumerable<string> IndexErrors(JsonNode? index)
     {
-        var where = $"check {Text(check?["id"]) ?? "?"}";
-        foreach (var error in Missing(where, check, CheckFields))
-            yield return error;
-        foreach (var device in Items(check?["devices"]))
+        var devices = Field(index, "devices") as JsonObject;
+        if (devices is not { Count: > 0 } || devices.Any(device => Type(device.Value) != text))
+            yield return "devices: an object of device id to name";
+        foreach (var (name, members) in Field(index, "groups") as JsonObject ?? [])
         {
-            if (device?.GetValueKind() != JsonValueKind.String || devices?.ContainsKey(device.GetValue<string>()) != true)
-                yield return $"{where}: unknown device {Text(device)}";
+            if (devices?.ContainsKey(name) == true)
+                yield return $"group {name}: a device has that id";
+            foreach (var member in UnknownDevices(members, id => devices?.ContainsKey(id) == true))
+                yield return $"group {name}: unknown device {member}";
         }
 
-        foreach (var reference in Items(check?["refs"]).Where(reference => reference?.GetValueKind() != JsonValueKind.String))
-            yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
-        foreach (var name in CasesIn(check?["text"]).Where(name => !cases.Contains(name)))
-            yield return $"{where}: unknown case {name}";
-        if (check?["command"] is { } command && CommandError(where, command, commands) is { } commandError)
-            yield return commandError;
-        if (check is JsonObject fields && fields.TryGetPropertyValue("wait", out var wait) && !IsWholeSeconds(wait))
-            yield return $"{where}: wait is not a positive whole number of seconds";
-        if (check?["id"] is JsonValue id && id.GetValueKind() == JsonValueKind.String && ((string)id!).EndsWith(anythingElse, StringComparison.Ordinal))
+        if (Field(index, "conditions") is not JsonArray)
+            yield return "conditions: a list";
+        foreach (var condition in Items(Field(index, "conditions")))
+        {
+            foreach (var error in Missing($"condition {Text(Field(condition, "id")) ?? "?"}", condition, ConditionFields))
+                yield return error;
+        }
+
+        foreach (var error in Duplicates("condition", Items(Field(index, "conditions")).Select(condition => Text(Field(condition, "id")))))
+            yield return error;
+        if (Field(index, "areas") is not JsonArray areas || areas.Any(area => Type(area) != text))
+            yield return "areas: a list of area ids";
+    }
+
+    private static IEnumerable<string> AreaErrors(string id, JsonNode? area, Known known)
+    {
+        var where = $"area {id}";
+        var shared = Shared.None.Under(area);
+        var fileId = Text(Field(area, "id"));
+        return
+        [
+            .. Missing(where, area, AreaFields),
+            .. fileId is null || fileId == id ? Enumerable.Empty<string>() : [$"{where}: its file's id is {fileId}"],
+            .. SharedErrors(where, area, Shared.None, known),
+            .. CommandListErrors(where, "setup", area, known),
+            .. CommandListErrors(where, "reset", area, known),
+            .. Items(Field(area, "steps")).SelectMany((step, i) => StepErrors($"{where}, step {i + 1}", step, shared, known)),
+        ];
+    }
+
+    private static IEnumerable<string> StepErrors(string where, JsonNode? step, Shared inherited, Known known)
+    {
+        var shared = inherited.Under(step);
+        return
+        [
+            .. Missing(where, step, StepFields),
+            .. FormErrors(where, "do", step, doWords, known),
+            .. SharedErrors(where, step, inherited, known),
+            .. CommandListErrors(where, "setup", step, known),
+            .. Field(step, "command") is { } command ? CommandErrors(where, command, known) : [],
+            .. step is JsonObject fields && fields.TryGetPropertyValue("wait", out var wait) && !IsWholeSeconds(wait)
+                ? [$"{where}: wait is not a positive whole number of seconds"]
+                : Enumerable.Empty<string>(),
+            .. Items(Field(step, "checks")).SelectMany(check => CheckErrors(check, shared, known)),
+        ];
+    }
+
+    private static IEnumerable<string> CheckErrors(JsonNode? check, Shared inherited, Known known)
+    {
+        var id = Text(Field(check, "id"));
+        var where = $"check {id ?? "?"}";
+        foreach (var error in Missing(where, check, CheckFields).Concat(FormErrors(where, "see", check, seeWords, known)).Concat(SharedErrors(where, check, inherited, known)))
+            yield return error;
+        var shared = inherited.Under(check);
+        if (shared.Devices is null or JsonArray { Count: 0 })
+            yield return $"{where}: no devices on it, its step or its area";
+        if (shared.Blocking is null)
+            yield return $"{where}: no blocking on it, its step or its area";
+        if (Field(check, "needs") is { } needs && known.Conditions.All(condition => condition.Id != Text(needs)))
+            yield return $"{where}: unknown condition {Text(needs)}";
+        if (id?.EndsWith(anythingElse, StringComparison.Ordinal) == true)
             yield return $"{where}: ids ending in {anythingElse} are reserved for anything-else entries";
     }
 
-    private static IEnumerable<string> CasesIn(JsonNode? text) => Backticked().Matches($"{Text(text)}").Select(match => match.Groups[1].Value);
+    /// <summary>The breaks of the one form an action and an expectation have.</summary>
+    /// <param name="where">What holds it.</param>
+    /// <param name="field">Its field.</param>
+    /// <param name="item">Its step or check.</param>
+    /// <param name="cap">How many words it may have.</param>
+    /// <param name="known">What it may name.</param>
+    private static IEnumerable<string> FormErrors(string where, string field, JsonNode? item, int cap, Known known)
+    {
+        if (Type(Field(item, field)) != text)
+            yield break;
+        var sentence = (string)Field(item, field)!;
+        if (!OneSentence().IsMatch(sentence) || SentenceBreak().IsMatch(sentence))
+            yield return $"{where}: {field} is not one sentence, a capital or a backtick first, a full stop last and no colon inside";
+        var words = sentence.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        if (words > cap)
+            yield return $"{where}: {field} has {words} words, over {cap}";
+        foreach (var (_, name) in known.Conditions.Where(condition => condition.Name is not null && sentence.Contains(condition.Name, StringComparison.OrdinalIgnoreCase)))
+            yield return $"{where}: {field} names the condition {name}, which needs says";
+        foreach (var name in CasesIn(Field(item, field)).Where(name => !known.Cases.Contains(name)))
+            yield return $"{where}: unknown case {name}";
+    }
+
+    [GeneratedRegex(@"\A[\p{Lu}`].*\.\z")]
+    private static partial Regex OneSentence();
+
+    [GeneratedRegex(@": |[.!?][""”)]* ")]
+    private static partial Regex SentenceBreak();
+
+    private static IEnumerable<string> SharedErrors(string where, JsonNode? item, Shared inherited, Known known)
+    {
+        foreach (var (name, type) in SharedFields.Where(field => item is JsonObject fields && fields.TryGetPropertyValue(field.Name, out var value) && Type(value) != field.Type))
+            yield return $"{where}: {name} is not {type}";
+        var (devices, refs, blocking) = Shared.None.Under(item);
+        foreach (var device in UnknownDevices(devices, known.Devices.ContainsKey))
+            yield return $"{where}: unknown device {device}";
+        foreach (var reference in Items(refs).Where(reference => Type(reference) != text))
+            yield return $"{where}: ref {Text(reference) ?? "null"} is not a string";
+        if (devices is JsonArray { Count: > 0 } && inherited.Devices is not null && Expanded(devices, known.Devices).ToHashSet().SetEquals(Expanded(inherited.Devices, known.Devices)))
+            yield return $"{where}: devices repeats what it inherits";
+        if (refs is JsonArray && Items(refs).Select(Text).ToHashSet().SetEquals(Items(inherited.Refs).Select(Text)))
+            yield return $"{where}: refs repeats what it inherits";
+        if (blocking is not null && JsonNode.DeepEquals(blocking, inherited.Blocking))
+            yield return $"{where}: blocking repeats what it inherits";
+    }
+
+    private static IEnumerable<string?> UnknownDevices(JsonNode? devices, Func<string, bool> isKnown)
+        => Items(devices).Where(device => Type(device) != text || !isKnown((string)device!)).Select(Text);
+
+    /// <summary>What each name a <c>devices</c> list may hold stands for: a device for itself, a group for its devices.</summary>
+    /// <param name="index">The parsed index.</param>
+    private static Dictionary<string, IReadOnlyList<string>> DeviceNames(JsonNode? index)
+    {
+        var names = (Field(index, "devices") as JsonObject ?? []).ToDictionary(device => device.Key, device => (IReadOnlyList<string>)[device.Key]);
+        foreach (var (name, members) in Field(index, "groups") as JsonObject ?? [])
+            names.TryAdd(name, [.. Items(members).Select(Text).OfType<string>()]);
+        return names;
+    }
+
+    private static IReadOnlyList<string> Expanded(JsonNode? devices, Dictionary<string, IReadOnlyList<string>> names)
+        => [.. Items(devices).Select(Text).OfType<string>().SelectMany(name => names.GetValueOrDefault(name) ?? []).Distinct()];
+
+    private static IEnumerable<string> CasesIn(JsonNode? sentence) => Backticked().Matches($"{Text(sentence)}").Select(match => match.Groups[1].Value);
 
     [GeneratedRegex("`([^`]*)`")]
     private static partial Regex Backticked();
@@ -168,41 +284,68 @@ internal static partial class Checks
     private static bool IsWholeSeconds(JsonNode? wait)
         => wait?.GetValueKind() == JsonValueKind.Number && wait.AsValue().TryGetValue<int>(out var seconds) && seconds > 0;
 
-    private static string? CommandError(string where, JsonNode? command, JsonObject commands)
+    private static IEnumerable<string> CommandListErrors(string where, string field, JsonNode? item, Known known)
+        => Field(item, field) switch
+        {
+            null => [],
+            JsonArray commands => commands.SelectMany(command => CommandErrors(where, command, known)),
+            _ => [$"{where}: {field} is a list of commands"],
+        };
+
+    private static IEnumerable<string> CommandErrors(string where, JsonNode? command, Known known)
     {
         var valid = command is JsonArray { Count: > 0 } words
-            && words.All(word => word?.GetValueKind() == JsonValueKind.String)
-            && commands[(string)words[0]!] is JsonValue arity
+            && words.All(word => Type(word) == text)
+            && known.Arities[(string)words[0]!] is JsonValue arity
             && (int)arity == words.Count - 1;
         return valid
-            ? null
-            : $"{where}: {command?.ToJsonString() ?? "null"} is not a command a check may run ({string.Join(", ", commands.Select(c => c.Key))})";
+            ? []
+            : [$"{where}: {command?.ToJsonString() ?? "null"} is not a command a step may run ({string.Join(", ", known.Arities.Select(c => c.Key))})"];
     }
 
     private static IEnumerable<string> Missing(string where, JsonNode? item, (string Name, string Type)[] fields)
-        => fields
-            .Where(field => item is not JsonObject found || !found.TryGetPropertyValue(field.Name, out var value) || Type(value) != field.Type)
-            .Select(field => $"{where}: {field.Name} is missing or not a {field.Type}");
+        => fields.Where(field => Type(Field(item, field.Name)) != field.Type).Select(field => $"{where}: {field.Name} is missing or not {field.Type}");
 
-    private static IEnumerable<string> Duplicates(string kind, IEnumerable<JsonNode?> ids)
-        => ids.Select(Text).GroupBy(id => id ?? "null").Where(group => group.Count() > 1)
+    private static IEnumerable<string> Duplicates(string kind, IEnumerable<string?> ids)
+        => ids.GroupBy(id => id ?? "null").Where(group => group.Count() > 1)
             .Select(group => group.Key).Order(StringComparer.Ordinal)
             .Select(id => $"duplicate {kind} id {id}");
 
-    private static List<JsonNode?> Items(JsonNode? list) => list is JsonArray items ? [.. items] : [];
+    private static JsonNode? Field(JsonNode? item, string name) => (item as JsonObject)?[name];
+
+    private static List<JsonNode?> Items(JsonNode? items) => items is JsonArray array ? [.. array] : [];
 
     private static string? Text(JsonNode? value) => value switch
     {
         null => null,
-        JsonValue text when text.GetValueKind() == JsonValueKind.String => (string)text!,
+        JsonValue word when word.GetValueKind() == JsonValueKind.String => (string)word!,
         _ => value.ToJsonString(),
     };
 
     private static string? Type(JsonNode? value) => value?.GetValueKind() switch
     {
-        JsonValueKind.Array => "array",
-        JsonValueKind.String => "string",
-        JsonValueKind.True or JsonValueKind.False => "boolean",
+        JsonValueKind.Array => list,
+        JsonValueKind.String => text,
+        JsonValueKind.True or JsonValueKind.False => flag,
         _ => null,
     };
+
+    /// <summary>What may stand on an area, a step or a check; the nearest wins.</summary>
+    /// <param name="Devices">The device ids and group names.</param>
+    /// <param name="Refs">The PRs or issues behind it.</param>
+    /// <param name="Blocking">Whether it must pass before the beta.</param>
+    private sealed record Shared(JsonNode? Devices, JsonNode? Refs, JsonNode? Blocking)
+    {
+        public static Shared None => new(null, null, null);
+
+        public Shared Under(JsonNode? item) => new(Field(item, "devices") ?? Devices, Field(item, "refs") ?? Refs, Field(item, "blocking") ?? Blocking);
+    }
+
+    /// <summary>What the area files may name.</summary>
+    /// <param name="Devices">What each device id and group name stands for.</param>
+    /// <param name="Conditions">Each condition's id and name.</param>
+    /// <param name="Arities">Each testbed command's number of arguments.</param>
+    /// <param name="Cases">The testbed cases' ids.</param>
+    private sealed record Known(
+        Dictionary<string, IReadOnlyList<string>> Devices, IReadOnlyList<(string? Id, string? Name)> Conditions, JsonObject Arities, HashSet<string?> Cases);
 }

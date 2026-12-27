@@ -5,45 +5,55 @@ namespace Anichron.Tools.Tests.Unit.HandsOn;
 
 public sealed class ChecksTests : IDisposable
 {
+    private const string Allowed = "(fast, normal, expire-session, unlock, due, delete)";
+
+    private const string NoSentence = "is not one sentence, a capital or a backtick first, a full stop last and no colon inside";
+
     private readonly ScratchDirectory folder = new(Path.GetTempPath(), "hands-on-checks-");
     private readonly FakeTestbed testbed = new();
 
     public void Dispose() => folder.Dispose();
 
-    private string ChecksFile => Path.Combine(folder.Path, "checks.json");
-
-    private async Task<Checklist> ReadAsync(string text)
+    private Task<Checklist> ReadAsync(Action<ChecklistFiles>? change = null)
     {
-        await File.WriteAllTextAsync(ChecksFile, text, TestContext.Current.CancellationToken);
-        return await Checks.ReadAsync(ChecksFile, testbed, TestContext.Current.CancellationToken);
+        var files = HandsOnFixture.Files();
+        change?.Invoke(files);
+        return Checks.ReadAsync(files.WriteTo(folder.Path), testbed, TestContext.Current.CancellationToken);
     }
 
     [Fact]
-    public async Task AValidFile_IsReadInItsOrder_WithWhatACheckLeavesOut()
+    public async Task ValidFiles_AreReadInTheIndexsOrder_WithWhatACheckLeavesOut()
     {
-        var checklist = await ReadAsync(HandsOnFixture.Text);
+        var checklist = await ReadAsync();
 
         checklist.Devices.Should().Equal(new Device("phone", "Phone"), new Device("laptop", "Laptop"));
+        checklist.Conditions.Should().Equal(
+            new Condition("reduce-motion", "Reduce Motion", "Turn Reduce Motion on.", "Turn Reduce Motion off."),
+            new Condition("dark", "Dark appearance", "Set the device to dark.", "Set the device to light."));
         checklist.Areas.Should().BeEquivalentTo(
             [
                 new Area("session", "Session", "Signing in and out.", "Signed out", "Sign in and out.")
                 {
                     Setup = [["fast"]],
                     Reset = [["normal"], ["unlock"]],
-                    Checks =
+                    Steps =
                     [
-                        new Check("session.a", "Check A", Blocking: true) { Devices = ["phone", "laptop"], Refs = ["#1"], Command = ["expire-session", "mira"] },
-                        new Check("session.b", "Check B", Blocking: false) { Devices = ["phone"], Wait = 3 },
-                        new Check("session.c", "Check C", Blocking: true) { Devices = ["laptop"] },
-                        new Check("session.d", "Check D", Blocking: true) { Devices = ["phone"], NotCovered = true },
+                        new Step("Do A.")
+                        {
+                            Command = ["expire-session", "mira"],
+                            Checks = [new Check("session.a", "Do A.", "Check A.", Blocking: true) { Devices = ["phone", "laptop"], Refs = ["#1"] }],
+                        },
+                        new Step("Do B.") { Wait = 3, Checks = [new Check("session.b", "Do B.", "Check B.", Blocking: false) { Devices = ["phone"] }] },
+                        new Step("Do C.") { Checks = [new Check("session.c", "Do C.", "Check C.", Blocking: true) { Devices = ["laptop"] }] },
+                        new Step("Do D.") { Checks = [new Check("session.d", "Do D.", "Check D.", Blocking: true) { Devices = ["phone"], NotCovered = true }] },
                     ],
                 },
                 new Area("home", "Home", "Home's cards.", "Signed in, on Home", "Scroll.")
                 {
-                    Checks =
+                    Steps =
                     [
-                        new Check("home.a", "Home A", Blocking: false) { Devices = ["phone", "laptop"], Refs = ["#2", "#3"] },
-                        new Check("home.b", "Home B", Blocking: true) { Devices = ["phone"] },
+                        new Step("Do home A.") { Checks = [new Check("home.a", "Do home A.", "Home A.", Blocking: false) { Devices = ["phone", "laptop"], Refs = ["#2", "#3"] }] },
+                        new Step("Do home B.") { Checks = [new Check("home.b", "Do home B.", "Home B.", Blocking: true) { Devices = ["phone"] }] },
                     ],
                 },
             ],
@@ -51,26 +61,86 @@ public sealed class ChecksTests : IDisposable
     }
 
     [Fact]
-    public async Task AFileThatBreaksRules_StopsWithEachOne()
-    {
-        var checks = HandsOnFixture.Checks();
-        checks["areas"]![1]!["id"] = "session";
-        checks["areas"]![0]!["checks"]![1]!.AsObject().Remove("blocking");
+    public async Task TheAreas_ComeInTheIndexsOrder()
+        => (await ReadAsync(f => f.Index["areas"] = new JsonArray("home", "session"))).Areas.Select(area => area.Id).Should().Equal("home", "session");
 
-        var read = () => ReadAsync(checks.ToJsonString());
+    [Fact]
+    public async Task DevicesRefsAndBlocking_ComeFromTheNearestThatSaysThem()
+    {
+        var checklist = await ReadAsync(f =>
+        {
+            f.Areas["home"]!["devices"] = new JsonArray("both");
+            f.Areas["home"]!["refs"] = new JsonArray("#7");
+            f.Areas["home"]!["blocking"] = true;
+            f.Areas["home"]!["steps"] = JsonNode.Parse(
+                """
+                [
+                  { "do": "Look.", "setup": [["delete"]], "checks": [{ "id": "home.area", "see": "It shows.", "needs": "dark" }] },
+                  { "do": "Tap.", "devices": ["phone"], "refs": [], "blocking": false, "checks": [
+                    { "id": "home.step", "see": "It opens." },
+                    { "id": "home.check", "see": "It closes.", "devices": ["laptop"], "refs": ["#8"], "blocking": true }] }
+                ]
+                """);
+        });
+
+        var home = checklist.Areas[1];
+        home.Steps[0].Setup.Should().ContainSingle().Which.Should().Equal("delete");
+        home.Checks.Select(check => $"{check.Id} [{string.Join(' ', check.Devices)}] [{string.Join(' ', check.Refs)}] {check.Blocking} {check.Needs}")
+            .Should().Equal("home.area [phone laptop] [#7] True dark", "home.step [phone] [] False ", "home.check [laptop] [#8] True ");
+    }
+
+    [Fact]
+    public async Task ACheck_HasTheCasesOfItsActionAndItsExpectation_OnceEach()
+    {
+        var checklist = await ReadAsync(f =>
+        {
+            f.StepsOf("home")[0]!["do"] = "Open the `undated` case.";
+            f.CheckOf("home", 0)["see"] = "`burst` follows `undated`.";
+        });
+
+        checklist.Areas[1].Checks.First().Cases.Should().Equal("undated", "burst");
+    }
+
+    [Fact]
+    public async Task FilesThatBreakRules_StopWithEachOne()
+    {
+        var read = () => ReadAsync(f =>
+        {
+            f.CheckOf("home", 1)["id"] = "session.a";
+            f.CheckOf("session", 1).AsObject().Remove("blocking");
+        });
 
         (await read.Should().ThrowAsync<ToolStopException>())
-            .WithMessage("check session.b: blocking is missing or not a boolean\nduplicate area id session");
+            .WithMessage("check session.b: no blocking on it, its step or its area\nduplicate check id session.a");
     }
 
     [Theory]
-    [InlineData("{")]
-    [InlineData(null)]
-    public async Task AFileThatIsNotJson_OrNotThere_IsRefused(string? text)
+    [InlineData("checks.json", "{")]
+    [InlineData("checks.json", null)]
+    [InlineData("areas/home.json", "{")]
+    public async Task AFileThatIsNotJson_OrNotThere_IsRefused(string name, string? content)
     {
-        var read = () => text is null ? Checks.ReadAsync(ChecksFile, testbed, TestContext.Current.CancellationToken) : ReadAsync(text);
+        var index = HandsOnFixture.Files().WriteTo(folder.Path);
+        var file = Path.Combine(folder.Path, name);
+        if (content is null)
+            File.Delete(file);
+        else
+            await File.WriteAllTextAsync(file, content, TestContext.Current.CancellationToken);
 
-        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{ChecksFile} is not valid JSON");
+        var read = () => Checks.ReadAsync(index, testbed, TestContext.Current.CancellationToken);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{file} is not valid JSON");
+    }
+
+    [Fact]
+    public async Task AnIndexWithoutAnAreasFolder_MissesEachArea()
+    {
+        var index = HandsOnFixture.Files().WriteTo(folder.Path);
+        Directory.Delete(Path.Combine(folder.Path, "areas"), recursive: true);
+
+        var read = () => Checks.ReadAsync(index, testbed, TestContext.Current.CancellationToken);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage("area session: areas/session.json is missing\narea home: areas/home.json is missing");
     }
 
     [Theory]
@@ -80,75 +150,161 @@ public sealed class ChecksTests : IDisposable
     {
         testbed.Failing.Add(listing);
 
-        var read = () => ReadAsync(HandsOnFixture.Text);
+        var read = () => ReadAsync();
 
         (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"cannot read the {said} from /repo/scripts/testbed.sh");
     }
 
     private static JsonArray Cases => ["undated", "scenario-move"];
 
-    private static IReadOnlyList<string> Validate(Action<JsonNode>? change = null)
+    private static IReadOnlyList<string> Validate(Action<ChecklistFiles>? change = null)
     {
-        var checks = HandsOnFixture.Checks();
-        change?.Invoke(checks);
-        return Checks.Validate(checks, FakeTestbed.Commands, Cases);
+        var files = HandsOnFixture.Files();
+        change?.Invoke(files);
+        return Checks.Validate(files.Index, files.Areas, FakeTestbed.Commands, Cases);
     }
 
     [Fact]
-    public void AValidFile_HasNoErrors() => Validate().Should().BeEmpty();
+    public void ValidFiles_HaveNoErrors() => Validate().Should().BeEmpty();
 
     [Fact]
-    public void ADuplicateCheckId_Fails()
-        => Validate(c => c["areas"]![1]!["checks"]![0]!["id"] = "session.a").Should().Equal("duplicate check id session.a");
+    public void AnAreaFileTheIndexDoesNotList_Fails()
+        => Validate(f => f.Areas["search"] = new JsonObject()).Should().Equal("area search: the index doesn't list areas/search.json");
 
     [Fact]
-    public void ADuplicateAreaId_Fails()
-        => Validate(c => c["areas"]![1]!["id"] = "session").Should().Equal("duplicate area id session");
+    public void AListedAreaWithoutItsFile_Fails()
+        => Validate(f => f.Areas.Remove("home")).Should().Equal("area home: areas/home.json is missing");
 
     [Fact]
-    public void DuplicatesAreListedInIdOrder()
-        => Validate(c =>
+    public void AnAreaWhoseIdIsNotItsFilesName_Fails()
+        => Validate(f => f.Areas["home"]!["id"] = "house").Should().Equal("area home: its file's id is house");
+
+    [Fact]
+    public void AnAreaListedTwice_Fails()
+        => Validate(f => f.Index["areas"]!.AsArray().Add("home")).Should().Equal("duplicate area id home");
+
+    [Fact]
+    public void DuplicatesAreListedInIdOrder_AcrossTheFiles()
+        => Validate(f =>
             {
-                c["areas"]![1]!["checks"]![0]!["id"] = "session.c";
-                c["areas"]![1]!["checks"]![1]!["id"] = "session.a";
+                f.CheckOf("home", 0)["id"] = "session.c";
+                f.CheckOf("home", 1)["id"] = "session.a";
             })
             .Should().Equal("duplicate check id session.a", "duplicate check id session.c");
 
-    [Fact]
-    public void ACheckMissingAField_Fails()
-        => Validate(c => c["areas"]![0]!["checks"]![1]!.AsObject().Remove("blocking"))
-            .Should().Equal("check session.b: blocking is missing or not a boolean");
-
     [Theory]
-    [InlineData("id", "string")]
-    [InlineData("name", "string")]
-    [InlineData("summary", "string")]
-    [InlineData("startIn", "string")]
-    [InlineData("tapAround", "string")]
-    [InlineData("checks", "array")]
+    [InlineData("id", "a string")]
+    [InlineData("name", "a string")]
+    [InlineData("summary", "a string")]
+    [InlineData("startIn", "a string")]
+    [InlineData("tapAround", "a string")]
+    [InlineData("steps", "an array")]
     public void AnAreaMissingAField_Fails(string field, string type)
-    {
-        var errors = Validate(c => c["areas"]![1]!.AsObject().Remove(field));
-
-        errors[0].Should().Be($"area {(field == "id" ? "?" : "home")}: {field} is missing or not a {type}");
-    }
+        => Validate(f => f.Areas["home"]!.AsObject().Remove(field)).Should().Equal($"area home: {field} is missing or not {type}");
 
     [Theory]
-    [InlineData("id", "string")]
-    [InlineData("text", "string")]
-    [InlineData("devices", "array")]
-    [InlineData("refs", "array")]
-    public void ACheckWithAFieldOfAnotherType_Fails(string field, string type)
-    {
-        var errors = Validate(c => c["areas"]![1]!["checks"]![0]![field] = field == "id" ? 7 : JsonValue.Create(true));
+    [InlineData("do", "a string")]
+    [InlineData("checks", "an array")]
+    public void AStepMissingAField_Fails(string field, string type)
+        => Validate(f => f.StepsOf("home")[1]!.AsObject().Remove(field)).Should().Equal($"area home, step 2: {field} is missing or not {type}");
 
-        errors.Should().StartWith($"check {(field == "id" ? "7" : "home.a")}: {field} is missing or not a {type}");
+    [Fact]
+    public void ACheckMissingItsExpectation_Fails()
+        => Validate(f => f.CheckOf("home", 0).AsObject().Remove("see")).Should().Equal("check home.a: see is missing or not a string");
+
+    [Fact]
+    public void AnIdThatIsNoString_Fails()
+        => Validate(f => f.CheckOf("home", 0)["id"] = 7).Should().Equal("check 7: id is missing or not a string");
+
+    [Fact]
+    public void ChecksWithoutIds_AreNamedByAQuestionMark_AndAreDuplicatesNamedNull()
+        => Validate(f =>
+            {
+                f.CheckOf("home", 0).AsObject().Remove("id");
+                f.CheckOf("home", 1).AsObject().Remove("id");
+            })
+            .Should().Equal("check ?: id is missing or not a string", "check ?: id is missing or not a string", "duplicate check id null");
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("1")]
+    [InlineData("true")]
+    public void AnActionOfAnotherType_Fails(string value)
+        => Validate(f => f.StepsOf("home")[0]!["do"] = JsonNode.Parse(value)).Should().Equal("area home, step 1: do is missing or not a string");
+
+    [Fact]
+    public void AnAreaThatIsNoObject_MissesEveryField()
+        => Validate(f => f.Areas["home"] = new JsonArray()).Should().HaveCount(6).And.HaveElementAt(0, "area home: id is missing or not a string");
+
+    [Theory]
+    [InlineData("open it.")]
+    [InlineData("Open it")]
+    [InlineData("Open it: it shows.")]
+    [InlineData("Open it. It shows.")]
+    [InlineData("Is it open? It shows.")]
+    [InlineData("It says \"Nothing yet.\" in the middle.")]
+    [InlineData("It opens (at once!) and stays.")]
+    [InlineData("")]
+    public void AnActionOrExpectationThatIsNoOneSentence_Fails(string sentence)
+        => Validate(f =>
+            {
+                f.StepsOf("home")[0]!["do"] = sentence;
+                f.CheckOf("home", 0)["see"] = sentence;
+            })
+            .Should().Equal($"area home, step 1: do {NoSentence}", $"check home.a: see {NoSentence}");
+
+    [Theory]
+    [InlineData("`undated` shows at 10:30.")]
+    [InlineData("Über v1.2 stands \"Nothing yet\", and /day/2026 opens.")]
+    public void OneSentence_Passes(string sentence)
+        => Validate(f => f.CheckOf("home", 0)["see"] = sentence).Should().BeEmpty();
+
+    private static string Words(int count) => $"Go{string.Concat(Enumerable.Repeat(" on", count - 1))}.";
+
+    [Fact]
+    public void AnActionAndAnExpectation_HaveACapOnTheirWords()
+    {
+        Validate(f =>
+        {
+            f.StepsOf("home")[0]!["do"] = Words(30);
+            f.CheckOf("home", 0)["see"] = Words(25);
+        }).Should().BeEmpty();
+        Validate(f =>
+        {
+            f.StepsOf("home")[0]!["do"] = Words(31);
+            f.CheckOf("home", 0)["see"] = Words(26);
+        }).Should().Equal("area home, step 1: do has 31 words, over 30", "check home.a: see has 26 words, over 25");
     }
 
     [Fact]
-    public void AnAreaWhoseStartInIsNotAString_Fails()
-        => Validate(c => c["areas"]![0]!["startIn"] = new JsonArray("Signed out"))
-            .Should().Equal("area session: startIn is missing or not a string");
+    public void AConditionInTheText_Fails()
+        => Validate(f =>
+            {
+                f.StepsOf("home")[0]!["do"] = "Turn on reduce motion.";
+                f.CheckOf("home", 0)["see"] = "It cuts in Reduce Motion.";
+            })
+            .Should().Equal(
+                "area home, step 1: do names the condition Reduce Motion, which needs says",
+                "check home.a: see names the condition Reduce Motion, which needs says");
+
+    [Fact]
+    public void ACaseTheTestbedDoesNotDefine_Fails()
+        => Validate(f =>
+            {
+                f.StepsOf("home")[0]!["do"] = "Open `undated`, `scenario-mvoe` and `CHECKLIST.md`.";
+                f.CheckOf("home", 0)["see"] = "The `scenario-move` and the `burst` case show.";
+            })
+            .Should().Equal("area home, step 1: unknown case scenario-mvoe", "area home, step 1: unknown case CHECKLIST.md", "check home.a: unknown case burst");
+
+    [Fact]
+    public void AnUnknownCondition_Fails()
+        => Validate(f => f.CheckOf("home", 0)["needs"] = "motion").Should().Equal("check home.a: unknown condition motion");
+
+    [Fact]
+    public void ACheckIdEndingInAnythingElse_Fails()
+        => Validate(f => f.CheckOf("home", 0)["id"] = "home.anything-else")
+            .Should().Equal("check home.anything-else: ids ending in .anything-else are reserved for anything-else entries");
 
     [Theory]
     [InlineData("0")]
@@ -156,19 +312,69 @@ public sealed class ChecksTests : IDisposable
     [InlineData("1.5")]
     [InlineData("\"60\"")]
     [InlineData("99999999999")]
+    [InlineData("null")]
     public void AWaitThatIsNoPositiveWholeNumber_Fails(string wait)
-        => Validate(c => c["areas"]![0]!["checks"]![1]!["wait"] = JsonNode.Parse(wait))
-            .Should().Equal("check session.b: wait is not a positive whole number of seconds");
+        => Validate(f => f.StepsOf("session")[1]!["wait"] = JsonNode.Parse(wait))
+            .Should().Equal("area session, step 2: wait is not a positive whole number of seconds");
 
     [Fact]
-    public void AnUnknownDevice_Fails()
-        => Validate(c => c["areas"]![1]!["checks"]![1]!["devices"] = new JsonArray("phone", "tablet", 3))
-            .Should().Equal("check home.b: unknown device tablet", "check home.b: unknown device 3");
+    public void AnUnknownDevice_Fails_WhereverItStands()
+        => Validate(f =>
+            {
+                f.Areas["home"]!["devices"] = new JsonArray("tablet");
+                f.StepsOf("home")[1]!["devices"] = new JsonArray("both", "tv");
+                f.CheckOf("home", 1)["devices"] = new JsonArray("phone", 3);
+            })
+            .Should().Equal("area home: unknown device tablet", "area home, step 2: unknown device tv", "check home.b: unknown device 3");
+
+    [Theory]
+    [InlineData("devices", "\"phone\"", "an array")]
+    [InlineData("refs", "\"#1\"", "an array")]
+    [InlineData("blocking", "\"yes\"", "a boolean")]
+    [InlineData("blocking", "null", "a boolean")]
+    public void ASharedFieldOfAnotherType_Fails(string field, string value, string type)
+        => Validate(f => f.StepsOf("home")[1]![field] = JsonNode.Parse(value)).Should().Equal($"area home, step 2: {field} is not {type}");
+
+    [Fact]
+    public void ARefThatIsNoString_Fails()
+        => Validate(f => f.CheckOf("session", 1)["refs"] = new JsonArray("#1", 2, null))
+            .Should().Equal("check session.b: ref 2 is not a string", "check session.b: ref null is not a string");
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("[]")]
+    public void ACheckWithoutDevices_Fails(string? devices)
+        => Validate(f =>
+            {
+                f.CheckOf("home", 1).AsObject().Remove("devices");
+                if (devices is not null)
+                    f.CheckOf("home", 1)["devices"] = JsonNode.Parse(devices);
+            })
+            .Should().Equal("check home.b: no devices on it, its step or its area");
+
+    [Fact]
+    public void AValueThatRepeatsWhatItInherits_Fails()
+        => Validate(f =>
+            {
+                f.Areas["home"]!["devices"] = new JsonArray("laptop", "phone");
+                f.Areas["home"]!["refs"] = new JsonArray("#3", "#2");
+                f.Areas["home"]!["blocking"] = false;
+                f.StepsOf("home")[1]!["blocking"] = false;
+            })
+            .Should().Equal(
+                "check home.a: devices repeats what it inherits",
+                "check home.a: refs repeats what it inherits",
+                "check home.a: blocking repeats what it inherits",
+                "area home, step 2: blocking repeats what it inherits");
+
+    [Fact]
+    public void NoRefsWhereNoneAreInherited_AreARepeat()
+        => Validate(f => f.CheckOf("home", 1)["refs"] = new JsonArray()).Should().Equal("check home.b: refs repeats what it inherits");
 
     [Fact]
     public void ACommandOutsideTheListing_FailsNamingTheAllowedOnes()
-        => Validate(c => c["areas"]![0]!["checks"]![0]!["command"] = new JsonArray("reset"))
-            .Should().Equal("check session.a: [\"reset\"] is not a command a check may run (fast, normal, expire-session, unlock, due, delete)");
+        => Validate(f => f.StepsOf("session")[0]!["command"] = new JsonArray("reset"))
+            .Should().Equal($"area session, step 1: [\"reset\"] is not a command a step may run {Allowed}");
 
     [Theory]
     [InlineData("""["unlock","mira"]""")]
@@ -177,91 +383,77 @@ public sealed class ChecksTests : IDisposable
     [InlineData("""["unlock",1]""")]
     [InlineData("[1]")]
     [InlineData("\"unlock\"")]
+    [InlineData("null")]
     public void ACommandThatIsNoListOfTheRightArguments_Fails(string command)
-        => Validate(c => c["areas"]![0]!["reset"]![1] = JsonNode.Parse(command))
-            .Should().Equal($"area session: {command} is not a command a check may run (fast, normal, expire-session, unlock, due, delete)");
+        => Validate(f =>
+            {
+                f.Areas["session"]!["reset"]![1] = JsonNode.Parse(command);
+                f.StepsOf("home")[1]!["setup"] = new JsonArray(JsonNode.Parse(command));
+            })
+            .Should().Equal(
+                $"area session: {command} is not a command a step may run {Allowed}",
+                $"area home, step 2: {command} is not a command a step may run {Allowed}");
 
     [Fact]
     public void ACommandWithItsArguments_Passes()
-        => Validate(c => c["areas"]![1]!["setup"] = new JsonArray(new JsonArray("due", "crawl"))).Should().BeEmpty();
+        => Validate(f => f.Areas["home"]!["setup"] = new JsonArray(new JsonArray("due", "crawl"))).Should().BeEmpty();
 
     [Theory]
     [InlineData("setup")]
     [InlineData("reset")]
     public void ASetupOrResetThatIsNoList_Fails(string field)
-        => Validate(c => c["areas"]![0]![field] = "fast").Should().Equal("area session: setup and reset are lists of commands");
+        => Validate(f => f.Areas["session"]![field] = "fast").Should().Equal($"area session: {field} is a list of commands");
 
     [Fact]
     public void ANullSetup_IsNone()
-        => Validate(c => c["areas"]![0]!["setup"] = null).Should().BeEmpty();
-
-    [Fact]
-    public void ACaseTheTestbedDoesNotDefine_Fails()
-        => Validate(c => c["areas"]![1]!["checks"]![0]!["text"] = "Open `undated`, `scenario-mvoe` and `CHECKLIST.md`, then `scenario-move`.")
-            .Should().Equal("check home.a: unknown case scenario-mvoe", "check home.a: unknown case CHECKLIST.md");
-
-    [Fact]
-    public void ACheckIdEndingInAnythingElse_Fails()
-        => Validate(c => c["areas"]![1]!["checks"]![0]!["id"] = "home.anything-else")
-            .Should().Equal("check home.anything-else: ids ending in .anything-else are reserved for anything-else entries");
-
-    [Theory]
-    [InlineData(/*lang=json,strict*/ """{"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData(/*lang=json,strict*/ """{"devices":{},"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData(/*lang=json,strict*/ """{"devices":["phone"],"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone","laptop":1},"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":null},"areas":[]}""", "devices: an object of device id to name")]
-    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"}}""", "areas: a list")]
-    [InlineData(/*lang=json,strict*/ """{"devices":{"phone":"Phone"},"areas":{}}""", "areas: a list")]
-    public void TheTopLevel_NeedsDevicesAndAreas(string document, string error)
-        => Checks.Validate(JsonNode.Parse(document), FakeTestbed.Commands, Cases).Should().Equal(error);
-
-    [Fact]
-    public void ACheckWithoutDevicesOrAnAreaWithoutChecks_IsReportedOnce()
-        => Checks.Validate(
-                JsonNode.Parse("""
-                    {"devices":{"phone":"Phone"},"areas":[{"id":"a","name":"A","summary":"S","startIn":"I","tapAround":"T"},
-                      {"id":"b","name":"B","summary":"S","startIn":"I","tapAround":"T","checks":[{"id":"b.1","text":"x","blocking":true,"refs":[]}]}]}
-                    """),
-                FakeTestbed.Commands,
-                Cases)
-            .Should().Equal("area a: checks is missing or not a array", "check b.1: devices is missing or not a array");
-
-    [Fact]
-    public void ACheckWithoutAnId_IsNamedByAQuestionMark()
-        => Validate(c => c["areas"]![0]!["checks"]![1]!.AsObject().Remove("id"))
-            .Should().Equal("check ?: id is missing or not a string");
-
-    [Fact]
-    public void ARefThatIsNoString_Fails()
-        => Validate(c => c["areas"]![0]!["checks"]![1]!["refs"] = new JsonArray("#1", 2, null))
-            .Should().Equal("check session.b: ref 2 is not a string", "check session.b: ref null is not a string");
-
-    [Fact]
-    public void ANullCommandInASetup_Fails()
-        => Validate(c => c["areas"]![1]!["setup"] = new JsonArray((JsonNode?)null))
-            .Should().Equal("area home: null is not a command a check may run (fast, normal, expire-session, unlock, due, delete)");
+        => Validate(f => f.Areas["session"]!["setup"] = null).Should().BeEmpty();
 
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("1")]
-    [InlineData("true")]
-    public void AFieldOfAnotherType_Fails(string value)
-        => Validate(c => c["areas"]![0]!["checks"]![1]!["text"] = JsonNode.Parse(value))
-            .Should().Equal("check session.b: text is missing or not a string");
+    [InlineData("""["phone"]""")]
+    [InlineData(/*lang=json,strict*/ """{"phone":"Phone","laptop":1}""")]
+    [InlineData(/*lang=json,strict*/ """{"phone":"Phone","laptop":null}""")]
+    public void TheIndex_NeedsItsDevices(string devices)
+        => Validate(f => f.Index["devices"] = JsonNode.Parse(devices)).Should().HaveElementAt(0, "devices: an object of device id to name");
 
     [Fact]
-    public void ACommandWithAWordThatIsNoString_Fails()
-        => Validate(c => c["areas"]![0]!["checks"]![0]!["command"] = new JsonArray("due", 1))
-            .Should().Equal("check session.a: [\"due\",1] is not a command a check may run (fast, normal, expire-session, unlock, due, delete)");
+    public void AGroup_NamesKnownDevices_AndIsNone()
+        => Validate(f => f.Index["groups"] = JsonNode.Parse("""{ "both": ["phone", "laptop"], "phone": ["laptop"], "more": ["both", 1] }"""))
+            .Should().Equal("group phone: a device has that id", "group more: unknown device both", "group more: unknown device 1");
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    public void TheIndex_NeedsItsConditions(string conditions)
+        => Validate(f => f.Index["conditions"] = JsonNode.Parse(conditions)).Should().Equal("conditions: a list");
+
+    [Theory]
+    [InlineData("id", "?")]
+    [InlineData("name", "dark")]
+    [InlineData("set", "dark")]
+    [InlineData("unset", "dark")]
+    public void AConditionMissingAField_Fails(string field, string named)
+        => Validate(f => f.Index["conditions"]![1]!.AsObject().Remove(field)).Should().Equal($"condition {named}: {field} is missing or not a string");
 
     [Fact]
-    public void ChecksWithoutIds_AreDuplicatesNamedNull()
-        => Validate(c =>
+    public void AConditionDeclaredTwice_Fails()
+        => Validate(f => f.Index["conditions"]![1]!["id"] = "reduce-motion").Should().Equal("duplicate condition id reduce-motion");
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("[1]")]
+    public void TheIndex_NeedsItsAreas(string areas)
+        => Validate(f =>
             {
-                c["areas"]![0]!["checks"]![0]!.AsObject().Remove("id");
-                c["areas"]![0]!["checks"]![1]!.AsObject().Remove("id");
+                f.Index["areas"] = JsonNode.Parse(areas);
+                f.Areas.Clear();
             })
-            .Should().EndWith("duplicate check id null");
+            .Should().HaveElementAt(0, "areas: a list of area ids");
+
+    [Fact]
+    public void AnIndexThatIsNoObject_NeedsEverything()
+        => Checks.Validate(new JsonArray(), new Dictionary<string, JsonNode?>(), FakeTestbed.Commands, Cases)
+            .Should().Equal("devices: an object of device id to name", "conditions: a list", "areas: a list of area ids");
 }

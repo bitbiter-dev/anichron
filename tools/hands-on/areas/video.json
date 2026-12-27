@@ -1,0 +1,103 @@
+{
+  "id": "video",
+  "name": "Video & Live Photos",
+  "summary": "Videos and Live Photos playing in stories, with and without sound.",
+  "startIn": "Signed in as mira, the phone not in silent mode and its volume up",
+  "tapAround": "Play videos and Live Photos in stories; tap, hold and turn the sound on and off.",
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Open the `video-sound` case's day.",
+      "refs": ["#547", "#626"],
+      "checks": [
+        { "id": "video.autoplay-first", "see": "The first video plays muted on its own." },
+        { "id": "video.sound-hint", "see": "The sound hint shrinks into the speaker button." }
+      ]
+    },
+    {
+      "do": "In the `video-sound` case's day, tap the speaker and play on into the next video.",
+      "refs": ["#547", "#626"],
+      "checks": [
+        { "id": "video.sound-plays", "see": "Sound plays as listed for the `video-sound` case." },
+        { "id": "video.sound-stays-on", "see": "The next video starts with its sound on, without another tap." }
+      ]
+    },
+    {
+      "do": "Tap a video's speaker button.",
+      "refs": ["#972"],
+      "blocking": false,
+      "checks": [
+        { "id": "video.mute-button-look", "see": "It is round, as tall as the action pill and centred on its line, in the pill's grey glass." },
+        { "id": "video.mute-button-crossfades", "see": "Its icon crossfades with a slight scale." },
+        { "id": "video.mute-button-cuts", "see": "Its icon swaps at once.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Tap a video's middle, then tap it again.",
+      "refs": ["#666", "#1003"],
+      "checks": [
+        { "id": "video.middle-tap-pauses", "see": "It pauses and shows the circle, and the progress bar and clock stop." },
+        { "id": "video.middle-tap-plays", "see": "The second tap shows a short flash that fades, and it plays on." },
+        { "id": "video.middle-tap-cuts", "see": "The second tap's flash cuts away instead of fading.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "In the `burst-live` case's day, tap the Live Photo's middle, then the burst's twice, and a photo's on any day.",
+      "refs": ["#666", "#972"],
+      "checks": [
+        { "id": "video.middle-tap-moves-on", "see": "The Live Photo's and the photo's tap move to the next memory." },
+        { "id": "video.middle-tap-burst", "see": "The burst's tap pauses the story and another plays it on, with no frames opening." },
+        { "id": "video.middle-tap-no-circle", "see": "No pause circle shows." }
+      ]
+    },
+    {
+      "do": "Open the `long-video` case's day and let it play.",
+      "refs": ["#666"],
+      "checks": [
+        { "id": "video.long", "see": "The story moves on as listed." }
+      ]
+    },
+    {
+      "do": "Open the `live-photo` case's day and hold each Live Photo, then release it.",
+      "refs": ["#555", "#557"],
+      "checks": [
+        { "id": "video.live-hold-plays", "see": "Held, its video plays." },
+        { "id": "video.live-hold-release", "see": "On release the photo comes back and the story plays on." }
+      ]
+    },
+    {
+      "do": "Press a Live Photo's Live button, then hold the picture during the play.",
+      "refs": ["#555", "#557"],
+      "checks": [
+        { "id": "video.live-button-plays", "see": "Its video plays again at once, the pill's icon pulsing." },
+        { "id": "video.live-button-held", "see": "The hold keeps it playing." }
+      ]
+    },
+    {
+      "do": "Step on from a played Live Photo and back to it.",
+      "refs": ["#555", "#557"],
+      "checks": [
+        { "id": "video.live-plays-again", "see": "It plays at once." }
+      ]
+    },
+    {
+      "do": "Open the `live-photo` case's day and press Live.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#557"],
+      "blocking": false,
+      "checks": [
+        { "id": "bad-network.live-ring", "see": "The pill's ring turns while the video loads, then it plays.", "needs": "slow-link" }
+      ]
+    },
+    {
+      "do": "Play a video until it buffers.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#666"],
+      "blocking": false,
+      "checks": [
+        { "id": "bad-network.buffering", "see": "The progress bar and clock stop until it plays again.", "needs": "slow-link" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "id": "browser-floor",
+  "name": "Browser floor",
+  "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each step's screen, Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error.",
+  "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
+  "tapAround": "Go through the app as mira: open stories, videos and bursts, scroll the lists, change settings.",
+  "setup": [["scratch"], ["hide", "mira", "25"], ["delete"]],
+  "devices": ["ios-floor-simulator"],
+  "refs": ["#1246"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Signed out, open /login and sign in as mira.",
+      "checks": [
+        { "id": "browser-floor.login", "see": "The title, the form and its button show, and the sign-in works." }
+      ]
+    },
+    {
+      "do": "Scroll Home.",
+      "checks": [
+        { "id": "browser-floor.home", "see": "Today's card shows with its picture, and the recent days' circles, and it scrolls." }
+      ]
+    },
+    {
+      "do": "Open /day/ with the date of the `photo-formats` case from the address bar.",
+      "checks": [
+        { "id": "browser-floor.day", "see": "Its story plays, every photo showing." }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's day, tap the burst's pill, swipe and tap Return to story.",
+      "checks": [
+        { "id": "browser-floor.burst", "see": "Its frames open and swipe, and Return to story closes them." }
+      ]
+    },
+    {
+      "do": "Open the `video-sound` case's day and tap the speaker button.",
+      "checks": [
+        { "id": "browser-floor.video", "see": "The video plays, and the button turns its sound on." }
+      ]
+    },
+    {
+      "do": "Open Settings.",
+      "checks": [
+        { "id": "browser-floor.settings", "see": "The greeting, the three library stacks with their pictures, and each setting on its glassy band show." }
+      ]
+    },
+    {
+      "do": "Open Settings, Animations, and tap each replay button.",
+      "checks": [
+        { "id": "browser-floor.animations", "see": "The three switches show, and each preview plays." }
+      ]
+    },
+    {
+      "do": "Open Settings, Account, Change password, and leave it without saving.",
+      "checks": [
+        { "id": "browser-floor.password", "see": "The form shows." }
+      ]
+    },
+    {
+      "do": "Open Hidden and one of its memories.",
+      "checks": [
+        { "id": "browser-floor.hidden", "see": "The memories show in a grid, and the one opens in the viewer." }
+      ]
+    },
+    {
+      "do": "Open Removed and one of its memories.",
+      "checks": [
+        { "id": "browser-floor.removed", "see": "Each memory shows with its picture and reason, and the one opens in the viewer." }
+      ]
+    },
+    {
+      "do": "Open Undated and one of its memories.",
+      "checks": [
+        { "id": "browser-floor.undated", "see": "The memories show in a grid, and the one opens in the viewer." }
+      ]
+    },
+    {
+      "do": "Sign out and sign in as admin.",
+      "checks": [
+        { "id": "browser-floor.admin", "see": "Admin shows the library's size, the Workers' counts and People." }
+      ]
+    },
+    {
+      "do": "As admin, tap Add a person and create scratch.",
+      "setup": [["scratch"]],
+      "checks": [
+        { "id": "browser-floor.new-user", "see": "The form shows, then scratch's temporary password." }
+      ]
+    },
+    {
+      "do": "As admin, open mira's screen from People.",
+      "checks": [
+        { "id": "browser-floor.user", "see": "The account and its Storage show, with nothing cut off." }
+      ]
+    },
+    {
+      "do": "As admin, open Work queue and one of its items.",
+      "checks": [
+        { "id": "browser-floor.work-items", "see": "Workers, the running and finished items and Schedules show, and the item opens with its result." }
+      ]
+    },
+    {
+      "do": "As admin, reset scratch's password, sign out, sign in as scratch with the temporary one and save a new one.",
+      "setup": [["scratch-user"]],
+      "checks": [
+        { "id": "browser-floor.change-password", "see": "Choose a new password shows, and saving shows Home." }
+      ]
+    },
+    {
+      "do": "Go through every screen of this area again, as mira and as admin.",
+      "checks": [
+        { "id": "browser-floor.dark", "see": "Every screen looks right.", "needs": "dark" }
+      ]
+    }
+  ]
+}

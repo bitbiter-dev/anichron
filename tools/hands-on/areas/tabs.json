@@ -1,0 +1,32 @@
+{
+  "id": "tabs",
+  "name": "Tabs",
+  "summary": "Two tabs of one browser keeping each other's sign-in and settings in step.",
+  "startIn": "Signed in as mira in two tabs of the same browser",
+  "tapAround": "Use the two tabs side by side: sign in and out, change a setting, open stories in both.",
+  "reset": [["default-settings", "mira"], ["passphrases"]],
+  "devices": ["laptop"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Sign out, then sign in as mira in one tab.",
+      "checks": [
+        { "id": "tabs.tabs-sign-out", "see": "Signing out shows the sign-in screen in both tabs." },
+        { "id": "tabs.tabs-sign-in", "see": "Signing in shows Home in the other tab without asking." }
+      ]
+    },
+    {
+      "do": "Sign out in one tab and sign in there as alice.",
+      "checks": [
+        { "id": "tabs.other-user", "see": "The other tab shows alice's Home, and none of mira's memories." }
+      ]
+    },
+    {
+      "do": "Signed in as mira in both tabs, change her passphrase in one.",
+      "setup": [["passphrases"]],
+      "checks": [
+        { "id": "tabs.password-change", "see": "The other tab starts again and stays signed in." }
+      ]
+    }
+  ]
+}

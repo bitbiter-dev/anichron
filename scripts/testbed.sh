@@ -74,6 +74,10 @@
 #                            the passphrases below where sign-in fails.
 #   scratch                  deletes the user scratch, once no work runs on it, and
 #                            leaves testbed/scratch an empty folder.
+#   scratch-user             does scratch, then makes the user scratch, with a
+#                            passphrase it prints and no folder.
+#   scratch-folder           does scratch-user and adds testbed/scratch as its folder.
+#   passphrases              sets the passphrases below where sign-in fails.
 #   hide <user> <count>      hides that many of the user's shown memories, now, from
 #                            outside features/.
 #   age-hides <user> <days>  moves the user's hides that many days back.
@@ -89,7 +93,7 @@
 # scripts/testbed-nas.sh.
 #
 # For scripts/hands-on.sh: `cases` prints the checklist's case ids and `arities`
-# the commands a check may run, both without the generator image. `links <case>...`,
+# the commands a step may run, both without the generator image. `links <case>...`,
 # on a running testbed, does step 7 again and prints each case's links and what they
 # show, from testbed/CHECKLIST.md, and a single link's QR code when qrencode is installed.
 #
@@ -110,6 +114,7 @@ admin_passphrase="admin testbed passphrase"
 mira_passphrase="mira testbed passphrase"
 alice_passphrase="alice testbed passphrase"
 nora_passphrase="nora testbed passphrase"
+scratch_passphrase="scratch testbed passphrase"
 crawl_deadline=600
 nas_root=/data/originals/nas
 migrate_tail=30
@@ -130,7 +135,7 @@ fast_knobs=(
   RateLimit__RefreshPermitLimit=1000
 )
 
-# The commands. A check in tools/hands-on/checks.json may run those of `check`, and every scenario.
+# The commands. A step in tools/hands-on/areas/ may run those of `check`, and every scenario.
 commands=(
   '-     reset'
   '-     reload'
@@ -147,6 +152,9 @@ commands=(
   'check due <kind>'
   '-     baseline'
   'check scratch'
+  'check scratch-user'
+  'check scratch-folder'
+  'check passphrases'
   'check hide <user> <count>'
   'check age-hides <user> <days>'
   'check unsee <user>'
@@ -373,7 +381,8 @@ storage_config() {
   api GET "/admin/storage-configs?userId=$2" "$1" | jq -r --arg r "$(root_of "$3")" '.[] | select(.rootPath == $r) | .id'
 }
 
-user() {
+# account <admin token> <name> <passphrase>: makes the user when missing, and sets the passphrase where sign-in fails.
+account() {
   local admin="$1" name="$2" passphrase="$3" id temporary=""
   id="$(user_id "$admin" "$name")"
   if [ -z "$id" ]; then
@@ -384,17 +393,27 @@ user() {
     temporary="$(jq -r .temporaryPassword <<<"$created")"
     say "created $name"
   fi
-  if [ -z "$(storage_config "$admin" "$id" "$name")" ]; then
-    api POST /admin/storage-configs "$admin" "$(jq -nc --arg u "$id" --arg r "$(root_of "$name")" '{userId: $u, rootPath: $r}')" >/dev/null \
-      || die "cannot add $name's storage config"
-    say "added $name's storage config"
-  fi
   [ -n "$(login "$name" "$passphrase")" ] && return
   if [ -z "$temporary" ]; then
     temporary="$(api POST "/users/$id/password-reset" "$admin" | jq -r .temporaryPassword)" || die "cannot reset $name's passphrase"
   fi
   change_passphrase "$name" "$temporary" "$passphrase"
   say "set $name's passphrase"
+}
+
+# folder <admin token> <name>: adds the user's storage config at their root when missing.
+folder() {
+  local admin="$1" name="$2" id
+  id="$(user_id "$admin" "$name")"
+  [ -z "$(storage_config "$admin" "$id" "$name")" ] || return 0
+  api POST /admin/storage-configs "$admin" "$(jq -nc --arg u "$id" --arg r "$(root_of "$name")" '{userId: $u, rootPath: $r}')" >/dev/null \
+    || die "cannot add $name's storage config"
+  say "added $name's storage config"
+}
+
+user() {
+  account "$@"
+  folder "$1" "$2"
 }
 
 admin_login() {
@@ -812,6 +831,26 @@ scratch() {
   say "testbed/scratch is empty"
 }
 
+scratch_user() {
+  local admin
+  scratch
+  admin="$(need_admin)" || exit
+  account "$admin" scratch "$scratch_passphrase"
+  say "scratch's passphrase is: $scratch_passphrase"
+}
+
+scratch_folder() {
+  local admin
+  scratch_user
+  admin="$(need_admin)" || exit
+  folder "$admin" scratch
+}
+
+passphrases() {
+  existing
+  setup
+}
+
 start_api() {
   compose start --wait anichron-api
 }
@@ -973,8 +1012,8 @@ usage() {
   echo '       scripts/testbed.sh <scenario>'
 }
 
-# arities [command]...: each command's number of arguments, as one JSON object: every command a check may
-# run, or the ones named, failing on a name a check may not run.
+# arities [command]...: each command's number of arguments, as one JSON object: every command a step may
+# run, or the ones named, failing on a name a step may not run.
 arities() {
   local name entry scenarios known=()
   for entry in "${commands[@]}"; do
@@ -985,7 +1024,7 @@ arities() {
   mapfile -t -O "${#known[@]}" known <<<"$scenarios"
   [ $# -gt 0 ] || set -- "${known[@]}"
   for name in "$@"; do
-    grep -qxF -- "$name" <<<"$(printf '%s\n' "${known[@]}")" || { echo "not a command a check may run: $name" >&2; exit 2; }
+    grep -qxF -- "$name" <<<"$(printf '%s\n' "${known[@]}")" || { echo "not a command a step may run: $name" >&2; exit 2; }
   done
   for name in "$@"; do
     find_command "$name" || takes=''

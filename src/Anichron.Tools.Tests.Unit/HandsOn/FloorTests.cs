@@ -10,19 +10,18 @@ public sealed class FloorTests : IDisposable
 
     public void Dispose() => folder.Dispose();
 
-    private static Check Blocking(string id) => new(id, id, Blocking: true) { Devices = [Device, "laptop"] };
+    private static Check Blocking(string id) => new(id, "", id, Blocking: true) { Devices = [Device, "laptop"] };
 
     private static IReadOnlyList<Area> Areas => [
         new("session", "Session", "", "", "")
         {
-            Checks =
+            Steps =
             [
-                Blocking("a"),
-                new Check("optional", "", Blocking: false) { Devices = [Device] },
-                Blocking("elsewhere") with { Devices = ["laptop"] },
+                new("") { Checks = [Blocking("a"), new Check("optional", "", "", Blocking: false) { Devices = [Device] }] },
+                new("") { Checks = [Blocking("elsewhere") with { Devices = ["laptop"] }] },
             ],
         },
-        new("home", "Home", "", "", "") { Checks = [Blocking("b"), Blocking("never-asked") with { NotCovered = true }] },
+        new("home", "Home", "", "", "") { Steps = [new("") { Checks = [Blocking("b"), Blocking("never-asked") with { NotCovered = true }] }] },
     ];
 
     private static string Build(string? api, string? worker)

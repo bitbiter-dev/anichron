@@ -30,7 +30,8 @@ internal sealed record Scope(string Name, string Label, Func<Check, History, boo
             "since the last report: issues, skips, new and rewritten checks",
             (check, history) => history.Latest(check.Id) is not { } last
                 || last.Answer is AnswerKinds.Issue or AnswerKinds.Skip
-                || last.Text != check.Text),
+                || last.Do != check.Do
+                || last.See != check.See),
     ];
 
     public static Scope? Named(string? name) => All.FirstOrDefault(scope => scope.Name == name);
@@ -57,48 +58,70 @@ internal sealed record Selection(string DeviceId, Scope Scope, IEnumerable<strin
         return $"{Scope.Label}: {checks.Count(check => answered.Contains(check.Id))} of {checks.Count} answered";
     }
 
-    /// <summary>Each area's checks and its place in the run, an area without checks included.</summary>
-    /// <param name="areas">Every area.</param>
-    public IReadOnlyList<AreaPlan> Plan(IReadOnlyList<Area> areas)
+    /// <summary>
+    /// The run's legs, in order: every area's checks that need no condition, an area without such checks included, then for
+    /// each condition the areas with checks that need it.
+    /// </summary>
+    /// <param name="checklist">Every area and condition.</param>
+    public IReadOnlyList<Leg> Plan(Checklist checklist)
     {
-        var asked = areas.Select(area => (Area: area, Checks: ChecksOf(area))).ToList();
-        var total = asked.Sum(entry => entry.Checks.Count);
-        var areaCount = asked.Count(entry => entry.Checks.Count > 0);
+        List<Leg> legs =
+        [
+            .. checklist.Areas.Select(area => LegOf(area, null)),
+            .. checklist.Conditions.SelectMany(condition => checklist.Areas.Select(area => LegOf(area, condition))).Where(leg => leg.Checks.Count > 0),
+        ];
+        var total = legs.Sum(leg => leg.Checks.Count);
         return
         [
-            .. asked.Select((entry, i) => new AreaPlan(entry.Area, entry.Checks)
+            .. legs.Select((leg, i) => leg with
             {
-                Number = asked.Take(i + 1).Count(other => other.Checks.Count > 0),
-                AreaCount = areaCount,
-                Before = asked.Take(i).Sum(other => other.Checks.Count),
+                Number = legs.Take(i + 1).Count(other => IsBeside(other, leg)),
+                AreaCount = legs.Count(other => IsBeside(other, leg)),
+                Before = legs.Take(i).Sum(other => other.Checks.Count),
                 Total = total,
             }),
         ];
     }
+
+    private static bool IsBeside(Leg other, Leg leg) => other.Condition == leg.Condition && other.Checks.Count > 0;
+
+    private Leg LegOf(Area area, Condition? condition)
+        => new(area, condition, [.. ChecksOf(area).Where(check => check.Needs == condition?.Id)]);
 }
 
-/// <summary>One area's part of a run.</summary>
+/// <summary>One area's part of a run: its checks that need no condition, or those that need one.</summary>
 /// <param name="Area">The area.</param>
+/// <param name="Condition">What the device is set to; <c>null</c> for the area's own start.</param>
 /// <param name="Checks">Its checks the run asks, in order.</param>
-internal sealed record AreaPlan(Area Area, IReadOnlyList<Check> Checks)
+internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check> Checks)
 {
-    /// <summary>The area's number among those with checks.</summary>
-    public required int Number { get; init; }
+    /// <summary>The area's number among those with checks under the same condition.</summary>
+    public int Number { get; init; }
 
-    /// <summary>How many areas have checks.</summary>
-    public required int AreaCount { get; init; }
+    /// <summary>How many areas have checks under the same condition.</summary>
+    public int AreaCount { get; init; }
 
-    /// <summary>How many checks the run asks before the area.</summary>
-    public required int Before { get; init; }
+    /// <summary>How many checks the run asks before the leg.</summary>
+    public int Before { get; init; }
 
     /// <summary>How many checks the run asks.</summary>
-    public required int Total { get; init; }
+    public int Total { get; init; }
 
-    public string Heading => $"{Area.Name} (area {Number} of {AreaCount})";
+    public string Name => Condition is null ? Area.Name : $"{Condition.Name}, {Area.Name}";
 
-    /// <summary>Where the check at <paramref name="position"/> stands in its area and in the run.</summary>
+    public string Heading => $"{Name} (area {Number} of {AreaCount})";
+
+    /// <summary>Where the check at <paramref name="position"/> stands in its leg and in the run.</summary>
     /// <param name="position">Its index in <see cref="Checks"/>.</param>
-    public string PlaceOf(int position) => $"{Area.Name} {position + 1}/{Checks.Count} · run {Before + position + 1}/{Total}";
+    public string PlaceOf(int position) => $"{Name} {position + 1}/{Checks.Count} · run {Before + position + 1}/{Total}";
+
+    /// <summary>The step of the check at <paramref name="position"/>.</summary>
+    /// <param name="position">Its index in <see cref="Checks"/>.</param>
+    public Step StepAt(int position) => Area.Steps.First(step => step.Checks.Contains(Checks[position]));
+
+    /// <summary>The testbed cases a step and its checks in this leg name.</summary>
+    /// <param name="step">The step.</param>
+    public IReadOnlyList<string> CasesOf(Step step) => [.. step.Checks.Where(Checks.Contains).SelectMany(check => check.Cases).Distinct()];
 
     /// <summary>The first check from <paramref name="position"/> on without an answer, or the checks' count.</summary>
     /// <param name="position">Where to look from.</param>

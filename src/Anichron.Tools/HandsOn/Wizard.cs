@@ -1,12 +1,13 @@
 using Anichron.Tools.Terminal;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.HandsOn;
 
 /// <summary>Where the wizard reads and writes, and its timer's tick.</summary>
-/// <param name="Checks">The checks file.</param>
+/// <param name="Checks">The index of the checks.</param>
 /// <param name="Reports">The reports folder.</param>
 /// <param name="Home">The home folder a leading <c>~</c> of a dragged-in path stands for.</param>
 /// <param name="Tick">The timer's tick in seconds, as given.</param>
@@ -23,22 +24,28 @@ internal sealed record WizardSeams(
     IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock);
 
 /// <summary>
-/// The hands-on wizard: walks the maintainer through the checks file on one device, against the running testbed, and
+/// The hands-on wizard: walks the maintainer through the checks on one device, against the running testbed, and
 /// writes the run's report, its logs and images beside it (<c>tools/hands-on/README.md</c>).
 /// </summary>
 /// <remarks>
 /// <para>
 /// A run asks for the device, then resumes one of its unfinished reports (<see cref="UnfinishedRuns"/>) or starts a new
-/// one. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and the area's
+/// one. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and the leg's
 /// answers to undo. A new run asks for the scope (<see cref="Scope"/>), the areas and the OS and browser versions. Either
 /// way, <see cref="TestbedPreflight"/> gets the testbed ready first. An area the run leaves out is not shown, set up or
 /// recorded.
 /// </para>
 /// <para>
-/// Each area opens with its summary and the state to start in; then the wizard runs its setup (a failed one is tried
-/// again, or the area skipped after its reset), asks each check and ends with "Anything else?", which the report then
-/// lists as done. The reset of an area whose setup ran runs at its end and on every exit. The report is written after
-/// every answer (<see cref="AreaAnswers"/>) and undo.
+/// The run goes in legs (<see cref="Selection.Plan"/>): first each area's checks that need no condition, then a pass per
+/// condition over the areas with checks that need it. A pass says how to set its condition, which can be skipped, and at its
+/// end how to unset it.
+/// </para>
+/// <para>
+/// Each leg opens with its area's summary and the state to start in; then the wizard runs the area's setup (a failed one is
+/// tried again, or the leg skipped after the reset) and shows each step once, after the step's own setup, asking its checks
+/// in turn. An area's first leg ends with "Anything else?", which the report then lists as done. The reset of an area whose
+/// setup ran runs at the leg's end and on every exit. The report is written after every answer (<see cref="LegAnswers"/>)
+/// and undo.
 /// </para>
 /// <para>
 /// A run walked to its end prints the report's path, the count of each answer, the blocking checks answered with an issue,
@@ -81,6 +88,8 @@ internal sealed partial class Wizard
     private static Choice RunAgain => new('r', "run again");
 
     private static Choice SkipArea => new('s', "skip area");
+
+    private static Choice SkipPass => new('s', "skip pass");
 
     /// <summary>Runs the wizard and returns its exit code: 0 done or quit, 1 a reset failed.</summary>
     /// <param name="settings">Where it reads and writes.</param>
@@ -142,8 +151,11 @@ internal sealed partial class Wizard
         var (report, selection) = unfinished is null
             ? await StartAsync(device, history, ct)
             : (unfinished, await ResumeAsync(unfinished, device, history, ct));
-        foreach (var plan in selection.Plan(checklist.Areas))
-            await RunAreaAsync(report, plan, ct);
+        var legs = selection.Plan(checklist).Select(leg => new LegAnswers(seams.Testbed, seams.Clock, prompts, report, leg)).ToList();
+        foreach (var answers in legs.Where(answers => answers.Leg.Condition is null && !answers.IsOver))
+            await RunLegAsync(report, answers, ct);
+        foreach (var condition in checklist.Conditions)
+            await RunPassAsync(report, condition, [.. legs.Where(answers => answers.Leg.Condition == condition && !answers.IsOver)], ct);
         report.Finish(RunReport.Now(seams.Clock));
         await prompts.SayAsync(Ending(report));
     }
@@ -190,45 +202,76 @@ internal sealed partial class Wizard
             + $"Turn it into issues with:\n/hands-on-report {report.Path}\n";
     }
 
-    private async Task RunAreaAsync(RunReport report, AreaPlan plan, CancellationToken ct)
+    private async Task RunPassAsync(RunReport report, Condition condition, IReadOnlyList<LegAnswers> legs, CancellationToken ct)
     {
-        var area = plan.Area;
-        var answers = new AreaAnswers(seams.Testbed, seams.Clock, prompts, report, plan);
-        var position = answers.NextFrom(0);
-        var isAnswered = position == plan.Checks.Count;
-        if (isAnswered && (report.IsAreaDone(area.Id) || report.Results.All(result => result.Area != area.Id)))
+        if (legs.Count == 0)
             return;
+        await prompts.SayAsync($"\n== {condition.Name} ==\n{condition.Set}\n");
+        if (await prompts.ChooseAsync([Choice.Enter("start"), SkipPass, Choice.Stop], ct) == SkipPass)
+        {
+            foreach (var answers in legs)
+                await answers.SkipRestAsync(Answer.PassSkipped, ct);
+            return;
+        }
 
-        var walked = await OpenAsync(plan, isAnswered, ct) && await AskAreaAsync(answers, position, ct);
-        if (walked)
-            report.EndArea(area.Id);
-        await ResetAsync(ct);
-        if (!walked)
-            await answers.SkipRestAsync(ct);
+        foreach (var answers in legs)
+            await RunLegAsync(report, answers, ct);
+        await prompts.SayAsync($"\n{condition.Unset}\n");
     }
 
-    private async Task<bool> OpenAsync(AreaPlan plan, bool isAnswered, CancellationToken ct)
+    private async Task RunLegAsync(RunReport report, LegAnswers answers, CancellationToken ct)
     {
-        var area = plan.Area;
-        if (isAnswered)
+        var walked = await OpenAsync(answers, ct) && await AskLegAsync(answers, ct);
+        if (walked && answers.Leg.Condition is null)
+            report.EndArea(answers.Leg.Area.Id);
+        await ResetAsync(ct);
+        if (!walked)
+            await answers.SkipRestAsync(Answer.AreaSkipped, ct);
+    }
+
+    private async Task<bool> OpenAsync(LegAnswers answers, CancellationToken ct)
+    {
+        var area = answers.Leg.Area;
+        if (answers.IsAnswered)
         {
             await prompts.SayAsync($"\n== {area.Name} ==\nTap around: {area.TapAround}\n");
             return true;
         }
 
-        await prompts.SayAsync($"\n== {plan.Heading} ==\n{area.Summary}\nStart in: {area.StartIn}\n");
+        await prompts.SayAsync($"\n== {answers.Leg.Heading} ==\n{area.Summary}\nStart in: {area.StartIn}\n");
         return await prompts.ChooseAsync([Choice.Enter("start"), SkipArea, Choice.Stop], ct) != SkipArea;
     }
 
-    private async Task<bool> AskAreaAsync(AreaAnswers answers, int position, CancellationToken ct)
+    /// <summary>Asks the leg's checks, then an area's first leg's "Anything else?"; <c>false</c> when a setup was given up.</summary>
+    /// <param name="answers">The leg.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> AskLegAsync(LegAnswers answers, CancellationToken ct)
     {
-        var plan = answers.Plan;
+        var leg = answers.Leg;
+        var position = answers.NextFrom(0);
+        ShownStep? shown = null;
         while (true)
         {
-            var atCheck = position < plan.Checks.Count;
-            if (atCheck && toReset is null && !await SetUpAsync(plan.Area, ct))
-                return false;
-            var outcome = atCheck ? await AskCheckAsync(answers, position, ct) : await AskAnythingElseAsync(answers, ct);
+            Outcome outcome;
+            if (position < leg.Checks.Count)
+            {
+                if (toReset is null && !await SetUpAsync(leg.Area, ct))
+                    return false;
+                shown = await ShowStepAsync(leg, leg.StepAt(position), shown, ct);
+                if (shown is null)
+                    return false;
+                outcome = await AskCheckAsync(answers, position, shown, ct);
+            }
+            else if (leg.Condition is null)
+            {
+                shown = null;
+                outcome = await AskAnythingElseAsync(answers, ct);
+            }
+            else
+            {
+                return true;
+            }
+
             if (outcome == Outcome.Done)
                 return true;
             if (outcome == Outcome.Undo)
@@ -236,19 +279,24 @@ internal sealed partial class Wizard
                 await answers.UndoAsync();
                 position = answers.NextFrom(0);
             }
-            else if (atCheck)
+            else if (position < leg.Checks.Count)
             {
                 position = answers.NextFrom(position + 1);
-                if (position == plan.Checks.Count)
-                    await prompts.SayAsync($"\nTap around: {plan.Area.TapAround}\n");
+                if (position == leg.Checks.Count && leg.Condition is null)
+                    await prompts.SayAsync($"\nTap around: {leg.Area.TapAround}\n");
             }
         }
     }
 
-    private async Task<bool> SetUpAsync(Area area, CancellationToken ct)
+    private Task<bool> SetUpAsync(Area area, CancellationToken ct)
     {
         toReset = area;
-        foreach (var command in area.Setup)
+        return RunSetupAsync(area.Setup, ct);
+    }
+
+    private async Task<bool> RunSetupAsync(IReadOnlyList<IReadOnlyList<string>> setup, CancellationToken ct)
+    {
+        foreach (var command in setup)
         {
             while (!await commands.RunAsync(command, ct))
             {
@@ -259,6 +307,28 @@ internal sealed partial class Wizard
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Shows a step after its setup, unless it is the one on the screen; <c>null</c> when its setup was given up.
+    /// </summary>
+    /// <param name="leg">The leg.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="shown">The step on the screen.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<ShownStep?> ShowStepAsync(Leg leg, Step step, ShownStep? shown, CancellationToken ct)
+    {
+        if (ReferenceEquals(shown?.Step, step))
+            return shown;
+        if (!await RunSetupAsync(step.Setup, ct))
+            return null;
+        await prompts.SayAsync($"\nDo: {step.Do}\n");
+        var cases = leg.CasesOf(step);
+        if (cases.Count > 0)
+            await seams.Testbed.RunAsync(["links", .. cases], seams.Output, ct);
+        if (step.Command is { } command)
+            await prompts.SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
+        return new ShownStep(step) { HasRun = step.Command is null };
     }
 
     private async Task ResetAsync(CancellationToken ct)
@@ -277,25 +347,20 @@ internal sealed partial class Wizard
 
     private static string Quoted(IReadOnlyList<string> command) => JsonSerializer.Serialize(command);
 
-    private async Task<Outcome> AskCheckAsync(AreaAnswers answers, int position, CancellationToken ct)
+    private async Task<Outcome> AskCheckAsync(LegAnswers answers, int position, ShownStep shown, CancellationToken ct)
     {
-        var question = answers.QuestionAt(position);
+        var question = answers.QuestionAt(position, shown.Commands);
         var check = question.Check;
-        await prompts.SayAsync($"\n[{answers.Plan.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\n{check.Text}\n");
-        if (check.Cases.Count > 0)
-            await seams.Testbed.RunAsync(["links", .. check.Cases], seams.Output, ct);
+        await prompts.SayAsync($"\n[{answers.Leg.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\nSee: {check.See}\n");
         if (check.Refs.Count > 0)
             await prompts.SayAsync($"refs: {string.Join(' ', check.Refs)}\n");
-        if (check.Command is { } command)
-            await prompts.SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
         var undo = UndoOf(answers);
-        var hasRun = check.Command is null;
         Outcome? outcome = null;
         while (outcome is null)
         {
-            var choice = hasRun ? await ChooseAnswerAsync(question, undo, ct) : await FirstRunAsync(check.Command!, question, undo, ct);
+            var choice = shown.HasRun ? await ChooseAnswerAsync(shown, undo, ct) : await FirstRunAsync(shown, undo, ct);
             if (choice == Run)
-                hasRun = true;
+                shown.HasRun = true;
             else
                 outcome = await AnswerAsync(choice, question, answers, ct);
         }
@@ -303,20 +368,20 @@ internal sealed partial class Wizard
         return outcome.Value;
     }
 
-    private async Task<Choice> FirstRunAsync(IReadOnlyList<string> command, Question question, IReadOnlyList<Choice> undo, CancellationToken ct)
+    private async Task<Choice> FirstRunAsync(ShownStep shown, IReadOnlyList<Choice> undo, CancellationToken ct)
     {
         while (true)
         {
             var choice = await prompts.ChooseAsync([Run, Skip, .. undo, Choice.Stop], ct);
-            if (choice != Run || await commands.RunAsync(command, question.Commands, ct))
+            if (choice != Run || await commands.RunAsync(shown.Step.Command!, shown.Commands, ct))
                 return choice;
             await prompts.SayAsync("  the command failed; r to try again\n");
         }
     }
 
-    private async Task<Choice> ChooseAnswerAsync(Question question, IReadOnlyList<Choice> undo, CancellationToken ct)
+    private async Task<Choice> ChooseAnswerAsync(ShownStep shown, IReadOnlyList<Choice> undo, CancellationToken ct)
     {
-        var (command, wait) = (question.Check.Command, question.Check.Wait);
+        var (command, wait) = (shown.Step.Command, shown.Step.Wait);
         IReadOnlyList<Choice> again = command is null ? [] : [RunAgain];
         IReadOnlyList<Choice> timer = wait > 0 ? [Choice.Timer(wait)] : [];
         while (true)
@@ -324,32 +389,32 @@ internal sealed partial class Wizard
             var choice = await prompts.ChooseAsync([Choice.Enter(AnswerKinds.Ok), Issue, Skip, Note, .. again, .. timer, .. undo, Choice.Stop], ct);
             if (choice != RunAgain)
                 return choice;
-            if (!await commands.RunAsync(command!, question.Commands, ct))
+            if (!await commands.RunAsync(command!, shown.Commands, ct))
                 await prompts.SayAsync("  the command failed\n");
         }
     }
 
-    private async Task<Outcome> AskAnythingElseAsync(AreaAnswers answers, CancellationToken ct)
+    private async Task<Outcome> AskAnythingElseAsync(LegAnswers answers, CancellationToken ct)
     {
         var question = answers.AnythingElse();
         Outcome? outcome = null;
         while (outcome is null)
         {
-            var choice = await prompts.ChooseAsync($"{question.Check.Text} ", [Issue, Note, .. UndoOf(answers), Done, Choice.Stop], ct);
+            var choice = await prompts.ChooseAsync($"{question.Check.See} ", [Issue, Note, .. UndoOf(answers), Done, Choice.Stop], ct);
             outcome = choice == Done ? Outcome.Done : await AnswerAsync(choice, question, answers, ct);
         }
 
         return outcome.Value;
     }
 
-    private static IReadOnlyList<Choice> UndoOf(AreaAnswers answers) => answers.CanUndo ? [Undo] : [];
+    private static IReadOnlyList<Choice> UndoOf(LegAnswers answers) => answers.CanUndo ? [Undo] : [];
 
     /// <summary>Records the answer <paramref name="choice"/> makes; <c>null</c> when Esc went back to the choice.</summary>
     /// <param name="choice">The key pressed.</param>
     /// <param name="question">The check.</param>
     /// <param name="answers">Where it is recorded.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<Outcome?> AnswerAsync(Choice choice, Question question, AreaAnswers answers, CancellationToken ct)
+    private async Task<Outcome?> AnswerAsync(Choice choice, Question question, LegAnswers answers, CancellationToken ct)
     {
         if (choice == Undo)
             return Outcome.Undo;
@@ -411,6 +476,17 @@ internal sealed partial class Wizard
         if (choice == Skip)
             return new Answer(AnswerKinds.Skip) { Reason = draft.Reason.Length == 0 ? null : draft.Reason };
         return new Answer(AnswerKinds.Ok);
+    }
+
+    /// <summary>The step on the screen.</summary>
+    /// <param name="Step">The step.</param>
+    private sealed record ShownStep(Step Step)
+    {
+        /// <summary>Its command ran, or it has none.</summary>
+        public bool HasRun { get; set; }
+
+        /// <summary>Its command's runs, and their output.</summary>
+        public StringBuilder Commands { get; } = new();
     }
 
     private enum Outcome
