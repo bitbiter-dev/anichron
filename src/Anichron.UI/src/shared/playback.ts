@@ -85,6 +85,7 @@ interface PlaybackPosition {
 
 export interface Playing extends PlaybackPosition {
   paused: boolean;
+  staysPaused: boolean;
   muted: boolean;
   resumed: boolean;
 }
@@ -130,6 +131,7 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
   };
   let position = at(start);
   let paused = false;
+  let staysPaused = false;
   let muted = true;
   let resumed = false;
   const resumedClock = createClock(() => {
@@ -154,15 +156,20 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
   }
 
   return {
-    playing: (): Playing => ({ ...position, paused, muted, resumed }),
+    playing: (): Playing => ({ ...position, paused, staysPaused, muted, resumed }),
     resumedClock,
     settle,
     enter(place: At) {
       position = at(place);
       resumed = false;
+      paused = staysPaused;
     },
     unpause() {
       paused = false;
+      staysPaused = false;
+    },
+    pauseUntilMoved() {
+      paused = true;
     },
     play(by: PlayedBy) {
       const { kind, load, play } = position;
@@ -176,6 +183,7 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
       togglePause: () => {
         update(() => {
           paused = !paused;
+          staysPaused = paused;
           resumed = !paused;
           resumedClock.set(resumedMilliseconds);
         });

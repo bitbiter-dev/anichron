@@ -162,6 +162,20 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   await expect(button(page, text('viewer.play'))).toBeVisible();
 });
 
+test('the title and the buttons beside it share one centre line', async ({ page }) => {
+  await open(page);
+  const centre = async (part: Locator) => {
+    const box = await part.boundingBox();
+    return box && box.y + box.height / 2;
+  };
+
+  const title = await centre(story(page).getByRole('status').locator('..'));
+
+  expect(title).not.toBeNull();
+  expect(await centre(button(page, text('viewer.pause')))).toBeCloseTo(title as number, 0);
+  expect(await centre(button(page, text('viewer.close')))).toBeCloseTo(title as number, 0);
+});
+
 test('a hold pauses the story without the system menu', async ({ page }) => {
   await open(page);
   await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
