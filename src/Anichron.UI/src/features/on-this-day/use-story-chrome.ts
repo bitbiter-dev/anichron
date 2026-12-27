@@ -4,15 +4,16 @@ import type { ViewerHandle } from '../../shared/viewer';
 import { barOpacity, crossingOffset, type StorySequence } from './navigation';
 
 export function useStoryChrome(
-  { track, card }: ViewerHandle,
+  handle: ViewerHandle,
   { crosses }: StorySequence,
-  onCard: (card: ViewerHandle['card']) => void,
+  onShown: (handle: ViewerHandle) => void,
 ) {
-  const [registersCard] = useState(() => (node: HTMLDivElement | null) => {
-    if (node) onCard(card);
+  const { track } = handle;
+  const [registersViewer] = useState(() => (node: HTMLDivElement | null) => {
+    if (node) onShown(handle);
   });
   return {
-    registersCard,
+    registersViewer,
     top: { x: useTransform(track, (x) => crossingOffset(x, crosses)) },
     bar: {
       '--bar-opacity': useTransform(track, (x) => barOpacity(x, window.innerWidth, crosses)),

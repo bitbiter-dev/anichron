@@ -27,7 +27,7 @@ export function useStory(
   grows: boolean,
 ) {
   const router = useRouter();
-  const { api, queryClient, transitions } = router.options.context;
+  const { api, queryClient } = router.options.context;
   const { media } = api;
   const { downloads } = media;
   const [{ snapshot, story, frames, sequence, player, subscribe, memoryAt, shownAt, preload }] =
@@ -62,7 +62,7 @@ export function useStory(
         },
         () => shownAt(story.state()).cover.burst?.burstId,
       );
-      const sequence = storySequence(story, transitions.hold);
+      const sequence = storySequence(story);
       const player = createVideoPlayer(
         story,
         (state) => shownAt(state).cover,
