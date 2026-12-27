@@ -9,7 +9,7 @@ interface ListViewerProps<Item> {
   label: string;
   screen: ListScreen<Item>;
   title: (item: Item) => ReactNode;
-  action: (item: Item) => { icon: LucideIcon; label: string; onPress: () => void };
+  action?: (item: Item) => { icon: LucideIcon; label: string; onPress: () => void };
   children?: ReactNode;
 }
 
@@ -27,13 +27,12 @@ type ViewerProps<Item> = Omit<ListViewerProps<Item>, 'label'> & { start: number 
 
 function Viewer<Item>({ screen, start, title, action, children }: ViewerProps<Item>) {
   const { browsing, item } = useListViewer(screen, start);
-  const pill = action(item);
   return (
     <BrowsingViewer
       browsing={browsing}
       close={screen.close}
       title={title(item)}
-      pill={<PlayerAction {...pill} />}
+      pill={action && <PlayerAction {...action(item)} />}
     >
       {children}
     </BrowsingViewer>

@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
+import { AccountName } from '../../shared/ui/AccountName';
 import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { CentredPage } from '../../shared/ui/CentredPage';
 import { FormField } from '../../shared/ui/FormField';
 import { FormStatus } from '../../shared/ui/FormStatus';
 import { SignOutButton } from '../../shared/ui/SignOut';
+import { useSignedInUser } from '../../shared/use-user';
 import { usePasswordForm, type PasswordForm } from './use-password-form';
 
 export function ChangePasswordPage() {
@@ -30,9 +32,11 @@ export function ForcedPasswordPage() {
 function PasswordFormFields({ form }: { form: PasswordForm }) {
   const { t } = useTranslation();
   const { control, onSubmit, formError, fieldError, fieldCount, retryIn, blocked } = form;
+  const { username } = useSignedInUser();
   return (
     <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormStatus error={formError} retryIn={retryIn} />
+      <AccountName username={username} />
       <FormField
         control={control}
         name="currentPassword"

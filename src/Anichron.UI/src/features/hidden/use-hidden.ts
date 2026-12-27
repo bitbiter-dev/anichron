@@ -2,14 +2,14 @@ import { useRouter } from '@tanstack/react-router';
 import type { HiddenMemory } from '../../api/hidden';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
 import { useAsked } from '../../shared/use-asked';
-import { useHiddenSeveral } from '../../shared/use-hidden-several';
-import { useHideToggle } from '../../shared/use-hide-toggle';
-import { usePagedList } from '../../shared/use-paged-list';
+import { useSelectableList } from '../../shared/use-selectable-list';
 import { hiddenQuery, mediaOf, sectionsOf } from './hidden';
+import { useUnhide } from './use-unhide';
+import { useUnhideSeveral } from './use-unhide-several';
 
 export function useHidden() {
   const { api, queryClient } = useRouter().options.context;
-  const list = usePagedList(hiddenQuery(api), mediaOf, 'hidden.failed');
+  const list = useSelectableList(hiddenQuery(api), mediaOf, 'hidden.failed');
   const { items, paging } = list;
 
   function refresh() {
@@ -18,18 +18,15 @@ export function useHidden() {
   }
 
   const unhideSeveral = useAsked(
-    useHiddenSeveral(
-      { hidden: false, done: 'hidden.unhiddenCount', failed: 'hidden.unhideFailed' },
-      {
-        drop: paging.drop,
-        restore: paging.restore,
-        applied: refresh,
-        done: list.select.cancel,
-      },
-    ),
+    useUnhideSeveral({
+      drop: paging.drop,
+      restore: paging.restore,
+      applied: refresh,
+      done: list.select.cancel,
+    }),
   );
 
-  const toggle = useHideToggle({
+  const unhide = useUnhide({
     shown: items.length,
     drop: paging.drop,
     restore: paging.restore,
@@ -41,7 +38,7 @@ export function useHidden() {
     ...list,
     sections: sectionsOf(items, new Date()),
     unhide: ({ memory }: HiddenMemory) => {
-      toggle(memory.id, false, 'hidden.unhidden');
+      unhide(memory.id);
     },
     unhideSeveral,
   };

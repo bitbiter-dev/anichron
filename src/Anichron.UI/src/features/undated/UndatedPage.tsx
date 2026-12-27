@@ -1,14 +1,10 @@
-import { EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UndatedMemory } from '../../api/undated';
 import { EmptyList } from '../../shared/ui/EmptyList';
 import { Failed, MoreFailed } from '../../shared/ui/Failed';
-import { LeavingItem } from '../../shared/ui/Leaving';
 import { ListTitle } from '../../shared/ui/ListTitle';
 import { ListViewer, ViewerCaption } from '../../shared/ui/ListViewer';
-import { GridSkeleton, MemoryGrid, MemoryTile } from '../../shared/ui/MemoryGrid';
-import { SelectAllDialog } from '../../shared/ui/SelectAllDialog';
-import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/SelectControls';
+import { GridSkeleton, MemoryGrid, OpeningTile } from '../../shared/ui/MemoryGrid';
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { tileOf } from '../../shared/memory-kinds';
 import { loadedMotion } from '../../shared/ui/motion-classes';
@@ -26,10 +22,6 @@ export function UndatedPage() {
       <Sentinel key={screen.items.length} attach={screen.attach} />
       <MoreFailed paged={screen} message="undated.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-      <SelectControls selecting={screen} available={screen.available} />
-      <SelectionBar selecting={screen} label="undated.hideCount" onPress={screen.hideSelected} />
-      <SelectedCount selecting={screen} />
-      <SelectAllDialog selectAll={screen.selectAll} />
       <UndatedViewer screen={screen} />
     </main>
   );
@@ -44,13 +36,6 @@ function UndatedViewer({ screen }: { screen: UndatedScreen }) {
       title={(item) => (
         <ViewerCaption>{t('undated.caption', modifiedOf(item.modifiedAt))}</ViewerCaption>
       )}
-      action={(item) => ({
-        icon: EyeOff,
-        label: t('story.hide'),
-        onPress: () => {
-          screen.hide(item);
-        },
-      })}
     />
   );
 }
@@ -59,11 +44,16 @@ function Tiles({ screen }: { screen: UndatedScreen }) {
   if (screen.loading) return null;
   if (screen.empty) return <EmptyList />;
   return (
-    <MemoryGrid attach={screen.drag.attach} className={loadedMotion}>
+    <MemoryGrid className={loadedMotion}>
       {screen.items.map((item, index) => (
-        <LeavingItem key={item.memory.id} id={item.memory.id}>
-          <Tile item={item} index={index} screen={screen} />
-        </LeavingItem>
+        <li key={item.memory.id}>
+          <Tile
+            item={item}
+            open={() => {
+              screen.open(index);
+            }}
+          />
+        </li>
       ))}
     </MemoryGrid>
   );
@@ -71,17 +61,15 @@ function Tiles({ screen }: { screen: UndatedScreen }) {
 
 interface TileProps {
   item: UndatedMemory;
-  index: number;
-  screen: UndatedScreen;
+  open: () => void;
 }
 
-function Tile({ item: { memory, modifiedAt }, index, screen }: TileProps) {
+function Tile({ item: { memory, modifiedAt }, open }: TileProps) {
   const { t } = useTranslation();
   return (
-    <MemoryTile
-      selecting={screen}
-      index={index}
+    <OpeningTile
       memory={memory}
+      open={open}
       label={t('undated.memory', { kind: t(tileOf(memory).name), ...modifiedOf(modifiedAt) })}
     />
   );

@@ -1,11 +1,11 @@
 import { useRouter } from '@tanstack/react-router';
-import { usePagedList } from '../../shared/use-paged-list';
+import { useSelectableList } from '../../shared/use-selectable-list';
 import { mediaOf, removedQuery, rowOf } from './removed';
 import { useForget } from './use-forget';
 
 export function useRemoved() {
   const { api } = useRouter().options.context;
-  const list = usePagedList(removedQuery(api), mediaOf, 'removed.failed');
+  const list = useSelectableList(removedQuery(api), mediaOf, 'removed.failed');
   const { query, items, paging } = list;
   const rows = items.map(rowOf);
 
