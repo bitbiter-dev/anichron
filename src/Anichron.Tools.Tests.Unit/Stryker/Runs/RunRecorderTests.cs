@@ -298,6 +298,25 @@ public sealed class RunRecorderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnInitialRunFailure_IsRecorded()
+    {
+        var failure = new InitialRunFailure(InitialRunFailure.TimeLimit, [], 42);
+
+        await RunAsync(step with { InitialRunFailure = () => failure }, TestsMutantsAsync);
+
+        checkout.Run.Steps.Should().ContainSingle().Which.InitialRunFailure.Should().BeEquivalentTo(failure);
+    }
+
+    [Fact]
+    public async Task AnInitialRunFailureThatCannotBeRead_IsSaidAndLeftOut()
+    {
+        (await RunAsync(step with { InitialRunFailure = () => throw new IOException("no log") }, TestsMutantsAsync)).Should().Be(3);
+
+        checkout.Said.Should().Be("not recorded: no log\n");
+        checkout.Run.Steps.Should().ContainSingle().Which.Should().Match<MutationStep>(ran => ran.InitialRunFailure == null && ran.ExitCode == 3);
+    }
+
+    [Fact]
     public async Task ASignalBeforeTheFirstStep_StopsTheRun()
     {
         var run = () => recorder.RunAsync(() => Task.FromResult(0), new CancellationToken(canceled: true));

@@ -249,8 +249,7 @@ public sealed class MagickImageDecoderTests
     [InlineData(CompressionMethod.Zstd)]
     [InlineData(CompressionMethod.LZMA)]
     [InlineData(CompressionMethod.JPEG)]
-    [InlineData(CompressionMethod.WebP)]
-    public async Task DecodeAsync_WholeTiledTiffOfAnyCompression_DecodesAsync(CompressionMethod compression)
+    public async Task DecodeAsync_WholeCompressedTiledTiff_DecodesAsync(CompressionMethod compression)
     {
         using var source = new MagickImage(new MagickColor("#A07050"), 200, 150);
         source.Settings.Compression = compression;

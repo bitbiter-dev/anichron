@@ -1,4 +1,4 @@
-import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react';
 import { signOutInSettings } from '../../test/account';
 import { encode } from 'blurhash';
 import { http, HttpResponse } from 'msw';
@@ -33,6 +33,8 @@ import { sessionWith } from '../../test/handlers/profile';
 import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxies';
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
+import { laysOut } from '../../test/layout';
+import { settleMotionFrames } from '../../test/motion';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
 import { secondFinger } from '../../test/second-finger';
 import { reduceMotion } from '../../test/reduced-motion';
@@ -1569,6 +1571,24 @@ describe('a video', () => {
       expect(button('Play')).toBeVisible();
     });
 
+    it('pauses when starred, showing its pause circle, and plays on from a tap in the middle', async () => {
+      server.use(interactionAnswers([]));
+      await openVideo();
+      await fire('playing');
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      await user().click(button('Star'));
+      expect(circleOf()).toBe('paused');
+      expect(pause).toHaveBeenCalled();
+      expect(play).not.toHaveBeenCalled();
+
+      await user().click(middle());
+      expect(circleOf()).toBe('resumed');
+      expect(button('Pause')).toBeVisible();
+      expect(play).toHaveBeenCalled();
+    });
+
     it('toggles once on Enter on the focused pause button', async () => {
       await openVideo();
       await fire('playing');
@@ -2331,6 +2351,7 @@ describe('a Live Photo', () => {
       await fire('ended');
       await advance(3000);
       expect(showing()).toBe(preview(ids.b2025));
+      expect(button('Pause')).toBeVisible();
     });
 
     it('plays the video when the story rests on it at its end', async () => {
@@ -3537,6 +3558,7 @@ describe('swiping through a story', () => {
 
   it('settles on the next memory where the finger let go, gliding the rest of the way', async () => {
     await openStory('/day/2026-11-11?year=2023');
+    laysOut(1024, { next: { left: 1024, width: 1024 } });
     await drag(-200, 0);
     fireEvent.pointerUp(middle(), { clientX: 0, clientY: 300, pointerId: 1, isPrimary: true });
     await advance(16);
@@ -3551,6 +3573,7 @@ describe('swiping through a story', () => {
 
   it('settles on the previous memory gliding from the left', async () => {
     await openStory('/day/2026-11-11?year=2023');
+    laysOut(1024, { previous: { left: -1024, width: 1024 } });
     await drag(200, 0);
     fireEvent.pointerUp(middle(), { clientX: 400, clientY: 300, pointerId: 1, isPrimary: true });
     await advance(16);
@@ -4310,18 +4333,90 @@ describe('starring, liking and hiding', () => {
     expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('neither moves nor restarts the story when a control is pressed', async () => {
+  const starredAndLiked = { starred: true, liked: true, hidden: false, displayWeight: 1 };
+
+  it.each(['Star', 'Like'])(
+    '%s turned on pauses the story, which plays on from where it stopped with Play',
+    async (name) => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await advance(4000);
+
+      await user().click(button(name));
+      await advance(30_000);
+      expect(showing()).toBe(preview(ids.a2025));
+      expect(segment(0)).toHaveStyle({ animationPlayState: 'paused' });
+
+      await user().click(button('Play'));
+      await advance(999);
+      expect(showing()).toBe(preview(ids.a2025));
+      await advance(1);
+      expect(showing()).toBe(preview(ids.b2025));
+    },
+  );
+
+  it.each(['Star', 'Like'])('%s turned off lets the story play on', async (name) => {
+    years = [
+      yearGroup(
+        2025,
+        memory(ids.a2025, 2025, { interaction: starredAndLiked }),
+        memory(ids.b2025, 2025),
+      ),
+    ];
     await openStory('/day/2026-11-11?year=2025');
     await shown();
     await advance(4000);
 
-    await user().click(button('Star'));
-    await user().click(button('Like'));
-    await advance(999);
+    await user().click(button(name));
 
+    expect(button('Pause')).toBeVisible();
+    await advance(999);
     expect(showing()).toBe(preview(ids.a2025));
     await advance(1);
     expect(showing()).toBe(preview(ids.b2025));
+  });
+
+  it.each([
+    ['a tap on an edge', () => user().click(button('Next'))],
+    ['a tap in the middle', () => user().click(middle())],
+    ['a swipe', () => swipe(-200, 0)],
+  ])('plays on from the next memory after %s once a star paused it', async (_, move) => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Star'));
+
+    await move();
+    await shown();
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(button('Pause')).toBeVisible();
+    await advance(5000);
+    expect(showing()).toBe(preview(ids.a2023));
+  });
+
+  it('stays paused through a star and a move when the pause button paused it', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Pause'));
+
+    await user().click(button('Star'));
+    expect(button('Play')).toBeVisible();
+    await user().click(button('Next'));
+
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(button('Play')).toBeVisible();
+  });
+
+  it('stays paused through a move when the pause button paused it after a star and Play', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await user().click(button('Star'));
+    await user().click(button('Play'));
+    await user().click(button('Pause'));
+
+    await user().click(button('Next'));
+
+    expect(button('Play')).toBeVisible();
   });
 
   it('shows its toasts in the dark glass, over the player that is black in both themes', async () => {
@@ -5106,6 +5201,23 @@ describe('a burst', () => {
   const frameSources = () =>
     [...details().querySelectorAll('img')].map((image) => image.getAttribute('src'));
 
+  const side = (step: 'previous' | 'next') =>
+    details().querySelector<HTMLElement>(`[data-neighbour="${step}"]`);
+
+  async function sidesShown() {
+    await framesArrived();
+    const idsIn = (box: HTMLElement) =>
+      [...box.querySelectorAll('img')].map((image) =>
+        frameIds.find((id) => fromMemory(image.getAttribute('src')) === preview(id)),
+      );
+    return Object.fromEntries(
+      (['previous', 'next'] as const).flatMap((step) => {
+        const box = side(step);
+        return box ? [[step, idsIn(box)]] : [];
+      }),
+    );
+  }
+
   async function framesArrived() {
     await waitFor(() => {
       expect(frameSources()).toHaveLength(details().querySelectorAll('[role="img"]').length);
@@ -5123,7 +5235,7 @@ describe('a burst', () => {
     expect(opened).toEqual([burstId]);
     expect(counter()).toHaveTextContent('1 / 3');
     expect(frameShown()).toEqual(['Frame 1 of 3']);
-    expect(await framesArrived()).toEqual(frameIds.slice(0, 2).map(preview));
+    expect(await framesArrived()).toEqual(frameIds.map(preview));
     expect(await axeResults(container)).toHaveNoViolations();
     await advance(30_000);
     expect(details()).toBeVisible();
@@ -5132,19 +5244,48 @@ describe('a burst', () => {
     });
   });
 
-  it('only pauses on a middle tap, opening nothing', async () => {
+  it('moves to the next memory on a middle tap, opening nothing', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
 
     await user().click(middle());
-    await advance(30_000);
 
+    expect(showing()).toBe(preview(ids.b2025));
+    expect(button('Pause')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(opened).toEqual([]);
-    expect(showing()).toBe(preview(ids.a2025));
-    expect(button('Play')).toBeVisible();
+  });
 
-    await user().click(middle());
+  it('pauses while held', async () => {
+    const pointer = user();
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    await pointer.pointer({ keys: '[MouseLeft>]', target: middle() });
+    await advance(30_000);
+    await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
+
+    expect(showing()).toBe(preview(ids.a2025));
+  });
+
+  it('pauses from the pause button', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+
+    await user().click(button('Pause'));
+    await advance(30_000);
+
+    expect(showing()).toBe(preview(ids.a2025));
+  });
+
+  it('plays on once its frames close after one was starred', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+
+    await user().click(detailsButton('Star'));
+    await user().click(detailsButton('Close'));
+    await advance(0);
 
     expect(button('Pause')).toBeVisible();
     expect(segment(0)).toHaveStyle({ animationPlayState: 'running' });
@@ -5154,7 +5295,7 @@ describe('a burst', () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
 
-    const top = screen.getByRole('status').closest('.flex-col')?.parentElement as HTMLElement;
+    const top = screen.getByRole('status').closest('.pointer-events-none') as HTMLElement;
     expect(within(top).getByRole('button', { name: 'Open burst, 3 frames' })).toHaveTextContent(
       /^Burst \(3\)$/,
     );
@@ -5326,13 +5467,13 @@ describe('a burst', () => {
     it('goes back once when closed twice before the first close lands', async () => {
       await storyOverHome();
       await openDetails();
-      const back = vi.spyOn(window.history, 'back');
+      const go = vi.spyOn(window.history, 'go');
 
       fireEvent.click(returnButton());
       fireEvent.click(returnButton());
       await browserTraversal();
 
-      expect(back).toHaveBeenCalledOnce();
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
       expect(framesShut()).toBe(true);
       expect(story()).toBeVisible();
       expect(place()).toBe(storyPath);
@@ -5467,65 +5608,66 @@ describe('a burst', () => {
     });
   });
 
-  describe('of 30 frames', () => {
-    const longIds = [
-      ids.a2025,
-      ...Array.from(
-        { length: 29 },
-        (_, index) => `0199a1b2-c3d4-7e5f-8a9b-${String(index + 1).padStart(12, '0')}`,
-      ),
-    ];
-    const longFrame = (id: string, index: number) =>
-      memory(id, 2025, { burst: { burstId, isCover: index === 0, count: longIds.length } });
-
-    beforeEach(() => {
+  describe('of more frames than its dots show', () => {
+    async function openLongBurst(count: number) {
+      const longIds = [
+        ids.a2025,
+        ...Array.from(
+          { length: count - 1 },
+          (_, index) => `0199a1b2-c3d4-7e5f-8a9b-${String(index + 1).padStart(12, '0')}`,
+        ),
+      ];
+      const longFrame = (id: string, index: number) =>
+        memory(id, 2025, { burst: { burstId, isCover: index === 0, count } });
       years = [yearGroup(2025, longFrame(ids.a2025, 0)), yearGroup(2023, memory(ids.a2023, 2023))];
       server.use(burstAnswers(() => longIds.map(longFrame)));
-    });
-
-    async function step(move: 'Next' | 'Previous', times: number, place: number) {
-      for (let done = 0; done < times; done++) await user().click(detailsButton(move));
-      expect(counter()).toHaveTextContent(`${String(place)} / 30`);
-    }
-
-    async function openLongBurst() {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
-      await user().click(badge(30));
-      await screen.findByText('1 / 30');
+      await user().click(badge(count));
+      await screen.findByText(`1 / ${String(count)}`);
     }
 
-    it('shows a window of nine dots that keeps the lit one in the middle until either end', async () => {
-      await openLongBurst();
+    async function step(move: 'Next' | 'Previous', times: number, place: string) {
+      for (let done = 0; done < times; done++) await user().click(detailsButton(move));
+      expect(counter()).toHaveTextContent(place);
+    }
+
+    it('shows a window of nine dots that keeps the lit one in the middle, back to the first frame', async () => {
+      await openLongBurst(30);
 
       expect(dotsShown()).toBe('0* 1 2 3 4 5 6 7¾ 8½');
       expect(dotsNumber('--shown')).toBe(9);
-      await step('Next', 1, 2);
+      await step('Next', 1, '2 / 30');
       expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
-      await step('Next', 3, 5);
+      await step('Next', 3, '5 / 30');
       expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
-      await step('Next', 1, 6);
+      await step('Next', 1, '6 / 30');
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
-      await step('Next', 1, 7);
+      await step('Next', 1, '7 / 30');
       expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9¾ 10½');
-      await step('Previous', 1, 6);
+      await step('Previous', 1, '6 / 30');
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
-      await step('Previous', 1, 5);
+      await step('Previous', 1, '5 / 30');
       expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
-      await step('Previous', 1, 4);
+      await step('Previous', 1, '4 / 30');
       expect(dotsShown()).toBe('0 1 2 3* 4 5 6 7¾ 8½');
-      await step('Next', 21, 25);
-      expect(dotsShown()).toBe('20½ 21¾ 22 23 24* 25 26 27¾ 28½');
-      await step('Next', 1, 26);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25* 26 27 28 29');
-      await step('Next', 1, 27);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26* 27 28 29');
-      await step('Next', 3, 30);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
+    });
+
+    it('stops its window at the last nine frames, the lit dot moving on to the last', async () => {
+      await openLongBurst(11);
+
+      await step('Next', 5, '6 / 11');
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
+      await step('Next', 1, '7 / 11');
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9 10');
+      await step('Next', 1, '8 / 11');
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7* 8 9 10');
+      await step('Next', 3, '11 / 11');
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8 9 10*');
     });
 
     it('moves the lit dot, the row under it and the size of its dots in one timing', async () => {
-      await openLongBurst();
+      await openLongBurst(30);
 
       const lit = within(dots()).getByTestId('burst-lit-dot');
       const row = dots().querySelector('[data-frame]')?.parentElement;
@@ -5543,7 +5685,7 @@ describe('a burst', () => {
 
     await openDetails();
 
-    expect(await framesArrived()).toEqual(frameIds.slice(0, 2).map(compact));
+    expect(await framesArrived()).toEqual(frameIds.map(compact));
   });
 
   it('closes on Esc and plays on from where the story paused', async () => {
@@ -5627,6 +5769,77 @@ describe('a burst', () => {
     expect(frameShown()).toEqual(['Frame 2 of 3']);
   });
 
+  it('keeps the frames beside the one shown at its sides, and the ones beyond them', async () => {
+    await opened3();
+    expect(await sidesShown()).toEqual({ next: [frameIds[1], frameIds[2]] });
+
+    await user().click(detailsButton('Next'));
+    expect(await sidesShown()).toEqual({ previous: [frameIds[0]], next: [frameIds[2]] });
+
+    await user().click(detailsButton('Next'));
+    expect(await sidesShown()).toEqual({ previous: [frameIds[1], frameIds[0]] });
+
+    server.use(refreshSucceeds());
+    fireEvent.click(detailsButton('Hide'));
+    await advance(516);
+    expect(await sidesShown()).toEqual({ previous: [frameIds[0]] });
+
+    await user().click(detailsButton('Previous'));
+    expect(await sidesShown()).toEqual({ next: [frameIds[1]] });
+  });
+
+  it("gives a frame at the side its picture's shape, and none without its size", async () => {
+    server.use(
+      burstAnswers(() => [
+        frame(frameIds[0] as string, 0),
+        { ...frame(frameIds[1] as string, 1), width: 3000, height: 4000 },
+        { ...frame(frameIds[2] as string, 2), width: null, height: 4000 },
+      ]),
+    );
+    await opened3();
+    const next = side('next') as HTMLElement;
+
+    expect(next.style.aspectRatio).toBe('0.75 / 1');
+    expect((next.lastElementChild as HTMLElement).style.aspectRatio).toBe('');
+  });
+
+  it.each([
+    ['next', -200, { left: 900, width: 700 }, 'translateX(550px)'],
+    ['previous', 200, { left: -300, width: 400 }, 'translateX(-400px)'],
+  ])(
+    'settles a swipe to the %s frame from where that frame stood',
+    async (step, x, place, transform) => {
+      await opened3();
+      await user().click(detailsButton('Next'));
+      laysOut(1000, { [step]: place });
+
+      await drag(x, 0, frames());
+      fireEvent.pointerUp(frames(), {
+        clientX: 200 + x,
+        clientY: 300,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      await advance(16);
+
+      expect(frameTrack().style.transform).toBe(transform);
+      await advance(2000);
+      expect(frameTrack().style.transform).toBe('none');
+    },
+  );
+
+  it('lets go of a drag whose frames are gone before it ends', async () => {
+    await opened3();
+    await drag(-200, 0, frames());
+
+    fireEvent.pointerUp(frames(), { pointerId: 1, isPrimary: true });
+    cleanup();
+    const rethrown = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => undefined);
+    settleMotionFrames();
+
+    expect(rethrown).not.toHaveBeenCalled();
+  });
+
   it('never moves on by itself', async () => {
     await opened3();
 
@@ -5695,7 +5908,7 @@ describe('a burst', () => {
     expect(counter()).toHaveTextContent('3 / 3');
   });
 
-  it('pauses on Enter, opening its frames only from its badge', async () => {
+  it('moves on from Enter, opening its frames only from its badge', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
     act(() => {
@@ -5703,8 +5916,9 @@ describe('a burst', () => {
     });
 
     await user().keyboard('{Enter}');
-    expect(button('Play')).toBeVisible();
+    expect(showing()).toBe(preview(ids.b2025));
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    await user().click(button('Previous'));
     act(() => {
       badge(3).focus();
     });
@@ -6059,7 +6273,7 @@ describe('a burst', () => {
     await opened3();
     const canvases = () => details().querySelectorAll('canvas');
     await waitFor(() => {
-      expect(canvases()).toHaveLength(1);
+      expect(canvases()).toHaveLength(2);
     });
     expect(
       within(details()).getByRole('img', { name: 'Frame 1 of 3' }).querySelector('canvas'),
@@ -6070,7 +6284,7 @@ describe('a burst', () => {
     await waitFor(() => {
       expect(canvases()).toHaveLength(0);
     });
-    expect(await framesArrived()).toEqual(frameIds.slice(0, 2).map(preview));
+    expect(await framesArrived()).toEqual(frameIds.map(preview));
   });
 
   it('moves on from a card on Hide when it has one frame left', async () => {
@@ -6248,6 +6462,43 @@ describe('the year change', () => {
     expect(rail().style.transform).toBe('');
     await advance(16);
     expect(leaving()).toBeNull();
+  });
+
+  const pauseLabelIn = (top: Element | null | undefined) =>
+    top?.querySelector('[aria-label="Play"], [aria-label="Pause"]')?.getAttribute('aria-label');
+
+  it.each([
+    ['Star', 'Play', 'Pause'],
+    ['Pause', 'Play', 'Play'],
+  ])(
+    'keeps the bar it leaves as %s left it, %s, beside the new one, %s',
+    async (press, left, next) => {
+      server.use(interactionAnswers([]));
+      await openStory('/day/2026-11-11?year=2023');
+      await shown();
+      await user().click(button(press));
+
+      await user().click(button('Next'));
+
+      expect(pauseLabelIn(leaving())).toBe(left);
+      expect(button(next)).toBeVisible();
+      await pushLands();
+    },
+  );
+
+  it.each([
+    ['Star', 'Pause'],
+    ['Pause', 'Play'],
+  ])('shows on a swipe after %s the bar of the next year with %s', async (press, label) => {
+    server.use(interactionAnswers([]));
+    await openStory('/day/2026-11-11?year=2023');
+    await shown();
+    await user().click(button(press));
+
+    const release = await drag(-200, 0);
+
+    expect([...track().querySelectorAll('[inert]')].map(pauseLabelIn)).toEqual([label, label]);
+    await release();
   });
 
   it('slides over 300 ms on the shove curve', async () => {

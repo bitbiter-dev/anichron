@@ -10,7 +10,7 @@ import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
 const photoTileStyles = tv({
-  base: 'rounded-sm relative block aspect-square w-full cursor-default overflow-hidden bg-surface-raised *:pointer-events-none data-selecting:touch-pan-y',
+  base: 'rounded-sm relative block aspect-square w-full cursor-default overflow-hidden bg-surface-raised *:pointer-events-none data-selecting:touch-pan-y data-selecting:scroll-mt-(--below-select-row)',
   variants: focusVariantOf('focus-ring-photo'),
 });
 

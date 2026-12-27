@@ -165,7 +165,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
 
             (await RunInAsync("/repo", environment.GetValueOrDefault, false)).Should().Be(0);
 
-            output.ToString().Should().Contain("  1 Phone\n  2 Laptop\nDevice? ").And.Contain("Pulling the latest build:").And.Contain("Scope? ").And.EndWith("\nStopped.\n");
+            output.ToString().Should().Contain("  1 Phone\n  2 Laptop\nDevice? ").And.Contain("Pulling the latest build:").And.Contain("Scope? ").And.EndWith(redirected ? "\nStopped.\n" : "\nStopped.\n\u001b[?2004l");
             console.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IConsole.ReadKey)).Should().Be(redirected ? 0 : 4);
         }
         finally
