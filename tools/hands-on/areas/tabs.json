@@ -16,7 +16,7 @@
       ]
     },
     {
-      "do": "Sign out in one tab and sign in there as alice.",
+      "do": "Signed in as mira in both tabs, sign out in one and sign in there as alice.",
       "checks": [
         { "id": "tabs.other-user", "see": "The other tab shows alice's Home, and none of mira's memories." }
       ]

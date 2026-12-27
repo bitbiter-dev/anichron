@@ -179,7 +179,7 @@
       ]
     },
     {
-      "do": "Open Work queue after a Worker gave up an item that ignored its cancel.",
+      "do": "As admin, open Work queue after a Worker gave up an item that ignored its cancel.",
       "refs": ["#857"],
       "blocking": false,
       "checks": [
