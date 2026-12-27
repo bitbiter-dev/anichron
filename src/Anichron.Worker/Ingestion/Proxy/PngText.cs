@@ -83,7 +83,8 @@ internal static class PngText
         try
         {
             using var text = new ZLibStream(new MemoryStream(zlib.ToArray()), CompressionMode.Decompress);
-            length = text.ReadAtLeast(new byte[most + 1], most + 1, throwOnEndOfStream: false);
+            var inflated = new byte[most + 1];
+            length = text.ReadAtLeast(inflated, inflated.Length, throwOnEndOfStream: false);
             return length <= most;
         }
         catch (InvalidDataException)

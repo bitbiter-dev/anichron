@@ -51,7 +51,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("")]
     public async Task DecodeAsync_BytesOfAFormatNeverAccepted_ThrowsUnreadableBeforeAnyCoderAsync(string content)
     {
-        var act = () => DecodeAsync(System.Text.Encoding.ASCII.GetBytes(content));
+        var act = () => DecodeAsync(Encoding.ASCII.GetBytes(content));
 
         (await act.Should().ThrowAsync<UnreadableImageException>()
             .WithMessage("The file is not in an image format the Worker reads."))
@@ -118,7 +118,7 @@ public sealed class MagickImageDecoderTests
     public async Task DecodeAsync_HeifStillBrand_DecodesAsHeifAsync(string brand)
     {
         var heif = EmbeddedFixtures.Read("iphone-4732.heic");
-        System.Text.Encoding.ASCII.GetBytes(brand).CopyTo(heif.AsSpan(8));
+        Encoding.ASCII.GetBytes(brand).CopyTo(heif.AsSpan(8));
 
         using var image = await DecodeAsync(heif);
 
@@ -146,7 +146,7 @@ public sealed class MagickImageDecoderTests
     public async Task DecodeAsync_GifOfEitherVersion_DecodesAsync(string version)
     {
         var gif = EmbeddedFixtures.Read("exif-image.gif");
-        System.Text.Encoding.ASCII.GetBytes(version).CopyTo(gif.AsSpan());
+        Encoding.ASCII.GetBytes(version).CopyTo(gif.AsSpan());
 
         using var image = await DecodeAsync(gif);
 
