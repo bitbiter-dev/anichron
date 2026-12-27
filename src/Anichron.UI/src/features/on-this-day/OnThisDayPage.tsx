@@ -132,9 +132,8 @@ const cardPlace = 'flex w-3/4 max-w-78 shrink-0 snap-start flex-col justify-cent
 
 function CardSkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-2">
+    <div aria-hidden>
       <Skeleton className="aspect-[4/5] w-full rounded-card" />
-      <Skeleton className="h-4 w-24 rounded-full" />
     </div>
   );
 }
@@ -145,7 +144,6 @@ interface TodayCardProps extends TodayProps {
 }
 
 function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
-  const { t } = useTranslation();
   const card = useTodayCard(date, years, seen, firstScreenShown);
   return (
     <ThumbnailLink
@@ -159,8 +157,7 @@ function TodayCard({ date, years, seen, firstScreenShown }: TodayCardProps) {
       look={() => 'rounded-card outline-none'}
       face={(state) => (
         <FlashbackCard
-          name={t('onThisDay.title')}
-          spoken={card.spoken}
+          name={card.name}
           pictures={card.pictures}
           busy={card.opening}
           state={state}

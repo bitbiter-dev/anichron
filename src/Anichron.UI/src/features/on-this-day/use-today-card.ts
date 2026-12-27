@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { YearGroup } from '../../api/flashbacks';
 import { isVisible, onVisibilityChange } from '../../shared/listen';
 import { reducesMotion } from '../../shared/reduced-motion';
-import { dayLabel, memoryDate, seenName } from './day';
+import { dayLabel, pictureLabel, seenName } from './day';
 import { type CardPicture, cardThumbnails } from './day-view';
 import { keptArrivals } from './today-card';
 import { createTurning } from './turning';
@@ -51,9 +51,7 @@ export function useTodayCard(
   const { sourceOf } = useSyncExternalStore(arrivals, downloads.snapshot);
   const sources = [first, ...others.map(sourceOf)];
   return {
-    spoken: t('onThisDay.cardDetail', {
-      day: seenName(t, dayLabel(t, date), seen),
-    }),
+    name: t('onThisDay.cardName', { day: seenName(t, dayLabel(t, date), seen) }),
     newestYear: newest.year,
     ...thumbnail,
     tap: useTap(date, newest.year, sources[shown] as string | null),
@@ -62,7 +60,7 @@ export function useTodayCard(
       key: place,
       source: sources[place] as string | null,
       blurhash,
-      date: memoryDate(t, day),
+      label: pictureLabel(t, date, day),
       shown: place === shown || undefined,
     })),
   };
