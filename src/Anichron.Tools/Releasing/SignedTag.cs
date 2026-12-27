@@ -37,7 +37,7 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
         {
             await prompts.ChooseAsync([Choice.Enter(step), Choice.Stop], ct);
             await prompts.SayAsync("Touch the key when it asks.\n");
-            if (await seams.Git.SignTagAsync(record.Tag, record.Commit, key, ct))
+            if (await seams.Keys.LendAsync(() => seams.Git.SignTagAsync(record.Tag, record.Commit, key, ct)))
                 break;
             await prompts.SayAsync($"{seams.Ink.Error($"The tag wasn't signed.{(key.NeedsPluggingIn ? " Is your security key plugged in?" : "")}")}\n");
             step = "try again";
@@ -49,7 +49,7 @@ internal sealed class SignedTag(Prompts prompts, ReleaseSeams seams, string home
             throw new ToolStopException("the release workflow would refuse that signature, so the tag was not pushed");
         }
 
-        if (!await seams.Git.PushTagAsync(record.Tag, ct))
+        if (!await seams.Keys.LendAsync(() => seams.Git.PushTagAsync(record.Tag, ct)))
             throw new ToolStopException($"{record.Tag} was not pushed");
         await prompts.SayAsync($"Signed and pushed {record.Tag}.\n");
     }

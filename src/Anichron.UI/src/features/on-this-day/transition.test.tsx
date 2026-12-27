@@ -20,6 +20,7 @@ import { holdPicture } from '../../test/pictures';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { dayKey } from './day';
+import { secondFinger } from '../../test/second-finger';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -315,6 +316,17 @@ describe('a story opened by a tap', () => {
     expect(thumbnailOf(link)).not.toHaveClass(pressedIn);
     await opened();
     expect(growth()).toHaveAttribute('data-entrance', 'pop');
+  });
+
+  it('stays as it is under a second finger', async () => {
+    renderApp('/');
+    const link = await yesterday();
+    const second = secondFinger({ clientX: 0, clientY: 0 });
+
+    second.down(link);
+
+    expect(thumbnailOf(link)).not.toHaveClass(pressedIn);
+    await second.lift(link);
   });
 
   it('only fades in from a click that opens elsewhere', async () => {
@@ -723,7 +735,7 @@ describe('a tapped story closing', () => {
   it('starts from where a pull let go, the story staying there until it leaves', async () => {
     const { router } = renderApp('/', { history: browserHistoryAt('/') });
     await tapped(todayCard());
-    const leave = vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
+    const leave = vi.spyOn(router.history, 'go').mockImplementation(() => undefined);
     await drag(0, 400, middle(), 500);
     storyBox = pulledBox;
     const card = story().querySelector('[data-viewer]') as HTMLElement;
@@ -745,7 +757,7 @@ describe('a tapped story closing', () => {
   it('stays where it was let go when the pull caught it springing back', async () => {
     const { router } = renderApp('/', { history: browserHistoryAt('/') });
     await tapped(todayCard());
-    vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
+    vi.spyOn(router.history, 'go').mockImplementation(() => undefined);
     await drag(0, 100, middle(), 500);
     await letGo(100);
     await drag(0, 400, middle());

@@ -38,8 +38,14 @@ export function storyView(state: StoryState, year: number, shown: ShownMemory) {
   } as const;
 }
 
-export function frozenTopOf(year: number, shown: ShownMemory, segments: SegmentState[]) {
-  return { year, shown, live: memoryKind(kindOf(shown.cover)).liveButton, segments };
+export function frozenTopOf(
+  year: number,
+  shown: ShownMemory,
+  segments: SegmentState[],
+  paused: boolean,
+) {
+  const live = memoryKind(kindOf(shown.cover)).liveButton;
+  return { year, shown, live, segments, pause: pauseLabel(paused) };
 }
 
 export function leavingView(
@@ -49,7 +55,7 @@ export function leavingView(
   still: ReturnType<typeof stillOf>,
 ) {
   return {
-    ...frozenTopOf(year, shown, leftSegments(turn)),
+    ...frozenTopOf(year, shown, leftSegments(turn), turn.paused),
     direction: turn.direction,
     still,
   };

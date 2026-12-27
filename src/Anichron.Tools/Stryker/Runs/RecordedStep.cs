@@ -19,6 +19,6 @@ internal sealed record RecordedStep(string Project, string Kind, PhaseMarkers Ma
     /// <summary>Called before it starts; what it returns reads what came of its mutants once it has ended.</summary>
     public Func<Func<IReadOnlyList<FileResult>>> Results { get; init; } = () => () => [];
 
-    /// <summary>Where its output goes when no run is recorded, or <c>null</c> for this process's own.</summary>
-    public TextWriter? Unrecorded { get; init; }
+    /// <summary>Tells, once it has ended, why its initial test run failed, or <c>null</c> when it did not.</summary>
+    public Func<InitialRunFailure?> InitialRunFailure { get; init; } = () => null;
 }

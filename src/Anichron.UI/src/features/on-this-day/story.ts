@@ -22,7 +22,6 @@ export interface StoryMemory {
 interface KindInStory {
   length: (load: Load, durationSeconds: number | null) => number;
   timeLimit: (load: Load) => number;
-  middle: 'pause' | 'next';
   loadsPreview: boolean;
   warmsVideo: boolean;
   downloadsVideo: boolean;
@@ -32,7 +31,6 @@ export function kindInStory(kind: Kind): KindInStory {
   const picture: KindInStory = {
     length: () => memoryMilliseconds,
     timeLimit: () => memoryMilliseconds,
-    middle: 'next',
     loadsPreview: true,
     warmsVideo: false,
     downloadsVideo: false,
@@ -52,7 +50,7 @@ export function kindInStory(kind: Kind): KindInStory {
       warmsVideo: true,
     },
     live: { ...picture, downloadsVideo: true },
-    burst: { ...picture, middle: 'pause' },
+    burst: picture,
   };
   return kinds[kind];
 }
@@ -66,6 +64,7 @@ export interface Turn {
   from: Place;
   direction: Direction;
   shown: readonly number[];
+  paused: boolean;
 }
 
 export interface Across {
@@ -96,6 +95,7 @@ export type Story = Record<
   | 'closeDetails'
   | 'replay'
   | 'landed'
+  | 'pauseUntilMoved'
   | 'slid',
   () => void
 > &
@@ -254,7 +254,8 @@ export function createStory(
     if (group === place.group || dragging || !slides()) return;
     const directions = { [-1]: 'back', 1: 'forward' } as const;
     const direction = directions[Math.sign(group - place.group) as -1 | 1];
-    turn = { from: place, direction, shown: shown(place.group) };
+    const { paused } = playback.playing();
+    turn = { from: place, direction, shown: shown(place.group), paused };
   }
 
   function show({ group, memory }: Place) {
@@ -302,13 +303,6 @@ export function createStory(
     else show({ group: before, memory: shown(before).at(-1) as number });
   }
 
-  const middles = {
-    pause: playback.events.togglePause,
-    next: () => {
-      next();
-    },
-  };
-
   const moves = {
     togglePause: playback.events.togglePause,
     toggleSound: playback.events.toggleSound,
@@ -333,9 +327,8 @@ export function createStory(
       });
     },
     middle() {
-      const { kind } = playback.playing();
-      if (memoryKind(kind).pauses) playback.events.togglePause();
-      else middles[kindInStory(kind).middle]();
+      if (memoryKind(playback.playing().kind).pauses) playback.events.togglePause();
+      else next();
     },
     openDetails() {
       setDetails(true);
@@ -389,6 +382,11 @@ export function createStory(
     },
     closeDetails() {
       setDetails(false);
+    },
+    pauseUntilMoved() {
+      update(() => {
+        playback.pauseUntilMoved();
+      });
     },
     landed() {
       update(() => {
