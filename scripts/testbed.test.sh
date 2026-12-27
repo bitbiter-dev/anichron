@@ -24,6 +24,7 @@ testbed="$work/repo/testbed"
 # A run that owns the proxies records its image in $work/own-image.
 # With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
+# The generator's `scenarios` prints $work/scenarios-out, when given.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
 env_of() { cat "$work/\$1-env" 2>/dev/null | jq -Rnc '[inputs]'; }
@@ -35,7 +36,7 @@ case "\$args" in
   *' stop anichron-api '*) touch "$work/api-stopped" ;;
   *' start --wait anichron-api '*) rm -f "$work/api-stopped" ;;
   *' /tools/testbed.py cases '*) echo '["undated", "scenario-move"]' ;;
-  *' /tools/testbed.py scenarios '*) echo '["move", "restore"]' ;;
+  *' /tools/testbed.py scenarios '*) cat "$work/scenarios-out" 2>/dev/null || echo '["move", "restore"]' ;;
   *' /tools/testbed.py prepare '*) [ ! -f "$work/prepare-fails" ] || exit 1; cat "$work/prepare-out" 2>/dev/null || echo '{"changed": false, "hide": [], "star": []}' ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
@@ -1068,6 +1069,12 @@ for command in logs baseline nas; do
   run arities unlock "$command"
   assert_eq "$command, which a check may not run, fails arities" "2 not a command a check may run: $command" "$status $out"
 done
+jq -n '[range(20000) | "scenario-\(.)"]' > "$work/scenarios-out"
+trap '' PIPE
+run arities fast
+trap - PIPE
+assert_eq 'a name found early in a list longer than a pipe holds prints only the arities' '0 {"fast":0}' "$status $out"
+rm "$work/scenarios-out"
 run unlock now
 assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
 run due
