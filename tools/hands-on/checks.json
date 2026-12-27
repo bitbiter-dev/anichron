@@ -646,6 +646,13 @@
           "refs": ["#634", "#1362", "#1367"]
         },
         {
+          "id": "hidden-removed.heading-line",
+          "text": "In Deutsch, tap Auswählen on Hidden: Alle auswählen and Abbrechen take the first heading's place, with nothing printed under them, and no thumbnail moves. Abbrechen brings the heading back. Set the language back.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#1425"]
+        },
+        {
           "id": "hidden-removed.tick-motion",
           "text": "Select in Hidden and Removed: each tapped tick pops in with a slight overshoot, and shrinks away when tapped again. With Reduce Motion on, both cut.",
           "devices": ["iphone-safari", "android-chrome"],
