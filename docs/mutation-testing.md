@@ -26,8 +26,18 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **On a pull request** CI runs the same scope (`--matrix`). A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
 - **A change a scoped run cannot see** runs whole only the projects it reaches, locally as in CI, each named with its `reason`; the others keep their scoped runs. `MutationChanged` (`src/Anichron.Tools/Mutation`) lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. A file a unit-test project includes can, so a change to one still runs the project those tests cover whole (`MutationSetup.TestInputs`).
+- **A clone can hand its runs to a runner of its own,** such as one that uses another machine: `git config anichron.mutationRunner <absolute path>`. The script's header has the contract. CI and a clone without the setting run in place.
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
+
+### The retest
+
+`scripts/mutation-changed.sh --retest [--base <ref>]`, after a local run with survivors is fixed. It is a run of its own beside the scoped one (`GLOSSARY.md`, "Mutation retest").
+
+- **What it retests,** and which recorded run it starts from ("The record of local runs"): `MutationRetest`. A merge of master, a rebase onto another commit or another `--base` leaves none.
+- **It refuses** without a usable run, and after a change that can alter any earlier result, such as a project file or a package. `RetestScope` lists what each changed file means.
+- **What it cannot see:** a kill that a changed test or test support file lost in a file it does not retest. Its result names those files, an earlier retest's included. A changed file that a test opens by its path is not named.
+- **Before landing** a passing retest with the default `--base` is enough when its result names no test support file. One that names any is followed by a full scoped run. CI runs the whole scope either way.
 
 ### Changed tests in CI
 
@@ -84,14 +94,15 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## The record of local runs
 
-Every local run of either script records what it did, so a change to the scope or the setup starts from data.
+Every run of either script on this machine records what it did, so a change to the scope or the setup starts from data.
 
 - `scripts/mutation-runs.sh` reports on every recorded run (its header); a run prints its own times at the end.
 - A record is one JSON file under the common git directory (`RunStore`), so all worktrees share it and no commit can hold it. It names the branch, files and machine state of its run: quote nothing from it in an issue, a PR or a commit.
 - **Its fields** are `MutationRun` and what it holds (`src/Anichron.Tools/Stryker/Runs`). Raw reports are not kept.
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
-- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationChanged.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it.
+- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationSetup.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it. `Uncommitted` names the files of every target project that differed from the run's commit.
+- **A retest reads the record** ("The retest"); nothing else depends on it.
 - Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
 ## CI

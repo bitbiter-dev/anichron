@@ -13,6 +13,12 @@ internal interface IRunGit
 
     Task<string> HeadAsync(CancellationToken ct);
 
+    /// <summary>The files under <paramref name="pathspecs"/> that differ from <paramref name="commit"/>, deleted and untracked ones included.</summary>
+    /// <param name="commit">The commit.</param>
+    /// <param name="pathspecs">The files.</param>
+    /// <param name="ct">A signal.</param>
+    Task<IReadOnlyList<string>> ChangedAsync(string commit, IReadOnlyList<string> pathspecs, CancellationToken ct);
+
     /// <summary>A hash of the working tree's files under <paramref name="pathspecs"/>, then <paramref name="appended"/>.</summary>
     /// <param name="pathspecs">The files.</param>
     /// <param name="appended">Lines hashed after them.</param>
@@ -29,6 +35,9 @@ internal sealed class RunGitPort(GitCli git) : IRunGit
     public Task<string?> BranchAsync(CancellationToken ct) => git.BranchAsync(ct);
 
     public Task<string> HeadAsync(CancellationToken ct) => git.HeadAsync(ct);
+
+    public Task<IReadOnlyList<string>> ChangedAsync(string commit, IReadOnlyList<string> pathspecs, CancellationToken ct)
+        => git.ChangedAsync(commit, pathspecs, deleted: true, ct);
 
     public Task<string> FingerprintAsync(IReadOnlyList<string> pathspecs, IReadOnlyList<string> appended, CancellationToken ct)
         => git.WorkingFingerprintAsync(pathspecs, appended, ct);
