@@ -5,6 +5,7 @@ import type { Memory } from '../../api/memories';
 import { standInOf, startGroup } from './day';
 import { storySequence } from './navigation';
 import { kindOf, stillOf } from '../../shared/memory-kinds';
+import { createFirstFinger } from '../../shared/first-finger';
 import { listenToInput } from '../../shared/viewer';
 import { createPreload, createPreviews, keepSynced, nextVideo, wantedOf } from './prefetch';
 import { type ShownMemory, shownNow, useShown } from './shown-memory';
@@ -26,7 +27,7 @@ export function useStory(
   grows: boolean,
 ) {
   const router = useRouter();
-  const { api, queryClient, transitions } = router.options.context;
+  const { api, queryClient } = router.options.context;
   const { media } = api;
   const { downloads } = media;
   const [{ snapshot, story, frames, sequence, player, subscribe, memoryAt, shownAt, preload }] =
@@ -61,7 +62,7 @@ export function useStory(
         },
         () => shownAt(story.state()).cover.burst?.burstId,
       );
-      const sequence = storySequence(story, transitions.hold);
+      const sequence = storySequence(story);
       const player = createVideoPlayer(
         story,
         (state) => shownAt(state).cover,
@@ -73,8 +74,9 @@ export function useStory(
         claim.keep(wantedOf(state, shownAt));
         previews.sync(state, story.mediaFailed);
       };
+      const finger = createFirstFinger();
       const subscribe = (listener: () => void) => {
-        const stopInput = listenToInput(sequence);
+        const stopInput = listenToInput(sequence, finger);
         const stopStory = story.subscribe(() => {
           sync();
           player.sync();

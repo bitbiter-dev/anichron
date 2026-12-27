@@ -325,7 +325,37 @@ function viewer() {
 const pointsOf = (shape: unknown) =>
   String(shape)
     .replace(/^polygon\(|\)$/g, '')
-    .split(', ');
+    .split(', ')
+    .map((point) => point.split(' ').map(parseFloat) as [number, number]);
+
+const near = (points: [number, number][]) =>
+  points.map((point) => point.map((value): unknown => expect.closeTo(value, 0)));
+
+function pick(points: [number, number][], ...indices: number[]) {
+  return indices.map((index) => points[index]);
+}
+
+function shapesOf(spies: ReturnType<typeof animated>) {
+  const [frames] = spies.html.mock.calls[0] as [Keyframe[]];
+  return frames.map((frame) => pointsOf(frame.clipPath));
+}
+
+function sized<E extends Element>(element: E, size: Record<string, number>) {
+  for (const [name, value] of Object.entries(size)) Object.defineProperty(element, name, { value });
+  return element;
+}
+
+const image = (naturalWidth: number, naturalHeight: number) =>
+  sized(document.createElement('img'), { naturalWidth, naturalHeight });
+
+function clip(videoWidth: number, videoHeight: number, hidden = false) {
+  const element = sized(document.createElement('video'), { videoWidth, videoHeight });
+  element.hidden = hidden;
+  return element;
+}
+
+const blurhash = (width: number, height: number) =>
+  sized(document.createElement('canvas'), { width, height });
 
 describe('funnel', () => {
   it('pulls the picture down a curved funnel into the eye', () => {
@@ -343,55 +373,207 @@ describe('funnel', () => {
       ),
     ).toEqual([
       {
-        transform: 'scale(1, 1)',
-        transformOrigin: '80px 210px',
+        transform: 'translateY(0px) scale(1, 1)',
+        transformOrigin: '80.0px 210.0px',
         easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)',
       },
       {
-        transform: 'scale(1, 0.92)',
-        transformOrigin: '80px 210px',
+        transform: 'translateY(0.0px) scale(1, 0.920)',
+        transformOrigin: '80.0px 210.0px',
         offset: 0.25,
         easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)',
       },
-      { transform: 'scale(0.8, 0.55)', transformOrigin: '80px 210px', offset: 0.7 },
-      { transform: 'scale(0.2, 0)', transformOrigin: '80px 210px', offset: 0.875 },
-      { transform: 'scale(0.2, 0)', transformOrigin: '80px 210px' },
+      {
+        transform: 'translateY(0.0px) scale(0.8, 0.550)',
+        transformOrigin: '80.0px 210.0px',
+        offset: 0.7,
+      },
+      {
+        transform: 'translateY(0.0px) scale(0.2, 0.000)',
+        transformOrigin: '80.0px 210.0px',
+        offset: 0.875,
+      },
+      { transform: 'translateY(0.0px) scale(0.2, 0.000)', transformOrigin: '80.0px 210.0px' },
     ]);
-    const [full, pinched, narrow, gone, end] = frames.map((frame) => pointsOf(frame.clipPath)) as [
-      string[],
-      string[],
-      string[],
-      string[],
-      string[],
+    card.remove();
+  });
+
+  it('cuts the picture along the funnel, every corner of it rounded', () => {
+    const spies = animated();
+    const { card, eye } = viewer();
+
+    funnel(eye, () => undefined);
+
+    const [full, pinched, narrow, gone, end] = shapesOf(spies) as [
+      [number, number][],
+      [number, number][],
+      [number, number][],
+      [number, number][],
+      [number, number][],
     ];
-    const rows = Array.from({ length: 13 }, (_, row) => `${String(row * 20)}px`);
-    expect(full).toEqual([
-      ...rows.map((y) => `120px ${y}`),
-      ...rows.toReversed().map((y) => `0px ${y}`),
-    ]);
-    expect(pinched).toHaveLength(26);
-    expect([pinched[0], pinched[6], pinched[12], pinched[13], pinched[19], pinched[25]]).toEqual([
-      '120px 0px',
-      '107px 105px',
-      '94px 210px',
-      '66px 210px',
-      '33px 105px',
-      '0px 0px',
-    ]);
-    expect([narrow[0], narrow[6], narrow[12], narrow[13], narrow[25]]).toEqual([
-      '94px 120px',
-      '90px 165px',
-      '86px 210px',
-      '74px 210px',
-      '46px 120px',
-    ]);
-    expect([gone[0], gone[12], gone[13], gone[25]]).toEqual([
-      '81px 208px',
-      '81px 210px',
-      '79px 210px',
-      '79px 208px',
-    ]);
+    for (const shape of [full, pinched, narrow, gone]) expect(shape).toHaveLength(50);
+    expect(pick(full, 0, 3, 6, 12, 18, 21, 24, 25, 28, 31, 37, 43, 46, 49)).toEqual(
+      near([
+        [96, 0],
+        [113, 7],
+        [120, 24],
+        [120, 120],
+        [120, 216],
+        [113, 233],
+        [96, 240],
+        [24, 240],
+        [7, 233],
+        [0, 216],
+        [0, 120],
+        [0, 24],
+        [7, 7],
+        [24, 0],
+      ]),
+    );
+    expect(pick(pinched, 0, 6, 12, 18, 24, 25, 31, 37, 43, 49)).toEqual(
+      near([
+        [96, 0],
+        [119.2, 24],
+        [106, 110],
+        [94.3, 196],
+        [80, 210],
+        [80, 210],
+        [65.3, 196],
+        [35.5, 110],
+        [2.1, 24],
+        [24, 0],
+      ]),
+    );
+    expect(pick(narrow, 0, 6, 12, 18, 24, 25, 31, 37, 43, 49)).toEqual(
+      near([
+        [70, 120],
+        [92.6, 144],
+        [88.5, 174],
+        [86, 204],
+        [80, 210],
+        [80, 210],
+        [73.7, 204],
+        [64.3, 174],
+        [50.5, 144],
+        [70, 120],
+      ]),
+    );
+    expect(pick(gone, 0, 6, 24, 25, 43, 49)).toEqual(
+      near([
+        [80, 208],
+        [81, 209],
+        [80, 210],
+        [80, 210],
+        [79, 209],
+        [80, 208],
+      ]),
+    );
     expect(end).toEqual(gone);
+    card.remove();
+  });
+
+  it.each([
+    ['a landscape picture', [image(400, 200)], [0, 90, 120, 60], 24],
+    ['a square picture', [image(300, 300)], [0, 60, 120, 120], 24],
+    ['a picture narrower than the screen', [image(100, 400)], [30, 0, 60, 240], 24],
+    ['a picture left of the eye', [image(20, 240)], [50, 0, 20, 240], 10],
+    ['a panorama flatter than two corners', [image(1200, 200)], [0, 110, 120, 20], 10],
+    ['a video over its poster', [image(300, 300), clip(400, 200)], [0, 90, 120, 60], 24],
+    ['a video with no size yet', [image(300, 300), clip(0, 0)], [0, 60, 120, 120], 24],
+    [
+      'a picture under a hidden video',
+      [image(300, 300), clip(400, 200, true)],
+      [0, 60, 120, 120],
+      24,
+    ],
+    ['a stand-in while its picture loads', [image(400, 200), image(0, 0)], [0, 90, 120, 60], 24],
+    ['a picture whose stand-in failed', [image(0, 0), image(400, 200)], [0, 90, 120, 60], 24],
+    ['a blurhash', [blurhash(400, 200)], [0, 90, 120, 60], 24],
+  ] as const)(
+    'cuts %s, not the screen around it',
+    (_, shown, [left, top, width, height], radius) => {
+      const spies = animated();
+      const { card, picture, eye } = viewer();
+      picture.append(...shown);
+
+      funnel(eye, () => undefined);
+
+      const shapes = shapesOf(spies);
+      const [xs, ys] = [0, 1].map((side) => shapes[0]?.map((point) => point[side])) as [
+        number[],
+        number[],
+      ];
+      expect([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]).toEqual([
+        left,
+        top,
+        left + width,
+        top + height,
+      ]);
+      expect(shapes[0]?.[0]).toEqual([left + width - radius, top]);
+      for (const [x, y] of shapes.flat()) {
+        expect(x).toBeGreaterThanOrEqual(left);
+        expect(x).toBeLessThanOrEqual(left + width);
+        expect(y).toBeGreaterThanOrEqual(top);
+        expect(y).toBeLessThanOrEqual(top + height);
+      }
+      card.remove();
+    },
+  );
+
+  it.each([
+    ['right', 110, 69],
+    ['left', 0, 51],
+  ])("ends the funnel at the picture's %s edge when the eye lies beyond it", (_, x, inward) => {
+    const spies = animated();
+    const { card, picture, eye } = viewer();
+    picture.append(image(20, 240));
+    vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x, y: 220, width: 20, height: 20 }),
+    );
+
+    funnel(eye, () => undefined);
+
+    const gone = shapesOf(spies)[3] as [number, number][];
+    expect(pick(gone, 0, 24)).toEqual([
+      [inward, 208],
+      [inward, 210],
+    ]);
+    card.remove();
+  });
+
+  it('stretches a picture that ends above the eye down into it, its corners staying round', () => {
+    const spies = animated();
+    const { card, picture, eye } = viewer();
+    picture.append(image(400, 200));
+
+    funnel(eye, () => undefined);
+
+    const [frames] = spies.html.mock.calls[0] as [Keyframe[]];
+    expect(frames.map(({ transform }) => transform)).toEqual([
+      'translateY(0px) scale(1, 1)',
+      'translateY(60.0px) scale(1, 1.840)',
+      'translateY(60.0px) scale(0.8, 1.100)',
+      'translateY(60.0px) scale(0.2, 0.000)',
+      'translateY(60.0px) scale(0.2, 0.000)',
+    ]);
+    for (const { transformOrigin } of frames) expect(transformOrigin).toBe('80.0px 150.0px');
+    const [full, pinched] = shapesOf(spies) as [[number, number][], [number, number][]];
+    expect([full[6]?.[1], full[18]?.[1]]).toEqual([114, 126]);
+    expect(pinched[0]).toEqual([96, 90]);
+    expect([6, 12, 18, 24].map((index) => pinched[index]?.[1])).toEqual([102, 122.5, 143, 150]);
+    card.remove();
+  });
+
+  it("rounds a stretched panorama's corners by its height once stretched", () => {
+    const spies = animated();
+    const { card, picture, eye } = viewer();
+    picture.append(image(1200, 200));
+
+    funnel(eye, () => undefined);
+
+    const pinched = shapesOf(spies)[1] as [number, number][];
+    expect(pinched[0]).toEqual([96, 110]);
+    expect(pinched[6]?.[1]).toBe(114.8);
     card.remove();
   });
 
