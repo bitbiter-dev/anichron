@@ -1,4 +1,5 @@
 using Anichron.Testing.Files;
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Processes;
@@ -37,7 +38,7 @@ public sealed class LandQueueBesideScriptTests : IAsyncLifetime
                 await work();
                 return 0;
             },
-            Ct);
+            Ct).WaitAsync(Timeline.DefaultSilenceLimit, Ct);
 
     private Task<ProcessResult> ShAsync(string script)
         => runner.RunAsync("sh", ["-c", $"export WITH_LOCK_POLL_SECONDS=0; {script}", "sh", RepositoryFile.Find("scripts/with-lock.sh")], scratch.Path, Ct);

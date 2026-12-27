@@ -64,23 +64,23 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         directory.Write(own, command);
         if (!directory.Tickets().Any(IsOwn))
             directory.Take(own.Owner);
-        var live = await LiveAsync(ct);
+        var live = await RemoveGoneAsync(ct);
         Trade([.. live.Skip(machineLock.Slots)]);
 
         var ahead = directory.Tickets().TakeWhile(ticket => !IsOwn(ticket)).ToList();
         return ahead.Count < machineLock.Slots
             ? null
             : WaitingLine.Of(
-                machineLock.Name,
+                machineLock,
                 own,
                 [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.TurnOf(ticket.Owner)))],
                 directory.CommandOf(ahead[0].Owner),
                 seams.Clock.LocalTimeZone);
     }
 
-    /// <summary>The tickets of running processes, once those of others and the run's own second one are removed.</summary>
+    /// <summary>Removes the tickets of processes that have gone and the run's own second one, and returns the rest.</summary>
     /// <param name="ct">A signal.</param>
-    private async Task<IReadOnlyList<Ticket>> LiveAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<Ticket>> RemoveGoneAsync(CancellationToken ct)
     {
         var tickets = directory.Tickets();
         var running = await seams.Processes.RunningAsync(tickets.Select(ticket => ticket.ProcessId), ct);

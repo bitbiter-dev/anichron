@@ -25,7 +25,12 @@ internal sealed record Ticket(long Number, string Owner)
 /// <param name="name">The lock.</param>
 internal sealed class LockDirectory(string locks, string name)
 {
-    private readonly string queue = Path.Combine(locks, $"{name}.queue");
+    private readonly string queue = QueueIn(locks, name);
+
+    /// <summary>The directory of a lock's tickets.</summary>
+    /// <param name="locks">The directory of every lock's queue.</param>
+    /// <param name="name">The lock.</param>
+    public static string QueueIn(string locks, string name) => Path.Combine(locks, $"{name}.queue");
 
     private static TimeSpan Retry => TimeSpan.FromMilliseconds(50);
 
@@ -141,5 +146,18 @@ internal sealed class LockDirectory(string locks, string name)
 
     private string FileOf(string owner, string kind) => Path.Combine(queue, $"{Ticket.IdOf(owner).ToString(CultureInfo.InvariantCulture)}.{kind}");
 
-    private string Text(string owner, string kind) => FileOf(owner, kind) is var file && File.Exists(file) ? File.ReadAllText(file) : "";
+    /// <summary>What a file says, or nothing once it is gone: <c>scripts/with-lock.sh</c> removes its own at any moment.</summary>
+    /// <param name="owner">A ticket's owner.</param>
+    /// <param name="kind">Which of its files.</param>
+    private string Text(string owner, string kind)
+    {
+        try
+        {
+            return File.ReadAllText(FileOf(owner, kind));
+        }
+        catch (FileNotFoundException)
+        {
+            return "";
+        }
+    }
 }

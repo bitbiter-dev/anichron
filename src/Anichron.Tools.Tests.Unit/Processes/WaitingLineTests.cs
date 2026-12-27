@@ -12,7 +12,7 @@ public sealed class WaitingLineTests
 
     private static string Of(Turn own, params Turn?[] ahead)
         => WaitingLine.Of(
-            "heavy",
+            HeavyLock.Lock,
             own,
             [.. ahead.Select((turn, index) => new RunAhead(7 + index, turn))],
             "dotnet test",
@@ -30,6 +30,17 @@ public sealed class WaitingLineTests
     [Fact]
     public void AShortRunBehindALaterSweep_SaysWhy()
         => Of(Run(TurnKind.Short, 5), null, null, Run(TurnKind.Sweep, 6)).Should().Be($"{Place}; a sweep that has waited 15 minutes goes first");
+
+    [Fact]
+    public void AShortRunThatArrivedAfterTheSweepNowAheadOfIt_SaysWhy()
+        => Of(Run(TurnKind.Short, 5), Run(TurnKind.Short, 1), null, Run(TurnKind.Sweep, 1)).Should().Be($"{Place}; a sweep that has waited 15 minutes goes first");
+
+    [Fact]
+    public void ASweepBehindAnotherSweepOrALabelledOne_WasNotOvertaken()
+    {
+        Of(Run(TurnKind.Sweep, 5), null, null, Run(TurnKind.Sweep, 1)).Should().Be(Place);
+        Of(Run(TurnKind.Short, 5), null, null, Run(TurnKind.Sweep, 1, labelled: true)).Should().Be($"{Place}; with skips-queue ahead: 1");
+    }
 
     [Fact]
     public void LabelledRunsAhead_AreCounted_AndNotAsOvertakingShortRuns()

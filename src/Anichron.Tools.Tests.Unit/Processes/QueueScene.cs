@@ -65,9 +65,14 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     /// <param name="label">What GitHub says of its label from the start.</param>
     public Task<SceneRun> JoinLabelledAsync(string name, LabelReading label) => JoinAsync(name, TurnKind.Short, null, label);
 
-    private async Task<SceneRun> JoinAsync(string name, TurnKind kind, TimeSpan? poll, LabelReading label)
+    /// <summary>Has a short run join the queue that asks GitHub about its label.</summary>
+    /// <param name="name">Its command.</param>
+    /// <param name="label">Asks.</param>
+    public Task<SceneRun> JoinAskingAsync(string name, SkipsQueueLabel label) => JoinAsync(name, TurnKind.Short, null, LabelReading.Ordinary, label);
+
+    private async Task<SceneRun> JoinAsync(string name, TurnKind kind, TimeSpan? poll, LabelReading label, SkipsQueueLabel? asks = null)
     {
-        var run = new SceneRun(NewProcess(), Running, () => Started.Add(name)) { Label = label };
+        var run = new SceneRun(NewProcess(), Running, () => Started.Add(name)) { Label = label, Asks = asks };
         runs.Add(run);
         var queue = poll is { } own ? new LockQueue(machineLock, common.Path, SeamsOf(run)) { Poll = own } : new LockQueue(machineLock, common.Path, SeamsOf(run));
         await StepAsync(() => run.Ended = queue.RunAsync(kind, name, run.WorkAsync, run.Signal));
@@ -130,6 +135,9 @@ internal sealed class SceneRun(string owner, IReadOnlyDictionary<int, string> ru
     /// <summary>What GitHub says of its label.</summary>
     public LabelReading Label { get; set; } = LabelReading.Ordinary;
 
+    /// <summary>What it asks instead of <see cref="Label"/>, if anything.</summary>
+    public SkipsQueueLabel? Asks { get; init; }
+
     public int LabelReads { get; private set; }
 
     public bool Works { get; private set; }
@@ -142,7 +150,7 @@ internal sealed class SceneRun(string owner, IReadOnlyDictionary<int, string> ru
     {
         ct.ThrowIfCancellationRequested();
         LabelReads++;
-        return Task.FromResult(Label);
+        return Asks is null ? Task.FromResult(Label) : Asks.ReadAsync(ct);
     }
 
     public Task<IReadOnlyDictionary<int, string>> RunningAsync(IEnumerable<int> processIds, CancellationToken ct)

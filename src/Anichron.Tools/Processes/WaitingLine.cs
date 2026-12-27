@@ -19,18 +19,19 @@ internal static class WaitingLine
     public static string End(string lockName) => $"took the {lockName} lock";
 
     /// <summary>The line: its place, the first holder, how many labelled runs are ahead, and why others overtook it.</summary>
-    /// <param name="lockName">The lock.</param>
+    /// <param name="machineLock">The lock.</param>
     /// <param name="own">The waiting run.</param>
     /// <param name="ahead">Those before it, holders first.</param>
     /// <param name="holding">The first one's command.</param>
     /// <param name="zone">Where the reader is.</param>
-    public static string Of(string lockName, Turn own, IReadOnlyList<RunAhead> ahead, string holding, TimeZoneInfo zone)
+    public static string Of(MachineLock machineLock, Turn own, IReadOnlyList<RunAhead> ahead, string holding, TimeZoneInfo zone)
     {
         var turns = ahead.Select(run => run.Turn).OfType<Turn>().ToList();
         var labelled = turns.Count(turn => turn.Labelled);
-        var overtook = turns.Where(turn => turn.Labelled == own.Labelled && turn.Kind != own.Kind && turn.Arrived > own.Arrived).ToList();
-        var place = $"{Start(lockName)}, behind {Number(ahead.Count)}, held by process {Number(ahead[0].ProcessId)}: {holding}";
-        return string.Join("; ", ((string?[])[place, Labelled(labelled), Overtaken(own, overtook.Count, zone)]).OfType<string>());
+        var waiting = ahead.Skip(machineLock.Slots).Select(run => run.Turn).OfType<Turn>().Where(turn => turn.Kind == TurnKind.Sweep);
+        var overtook = turns.Where(turn => turn.Arrived > own.Arrived).Union(waiting).Count(turn => turn.Labelled == own.Labelled && turn.Kind != own.Kind);
+        var place = $"{Start(machineLock.Name)}, behind {Number(ahead.Count)}, held by process {Number(ahead[0].ProcessId)}: {holding}";
+        return string.Join("; ", ((string?[])[place, Labelled(labelled), Overtaken(own, overtook, zone)]).OfType<string>());
     }
 
     private static string? Labelled(int count) => count == 0 ? null : $"with {SkipsQueueLabel.Name} ahead: {Number(count)}";

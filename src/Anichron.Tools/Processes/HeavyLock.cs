@@ -11,7 +11,7 @@ internal static class HeavyLock
     /// <summary>The argument of each kind of turn.</summary>
     public static IReadOnlyList<(string Argument, TurnKind Kind)> Kinds => [("short", TurnKind.Short), ("sweep", TurnKind.Sweep)];
 
-    public static MachineLock Lock { get; } = new(name, 2);
+    public static MachineLock Lock => new(name, 2);
 
     /// <summary>How the tool's lines start that say a command waits for the lock.</summary>
     public static string Waits => $"{Tool}: {WaitingLine.Start(name)}";
@@ -21,7 +21,7 @@ internal static class HeavyLock
 
     /// <summary>
     /// Runs <paramref name="command"/> once it has the lock, and returns its exit code. The tool that waits is a
-    /// process of its own, so the command keeps its slot when this process alone is killed.
+    /// process of its own.
     /// </summary>
     /// <param name="runner">Starts it.</param>
     /// <param name="kind">How long the command takes.</param>
@@ -48,5 +48,5 @@ internal static class HeavyLock
 
     /// <summary>The directory that holds a ticket, a symlink with a number for a name, of each command that has the lock or waits for it.</summary>
     /// <param name="commonDirectory">The common git directory.</param>
-    public static string QueueIn(string commonDirectory) => Path.Combine(LockQueue.LocksIn(commonDirectory), $"{name}.queue");
+    public static string QueueIn(string commonDirectory) => LockDirectory.QueueIn(LockQueue.LocksIn(commonDirectory), name);
 }

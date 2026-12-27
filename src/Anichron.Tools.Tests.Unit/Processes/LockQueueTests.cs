@@ -128,6 +128,7 @@ public sealed class LockQueueTests : IAsyncDisposable
         holder.Works.Should().BeTrue();
         sweep.Works.Should().BeTrue();
         next.Works.Should().BeFalse();
+        next.Lines.Should().Contain(line => line.EndsWith("; a sweep that has waited 15 minutes goes first", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -401,5 +402,77 @@ public sealed class LockQueueTests : IAsyncDisposable
         var run = await heavy.JoinAsync("run");
 
         run.Ended.IsFaulted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AKilledWaiter_LosesItsPlaceToTheRunBehindIt()
+    {
+        var (first, second) = await HoldBothSlotsAsync();
+        var waiter = heavy.JoinOlder();
+        var run = await heavy.JoinAsync("run");
+        heavy.Running.Remove(Ticket.IdOf(waiter));
+
+        await heavy.AdvanceAsync(10);
+
+        heavy.Owners.Should().Equal(first.Owner, second.Owner, run.Owner);
+        run.Lines.Should().Equal(
+            $"waiting for the heavy lock, behind 3, held by process {first.Own}: first",
+            $"skipped process {Ticket.IdOf(waiter)} in the heavy queue, which has exited",
+            $"waiting for the heavy lock, behind 2, held by process {first.Own}: first");
+        await first.FinishAsync();
+        await heavy.AdvanceAsync(10);
+        run.Works.Should().BeTrue();
+    }
+
+    private SkipsQueueLabel Asking(Func<CancellationToken, Task<ProcessResult>> gh)
+    {
+        var runner = Substitute.For<IProcessRunner>();
+        runner.RunAsync("git", Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(ScriptedRunner.Ok("floor-xcode-27\n"));
+        runner.RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call => gh(call.ArgAt<CancellationToken>(3)));
+        return new SkipsQueueLabel(new GitCli(runner, "/repo", TextWriter.Null), new GhCli(runner, "/repo"), heavy.Clock);
+    }
+
+    private static string Answer(string pullRequests)
+        => $$"""{"data":{"repository":{"issues":{"nodes":[]},"pullRequests":{"nodes":[{{pullRequests}}]} } } }""";
+
+    [Fact]
+    public async Task ALabelledPrOpenedWhileItsRunWaits_MovesTheRunAhead()
+    {
+        var (first, second) = await HoldBothSlotsAsync();
+        var waiting = await heavy.JoinAsync("waiting");
+        await heavy.AdvanceAsync(1);
+        var answer = Answer("");
+        var run = await heavy.JoinAskingAsync("run", Asking(_ => Task.FromResult(ScriptedRunner.Ok(answer))));
+        heavy.Owners.Should().Equal(first.Owner, second.Owner, waiting.Owner, run.Owner);
+        answer = Answer(/*lang=json,strict*/ """{"number":7,"isCrossRepository":false,"labels":{"nodes":[{"name":"skips-queue"}]},"closingIssuesReferences":{"nodes":[]}}""");
+
+        await heavy.AdvanceAsync(60);
+
+        heavy.Owners.Should().Equal(first.Owner, second.Owner, run.Owner, waiting.Owner);
+        run.Lines.Should().ContainInOrder(
+            "counts as ordinary work: its branch has no open PR and names no issue",
+            "goes first: PR #7 has the label skips-queue");
+    }
+
+    [Fact]
+    public async Task ACallThatNeverAnswers_HoldsAWaitingRunUpForTenSeconds()
+    {
+        var (first, _) = await HoldBothSlotsAsync();
+        var run = await heavy.JoinAskingAsync(
+            "run",
+            Asking(ct =>
+            {
+                var never = new TaskCompletionSource<ProcessResult>();
+                ct.Register(() => never.TrySetCanceled(ct));
+                return never.Task;
+            }));
+        await first.FinishAsync();
+        await heavy.AdvanceAsync(9);
+        run.Works.Should().BeFalse();
+
+        await heavy.AdvanceAsync(11);
+
+        run.Works.Should().BeTrue();
+        run.Lines.Should().Contain("counts as ordinary work: its label skips-queue could not be read: no answer within 10 seconds");
     }
 }

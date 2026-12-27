@@ -12,10 +12,10 @@ namespace Anichron.Tools.Processes;
 internal sealed record LabelReading(bool Labelled, bool Answered, string Says, string Reason = "")
 {
     /// <summary>No issue or PR of the run has the label; also what a run counts as before it asks.</summary>
-    public static LabelReading Ordinary { get; } = new(false, true, $"counts as ordinary work: no issue or PR of it has the label {SkipsQueueLabel.Name}");
+    public static LabelReading Ordinary => new(false, true, $"counts as ordinary work: no issue or PR of it has the label {SkipsQueueLabel.Name}");
 
     /// <summary>The run has neither an issue nor a PR.</summary>
-    public static LabelReading Nameless { get; } = new(false, true, "counts as ordinary work: its branch has no open PR and names no issue");
+    public static LabelReading Nameless => new(false, true, "counts as ordinary work: its branch has no open PR and names no issue");
 
     public static LabelReading By(string labelled) => new(true, true, $"goes first: {labelled} has the label {SkipsQueueLabel.Name}");
 

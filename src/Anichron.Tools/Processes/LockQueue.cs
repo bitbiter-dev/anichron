@@ -6,7 +6,7 @@ namespace Anichron.Tools.Processes;
 internal sealed record MachineLock(string Name, int Slots)
 {
     /// <summary>One landing at a time (<c>scripts/land.sh</c>).</summary>
-    public static MachineLock Land { get; } = new("land", 1);
+    public static MachineLock Land => new("land", 1);
 }
 
 /// <summary>What a queue runs against.</summary>
@@ -23,8 +23,7 @@ internal sealed record LockSeams(IProcessTable Processes, Func<CancellationToken
 /// A run takes the next ticket and starts once fewer live tickets than the lock has slots come before its own, the rule
 /// of <c>scripts/with-lock.sh</c>. To go ahead, waiting runs trade the owners of their tickets: a trade never adds,
 /// removes or renumbers a ticket, and leaves alone the first live ones, as many as there are slots, and those of
-/// callers from older worktrees, which say nothing about themselves. So what any caller counts stays true, and nothing
-/// running is interrupted.
+/// callers from older worktrees, which say nothing about themselves.
 /// </remarks>
 /// <param name="machineLock">The lock.</param>
 /// <param name="commonDirectory">The git directory every worktree shares.</param>
