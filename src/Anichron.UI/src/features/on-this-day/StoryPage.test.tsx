@@ -2349,6 +2349,7 @@ describe('a Live Photo', () => {
       await fire('ended');
       await advance(3000);
       expect(showing()).toBe(preview(ids.b2025));
+      expect(button('Pause')).toBeVisible();
     });
 
     it('plays the video when the story rests on it at its end', async () => {
