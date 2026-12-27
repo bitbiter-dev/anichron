@@ -9,6 +9,7 @@ internal static class TiffFiles
     public const ushort Samples = 277;
     public const ushort RowsPerStrip = 278;
     public const ushort StripByteCounts = 279;
+    public const ushort PlanarConfiguration = 284;
     public const ushort TileWidth = 322;
     public const ushort TileLength = 323;
     public const ushort TileOffsets = 324;
@@ -69,6 +70,16 @@ internal static class TiffFiles
         [
             new(offsets, type, start, start + 256),
             new(counts, type, 256, 256),
+            new(TileWidth, Short, 16),
+            new(TileLength, Short, 16),
+        ]);
+
+    /// <summary>The picture of <see cref="Tiled"/> whose lists name a third tile, far past the end of the file.</summary>
+    public static byte[] TiledWithASurplusTile()
+        => Grey(false, start =>
+        [
+            new(TileOffsets, Long, start, start + 256, 0xFFFFFFF0),
+            new(TileByteCounts, Long, 256, 256, 256),
             new(TileWidth, Short, 16),
             new(TileLength, Short, 16),
         ]);

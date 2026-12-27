@@ -132,15 +132,17 @@ def save_image(image: Image.Image, path: Path, metadata: bytes | None = None, **
     image.save(path, **options)
 
 
-def save_tiled_tiff(image: Image.Image, path: Path, taken: datetime, tile: int = 256) -> None:
+def save_tiled_tiff(image: Image.Image, path: Path, taken: datetime) -> None:
     """Saves an RGB image as an uncompressed TIFF in tiles, its directory first; Pillow writes only strips."""
+    tile = 256
     w, h = image.size
     tiles = [image.crop((x, y, x + tile, y + tile)).tobytes() for y in range(0, h, tile) for x in range(0, w, tile)]
     short, long, text = 3, 4, 2
     count = len(tiles)
     size = tile * tile * 3
     directory = 8
-    values = directory + 2 + 13 * 12 + 4
+    entry_count = 13
+    values = directory + 2 + entry_count * 12 + 4
     offsets, counts = values + 6, values + 6 + 4 * count
     exif_directory = counts + 4 * count
     clock = exif_directory + 2 + 12 + 4
@@ -150,6 +152,7 @@ def save_tiled_tiff(image: Image.Image, path: Path, taken: datetime, tile: int =
         (274, short, 1, 1), (277, short, 1, 3), (284, short, 1, 1), (322, short, 1, tile), (323, short, 1, tile),
         (324, long, count, offsets), (325, long, count, counts), (0x8769, long, 1, exif_directory),
     ]
+    assert len(entries) == entry_count
     path.write_bytes(b"".join([
         struct.pack("<2sHI", b"II", 42, directory),
         struct.pack("<H", len(entries)), *(struct.pack("<HHII", *entry) for entry in entries), struct.pack("<I", 0),

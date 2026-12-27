@@ -12,6 +12,7 @@ internal static class TiffDirectory
     internal const ulong ByteBudget = MagickImageDecoder.PixelBudget * SampleLimit;
 
     private const int entryLength = 12;
+    private const uint separatePlanes = 2;
     private const ushort imageWidth = 256;
     private const ushort imageLength = 257;
     private const ushort bitsPerSample = 258;
@@ -19,6 +20,7 @@ internal static class TiffDirectory
     private const ushort samplesPerPixel = 277;
     private const ushort rowsPerStrip = 278;
     private const ushort stripByteCounts = 279;
+    private const ushort planarConfiguration = 284;
     private const ushort tileWidth = 322;
     private const ushort tileLength = 323;
     private const ushort tileOffsets = 324;
@@ -53,7 +55,7 @@ internal static class TiffDirectory
         var offsets = TileNumbers(tiff, tileOffsets, stripOffsets, out var offsetSize);
         var byteCounts = TileNumbers(tiff, tileByteCounts, stripByteCounts, out var byteCountSize);
         UInt128 end = 0;
-        while (!offsets.IsEmpty)
+        for (var left = TileCount(tiff); left > 0 && !offsets.IsEmpty; left--)
         {
             end = UInt128.Max(end, (UInt128)Number(offsets, offsetSize, bigEndian) + Number(byteCounts, byteCountSize, bigEndian));
             offsets = From(offsets, offsetSize);
@@ -61,6 +63,20 @@ internal static class TiffDirectory
         }
 
         return end;
+    }
+
+    /// <summary>The tiles the picture has; libtiff ignores any its directory lists after them.</summary>
+    /// <param name="tiff">The whole file.</param>
+    private static UInt128 TileCount(ReadOnlySpan<byte> tiff)
+    {
+        var planes = Largest(tiff, planarConfiguration) == separatePlanes ? Largest(tiff, samplesPerPixel) ?? 1 : 1;
+        return (UInt128)TilesAlong(tiff, imageWidth, tileWidth) * TilesAlong(tiff, imageLength, tileLength) * planes;
+    }
+
+    private static ulong TilesAlong(ReadOnlySpan<byte> tiff, ushort pictureSide, ushort tileSide)
+    {
+        var tile = Largest(tiff, tileSide) ?? 1;
+        return ((Largest(tiff, pictureSide) ?? uint.MaxValue) + (ulong)tile - 1) / tile;
     }
 
     /// <summary>The numbers a tag has for each tile, under the strips' tag when the tiles' is missing, as libtiff reads both.</summary>
@@ -139,7 +155,7 @@ internal static class TiffDirectory
 
     private static bool IsBigEndian(ReadOnlySpan<byte> tiff) => tiff[0] == (byte)'M';
 
-    /// <summary>The whole entries of the first directory.</summary>
+    /// <summary>The entries of the first directory, without one the file ends inside.</summary>
     /// <param name="tiff">The whole file.</param>
     private static ReadOnlySpan<byte> Entries(ReadOnlySpan<byte> tiff)
     {

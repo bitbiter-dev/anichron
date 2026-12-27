@@ -234,6 +234,10 @@ public sealed class MagickImageDecoderTests
     public Task DecodeAsync_WholeStripWhoseByteCountIsTooLarge_DecodesAsync()
         => ShouldDecodeWholeAsync(TiffFiles.InStrips(false, TiffFiles.PictureBytes + 1));
 
+    [Fact]
+    public Task DecodeAsync_WholeTilesWithASurplusTileListed_DecodesAsync()
+        => ShouldDecodeWholeAsync(TiffFiles.TiledWithASurplusTile());
+
     [Theory]
     [InlineData(CompressionMethod.NoCompression)]
     [InlineData(CompressionMethod.RLE)]

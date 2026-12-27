@@ -214,6 +214,34 @@ public sealed class TiffDirectoryTests
     public void TilesEnd_LargestOffsetAndByteCount_DoNotOverflow()
         => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, Long, uint.MaxValue), new(TileByteCounts, Long, uint.MaxValue)])).Should().Be(8589934590);
 
+    // Six tiles are listed, the nth ending at n * 1000.
+    private static UInt128 EndOfSixTiles(params Entry[] picture)
+        => TiffDirectory.TilesEnd(Tiff(false,
+            [.. picture, .. tileSize, new(TileOffsets, Long, 900, 1900, 2900, 3900, 4900, 5900), new(TileByteCounts, Long, 100, 100, 100, 100, 100, 100)]));
+
+    [Theory]
+    [InlineData(1, 1, 1000)]
+    [InlineData(16, 16, 1000)]
+    [InlineData(17, 16, 2000)]
+    [InlineData(16, 17, 2000)]
+    [InlineData(48, 16, 3000)]
+    [InlineData(32, 32, 4000)]
+    [InlineData(33, 32, 6000)]
+    [InlineData(uint.MaxValue, uint.MaxValue, 6000)]
+    public void TilesEnd_MoreTilesListedThanThePictureHas_IgnoresTheSurplus(uint width, uint length, int end)
+        => EndOfSixTiles(new(Width, Long, width), new(Length, Long, length)).Should().Be((UInt128)end);
+
+    [Theory]
+    [InlineData(1, 1000)]
+    [InlineData(2, 3000)]
+    public void TilesEnd_PlanarConfiguration_HasTilesPerSampleOnlyWhenSeparate(uint planarConfiguration, int end)
+        => EndOfSixTiles(new(Width, Short, 16), new(Length, Short, 16), new(Samples, Short, 3), new(PlanarConfiguration, Short, planarConfiguration))
+            .Should().Be((UInt128)end);
+
+    [Fact]
+    public void TilesEnd_SeparatePlanesWithoutASampleCount_IsOnePlane()
+        => EndOfSixTiles(new(Width, Short, 16), new(Length, Short, 16), new(PlanarConfiguration, Short, 2)).Should().Be(1000);
+
     [Fact]
     public void TilesEnd_NoOffsets_IsZero()
         => TiffDirectory.TilesEnd(Tiff(false, tileSize)).Should().Be(0);
