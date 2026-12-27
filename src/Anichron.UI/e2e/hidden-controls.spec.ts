@@ -1,39 +1,26 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
-import { bearer, mediaDay, mediaUser, signIn } from './accounts';
+import { assetsOfDay, mediaUser, signIn, webSignIn } from './accounts';
 import { germanText } from './locale';
 import { today } from './story';
 import { type Capture, expect, test } from './test';
 
-type Schemas = components['schemas'];
+type HiddenAssetsPage = components['schemas']['HiddenAssetsPageDto'];
 
 test.use({ locale: 'de-DE', timezoneId: 'UTC', serviceWorkers: 'block' });
 
-async function listHiddenInSeptember(page: Page, request: APIRequestContext) {
+async function stubHiddenInSeptember(page: Page, request: APIRequestContext) {
   const token = await signIn(request, mediaUser.username, mediaUser.password);
-  const day = await request.get('/api/v1/flashbacks/on-this-day', {
-    headers: bearer(token),
-    params: { date: mediaDay },
-  });
-  expect(day.status(), await day.text()).toBe(200);
-  const { years } = (await day.json()) as Schemas['OnThisDayDto'];
-  const items = years
-    .flatMap(({ assets }) => assets)
-    .map((asset) => ({ asset, taken: null, hiddenAt: '2025-09-15T09:00:00Z' }));
-  const hidden: Schemas['HiddenAssetsPageDto'] = { items, next: null, total: items.length };
+  const items = (await assetsOfDay(request, token)).map((asset) => ({
+    asset,
+    taken: null,
+    hiddenAt: '2025-09-15T09:00:00Z',
+  }));
+  const hidden: HiddenAssetsPage = { items, next: null, total: items.length };
   await page.route('**/api/v1/assets/hidden*', (route) => route.fulfill({ json: hidden }));
 }
 
-async function openHidden(page: Page) {
-  const { username, password } = mediaUser;
-  const login = await page.request.post('/api/v1/auth/login', {
-    data: { usernameOrEmail: username, password },
-  });
-  expect(login.status(), await login.text()).toBe(200);
-  await page.goto('/hidden');
-}
-
-const wordsOf = (locator: Locator) =>
+const textBounds = (locator: Locator) =>
   locator.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -41,8 +28,8 @@ const wordsOf = (locator: Locator) =>
     return { left, right, top, bottom };
   });
 
-async function wordsMeet(one: Locator, other: Locator) {
-  const [a, b] = [await wordsOf(one), await wordsOf(other)];
+async function textsOverlap(one: Locator, other: Locator) {
+  const [a, b] = [await textBounds(one), await textBounds(other)];
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
@@ -68,17 +55,18 @@ test("a section's heading never prints over the selection controls on a narrow p
 }) => {
   await page.clock.install({ time: today });
   await page.setViewportSize({ width: 320, height: 640 });
-  await listHiddenInSeptember(page, request);
-  await openHidden(page);
+  await stubHiddenInSeptember(page, request);
+  await webSignIn(page.request, mediaUser);
+  await page.goto('/hidden');
   const heading = page.getByRole('heading', { level: 2 });
   const control = (name: string) => page.getByRole('button', { name, exact: true });
   const printsOver = async (name: string) =>
-    (await wordsMeet(heading, control(name))) && (await isPainted(page, capture, heading));
+    (await textsOverlap(heading, control(name))) && (await isPainted(page, capture, heading));
 
   const select = control(germanText('select.select'));
   await expect(select).toBeVisible();
   expect(await isPainted(page, capture, heading)).toBe(true);
-  expect(await wordsMeet(heading, select)).toBe(false);
+  expect(await textsOverlap(heading, select)).toBe(false);
   const place = await heading.boundingBox();
 
   await select.click();
