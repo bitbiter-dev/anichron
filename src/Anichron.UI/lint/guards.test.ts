@@ -98,6 +98,46 @@ const snippets = {
     'export const f = async () => (await import(`../session`)).createSession;',
     'the client it is handed',
   ],
+  ownClientFile: [
+    "import createClient from 'openapi-fetch/dist/index.mjs';\nexport const f = createClient;",
+    'the client it is handed',
+  ],
+  ownClientPath: [
+    "import createClient from '../../node_modules/openapi-fetch/dist/index.mjs';\nexport const f = createClient;",
+    'the client it is handed',
+  ],
+  loadedClientFile: [
+    "export const f = async () => (await import('openapi-fetch/dist/index.mjs')).default;",
+    'the client it is handed',
+  ],
+  templateClientFile: [
+    'export const f = async () => (await import(`openapi-fetch/dist/index.mjs`)).default;',
+    'the client it is handed',
+  ],
+  castNever: [
+    "import type { Client } from 'openapi-fetch';\nimport type { AdminPaths } from './paths';\nexport const f = (c: Client<AdminPaths>) => c.GET('/api/v1/assets' as never);",
+    'the client it is handed',
+  ],
+  castUnknown: [
+    "import type { Client } from 'openapi-fetch';\nimport type { AdminPaths } from './paths';\nexport const f = (c: unknown) => c as unknown as Client<AdminPaths>;",
+    'the client it is handed',
+  ],
+  castLiteral: [
+    "export function f() { const path = '/api/v1/assets' as '/api/v1/users'; return path; }",
+    'the client it is handed',
+  ],
+  castTemplate: [
+    "export function f() { const path = `/api/v1/assets` as '/api/v1/users'; return path; }",
+    'the client it is handed',
+  ],
+  castArgument: [
+    "import type { Client } from 'openapi-fetch';\nimport type { AdminPaths } from './paths';\nexport const f = (client: Client<AdminPaths>, path: string) => client.GET(path as '/api/v1/users');",
+    'the client it is handed',
+  ],
+  castData: [
+    "import type { AdminPaths } from './paths';\nexport function f(data: string) { return [JSON.parse(data) as AdminPaths, ['users'] as const, 'users' as const]; }",
+    'the client it is handed',
+  ],
   templateClient: [
     'export const f = async () => (await import(`openapi-fetch`)).default;',
     'the client it is handed',
@@ -453,6 +493,10 @@ const snippets = {
     "export const heading = { level: 1, name: 'Settings' } as const;",
     'through text(...) from e2e/locale.ts',
   ],
+  e2eConst: [
+    "export const notice = 'A new version is available';",
+    'through text(...) from e2e/locale.ts',
+  ],
   e2eText: [
     "export const f = (p: Page) => p.getByText('Saved');",
     'through text(...) from e2e/locale.ts',
@@ -621,8 +665,26 @@ const routerContext: readonly Snippet[] = [
   'routeContextImport',
 ];
 
-const loadedClient: readonly Snippet[] = ['loadedClient', 'templateClient'];
-const ownClient: readonly Snippet[] = ['ownClient', 'ownClientNamed', 'ownPathClient'];
+const loadedClient: readonly Snippet[] = [
+  'loadedClient',
+  'templateClient',
+  'loadedClientFile',
+  'templateClientFile',
+];
+const ownClient: readonly Snippet[] = [
+  'ownClient',
+  'ownClientNamed',
+  'ownPathClient',
+  'ownClientFile',
+  'ownClientPath',
+];
+const adminCast: readonly Snippet[] = [
+  'castNever',
+  'castUnknown',
+  'castLiteral',
+  'castTemplate',
+  'castArgument',
+];
 
 const everyPath: readonly Snippet[] = [
   'everyPath',
@@ -744,19 +806,20 @@ check(
     ...ownClient,
     ...loadedClient,
     ...everyPath,
+    ...adminCast,
     'networkGlobal',
     'networkProperty',
     'visibilityState',
     'importTime',
   ],
-  ['handedClient', 'loadedStream'],
+  ['handedClient', 'loadedStream', 'castData'],
 );
 check(
   'src/api/admin/paths.ts',
   [...ownClient, 'networkGlobal', 'networkProperty', 'zodClassic'],
   everyPath,
 );
-check('src/api/x.ts', ownClient, everyPath);
+check('src/api/x.ts', ownClient, [...everyPath, ...adminCast]);
 for (const file of ['src/api/client.ts', 'src/api/x.test.ts', 'src/test/x.test.ts'])
   check(file, ['zodClassic'], ownClient);
 for (const file of ['src/shared/x.ts', 'src/shared/ui/X.tsx', 'src/app/x.ts', 'src/design/x.ts'])
@@ -972,6 +1035,7 @@ check(
     'e2eNamePattern',
     'e2eHeading',
     'e2eText',
+    'e2eConst',
     'e2eLabel',
     'e2eHasText',
     'e2eToHaveText',
@@ -980,7 +1044,16 @@ check(
 );
 check(
   'e2e/x.ts',
-  ['e2eName', 'e2eNamePattern', 'e2eHeading', 'e2eText', 'e2eLabel', 'e2eHasText', 'e2eToHaveText'],
+  [
+    'e2eName',
+    'e2eNamePattern',
+    'e2eHeading',
+    'e2eText',
+    'e2eConst',
+    'e2eLabel',
+    'e2eHasText',
+    'e2eToHaveText',
+  ],
   ['e2eCatalog', 'e2eDataName'],
 );
 check('e2e/test.ts', [], ['playwrightTest', 'aboveFloor']);

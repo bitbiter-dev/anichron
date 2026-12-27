@@ -1,6 +1,6 @@
 import { type PointerEvent, useState } from 'react';
 import { createFirstFinger } from './first-finger';
-import { lockPixels } from './frames';
+import { axisOf } from './frames';
 import { reducesMotion } from './reduced-motion';
 
 const edgePixels = 80;
@@ -35,11 +35,6 @@ export function autoScroll(direction: number, reduced: boolean, height: number) 
   return reduced
     ? { pixels: direction * Math.round(height * jumpShare), every: jumpMilliseconds }
     : { pixels: direction * glidePixels, every: glideMilliseconds };
-}
-
-export function slideOf(dx: number, dy: number) {
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < lockPixels) return null;
-  return Math.abs(dx) > Math.abs(dy) ? 'paint' : 'scroll';
 }
 
 function rowAt(x: number, y: number) {
@@ -130,10 +125,10 @@ function createDrag<Base>() {
     };
     stops.push(
       finger.listen('pointermove', (event) => {
-        const way = slideOf(event.clientX - x, event.clientY - y);
-        if (way === null) return;
+        const axis = axisOf(event.clientX - x, event.clientY - y);
+        if (axis === null) return;
         quit();
-        if (way === 'scroll') return;
+        if (axis === 'y') return;
         begin(target, target.begin(index), index, x, y);
         move(drag as Drag<Base>, event);
       }),

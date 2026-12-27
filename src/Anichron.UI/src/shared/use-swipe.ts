@@ -41,14 +41,14 @@ export function useSwipe(gestures: Gestures) {
     track: { x },
     fill: { opacity: fill },
     backdrop: { opacity: backdrop },
-    onPanStart: () => {
-      pulled.stop();
-      gestures.dragStart();
-    },
+    onPanStart: gestures.dragStart,
     onPan: (_: unknown, { offset }: PanInfo) => {
       const axis = gestures.drag(offset);
       if (axis === 'x') x.set(gestures.trackOffset(offset.x));
-      if (axis === 'y') pulled.set(Math.max(offset.y, 0));
+      if (axis === 'y') {
+        pulled.stop();
+        pulled.set(Math.max(offset.y, 0));
+      }
     },
     onPanEnd: (_: unknown, { offset, velocity }: PanInfo) => {
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);

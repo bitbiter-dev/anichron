@@ -1,6 +1,6 @@
 const swipePixels = 60;
 export const flickPixelsPerSecond = 800;
-export const lockPixels = 10;
+const lockPixels = 10;
 const flickMilliseconds = 100;
 
 export interface Sample {
@@ -21,6 +21,11 @@ export function sampled(last: Sample | undefined, earlier: Sample | undefined, n
 export interface Point {
   x: number;
   y: number;
+}
+
+export function axisOf(dx: number, dy: number) {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < lockPixels) return null;
+  return Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
 }
 
 export type Swipe = 'left' | 'right' | 'down';

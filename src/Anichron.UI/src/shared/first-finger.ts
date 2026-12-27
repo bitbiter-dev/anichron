@@ -3,7 +3,8 @@ import { listen } from './listen';
 export function createFirstFinger() {
   let first: number | null = null;
 
-  const isOther = ({ pointerId }: PointerEvent) => first !== null && pointerId !== first;
+  const isOther = ({ pointerId }: Pick<PointerEvent, 'pointerId'>) =>
+    first !== null && pointerId !== first;
 
   const onDown = (raw: Event) => {
     const event = raw as PointerEvent;
@@ -22,6 +23,7 @@ export function createFirstFinger() {
   };
 
   return {
+    isOther,
     listen: listenToFirst,
     attach: () => {
       const stops = [
