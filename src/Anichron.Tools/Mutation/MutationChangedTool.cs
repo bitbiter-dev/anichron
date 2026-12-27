@@ -3,7 +3,7 @@ using Anichron.Tools.Stryker.Runs;
 
 namespace Anichron.Tools.Mutation;
 
-/// <summary>The <c>mutation-changed</c> tool (<c>scripts/mutation-changed.sh</c>), <see cref="MutationChanged"/>.</summary>
+/// <summary>The <c>mutation-changed</c> tool (<c>scripts/mutation-changed.sh</c>): <see cref="MutationChanged"/>, or <see cref="MutationRetest"/> for <c>--retest</c>.</summary>
 internal static class MutationChangedTool
 {
     /// <summary>Runs the tool in the repository it was started in, its runs' <c>TMPDIR</c>s under the system's.</summary>
@@ -13,13 +13,30 @@ internal static class MutationChangedTool
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
     {
         var git = new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log);
-        return new MutationChanged(
+        var checkout = new RunGitPort(git);
+        return RunAsync(
+            arguments,
             new MutationGitPort(git),
+            checkout,
             new MutationScripts(seams.Runner),
-            seams.Output,
-            seams.Log,
-            Path.GetTempPath(),
-            new RunRecorder(MutationRun.Backend, new RunGitPort(git), seams, ChildProcesses.ProcessorTime))
-            .RunAsync(arguments, ct);
+            new RunRecorder(MutationRun.Backend, checkout, seams, ChildProcesses.ProcessorTime),
+            new Destinations(seams.Output, seams.Log, Path.GetTempPath()),
+            ct);
     }
+
+    public static Task<int> RunAsync(
+        IReadOnlyList<string> arguments, IMutationGit git, IRunGit checkout, IMutationScripts scripts, RunRecorder recorder, Destinations to, CancellationToken ct)
+    {
+        var options = MutationOptions.Parse(arguments);
+        var runner = new SweepRunner(scripts, recorder, to.Output, to.Error, to.TemporaryRoot);
+        return options.Retest
+            ? new MutationRetest(git, checkout, scripts, runner, to.Output).RunAsync(options, ct)
+            : new MutationChanged(git, scripts, runner, to.Output, to.Error).RunAsync(options, ct);
+    }
+
+    /// <summary>Where the tool writes.</summary>
+    /// <param name="Output">Its plan, progress and results.</param>
+    /// <param name="Error">Its notes and refusals.</param>
+    /// <param name="TemporaryRoot">Its runs' temporary directories.</param>
+    internal sealed record Destinations(TextWriter Output, TextWriter Error, string TemporaryRoot);
 }
