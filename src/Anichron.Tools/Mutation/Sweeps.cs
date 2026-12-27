@@ -28,7 +28,13 @@ internal sealed class SweepReport(string root, string folder)
 
     /// <summary>What came of the sweep's mutants, or nothing when it wrote no report.</summary>
     public IReadOnlyList<FileResult> Results()
-        => File.Exists(report) ? FileResult.Of(StrykerReport.Read(report), InCheckout, (_, _) => true) : [];
+    {
+        if (!File.Exists(report))
+            return [];
+        var written = StrykerReport.Read(report);
+        var testFiles = KillerSets.TestFiles(written, InCheckout);
+        return FileResult.Of(written, InCheckout, (_, _) => true, file => KillerSets.Of(file, testFiles));
+    }
 
     private string InCheckout(string file)
     {
