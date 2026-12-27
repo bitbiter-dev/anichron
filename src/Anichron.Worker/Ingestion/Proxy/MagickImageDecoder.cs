@@ -20,13 +20,13 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
 
-    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], byte[]>? FirstFrame = null);
+    private readonly record struct Kind(MagickFormat Format, CompletenessCheck? EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], byte[]>? Cut = null);
 
     public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
         kind.EnsureComplete?.Invoke(original);
-        var image = Read(kind.FirstFrame?.Invoke(original) ?? original, kind, bounds);
+        var image = Read(kind.Cut?.Invoke(original) ?? original, kind, bounds);
         Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }
@@ -53,10 +53,10 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     private static Kind KindOf(byte[] original) => original switch
     {
         [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, ImageCompleteness.EnsureJpeg),
-        [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, ImageCompleteness.EnsurePng),
+        [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, ImageCompleteness.EnsurePng, Cut: PngText.Cut),
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
-            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, FirstFrame: WebpAnimation.FirstFrame),
+            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, Cut: WebpAnimation.FirstFrame),
         [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, null, TiffDirectory.TilePixels),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),

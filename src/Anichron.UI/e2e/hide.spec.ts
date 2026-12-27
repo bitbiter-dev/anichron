@@ -41,23 +41,34 @@ async function press(page: Page, scope: Locator, name: string) {
   expect((await saved).ok()).toBe(true);
 }
 
-async function burstFrames(request: APIRequestContext) {
-  const { username, password } = ownUser();
-  const token = await signIn(request, username, password);
+async function assetsOfDay(request: APIRequestContext, token: string) {
   const day = await request.get('/api/v1/flashbacks/on-this-day', {
     headers: bearer(token),
     params: { date: mediaDay },
   });
   expect(day.status(), await day.text()).toBe(200);
-  const cover = ((await day.json()) as OnThisDay).years
-    .flatMap((year) => year.assets)
-    .find((asset) => asset.burst !== null);
+  return ((await day.json()) as OnThisDay).years.flatMap((year) => year.assets);
+}
+
+async function burstFrames(request: APIRequestContext) {
+  const { username, password } = ownUser();
+  const token = await signIn(request, username, password);
+  const cover = (await assetsOfDay(request, token)).find((asset) => asset.burst !== null);
   if (cover?.burst == null) throw new Error(`${username} has no burst on ${mediaDay}.`);
   const members = await request.get(`/api/v1/bursts/${cover.burst.burstId}/assets`, {
     headers: bearer(token),
   });
   expect(members.status(), await members.text()).toBe(200);
   return { cover: cover.id, frames: ((await members.json()) as Asset[]).map(({ id }) => id) };
+}
+
+async function setHidden(request: APIRequestContext, assetIds: string[], hidden: boolean) {
+  const { username, password } = ownUser();
+  const response = await request.patch('/api/v1/assets/interactions', {
+    headers: bearer(await signIn(request, username, password)),
+    data: { assetIds, hidden },
+  });
+  expect(response.status(), await response.text()).toBe(200);
 }
 
 async function unhide(request: APIRequestContext, assetId: string) {
@@ -134,4 +145,49 @@ test("hiding a burst's cover makes its earliest unhidden frame the cover", async
 
   await unhide(request, before.cover);
   expect((await burstFrames(request)).cover).toBe(before.cover);
+});
+
+test('a selection started by a long press and ended by going back leaves the scroll where it is, its controls in view', async ({
+  page,
+  request,
+}) => {
+  const { username, password } = ownUser();
+  const token = await signIn(request, username, password);
+  const ids = (await assetsOfDay(request, token)).map(({ id }) => id);
+  await setHidden(request, ids, true);
+  try {
+    await page.setViewportSize({ width: 320, height: 310 });
+    await page.goto('/hidden');
+    const control = (name: string) => page.getByRole('button', { name, exact: true });
+    const select = control(text('select.select'));
+    await select.click();
+    await control(text('cancel')).click();
+    await expect(select).toBeVisible();
+    const scrollY = () => page.evaluate(() => window.scrollY);
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await expect(select).not.toBeInViewport();
+    const scrolled = await scrollY();
+    expect(scrolled).toBeGreaterThan(0);
+
+    const last = page.locator('[data-index]').last();
+    await last.hover();
+    await page.mouse.down();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+    await page.mouse.up();
+
+    await expect(control(text('cancel'))).toBeInViewport({ ratio: 1 });
+    await expect(control(text('select.selectAll'))).toBeInViewport({ ratio: 1 });
+    expect(await scrollY()).toBe(scrolled);
+    await expectAccessible(page);
+
+    await page.goBack();
+
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page).toHaveURL('/hidden');
+    expect(await scrollY()).toBe(scrolled);
+  } finally {
+    await setHidden(request, ids, false);
+  }
 });

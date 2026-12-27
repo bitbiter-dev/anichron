@@ -1,11 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import { user } from './time';
 
-export const topBar = () => screen.getByRole('banner');
+export const selectRow = () =>
+  screen.getByRole('button', { name: /^(Select|Cancel)$/ }).parentElement as HTMLElement;
 
 export async function startSelecting() {
-  await user().click(within(topBar()).getByRole('button', { name: 'Select' }));
+  await user().click(screen.getByRole('button', { name: 'Select' }));
 }
 
 export const checkedTiles = () =>

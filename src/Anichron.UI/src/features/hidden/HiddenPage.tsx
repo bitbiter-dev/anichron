@@ -23,12 +23,17 @@ export function HiddenPage() {
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-6 p-4">
       <ListTitle title={t('hidden.title')} about={t('hidden.about')} total={screen.total} />
+      <SelectControls
+        selecting={screen}
+        available={screen.items.length > 0}
+        loading={screen.loading}
+        className="-mb-[calc(var(--select-row-height)+--spacing(6))]"
+      />
       {screen.loading && <SectionSkeleton />}
       <Sections screen={screen} />
       <Sentinel key={screen.items.length} attach={screen.attach} />
       <MoreFailed paged={screen} message="hidden.failedMore" />
       {screen.failure && <Failed message={screen.failure} onRetry={screen.retry} />}
-      <SelectControls selecting={screen} available={screen.items.length > 0} />
       <SelectionBar
         selecting={screen}
         label="hidden.unhideCount"
@@ -66,7 +71,9 @@ function HiddenViewer({ screen }: { screen: HiddenScreen }) {
 function SectionSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-2">
-      <Skeleton className="h-4 w-24 rounded-full" />
+      <div className="flex min-h-(--select-row-height) items-center">
+        <Skeleton className="h-4 w-24 rounded-full" />
+      </div>
       <GridSkeleton />
     </div>
   );
@@ -106,8 +113,11 @@ function SectionView({ section, screen }: SectionViewProps) {
   const { t } = useTranslation();
   const id = useId();
   return (
-    <LeavingSection id={section.id} labelledBy={id} className="flex flex-col gap-2">
-      <h2 id={id} className="font-semibold">
+    <LeavingSection id={section.id} labelledBy={id} className="group flex flex-col gap-2">
+      <h2
+        id={id}
+        className="flex items-center self-start font-semibold group-first:relative group-first:z-2 group-first:min-h-(--select-row-height)"
+      >
         {t(section.heading.key, { ...section.heading, formatParams: monthFormat() })}
       </h2>
       <MemoryGrid>

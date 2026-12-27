@@ -24,7 +24,7 @@ import { intoView, outOfViewFromNow, watchedMargins } from '../../test/intersect
 import { visitAnswers } from '../../test/handlers/library';
 import { undatedAnswers, undatedMemory } from '../../test/handlers/undated';
 import { renderApp } from '../../test/render-app';
-import { checkedTiles, startSelecting, tileGrid, topBar } from '../../test/selecting';
+import { checkedTiles, startSelecting, tileGrid, selectRow } from '../../test/selecting';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 import { toastsLeft } from '../../test/toasts';
@@ -1320,26 +1320,26 @@ function many(count: number) {
 }
 
 describe('selecting hidden memories', () => {
-  it('turns on from Select in the top bar, where Select all and Cancel take the place of Select, and the return button leaves the bottom bar', async () => {
+  it('turns on from Select in the row above the list, where Select all joins and Cancel takes its place, with nothing in the top bar', async () => {
     server.use(onePage(...firstFive()));
     const { container } = await openHidden();
 
     await startSelecting();
 
     expect(
-      within(topBar())
+      within(selectRow())
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
     expect(box(1)).not.toBeChecked();
     expect(box(1)).toHaveAttribute('data-selecting', 'true');
     expect(selectionBar()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Cancel' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Cancel' }));
     expect(
-      within(topBar())
+      within(selectRow())
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select']);
@@ -1355,7 +1355,7 @@ describe('selecting hidden memories', () => {
     renderApp('/hidden');
     expect(await screen.findByText('Nothing here yet.')).toBeVisible();
 
-    expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
   });
 
   it('toggles a tile on tap instead of opening it, with Unhide and the count at the bottom, announced', async () => {
@@ -1411,9 +1411,9 @@ describe('selecting hidden memories', () => {
 
     fireEvent.keyDown(box(1), { key: 'a', ctrlKey: true });
     expect(checkedTiles()).toHaveLength(5);
-    await user().click(within(topBar()).getByRole('button', { name: 'Deselect all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Deselect all' }));
     expect(checkedTiles()).toEqual([]);
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     expect(checkedTiles()).toHaveLength(5);
   });
 
@@ -1422,7 +1422,7 @@ describe('selecting hidden memories', () => {
     await openHidden();
     await startSelecting();
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
     expect(dialog).toHaveTextContent('1 more needs to load first.');
     await user().click(within(dialog).getByRole('button', { name: 'Load and select' }));
@@ -1438,7 +1438,7 @@ describe('selecting hidden memories', () => {
     const exits = holdExits();
     await openHidden();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     await user().click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Load and select' }),
@@ -1459,7 +1459,7 @@ describe('selecting hidden memories', () => {
     server.use(pages([hidden(1, at(11, 18)), hidden(2, at(11, 18))], [hidden(3, at(11, 17))]));
     const { container } = await openHidden();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     await user().click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
 
@@ -1483,7 +1483,7 @@ describe('selecting hidden memories', () => {
     expect(await toast('1 memory unhidden')).toBeVisible();
     await startSelecting();
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Select all 3?' });
     expect(dialog).toHaveTextContent('1 more needs to load first.');
@@ -1500,7 +1500,7 @@ describe('selecting hidden memories', () => {
 
     expect(await screen.findByRole('button', { name: tileName(1) })).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(within(topBar()).getByRole('button', { name: 'Select' })).toBeVisible();
+    expect(within(selectRow()).getByRole('button', { name: 'Select' })).toBeVisible();
   });
 });
 
@@ -1528,7 +1528,7 @@ describe('painting a run of tiles', () => {
 
   it('deselects the run when the drag starts on a selected tile', async () => {
     await selectingSix();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     fireEvent.pointerDown(box(4), onTile(4));
     fireEvent.pointerMove(document.body, onTile(6));
@@ -1677,7 +1677,7 @@ describe('painting a run of tiles', () => {
 
       await secondFinger(onTile(6)).tap(box(6));
       await secondFinger(onTile(6)).tap(
-        within(topBar()).getByRole('button', { name: 'Select all' }),
+        within(selectRow()).getByRole('button', { name: 'Select all' }),
       );
 
       expect(checkedTiles()).toEqual(names(1, 2));
@@ -2011,7 +2011,7 @@ describe('unhiding several', () => {
     server.use(onePage(...all), setHiddenAnswers(changed));
     await openHidden();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     expect(selectionBar()).toHaveTextContent('Unhide 1001');
 
     await unhideSelected();
@@ -2032,7 +2032,7 @@ describe('unhiding several', () => {
     );
     await openHidden();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     await unhideSelected();
 
     await user().click(await screen.findByRole('button', { name: 'Undo' }));
@@ -2049,7 +2049,7 @@ describe('unhiding several', () => {
     );
     await openHidden();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     await unhideSelected();
 
