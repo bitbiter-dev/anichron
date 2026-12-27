@@ -3,8 +3,8 @@ const middle = Math.floor(span / 2);
 
 export type DotSize = 'full' | 'three-quarters' | 'half' | 'none';
 
-function windowStart(frame: number, count: number) {
-  return Math.max(Math.min(frame - middle, count - span), 0);
+function windowStart(litFrame: number, count: number) {
+  return Math.max(Math.min(litFrame - middle, count - span), 0);
 }
 
 function edgeSize(fromEdge: number): DotSize | undefined {
@@ -21,15 +21,15 @@ function dotSize(frame: number, start: number, count: number): DotSize {
 }
 
 export function dotWindow(place: number, count: number) {
-  const lit = place - 1;
-  const start = windowStart(lit, count);
+  const litFrame = place - 1;
+  const start = windowStart(litFrame, count);
   return {
     shown: Math.min(count, span),
     offset: `${String((-100 * start) / count)}%`,
     dots: Array.from({ length: count }, (_, frame) => ({
       frame,
       size: dotSize(frame, start, count),
-      lit: frame === lit,
+      lit: frame === litFrame,
     })),
   };
 }

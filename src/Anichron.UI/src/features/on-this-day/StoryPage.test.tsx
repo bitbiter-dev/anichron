@@ -5263,7 +5263,7 @@ describe('a burst', () => {
     const rowShift = () =>
       (dots().firstElementChild?.firstElementChild as HTMLElement).style.transform;
 
-    async function windowShift() {
+    async function settledRowShift() {
       await advance(1000);
       return rowShift();
     }
@@ -5293,7 +5293,7 @@ describe('a burst', () => {
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
       await step('Next', 1, 7);
       expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9¾ 10½');
-      expect(await windowShift()).toBe('translateX(-6.66667%)');
+      expect(await settledRowShift()).toBe('translateX(-6.66667%)');
       await step('Previous', 1, 6);
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
       await step('Previous', 1, 5);
@@ -5308,7 +5308,7 @@ describe('a burst', () => {
       expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26* 27 28 29');
       await step('Next', 3, 30);
       expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
-      expect(await windowShift()).toBe('translateX(-70%)');
+      expect(await settledRowShift()).toBe('translateX(-70%)');
     });
 
     it('jumps the window instead of sliding it under reduced motion', async () => {
