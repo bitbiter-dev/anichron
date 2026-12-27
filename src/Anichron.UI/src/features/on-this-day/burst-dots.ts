@@ -25,11 +25,11 @@ export function dotWindow(place: number, count: number) {
   const start = windowStart(litFrame, count);
   return {
     shown: Math.min(count, span),
-    offset: `${String((-100 * start) / count)}%`,
+    start,
+    lit: litFrame - start,
     dots: Array.from({ length: count }, (_, frame) => ({
       frame,
       size: dotSize(frame, start, count),
-      lit: frame === litFrame,
     })),
   };
 }

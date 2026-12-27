@@ -1,10 +1,8 @@
 import type { CSSProperties } from 'react';
-import { m } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { BrowsingViewer } from '../../shared/ui/BrowsingViewer';
 import { Failed } from '../../shared/ui/Failed';
 import { ViewerCaption } from '../../shared/ui/ListViewer';
-import { motionTiming } from '../../shared/ui/motion-timing';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { ReturnButton } from '../../shared/ui/ReturnButton';
 import { tv } from '../../shared/ui/tv';
@@ -63,7 +61,7 @@ function Details({ shown, close, interactions }: Omit<BurstDetailsProps, 'open'>
 }
 
 function BurstDots({ place, count }: { place: number; count: number }) {
-  const { shown, offset, dots } = dotWindow(place, count);
+  const { shown, start, lit, dots } = dotWindow(place, count);
   return (
     <div
       aria-hidden
@@ -71,36 +69,33 @@ function BurstDots({ place, count }: { place: number; count: number }) {
       className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--player-pill-bottom)+var(--pill-height)+1.5rem)] flex justify-center [--dot:calc(var(--spacing)*1.5)]"
     >
       <div
-        style={{ '--shown': shown } as CSSProperties}
-        className="w-[calc(var(--shown)*var(--dot)*2)] overflow-hidden"
+        style={{ '--shown': shown, '--start': start, '--lit': lit } as CSSProperties}
+        className="relative w-[calc(var(--shown)*var(--dot)*2)] overflow-hidden"
       >
-        <m.div
-          initial={false}
-          animate={{ x: offset }}
-          transition={{ duration: motionTiming().seconds('duration-base') }}
-          className="flex w-fit"
-        >
-          {dots.map(({ frame, size, lit }) => (
+        <div className="flex w-fit translate-x-[calc(var(--start)*var(--dot)*-2)] transition-[translate] duration-(--duration-base)">
+          {dots.map(({ frame, size }) => (
             <span
               key={frame}
               data-frame={frame}
               data-size={size}
-              data-lit={lit || undefined}
               className="flex w-[calc(var(--dot)*2)] shrink-0 justify-center"
             >
-              <span className={dotStyles({ size, lit })} />
+              <span className={dotStyles({ size })} />
             </span>
           ))}
-        </m.div>
+        </div>
+        <span
+          data-testid="burst-lit-dot"
+          className="absolute top-0 left-[calc(var(--dot)/2)] size-(--dot) translate-x-[calc(var(--lit)*var(--dot)*2)] rounded-full bg-on-player transition-[translate] duration-(--duration-base)"
+        />
       </div>
     </div>
   );
 }
 
 const dotStyles = tv({
-  base: 'size-(--dot) rounded-full transition-[scale] duration-(--duration-base)',
+  base: 'size-(--dot) rounded-full bg-on-player/40 transition-[scale] duration-(--duration-base)',
   variants: {
     size: { full: 'scale-100', 'three-quarters': 'scale-75', half: 'scale-50', none: 'scale-0' },
-    lit: { true: 'bg-on-player', false: 'bg-on-player/40' },
   },
 });
