@@ -376,8 +376,10 @@ internal sealed partial class Wizard
         {
             (images, var left) = await prompts.FilesAsync(
                 "Images (drag them in, Enter when done; they move beside the report)?", draft.Images, settings.Home, ct);
-            draft.Images = left ?? "";
-            return left is null;
+            if (left is null)
+                return true;
+            draft.Images = left;
+            return false;
         }
     }
 
