@@ -23,6 +23,7 @@ internal static class ArchitectureModel
         => new ArchLoader()
             .LoadAssemblies(
                 ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly, ToolsAssembly,
+                typeof(ArchitectureModel).Assembly,
                 typeof(IFileSystem).Assembly, typeof(LoggerExtensions).Assembly, typeof(Process).Assembly)
             .Build();
 }
