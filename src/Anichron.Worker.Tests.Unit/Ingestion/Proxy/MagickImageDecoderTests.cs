@@ -492,6 +492,75 @@ public sealed class MagickImageDecoderTests
     }
 
     // ==========================================================================
+    // A PNG's text
+    // ==========================================================================
+
+    private static byte[] PlainPng(uint width = 12, uint height = 8)
+    {
+        using var source = new MagickImage(new MagickColor("#A0705080"), width, height);
+        source.Strip();
+        return source.ToByteArray(MagickFormat.Png32);
+    }
+
+    private static byte[] PngWith(bool afterPixels, params byte[][] chunks)
+        => afterPixels ? PngParts.WithAfterPixels(PlainPng(), chunks) : PngParts.WithBeforePixels(PlainPng(), chunks);
+
+    private static string? TextChunksMagickSaw(UprightImage image) => image.Pixels.GetAttribute("png:text");
+
+    [Theory]
+    [InlineData("Comment", false)]
+    [InlineData("Comment", true)]
+    [InlineData("Raw profile type exif", false)]
+    [InlineData("Raw profile type exif", true)]
+    public async Task DecodeAsync_PngWithManyLargeTexts_HandsMagickNoneOfThemAsync(string keyword, bool afterPixels)
+    {
+        var text = new string('A', 1_100_000);
+        byte[][] chunks = [.. Enumerable.Range(0, 20).Select(i => PngParts.CompressedText(keyword == "Comment" ? $"Comment {i}" : keyword, text))];
+
+        using var image = await DecodeAsync(PngWith(afterPixels, chunks), Preview);
+
+        TextChunksMagickSaw(image).Should().BeNull();
+        image.Size.Should().Be(new PixelSize(12, 8));
+    }
+
+    [Theory]
+    [InlineData("exif", false)]
+    [InlineData("exif", true)]
+    [InlineData("APP1", false)]
+    public async Task DecodeAsync_PngWithItsExifInText_IsTurnedUprightAsync(string type, bool afterPixels)
+    {
+        var exif = PngParts.CompressedText($"Raw profile type {type}", PngParts.RawProfile("exif", PngParts.ExifOrientation(6)));
+
+        using var image = await DecodeAsync(PngWith(afterPixels, PngParts.Text("Software", "a"), exif, PngParts.Text("Comment", "b")), Preview);
+
+        TextChunksMagickSaw(image).Should().StartWith("1 ");
+        image.Size.Should().Be(new PixelSize(8, 12));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xCF, 0xB7, 0xA7);
+    }
+
+    [Theory]
+    [InlineData("exif:Orientation")]
+    [InlineData("tiff:Orientation")]
+    public async Task DecodeAsync_PngWithItsOrientationInText_IsTurnedUprightAsync(string keyword)
+    {
+        using var image = await DecodeAsync(PngWith(false, PngParts.Text(keyword, "6")), Preview);
+
+        image.Size.Should().Be(new PixelSize(8, 12));
+    }
+
+    [Theory]
+    [InlineData("icc")]
+    [InlineData("icm")]
+    public async Task DecodeAsync_PngWithItsColourProfileInText_CarriesTheProfileAsync(string type)
+    {
+        var profile = ColorProfiles.AdobeRGB1998.ToByteArray();
+
+        using var image = await DecodeAsync(PngWith(false, PngParts.CompressedText($"Raw profile type {type}", PngParts.RawProfile(type, profile))), Preview);
+
+        image.Pixels.GetColorProfile()!.ToByteArray().Should().Equal(profile);
+    }
+
+    // ==========================================================================
     // Pixel budget
     // ==========================================================================
 
