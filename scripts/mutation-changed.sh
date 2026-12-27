@@ -10,16 +10,28 @@
 # What a change selects and runs: Anichron.Tools.Mutation.MutationChanged. See
 # docs/mutation-testing.md, "The scoped local run".
 #
+# A clone whose git config names an executable in anichron.mutationRunner hands
+# its runs to it, arguments unchanged, --print and --matrix excepted. A runner
+# that has the run done here calls this script with ANICHRON_MUTATION_HERE=1.
+#
 # Exit 0: planned, printed, or every run passed. Exit 1: unmapped test changes,
 # failing unit tests, a failed git call, or the tool did not build. Exit 2: usage, an unknown base,
 # a missing explicit file, or no target projects. A signal's code: scripts/tools.sh.
-# Otherwise the worst Stryker run's status.
+# Otherwise the worst Stryker run's status. A handed-over run exits with its
+# runner's status, 126 or 127 when that cannot start.
 set -euo pipefail
+
+runner=''
+[ -n "${ANICHRON_MUTATION_HERE:-}" ] || runner=$(git config --type=path --get anichron.mutationRunner || true)
 
 for arg in "$@"; do
   case "$arg" in
+    --print|--matrix) runner='' ;;
     -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
   esac
 done
 
+if [ -n "$runner" ]; then
+  exec "$runner" "$@"
+fi
 exec "$(dirname "${BASH_SOURCE[0]}")/tools.sh" mutation-changed "$@"
