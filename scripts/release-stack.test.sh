@@ -228,7 +228,7 @@ out=$(ANICHRON_COLOR=1 run start sha-0123456 2>&1)
 assert_contains 'asked to, it colours a warning' $'\033[33mOpen the URL yourself: no browser opened.\033[0m' "$out"
 touch "$state/mobile-fails"
 out=$(ANICHRON_COLOR=1 run start sha-0123456 2>&1)
-assert_contains 'and an error' $'cannot sign in as the admin\033[0m' "$out"
+assert_contains 'and an error' $'the admin\'s first sign-in failed\033[0m' "$out"
 
 fresh
 out=$(run stop 2>&1); status=$?

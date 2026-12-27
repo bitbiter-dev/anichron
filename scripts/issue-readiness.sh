@@ -35,8 +35,8 @@ texts=$(jq -r --argjson own "$own" '
 
 # The text of every `## <name>` section and `**<name>:**` field, matched
 # case-insensitively, without subheadings. Both end at the next `##` heading or
-# brief field; a field also ends at any other `**Name:**` line, except a list
-# item below it, which is part of its text.
+# brief field; a field also ends at any other `**Name:**` line, a list item
+# included.
 part() {
   awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
     BEGIN {
@@ -46,14 +46,14 @@ part() {
       any_field = marker "[^*]+(:\\*\\*|\\*\\*:)"
       brief_field = marker "(category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?\\*\\*"
     }
-    { line = tolower($0); match(line, /^[[:space:]]*/); indent = RLENGTH; listed = line !~ /^[[:space:]]*\*\*/ }
+    { line = tolower($0) }
     line ~ heading { inside = 1; in_field = 0; next }
     line ~ field {
-      inside = 1; in_field = 1; field_listed = listed; field_indent = indent
+      inside = 1; in_field = 1
       match(line, field); print substr($0, RLENGTH + 1); next
     }
     line ~ brief_field || /^##?[[:space:]]/ { inside = 0 }
-    in_field && line ~ any_field && (!listed || (field_listed && indent <= field_indent)) { inside = 0 }
+    in_field && line ~ any_field { inside = 0 }
     inside && !/^###/
   ' <<<"$texts"
 }

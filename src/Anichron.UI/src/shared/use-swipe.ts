@@ -44,7 +44,10 @@ export function useSwipe(gestures: Gestures) {
     onPanStart: gestures.dragStart,
     onPan: (_: unknown, { offset }: PanInfo) => {
       const axis = gestures.drag(offset);
-      if (axis === 'x') x.set(gestures.trackOffset(offset.x));
+      if (axis === 'x') {
+        x.stop();
+        x.set(gestures.trackOffset(offset.x));
+      }
       if (axis === 'y') {
         pulled.stop();
         pulled.set(Math.max(offset.y, 0));

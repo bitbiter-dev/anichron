@@ -67,7 +67,7 @@ fail() {
 }
 
 start() {
-  local namespace="${DOCKERHUB_USERNAME:-}" fresh port reason answer crawl thumbnails tries=90
+  local namespace="${DOCKERHUB_USERNAME:-}" fresh port answer crawl thumbnails tries=90
   [ -n "$namespace" ] || namespace=$(cd "$root" && gh variable get DOCKERHUB_USERNAME) || die 'cannot read the repository variable DOCKERHUB_USERNAME'
   export DOCKERHUB_USERNAME="$namespace" ANICHRON_VERSION="$1" TZ=UTC
   DB_PW=$(openssl rand -hex 24)
@@ -95,8 +95,8 @@ start() {
   port=$(compose port anichron-api 8080) || die 'cannot read the port of the API'
   port="${port##*:}"
   fresh=$(openssl rand -hex 16)
-  reason=$(printf %s "$fresh" | "$root/scripts/first-sign-in.sh" --env-file /dev/null "$file" "http://127.0.0.1:$port/api/v1" 2>&1) \
-    || fail "$reason" anichron-api
+  printf %s "$fresh" | "$root/scripts/first-sign-in.sh" --env-file /dev/null "$file" "http://127.0.0.1:$port/api/v1" \
+    || fail "the admin's first sign-in failed" anichron-api
 
   printf 'URL:      http://localhost:%s\nUser:     admin\nPassword: %s\n' "$port" "$fresh"
   if printf %s "$fresh" | pbcopy 2>/dev/null; then echo 'The password is on your clipboard.'; else paint 33 'Copy the password yourself: the clipboard did not take it.'; fi

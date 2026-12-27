@@ -283,10 +283,11 @@ public sealed class AuthService(
     }
 
     private static IIdentityRejection TakenIdentity(DbUpdateException ex)
-        => ex switch
-        {
-            _ when ex.IsUniqueViolation(UserIndexNames.EmailUnique) => new EmailTaken(),
-            _ when ex.IsUniqueViolation(UserIndexNames.UsernameUnique) => new UsernameTaken(),
-            _ => throw new UnreachableException("Neither unique index on Users was violated.", ex),
-        };
+    {
+        if (ex.IsUniqueViolation(UserIndexNames.EmailUnique))
+            return new EmailTaken();
+        if (ex.IsUniqueViolation(UserIndexNames.UsernameUnique))
+            return new UsernameTaken();
+        throw new UnreachableException("Neither unique index on Users was violated.", ex);
+    }
 }

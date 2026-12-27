@@ -128,12 +128,10 @@ done <<'OTHER'
 **Notes:** x
 **Blocked by:** #5
 **Blocked by**: #5
+- **Notes:** x
+  - **Blocked by:** #5
 <!-- fill in
 OTHER
-check 'an empty requirement in a list before any other item is missing' 1 'Requirement' \
-  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n- **Desired behavior:**\n- **Notes:** x')"
-check 'a requirement of labelled items below its own list item counts' 0 '' \
-  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n- **Desired behavior:**\n  - **On pause:** the player stops')"
 check "an unclosed comment in one brief leaves the next one whole" 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n<!-- old' "$brief")"
 check 'a requirement of only a comment over two lines is missing' 1 'Requirement' \
@@ -144,8 +142,10 @@ check 'a requirement on the line of its field counts' 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:** the player stops.\n'"$parts")"
 check 'a requirement that opens with bold text counts' 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:**\n**Always** stop.\n\n'"$parts")"
-check 'a requirement of labelled list items counts' 0 '' \
-  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:**\n- **On pause:** the player stops\n\n'"$parts")"
+check 'a requirement with labelled list items below its text counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:** the player stops:\n- **On pause:** at once\n\n'"$parts")"
+check 'an empty first caller before another named item is missing' 1 'First caller' \
+  "$(issue 300 ready-for-agent $'**First caller:**\n- **Notes:** x\n\n**Design:** not needed because it is docs only.')"
 check 'a requirement under a subheading counts' 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\n### On pause\nThe player stops.')"
 check 'a requirement in its own section counts' 0 '' \

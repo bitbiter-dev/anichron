@@ -322,7 +322,7 @@
         },
         {
           "id": "story.swipe",
-          "text": "Swipe sideways: the memories follow the finger one at a time, across a year group too; a diagonal drag moves only one way. Let go short of the next memory and touch it again as it springs back: it stops under the finger. Pull down: the story closes.",
+          "text": "Swipe sideways: the memories follow the finger one at a time, across a year group too; a diagonal drag moves only one way. Let go short of the next memory and swipe again as it springs back: it follows the finger. Pull down: the story closes.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
           "refs": ["#554"]
