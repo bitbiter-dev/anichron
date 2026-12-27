@@ -1,0 +1,82 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Anichron.Tools.Tests.Unit.Terminal;
+
+/// <summary>A terminal's screen: it wraps a row only once the character after a full one comes, as a real one does.</summary>
+/// <param name="width">Its columns.</param>
+internal sealed partial class Screen(int width)
+{
+    private readonly List<string[]> cells = [new string[width]];
+    private int row;
+    private int column;
+
+    public IEnumerable<string> Rows => cells.Select(line => string.Concat(line).TrimEnd());
+
+    public (int Row, int Column) Cursor => (row, column);
+
+    public void Write(string text)
+    {
+        while (text.Length > 0)
+        {
+            var length = Escape().Match(text) is { Success: true } escape ? Do(escape) : Show(StringInfo.GetNextTextElement(text));
+            text = text[length..];
+        }
+    }
+
+    private int Do(Match escape)
+    {
+        var count = int.TryParse(escape.Groups[1].Value, CultureInfo.InvariantCulture, out var n) ? n : 1;
+        switch (escape.Groups[2].Value)
+        {
+            case "A":
+                row -= count;
+                row.Should().BeGreaterThanOrEqualTo(0, "the line never draws above its prompt");
+                break;
+            case "G":
+                column = count - 1;
+                break;
+            case "J":
+                Array.Clear(cells[row], column, width - column);
+                cells.RemoveRange(row + 1, cells.Count - row - 1);
+                break;
+            default:
+                throw new InvalidOperationException($"unknown escape {escape.Value}");
+        }
+
+        return escape.Length;
+    }
+
+    private int Show(string element)
+    {
+        if (element is "\r" or "\n" or "\r\n")
+        {
+            column = 0;
+            if (element != "\r")
+                Down();
+            return element.Length;
+        }
+
+        var wide = element.EnumerateRunes().First() is var rune && (Rune.GetUnicodeCategory(rune) == UnicodeCategory.OtherLetter || rune.Value is (>= 0x2e80 and <= 0x2eff) or > 0xffff);
+        if (column + (wide ? 2 : 1) > width)
+        {
+            column = 0;
+            Down();
+        }
+
+        cells[row][column++] = element;
+        if (wide)
+            cells[row][column++] = "";
+        return element.Length;
+    }
+
+    private void Down()
+    {
+        if (++row == cells.Count)
+            cells.Add(new string[width]);
+    }
+
+    [GeneratedRegex(@"\A\u001b\[(\d*)([A-Z])")]
+    private static partial Regex Escape();
+}

@@ -11,6 +11,11 @@ internal sealed class ScriptedKeys(params object[] steps) : IKeys
 {
     public const char Tick = '⏱';
 
+    public const char Esc = '\u001b';
+
+    /// <summary>Empties the line it is typed in.</summary>
+    public const char Clear = '\u0015';
+
     private readonly Queue<object> queue = new(steps.SelectMany(step => step is string keys ? keys.Select(c => (object)c) : [step]));
 
     public Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
@@ -33,14 +38,16 @@ internal sealed class ScriptedKeys(params object[] steps) : IKeys
         return Task.FromResult(Keystroke.End);
     }
 
-    public async Task<string?> ReadLineAsync(CancellationToken ct)
+    public async Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
     {
-        var line = "";
+        var line = text;
         while (await ReadKeyAsync(null, ct) is { Ended: false } read)
         {
             if (read.IsEnter)
-                return line;
-            line += read.Key;
+                return new Line(line, false);
+            if (read.IsEscape && canGoBack)
+                return new Line(line, true);
+            line = read.Key == Clear ? "" : line + read.Key;
         }
 
         return null;

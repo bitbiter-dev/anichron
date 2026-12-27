@@ -50,6 +50,12 @@ internal sealed record Result(JsonObject Json)
 
     public string? Answer => (string?)Json["answer"];
 
+    public string? Seen => (string?)Json["seen"];
+
+    public string? Expected => (string?)Json["expected"];
+
+    public string? Note => (string?)Json["note"];
+
     public string? Reason => (string?)Json["reason"];
 
     public string? Log => (string?)Json["log"];
