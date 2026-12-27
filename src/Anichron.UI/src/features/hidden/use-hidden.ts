@@ -8,8 +8,8 @@ import { useUnhide } from './use-unhide';
 import { useUnhideSeveral } from './use-unhide-several';
 
 export function useHidden() {
-  const { api, queryClient } = useRouter().options.context;
-  const list = useSelectableList(hiddenQuery(api), mediaOf, 'hidden.failed');
+  const { api, back, queryClient } = useRouter().options.context;
+  const list = useSelectableList(hiddenQuery(api), mediaOf, 'hidden.failed', back.to);
   const { items, paging } = list;
 
   function refresh() {
@@ -22,8 +22,9 @@ export function useHidden() {
       drop: paging.drop,
       restore: paging.restore,
       applied: refresh,
-      done: list.select.cancel,
+      done: list.select.end,
     }),
+    list.select.selecting,
   );
 
   const unhide = useUnhide({

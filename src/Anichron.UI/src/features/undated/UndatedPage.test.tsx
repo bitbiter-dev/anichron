@@ -9,7 +9,6 @@ import { undatedAnswers, undatedMemory } from '../../test/handlers/undated';
 import { intoView, watchedMargins } from '../../test/intersections';
 import { visitAnswers } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
-import { topBar } from '../../test/selecting';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -395,7 +394,7 @@ describe('only looking', () => {
     server.use(onePage(...three()));
     await openUndated();
 
-    expect(within(topBar()).queryAllByRole('button')).toEqual([]);
+    expect(within(screen.getByRole('banner')).queryAllByRole('button')).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
   });
 

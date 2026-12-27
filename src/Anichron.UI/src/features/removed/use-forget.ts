@@ -10,7 +10,7 @@ interface ForgetEvents {
   done: () => void;
 }
 
-export function useForget(on: ForgetEvents) {
+export function useForget(on: ForgetEvents, closesWith: boolean) {
   const { api, toasts } = useRouter().options.context;
 
   async function forget(ids: readonly string[]) {
@@ -32,6 +32,7 @@ export function useForget(on: ForgetEvents) {
       values: { count: ids.length },
     }),
     (ids) => void forget(ids),
+    closesWith,
   );
   return {
     ask: (ids: readonly string[]) => () => {

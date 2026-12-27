@@ -91,12 +91,36 @@ public sealed class LineEditorTests
     [InlineData("cafe\u0301s x", "Home Alt+RightArrow", "cafe\u0301s| x")]
     [InlineData("x cafe\u0301s", "Alt+LeftArrow", "x |cafe\u0301s")]
     [InlineData("a😀b", "LeftArrow Backspace", "a|b")]
+    [InlineData("x \u0915\u093fa", "Alt+LeftArrow", "x |\u0915\u093fa")]
+    [InlineData("\u0915\u093f x", "Home Alt+RightArrow", "\u0915\u093f| x")]
+    [InlineData("\u0915\u093f x", "Home Alt+Delete", "| x")]
+    [InlineData("x \u0645\u06cc\u200c\u062e", "Ctrl+W", "x |")]
+    [InlineData("\u0645\u06cc\u200c\u062e x", "Home Alt+f", "\u0645\u06cc\u200c\u062e| x")]
+    [InlineData("a 𝒜b", "Alt+b", "a |𝒜b")]
+    [InlineData("a 👍🏽", "Alt+b", "|a 👍🏽")]
     [InlineData("a😀b", "Home RightArrow RightArrow", "a😀|b")]
     public void ACharacterOfSeveralCodeUnitsIsOne(string text, string keys, string expected)
         => Pressed(text, keys).Should().Be(expected);
 
     [Fact]
     public void ATabIsTypedAsASpace() => Pressed("ab", "LeftArrow Ctrl+I").Should().Be("a |b");
+
+    [Fact]
+    public void APaste_GoesInWhereTheCursorIs_ItsLineBreaksKept_WithoutControls()
+    {
+        var line = new LineEditor("", "ad");
+        line.Press(Named("LeftArrow"));
+
+        line.Paste("b\r\n\r\tc\u0001\0\n");
+
+        line.Text.Should().Be("ab\n\n c\nd");
+        line.Press(Typed('|'));
+        line.Text.Should().Be("ab\n\n c\n|d");
+    }
+
+    [Fact]
+    public void ALineBreak_IsDrawnAsASign()
+        => Drawn("? ", new LineEditor("? ", "a\nbc")).Rows.Should().Equal("above", "? a⏎bc", "");
 
     private static Screen Drawn(string prompt, LineEditor line, params ConsoleKeyInfo[] keys)
     {
@@ -124,6 +148,10 @@ public sealed class LineEditorTests
     [InlineData("? ", "abc写d", 0, "? abc|写d", 2, 3)]
     [InlineData("? ", "ab写d", 1, "? ab写|d", 2, 0)]
     [InlineData("? ", "ab⺀d", 0, "? ab⺀|d", 2, 1)]
+    [InlineData("? ", "ab✅d", 0, "? ab✅|d", 2, 1)]
+    [InlineData("? ", "abc✅", 1, "? abc|✅", 1, 5)]
+    [InlineData("? ", "ｱｶab", 0, "? ｱｶab|", 2, 0)]
+    [InlineData("\u001b[31m?\u001b[0m ", "abc", 0, "? abc", 1, 5)]
     [InlineData("? ", "e\u0301ab", 0, "? e\u0301ab", 1, 5)]
     [InlineData("what? ", "", 0, "what?|", 2, 0)]
     [InlineData("what? ", "ab", 1, "what?|ab", 2, 1)]
