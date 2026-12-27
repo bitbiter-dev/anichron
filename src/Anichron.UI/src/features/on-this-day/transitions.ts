@@ -2,6 +2,7 @@ import type { HistoryLocation, RouterHistory } from '@tanstack/react-router';
 import type { Claim, Downloads } from '../../api/media';
 import { createChanges } from '../../shared/listen';
 import type { Box, Size } from '../../shared/pop';
+import type { Dims } from '../../shared/viewer';
 
 export interface Tap {
   date: string;
@@ -20,11 +21,13 @@ export interface Picture {
 
 export interface Leaving {
   measure: () => Box;
+  dims: () => Dims;
   picture: () => Picture;
 }
 
 export interface Closing {
   from: Box;
+  dims: Dims;
   to?: Tap;
   image: string | null;
   picture: Size;
@@ -46,7 +49,6 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
   const changes = createChanges();
   let phase: Phase | undefined;
   let claim: Claim | undefined;
-  let held: Box | undefined;
   let landed: Tap | undefined;
 
   function same(tap: Tap | undefined, date: string, year: number) {
@@ -69,7 +71,8 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     changes.notify();
   }
 
-  function close(from: Box, { tap, leaving: { picture } }: Open) {
+  function close({ tap, leaving: { measure, dims, picture } }: Open) {
+    const from = measure();
     const { url, size } = picture();
     const image = downloads.sourceOf(url);
     let kept: Claim | undefined;
@@ -80,7 +83,7 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
       kept.keep([{ url: url as string, kind: 'picture' }]);
     }
     const shape = size ?? { width: from.width, height: from.height };
-    become({ name: 'closing', from, to: tap, image, picture: shape }, kept);
+    become({ name: 'closing', from, dims: dims(), to: tap, image, picture: shape }, kept);
   }
 
   function stays(pathname: string) {
@@ -88,9 +91,7 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
   }
 
   function moved({ pathname }: HistoryLocation) {
-    const pulled = held;
-    held = undefined;
-    if (phase?.name === 'open' && pathname === '/') close(pulled ?? phase.leaving.measure(), phase);
+    if (phase?.name === 'open' && pathname === '/') close(phase);
     else if (!stays(pathname)) {
       landed = undefined;
       become();
@@ -117,9 +118,6 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
     },
     failed: () => {
       become();
-    },
-    hold: () => {
-      if (phase?.name === 'open') held = phase.leaving.measure();
     },
     closing: () => (phase?.name === 'closing' ? phase : undefined),
     shrunk: () => {

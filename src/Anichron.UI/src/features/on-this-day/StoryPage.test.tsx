@@ -4671,10 +4671,19 @@ describe('starring, liking and hiding', () => {
       const { container } = await openStory('/day/2026-11-11?year=2025');
       await shown();
       const pulled = () => story().querySelector('[data-hides]') as HTMLElement;
+      vi.spyOn(pulled(), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ width: 390, height: 844 }),
+      );
+      vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(390);
+      vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(844);
+      const eye = button('Hide').querySelector('svg')?.parentElement as HTMLElement;
+      vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 240, y: 780, width: 24, height: 24 }),
+      );
 
       fireEvent.click(button('Hide'));
       await advance(125);
-      expect(pulled()).toHaveStyle({ transform: 'scale(1, 0.92)' });
+      expect(pulled().style.transform).toBe('translateY(0px) scale(1, 0.92)');
       await advance(hideMilliseconds - 125);
 
       expect(showing()).toBe(preview(ids.a2025));
