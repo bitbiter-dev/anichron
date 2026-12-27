@@ -282,6 +282,8 @@ internal sealed partial class Wizard
         var question = answers.QuestionAt(position);
         var check = question.Check;
         await prompts.SayAsync($"\n[{answers.Plan.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\n{check.Text}\n");
+        if (check.Cases.Count > 0)
+            await seams.Testbed.RunAsync(["links", .. check.Cases], seams.Output, ct);
         if (check.Refs.Count > 0)
             await prompts.SayAsync($"refs: {string.Join(' ', check.Refs)}\n");
         var undo = UndoOf(answers);

@@ -89,7 +89,9 @@
 # scripts/testbed-nas.sh.
 #
 # For scripts/hands-on.sh: `cases` prints the checklist's case ids and `arities`
-# the commands a check may run, both without the generator image.
+# the commands a check may run, both without the generator image. `links <case>...`,
+# on a running testbed, does step 7 again and prints each case's links from
+# testbed/CHECKLIST.md, and a single link's QR code when qrencode is installed.
 #
 # Exit: 0 done; 1 a step failed, the reason on stderr; 2 usage.
 set -euo pipefail
@@ -157,6 +159,7 @@ commands=(
   'check stage-video <user>'
   '-     cases'
   '-     arities [command]...'
+  '-     links <case>...'
 )
 
 # nas_dir: the NAS_DIR testbed/.env holds; empty when it holds none.
@@ -512,6 +515,11 @@ EOF
   cat <<EOF
 Checklist: $testbed/CHECKLIST.md
 EOF
+  qr "$1"
+}
+
+# qr <url>: its QR code, when qrencode is installed.
+qr() {
   if command -v qrencode >/dev/null; then
     qrencode -t ANSIUTF8 "$1"
   fi
@@ -523,11 +531,18 @@ announce() {
   show "$url"
 }
 
+# running_url: the URL to open the running API at.
+running_url() {
+  local running
+  need_api
+  running="$(running_port)" || exit
+  local_url="http://127.0.0.1:$running"
+  serve
+}
+
 phone() {
   local url
-  need_api
-  local_url="http://127.0.0.1:$(running_port)"
-  url="$(serve)"
+  url="$(running_url)"
   show "$url"
   curl -fsS --max-time "$health_timeout" -o /dev/null "$url/api/v1/healthz" || die "$url/api/v1/healthz doesn't answer"
 }
@@ -911,6 +926,23 @@ baseline() {
 
 cases() {
   names cases
+}
+
+# links <case>...: each case's links, a line each.
+links() {
+  [ $# -gt 0 ] || misused 'links <case>...'
+  local url name paths path urls=()
+  existing
+  url="$(running_url)"
+  for name in "$@"; do
+    paths="$(awk -F '`' -v name="$name" '$1 == "" && $2 == name { for (i = 4; i <= NF; i += 2) print $i }' "$testbed/CHECKLIST.md")"
+    [ -n "$paths" ] || die "$name has no link in testbed/CHECKLIST.md"
+    while read -r path; do
+      urls+=("$url$path")
+      printf '  %s  %s\n' "$name" "$url$path"
+    done <<<"$paths"
+  done
+  [ ${#urls[@]} -ne 1 ] || qr "${urls[0]}"
 }
 
 # find_command <name>: sets who ("check" or "-") and takes, its arguments' names, from `commands`; fails on a

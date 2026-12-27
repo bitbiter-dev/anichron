@@ -1017,6 +1017,47 @@ assert_eq "cases prints the generator's case ids" '["undated", "scenario-move"]'
 called 'build --quiet --target names' && not_called "--tag anichron-media $work" \
   && pass 'cases builds only the bare stage' || fail 'cases builds only the bare stage' '--target names' "$(cat "$work/calls")"
 
+echo "links"
+
+mkdir -p "$testbed/mira"
+touch "$testbed/.env"
+cat > "$testbed/CHECKLIST.md" <<'LIST'
+- Odd shapes, once a month: `/day/2026-01-15`.
+
+`burst` · `/day/2026-08-02` · memories of 2022
+
+`burst-live` · `/day/2026-08-14` · memories of 2022
+
+- [ ] Looks like `burst` · `/day/2026-01-01`.
+
+`leap-days` · `/day/2026-02-28` · `/day/2028-02-29` · memories of 2024
+
+`undated` · `/undated`
+LIST
+printf '#!/usr/bin/env bash\necho "QR of ${*: -1}"\n' > "$work/bin/qrencode"
+chmod +x "$work/bin/qrencode"
+run links burst
+assert_eq "links prints a case's link and its QR code" \
+  "0 $(printf '  burst  https://testbed.example/day/2026-08-02\nQR of https://testbed.example/day/2026-08-02')" "$status $out"
+assert_contains_file "links serves the running API's port" 'http://127.0.0.1:8123' "$work/tailscale-calls"
+run links burst-live undated
+assert_eq "links prints several cases' links without a QR code" \
+  "$(printf '  burst-live  https://testbed.example/day/2026-08-14\n  undated  https://testbed.example/undated')" "$out"
+run links leap-days
+assert_eq "links prints each of a case's links" \
+  "$(printf '  leap-days  https://testbed.example/day/2026-02-28\n  leap-days  https://testbed.example/day/2028-02-29')" "$out"
+rm "$work/bin/qrencode"
+run links undated
+assert_eq 'links prints no QR code without qrencode' '  undated  https://testbed.example/undated' "$out"
+run links nope
+assert_ran 'links fails on a case the checklist does not hold' 1 'nope has no link in testbed/CHECKLIST.md' "$status" "$out"
+touch "$work/no-api"
+run links burst
+assert_ran 'links with no API running fails' 1 "the API isn't running: run scripts/testbed.sh first" "$status" "$out"
+rm "$work/no-api"
+run links
+assert_ran 'links without a case is a usage error' 2 'usage: scripts/testbed.sh links <case>...' "$status" "$out"
+
 echo "arities"
 
 run arities
