@@ -48,7 +48,15 @@ export interface Still {
   name: ReturnType<MemoryKind['name']>;
   blurhash: ComponentProps<typeof MemoryImage>['blurhash'];
   src: string | null;
+  ratio: number | null;
 }
+
+interface Neighbour {
+  ratio: number | null;
+  picture: ReactNode;
+}
+
+type Neighbours = Record<Step, Neighbour | null>;
 
 interface VideoEvents {
   ref: Ref<HTMLVideoElement>;
@@ -62,7 +70,8 @@ interface VideoEvents {
 interface ViewerProps {
   sequence: Sequence;
   current: CurrentSlot;
-  neighbours: Record<Step, ReactNode>;
+  neighbours: Neighbours;
+  beyond?: Neighbours;
   video: { events: VideoEvents; shown: boolean; next: string | null };
   failed: boolean;
   overlay?: ReactNode;
@@ -72,7 +81,8 @@ interface ViewerProps {
 
 export function Viewer({ chrome, ...props }: ViewerProps) {
   const [gestures] = useState(() => createGestures(props.sequence));
-  const swipe = useSwipe(gestures);
+  const track = useRef<HTMLDivElement>(null);
+  const swipe = useSwipe(gestures, track);
   const card = useRef<HTMLDivElement>(null);
   const [cardOf] = useState(() => () => card.current);
   return (
@@ -89,7 +99,7 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
           className="absolute inset-0 overflow-hidden"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
-          <m.div style={swipe.track} className="absolute inset-0">
+          <m.div ref={track} style={swipe.track} className={trackStyles}>
             <Track {...props} />
             {props.overlay}
           </m.div>
@@ -180,16 +190,24 @@ export function ViewerBar({ style, place = 'centre', children }: BarProps) {
   );
 }
 
+const trackStyles = '@container absolute inset-0 [--frame:calc(80cqw-1rem)]';
+
+const boxStyles = tv({
+  base: 'absolute inset-0',
+  variants: { edges: { true: 'mx-auto max-w-(--frame)' } },
+});
+
 function Track({
   current: { key, ...current },
   neighbours,
+  beyond,
   video,
   failed,
 }: Omit<ViewerProps, 'chrome'>) {
   const { t } = useTranslation();
   return (
     <>
-      <div data-hides className="absolute inset-0">
+      <div data-hides className={boxStyles({ edges: beyond !== undefined })}>
         <Picture key={key} {...current} />
         <video
           {...video.events}
@@ -209,8 +227,8 @@ function Track({
           {t('viewer.failed')}
         </p>
       )}
-      <Neighbour className="-translate-x-full">{neighbours.previous}</Neighbour>
-      <Neighbour className="translate-x-full">{neighbours.next}</Neighbour>
+      <Beside step="previous" neighbours={neighbours} beyond={beyond} />
+      <Beside step="next" neighbours={neighbours} beyond={beyond} />
     </>
   );
 }
@@ -229,22 +247,51 @@ function Picture({ image, src, onDecoded, onFailed, ...memory }: Omit<CurrentSlo
   );
 }
 
-function Neighbour({ className, children }: { className: string; children: ReactNode }) {
-  if (!children) return null;
+const neighbourStyles = tv({
+  base: 'absolute top-0 h-full',
+  variants: {
+    edges: {
+      true: 'w-(--frame) [--near:calc(50%+40cqw)]',
+      false: 'w-full [--near:100%]',
+    },
+    shaped: { true: '' },
+    step: { previous: 'right-(--near)', next: 'left-(--near)' },
+  },
+  compoundVariants: [{ edges: true, shaped: true, class: 'w-auto max-w-(--frame)' }],
+});
+
+interface BesideProps extends Pick<ViewerProps, 'neighbours' | 'beyond'> {
+  step: Step;
+}
+
+function Beside({ step, neighbours, beyond }: BesideProps) {
+  const neighbour = neighbours[step];
+  if (!neighbour) return null;
   return (
-    <div inert aria-hidden className={`absolute inset-0 ${className}`}>
-      {children}
+    <div inert aria-hidden data-neighbour={step} {...boxOf(neighbour, step, beyond !== undefined)}>
+      {neighbour.picture}
+      {beyond?.[step] && <div {...boxOf(beyond[step], step, true)}>{beyond[step].picture}</div>}
     </div>
   );
 }
 
+function boxOf({ ratio }: Neighbour, step: Step, edges: boolean) {
+  return {
+    style: { aspectRatio: ratio ?? undefined },
+    className: neighbourStyles({ step, edges, shaped: ratio !== null }),
+  };
+}
+
 export function neighbourOf(still: Still | null, children?: ReactNode) {
   return (
-    still && (
-      <ViewerStill key={still.key} still={still}>
-        {children}
-      </ViewerStill>
-    )
+    still && {
+      ratio: still.ratio,
+      picture: (
+        <ViewerStill key={still.key} still={still}>
+          {children}
+        </ViewerStill>
+      ),
+    }
   );
 }
 

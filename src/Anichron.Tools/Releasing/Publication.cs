@@ -1,5 +1,4 @@
 using Anichron.Tools.Terminal;
-using System.Text;
 
 namespace Anichron.Tools.Releasing;
 
@@ -114,10 +113,11 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
         await prompts.SayAsync("Type the note in Markdown. A line with only a full stop ends it.\n");
         while (true)
         {
-            var note = new StringBuilder();
-            while (await prompts.AskAsync(">", ct) is var line && line != ".")
-                note.Append(line).Append('\n');
-            if (note.ToString().Trim() is { Length: > 0 } text)
+            var note = new List<string>();
+            do
+                note.AddRange(await prompts.AskLinesAsync(">", ct));
+            while (note[^1] != ".");
+            if (string.Join('\n', note.SkipLast(1)).Trim() is { Length: > 0 } text)
                 return text;
         }
     }

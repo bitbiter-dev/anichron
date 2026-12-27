@@ -2,7 +2,7 @@ import { paintsBlurhashes } from '../../test/canvas';
 import { signOutInSettings } from '../../test/account';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { drag } from '../../test/drag';
 import {
@@ -17,7 +17,7 @@ import { motions, reduceMotion } from '../../test/reduced-motion';
 import { intoView, watchedMargins } from '../../test/intersections';
 import { visitAnswers } from '../../test/handlers/library';
 import { renderApp } from '../../test/render-app';
-import { startSelecting, topBar } from '../../test/selecting';
+import { startSelecting, selectRow } from '../../test/selecting';
 import { server } from '../../test/server';
 import { signIn } from '../../test/session';
 import { advance, user } from '../../test/time';
@@ -631,25 +631,25 @@ async function forgetSelected() {
 }
 
 describe('selecting', () => {
-  it('turns on from Select in the top bar, where Select all and Cancel take the place of Select, and the return button leaves the bottom bar', async () => {
+  it('turns on from Select in the row above the list, where Select all joins and Cancel takes its place, with nothing in the top bar', async () => {
     server.use(onePage(removed(1), removed(2)));
     const { container } = await openRemoved();
 
     await startSelecting();
 
     expect(
-      within(topBar())
+      within(selectRow())
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
     expect(checkbox(1)).not.toBeChecked();
     expect(selectionBar()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Cancel' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Cancel' }));
     expect(
-      within(topBar())
+      within(selectRow())
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select']);
@@ -665,7 +665,7 @@ describe('selecting', () => {
     renderApp('/removed');
     expect(await screen.findByText('Nothing here yet.')).toBeVisible();
 
-    expect(within(topBar()).queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
   });
 
   it('toggles a row on tap, with Forget and the count at the bottom, announced as it changes', async () => {
@@ -693,14 +693,14 @@ describe('selecting', () => {
     await startSelecting();
     await user().click(checkbox(2));
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     expect(checkedRows()).toEqual([name(1), name(2), name(3)]);
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Deselect all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Deselect all' }));
     expect(checkedRows()).toEqual([]);
     expect(selectionBar()).toBeNull();
-    expect(within(topBar()).getByRole('button', { name: 'Select all' })).toBeVisible();
+    expect(within(selectRow()).getByRole('button', { name: 'Select all' })).toBeVisible();
   });
 
   it('offers Deselect all once every row is selected by hand', async () => {
@@ -709,9 +709,9 @@ describe('selecting', () => {
     await startSelecting();
 
     await user().click(checkbox(1));
-    expect(within(topBar()).getByRole('button', { name: 'Select all' })).toBeVisible();
+    expect(within(selectRow()).getByRole('button', { name: 'Select all' })).toBeVisible();
     await user().click(checkbox(2));
-    expect(within(topBar()).getByRole('button', { name: 'Deselect all' })).toBeVisible();
+    expect(within(selectRow()).getByRole('button', { name: 'Deselect all' })).toBeVisible();
   });
 
   describe('with more still to load', () => {
@@ -723,7 +723,7 @@ describe('selecting', () => {
       const { container } = await openRemoved();
       await startSelecting();
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
       expect(selectAllDialog()).toHaveAccessibleName('Select all 1,240?');
       expect(selectAllDialog()).toHaveTextContent('1,190 more need to load first.');
@@ -750,7 +750,7 @@ describe('selecting', () => {
       await openRemoved();
       await startSelecting();
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
       expect(selectAllDialog()).toHaveAccessibleName('Select all 3?');
       expect(selectAllDialog()).toHaveTextContent('1 more needs to load first.');
@@ -762,7 +762,7 @@ describe('selecting', () => {
       await startSelecting();
       await user().click(checkbox(1));
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
       await user().click(within(selectAllDialog()).getByRole('button', { name: 'Cancel' }));
 
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -775,7 +775,7 @@ describe('selecting', () => {
       await openRemoved();
       await startSelecting();
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
       await user().click(
         within(selectAllDialog()).getByRole('button', { name: 'Load and select' }),
       );
@@ -786,7 +786,7 @@ describe('selecting', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(asked).toEqual([null, 'page1', 'page2']);
       expect(selectionBar()).toHaveTextContent('Forget 4');
-      expect(within(topBar()).getByRole('button', { name: 'Deselect all' })).toBeVisible();
+      expect(within(selectRow()).getByRole('button', { name: 'Deselect all' })).toBeVisible();
     });
 
     it('says so when a page fails, and keeps everything that loaded selected', async () => {
@@ -801,7 +801,7 @@ describe('selecting', () => {
       await openRemoved();
       await startSelecting();
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
       await user().click(
         within(selectAllDialog()).getByRole('button', { name: 'Load and select' }),
       );
@@ -810,7 +810,7 @@ describe('selecting', () => {
       expect(await screen.findByText("Couldn't load more removed memories.")).toBeVisible();
       expect(checkedRows()).toEqual([name(1), name(2)]);
       expect(asked).toContain('page2');
-      expect(within(topBar()).getByRole('button', { name: 'Select all' })).toBeVisible();
+      expect(within(selectRow()).getByRole('button', { name: 'Select all' })).toBeVisible();
     });
 
     it('waits for a page already loading instead of asking for it again', async () => {
@@ -825,7 +825,7 @@ describe('selecting', () => {
       );
       await openRemoved();
       await startSelecting();
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
       intoView();
       await advance(0);
 
@@ -851,12 +851,12 @@ describe('selecting', () => {
       );
       await openRemoved();
       await startSelecting();
-      await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
       await user().click(
         within(selectAllDialog()).getByRole('button', { name: 'Load and select' }),
       );
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Cancel' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Cancel' }));
       rest.release();
       expect(await screen.findByText(name(2))).toBeVisible();
       await startSelecting();
@@ -871,7 +871,7 @@ describe('selecting', () => {
     await startSelecting();
     await user().click(checkbox(1));
 
-    await user().click(within(topBar()).getByRole('button', { name: 'Cancel' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Cancel' }));
     await startSelecting();
 
     expect(checkedRows()).toEqual([]);
@@ -1025,7 +1025,7 @@ describe('selecting', () => {
       fireEvent.keyDown(checkbox(1), { key: 'a', ctrlKey: true });
       expect(checkedRows()).toEqual([name(1), name(2)]);
 
-      await user().click(within(topBar()).getByRole('button', { name: 'Deselect all' }));
+      await user().click(within(selectRow()).getByRole('button', { name: 'Deselect all' }));
       fireEvent.keyDown(checkbox(1), { key: 'a', metaKey: true });
       expect(checkedRows()).toEqual([name(1), name(2)]);
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -1185,7 +1185,7 @@ describe('forgetting', () => {
     );
     await openRemoved();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     items = [removed(1), removed(2), removed(3)];
 
     await forgetSelected();
@@ -1208,7 +1208,7 @@ describe('forgetting', () => {
     );
     await openRemoved();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     await forgetSelected();
 
@@ -1283,7 +1283,7 @@ describe('forgetting', () => {
     server.use(onePage(...all), purgeAnswers(sent));
     await openRemoved();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     expect(selectionBar()).toHaveTextContent('Forget 1001');
 
     await forgetSelected();
@@ -1303,7 +1303,7 @@ describe('forgetting', () => {
     );
     await openRemoved();
     await startSelecting();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     await forgetSelected();
 
@@ -1411,7 +1411,7 @@ describe('dragging', () => {
 
   it('deselects instead when the drag starts on a selected row', async () => {
     await selectingFive();
-    await user().click(within(topBar()).getByRole('button', { name: 'Select all' }));
+    await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
 
     const drag = dragFrom(2);
     drag.to(3);
@@ -1597,6 +1597,21 @@ describe('dragging', () => {
     drag.release();
 
     expect(scrolled).toEqual([-12, -12, -12]);
+  });
+
+  it('counts the top edge from under the controls, which cover the rows there', async () => {
+    await selectingFive();
+    scrollY(120);
+    vi.spyOn(selectRow(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 52, 300, 44));
+
+    const drag = dragFrom(4);
+    drag.toY(170);
+    await advance(16);
+    drag.toY(180);
+    await advance(1000);
+    drag.release();
+
+    expect(scrolled).toEqual([-12]);
   });
 
   it('jumps instead of gliding when motion is reduced', async () => {

@@ -43,6 +43,7 @@ function Details({ shown, close, interactions }: Omit<BurstDetailsProps, 'open'>
       browsing={browsing}
       label={t('story.frame', { place, count })}
       closeFocused={false}
+      edges
       close={close}
       title={
         <ViewerCaption>{details.loaded && t('story.framePlace', { place, count })}</ViewerCaption>

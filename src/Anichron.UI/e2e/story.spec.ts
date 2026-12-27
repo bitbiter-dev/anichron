@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, ViewportSize } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { mediaDay, mediaUser, signInPage } from './accounts';
 import { daysBefore } from '../src/features/on-this-day/day';
@@ -50,6 +50,20 @@ async function swipe(page: Page, dx: number, dy: number) {
   await page.mouse.down();
   await page.mouse.move(width / 2 + dx, height / 2 + dy, { steps: 12 });
   await page.mouse.up();
+}
+
+async function expectEdge(frames: Locator, step: 'previous' | 'next') {
+  const picture = frames.locator(`[data-neighbour="${step}"] > [role="img"] img`);
+  await expectShown(frames.locator(`[data-neighbour="${step}"] > [role="img"]`));
+  const shareShown = () =>
+    picture.evaluate((image: HTMLImageElement, next) => {
+      const { left, right, width, height } = image.getBoundingClientRect();
+      const drawn = Math.min(width, (height * image.naturalWidth) / image.naturalHeight);
+      const blank = (width - drawn) / 2;
+      const shown = next ? window.innerWidth - left - blank : right - blank;
+      return shown / window.innerWidth;
+    }, step === 'next');
+  await expect.poll(shareShown).toBeCloseTo(0.1, 2);
 }
 
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, buttons: 1 };
@@ -127,9 +141,19 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   const frame = (place: number) =>
     frames.getByRole('img', { name: text('story.frame', { place, count: 3 }), exact: true });
   await expectShown(frame(1));
+  await expectEdge(frames, 'next');
+  await expect(frames.locator('[data-neighbour="previous"]')).toHaveCount(0);
 
   await swipe(page, -150, 0);
   await expectShown(frame(2));
+  await expectEdge(frames, 'previous');
+  await expectEdge(frames, 'next');
+
+  const { width, height } = page.viewportSize() as ViewportSize;
+  await page.setViewportSize({ width: height, height: width });
+  await expectEdge(frames, 'previous');
+  await expectEdge(frames, 'next');
+  await page.setViewportSize({ width, height });
 
   await frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true }).click();
 
