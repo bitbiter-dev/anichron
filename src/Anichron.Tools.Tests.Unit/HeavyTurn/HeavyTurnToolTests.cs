@@ -141,4 +141,40 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
 
         result.StandardOutput.Should().MatchRegex("^heavy-turn: waiting for the heavy lock, behind 2, held by process [0-9]+: sh -c echo up >started.*\nexit 143\n$");
     }
+
+    [Fact]
+    public async Task InACloneWithOneSlot_ASecondCommandWaitsForTheFirst()
+    {
+        var result = await ShAsync(
+            """
+            git config anichron.heavySlots 1
+            mkfifo started release said
+            dotnet "$1" heavy-turn short sh -c 'echo up >started; read -r _ <release' &
+            first=$!
+            read -r _ <started
+            dotnet "$1" heavy-turn short echo second runs 2>said &
+            second=$!
+            exec 3<said
+            read -r line <&3
+            echo "$line"
+            kill -TERM "$second"
+            wait "$second"
+            echo "exit $?"
+            echo go >release
+            wait "$first"
+            """);
+
+        result.StandardOutput.Should().MatchRegex("^heavy-turn: waiting for the heavy lock, behind 1, held by process [0-9]+: sh -c echo up >started.*\nexit 143\n$");
+    }
+
+    [Fact]
+    public async Task ACloneWithABadNumberOfSlots_RunsNothing()
+    {
+        (await runner.RunAsync("git", ["config", "anichron.heavySlots", "0"], scratch.Path, Ct)).ExitCode.Should().Be(0);
+
+        (await InProcessAsync(Ct, "short", "true")).Should().Be(1);
+
+        log.ToString().Should().Be("heavy-turn: anichron.heavySlots in the git config is \"0\", not a whole number of at least 1\n");
+        Directory.Exists(Queue).Should().BeFalse();
+    }
 }

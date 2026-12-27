@@ -4,7 +4,7 @@ namespace Anichron.Tools.Tests.Unit.Processes;
 
 public sealed class LockQueueTests : IAsyncDisposable
 {
-    private readonly QueueScene heavy = new(HeavyLock.Lock);
+    private readonly QueueScene heavy = new(HeavyLock.Of(2));
     private readonly QueueScene land = new(MachineLock.Land);
 
     public async ValueTask DisposeAsync()

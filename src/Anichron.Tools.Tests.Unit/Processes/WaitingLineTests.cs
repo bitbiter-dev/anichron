@@ -12,7 +12,7 @@ public sealed class WaitingLineTests
 
     private static string Of(Turn own, params Turn?[] ahead)
         => WaitingLine.Of(
-            HeavyLock.Lock,
+            HeavyLock.Of(2),
             own,
             [.. ahead.Select((turn, index) => new RunAhead(7 + index, turn))],
             "dotnet test",

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Anichron.Tools.Processes;
 
 /// <summary>A command run under the machine's one heavy lock, by the <c>heavy-turn</c> tool.</summary>
@@ -11,7 +13,23 @@ internal static class HeavyLock
     /// <summary>The argument of each kind of turn.</summary>
     public static IReadOnlyList<(string Argument, TurnKind Kind)> Kinds => [("short", TurnKind.Short), ("sweep", TurnKind.Sweep)];
 
-    public static MachineLock Lock => new(name, 2);
+    /// <summary>The lock, held by as many commands at once as this clone's git config sets, two unless it does.</summary>
+    /// <param name="git">Reads the setting, which every worktree of the clone shares.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">The setting is no whole number of at least 1.</exception>
+    public static async Task<MachineLock> LockAsync(GitCli git, CancellationToken ct)
+    {
+        const string setting = "anichron.heavySlots";
+        if (await git.SettingAsync(setting, ct) is not { } value)
+            return Of(2);
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var slots) && slots > 0
+            ? Of(slots)
+            : throw new ToolStopException($"{setting} in the git config is \"{value}\", not a whole number of at least 1");
+    }
+
+    /// <summary>The lock, held by <paramref name="slots"/> commands at once.</summary>
+    /// <param name="slots">How many.</param>
+    public static MachineLock Of(int slots) => new(name, slots);
 
     /// <summary>How the tool's lines start that say a command waits for the lock.</summary>
     public static string Waits => $"{Tool}: {WaitingLine.Start(name)}";
