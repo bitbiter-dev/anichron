@@ -44,18 +44,16 @@ internal static partial class Columns
 
     private static int Of(string element)
     {
-        var first = element.EnumerateRunes().First();
+        Rune.DecodeFromUtf16(element, out var first, out _);
         if (Rune.GetUnicodeCategory(first) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format or UnicodeCategory.Control)
             return 0;
-        var joinedLetters = element.Skip(1).Count(c => ownColumn.Contains(c));
+        var joinedLetters = element.Skip(1).Count(ownColumn.Contains);
         return (IsWide(first.Value) || element.Contains(emojiStyle) ? 2 : 1) + joinedLetters;
     }
 
-    private static bool IsWide(int character)
-    {
-        var at = Wide.BinarySearch(character);
-        return int.IsEvenInteger(at >= 0 ? at : ~at - 1);
-    }
+    /// <summary>Whether a range holds the character: a search ends on or, as a complement, right after its even start.</summary>
+    /// <param name="character">The character.</param>
+    private static bool IsWide(int character) => int.IsEvenInteger(Wide.BinarySearch(character));
 
     [GeneratedRegex(@"\u001b\[[0-?]*[ -/]*[@-~]")]
     private static partial Regex ControlSequence();

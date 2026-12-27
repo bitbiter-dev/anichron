@@ -969,7 +969,7 @@ public sealed class WizardTests : IAsyncDisposable
         foreach (var file in new[] { "shot one.png", "shot two.png" })
             await File.WriteAllTextAsync(Path.Combine(drop, file), "", TestContext.Current.CancellationToken);
 
-        await RunAsync(Reports("images-pasted"), NewRun() + "\nrnx\n", new ScriptedKeys.Paste($"{drop}/shot one.png\n{drop}/shot two.png \n"), then);
+        await RunAsync(Reports("images-pasted"), NewRun() + "\nrnx\n", new Paste($"{drop}/shot one.png\n{drop}/shot two.png \n"), then);
 
         Report(Path.Combine(Reports("images-pasted"), "phone"))["results"]![0]!["images"]!.AsArray().Should().HaveCount(2);
         Directory.GetFiles(drop).Should().BeEmpty();
@@ -1070,7 +1070,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task APasteWithLineBreaks_IsOneNote_AndAnswersNoLaterCheck()
     {
-        await RunAsync(Reports("paste"), NewRun() + "\nrn", new ScriptedKeys.Paste("torn\n\nskips a frame\n"), "\n\nq");
+        await RunAsync(Reports("paste"), NewRun() + "\nrn", new Paste("torn\n\nskips a frame\n"), "\n\nq");
 
         Answers(NewReport("paste")).Should().Be("session.a note");
         NewReport("paste")["results"]![0]!["note"]!.GetValue<string>().Should().Be("torn skips a frame");

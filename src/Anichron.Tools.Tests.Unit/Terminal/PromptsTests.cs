@@ -41,4 +41,10 @@ public sealed class PromptsTests
         => (await new Prompts(new ScriptedKeys(new ScriptedKeys.Paste("one\n\n  two\n"), "\n"), TextWriter.Null, TimeSpan.Zero)
                 .AskLinesAsync(">", TestContext.Current.CancellationToken))
             .Should().Equal("one", "", "  two", "");
+
+    [Fact]
+    public async Task AskedLines_AreNotLeftByEsc()
+        => (await new Prompts(new ScriptedKeys($"a{ScriptedKeys.Esc}b\n"), TextWriter.Null, TimeSpan.Zero)
+                .AskLinesAsync(">", TestContext.Current.CancellationToken))
+            .Should().Equal("ab");
 }
