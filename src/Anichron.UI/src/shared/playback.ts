@@ -166,7 +166,7 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
     },
     play(by: PlayedBy) {
       const { kind, load, play } = position;
-      if (memoryKind(kind).liveButton && load === 'shown' && play.state === 'still')
+      if (memoryKind(kind).liveButton && load === 'shown' && play.state !== 'playing')
         position = { ...position, play: { state: 'loading', by }, playId: ++visits };
     },
     stopPlay(by?: PlayedBy) {

@@ -1964,6 +1964,22 @@ describe('a Live Photo', () => {
       await releaseAgain();
     });
 
+    it('plays its video while the one its button asked for still loads, and brings the photo back', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      await user().click(button('Play Live Photo'));
+      await user().click(button('Pause'));
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+      const release = await hold();
+      expect(play).toHaveBeenCalledOnce();
+      await fire('playing');
+      expect(video()).toBeVisible();
+      await release();
+
+      expect(video()).not.toBeVisible();
+    });
+
     it('leaves the video its button plays paused with the story', async () => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
@@ -2244,12 +2260,11 @@ describe('a Live Photo', () => {
       expect(showing()).toBe(preview(ids.b2025));
     });
 
-    it('does nothing while its video loads or plays, and plays it again once it ended', async () => {
+    it('does nothing while its video plays, and plays it again once it ended', async () => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
       await advance(1000);
       const src = vi.spyOn(HTMLMediaElement.prototype, 'src', 'set');
-      await replay();
       await replay();
       await fire('playing');
 
