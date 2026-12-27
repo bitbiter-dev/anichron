@@ -27,7 +27,6 @@ export function useHidden() {
     (ids: readonly string[]) => ({
       prefix: 'hidden.confirm',
       alert: false,
-      variant: 'primary',
       values: { count: ids.length },
     }),
     (ids) => void unhideSeveral(ids),

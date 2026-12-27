@@ -40,7 +40,7 @@ export function HiddenPage() {
         onPress={screen.askUnhide(screen.select.selected)}
       />
       <SelectedCount selecting={screen} />
-      <ConfirmDialog confirmation={screen.confirmation} />
+      <ConfirmDialog confirmation={screen.confirmation} variant="primary" />
       <SelectAllDialog selectAll={screen.selectAll} />
       <HiddenViewer screen={screen} />
     </main>

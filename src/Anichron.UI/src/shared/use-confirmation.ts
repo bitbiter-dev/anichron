@@ -10,7 +10,6 @@ export type ConfirmPrefix = PrefixOf<ParseKeys, 'title'> &
 export interface Asking {
   prefix: ConfirmPrefix;
   alert: boolean;
-  variant?: 'primary' | 'danger';
   values: Record<string, string | number>;
 }
 
@@ -34,12 +33,11 @@ export function useConfirmation<Question>(
   };
 
   function confirmationOf(asked: Question) {
-    const { prefix, alert, variant = 'danger', values } = askingOf(asked);
+    const { prefix, alert, values } = askingOf(asked);
     return {
       ...keysOf(prefix),
       isOpen,
       alert,
-      variant,
       values,
       confirm: () => {
         close();
