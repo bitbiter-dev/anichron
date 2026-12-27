@@ -994,20 +994,22 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         checkout.Reports.ReTests.Should().Be(7);
     }
 
-    [Fact]
-    public async Task AShardsRerunThatLoggedNoReuse_KeepsTheFirstPasssCount()
+    [Theory]
+    [InlineData("Found 1 mutant\n", 7)]
+    [InlineData("9 of 10 mutant result(s) are reused.\n", 1)]
+    public async Task AShardsRerun_RecordsTheLastCountAPassLogged(string rerun, int reTests)
     {
         var timeout = WallClock("src/shared/a.ts", 4);
         scripts.Measures = () =>
         {
             Wrote(UiReports.Of("src/**/*.ts", timeout).ToJsonString());
-            scripts.Logs = scripts.Runs.Count == 1 ? "3 of 10 mutant result(s) are reused.\n" : "Found 1 mutant\n";
+            scripts.Logs = scripts.Runs.Count == 1 ? "3 of 10 mutant result(s) are reused.\n" : rerun;
         };
 
         await RunAsync("shard", "1", WritePlan(1));
 
         scripts.Runs.Should().HaveCount(2);
-        checkout.Reports.ReTests.Should().Be(7);
+        checkout.Reports.ReTests.Should().Be(reTests);
     }
 
     [Fact]
