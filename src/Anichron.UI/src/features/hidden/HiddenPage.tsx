@@ -2,6 +2,7 @@ import { Eye } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HiddenMemory } from '../../api/hidden';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { EmptyList } from '../../shared/ui/EmptyList';
 import { Failed, MoreFailed } from '../../shared/ui/Failed';
 import { Leaving, LeavingItem, LeavingSection } from '../../shared/ui/Leaving';
@@ -13,7 +14,6 @@ import { SelectControls, SelectedCount, SelectionBar } from '../../shared/ui/Sel
 import { Sentinel } from '../../shared/ui/Sentinel';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { captionOf, hiddenTileOf, monthFormat, type Section, takenFormat } from './hidden';
-import { UnhideDialog } from './UnhideDialog';
 import { type HiddenScreen, useHidden } from './use-hidden';
 import { loadedMotion } from '../../shared/ui/motion-classes';
 
@@ -37,10 +37,10 @@ export function HiddenPage() {
       <SelectionBar
         selecting={screen}
         label="hidden.unhideCount"
-        onPress={screen.unhideSeveral.ask(screen.select.selected)}
+        onPress={screen.askUnhide(screen.select.selected)}
       />
       <SelectedCount selecting={screen} />
-      <UnhideDialog unhide={screen.unhideSeveral} />
+      <ConfirmDialog confirmation={screen.confirmation} />
       <SelectAllDialog selectAll={screen.selectAll} />
       <HiddenViewer screen={screen} />
     </main>

@@ -17,7 +17,7 @@ export function ConfirmDialog({ confirmation }: { confirmation: Confirmation | u
         action: {
           label: t(confirmation.action, values),
           onPress: confirmation.confirm,
-          variant: 'danger',
+          variant: confirmation.variant,
         },
       }}
     >

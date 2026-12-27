@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import type { HiddenMemory } from '../../api/hidden';
 import { burstsKey, daysKey } from '../../shared/memory-queries';
-import { useAsked } from '../../shared/use-asked';
+import { useConfirmation } from '../../shared/use-confirmation';
 import { useSelectableList } from '../../shared/use-selectable-list';
 import { hiddenQuery, mediaOf, sectionsOf } from './hidden';
 import { useUnhide } from './use-unhide';
@@ -17,13 +17,20 @@ export function useHidden() {
     void queryClient.invalidateQueries({ queryKey: burstsKey() });
   }
 
-  const unhideSeveral = useAsked(
-    useUnhideSeveral({
-      drop: paging.drop,
-      restore: paging.restore,
-      applied: refresh,
-      done: list.select.end,
+  const unhideSeveral = useUnhideSeveral({
+    drop: paging.drop,
+    restore: paging.restore,
+    applied: refresh,
+    done: list.select.end,
+  });
+  const { ask, confirmation } = useConfirmation(
+    (ids: readonly string[]) => ({
+      prefix: 'hidden.confirm',
+      alert: false,
+      variant: 'primary',
+      values: { count: ids.length },
     }),
+    (ids) => void unhideSeveral(ids),
     list.select.selecting,
   );
 
@@ -41,7 +48,10 @@ export function useHidden() {
     unhide: ({ memory }: HiddenMemory) => {
       unhide(memory.id);
     },
-    unhideSeveral,
+    askUnhide: (ids: readonly string[]) => () => {
+      ask(ids);
+    },
+    confirmation,
   };
 }
 
