@@ -88,10 +88,15 @@ public sealed class LineEditorTests
 
     [Theory]
     [InlineData("ae\u0301b", "LeftArrow LeftArrow", "a|e\u0301b")]
+    [InlineData("cafe\u0301s x", "Home Alt+RightArrow", "cafe\u0301s| x")]
+    [InlineData("x cafe\u0301s", "Alt+LeftArrow", "x |cafe\u0301s")]
     [InlineData("a😀b", "LeftArrow Backspace", "a|b")]
     [InlineData("a😀b", "Home RightArrow RightArrow", "a😀|b")]
     public void ACharacterOfSeveralCodeUnitsIsOne(string text, string keys, string expected)
         => Pressed(text, keys).Should().Be(expected);
+
+    [Fact]
+    public void ATabIsTypedAsASpace() => Pressed("ab", "LeftArrow Ctrl+I").Should().Be("a |b");
 
     private static Screen Drawn(string prompt, LineEditor line, params ConsoleKeyInfo[] keys)
     {

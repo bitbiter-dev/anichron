@@ -17,7 +17,7 @@ internal readonly record struct Keystroke(char Key, bool TimedOut, bool Ended)
 
     public bool IsEscape => Key == '\u001b';
 
-    public bool IsEnd => Key == '\u0004';
+    public bool IsCtrlD => Key == '\u0004';
 
     public static Keystroke Of(char key) => new(key, false, false);
 }
@@ -121,7 +121,7 @@ internal sealed class TerminalKeys(IConsole console, TextWriter output, TimeProv
         }
 
         var key = Keystroke.Of((await PressedAsync(ct)).KeyChar);
-        return key.IsEnd ? Keystroke.End : key;
+        return key.IsCtrlD ? Keystroke.End : key;
     }
 
     public async Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
@@ -131,8 +131,10 @@ internal sealed class TerminalKeys(IConsole console, TextWriter output, TimeProv
         {
             await ShowAsync(editor.Draw(console.Width));
             var pressed = await PressedAsync(ct);
+            if (Keystroke.Of(pressed.KeyChar).IsEscape && console.KeyAvailable)
+                pressed = WithAlt(await PressedAsync(ct));
             var key = Keystroke.Of(pressed.KeyChar);
-            if (key.IsEnd)
+            if (key.IsCtrlD)
                 return null;
             if (key.IsEnter || (key.IsEscape && canGoBack))
             {
@@ -144,6 +146,14 @@ internal sealed class TerminalKeys(IConsole console, TextWriter output, TimeProv
             editor.Press(pressed);
         }
     }
+
+    /// <summary>
+    /// The key an Esc right before it makes: a terminal sends Option as an Esc before the key, and the console reads the
+    /// two apart when more keys wait.
+    /// </summary>
+    /// <param name="key">The key after the Esc.</param>
+    private static ConsoleKeyInfo WithAlt(ConsoleKeyInfo key)
+        => new(key.KeyChar, key.Key, key.Modifiers.HasFlag(ConsoleModifiers.Shift), true, key.Modifiers.HasFlag(ConsoleModifiers.Control));
 
     private Task<ConsoleKeyInfo> PressedAsync(CancellationToken ct) => Task.Run(console.ReadKey, ct).WaitAsync(ct);
 

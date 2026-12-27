@@ -9,6 +9,11 @@ namespace Anichron.Tools.Terminal;
 internal sealed class LineEditor(string prompt, string text)
 {
     private const char firstWide = '\u2e80';
+    private const char ctrlA = '\u0001';
+    private const char ctrlE = '\u0005';
+    private const char ctrlK = '\u000b';
+    private const char ctrlU = '\u0015';
+    private const char ctrlW = '\u0017';
 
     private int cursor = text.Length;
     private int? drawnRow;
@@ -37,9 +42,9 @@ internal sealed class LineEditor(string prompt, string text)
         get
         {
             var at = cursor;
-            while (at > 0 && !char.IsLetterOrDigit(Text[at - 1]))
+            while (at > 0 && !IsInWord(Text[at - 1]))
                 at--;
-            while (at > 0 && char.IsLetterOrDigit(Text[at - 1]))
+            while (at > 0 && IsInWord(Text[at - 1]))
                 at--;
             return at;
         }
@@ -50,9 +55,9 @@ internal sealed class LineEditor(string prompt, string text)
         get
         {
             var at = cursor;
-            while (at < Text.Length && !char.IsLetterOrDigit(Text[at]))
+            while (at < Text.Length && !IsInWord(Text[at]))
                 at++;
-            while (at < Text.Length && char.IsLetterOrDigit(Text[at]))
+            while (at < Text.Length && IsInWord(Text[at]))
                 at++;
             return at;
         }
@@ -101,20 +106,23 @@ internal sealed class LineEditor(string prompt, string text)
             case 'd' when alt:
                 Delete(cursor, WordEnd);
                 break;
-            case '\u0001':
+            case ctrlA:
                 cursor = 0;
                 break;
-            case '\u0005':
+            case ctrlE:
                 cursor = Text.Length;
                 break;
-            case '\u000b':
+            case ctrlK:
                 Delete(cursor, Text.Length);
                 break;
-            case '\u0015':
+            case ctrlU:
                 Delete(0, cursor);
                 break;
-            case '\u0017':
+            case ctrlW:
                 Delete(WordStart, cursor);
+                break;
+            case '\t':
+                PressCharacter(' ', alt);
                 break;
             default:
                 if (!alt && !char.IsControl(character))
@@ -122,6 +130,9 @@ internal sealed class LineEditor(string prompt, string text)
                 break;
         }
     }
+
+    private static bool IsInWord(char character)
+        => char.IsLetterOrDigit(character) || char.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark;
 
     private void Delete(int from, int to)
     {

@@ -1109,6 +1109,36 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Esc_KeepsAFileWhosePathHasBlanks_AndARejectedLineLosesNoneGivenBefore()
+    {
+        var (first, second) = (await DroppedAsync("a.png"), await DroppedAsync("b c.png"));
+
+        await RunAsync(Reports("esc-kept"), NewRun() + $"\nrnx\n\"{first}\"\n{second}{Esc}\n /missing.png\n\n\nq");
+
+        output.Should().Contain("nothing on that line taken: '/missing.png'");
+        NewReport("esc-kept")["results"]![0]!["images"]!.AsArray().Should().HaveCount(2);
+        File.Exists(first).Should().BeFalse();
+        File.Exists(second).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ANoteLeftWithEsc_IsThereAfterTheCheckBeforeIsTakenBackAndAnswered()
+    {
+        await RunAsync(Reports("esc-undo"), NewRun() + $"\nr\nnto{Esc}ur\nnrn\n\nq");
+
+        Answers(NewReport("esc-undo")).Should().Be("session.a ok,session.b note");
+        NewReport("esc-undo")["results"]!.AsArray().Select(result => (string?)result!["note"]).Should().Contain("torn");
+    }
+
+    [Fact]
+    public async Task U_BringsBackEachAnythingElseNote()
+    {
+        await RunAsync(Reports("undo-else"), NewRun() + "\nr\n\nnone\n\nntwo\n\nuun\n\nn\n\n\nq");
+
+        NewReport("undo-else")["results"]!.AsArray().Select(result => (string?)result!["note"]).OfType<string>().Should().Equal("one", "two");
+    }
+
+    [Fact]
     public async Task U_BringsBackAnIssuesTextAndImages()
     {
         var file = await DroppedAsync("a.png");

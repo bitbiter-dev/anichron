@@ -55,16 +55,25 @@ internal sealed class AreaAnswers
 
     /// <summary>The check at <paramref name="position"/>, shown now.</summary>
     /// <param name="position">Its position in the area.</param>
-    public Question QuestionAt(int position) => new(Plan.Checks[position], Plan.Checks[position].Id, RunReport.Now(clock), DraftOf(Plan.Checks[position]));
+    public Question QuestionAt(int position) => new(Plan.Checks[position], Plan.Checks[position].Id, RunReport.Now(clock), DraftOf(Plan.Checks[position].Id));
 
     /// <summary>"Anything else?", shown now and numbered after the answers it already has.</summary>
     public Question AnythingElse()
     {
         var check = Checks.AnythingElse(Plan.Area.Id);
-        return new(check, $"{check.Id}-{report.Results.Count(result => result.Id == check.Id) + 1}", RunReport.Now(clock), DraftOf(check));
+        var name = NameOf(check.Id);
+        return new(check, name, RunReport.Now(clock), DraftOf(name));
     }
 
-    private Draft DraftOf(Check check) => drafts.GetValueOrDefault(check.Id) ?? new Draft();
+    private string NameOf(string id)
+        => id == Checks.AnythingElse(Plan.Area.Id).Id ? $"{id}-{report.Results.Count(result => result.Id == id) + 1}" : id;
+
+    private Draft DraftOf(string name)
+    {
+        if (!drafts.TryGetValue(name, out var draft))
+            drafts[name] = draft = new Draft();
+        return draft;
+    }
 
     private string FreeName(Question question, int number, string extension)
     {
@@ -95,7 +104,7 @@ internal sealed class AreaAnswers
         var evidence = new Evidence(question.ShownAt, log, [.. moved.Select(image => image.To)]);
         var result = Result.Of(Plan.Area.Id, question.Check, answer, evidence, status, at);
         report.Add(result);
-        drafts.Remove(question.Check.Id);
+        drafts.Remove(question.Name);
         recorded.Push(new Recorded(result, moved));
     }
 
@@ -134,8 +143,7 @@ internal sealed class AreaAnswers
                 await prompts.SayAsync($"  {from} stays at {at}\n");
         }
 
-        drafts[result.Id] = Draft.Of(result, back);
-
+        drafts[NameOf(result.Id)] = Draft.Of(result, back);
         await prompts.SayAsync($"  took back {result.Id}: {result.Answer}\n");
     }
 

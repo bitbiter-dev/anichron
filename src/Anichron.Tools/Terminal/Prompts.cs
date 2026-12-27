@@ -104,7 +104,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     /// <summary>Asks for files, line by line until an empty one. A line that names one not there or already given counts for nothing.</summary>
     /// <remarks>A line that is itself a file's path, blanks and all, is that one file.</remarks>
     /// <param name="prompt">The question.</param>
-    /// <param name="given">What the first line starts with.</param>
+    /// <param name="given">What each line starts with until one is taken.</param>
     /// <param name="home">The home folder a leading <c>~</c> stands for.</param>
     /// <param name="ct">A signal.</param>
     /// <returns>The files; and, when Esc left it, the line that gives all of it again.</returns>
@@ -114,11 +114,11 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
         while (true)
         {
             var (answer, wentBack) = await EditAsync(prompt, given, ct);
-            if (wentBack)
-                return (picked, $"{DraggedPaths.Join(picked)} {answer}".Trim());
-            given = "";
             var whole = answer.Trim();
-            var paths = File.Exists(whole) ? [whole] : DraggedPaths.Split(answer, home);
+            var isFile = File.Exists(whole);
+            if (wentBack)
+                return (picked, $"{DraggedPaths.Join(picked)} {(isFile ? DraggedPaths.Join([whole]) : answer)}".Trim());
+            var paths = isFile ? [whole] : DraggedPaths.Split(answer, home);
             if (paths.Count == 0)
                 return (picked, null);
             var line = new List<string>();
@@ -132,9 +132,14 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
             }
 
             if (bad.Count > 0)
+            {
                 await SayAsync($"  not a file, or given twice; nothing on that line taken: {string.Join(' ', bad.Select(path => $"'{path}'"))}\n");
+            }
             else
+            {
                 picked.AddRange(line);
+                given = "";
+            }
         }
     }
 

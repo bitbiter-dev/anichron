@@ -122,8 +122,24 @@ public sealed class KeysTests : IAsyncDisposable
     [InlineData(true, "x\u001b", "x", true)]
     [InlineData(false, "x\u001by\n", "xy", false)]
     public async Task TerminalKeys_EscLeavesALineOnlyWhereItCan(bool canGoBack, string typed, string text, bool wentBack)
-        => (await BoundedAsync(LineAsync(new TerminalKeys(new FakeConsole(typed), TextWriter.Null, timeline.Clock), canGoBack: canGoBack)))
+        => (await BoundedAsync(LineAsync(
+                new TerminalKeys(new FakeConsole(typed) { TypesSlowly = true }, TextWriter.Null, timeline.Clock), canGoBack: canGoBack)))
             .Should().Be(new Line(text, wentBack));
+
+    [Fact]
+    public async Task TerminalKeys_AnEscWithAKeyRightBehindIt_IsThatKeyWithAlt()
+        => (await BoundedAsync(LineAsync(new TerminalKeys(new FakeConsole("one two\u001bb\u001bbx\r"), TextWriter.Null, timeline.Clock), canGoBack: true)))
+            .Should().Be(new Line("xone two", false));
+
+    [Fact]
+    public async Task TerminalKeys_AnEscRightBeforeAnArrow_MovesByWord()
+    {
+        var console = new FakeConsole("one two\u001b");
+        console.Press(new ConsoleKeyInfo('\0', ConsoleKey.LeftArrow, false, false, false), "x\r");
+
+        (await BoundedAsync(LineAsync(new TerminalKeys(console, TextWriter.Null, timeline.Clock), canGoBack: true)))
+            .Should().Be(new Line("one xtwo", false));
+    }
 
     [Fact]
     public async Task TerminalKeys_CtrlDInALine_EndsTheInput()
@@ -163,7 +179,10 @@ public sealed class KeysTests : IAsyncDisposable
 
         public TextReader In => TextReader.Null;
 
-        public bool KeyAvailable => Keys.Count > 0;
+        /// <summary>No key ever waits behind another.</summary>
+        public bool TypesSlowly { get; init; }
+
+        public bool KeyAvailable => !TypesSlowly && Keys.Count > 0;
 
         public int Width { get; init; } = 80;
 
