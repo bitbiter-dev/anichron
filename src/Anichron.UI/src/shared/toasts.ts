@@ -47,9 +47,7 @@ export function createToasts() {
   const queue = new LeavingQueue();
 
   function show(toast: ToastMessage) {
-    const replaced = toast.action
-      ? queue.visibleToasts.filter(({ content }) => content.action)
-      : [];
+    const replaced = queue.visibleToasts.filter(({ content }) => toast.action && content.action);
     const key = queue.add(toast, { timeout: toastMilliseconds });
     for (const older of replaced) queue.close(older.key);
     return key;

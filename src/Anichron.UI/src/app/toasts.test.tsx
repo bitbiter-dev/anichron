@@ -118,6 +118,23 @@ describe.each(motions)('a toast, under %s', (_, motion) => {
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
+  it('leaves keyboard focus elsewhere on the page when replaced', async () => {
+    motion();
+    const { show } = await openHome();
+    show('story.hidden');
+    const settings = screen.getByRole('link', { name: 'Settings' });
+    act(() => {
+      settings.focus();
+    });
+    await user().keyboard('{ArrowDown}');
+
+    show('hidden.unhidden');
+    await advance(leavingMilliseconds);
+
+    expect(settings).toHaveFocus();
+    expect(await axeResults(document.body)).toHaveNoViolations();
+  });
+
   it.each([
     ['its action', undo],
     ['the toast itself', (text: string) => toast(text) as HTMLElement],
