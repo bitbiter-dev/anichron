@@ -28,13 +28,16 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 - **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. AVIF stills (major brand `avif`) are read as `MagickFormat.Avif`. Anything else, an animated AVIF (`avis`) and every vector or script format included, is `UnreadableImageException` before a coder sees it.
 - **A pixel budget:** a picture whose header declares more than `MagickImageDecoder.PixelBudget` is `UnreadableImageException` before it is decoded. Sizes the header ping misses count too: a HEIF's coded size (`HeifCodedSize`) and composed canvas (`HeifCanvasSize`), and a TIFF's tile size (`TiffDirectory`).
   - What could hide a size is refused the same way, before the ping: a HEIF with no coded size, a composed canvas that cannot be found or more items than libheif reads (`HeifCanvasSize.ItemLimit`), and a TIFF with more samples per pixel than `TiffDirectory.SampleLimit`.
+  - A TIFF's largest tile or strip is bounded in bytes too (`TiffDirectory.ByteBudget`), so large samples cannot multiply it. libtiff ignores a tag it finds invalid and takes a default, so an invalid one counts as the largest value.
+  - A BMP that holds a whole JPEG or PNG (`BmpHeader`) is off the allow-list, because the header ping itself would decode it.
+  - An animated WebP is cut to its first frame before Magick sees it (`WebpAnimation`), because its decoder holds every frame. That frame ends at its own bitstream: libwebp also reads frames nested after it.
   - `IsoBox` is the only walker of a HEIF's boxes. It throws on a box smaller than its header or ending after what holds it, so no reader stops early.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
 - **Upright exactly once:** every image goes through `AutoOrient`. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, and Magick reads the HEIF as top-left, so its EXIF orientation turns nothing.
 - **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none. A grayscale source keeps its gray profile, which still describes its pixels.
 - **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position. A video proxy takes none of its source's container tags, chapters, subtitles, closed captions or data streams (`FfmpegVideoProcessor`, `VideoCodec`).
 - **A JPEG decodes scaled:** at the smallest libjpeg scale that still covers every proxy's bound (`jpeg:size`), so its full resolution is never held. Each proxy's bounded edge stays exact. Other formats decode at full size.
-- **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF or multi-page TIFF is kept.
+- **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF, an animated WebP or a multi-page TIFF is kept.
 - A large native library in the Worker image. The publish stage keeps only the target platform's copy.
 - libheif and libde265 are LGPL-3.0. Shipping the HEVC decoder was accepted by the maintainer.
 - Only the codec types touch Magick.NET (`magick-stays-in-its-codecs` names them). Callers see `UprightImage`, `PixelSize` and `UnreadableImageException`.
