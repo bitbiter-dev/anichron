@@ -1,4 +1,4 @@
-import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react';
 import { signOutInSettings } from '../../test/account';
 import { encode } from 'blurhash';
 import { http, HttpResponse } from 'msw';
@@ -34,6 +34,7 @@ import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxi
 import { freedSources, keptSource as fromMemoryOf } from '../../test/object-urls';
 import { fakeDisplay } from '../../test/display';
 import { laysOut } from '../../test/layout';
+import { settleMotionFrames } from '../../test/motion';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
 import { secondFinger } from '../../test/second-finger';
 import { reduceMotion } from '../../test/reduced-motion';
@@ -5705,6 +5706,18 @@ describe('a burst', () => {
       expect(frameTrack().style.transform).toBe('none');
     },
   );
+
+  it('lets go of a drag whose frames are gone before it ends', async () => {
+    await opened3();
+    await drag(-200, 0, frames());
+
+    fireEvent.pointerUp(frames(), { pointerId: 1, isPrimary: true });
+    cleanup();
+    const rethrown = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => undefined);
+    settleMotionFrames();
+
+    expect(rethrown).not.toHaveBeenCalled();
+  });
 
   it('never moves on by itself', async () => {
     await opened3();

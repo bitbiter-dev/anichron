@@ -55,7 +55,8 @@ export function useSwipe(gestures: Gestures, track: RefObject<HTMLDivElement | n
       if (axis === 'y') pulled.set(Math.max(offset.y, 0));
     },
     onPanEnd: (_: unknown, { offset, velocity }: PanInfo) => {
-      const steps = stepsOf(track.current as HTMLDivElement);
+      if (!track.current) return;
+      const steps = stepsOf(track.current);
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);
       x.set(x.get() + ((move && steps[move]) ?? 0));
       if (reducesMotion()) x.set(0);
