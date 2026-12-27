@@ -67,12 +67,12 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
     {
         await ChangeHelperAsync();
         await ChangeAsync("Other", "class Other { int o; }");
-        ws.Record(ws.Killed("Foo.cs", ["StoreTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]), ws.Killed("Sub/Bar.cs", ["StoreTests"]));
+        ws.Record(ws.Killed("Foo.cs", ["BarTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]), ws.Killed("Sub/Bar.cs", ["StoreTests"]));
 
         (await LinesAsync()).Take(3).Should().Equal(
             "narrowed App.Tests.Unit/Helper.cs to the tests that use it: App.Tests.Unit/FooTests.cs",
             "narrowed App.Tests.Unit/Other.cs to the tests that use it: App.Tests.Unit/BarTests.cs",
-            "App, only tests the changes reach kill a mutant of: App/Store.cs");
+            "App, only tests the changes reach kill a mutant of: App/Foo.cs App/Store.cs");
     }
 
     [Fact]
@@ -83,6 +83,15 @@ public sealed class SupportNarrowingTests : IAsyncLifetime
         ws.Record(ws.Killed("Foo.cs", ["BarTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]), ws.Killed("Sub/Bar.cs", ["StoreTests"]));
 
         (await MutatedAsync()).Should().Equal(["Store.cs", "Sub/Bar.cs"], "Bar.cs is the changed test's subject");
+    }
+
+    [Fact]
+    public async Task ChangedTestsAlone_SelectOnlyTheirSubjects()
+    {
+        await ChangeAsync("FooTests", "class FooTests { Helper h; int t; }");
+        ws.Record(ws.Killed("Store.cs", ["FooTests"]));
+
+        (await LinesAsync()).Should().Equal("--project", "App.csproj", "-m", "**/App/Foo.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
 
     [Fact]
