@@ -236,9 +236,21 @@ _Avoid_: Manual test, QA step, device check
 A group of hands-on checks with one state to start in, and the testbed setup and reset they need.
 _Avoid_: Section, suite
 
+**Step** (of hands-on checks):
+One action done once, and the hands-on checks that look at what it does.
+_Avoid_: Task, instruction
+
+**Condition** (of a device):
+A state of the device that some hands-on checks need beyond their area's start, such as Reduce Motion or a slow link.
+_Avoid_: Mode, setting, precondition
+
+**Pass** (of a condition):
+The part of a run that asks the hands-on checks of one condition together, over every area.
+_Avoid_: Round, phase
+
 **Run** (hands-on):
-One pass through the hands-on checks on one device, in one scope, over every area or the picked ones. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
-_Avoid_: Session, pass, test run
+One walk through the hands-on checks on one device, in one scope, over every area or the picked ones. It can stop and resume, or be abandoned: ended early, counting only for what it answered.
+_Avoid_: Session, test run
 
 **Baseline** (of the testbed):
 The state a hands-on run starts from: nothing hidden, no day seen, default settings, and every scenario undone. Reaching it keeps the database and every sign-in.

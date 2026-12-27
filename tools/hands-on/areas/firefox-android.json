@@ -1,0 +1,55 @@
+{
+  "id": "firefox-android",
+  "name": "Firefox Android",
+  "summary": "What differs in Firefox on Android: toolbar colour, stories, video, selection and installing.",
+  "startIn": "Signed in as mira in Firefox",
+  "tapAround": "Use stories, Hidden and Settings the way you would in Chrome.",
+  "devices": ["firefox-android"],
+  "blocking": false,
+  "steps": [
+    {
+      "do": "Choose Light, then Dark, then System in Settings.",
+      "refs": ["#500"],
+      "checks": [
+        { "id": "firefox-android.theme-colour", "see": "Firefox's toolbar colour follows each." }
+      ]
+    },
+    {
+      "do": "Open a story, hold it, swipe it and pull it down.",
+      "checks": [
+        { "id": "firefox-android.story-plays", "see": "It plays on its own, and a hold pauses it with no menu." },
+        { "id": "firefox-android.story-moves", "see": "A swipe moves one memory, and the pull down closes it." }
+      ]
+    },
+    {
+      "do": "Open the `video-sound` case's day and tap the speaker.",
+      "refs": ["#547"],
+      "checks": [
+        { "id": "firefox-android.video", "see": "The first video plays muted, and the speaker turns its sound on." }
+      ]
+    },
+    {
+      "do": "Open the `live-photo` case's day, hold a Live Photo, then press Live.",
+      "refs": ["#557"],
+      "checks": [
+        { "id": "firefox-android.live", "see": "Each plays its video." }
+      ]
+    },
+    {
+      "do": "On Hidden, drag-select across thumbnails, then scroll by touch.",
+      "setup": [["hide", "mira", "25"]],
+      "refs": ["#634"],
+      "checks": [
+        { "id": "firefox-android.select", "see": "The thumbnails are selected, and touch scrolling doesn't fight it." }
+      ]
+    },
+    {
+      "do": "Open the hint Add Anichron to your Home Screen and follow its steps.",
+      "refs": ["#587"],
+      "checks": [
+        { "id": "firefox-android.install-steps", "see": "The steps match Firefox's menu." },
+        { "id": "firefox-android.install-works", "see": "Following them puts the app on the Home screen." }
+      ]
+    }
+  ]
+}

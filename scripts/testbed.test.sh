@@ -97,7 +97,8 @@ chmod +x "$work/bin/findmnt"
 
 # A fake curl: the admin, mira, alice and nora sign in, each has their storage config, and a crawl succeeds at
 # once. Each call is recorded in $work/calls as `curl <method> <path>`. The finished work items are
-# $work/finished-out, or $work/finished-out-2 for the page after it; with $work/no-login, nobody signs in. With $work/scratch-user there is a
+# $work/finished-out, or $work/finished-out-2 for the page after it; with $work/no-login, nobody signs in,
+# and with $work/alice-changed, alice only with her temporary password, until she changes it. With $work/scratch-user there is a
 # user scratch, whose deletion answers 409 once per line of $work/scratch-running and then removes the user.
 # A health check records its arguments in $work/health-calls, and fails with $work/unhealthy present.
 cat > "$work/bin/curl" <<FAKE
@@ -106,7 +107,9 @@ method="\$3" url="\${*: -1}" code=200
 printf '%s\n' curl "\$method" "\${url#*/api/v1}" '' >> "$work/calls"
 case "\$method \$url" in
   *'/healthz') echo "\$*" >> "$work/health-calls"; [ ! -f "$work/unhealthy" ] || exit 22; exit 0 ;;
-  *'/auth/login/mobile') body='{"accessToken":"token"}'; [ ! -f "$work/no-login" ] || { body='{}' code=401; } ;;
+  *'/auth/login/mobile') body='{"accessToken":"token"}'; [ ! -f "$work/no-login" ] || { body='{}' code=401; }
+    [ ! -f "$work/alice-changed" ] || [[ "\$*" != *'"alice"'* || "\$*" == *temporary* ]] || { body='{}' code=401; } ;;
+  *'/users/me/password') body='{}'; rm -f "$work/alice-changed" ;;
   'DELETE '*/users/s)
     if [ -s "$work/scratch-running" ]; then
       code="\$(head -n 1 "$work/scratch-running")"; sed -i.bak 1d "$work/scratch-running"
@@ -114,6 +117,9 @@ case "\$method \$url" in
     else
       code=204 body=''; rm "$work/scratch-user"
     fi ;;
+  'POST '*/password-reset) body='{"temporaryPassword":"temporary"}' ;;
+  'POST '*/users) touch "$work/scratch-user"; body='{"id":"s","temporaryPassword":"temporary"}' ;;
+  'GET '*userId=s) body='[]' ;;
   *'/users')
     body='[{"username":"mira","id":"m"},{"username":"alice","id":"a"},{"username":"nora","id":"n"}]'
     [ -f "$work/scratch-user" ] && body='[{"username":"mira","id":"m"},{"username":"scratch","id":"s"}]' ;;
@@ -392,7 +398,7 @@ rm "$work/no-api"
 run phone extra
 assert_eq 'phone takes no argument' 2 "$status"
 run arities phone
-assert_eq 'no check may run phone' "2 not a command a check may run: phone" "$status $out"
+assert_eq 'no step may run phone' "2 not a command a step may run: phone" "$status $out"
 
 echo "a failed migrate"
 
@@ -508,6 +514,24 @@ for count in 0 -1 many 2.5; do
   assert_eq "hide of $count memories is a usage error" 2 "$status"
 done
 
+assert_sql 'unhide' unhide "o'brien" 'SET "HiddenAt" = NULL'
+assert_out 'and names an unknown user' "no user o'brien"
+
+echo '1 1' > "$work/psql-out"
+run failed-run
+assert_eq 'failed-run succeeds' 0 "$status"
+assert_psql 'failed-run fails the last item that succeeded' "WHERE \"Status\" = 'Succeeded' ORDER BY \"FinishedAt\" DESC LIMIT 1"
+echo '0 0' > "$work/psql-out"
+run failed-run
+assert_eq 'failed-run with no succeeded item fails' 1 "$status"
+assert_out 'and says so' 'no work item has succeeded yet'
+
+run new-version
+assert_eq 'new-version succeeds' 0 "$status"
+called 'exec -T --user 0 anichron-api sh -c cd /app/wwwroot && rm -f sw.js.br sw.js.gz && echo "// $1" >>sw.js' \
+  && pass 'new-version changes the served service worker and drops its compressed copies' \
+  || fail 'new-version changes the served service worker and drops its compressed copies' 'exec ... sw.js' "$(cat "$work/calls")"
+
 echo '25 25' > "$work/psql-out"
 run age-hides mira 40
 assert_eq 'age-hides succeeds' 0 "$status"
@@ -578,7 +602,33 @@ not_called 'curl DELETE' && pass 'and deletes nobody' || fail 'and deletes nobod
 touch "$work/scratch-user"; echo 500 > "$work/scratch-running"
 run scratch
 assert_eq 'scratch fails at once on any other refusal' '1 0' "$status $(cat "$work/sleeps" 2>/dev/null | wc -l | tr -d ' ')"
+rm -f "$work/scratch-user" "$work/scratch-running"
+run scratch-user
+assert_eq 'scratch-user succeeds' 0 "$status"
+[ -e "$work/scratch-user" ] && pass 'scratch-user makes the user' || fail 'scratch-user makes the user' 'POST /users' "$(cat "$work/calls")"
+[[ "$out" == *"scratch's passphrase is: "* ]] && pass 'and prints the passphrase' || fail 'and prints the passphrase' 'the passphrase' "$out"
+called 'curl POST /admin/storage-configs' && fail 'and gives it no folder' 'no POST' "$(cat "$work/calls")" || pass 'and gives it no folder'
+run scratch-folder
+assert_eq 'scratch-folder succeeds' 0 "$status"
+called 'curl DELETE /users/s' && pass 'scratch-folder starts from a new user' || fail 'scratch-folder starts from a new user' 'DELETE /users/s' "$(cat "$work/calls")"
+called 'curl POST /admin/storage-configs' && pass 'and adds its folder' || fail 'and adds its folder' 'POST /admin/storage-configs' "$(cat "$work/calls")"
+run scratch-folders
+assert_eq 'scratch-folders succeeds' 0 "$status"
+[ "$(grep -c "added scratch's storage config" <<<"$out")" = 2 ] && [ -d "$testbed/scratch-2" ] \
+  && pass 'scratch-folders adds two folders' || fail 'scratch-folders adds two folders' 'two storage configs' "$out"
 rm -f "$work/scratch-user"
+
+echo "passphrases"
+
+run passphrases
+assert_eq 'passphrases succeeds' 0 "$status"
+called 'curl POST /users/a/password-reset' && fail 'passphrases leaves one that signs in' 'no reset' "$(cat "$work/calls")" || pass 'passphrases leaves one that signs in'
+touch "$work/alice-changed"
+run passphrases
+assert_eq 'passphrases succeeds after a changed one' 0 "$status"
+called 'curl POST /users/a/password-reset' && called 'curl POST /users/me/password' \
+  && pass 'and sets it again' || fail 'and sets it again' 'POST /users/a/password-reset, /users/me/password' "$(cat "$work/calls")"
+rm -f "$work/alice-changed"
 
 echo "outage"
 
@@ -1087,13 +1137,13 @@ assert_ran 'links without a case is a usage error' 2 'usage: scripts/testbed.sh 
 echo "arities"
 
 run arities
-assert_eq 'arities lists every command a check may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"hide":2,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
+assert_eq 'arities lists every command a step may run, with its arguments, a scenario none' \
+  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"scratch-user":0,"scratch-folder":0,"scratch-folders":0,"passphrases":0,"hide":2,"unhide":1,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"failed-run":0,"new-version":0,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
 run arities due unlock restore
 assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
 for command in logs baseline nas; do
   run arities unlock "$command"
-  assert_eq "$command, which a check may not run, fails arities" "2 not a command a check may run: $command" "$status $out"
+  assert_eq "$command, which a step may not run, fails arities" "2 not a command a step may run: $command" "$status $out"
 done
 jq -n '[range(20000) | "scenario-\(.)"]' > "$work/scenarios-out"
 trap '' PIPE

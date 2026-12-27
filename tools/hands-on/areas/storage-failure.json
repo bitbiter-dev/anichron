@@ -1,0 +1,106 @@
+{
+  "id": "storage-failure",
+  "name": "Storage failure",
+  "summary": "A NAS share that drops, hangs or changes under a crawl must lose nothing nora made. The drops are done by hand on the NAS or the host; crawls are queued with the work queue's Queue crawl for nora's config. Run count nora with r before each step and with r again once its crawls end, and compare the two. The share stays mounted soft until the last step (nas and count show its options). A run on SMB skips the NFS steps.",
+  "startIn": "On the drill host, the share mounted soft at its folder's nora, scripts/testbed.sh nas run on that folder, and the admin signed in at the work queue",
+  "tapAround": "Browse nora's library while the share drops and returns, and open her originals and videos.",
+  "setup": [["fast"], ["stage-video", "nora"]],
+  "reset": [["normal"]],
+  "devices": ["nas-host"],
+  "refs": ["#1243"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Unmount and remount the share on the host, then crawl.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.remount", "see": "The count shows nothing soft-deleted, restored, moved or new." }
+      ]
+    },
+    {
+      "do": "Crawl and block the export on the NAS while it runs, then restore the export and crawl again.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.drop-loses-nothing", "see": "Neither crawl soft-deletes anything." },
+        { "id": "storage-failure.drop-shown", "see": "The work queue shows the first crawl with IncompleteWalk or failed." },
+        { "id": "storage-failure.drop-adds-nothing", "see": "The second crawl finds nothing new." }
+      ]
+    },
+    {
+      "do": "On the NAS, move the staged video to the share's root, crawl, block the export while the video transcodes, then restore it and crawl again.",
+      "setup": [["stage-video", "nora"]],
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.drop-video-new", "see": "The video is new." },
+        { "id": "storage-failure.drop-cut-reads", "see": "Every file whose read was cut is ingested." }
+      ]
+    },
+    {
+      "do": "Unmount the share on the host and crawl, then remount it and crawl again.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.empty-root-loses-nothing", "see": "The first crawl soft-deletes nothing." },
+        { "id": "storage-failure.empty-root-shown", "see": "The work queue shows the first crawl with EmptyRoot." },
+        { "id": "storage-failure.empty-root-remounted", "see": "The second crawl changes nothing." }
+      ]
+    },
+    {
+      "do": "On the host, mount an empty tmpfs over one year folder of the share and crawl, then unmount the tmpfs and crawl again.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.empty-folder-deleted", "see": "The first crawl walks completely and soft-deletes that folder's assets." },
+        { "id": "storage-failure.empty-folder-restored", "see": "The second crawl restores the same ids, with nothing new." },
+        { "id": "storage-failure.empty-folder-interactions", "see": "The restored assets keep their likes, stars and hides." }
+      ]
+    },
+    {
+      "do": "On NFS, make one subfolder's handle stale by re-exporting it and another subfolder unreadable, then crawl.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.stale-handle-shown", "see": "The work queue shows IncompleteWalk." },
+        { "id": "storage-failure.stale-handle-loses-nothing", "see": "Nothing is soft-deleted." }
+      ]
+    },
+    {
+      "do": "On the NAS, take read permission from one file, then crawl.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.unreadable-file", "see": "The file is not soft-deleted." }
+      ]
+    },
+    {
+      "do": "Power off the NAS, crawl, browse nora's library, open an original and cancel the stuck crawl, then power the NAS on again.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.unresponsive-library", "see": "The library still shows from proxies." },
+        { "id": "storage-failure.unresponsive-original", "see": "Opening an original answers an error rather than hanging." },
+        { "id": "storage-failure.unresponsive-worker-exits", "see": "Past the cancel grace the Worker exits, and the Workers card says to restart it." },
+        { "id": "storage-failure.unresponsive-worker-back", "see": "The restart policy brings the Worker back." }
+      ]
+    },
+    {
+      "do": "On the NAS, move a folder elsewhere within the share, then crawl.",
+      "command": ["count", "nora"],
+      "checks": [
+        { "id": "storage-failure.folder-moved-ids", "see": "The folder's assets are moved with the same ids, with nothing new or soft-deleted." },
+        { "id": "storage-failure.folder-moved-interactions", "see": "The moved assets keep their likes, stars and hides." }
+      ]
+    },
+    {
+      "do": "Turn on the NAS's recycle bin, snapshots and thumbnail indexing, delete one file to the recycle bin, then crawl.",
+      "command": ["count", "nora"],
+      "blocking": false,
+      "checks": [
+        { "id": "storage-failure.housekeeping", "see": "One asset is soft-deleted, and nothing is new." }
+      ]
+    },
+    {
+      "do": "On NFS, remount the share hard, power off the NAS, open an original and cancel the stuck crawl, then power on and remount soft.",
+      "command": ["count", "nora"],
+      "blocking": false,
+      "checks": [
+        { "id": "storage-failure.unresponsive-hard", "see": "The library, the original and the Workers card show something worth a note, with nothing required." }
+      ]
+    }
+  ]
+}
