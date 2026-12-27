@@ -985,7 +985,7 @@ arities() {
   mapfile -t -O "${#known[@]}" known <<<"$scenarios"
   [ $# -gt 0 ] || set -- "${known[@]}"
   for name in "$@"; do
-    grep -qxF -- "$name" < <(printf '%s\n' "${known[@]}") || { echo "not a command a check may run: $name" >&2; exit 2; }
+    grep -qxF -- "$name" <<<"$(printf '%s\n' "${known[@]}")" || { echo "not a command a check may run: $name" >&2; exit 2; }
   done
   for name in "$@"; do
     find_command "$name" || takes=''
