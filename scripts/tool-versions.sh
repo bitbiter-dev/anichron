@@ -6,7 +6,7 @@
 # src/Directory.Packages.props). Otherwise exits 1 and names both versions.
 #
 # A mismatched dotnet-ef prints its version notice to stdout, inside docs/schema.sql
-# (scripts/derive.sh schema). Renovate's routine and dotnet-platform groups (renovate.json5)
+# (scripts/derive.sh schema). Renovate's needs-review and dotnet-platform groups (renovate.json5)
 # bump the two in one PR; this catches it when they still part.
 set -euo pipefail
 

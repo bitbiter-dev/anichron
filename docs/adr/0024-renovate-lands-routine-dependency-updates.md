@@ -5,13 +5,15 @@ Status: accepted (decided and designed on #658)
 ## Decision
 
 - **Renovate drives version updates,** self-hosted: `.github/workflows/renovate.yml` runs it on a schedule with a token from a GitHub App installed only on this repository. Its rules are in `renovate.json5`.
-- **One routine PR** carries every patch, minor and digest update. It merges itself through GitHub auto-merge once `CI gate` and `CodeQL` pass. It is the one merge outside `scripts/land.sh` (amends ADR 0020).
+- **One routine PR** carries the patch and minor updates of the test and lint tools `renovate.json5` lists. It merges itself through GitHub auto-merge once `CI gate` and `CodeQL` pass. It is the one merge outside `scripts/land.sh` (amends ADR 0020).
+- **One needs-review PR** carries every other patch, minor and digest update: what an image ships or its build runs, and the GitHub Actions. It never merges itself.
+- **Actions are pinned** to a commit, with the version in a comment that Renovate keeps current.
 - **Majors wait** for approval on the Dependency Dashboard, and never merge themselves. The .NET platform majors come as one PR, without approval, because a framework major needs the `TargetFramework` changed by hand.
 - **Analyzers** get their own PR, which never merges itself.
 - **Held packages** (the `renovate.json5` rule that disables `dotnet-stryker`) move only by hand, after the procedure in `docs/mutation-testing.md`, "When to run it by hand".
 - **Lock files:** every Renovate branch runs `dotnet restore src --force-evaluate`, and a branch that moves Node also refreshes `pnpm-lock.yaml`.
 - **The Node pins** (Dockerfile `FROM`, `.nvmrc`, `devEngines`) are one dependency on the Docker image's versions, so they move in one commit.
-- **Security:** Renovate's `vulnerabilityAlerts` opens the fixes, outside the schedule; a patch or minor fix merges itself. Dependabot keeps its alerts and opens no PRs.
+- **Security:** Renovate's `vulnerabilityAlerts` opens the fixes, outside the schedule and the release age; only a listed tool's patch or minor fix merges itself. Dependabot keeps its alerts and opens no PRs.
 
 ## Why
 
@@ -20,6 +22,10 @@ Status: accepted (decided and designed on #658)
 - **Self-hosted, because** the hosted app runs no `postUpgradeTasks` on the free plan, and so cannot regenerate the lock files.
 - **An App token, because** pushes made with `GITHUB_TOKEN` start no CI.
 - **The pins as one dependency, because** native managers read Node from different sources, so the pins drift apart.
+
+- **A list of what merges itself, not of what doesn't,** so a new package is reviewed until someone decides otherwise. A compromised release can pass CI and the release age, and `edge` ships every master push.
+- **`vitest` is not on the list,** because `vite.config.ts` loads it, so it runs in the API image's build.
+- **Commits, not tags, because** an action's owner, or whoever takes over the account, can move a tag, and some jobs hold the Docker Hub token or the App's key.
 
 ## Rejected
 
@@ -30,6 +36,8 @@ Status: accepted (decided and designed on #658)
 
 ## Consequences
 
+- The maintainer reads and merges the needs-review PR.
+- actionlint checks an action's inputs only when it is used by tag, so a wrong input of a pinned action fails only when it runs.
 - While the routine PR is open, every master push rebases it and starts a full PR run outside the land lock. A collision with a landing agent costs one rerun.
 - A merged routine PR that changes the UI measurement setup (`docs/mutation-testing.md`, "The UI"), such as a test-toolchain version, makes that master push re-measure every UI mutant; any other bump stays incremental.
 - Repository auto-merge is on. Only Renovate turns it on for a PR; `land.sh` merges without it.
