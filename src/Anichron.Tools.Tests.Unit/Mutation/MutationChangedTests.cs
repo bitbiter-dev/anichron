@@ -319,7 +319,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         outcome.ExitCode.Should().Be(0);
         outcome.Error.Should().BeEmpty();
         outcome.Lines.Should().Equal(
-            $"running App whole: {unseen}: App.Tests.Unit/FooFakes.cs",
+            $"running App whole: {unseen}: App.Tests.Unit/FooFakes.cs (no test names App.Tests.Unit/FooFakes.cs)",
             "--project", "App.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
     }
 

@@ -11,6 +11,7 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// </summary>
 internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
 {
+    private int recordings;
     private readonly ScratchDirectory directory = new(Path.GetTempPath(), "mutation-changed-");
 
     private MutationWorkspace()
@@ -115,6 +116,21 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
         Git.Changes[path] = true;
         File.Delete(Path.Combine(Root, path));
     }
+
+    /// <summary>The result a run recorded for a source file of App as it is now: every mutant killed.</summary>
+    /// <param name="source">The file, in App's folder.</param>
+    /// <param name="killers">The killer sets, each the names of test files in App's test project.</param>
+    public FileResult Killed(string source, params string[][] killers)
+        => new($"src/App/{source}", killers.Length, 0, 0, 0, 0, killers.Length, KillerSets: new KillerSets(
+            KillerSets.Hash(File.ReadAllText(Path.Combine(Src, "App", source))),
+            [.. killers.Select(set => set.Select(test => $"src/App.Tests.Unit/{test}.cs").ToArray())]));
+
+    /// <summary>Records a run of App, each newer than the one before.</summary>
+    /// <param name="results">What came of its mutants.</param>
+    public void Record(params FileResult[] results)
+        => new RunStore(Recorded.CommonDirectory).Save(new MutationRun(
+            MutationRun.Backend, new DateTimeOffset(1999, 12, 30, 0, recordings++, 0, TimeSpan.Zero), "other", "c0ffee", null, 60, 0,
+            [new MutationStep("App", MutationStep.Mutation, null, [], null, [], 0, [], results, 0)]));
 
     /// <summary>Writes <c>src/Directory.Packages.props</c>: Alpha at <paramref name="alpha"/>, Beta with <paramref name="beta"/>.</summary>
     /// <param name="alpha">Alpha's version.</param>
