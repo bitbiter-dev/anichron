@@ -20,6 +20,7 @@ import { holdPicture } from '../../test/pictures';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { dayKey } from './day';
+import { secondFinger } from '../../test/second-finger';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 
@@ -315,6 +316,17 @@ describe('a story opened by a tap', () => {
     expect(thumbnailOf(link)).not.toHaveClass(pressedIn);
     await opened();
     expect(growth()).toHaveAttribute('data-entrance', 'pop');
+  });
+
+  it('stays as it is under a second finger', async () => {
+    renderApp('/');
+    const link = await yesterday();
+    const second = secondFinger({ clientX: 0, clientY: 0 });
+
+    second.down(link);
+
+    expect(thumbnailOf(link)).not.toHaveClass(pressedIn);
+    await second.lift(link);
   });
 
   it('only fades in from a click that opens elsewhere', async () => {

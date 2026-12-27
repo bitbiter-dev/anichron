@@ -6,6 +6,7 @@ using Anichron.Infrastructure.Storage;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using System.Text.RegularExpressions;
 
 namespace Anichron.Architecture.Tests.Unit;
@@ -23,6 +24,8 @@ public sealed class ArchitectureRulesTests
             .Where(result => !result.Passed)
             .Select(result => ((IHasName)result.EvaluatedObject).FullName)
             .ToHashSet();
+
+    private static GivenTypesConjunction Only(Type planted) => ArchRuleDefinition.Types().That().HaveFullName(planted.FullName);
 
     [Theory]
     [MemberData(nameof(RuleNames))]
@@ -58,6 +61,59 @@ public sealed class ArchitectureRulesTests
     public void EachTypeThatMayOpenAFileByPath_WouldBreakTheRule(string opener)
         => Violators(ArchitectureRules.WorkerOpensNoFileByPathBeyond([]))
             .Should().Contain(name => Regex.IsMatch(name, opener), "an exemption that excuses nothing hides a rule that matches nothing");
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.TakesTheFileSystem))]
+    [InlineData(typeof(PlantedTypes.TakesAFileStreamFactory))]
+    [InlineData(typeof(PlantedTypes.ReadsAllText))]
+    [InlineData(typeof(PlantedTypes.ConstructsAFileStream))]
+    [InlineData(typeof(PlantedTypes.OpensThroughFileInfo))]
+    [InlineData(typeof(PlantedTypes.ListsADirectory))]
+    [InlineData(typeof(PlantedTypes.MapsAFile))]
+    [InlineData(typeof(PlantedTypes.ReadsAPathWithAStreamReader))]
+    [InlineData(typeof(PlantedTypes.WritesAPathWithAStreamWriter))]
+    public void ATypeThatOpensFilesItself_BreaksApiReadsNoFileSystem(Type planted)
+        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().Equal(planted.FullName);
+
+    [Fact]
+    public void ATypeThatReadsAStreamItIsGiven_KeepsApiReadsNoFileSystem()
+        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(typeof(PlantedTypes.ReadsAStream)))).Should().BeEmpty();
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.AddsABurst))]
+    [InlineData(typeof(PlantedTypes.TakesTheMediaRepository))]
+    public void ATypeThatTakesAMediaRepository_BreaksOnlyWorkerWritesMedia(Type planted)
+        => Violators(ArchitectureRules.WritesNoMedia(Only(planted))).Should().Equal(planted.FullName);
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.AddsABurst))]
+    [InlineData(typeof(PlantedTypes.HoldsABurst))]
+    [InlineData(typeof(PlantedTypes.HoldsABurstCheck))]
+    [InlineData(typeof(PlantedTypes.HoldsAMediaAsset))]
+    public void ATypeThatTouchesAMediaEntity_BreaksApiReadsMediaThroughViews(Type planted)
+        => Violators(ArchitectureRules.TouchesNoMediaEntity(Only(planted))).Should().Equal(planted.FullName);
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.MovesThroughIFile))]
+    [InlineData(typeof(PlantedTypes.MovesThroughIFileInfo))]
+    [InlineData(typeof(PlantedTypes.CopiesThroughIFileInfo))]
+    [InlineData(typeof(PlantedTypes.MovesThroughFile))]
+    [InlineData(typeof(PlantedTypes.ReplacesThroughFileInfo))]
+    [InlineData(typeof(PlantedTypes.MovesThroughIDirectory))]
+    [InlineData(typeof(PlantedTypes.MovesThroughDirectoryInfo))]
+    public void ATypeThatMovesCopiesOrReplacesAFile_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
+        => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(planted))).Should().Equal(planted.FullName);
+
+    [Fact]
+    public void ATypeThatDeletesAFile_KeepsProxiesReachFinalNameOnlyInStagingWriter()
+        => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(typeof(PlantedTypes.DeletesAFile)))).Should().BeEmpty();
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.RequiresAProperty))]
+    [InlineData(typeof(PlantedTypes.LeavesAPropertyUnmapped))]
+    [InlineData(typeof(PlantedTypes.NamesItsTable))]
+    public void ATypeWithADataAnnotation_BreaksDomainHasNoDataAnnotations(Type planted)
+        => Violators(ArchitectureRules.HasNoDataAnnotations(Only(planted))).Should().Equal(planted.FullName);
 
     [Theory]
     [InlineData("Anichron.API.Endpoints.Admin.WorkerEndpoints")]
