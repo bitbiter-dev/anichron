@@ -43,7 +43,7 @@ export function createFramesEntry(
         return;
       }
       closing.push(after);
-      if (closing.length === 1) back.to(`/day/${date}`, router.buildLocation(storyAt()).href);
+      back.to(`/day/${date}`, router.buildLocation(storyAt()).href);
     },
   };
 }

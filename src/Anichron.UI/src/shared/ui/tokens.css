@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --gradient-start: 0%;
 
   --neutral-0: #ffffff;
   --neutral-50: #f7f5f2;
@@ -327,12 +328,20 @@
   --crop-thumbnail: 0.9;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gradient-start: 0.01%;
+  }
+}
+
 [data-theme='light'] {
   color-scheme: light;
+  --gradient-start: 0%;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
+  --gradient-start: 0.01%;
 }
 
 @media (prefers-reduced-motion: reduce) {

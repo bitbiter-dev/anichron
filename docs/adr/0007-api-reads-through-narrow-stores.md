@@ -4,7 +4,7 @@ Status: accepted. Supersedes the `ReadOnlyFileSystem` approach of #149.
 
 ## Decision
 
-The API reads files only through `IProxyStore` and `IOriginalStore` (`Anichron.Infrastructure/Storage/`). Each exposes the reads the API performs and nothing else. No API type depends on `IFileSystem` (`api-reads-no-file-system`).
+The API reads files only through `IProxyStore` and `IOriginalStore` (`Anichron.Infrastructure/Storage/`). Each exposes the reads the API performs and nothing else. No API type depends on `IFileSystem` or `System.IO`'s own file types (`api-reads-no-file-system`).
 
 - `IProxyStore.OpenRead(proxyPath)` resolves the path with `StoragePath.ResolveProxy` (join and containment check, shared with the Worker) and returns `null` for a missing file. `RootExists()` serves the health check.
 - `IOriginalStore` has only `RootExists()` until serving originals adds its first read.

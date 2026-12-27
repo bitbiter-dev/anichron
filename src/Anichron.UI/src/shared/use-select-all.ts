@@ -1,4 +1,5 @@
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
+import type { ParseKeys } from 'i18next';
 import type { KeyboardEvent } from 'react';
 import type { Paged } from './paging';
 import { useDialog } from './use-dialog';
@@ -27,7 +28,7 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   shown: number,
   idOf: (item: Item) => string,
 ) {
-  const dialog = useDialog<{ total: number; remaining: number }>();
+  const dialog = useDialog<{ total: number; remaining: number }>(select.selecting);
   const total = shownTotal(query, shown);
 
   async function loadAll() {
@@ -47,8 +48,9 @@ export function useSelectAll<Item, Page extends Counted<Item>>(
   }
 
   const deselects = !query.hasNextPage && select.holdsAll;
+  const label: ParseKeys = deselects ? 'select.deselectAll' : 'select.selectAll';
   return {
-    deselects,
+    label,
     press: () => {
       if (deselects) select.clear();
       else all();

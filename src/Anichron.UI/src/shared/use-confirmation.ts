@@ -24,8 +24,9 @@ function keysOf(prefix: ConfirmPrefix) {
 export function useConfirmation<Question>(
   askingOf: (question: Question) => Asking,
   onConfirm: (question: Question) => void,
+  closesWith?: boolean,
 ) {
-  const { isOpen, shown, open, close } = useDialog<Question>();
+  const { isOpen, shown, open, close } = useDialog<Question>(closesWith);
   return {
     ask: open,
     confirmation: shown === undefined ? undefined : confirmationOf(shown),

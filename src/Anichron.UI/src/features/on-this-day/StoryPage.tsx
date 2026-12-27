@@ -133,7 +133,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
         leaving && {
           key: leaving.still.key,
           direction: leaving.direction,
-          frame: <Leaving leaving={leaving} date={date} isToday={isToday} pause={pause} />,
+          frame: <Leaving leaving={leaving} date={date} isToday={isToday} />,
           bar: <LeavingBar shown={leaving.shown} day={day} />,
         }
       }
@@ -160,21 +160,11 @@ function Player({ date, year, years, day, close }: PlayerProps) {
           neighbours={{
             previous: neighbourOf(
               story.neighbours.previous,
-              <NeighbourTop
-                top={story.neighbourTops.previous}
-                date={date}
-                isToday={isToday}
-                pause={pause}
-              />,
+              <NeighbourTop top={story.neighbourTops.previous} date={date} isToday={isToday} />,
             ),
             next: neighbourOf(
               story.neighbours.next,
-              <NeighbourTop
-                top={story.neighbourTops.next}
-                date={date}
-                isToday={isToday}
-                pause={pause}
-              />,
+              <NeighbourTop top={story.neighbourTops.next} date={date} isToday={isToday} />,
             ),
           }}
           video={{ events: story.videoEvents, shown: story.video, next: story.nextVideo }}
@@ -276,17 +266,16 @@ type FrozenTopValue = NonNullable<ReturnType<typeof useStory>['neighbourTops']['
 
 interface FrozenTopProps extends Omit<StoryTitleProps, 'year'> {
   top: FrozenTopValue;
-  pause: ReturnType<typeof useStory>['pause'];
 }
 
-function FrozenTop({ top, date, isToday, pause }: FrozenTopProps) {
+function FrozenTop({ top, date, isToday }: FrozenTopProps) {
   return (
     <ViewerTop
       title={<StoryTitle date={date} year={top.year} isToday={isToday} />}
       live={{ shown: top.live, state: 'still', play: inactive }}
       burst={{ count: top.shown.count, open: inactive }}
       controls="visible"
-      extra={<PauseButton label={pause} toggle={inactive} />}
+      extra={<PauseButton label={top.pause} toggle={inactive} />}
       close={inactive}
     >
       <Segments states={top.segments} duration={0} running={false} />
