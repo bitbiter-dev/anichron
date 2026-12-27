@@ -1179,6 +1179,14 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnAnswer_DropsTheTextTypedForAnotherKind()
+    {
+        await RunAsync(Reports("drop-text"), NewRun() + $"\nrnold{Esc}\nurnnew\n\nq");
+
+        NewReport("drop-text")["results"]![0]!["note"]!.GetValue<string>().Should().Be("new");
+    }
+
+    [Fact]
     public async Task U_BringsBackNoImageThatStaysWhereItIs()
     {
         var file = await DroppedAsync("a.png");
