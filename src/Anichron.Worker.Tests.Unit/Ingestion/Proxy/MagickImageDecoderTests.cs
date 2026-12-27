@@ -191,6 +191,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("424D0600000000")]
     [InlineData("49492A0000000000")]
     [InlineData("524946460400000057454250")]
+    [InlineData("524946460000000057454250565038580A0000000200000007000007000000000000")]
     public async Task DecodeAsync_WholeFileWhoseContentIsBroken_ThrowsUnreadableAsync(string hex)
     {
         var act = () => DecodeAsync(Convert.FromHexString(hex));
@@ -312,6 +313,59 @@ public sealed class MagickImageDecoderTests
 
         image.Size.Should().Be(new PixelSize(4, 4));
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 2, 2), 0xFF, 0x00, 0x00);
+    }
+
+    private static byte[] AnimatedWebpWithABrokenSecondFrame()
+    {
+        using var frames = new MagickImageCollection
+        {
+            new MagickImage(MagickColors.Red, 8, 8) { AnimationDelay = 10 },
+            new MagickImage(MagickColors.Blue, 8, 8) { AnimationDelay = 10 },
+        };
+        foreach (var frame in frames)
+            frame.Settings.SetDefine(MagickFormat.WebP, "lossless", "true");
+        return Patched(frames.ToByteArray(MagickFormat.WebP), webp =>
+        {
+            var bitstream = webp.AsSpan().LastIndexOf("VP8L"u8);
+            webp.AsSpan(bitstream + 13).Fill(0xFF);
+        });
+    }
+
+    private static byte[] WithEveryFrameInsideTheFirst(byte[] webp)
+        => Patched(webp, b =>
+        {
+            var first = b.AsSpan().IndexOf("ANMF"u8);
+            BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(first + 4), b.Length - first - 8);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DecodeAsync_AnimatedWebp_DecodesOnlyItsFirstFrameAsync(bool nested)
+    {
+        var webp = nested ? WithEveryFrameInsideTheFirst(AnimatedWebpWithABrokenSecondFrame()) : AnimatedWebpWithABrokenSecondFrame();
+
+        using var image = await DecodeAsync(webp);
+
+        image.Size.Should().Be(new PixelSize(8, 8));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xFF, 0x00, 0x00);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_AnimatedWebpWhoseFirstFrameIsPartOfTheCanvas_DecodesTheCanvasAsync()
+    {
+        var webp = Patched(AnimatedWebpWithABrokenSecondFrame(), b =>
+        {
+            var canvas = b.AsSpan().IndexOf("VP8X"u8) + 12;
+            b[canvas] = 19;
+            b[canvas + 3] = 9;
+        });
+
+        using var image = await DecodeAsync(webp);
+
+        image.Size.Should().Be(new PixelSize(20, 10));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xFF, 0x00, 0x00);
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 15, 4), 0x00, 0x00, 0x00);
     }
 
     [Fact]
@@ -605,10 +659,7 @@ public sealed class MagickImageDecoderTests
         source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
         return Patched(source.ToByteArray(MagickFormat.Tiff), tiff =>
         {
-            var directory = (int)BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4));
-            var samples = Enumerable.Range(0, tiff[directory])
-                .Select(entry => directory + 2 + (12 * entry))
-                .Single(entry => BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(entry)) == 277);
+            var samples = TiffEntry(tiff, 277);
             BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(samples + 8)).Should().Be(5);
             BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(samples + 8), declared ?? 5);
         });
@@ -626,6 +677,76 @@ public sealed class MagickImageDecoderTests
     [Fact]
     public Task DecodeAsync_TiffWithMoreSamplesThanCmykWithAlpha_ThrowsUnreadableWithoutDecodingAsync()
         => ShouldBeRefusedAsync(TiffWithSamples(6), "The TIFF has 6 samples per pixel, more than the 5 the Worker decodes.");
+
+    // ==========================================================================
+    // A TIFF's sample size, and a BMP that holds another picture
+    // ==========================================================================
+
+    private static byte[] SingleStripTiff(uint bits, bool floatingPoint = false)
+    {
+        using var source = new MagickImage(new MagickColor("#A07050"), 8, 8) { Depth = bits };
+        source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
+        source.Settings.SetDefine(MagickFormat.Tiff, "rows-per-strip", "8");
+        if (floatingPoint)
+            source.Settings.SetDefine("quantum:format", "floating-point");
+        return source.ToByteArray(MagickFormat.Tiff);
+    }
+
+    private static int TiffEntry(byte[] tiff, ushort tag)
+    {
+        var directory = (int)BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4));
+        return Enumerable.Range(0, tiff[directory])
+            .Select(entry => directory + 2 + (12 * entry))
+            .Single(entry => BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(entry)) == tag);
+    }
+
+    private static int BitsPerSample(byte[] tiff)
+        => BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan((int)BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(TiffEntry(tiff, 258) + 8))));
+
+    [Theory]
+    [InlineData(16, false)]
+    [InlineData(32, true)]
+    public async Task DecodeAsync_TiffWithLargeSamplesWithinTheBound_DecodesAsync(int bits, bool floatingPoint)
+    {
+        var tiff = SingleStripTiff((uint)bits, floatingPoint);
+        BitsPerSample(tiff).Should().Be(bits);
+
+        using var image = await DecodeAsync(tiff, Preview);
+
+        image.Size.Should().Be(new PixelSize(8, 8));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xA0, 0x70, 0x50);
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseStripTakesMoreThanTheBound_ThrowsUnreadableWithoutDecodingAsync()
+    {
+        var tiff = Patched(SingleStripTiff(16), b =>
+        {
+            foreach (var tag in (ushort[])[256, 257, 278])
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(TiffEntry(b, tag) + 2), 3);
+                BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(TiffEntry(b, tag) + 8), 15000);
+            }
+        });
+
+        return ShouldBeRefusedAsync(tiff, "A tile or strip of the TIFF takes 1350000000 bytes, more than the 1250000000 the Worker decodes.");
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task DecodeAsync_BmpHoldingAnotherPicture_ThrowsUnreadableBeforeAnyCoderAsync(byte compression)
+    {
+        using var source = new MagickImage(MagickColors.Red, 8, 8);
+        var held = source.ToByteArray(compression == 4 ? MagickFormat.Jpeg : MagickFormat.Png);
+        byte[] bmp = [.. EmbeddedFixtures.Read("exif-image.bmp")[..54], .. held];
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(2), bmp.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(10), 54);
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(14), 40);
+        bmp[30] = compression;
+
+        await ShouldBeRefusedAsync(bmp, "The file is not in an image format the Worker reads.");
+    }
 
     [Theory]
     [InlineData(25000, 10000, 3125, 1250)]
