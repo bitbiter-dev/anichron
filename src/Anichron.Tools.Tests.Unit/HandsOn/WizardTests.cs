@@ -926,7 +926,7 @@ public sealed class WizardTests : IAsyncDisposable
         Directory.GetFiles(Path.Combine(phone, stem)).Select(Path.GetFileName).Where(f => !f!.EndsWith(".log", StringComparison.Ordinal)).Order(StringComparer.Ordinal)
             .Should().Equal("session.a-1.PNG", "session.a-2.HEIC", "session.a-3", "session.b-1.png");
         Directory.GetFiles(drop, "*", SearchOption.AllDirectories).Should().BeEmpty();
-        output.Should().Contain($"nothing on that line taken: {drop}/missing.png\n");
+        output.Should().Contain($"nothing on that line taken: '{drop}/missing.png'\n");
     }
 
     [Fact]
@@ -943,6 +943,30 @@ public sealed class WizardTests : IAsyncDisposable
         Directory.GetFiles(home).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("Screenshot 2026-12-27 at 12.07.29\u202fPM.heic", "", "")]
+    [InlineData("it's one.heic", " \t", "\t ")]
+    public async Task APathDraggedInWithoutEscapes_IsTakenWhole(string file, string before, string after)
+    {
+        var drop = Path.Combine(root, "plain drop");
+        Directory.CreateDirectory(drop);
+        await File.WriteAllTextAsync(Path.Combine(drop, file), "", TestContext.Current.CancellationToken);
+
+        await RunAsync(Reports("images-plain"), NewRun() + $"\nrnx\n{before}{drop}/{file}{after}\n\nq");
+
+        var phone = Path.Combine(Reports("images-plain"), "phone");
+        File.Exists(Path.Combine(phone, Stem(phone), "session.a-1.heic")).Should().BeTrue();
+        Directory.GetFiles(drop).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AMissingPathWithSpaces_IsRefused_NamingEachPieceItWasReadAs()
+    {
+        await RunAsync(Reports("images-pieces"), NewRun() + "\nrnx\n/no/shot one.png\n\nq");
+
+        output.Should().Contain("nothing on that line taken: '/no/shot' 'one.png'\n");
+    }
+
     [Fact]
     public async Task AFileGivenTwice_IsRefused_OnOneLineOrAcrossLines_AndTakenOnce()
     {
@@ -954,7 +978,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         Report(Path.Combine(Reports("images-twice"), "phone"))["results"]![0]!["images"]!.AsArray().Select(i => ((string)i!).Split('/')[1])
             .Should().Equal("session.a-1.png");
-        output.Should().Contain($"or given twice; nothing on that line taken: {drop}/twice.png\n");
+        output.Should().Contain($"or given twice; nothing on that line taken: '{drop}/twice.png'\n");
     }
 
     [Fact]
