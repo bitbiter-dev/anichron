@@ -5446,6 +5446,9 @@ describe('a burst', () => {
     fireEvent.click(detailsButton('Hide'));
     await advance(516);
     expect(await sidesShown()).toEqual({ previous: [frameIds[0]] });
+
+    await user().click(detailsButton('Previous'));
+    expect(await sidesShown()).toEqual({ next: [frameIds[1]] });
   });
 
   it("gives a frame at the side its picture's shape, and none without its size", async () => {

@@ -1,6 +1,6 @@
 import { animate, type PanInfo, useMotionValue, useTransform } from 'motion/react';
 import type { RefObject } from 'react';
-import type { Gestures } from './viewer';
+import type { Gestures, Step } from './viewer';
 import { reducesMotion } from './reduced-motion';
 
 const cardScale = 0.6;
@@ -19,10 +19,10 @@ function pullLook(pulled: number, height: number, reduced: boolean) {
 }
 
 function stepsOf(track: HTMLElement) {
-  const steps: Partial<Record<string, number>> = {};
+  const steps: Partial<Record<Step | 'close', number>> = {};
   for (const neighbour of track.querySelectorAll<HTMLElement>('[data-neighbour]')) {
     const { dataset, offsetLeft, offsetWidth } = neighbour;
-    steps[String(dataset.neighbour)] = offsetLeft + offsetWidth / 2 - track.offsetWidth / 2;
+    steps[dataset.neighbour as Step] = offsetLeft + offsetWidth / 2 - track.offsetWidth / 2;
   }
   return steps;
 }

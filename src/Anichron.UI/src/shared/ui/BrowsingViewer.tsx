@@ -16,7 +16,7 @@ interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overl
   edges?: boolean;
 }
 
-function besideOf({ previous, next }: BrowsingView['viewer']['neighbours']) {
+function picturesOf({ previous, next }: BrowsingView['viewer']['neighbours']) {
   return { previous: neighbourOf(previous), next: neighbourOf(next) };
 }
 
@@ -40,8 +40,8 @@ export function BrowsingViewer({
       {...shown}
       {...props}
       current={{ ...viewer.current, label: label ?? t(name) }}
-      neighbours={besideOf(neighbours)}
-      beyond={edges ? besideOf(beyond) : undefined}
+      neighbours={picturesOf(neighbours)}
+      beyond={edges ? picturesOf(beyond) : undefined}
       chrome={() => (
         <>
           <ViewerTop

@@ -268,19 +268,14 @@ function Beside({ step, neighbours, beyond }: BesideProps) {
   const neighbour = neighbours[step];
   if (!neighbour) return null;
   return (
-    <div
-      inert
-      aria-hidden
-      data-neighbour={step}
-      {...placeOf(neighbour, step, beyond !== undefined)}
-    >
+    <div inert aria-hidden data-neighbour={step} {...boxOf(neighbour, step, beyond !== undefined)}>
       {neighbour.picture}
-      {beyond?.[step] && <div {...placeOf(beyond[step], step, true)}>{beyond[step].picture}</div>}
+      {beyond?.[step] && <div {...boxOf(beyond[step], step, true)}>{beyond[step].picture}</div>}
     </div>
   );
 }
 
-function placeOf({ ratio }: Neighbour, step: Step, edges: boolean) {
+function boxOf({ ratio }: Neighbour, step: Step, edges: boolean) {
   return {
     style: { aspectRatio: ratio ?? undefined },
     className: neighbourStyles({ step, edges, shaped: ratio !== null }),
