@@ -404,7 +404,7 @@
           "text": "Open the `video-sound` case's day: the first video plays muted on its own with only Anichron's controls on it, and the sound hint shrinks into the speaker button.",
           "devices": ["iphone-safari", "iphone-app", "android-chrome", "android-app"],
           "blocking": true,
-          "refs": ["#547", "#626"]
+          "refs": ["#547", "#626", "#1360"]
         },
         {
           "id": "video.sound",
