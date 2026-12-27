@@ -16,11 +16,11 @@ async function submitPasswordChange(page: Page, current: string, next: string) {
 
 const offCentre = (message: Locator) =>
   message.evaluate((element) => {
-    const words = document.createRange();
-    words.selectNodeContents(element);
-    const text = words.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const words = range.getBoundingClientRect();
     const card = (element.closest('[role="alertdialog"]') as HTMLElement).getBoundingClientRect();
-    return Math.abs(text.left + text.right - card.left - card.right) / 2;
+    return Math.abs(words.left + words.right - card.left - card.right) / 2;
   });
 
 test('a temporary password is changed first, then the requested page opens', async ({

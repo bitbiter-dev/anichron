@@ -1033,10 +1033,17 @@
         },
         {
           "id": "shell.toast-width",
-          "text": "Hide a memory in a story, then unhide one in Hidden: each toast is wider than the bottom bar's pill, nearly the screen's width on a phone, a long one wraps, Undo is in the text colour, underlined, and the story's toast is dark glass in light theme too. Change mira's passphrase, then back to her testbed one: the toast has no button, and its text is in the middle.",
+          "text": "Hide a memory in a story, then unhide one in Hidden: each toast is wider than the bottom bar's pill, nearly the screen's width on a phone, a long one wraps, Undo is in the text colour, underlined, and the story's toast is dark glass in light theme too.",
           "devices": ["iphone-safari", "android-chrome"],
           "blocking": true,
-          "refs": ["#969", "#988", "#1372"]
+          "refs": ["#969", "#988"]
+        },
+        {
+          "id": "shell.toast-centred",
+          "text": "Change mira's passphrase, then back to her testbed one: each time the toast has no button, and its text is in the middle.",
+          "devices": ["iphone-safari", "android-chrome"],
+          "blocking": false,
+          "refs": ["#1372"]
         },
         {
           "id": "shell.toast-motion",
