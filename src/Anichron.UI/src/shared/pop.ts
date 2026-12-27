@@ -116,6 +116,10 @@ function pictureFrame({ width, height }: Size): Keyframe {
   return { width: px(width), height: px(height) };
 }
 
+export function placeOf({ x, y, width, height, radius }: Box) {
+  return { left: x, top: y, width, height, borderRadius: radius };
+}
+
 export function pop(
   frame: HTMLElement,
   { from, to }: { from: Frame; to: Frame },

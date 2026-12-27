@@ -6,14 +6,14 @@ import { barOpacity, crossingOffset, type StorySequence } from './navigation';
 export function useStoryChrome(
   handle: ViewerHandle,
   { crosses }: StorySequence,
-  onCard: (handle: ViewerHandle) => void,
+  onShown: (handle: ViewerHandle) => void,
 ) {
   const { track } = handle;
-  const [registersCard] = useState(() => (node: HTMLDivElement | null) => {
-    if (node) onCard(handle);
+  const [registersViewer] = useState(() => (node: HTMLDivElement | null) => {
+    if (node) onShown(handle);
   });
   return {
-    registersCard,
+    registersViewer,
     top: { x: useTransform(track, (x) => crossingOffset(x, crosses)) },
     bar: {
       '--bar-opacity': useTransform(track, (x) => barOpacity(x, window.innerWidth, crosses)),

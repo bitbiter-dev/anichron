@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useState, useSyncExternalStore } from 'react';
-import { type Box, closingTiming, contained, cropped, pop, pressed } from '../../shared/pop';
+import { closingTiming, contained, cropped, pop, pressed } from '../../shared/pop';
 import { motionTiming } from '../../shared/ui/motion-timing';
 import type { Closing } from './transitions';
 
@@ -12,10 +12,6 @@ export function useClosing() {
 function framesOf({ from, to, picture }: Closing) {
   const thumbnail = to?.pops ? to.measure() : null;
   return thumbnail && { from: contained(from, picture), to: cropped(pressed(thumbnail), picture) };
-}
-
-export function placeOf({ x, y, width, height, radius }: Box) {
-  return { left: x, top: y, width, height, borderRadius: radius };
 }
 
 export function useShrinking(closing: Closing) {

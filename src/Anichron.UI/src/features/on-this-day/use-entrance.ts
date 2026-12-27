@@ -29,14 +29,14 @@ export function tappedOpacity(growing: boolean) {
   return growing ? 1 : 0;
 }
 
-export function useCard(date: string, year: number, picture: Leaving['picture']) {
+export function useLeaving(date: string, year: number, picture: Leaving['picture']) {
   const { transitions } = useRouter().options.context;
-  const [card] = useState(() => ({ card, dims }: ViewerHandle) => {
+  const [onShown] = useState(() => ({ card, dims }: ViewerHandle) => {
     transitions.show(date, year, {
       measure: () => placedOf(card() as HTMLDivElement),
       dims,
       picture,
     });
   });
-  return card;
+  return onShown;
 }

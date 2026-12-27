@@ -327,13 +327,15 @@ function cornerOf(radius: number) {
 
 function rowsOf({ top, topHalf, bottom, bottomHalf }: Funnel) {
   const radiusOf = (half: number) => Math.min(cardRadius, half, (bottom - top) / 2);
-  const upper = cornerOf(radiusOf(topHalf)).map(({ along, inset }) => ({ y: top + along, inset }));
-  const lower = cornerOf(radiusOf(bottomHalf)).map(({ along, inset }) => ({
+  const upperRadius = radiusOf(topHalf);
+  const lowerRadius = radiusOf(bottomHalf);
+  const upper = cornerOf(upperRadius).map(({ along, inset }) => ({ y: top + along, inset }));
+  const lower = cornerOf(lowerRadius).map(({ along, inset }) => ({
     y: bottom - along,
     inset,
   }));
-  const from = top + radiusOf(topHalf);
-  const to = bottom - radiusOf(bottomHalf);
+  const from = top + upperRadius;
+  const to = bottom - lowerRadius;
   const sides = Array.from({ length: funnelSteps - 1 }, (_, step) => ({
     y: from + ((to - from) * (step + 1)) / funnelSteps,
     inset: 0,
@@ -355,7 +357,7 @@ function funnelShape(funnel: Funnel) {
   return `polygon(${[...right, ...left].join(', ')})`;
 }
 
-function shapeOf(hides: HTMLElement) {
+function pictureSizeOf(hides: HTMLElement) {
   const video = hides.querySelector<HTMLVideoElement>('video:not([hidden])');
   const images = [...hides.querySelectorAll('img')];
   const blurhash = hides.querySelector('canvas');
@@ -372,7 +374,7 @@ function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
   const target = eye.getBoundingClientRect();
   const x = target.left + target.width / 2 - box.left;
   const y = target.top + target.height / 2 - box.top;
-  const { width, height } = contained(placedOf(picture), shapeOf(picture) ?? box).picture;
+  const { width, height } = contained(placedOf(picture), pictureSizeOf(picture) ?? box).picture;
   const middle = box.width / 2;
   const top = (box.height - height) / 2;
   const bottom = Math.min(y, top + height);
@@ -390,6 +392,7 @@ function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
     bottomX: middle,
     bottomHalf: width / 2,
   };
+  const thin = tail(6);
   const end = tail(1);
   const gone = funnelShape({ ...end, top: bottom - 2, topX: end.bottomX, topHalf: 1 });
   const origin = point(x, y);
@@ -410,9 +413,9 @@ function pull(picture: HTMLElement, eye: HTMLElement, duration: number) {
       },
       {
         clipPath: funnelShape({
-          ...tail(6),
+          ...thin,
           top: box.height / 2,
-          topX: (middle + tail(6).bottomX) / 2,
+          topX: (middle + thin.bottomX) / 2,
           topHalf: width / 5,
         }),
         transform: 'scale(0.8, 0.55)',

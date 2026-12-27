@@ -465,49 +465,56 @@ describe('funnel', () => {
   });
 
   it.each([
-    ['a landscape picture', [image(400, 200)], [0, 90, 120, 60]],
-    ['a square picture', [image(300, 300)], [0, 60, 120, 120]],
-    ['a picture narrower than the screen', [image(100, 400)], [30, 0, 60, 240]],
-    ['a picture left of the eye', [image(20, 240)], [50, 0, 20, 240]],
-    ['a video over its poster', [image(300, 300), clip(400, 200)], [0, 90, 120, 60]],
-    ['a video with no size yet', [image(300, 300), clip(0, 0)], [0, 60, 120, 120]],
-    ['a picture under a hidden video', [image(300, 300), clip(400, 200, true)], [0, 60, 120, 120]],
-    ['a stand-in while its picture loads', [image(400, 200), image(0, 0)], [0, 90, 120, 60]],
-    ['a picture whose stand-in failed', [image(0, 0), image(400, 200)], [0, 90, 120, 60]],
-    ['a blurhash', [blurhash(400, 200)], [0, 90, 120, 60]],
-  ] as const)('cuts %s, not the screen around it', (_, shown, [left, top, width, height]) => {
-    const spies = animated();
-    const { card, picture, eye } = viewer();
-    picture.append(...shown);
+    ['a landscape picture', [image(400, 200)], [0, 90, 120, 60], 24],
+    ['a square picture', [image(300, 300)], [0, 60, 120, 120], 24],
+    ['a picture narrower than the screen', [image(100, 400)], [30, 0, 60, 240], 24],
+    ['a picture left of the eye', [image(20, 240)], [50, 0, 20, 240], 10],
+    ['a video over its poster', [image(300, 300), clip(400, 200)], [0, 90, 120, 60], 24],
+    ['a video with no size yet', [image(300, 300), clip(0, 0)], [0, 60, 120, 120], 24],
+    [
+      'a picture under a hidden video',
+      [image(300, 300), clip(400, 200, true)],
+      [0, 60, 120, 120],
+      24,
+    ],
+    ['a stand-in while its picture loads', [image(400, 200), image(0, 0)], [0, 90, 120, 60], 24],
+    ['a picture whose stand-in failed', [image(0, 0), image(400, 200)], [0, 90, 120, 60], 24],
+    ['a blurhash', [blurhash(400, 200)], [0, 90, 120, 60], 24],
+  ] as const)(
+    'cuts %s, not the screen around it',
+    (_, shown, [left, top, width, height], radius) => {
+      const spies = animated();
+      const { card, picture, eye } = viewer();
+      picture.append(...shown);
 
-    funnel(eye, () => undefined);
+      funnel(eye, () => undefined);
 
-    const shapes = shapesOf(spies);
-    const [xs, ys] = [0, 1].map((side) => shapes[0]?.map((point) => point[side])) as [
-      number[],
-      number[],
-    ];
-    expect([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]).toEqual([
-      left,
-      top,
-      left + width,
-      top + height,
-    ]);
-    const radius = Math.min(24, width / 2);
-    expect(shapes[0]?.[0]).toEqual([left + width - radius, top]);
-    for (const [x, y] of shapes.flat()) {
-      expect(x).toBeGreaterThanOrEqual(left);
-      expect(x).toBeLessThanOrEqual(left + width);
-      expect(y).toBeGreaterThanOrEqual(top);
-      expect(y).toBeLessThanOrEqual(top + height);
-    }
-    card.remove();
-  });
+      const shapes = shapesOf(spies);
+      const [xs, ys] = [0, 1].map((side) => shapes[0]?.map((point) => point[side])) as [
+        number[],
+        number[],
+      ];
+      expect([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]).toEqual([
+        left,
+        top,
+        left + width,
+        top + height,
+      ]);
+      expect(shapes[0]?.[0]).toEqual([left + width - radius, top]);
+      for (const [x, y] of shapes.flat()) {
+        expect(x).toBeGreaterThanOrEqual(left);
+        expect(x).toBeLessThanOrEqual(left + width);
+        expect(y).toBeGreaterThanOrEqual(top);
+        expect(y).toBeLessThanOrEqual(top + height);
+      }
+      card.remove();
+    },
+  );
 
   it.each([
-    ['right', 110, 70],
-    ['left', 0, 50],
-  ])("ends the funnel at the picture's %s edge when the eye lies beyond it", (_, x, edge) => {
+    ['right', 110, 69],
+    ['left', 0, 51],
+  ])("ends the funnel at the picture's %s edge when the eye lies beyond it", (_, x, inward) => {
     const spies = animated();
     const { card, picture, eye } = viewer();
     picture.append(image(20, 240));
@@ -518,7 +525,6 @@ describe('funnel', () => {
     funnel(eye, () => undefined);
 
     const gone = shapesOf(spies)[3] as [number, number][];
-    const inward = edge === 70 ? 69 : 51;
     expect(pick(gone, 0, 24)).toEqual([
       [inward, 208],
       [inward, 210],

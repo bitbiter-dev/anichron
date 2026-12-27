@@ -98,15 +98,19 @@ function heldDay(date: string, years: ReturnType<typeof yearGroup>[]) {
   return answer;
 }
 
-async function letGo() {
+async function left() {
+  for (let turn = 0; turn < 5; turn++) await advance(10);
+}
+
+async function letGo(pulled = 400) {
   fireEvent.pointerUp(middle(), {
     clientX: 200,
-    clientY: 700,
+    clientY: 300 + pulled,
     pointerId: 1,
     isPrimary: true,
     button: 0,
   });
-  for (let turn = 0; turn < 5; turn++) await advance(10);
+  await left();
 }
 
 async function appeared() {
@@ -732,10 +736,25 @@ describe('a tapped story closing', () => {
     expect(card.style.transform).toBe(pulled);
     leave.mockRestore();
     router.history.back();
-    for (let turn = 0; turn < 5; turn++) await advance(10);
+    await left();
     expect(screen.queryByRole('dialog')).toBeNull();
     expectBox(shrinkingFrame(), pulledBox);
     expectPicture(shrinkingFrame(), 512, 384);
+  });
+
+  it('stays where it was let go when the pull caught it springing back', async () => {
+    const { router } = renderApp('/', { history: browserHistoryAt('/') });
+    await tapped(todayCard());
+    vi.spyOn(router.history, 'back').mockImplementation(() => undefined);
+    await drag(0, 100, middle(), 500);
+    await letGo(100);
+    await drag(0, 400, middle());
+    const card = story().querySelector('[data-viewer]') as HTMLElement;
+
+    await letGo();
+    await advance(1000);
+
+    expect(card.style.transform).toContain('translateY(400px)');
   });
 
   it('forgets a pull that sprang back', async () => {

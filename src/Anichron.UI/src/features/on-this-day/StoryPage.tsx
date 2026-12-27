@@ -27,7 +27,7 @@ import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
 import type { ShownMemory } from './shown-memory';
 import type { SegmentState } from './story';
-import { hiddenWhileGrowing, tappedOpacity, useCard, useEntrance } from './use-entrance';
+import { hiddenWhileGrowing, tappedOpacity, useLeaving, useEntrance } from './use-entrance';
 import { useFallbackHidden } from './use-opening';
 import { useInteractions } from './use-interactions';
 import { usePlayedDayView } from './use-played-day-view';
@@ -126,7 +126,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
   );
   const { state, shown, name, pause, sound, leaving } = story;
   const interactions = useInteractions(date, story);
-  const card = useCard(date, year, story.picture);
+  const onShown = useLeaving(date, year, story.picture);
   return (
     <Push
       leaving={
@@ -183,7 +183,7 @@ function Player({ date, year, years, day, close }: PlayerProps) {
             <StoryChrome
               handle={handle}
               sequence={story.sequence}
-              onCard={card}
+              onShown={onShown}
               top={{
                 title: <StoryTitle date={date} year={name.year} isToday={isToday} />,
                 live: { shown: story.liveButton, state: story.live, play: story.replay },
@@ -233,16 +233,16 @@ function Player({ date, year, years, day, close }: PlayerProps) {
 interface StoryChromeProps {
   handle: ViewerHandle;
   sequence: StorySequence;
-  onCard: (handle: ViewerHandle) => void;
+  onShown: (handle: ViewerHandle) => void;
   top: Omit<ComponentProps<typeof ViewerTop>, 'style' | 'ref'>;
   controls: Omit<ComponentProps<typeof ViewerControls>, 'style' | 'barStyle'>;
 }
 
-function StoryChrome({ handle, sequence, onCard, top, controls }: StoryChromeProps) {
-  const { registersCard, ...styles } = useStoryChrome(handle, sequence, onCard);
+function StoryChrome({ handle, sequence, onShown, top, controls }: StoryChromeProps) {
+  const { registersViewer, ...styles } = useStoryChrome(handle, sequence, onShown);
   return (
     <>
-      <ViewerTop {...top} ref={registersCard} style={styles.top} />
+      <ViewerTop {...top} ref={registersViewer} style={styles.top} />
       <ViewerControls {...controls} barStyle={styles.bar} />
     </>
   );
