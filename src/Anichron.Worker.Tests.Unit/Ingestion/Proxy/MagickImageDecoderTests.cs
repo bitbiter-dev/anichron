@@ -1,6 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using ImageMagick;
 using System.Buffers.Binary;
+using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
@@ -50,7 +51,7 @@ public sealed class MagickImageDecoderTests
     [InlineData("")]
     public async Task DecodeAsync_BytesOfAFormatNeverAccepted_ThrowsUnreadableBeforeAnyCoderAsync(string content)
     {
-        var act = () => DecodeAsync(System.Text.Encoding.ASCII.GetBytes(content));
+        var act = () => DecodeAsync(Encoding.ASCII.GetBytes(content));
 
         (await act.Should().ThrowAsync<UnreadableImageException>()
             .WithMessage("The file is not in an image format the Worker reads."))
@@ -117,7 +118,7 @@ public sealed class MagickImageDecoderTests
     public async Task DecodeAsync_HeifStillBrand_DecodesAsHeifAsync(string brand)
     {
         var heif = EmbeddedFixtures.Read("iphone-4732.heic");
-        System.Text.Encoding.ASCII.GetBytes(brand).CopyTo(heif.AsSpan(8));
+        Encoding.ASCII.GetBytes(brand).CopyTo(heif.AsSpan(8));
 
         using var image = await DecodeAsync(heif);
 
@@ -145,7 +146,7 @@ public sealed class MagickImageDecoderTests
     public async Task DecodeAsync_GifOfEitherVersion_DecodesAsync(string version)
     {
         var gif = EmbeddedFixtures.Read("exif-image.gif");
-        System.Text.Encoding.ASCII.GetBytes(version).CopyTo(gif.AsSpan());
+        Encoding.ASCII.GetBytes(version).CopyTo(gif.AsSpan());
 
         using var image = await DecodeAsync(gif);
 
@@ -489,6 +490,90 @@ public sealed class MagickImageDecoderTests
         var thrown = (await act.Should().ThrowAsync<UnreadableImageException>()).Which;
         thrown.InnerException.Should().BeAssignableTo<MagickException>()
             .Which.Message.Should().Be(thrown.Message);
+    }
+
+    // ==========================================================================
+    // A PNG's text
+    // ==========================================================================
+
+    private static byte[] PlainPng(uint width = 12, uint height = 8)
+    {
+        using var source = new MagickImage(new MagickColor("#A0705080"), width, height);
+        source.Strip();
+        return source.ToByteArray(MagickFormat.Png32);
+    }
+
+    private static byte[] PngWith(bool afterPixels, params byte[][] chunks)
+        => afterPixels ? PngParts.WithAfterPixels(PlainPng(), chunks) : PngParts.WithBeforePixels(PlainPng(), chunks);
+
+    private static string? TextChunksMagickSaw(UprightImage image) => image.Pixels.GetAttribute("png:text");
+
+    [Theory]
+    [InlineData("Comment {0}", false)]
+    [InlineData("Comment {0}", true)]
+    [InlineData("Raw profile type {0}", false)]
+    [InlineData("Raw profile type {0}", true)]
+    public async Task DecodeAsync_PngWithManyLargeTexts_HandsMagickNoneOfThemAsync(string keyword, bool afterPixels)
+    {
+        var text = new string('A', 5_000_000);
+        byte[][] chunks = [.. Enumerable.Range(0, 10).Select(i => PngParts.CompressedText(keyword.Replace("{0}", $"{i}", StringComparison.Ordinal), text))];
+
+        using var image = await DecodeAsync(PngWith(afterPixels, chunks), Preview);
+
+        TextChunksMagickSaw(image).Should().BeNull();
+        image.Size.Should().Be(new PixelSize(12, 8));
+    }
+
+    [Theory]
+    [InlineData("exif", false)]
+    [InlineData("exif", true)]
+    [InlineData("APP1", false)]
+    public async Task DecodeAsync_PngWithItsExifInText_IsTurnedUprightAsync(string type, bool afterPixels)
+    {
+        var exif = PngParts.CompressedText($"Raw profile type {type}", PngParts.RawProfile("exif", PngParts.ExifOrientation(6)));
+
+        using var image = await DecodeAsync(PngWith(afterPixels, PngParts.Text("Software", "a"), exif, PngParts.Text("Comment", "b")), Preview);
+
+        TextChunksMagickSaw(image).Should().StartWith("1 ");
+        image.Size.Should().Be(new PixelSize(8, 12));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xCF, 0xB7, 0xA7);
+    }
+
+    private static byte[] OrientationText(string kind) => kind switch
+    {
+        "exif property" => PngParts.Text("exif:Orientation", "6"),
+        "tiff property" => PngParts.Text("tiff:Orientation", "6"),
+        "international property" => PngParts.InternationalText("exif:Orientation", "6"),
+        "xmp" => PngParts.InternationalText("XML:com.adobe.xmp", PngParts.Xmp(6)),
+        "raw xmp" => PngParts.CompressedText("Raw profile type xmp", PngParts.RawProfile("xmp", Encoding.ASCII.GetBytes(PngParts.Xmp(6)))),
+        "photoshop" => PngParts.CompressedText("Raw profile type 8bim", PngParts.RawProfile("8bim", PngParts.Photoshop(1058, PngParts.ExifOrientation(6)[6..]))),
+        _ => throw new InvalidOperationException($"Not a kind: {kind}."),
+    };
+
+    [Theory]
+    [InlineData("exif property")]
+    [InlineData("tiff property")]
+    [InlineData("international property")]
+    [InlineData("xmp")]
+    [InlineData("raw xmp")]
+    [InlineData("photoshop")]
+    public async Task DecodeAsync_PngWithItsOrientationInText_IsTurnedUprightAsync(string kind)
+    {
+        using var image = await DecodeAsync(PngWith(false, OrientationText(kind)), Preview);
+
+        image.Size.Should().Be(new PixelSize(8, 12));
+    }
+
+    [Theory]
+    [InlineData("icc")]
+    [InlineData("icm")]
+    public async Task DecodeAsync_PngWithItsColourProfileInText_CarriesTheProfileAsync(string type)
+    {
+        var profile = ColorProfiles.AdobeRGB1998.ToByteArray();
+
+        using var image = await DecodeAsync(PngWith(false, PngParts.CompressedText($"Raw profile type {type}", PngParts.RawProfile(type, profile))), Preview);
+
+        image.Pixels.GetColorProfile()!.ToByteArray().Should().Equal(profile);
     }
 
     // ==========================================================================
