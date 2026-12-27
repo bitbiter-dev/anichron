@@ -6,9 +6,9 @@ using Anichron.Core.Work;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
-using System.IO.Abstractions;
 using static Anichron.Architecture.Tests.Unit.ArchitectureModel;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -94,6 +94,12 @@ internal static class ArchitectureRules
         + @"|System\.IO\.Abstractions\.IFileStreamFactory::New\(System\.String"
         + @"|System\.IO\.MemoryMappedFiles\.MemoryMappedFile::CreateFromFile\(System\.String"
         + @"|Anichron\.Worker\.Files\.LinuxFiles::OpenForReading\()";
+    private const string FileSystemTypes =
+        @"^System\.IO\.(Abstractions\..+|MemoryMappedFiles\..+|(File|Directory)(Info)?|DriveInfo|FileStream"
+        + @"|FileSystem(Info|Watcher)|RandomAccess|Enumeration\..+)$";
+    private const string StreamsByPath = @" System\.IO\.Stream(Reader|Writer)::\.ctor\(System\.String";
+    private const string PutsAFileAtAPath =
+        @" System\.IO\.(Abstractions\.I)?(File|Directory)(Info)?::(Move|Copy|Replace)(To)?\(";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
 
@@ -108,28 +114,19 @@ internal static class ArchitectureRules
         new(LibrariesAreNotWeb,
             Types().That().ResideInAssembly(CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^Microsoft\.AspNetCore(\..*)?$")),
-        new(ApiReadsNoFileSystem,
-            Types().That().ResideInAssembly(ApiAssembly)
-                .Should().NotDependOnAny(typeof(IFileSystem))),
+        new(ApiReadsNoFileSystem, ReadsNoFileSystem(Types().That().ResideInAssembly(ApiAssembly))),
         new(ApiReachesDataThroughRepositories,
             Types().That().ResideInAssembly(ApiAssembly).And().DoNotResideInNamespace(ApiWiring)
                 .Should().NotDependOnAny(typeof(AnichronDbContext))),
-        new(OnlyWorkerWritesMedia,
-            Types().That().ResideInAssembly(ApiAssembly, InfrastructureAssembly)
-                .Should().NotDependOnAny(typeof(IMediaAssetRepository), typeof(IIngestionFailureRepository))),
-        new(ApiReadsMediaThroughViews,
-            Types().That().ResideInAssembly(ApiAssembly)
-                .Should().NotDependOnAny(
-                    typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(AssetInteraction), typeof(IngestionFailure))),
+        new(OnlyWorkerWritesMedia, WritesNoMedia(Types().That().ResideInAssembly(ApiAssembly, InfrastructureAssembly))),
+        new(ApiReadsMediaThroughViews, TouchesNoMediaEntity(Types().That().ResideInAssembly(ApiAssembly))),
         new(AdminReadsNoMedia, ReadsNoMedia(ServesAdmins, "serve the admin role")),
         new(AdminRoutesLiveInAdmin,
             Types().That().ResideInAssembly(ApiAssembly)
                 .And().FollowCustomPredicate(CallsRequireAdmin, "call RequireAdmin")
                 .Should().ResideInNamespace(AdminNamespace)),
         new(ProxiesReachFinalNameOnlyInStagingWriter,
-            Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter)
-                .Should().NotCallAny(MethodMembers().That().AreDeclaredIn(typeof(IFile))
-                    .And().HaveNameMatching(@"^(Move|Copy|Replace)\("))),
+            RenamesNoFile(Types().That().ResideInAssembly(WorkerAssembly).And().DoNotHaveFullName(StagingWriter))),
         new(WorkerOpensOriginalsOnlyThroughOriginalFiles, WorkerOpensNoFileByPathBeyond(MayOpenByPath)),
         new(LoggingIsSourceGenerated,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
@@ -138,9 +135,7 @@ internal static class ArchitectureRules
         new(NoNotImplementedException,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .Should().NotDependOnAnyTypesThat().HaveFullName(typeof(NotImplementedException).FullName)),
-        new(DomainHasNoDataAnnotations,
-            Types().That().ResideInNamespace(Domain)
-                .Should().NotDependOnAnyTypesThat().ResideInNamespace("System.ComponentModel.DataAnnotations")),
+        new(DomainHasNoDataAnnotations, HasNoDataAnnotations(Types().That().ResideInNamespace(Domain))),
         new(DomainUsesNodaTime,
             Types().That().ResideInNamespace(Domain)
                 .Should().NotDependOnAny(typeof(DateTime), typeof(DateTimeOffset))),
@@ -245,13 +240,34 @@ internal static class ArchitectureRules
                     .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^Anichron\.Tools\.(?!({SharedTools})(\.|$))"))),
     ];
 
+    public static IArchRule ReadsNoFileSystem(GivenTypesConjunction subjects)
+        => subjects.Should().NotDependOnAnyTypesThat().HaveFullNameMatching(FileSystemTypes)
+            .AndShould().FollowCustomCondition(
+                type => CallsNone(type, StreamsByPath), "open no file by path", "opens a file by path");
+
+    public static IArchRule WritesNoMedia(GivenTypesConjunction subjects)
+        => subjects.Should().NotDependOnAny(
+            typeof(IMediaAssetRepository), typeof(IBurstRepository), typeof(IIngestionFailureRepository));
+
+    public static IArchRule TouchesNoMediaEntity(GivenTypesConjunction subjects)
+        => subjects.Should().NotDependOnAny(
+            typeof(MediaAsset), typeof(Metadata), typeof(ProxyFile), typeof(Burst), typeof(BurstCheck),
+            typeof(AssetInteraction), typeof(IngestionFailure));
+
+    public static IArchRule RenamesNoFile(GivenTypesConjunction subjects)
+        => subjects.Should().FollowCustomCondition(
+            type => CallsNone(type, PutsAFileAtAPath), "move, copy or replace no file", "moves, copies or replaces a file");
+
+    public static IArchRule HasNoDataAnnotations(GivenTypesConjunction subjects)
+        => subjects.Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^System\.ComponentModel\.DataAnnotations(\..*)?$");
+
     public static IReadOnlyList<string> MayOpenByPath => [OriginalFiles, ThumbnailMatcher, CompactPreviews];
 
     public static IArchRule WorkerOpensNoFileByPathBeyond(IEnumerable<string> exempt)
         => exempt.Aggregate(
                 Types().That().ResideInAssembly(WorkerAssembly),
                 (types, name) => types.And().DoNotHaveFullNameMatching(name))
-            .Should().FollowCustomCondition(OpensNoFileByPath, "open no file by path", "opens a file by path");
+            .Should().FollowCustomCondition(type => CallsNone(type, ReadsByPath), "open no file by path", "opens a file by path");
 
     public static IArchRule ReadsNoMedia(Func<IType, bool> subjects, string description)
         => Types().That().ResideInAssembly(ApiAssembly)
@@ -283,8 +299,8 @@ internal static class ArchitectureRules
         return found;
     }
 
-    private static bool OpensNoFileByPath(IType type)
-        => !type.GetCalledMethods().Any(method => method.FullNameMatches(ReadsByPath));
+    private static bool CallsNone(IType type, string pattern)
+        => !type.GetCalledMethods().Any(method => method.FullNameMatches(pattern));
 
     private static IArchRule ToolsReachOnlyShared()
         => ToolNamespaces()

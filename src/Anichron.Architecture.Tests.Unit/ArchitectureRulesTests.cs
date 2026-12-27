@@ -6,6 +6,7 @@ using Anichron.Infrastructure.Storage;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using System.Text.RegularExpressions;
 
 namespace Anichron.Architecture.Tests.Unit;
@@ -23,6 +24,8 @@ public sealed class ArchitectureRulesTests
             .Where(result => !result.Passed)
             .Select(result => ((IHasName)result.EvaluatedObject).FullName)
             .ToHashSet();
+
+    private static GivenTypesConjunction Only(Type planted) => ArchRuleDefinition.Types().That().HaveFullName(planted.FullName);
 
     [Theory]
     [MemberData(nameof(RuleNames))]
@@ -58,6 +61,60 @@ public sealed class ArchitectureRulesTests
     public void EachTypeThatMayOpenAFileByPath_WouldBreakTheRule(string opener)
         => Violators(ArchitectureRules.WorkerOpensNoFileByPathBeyond([]))
             .Should().Contain(name => Regex.IsMatch(name, opener), "an exemption that excuses nothing hides a rule that matches nothing");
+
+    [Theory]
+    [InlineData(typeof(PlantedViolations.TakesTheFileSystem))]
+    [InlineData(typeof(PlantedViolations.TakesAFileStreamFactory))]
+    [InlineData(typeof(PlantedViolations.ReadsAllText))]
+    [InlineData(typeof(PlantedViolations.ConstructsAFileStream))]
+    [InlineData(typeof(PlantedViolations.OpensThroughFileInfo))]
+    [InlineData(typeof(PlantedViolations.ListsADirectory))]
+    [InlineData(typeof(PlantedViolations.MapsAFile))]
+    [InlineData(typeof(PlantedViolations.ReadsAPathWithAStreamReader))]
+    [InlineData(typeof(PlantedViolations.WritesAPathWithAStreamWriter))]
+    public void ATypeThatOpensFilesItself_BreaksApiReadsNoFileSystem(Type planted)
+        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().Equal(planted.FullName);
+
+    [Fact]
+    public void ATypeThatReadsAStreamItIsGiven_KeepsApiReadsNoFileSystem()
+        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(typeof(PlantedViolations.ReadsAStream)))).Should().BeEmpty();
+
+    [Theory]
+    [InlineData(typeof(PlantedViolations.AddsABurst))]
+    [InlineData(typeof(PlantedViolations.TakesTheBurstRepository))]
+    [InlineData(typeof(PlantedViolations.TakesTheMediaRepository))]
+    public void ATypeThatTakesAMediaRepository_BreaksOnlyWorkerWritesMedia(Type planted)
+        => Violators(ArchitectureRules.WritesNoMedia(Only(planted))).Should().Equal(planted.FullName);
+
+    [Theory]
+    [InlineData(typeof(PlantedViolations.AddsABurst))]
+    [InlineData(typeof(PlantedViolations.HoldsABurst))]
+    [InlineData(typeof(PlantedViolations.HoldsABurstCheck))]
+    [InlineData(typeof(PlantedViolations.HoldsAMediaAsset))]
+    public void ATypeThatTouchesAMediaEntity_BreaksApiReadsMediaThroughViews(Type planted)
+        => Violators(ArchitectureRules.TouchesNoMediaEntity(Only(planted))).Should().Equal(planted.FullName);
+
+    [Theory]
+    [InlineData(typeof(PlantedViolations.MovesThroughIFile))]
+    [InlineData(typeof(PlantedViolations.MovesThroughIFileInfo))]
+    [InlineData(typeof(PlantedViolations.CopiesThroughIFileInfo))]
+    [InlineData(typeof(PlantedViolations.MovesThroughFile))]
+    [InlineData(typeof(PlantedViolations.ReplacesThroughFileInfo))]
+    [InlineData(typeof(PlantedViolations.MovesThroughIDirectory))]
+    [InlineData(typeof(PlantedViolations.MovesThroughDirectoryInfo))]
+    public void ATypeThatRenamesAFile_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
+        => Violators(ArchitectureRules.RenamesNoFile(Only(planted))).Should().Equal(planted.FullName);
+
+    [Fact]
+    public void ATypeThatDeletesAFile_KeepsProxiesReachFinalNameOnlyInStagingWriter()
+        => Violators(ArchitectureRules.RenamesNoFile(Only(typeof(PlantedViolations.DeletesAFile)))).Should().BeEmpty();
+
+    [Theory]
+    [InlineData(typeof(PlantedViolations.RequiresAProperty))]
+    [InlineData(typeof(PlantedViolations.LeavesAPropertyUnmapped))]
+    [InlineData(typeof(PlantedViolations.NamesItsTable))]
+    public void ATypeWithADataAnnotation_BreaksDomainHasNoDataAnnotations(Type planted)
+        => Violators(ArchitectureRules.HasNoDataAnnotations(Only(planted))).Should().Equal(planted.FullName);
 
     [Theory]
     [InlineData("Anichron.API.Endpoints.Admin.WorkerEndpoints")]
