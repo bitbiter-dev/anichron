@@ -33,11 +33,13 @@ function coverAt(depth: StackDepth, cover: Cover | undefined) {
 }
 
 function coversOf(shelf: Shelf | undefined) {
-  const covers = shelf?.covers ?? [];
   const [front, ...behind] = stackDepths();
   return [
-    coverAt(front, covers[front]),
-    ...behind.filter((depth) => covers[depth]).map((depth) => coverAt(depth, covers[depth])),
+    coverAt(front, shelf?.covers[front]),
+    ...behind.flatMap((depth) => {
+      const cover = shelf?.covers[depth];
+      return cover ? [coverAt(depth, cover)] : [];
+    }),
   ];
 }
 

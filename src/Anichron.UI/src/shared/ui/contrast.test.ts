@@ -148,6 +148,8 @@ describe('shownColour', () => {
   it.each([
     ['hsl(0 0 0)', 'hsl()'],
     ['rgb(1 2)', '1 2'],
+    ['oklch(x0.5 0.1 40)', 'x0.5 0.1 40'],
+    ['color-mix(in srgb, #ff0000 25%)', 'undefined'],
     ['rgb(x1 2 3)', 'x1 2 3'],
     ['rgb(1 2 3 / 1 x)', '1 2 3 / 1 x'],
     ['color-mix(in oklab, #ff0000 25%, #0000ff)', 'in oklab'],

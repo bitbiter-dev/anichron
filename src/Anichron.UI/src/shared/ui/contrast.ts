@@ -102,7 +102,7 @@ function calculated(text: string) {
 
 function called(name: string, text: string, theme: Theme, declared: Map<string, string>): string {
   const parts = text.split(',').map((part) => part.trim());
-  const [first = '', second = '', third = ''] = parts;
+  const [first, second, third] = parts as [string, string, string];
   switch (name) {
     case 'var': {
       const value = declared.get(first.slice('--'.length));
@@ -133,7 +133,7 @@ function called(name: string, text: string, theme: Theme, declared: Map<string, 
     }
     case 'color-mix': {
       parsed(/^in srgb$/, first);
-      const [, top, percent] = parsed<[string, string]>(/^(.+) ([\d.]+)%$/, second);
+      const [, top, percent] = parsed<[string, string]>(/(.+) ([\d.]+)%$/, second);
       const share = Number(percent) / 100;
       return written(mixed(paintIn(top), share, paintIn(third), 1 - share));
     }
@@ -162,7 +162,8 @@ export function shownColour(
   const shown = layers
     .map((layer) => evaluated(layer, theme, declared))
     .reduceRight((under, layer) => mixed(layer, 1, under, 1 - (layer[3] ?? 0)));
-  if (shown[3]?.toFixed(3) !== '1.000') throw new Error(`${layers.join(' over ')} is see-through`);
+  if (Number(shown[3]).toFixed(3) !== '1.000')
+    throw new Error(`${layers.join(' over ')} is see-through`);
   return hexOf(shown);
 }
 
