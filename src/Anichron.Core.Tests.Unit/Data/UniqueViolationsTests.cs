@@ -8,6 +8,14 @@ namespace Anichron.Core.Tests.Unit.Data;
 public sealed class UniqueViolationsTests
 {
     [Fact]
+    public void IsUniqueViolation_OfAnyIndex_IsTrue()
+        => DatabaseErrors.UniqueViolation().IsUniqueViolation().Should().BeTrue();
+
+    [Fact]
+    public void IsUniqueViolation_OfNoIndexAnotherError_IsFalse()
+        => DatabaseErrors.Violation(PostgresErrorCodes.ForeignKeyViolation).IsUniqueViolation().Should().BeFalse();
+
+    [Fact]
     public void IsUniqueViolation_OfTheNamedIndex_IsTrue()
         => DatabaseErrors.UniqueViolation(MediaAssetIndexNames.FilePathUnique)
             .IsUniqueViolation(MediaAssetIndexNames.FilePathUnique).Should().BeTrue();

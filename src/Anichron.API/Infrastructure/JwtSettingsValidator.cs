@@ -8,6 +8,9 @@ internal sealed class JwtSettingsValidator : IValidateOptions<JwtSettings>
 {
     private const int minSecretBytes = 32;
 
+    // The UI renews on a browser timer, which holds at most int.MaxValue milliseconds and fires at once above it.
+    private const int maxAccessTokenSeconds = int.MaxValue / 1000;
+
     public ValidateOptionsResult Validate(string? name, JwtSettings options)
     {
         List<string> failures = [];
@@ -20,8 +23,8 @@ internal sealed class JwtSettingsValidator : IValidateOptions<JwtSettings>
             failures.Add("Jwt:Issuer is missing.");
         if (string.IsNullOrEmpty(options.Audience))
             failures.Add("Jwt:Audience is missing.");
-        if ((options.AccessTokenMinutes * 60) is not (>= 1 and <= int.MaxValue))
-            failures.Add($"Jwt:AccessTokenMinutes must give a lifetime of 1 to {int.MaxValue} seconds.");
+        if ((options.AccessTokenMinutes * 60) is not (>= 1 and <= maxAccessTokenSeconds))
+            failures.Add($"Jwt:AccessTokenMinutes must give a lifetime of 1 to {maxAccessTokenSeconds} seconds.");
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

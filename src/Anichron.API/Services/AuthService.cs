@@ -3,7 +3,6 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -104,9 +103,9 @@ public sealed class AuthService(
         {
             return new InviteTokenInvalid();
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" } postgresException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
-            return ServiceResult.Fail<AuthTokens, IRegisterError>(DetectConstraintError(postgresException));
+            return ServiceResult.Fail<AuthTokens, IRegisterError>(TakenIdentity(ex));
         }
     }
 
@@ -275,19 +274,19 @@ public sealed class AuthService(
         {
             await unitOfWork.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" } postgresException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
-            return ServiceResult.Fail<AdminCreatedUser, IAdminCreateUserError>(DetectConstraintError(postgresException));
+            return ServiceResult.Fail<AdminCreatedUser, IAdminCreateUserError>(TakenIdentity(ex));
         }
 
         return new AdminCreatedUser(user.Id, user.Username, user.Email, user.IsAdmin, temporaryPassword);
     }
 
-    private static IIdentityRejection DetectConstraintError(PostgresException postgresException)
-        => postgresException.ConstraintName switch
+    private static IIdentityRejection TakenIdentity(DbUpdateException ex)
+        => ex switch
         {
-            UserIndexNames.EmailUnique => new EmailTaken(),
-            UserIndexNames.UsernameUnique => new UsernameTaken(),
-            _ => throw new UnreachableException($"Unexpected unique constraint violation: {postgresException.ConstraintName}"),
-        }; // ix_users_username is the only other unique constraint on User
+            _ when ex.IsUniqueViolation(UserIndexNames.EmailUnique) => new EmailTaken(),
+            _ when ex.IsUniqueViolation(UserIndexNames.UsernameUnique) => new UsernameTaken(),
+            _ => throw new UnreachableException("Neither unique index on Users was violated.", ex),
+        };
 }
