@@ -37,7 +37,7 @@ case "$#" in
   *) usage ;;
 esac
 
-# name|logo|browserslist id whose oldest version the row shows|how it shows it, when not alone
+# name|logo|browserslist id whose oldest version the row shows|optional wording around the version, at %s
 browsers=(
   'Safari on iOS|safari-ios/safari-ios_48x48.png|ios_saf'
   'Safari|safari/safari_48x48.png|safari'

@@ -6,7 +6,7 @@ Status: accepted (decided and designed on #938)
 
 - **The supported browsers are Baseline Widely available:** the browserslist query in `src/Anichron.UI/package.json` is the only place that set is written. The JS build, the CSS minify pass, `eslint-plugin-compat` and the floor e2e run read it.
 - **Firefox for iOS is supported too:** its current version, on any iOS version the Safari floor allows. No query names it, because iOS supplies its engine.
-- **Full fidelity at the floor:** the whole app works and looks right at the lowest version of each browser the query resolves to. Below it nothing is promised, and nothing tells the user.
+- **Full fidelity at the floor:** the whole app works and looks right at the lowest version of each browser the query resolves to, and in Firefox for iOS as above. Below that nothing is promised, and nothing tells the user.
 - **The gates:**
   - `eslint-plugin-compat` flags a browser API newer than the floor, in production code.
   - `tsconfig.app.json`'s `lib` refuses an ECMAScript built-in the floor lacks. It cannot read the query, so it is worked out from the floor whenever it changes: each sub-lib whose every member the floor has.
