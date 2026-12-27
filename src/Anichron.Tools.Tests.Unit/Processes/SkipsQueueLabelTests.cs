@@ -27,6 +27,8 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
         _ => ScriptedRunner.Ok("/repo\n"),
     };
 
+    private static string Issue(int number) => $$"""{"number":{{number}} }""";
+
     private static string PullRequest(int number, string label = "bug", int closes = 1, bool fork = false)
         => $$"""{"number":{{number}},"isCrossRepository":{{(fork ? "true" : "false")}},"labels":{"nodes":[{"name":"{{label}}"}]},"closingIssuesReferences":{"nodes":[{"number":{{closes}} }]} }""";
 
@@ -49,7 +51,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     [Fact]
     public Task ALabelledIssueThePrCloses_GoesFirst()
     {
-        issues = """{"number":4},{"number":5}""";
+        issues = $"{Issue(4)},{Issue(5)}";
         pullRequests = PullRequest(7, closes: 5);
 
         return SaysAsync(true, "goes first: issue #5 has the label skips-queue");
@@ -62,7 +64,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     public Task ALabelledIssueTheBranchNames_GoesFirst_BeforeItHasAPr(string name)
     {
         branch = name;
-        issues = """{"number":1364}""";
+        issues = Issue(1364);
 
         return SaysAsync(true, "goes first: issue #1364 has the label skips-queue");
     }
@@ -73,7 +75,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     public Task ANumberThatIsNoLabelledIssue_IsOrdinary(string name)
     {
         branch = name;
-        issues = """{"number":136}""";
+        issues = Issue(136);
 
         return SaysAsync(false, Ordinary);
     }
@@ -84,7 +86,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     public Task ABranchThatNamesNoIssueAndHasNoPr_SaysSo(string name)
     {
         branch = name;
-        issues = """{"number":27}""";
+        issues = Issue(27);
 
         return SaysAsync(false, Nameless);
     }
@@ -102,7 +104,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     public Task AForksPrWithTheBranchsName_DoesNotCount()
     {
         branch = "floor-xcode-27";
-        issues = """{"number":5}""";
+        issues = Issue(5);
         pullRequests = PullRequest(7, "skips-queue", closes: 5, fork: true);
 
         return SaysAsync(false, Nameless);
