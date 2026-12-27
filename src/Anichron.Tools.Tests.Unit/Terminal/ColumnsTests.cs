@@ -21,6 +21,8 @@ public sealed class ColumnsTests
     [InlineData("ｶ\uff9eﾊ\uff9f", 2, 2)]
     [InlineData("\uff9e", 1)]
     [InlineData("✄✅✆", 1, 2, 1)]
+    [InlineData("\u0e01\u0e33\u0ea5\u0eb3", 2, 2)]
+    [InlineData("\u0e19\u0e49\u0e33", 2)]
     [InlineData("e\u0301a", 1, 1)]
     [InlineData("\u20dd", 0)]
     [InlineData("\u0915\u093f", 1)]

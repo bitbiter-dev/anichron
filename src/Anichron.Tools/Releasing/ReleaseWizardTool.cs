@@ -19,17 +19,18 @@ internal static class ReleaseWizardTool
     /// <param name="home">The maintainer's home folder.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">An argument, or no terminal.</exception>
-    internal static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, IConsole console, string home, CancellationToken ct)
+    internal static async Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, IConsole console, string home, CancellationToken ct)
     {
         if (arguments.Count > 0)
             throw new ToolStopException("usage: scripts/release-wizard.sh", 2);
         if (console.IsInputRedirected)
             throw new ToolStopException("only a person at a terminal can release");
         var root = seams.WorkingDirectory;
-        return Wizard.RunAsync(
+        await using var keys = await TerminalKeys.OpenAsync(console, seams.Output, seams.Clock);
+        return await Wizard.RunAsync(
             home,
             new ReleaseSeams(
-                new TerminalKeys(console, seams.Output, seams.Clock),
+                keys,
                 seams.Output,
                 new ReleaseGitPort(new GitCli(seams.Runner, root, seams.Log), seams.Ink),
                 new ReleaseGitHubPort(new GhCli(seams.Runner, root)),

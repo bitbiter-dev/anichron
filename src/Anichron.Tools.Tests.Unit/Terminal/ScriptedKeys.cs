@@ -18,6 +18,8 @@ internal sealed class ScriptedKeys(params object[] steps) : IKeys
 
     private readonly Queue<object> queue = new(steps.SelectMany(step => step is string keys ? keys.Select(c => (object)c) : [step]));
 
+    public bool IsLent { get; private set; }
+
     public Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -61,7 +63,20 @@ internal sealed class ScriptedKeys(params object[] steps) : IKeys
         }
     }
 
-    /// <summary>A text pasted.</summary>
+    public async Task<T> LendAsync<T>(Func<Task<T>> program)
+    {
+        IsLent = true;
+        try
+        {
+            return await program();
+        }
+        finally
+        {
+            IsLent = false;
+        }
+    }
+
+    /// <summary>What a paste puts in at once.</summary>
     /// <param name="Text">The text, its line breaks as <c>\n</c>.</param>
     internal sealed record Paste(string Text);
 }

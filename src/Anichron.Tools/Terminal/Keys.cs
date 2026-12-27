@@ -41,6 +41,11 @@ internal interface IKeys
     /// <param name="canGoBack">Whether Esc leaves it; otherwise Esc does nothing.</param>
     /// <param name="ct">A signal.</param>
     Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct);
+
+    /// <summary>Runs a program that may itself ask at the terminal, which has it as a program expects it meanwhile.</summary>
+    /// <typeparam name="T">What the program returns.</typeparam>
+    /// <param name="program">The program.</param>
+    Task<T> LendAsync<T>(Func<Task<T>> program);
 }
 
 /// <summary>Keys from a piped input, read as they arrive.</summary>
@@ -97,39 +102,72 @@ internal sealed class StreamKeys : IKeys
 
         return null;
     }
+
+    public Task<T> LendAsync<T>(Func<Task<T>> program) => program();
 }
 
 /// <summary>
-/// Keys from a terminal, one key press at a time; Ctrl-D ends the input. A paste goes into a line and never ends it, and is
-/// no key where one is asked for.
+/// Keys from a terminal, one key press at a time; Ctrl-D ends the input. From its opening to its disposal the terminal
+/// marks where a paste starts and ends: a paste goes into a line and never ends it, and is no key where one is asked for.
 /// </summary>
-/// <param name="console">The terminal.</param>
-/// <param name="output">Shows the line being typed.</param>
-/// <param name="clock">Times a timeout.</param>
-internal sealed class TerminalKeys(IConsole console, TextWriter output, TimeProvider clock) : IKeys
+internal sealed class TerminalKeys : IKeys, IAsyncDisposable
 {
     private const string markPastes = "\u001b[?2004h";
-    private const string leavePastes = "\u001b[?2004l";
+    private const string stopMarkingPastes = "\u001b[?2004l";
 
-    private readonly KeyPresses presses = new(console, clock, Poll);
+    private readonly IConsole console;
+    private readonly TextWriter output;
+    private readonly TimeProvider clock;
+    private readonly KeyPresses presses;
 
-    public static TimeSpan Poll => TimeSpan.FromMilliseconds(10);
+    private TerminalKeys(IConsole console, TextWriter output, TimeProvider clock)
+    {
+        this.console = console;
+        this.output = output;
+        this.clock = clock;
+        presses = new KeyPresses(console, clock);
+    }
 
-    public Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
-        => MarkingPastesAsync(async () =>
+    /// <summary>Starts reading a terminal's keys.</summary>
+    /// <param name="console">The terminal.</param>
+    /// <param name="output">Shows the line being typed.</param>
+    /// <param name="clock">Times a timeout.</param>
+    public static async Task<TerminalKeys> OpenAsync(IConsole console, TextWriter output, TimeProvider clock)
+    {
+        var keys = new TerminalKeys(console, output, clock);
+        await keys.ShowAsync(markPastes);
+        return keys;
+    }
+
+    public async ValueTask DisposeAsync() => await ShowAsync(stopMarkingPastes);
+
+    public async Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
+    {
+        var deadline = clock.GetUtcNow() + timeout;
+        while (await presses.NextAsync(deadline, ct) is { } entry)
         {
-            var deadline = clock.GetUtcNow() + timeout;
-            while (await presses.NextAsync(deadline, ct) is { } press)
-            {
-                if (press.Pasted is null)
-                    return Keystroke.Of(press.Key.KeyChar) is { IsCtrlD: false } key ? key : Keystroke.End;
-            }
+            if (entry.Pasted is null)
+                return Keystroke.Of(entry.Key.KeyChar) is { IsCtrlD: false } key ? key : Keystroke.End;
+        }
 
-            return Keystroke.Timeout;
-        });
+        return Keystroke.Timeout;
+    }
 
     public Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
-        => MarkingPastesAsync(() => EditedAsync(new LineEditor(prompt, text), canGoBack, ct));
+        => EditedAsync(new LineEditor(prompt, text), canGoBack, ct);
+
+    public async Task<T> LendAsync<T>(Func<Task<T>> program)
+    {
+        await ShowAsync(stopMarkingPastes);
+        try
+        {
+            return await program();
+        }
+        finally
+        {
+            await ShowAsync(markPastes);
+        }
+    }
 
     private async Task<Line?> EditedAsync(LineEditor editor, bool canGoBack, CancellationToken ct)
     {
@@ -156,22 +194,6 @@ internal sealed class TerminalKeys(IConsole console, TextWriter output, TimeProv
             {
                 editor.Press(pressed);
             }
-        }
-    }
-
-    /// <summary>Has the terminal mark where a paste starts and ends, only while a read lasts: a program run between two reads may ask at the terminal itself.</summary>
-    /// <typeparam name="T">What is read.</typeparam>
-    /// <param name="read">The read.</param>
-    private async Task<T> MarkingPastesAsync<T>(Func<Task<T>> read)
-    {
-        await ShowAsync(markPastes);
-        try
-        {
-            return await read();
-        }
-        finally
-        {
-            await ShowAsync(leavePastes);
         }
     }
 

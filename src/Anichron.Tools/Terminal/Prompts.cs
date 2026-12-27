@@ -107,7 +107,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     public Task<Choice> ChooseAsync(IReadOnlyList<Choice> choices, CancellationToken ct) => ChooseAsync("", choices, ct);
 
     /// <summary>Asks for files, line by line until an empty one. A line that names one not there or already given counts for nothing.</summary>
-    /// <remarks>A line that is itself a file's path, blanks and all, is that one file.</remarks>
+    /// <remarks>A line that is itself a file's path, blanks and all, is that one file; so is each line of a paste.</remarks>
     /// <param name="prompt">The question.</param>
     /// <param name="given">What each line starts with until one is taken.</param>
     /// <param name="home">The home folder a leading <c>~</c> stands for.</param>
@@ -118,20 +118,19 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
         var picked = new List<string>();
         while (true)
         {
-            var (answer, wentBack) = await EditAsync(prompt, given, ct);
-            var whole = answer.Trim();
-            var isFile = File.Exists(whole);
+            var (answer, wentBack) = await TypedAsync(prompt, given, true, ct);
+            var lines = answer.Split('\n');
             if (wentBack)
-                return (picked, $"{DraggedPaths.Join(picked)} {(isFile ? DraggedPaths.Join([whole]) : answer)}".Trim());
-            var paths = isFile ? [whole] : DraggedPaths.Split(answer, home);
+                return (picked, $"{DraggedPaths.Join(picked)} {string.Join(' ', lines.Select(line => File.Exists(line.Trim()) ? DraggedPaths.Join([line.Trim()]) : line))}".Trim());
+            var paths = lines.SelectMany(line => File.Exists(line.Trim()) ? [line.Trim()] : DraggedPaths.Split(line, home)).ToList();
             if (paths.Count == 0)
                 return (picked, null);
-            var line = new List<string>();
+            var taken = new List<string>();
             var bad = new List<string>();
             foreach (var path in paths)
             {
-                if (File.Exists(path) && !picked.Contains(path) && !line.Contains(path))
-                    line.Add(path);
+                if (File.Exists(path) && !picked.Contains(path) && !taken.Contains(path))
+                    taken.Add(path);
                 else
                     bad.Add(path);
             }
@@ -142,7 +141,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
             }
             else
             {
-                picked.AddRange(line);
+                picked.AddRange(taken);
                 given = "";
             }
         }

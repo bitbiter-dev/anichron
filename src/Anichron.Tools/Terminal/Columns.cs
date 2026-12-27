@@ -9,6 +9,9 @@ internal static partial class Columns
 {
     private const char emojiStyle = '\ufe0f';
 
+    /// <summary>What Unicode joins to the letter before, but a terminal gives its own column: the halfwidth voicing marks and the Thai and Lao SARA AM.</summary>
+    private const string ownColumn = "\uff9e\uff9f\u0e33\u0eb3";
+
     /// <summary>
     /// The characters two columns wide, as the first of a range and the first after it: Unicode's East Asian Width
     /// <c>W</c> and <c>F</c>, unassigned gaps joined, and the letters of a flag.
@@ -44,8 +47,8 @@ internal static partial class Columns
         var first = element.EnumerateRunes().First();
         if (Rune.GetUnicodeCategory(first) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format or UnicodeCategory.Control)
             return 0;
-        var halfwidthMarks = element.Skip(1).Count(c => c is '\uff9e' or '\uff9f');
-        return (IsWide(first.Value) || element.Contains(emojiStyle) ? 2 : 1) + halfwidthMarks;
+        var joinedLetters = element.Skip(1).Count(c => ownColumn.Contains(c));
+        return (IsWide(first.Value) || element.Contains(emojiStyle) ? 2 : 1) + joinedLetters;
     }
 
     private static bool IsWide(int character)

@@ -2,10 +2,10 @@ using System.Text;
 
 namespace Anichron.Tools.Terminal;
 
-/// <summary>A key pressed, or a text pasted.</summary>
+/// <summary>What a person put in: a key or a paste.</summary>
 /// <param name="Key">The key; none for a paste.</param>
 /// <param name="Pasted">The text; <c>null</c> for a key.</param>
-internal readonly record struct Press(ConsoleKeyInfo Key, string? Pasted);
+internal readonly record struct Entry(ConsoleKeyInfo Key, string? Pasted);
 
 /// <summary>
 /// The key presses and pastes in what the console reads. The console hands on an escape sequence it doesn't know, or that
@@ -13,8 +13,7 @@ internal readonly record struct Press(ConsoleKeyInfo Key, string? Pasted);
 /// </summary>
 /// <param name="console">The terminal, which marks its pastes.</param>
 /// <param name="clock">Times the waits.</param>
-/// <param name="poll">How often to look for a key.</param>
-internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan poll)
+internal sealed class KeyPresses(IConsole console, TimeProvider clock)
 {
     private const string pasteStart = "200~";
     private const string pasteEnd = "201~";
@@ -22,21 +21,23 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan 
     /// <summary>The key that cut a sequence short.</summary>
     private ConsoleKeyInfo? next;
 
+    public static TimeSpan Poll => TimeSpan.FromMilliseconds(10);
+
     /// <summary>How long after its last character the rest of an escape sequence may come.</summary>
-    private static TimeSpan SequenceGap => TimeSpan.FromMilliseconds(100);
+    private static TimeSpan SequenceGap => TimeSpan.FromMilliseconds(50);
 
     /// <summary>The next key or paste, or <c>null</c> when none starts by the deadline.</summary>
     /// <param name="deadline">When to give up; <c>null</c> waits for good.</param>
     /// <param name="ct">A signal.</param>
-    public async Task<Press?> NextAsync(DateTimeOffset? deadline, CancellationToken ct)
+    public async Task<Entry?> NextAsync(DateTimeOffset? deadline, CancellationToken ct)
     {
         while (deadline is not { } end || await ComesByAsync(end, ct))
         {
             var (key, sequence) = await ReadAsync(ct);
             if (sequence is null)
-                return new Press(key, null);
+                return new Entry(key, null);
             if (sequence == pasteStart)
-                return new Press(default, await PastedAsync(ct));
+                return new Entry(default, await PastedAsync(ct));
         }
 
         return null;
@@ -46,7 +47,11 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan 
     {
         var text = new StringBuilder();
         while (await ReadAsync(ct) is var (key, sequence) && sequence != pasteEnd)
-            text.Append(key.KeyChar);
+        {
+            if (sequence is null)
+                text.Append(key.KeyChar);
+        }
+
         return text.ToString();
     }
 
@@ -57,7 +62,7 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan 
         var key = await PressedAsync(ct);
         while (Keystroke.Of(key.KeyChar).IsEscape && await FollowsAsync(ct))
             key = WithAlt(await PressedAsync(ct));
-        return key.Modifiers.HasFlag(ConsoleModifiers.Alt) && key.KeyChar is '[' or 'O' ? (default, await SequenceAsync(ct)) : (key, null);
+        return StartsSequence(key) ? (default, await SequenceAsync(ct)) : (key, null);
     }
 
     private async Task<string> SequenceAsync(CancellationToken ct)
@@ -66,7 +71,7 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan 
         while (await FollowsAsync(ct))
         {
             var key = await PressedAsync(ct);
-            if (key.KeyChar is < ' ' or > '~')
+            if (StartsSequence(key) || key.KeyChar is < ' ' or > '~')
             {
                 next = key;
                 break;
@@ -80,6 +85,8 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan 
         return sequence.ToString();
     }
 
+    private static bool StartsSequence(ConsoleKeyInfo key) => key.Modifiers.HasFlag(ConsoleModifiers.Alt) && key.KeyChar is '[' or 'O';
+
     private static ConsoleKeyInfo WithAlt(ConsoleKeyInfo key)
         => new(key.KeyChar, key.Key, key.Modifiers.HasFlag(ConsoleModifiers.Shift), true, key.Modifiers.HasFlag(ConsoleModifiers.Control));
 
@@ -91,7 +98,7 @@ internal sealed class KeyPresses(IConsole console, TimeProvider clock, TimeSpan 
         {
             if (clock.GetUtcNow() >= deadline)
                 return false;
-            await Task.Delay(poll, clock, ct);
+            await Task.Delay(Poll, clock, ct);
         }
 
         return true;
