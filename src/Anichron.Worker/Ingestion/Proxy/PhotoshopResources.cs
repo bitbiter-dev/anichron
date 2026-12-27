@@ -8,6 +8,7 @@ internal readonly ref struct PhotoshopResources
     private const ushort profileId = 1039;
     private const ushort exifId = 1058;
     private const ushort xmpId = 1060;
+    private const int smallestBlock = 12;
 
     public PhotoshopResources(ReadOnlySpan<byte> blocks)
     {
@@ -32,7 +33,7 @@ internal readonly ref struct PhotoshopResources
     {
         id = 0;
         data = default;
-        if (!blocks.StartsWith("8BIM"u8) || blocks.Length < 7)
+        if (!blocks.StartsWith("8BIM"u8) || blocks.Length < smallestBlock)
             return false;
 
         id = BinaryPrimitives.ReadUInt16BigEndian(blocks[4..]);

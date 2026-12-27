@@ -70,6 +70,7 @@ public sealed class GifMetadataTests
 
     [Theory]
     [InlineData("474946383961")]
+    [InlineData("474946383961 0100 0100")]
     [InlineData("474946383961 0100 0100 80 00 00 0000")]
     public void Strip_FileThatEndsInItsHeader_IsTheFileItself(string hex)
     {

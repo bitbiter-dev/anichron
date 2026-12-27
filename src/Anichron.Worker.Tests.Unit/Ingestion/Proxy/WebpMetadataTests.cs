@@ -30,6 +30,7 @@ public sealed class WebpMetadataTests
         var webp = Riff(Hex(chunks));
 
         WebpMetadata.Strip(webp).Should().Be(new BarePicture(webp));
+        webp.Should().Equal(Riff(Hex(chunks)));
     }
 
     [Fact]

@@ -66,6 +66,16 @@ public sealed class JpegMetadataTests
         => JpegMetadata.Strip(Jpeg(Hex(marker[..4]), Hex("00FF00"), Segment(0xFE, "A"u8.ToArray()), Picture)).File
             .Should().Equal(Jpeg(Hex(marker[..4]), Hex("00FF00"), Picture));
 
+    [Theory]
+    [InlineData("FFC0 0007 FFFE 0002 41")]
+    [InlineData("FFDB 0007 FFFE 0002 41")]
+    public void Strip_CommentInsideAnotherSegment_IsNone(string segment)
+    {
+        var jpeg = Jpeg(Hex(segment), Picture);
+
+        JpegMetadata.Strip(jpeg).File.Should().BeSameAs(jpeg);
+    }
+
     [Fact]
     public void Strip_BytesAfterTheEnd_AreKept()
     {

@@ -38,6 +38,10 @@ public sealed class EmbeddedMetadataTests
         => Of(Photoshop(Profile, [1, 2]), Photoshop(Exif, ExifOrientation(3)), Photoshop(Profile, [3, 4]), Photoshop(Exif, ExifOrientation(6)))
             .Should().BeEquivalentTo(new BarePicture([], 6, [3, 4]));
 
+    [Fact]
+    public void Of_LastPhotoshopBlockOfAKindIsEmpty_GivesNone()
+        => Of(Photoshop(Exif, ExifOrientation(6)), Photoshop(Exif, [])).Orientation.Should().BeNull();
+
     [Theory]
     [InlineData("3842494D 040F 00 00 00000001 41 00")]
     [InlineData("3842494D 0404 02 4142 00 00000002 4142")]

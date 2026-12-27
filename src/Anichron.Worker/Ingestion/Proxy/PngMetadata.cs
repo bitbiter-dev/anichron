@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.IO.Compression;
 using System.Text;
 
@@ -10,6 +9,7 @@ internal static class PngMetadata
     /// <summary>The most bytes a text may hold, inflated; a longer one counts as missing.</summary>
     internal const int TextLimit = 4 * 1024 * 1024;
 
+    private const int bufferLength = 64 * 1024;
     private const string rawProfile = "Raw profile type ";
 
     private static string[] ProfileKeywords() => [rawProfile + "icc", rawProfile + "icm"];
@@ -56,7 +56,7 @@ internal static class PngMetadata
             dropped.Add(start..png.Length);
         foreach (var keyword in ProfileKeywords())
         {
-            if (texts.TryGetValue(keyword, out var chunk) && TextOf(png, chunk) is not null)
+            if (texts.TryGetValue(keyword, out var chunk) && TextOf(png, chunk).Length > 0)
                 dropped.Remove(chunk);
         }
 
@@ -77,7 +77,7 @@ internal static class PngMetadata
                 ?? EmbeddedOrientation.Number(Text("tiff:Orientation")),
         };
 
-        byte[] Text(string keyword) => texts.TryGetValue(keyword, out var chunk) ? TextOf(png, chunk) ?? [] : [];
+        byte[] Text(string keyword) => texts.TryGetValue(keyword, out var chunk) ? TextOf(png, chunk) : [];
 
         byte[] Profile(string type) => FromHex(Text(rawProfile + type));
     }
@@ -89,15 +89,8 @@ internal static class PngMetadata
         var head = text.TrimStart((byte)'\n');
         var afterType = head[(head.IndexOf((byte)'\n') + 1)..];
         var lines = afterType[(afterType.IndexOf((byte)'\n') + 1)..];
-        var hex = new byte[lines.Length - lines.Count((byte)'\n')];
-        var length = 0;
-        foreach (var digit in lines)
-        {
-            if (digit != (byte)'\n')
-                hex[length++] = digit;
-        }
-
-        var bytes = new byte[length / 2];
+        var hex = Array.FindAll(lines.ToArray(), digit => digit != (byte)'\n');
+        var bytes = new byte[hex.Length];
         Convert.FromHexString(hex, bytes, out _, out var written);
         return bytes[..written];
     }
@@ -124,50 +117,46 @@ internal static class PngMetadata
         return null;
     }
 
-    /// <summary>What a text says; null when it is over <see cref="TextLimit"/>, broken or compressed in a way Magick does not read.</summary>
+    /// <summary>What a text says; nothing when it is over <see cref="TextLimit"/>, broken or compressed in a way Magick does not read.</summary>
     /// <param name="png">The whole file.</param>
     /// <param name="range">The text's chunk.</param>
-    private static byte[]? TextOf(byte[] png, Range range)
+    private static byte[] TextOf(byte[] png, Range range)
     {
         ReadOnlySpan<byte> chunk = png.AsSpan(range);
         PngChunk.TryTake(ref chunk, out var type, out var body);
         var text = body[(body.IndexOf((byte)0) + 1)..];
         if (type.SequenceEqual("tEXt"u8))
-            return text.Length > TextLimit ? null : text.ToArray();
+            return text.Length > TextLimit ? [] : text.ToArray();
         if (text is not [0, ..])
-            return null;
+            return [];
         if (type.SequenceEqual("zTXt"u8))
             return Inflate(text[1..]);
 
         var international = AfterNul(AfterNul(text[Math.Min(2, text.Length)..]));
-        return international.Length > TextLimit ? null : international.ToArray();
+        return international.Length > TextLimit ? [] : international.ToArray();
     }
 
     private static ReadOnlySpan<byte> AfterNul(ReadOnlySpan<byte> text) => text[(text.IndexOf((byte)0) + 1)..];
 
-    private static byte[]? Inflate(ReadOnlySpan<byte> zlib)
+    private static byte[] Inflate(ReadOnlySpan<byte> zlib)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(81920);
         try
         {
             using var compressed = new ZLibStream(new MemoryStream(zlib.ToArray()), CompressionMode.Decompress);
             using var text = new MemoryStream();
+            var buffer = new byte[bufferLength];
             for (var read = compressed.Read(buffer); read > 0; read = compressed.Read(buffer))
             {
                 text.Write(buffer, 0, read);
                 if (text.Length > TextLimit)
-                    return null;
+                    return [];
             }
 
             return text.ToArray();
         }
         catch (Exception e) when (e is InvalidDataException or IOException)
         {
-            return null;
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
+            return [];
         }
     }
 }

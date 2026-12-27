@@ -26,12 +26,10 @@ internal static class JpegSegment
             return false;
 
         var segment = jpeg[prefix..];
-        var code = segment.IndexOfAnyExcept(markerPrefix);
-        if (code < 0)
+        if (segment.TrimStart(markerPrefix) is not [var code, .. var rest])
             return false;
 
-        marker = segment[code];
-        var rest = segment[(code + 1)..];
+        marker = code;
         if (marker is >= 0xC0 and not (>= 0xD0 and <= 0xD7) and not EndOfImage)
         {
             var end = Math.Min(Math.Max(DeclaredLength(rest), lengthField), rest.Length);
