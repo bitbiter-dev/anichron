@@ -133,6 +133,18 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AProjectsFirstRun_HasTheResultsOfItsReport()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        ws.Prints = (project, _) => project is null ? Task.CompletedTask : ReportAsync("now", ("Foo.cs", ["Survived"]));
+
+        await ws.RunAsync("--base", "base");
+
+        ws.Recorded.Run.Steps[1].Results.Should().ContainSingle();
+        ws.Recorded.Said.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AProjectRunWhole_IsRecordedWithTheReasonAndNoFiles()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");

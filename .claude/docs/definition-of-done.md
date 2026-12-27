@@ -134,7 +134,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| ui-hands-on-checks | Changes UI behaviour | Its checks in `tools/hands-on/checks.json` | `tools/hands-on/README.md`, the `checks.json` paragraph and its check-field list | judgement |
+| ui-hands-on-checks | Changes UI behaviour | Its checks in `tools/hands-on/` | `tools/hands-on/README.md`, "The checks" | judgement |
 | testbed-case | Adds or changes a media feature that depends on the files | Its testbed case | `.claude/docs/design-process.md`, "What every issue carries"; `tools/media/README.md`, "The testbed" | judgement |
 | area-doc-corrected | Changes code in an area with a `docs/architecture/*.md` | That doc's now-wrong lines | CLAUDE.md, "Feature references" | judgement |
 | docs-corrected | Makes a line in CLAUDE.md, `docs/` or `.claude/docs/` wrong (config, env vars, commands, paths) | The now-wrong line | CLAUDE.md, "Docs" | judgement |

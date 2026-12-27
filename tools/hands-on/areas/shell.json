@@ -1,0 +1,287 @@
+{
+  "id": "shell",
+  "name": "App shell & installed app",
+  "summary": "Safe areas, themes, the bars and going back, in the browser and the installed app.",
+  "startIn": "Signed in as mira",
+  "tapAround": "Move between Home, Settings, Hidden and Admin; go back every way the device offers; scroll.",
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Open Settings, Hidden, Removed and Change password, then Home, and open and close a story.",
+      "refs": ["#944", "#969"],
+      "checks": [
+        { "id": "shell.lit-tab-settings", "see": "On Settings and the screens under it, the knob sits under Settings alone." },
+        { "id": "shell.lit-tab-today", "see": "On Home, and while the story opens and closes, it sits under Today." },
+        { "id": "shell.lit-tab-icons", "see": "Every tab's icon stays in the text colour." }
+      ]
+    },
+    {
+      "do": "Look at the bottom bar on Home, then on Hidden.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#988", "#1048"],
+      "checks": [
+        { "id": "shell.icon-tabs-pill", "see": "The tabs show icons only, each as wide as the others, in a centred pill that fits them." },
+        { "id": "shell.icon-tabs-hidden", "see": "On Hidden the pill stays centred, and the Back button sits at the right edge." },
+        { "id": "shell.icon-tabs-knob", "see": "The knob is exactly one tab wide." }
+      ]
+    },
+    {
+      "do": "Tap Settings, then Today.",
+      "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+      "refs": ["#969"],
+      "checks": [
+        { "id": "shell.knob-slides", "see": "The knob slides from tab to tab." },
+        { "id": "shell.knob-jumps", "see": "The knob jumps from tab to tab.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "On Home, slide a thumb along the tab pill to Settings and let go, slide back to Today, then go back with the device's back.",
+      "refs": ["#1049"],
+      "checks": [
+        { "id": "shell.tab-swipe-follows", "see": "The knob follows the finger and never leaves the pill." },
+        { "id": "shell.tab-swipe-opens", "see": "Settings opens only on release." },
+        { "id": "shell.tab-swipe-leaves", "see": "The device's back leaves the app." },
+        { "id": "shell.tab-swipe-jumps", "see": "The knob still follows the finger, and on release jumps under the tab instead of gliding.", "needs": "reduce-motion", "devices": ["iphone-safari"], "blocking": false }
+      ]
+    },
+    {
+      "do": "On Home, flick quickly from Today a short way toward Settings.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1049"],
+      "checks": [
+        { "id": "shell.tab-flick-opens", "see": "Settings opens." }
+      ]
+    },
+    {
+      "do": "On Home, slide from Today to Settings and back before letting go, then scroll up and down starting on the pill.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1049"],
+      "checks": [
+        { "id": "shell.tab-slide-back", "see": "The slide opens nothing." },
+        { "id": "shell.tab-scroll", "see": "The page scrolls and the tab stays." }
+      ]
+    },
+    {
+      "do": "From Home, tap Settings and Today in turn a few times, ending on Today, then go back with the device's back.",
+      "refs": ["#945"],
+      "checks": [
+        { "id": "shell.tab-taps-leave", "see": "The app leaves, never retracing the tabs." }
+      ]
+    },
+    {
+      "do": "Tap Settings, Hidden and Today, then go back twice.",
+      "refs": ["#945"],
+      "checks": [
+        { "id": "shell.tab-taps-back", "see": "Settings shows, then Home." }
+      ]
+    },
+    {
+      "do": "On Hidden and on Change password, tap the return button, then look at Home and Settings.",
+      "refs": ["#756", "#1007", "#1048"],
+      "checks": [
+        { "id": "shell.return-button-right", "see": "It sits at the right edge of the screen and goes back to Settings, the tab pill staying where it is." },
+        { "id": "shell.return-button-none", "see": "Home shows none, and Settings shows the account button in its place." }
+      ]
+    },
+    {
+      "do": "On Settings, press Android's back.",
+      "devices": ["android-chrome", "android-app"],
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.android-back", "see": "Home shows, the same as with the return button." }
+      ]
+    },
+    {
+      "do": "On Settings, use Safari's edge swipe.",
+      "devices": ["iphone-safari"],
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.edge-swipe", "see": "Home shows." }
+      ]
+    },
+    {
+      "do": "Open /settings directly from the address bar, then press Back.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.deep-link-back", "see": "Home shows, not the page before the app." }
+      ]
+    },
+    {
+      "do": "Scroll Home down, then up a little.",
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.hide-on-scroll", "see": "The bottom bar hides, then shows again." }
+      ]
+    },
+    {
+      "do": "Bounce Home's scroll at the top and at the bottom.",
+      "devices": ["iphone-safari", "iphone-app"],
+      "refs": ["#500"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.bounce", "see": "The bottom bar doesn't flicker." }
+      ]
+    },
+    {
+      "do": "Scroll Home so pictures pass under the bottom bar.",
+      "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+      "refs": ["#969", "#1006"],
+      "checks": [
+        { "id": "shell.glass-blurs", "see": "In light, they show through the bar, blurred, and its top edge is lit." },
+        { "id": "shell.glass-blurs-dark", "see": "They show through the bar, blurred, and its top edge is lit.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "Look over Home and its bottom bar, then open Settings, Hidden.",
+      "devices": ["iphone-safari", "iphone-app"],
+      "refs": ["#969", "#1006"],
+      "checks": [
+        { "id": "shell.glass-solid", "see": "The bar and its knob, the return button, the cards and the recent days' band are solid.", "needs": "reduce-transparency" }
+      ]
+    },
+    {
+      "do": "Hide a memory in a story, then unhide one in Hidden.",
+      "setup": [["hide", "mira", "2"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#969", "#988"],
+      "checks": [
+        { "id": "shell.toast-wide", "see": "Each toast is wider than the bottom bar's pill, nearly the screen's width on a phone, and a long one wraps." },
+        { "id": "shell.toast-undo", "see": "Undo is in the text colour, underlined." },
+        { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too." }
+      ]
+    },
+    {
+      "do": "Change mira's passphrase, then change it back to her testbed one.",
+      "setup": [["passphrases"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1372"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.toast-centred", "see": "Each time the toast has no button, and its text is in the middle." }
+      ]
+    },
+    {
+      "do": "In Hidden, unhide two memories one after the other, then tap Undo.",
+      "setup": [["hide", "mira", "2"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1066", "#1364"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.toast-slides", "see": "Each toast slides up from the bottom bar." },
+        { "id": "shell.toast-shrinks", "see": "As the second arrives the first shrinks away and the second moves down into its place, later leaving the same way." },
+        { "id": "shell.toast-undo-last", "see": "Undo brings back only the second memory." },
+        { "id": "shell.toast-cuts", "see": "Both toasts come and go at once.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Hide a memory in its story, then touch and hold the toast's Undo, a button, a bottom-bar tab and the return button.",
+      "refs": ["#968", "#1016"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.press-springs", "see": "Each presses in while held and springs back on release." },
+        { "id": "shell.press-still", "see": "None of them scales.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Long-press a bottom bar tab, a link on Settings, a picture on Home and a line of plain text.",
+      "refs": ["#990"],
+      "checks": [
+        { "id": "shell.long-press-nothing", "see": "No link preview, callout, menu or text selection shows, and nothing lifts to be dragged." }
+      ]
+    },
+    {
+      "do": "Right-click a bottom bar tab.",
+      "devices": ["laptop"],
+      "refs": ["#990"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.right-click", "see": "The browser's menu still opens." }
+      ]
+    },
+    {
+      "do": "Press Tab through Home's card and days, Settings' rows and stacks and, as admin, Admin's rows and links, then click each instead.",
+      "devices": ["laptop"],
+      "refs": ["#1016"],
+      "blocking": false,
+      "checks": [
+        { "id": "shell.focus-ring", "see": "With the keyboard each shows its focus ring." },
+        { "id": "shell.focus-no-ring", "see": "Clicked, none shows a ring." }
+      ]
+    },
+    {
+      "do": "Open Home in the installed app and scroll it.",
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.safe-area-bottom", "see": "The bottom bar sits above the home indicator or Android's gesture bar." },
+        { "id": "shell.safe-area-top", "see": "The top bar clears the notch, Dynamic Island or status bar." }
+      ]
+    },
+    {
+      "do": "Turn the phone sideways on Home, on Settings and in the middle of a story.",
+      "blocking": false,
+      "checks": [
+        { "id": "shell.landscape-clear", "see": "The bars and content clear the notch or camera at the side and the home indicator, with nothing cut off." },
+        { "id": "shell.landscape-story", "see": "The story keeps its memory shown and plays on." }
+      ]
+    },
+    {
+      "do": "Choose Light, then Dark, then System in Settings.",
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.status-bar", "see": "The status bar's colour follows each, and System follows the device again." }
+      ]
+    },
+    {
+      "do": "Choose Dark on a device set to light, close the app and reopen it, then choose System again.",
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#500"],
+      "checks": [
+        { "id": "shell.no-flash", "see": "No light flash shows." }
+      ]
+    },
+    {
+      "do": "Open a story, leave the app, press r, return once the command is done, close the story and tap Later.",
+      "command": ["new-version"],
+      "checks": [
+        { "id": "shell.update-waits", "see": "No update notice shows until the story closes.", "refs": ["#670"] },
+        { "id": "shell.update-rises", "see": "The notice rises in, and Later lets it sink away.", "devices": ["iphone-app", "android-app"], "refs": ["#1000"], "blocking": false },
+        { "id": "shell.update-cuts", "see": "The notice comes and goes in a cut.", "needs": "reduce-motion", "devices": ["iphone-app", "android-app"], "refs": ["#1000"], "blocking": false }
+      ]
+    },
+    {
+      "do": "Leave the app, return and tap Later on the update notice, then leave, return and tap Reload.",
+      "setup": [["new-version"]],
+      "refs": ["#670"],
+      "checks": [
+        { "id": "shell.update-later", "see": "Later puts the notice away until the app is shown again." },
+        { "id": "shell.update-reload", "see": "Reload brings the new version, still signed in and on the same screen." }
+      ]
+    },
+    {
+      "do": "As admin, go from the hub to a person's screen, New user and Work queue, and back each time.",
+      "checks": [
+        { "id": "shell.icon-tabs-glide", "see": "The three-tab pill glides to the left edge, and back to the centre.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#988", "#1048"] },
+        { "id": "shell.lit-tab-admin", "see": "On each of them the knob sits under Admin alone.", "refs": ["#944", "#969"] }
+      ]
+    },
+    {
+      "do": "As admin, long-press a failed run's error on Admin's work items.",
+      "setup": [["failed-run"]],
+      "refs": ["#990"],
+      "checks": [
+        { "id": "shell.long-press-error", "see": "It selects and copies." }
+      ]
+    },
+    {
+      "do": "Go through the bottom bar, the return button and the top bar.",
+      "checks": [
+        { "id": "shell.screen-reader-tabs", "see": "Each tab's name is read.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"], "refs": ["#988", "#1048"] },
+        { "id": "shell.screen-reader-installed", "see": "They read in the installed app as in Safari.", "needs": "screen-reader", "devices": ["iphone-app"] }
+      ]
+    }
+  ]
+}

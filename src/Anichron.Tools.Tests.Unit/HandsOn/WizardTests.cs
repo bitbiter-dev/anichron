@@ -22,8 +22,7 @@ public sealed class WizardTests : IAsyncDisposable
         root = Path.GetFullPath(work.Path);
         timeline.Clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
         timeline.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
-        checks = Path.Combine(root, "checks.json");
-        File.WriteAllText(checks, HandsOnFixture.Text);
+        checks = HandsOnFixture.Files().WriteTo(root);
     }
 
     public async ValueTask DisposeAsync()
@@ -88,16 +87,15 @@ public sealed class WizardTests : IAsyncDisposable
         return file;
     }
 
-    private void Variant(Action<JsonNode> change)
+    private void Variant(Action<ChecklistFiles> change)
     {
-        var changed = HandsOnFixture.Checks();
+        var changed = HandsOnFixture.Files();
         change(changed);
-        checks = Path.Combine(root, "variant.json");
-        File.WriteAllText(checks, changed.ToJsonString());
+        checks = changed.WriteTo(Path.Combine(root, "variant"));
     }
 
     private void AddFirstCheck()
-        => Variant(c => c["areas"]![0]!["checks"]!.AsArray().Insert(0, JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+        => Variant(c => c.StepsOf("session").Insert(0, HandsOnFixture.Step("session.new")));
 
     [Fact]
     public async Task ARunOnThePhone_AsksEveryCheck_AndWritesTheReport()
@@ -128,11 +126,11 @@ public sealed class WizardTests : IAsyncDisposable
             "blocking issues come first, then other issues, then the rest in file order; the device filter and notCovered leave checks out");
         var results = doc["results"]!.AsArray();
         Without(results[0], "knobs", "build", "answeredAt", "shownAt").Should().Be(
-            $$"""{"id":"session.a","area":"session","text":"Check A","blocking":true,"refs":["#1"],"answer":"issue","seen":"seen A","expected":"expected A","log":"{{stem}}/session.a.log"}""");
+            $$"""{"id":"session.a","area":"session","do":"Do A.","see":"Check A.","blocking":true,"refs":["#1"],"answer":"issue","seen":"seen A","expected":"expected A","log":"{{stem}}/session.a.log"}""");
         Without(results[2], "knobs", "build", "answeredAt", "shownAt").Should().Be(
-            $$"""{"id":"session.b","area":"session","text":"Check B","blocking":false,"refs":[],"answer":"skip","log":"{{stem}}/session.b.log"}""");
+            $$"""{"id":"session.b","area":"session","do":"Do B.","see":"Check B.","blocking":false,"refs":[],"answer":"skip","log":"{{stem}}/session.b.log"}""");
         Without(results[3], "knobs", "build", "answeredAt", "shownAt").Should().Be(
-            $$"""{"id":"session.anything-else","area":"session","text":"Anything else?","blocking":false,"refs":[],"answer":"note","note":"a remark","log":"{{stem}}/session.anything-else-1.log"}""");
+            $$"""{"id":"session.anything-else","area":"session","do":"Sign in and out.","see":"Anything else?","blocking":false,"refs":[],"answer":"note","note":"a remark","log":"{{stem}}/session.anything-else-1.log"}""");
         string.Join(',', results.Select(r => $"{r!["id"]} {r["knobs"]!.ToJsonString()}")).Should().Be(
             """session.a {"JWT__ACCESSTOKENMINUTES":"1"},home.a {},session.b {"JWT__ACCESSTOKENMINUTES":"1"},session.anything-else {"JWT__ACCESSTOKENMINUTES":"1"},home.b {}""",
             "each result records the knobs active when it was answered");
@@ -148,7 +146,7 @@ public sealed class WizardTests : IAsyncDisposable
             .And.Contain("== Home (area 2 of 2) ==")
             .And.Contain("[Session 1/2 · run 1/4] session.a  (blocking)")
             .And.Contain("[Home 2/2 · run 4/4] home.b")
-            .And.Contain("r runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop> r")
+            .And.Contain("\nDo: Do A.\nr runs: scripts/testbed.sh expire-session mira\n\n[Session 1/2 · run 1/4] session.a  (blocking)\nSee: Check A.\nrefs: #1\nr run  s skip  q stop> r")
             .And.Contain("expired 1 of mira's sessions\nEnter ok  i issue  s skip  n note  r run again  q stop> i")
             .And.Contain("Enter ok  i issue  s skip  n note  t timer  u undo  q stop>")
             .And.Contain("Tap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop>")
@@ -160,7 +158,7 @@ public sealed class WizardTests : IAsyncDisposable
                 + $"Turn it into issues with:\n/hands-on-report {Path.Combine(phone, stem)}.json\n");
         output.Split("Tap around: Sign in and out.").Should().HaveCount(2, "the area's tap-around is said once, however many notes follow it");
         output.Should().Contain("Areas (numbers, Enter for all)? OS and version? Browser and version (or the app)? ")
-            .And.Contain("session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\n  Esc goes back; what you typed stays\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\n  Esc goes back; what you typed stays\nNote: ");
+            .And.Contain("session.b\nSee: Check B.\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> s\n  Esc goes back; what you typed stays\nWhy (optional)? \nTap around: Sign in and out.\nAnything else? i issue  n note  u undo  Enter done  q stop> n\n  Esc goes back; what you typed stays\nNote: ");
     }
 
     [Fact]
@@ -219,15 +217,15 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ACheckRewrittenWhileItsRunIsStopped_IsAskedByTheNextRun_NotTheResumedOne()
     {
-        await FinishedAsync("rewritten-stopped", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"ok"}""");
+        await FinishedAsync("rewritten-stopped", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"ok"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"ok"}""");
         await RunAsync(Reports("rewritten-stopped"), NewRun(scope: SinceLast, areas: "1") + "\n\nq");
-        Variant(c => c["areas"]![1]!["checks"]![0]!["text"] = "Home A, rewritten");
+        Variant(c => c.CheckOf("home", 0)["see"] = "Home A, rewritten.");
 
         (await RunAsync(Reports("rewritten-stopped"), Resume() + "\n\n\n")).Should().Be(0);
 
         output.Should().Contain("(since-last; home)").And.Contain("] home.b").And.NotContain("] home.a");
         await RunAsync(Reports("rewritten-stopped"), NewRun(scope: SinceLast) + "\nq");
-        output.Should().Contain("[Home 1/1 · run 1/1] home.a\nHome A, rewritten\n");
+        output.Should().Contain("[Home 1/1 · run 1/1] home.a\nSee: Home A, rewritten.\n");
     }
 
     [Fact]
@@ -296,7 +294,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task PickedAreas_NarrowTheScope()
     {
-        await FinishedAsync("areas-since", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"skip"},{"id":"home.a","text":"Home A","answer":"issue"},{"id":"home.b","text":"Home B","answer":"ok"}""");
+        await FinishedAsync("areas-since", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"ok"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"skip"},{"id":"home.a","do":"Do home A.","see":"Home A.","answer":"issue"},{"id":"home.b","do":"Do home B.","see":"Home B.","answer":"ok"}""");
 
         (await RunAsync(Reports("areas-since"), NewRun(scope: SinceLast, areas: "2") + "\n\n\n")).Should().Be(0);
 
@@ -306,7 +304,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ARunWithNothingToAsk_SkipsTheAreasPrompt()
     {
-        await FinishedAsync("areas-none", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"ok"},{"id":"home.a","text":"Home A","answer":"ok"},{"id":"home.b","text":"Home B","answer":"ok"}""");
+        await FinishedAsync("areas-none", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"ok"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"ok"},{"id":"home.a","do":"Do home A.","see":"Home A.","answer":"ok"},{"id":"home.b","do":"Do home B.","see":"Home B.","answer":"ok"}""");
 
         (await RunAsync(Reports("areas-none"), NewRun(scope: SinceLast, areas: null))).Should().Be(0);
 
@@ -347,13 +345,23 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AResumedReportWithAnUnknownArea_StopsTheRun()
+    public async Task AResumedReport_LeavesOutAnAreaTheChecklistNoLongerHas()
     {
-        var file = await UnfinishedAsync("unknown-area", areas: """["home","gone"]""");
+        await UnfinishedAsync("gone-area", areas: """["gone","home"]""");
 
-        (await RunAsync(Reports("unknown-area"), Resume())).Should().Be(1);
+        await RunAsync(Reports("gone-area"), Resume() + "q");
 
-        output.Should().EndWith($"q stop> \nhands-on: {file} has an unknown area: gone\n");
+        output.Should().Contain(".json (all; home).\n").And.Contain("== Home (area 1 of 1) ==");
+    }
+
+    [Fact]
+    public async Task AResumedReportWithNoAreaLeft_StopsTheRun()
+    {
+        var file = await UnfinishedAsync("no-area-left", areas: """["gone"]""");
+
+        (await RunAsync(Reports("no-area-left"), Resume())).Should().Be(1);
+
+        output.Should().EndWith($"q stop> \nhands-on: {file} has no area the checklist still has\n");
     }
 
     [Fact]
@@ -369,7 +377,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task UnfinishedRuns_AreListedNewestFirst_WithTheirCountsStartAndBuild()
     {
-        await FinishedAsync("menu", """{"id":"session.a","text":"Check A","answer":"ok"},{"id":"session.b","text":"Check B","answer":"ok"},{"id":"home.a","text":"Home A","answer":"issue"}""");
+        await FinishedAsync("menu", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"ok"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"ok"},{"id":"home.a","do":"Do home A.","see":"Home A.","answer":"issue"}""");
         await UnfinishedAsync("menu", "every", /*lang=json,strict*/ """{"id":"session.a","answer":"ok"}""", "02");
         await UnfinishedAsync(
             "menu", "since-last", /*lang=json,strict*/ """{"id":"home.b","answer":"ok"}""", "03", /*lang=json,strict*/ """{"api":{"image":"api:edge","revision":null},"worker":null}""");
@@ -481,9 +489,9 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task SinceTheLastReport_TakesAnAbandonedRunsAnswers_AndKeepsEarlierOnesForTheRest()
     {
-        await FinishedAsync("since-abandoned", """{"id":"session.a","text":"Check A","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","text":"Check B","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","text":"Home A","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}""");
+        await FinishedAsync("since-abandoned", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","do":"Do home A.","see":"Home A.","answer":"issue","answeredAt":"2026-01-01T00:05:00Z"}""");
         await UnfinishedAsync(
-            "since-abandoned", results: /*lang=json,strict*/ """{"id":"session.a","area":"session","text":"Check A","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}""", day: "02");
+            "since-abandoned", results: /*lang=json,strict*/ """{"id":"session.a","area":"session","do":"Do A.","see":"Check A.","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}""", day: "02");
 
         await RunAsync(Reports("since-abandoned"), NewRun(scope: SinceLast, menu: "1\na") + "\n\nq");
 
@@ -806,7 +814,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         var session = Report(Path.Combine(Reports("skip-area"), "phone"))["results"]!.AsArray().Where(r => (string)r!["area"]! == "session").ToList();
         string.Join(',', session.Select(r => Without(r, "knobs", "build", "answeredAt"))).Should().Be(
-            """{"id":"session.a","area":"session","text":"Check A","blocking":true,"refs":["#1"],"answer":"skip","reason":"area skipped"},{"id":"session.b","area":"session","text":"Check B","blocking":false,"refs":[],"answer":"skip","reason":"area skipped"}""");
+            """{"id":"session.a","area":"session","do":"Do A.","see":"Check A.","blocking":true,"refs":["#1"],"answer":"skip","reason":"area skipped"},{"id":"session.b","area":"session","do":"Do B.","see":"Check B.","blocking":false,"refs":[],"answer":"skip","reason":"area skipped"}""");
         session.Should().OnlyContain(r => r!["knobs"] != null && r["answeredAt"] != null && r["shownAt"] == null && r["log"] == null);
         testbed.Changes.Should().BeEmpty("a skipped area runs neither its setup nor its reset");
         output.Should().NotContain("Tap around: Sign in and out.").And.Contain("[Home 1/2 · run 3/4] home.a");
@@ -959,6 +967,22 @@ public sealed class WizardTests : IAsyncDisposable
         Directory.GetFiles(drop).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("\n\nq")]
+    [InlineData("\u001b\n\n\nq")]
+    public async Task PathsPastedWithoutEscapes_AreOneALine(string then)
+    {
+        var drop = Path.Combine(root, "pasted drop");
+        Directory.CreateDirectory(drop);
+        foreach (var file in new[] { "shot one.png", "shot two.png" })
+            await File.WriteAllTextAsync(Path.Combine(drop, file), "", TestContext.Current.CancellationToken);
+
+        await RunAsync(Reports("images-pasted"), NewRun() + "\nrnx\n", new Paste($"{drop}/shot one.png\n{drop}/shot two.png \n"), then);
+
+        Report(Path.Combine(Reports("images-pasted"), "phone"))["results"]![0]!["images"]!.AsArray().Should().HaveCount(2);
+        Directory.GetFiles(drop).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AMissingPathWithSpaces_IsRefused_NamingEachPieceItWasReadAs()
     {
@@ -1049,6 +1073,15 @@ public sealed class WizardTests : IAsyncDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllTextAsync(file, "", TestContext.Current.CancellationToken);
         return file;
+    }
+
+    [Fact]
+    public async Task APasteWithLineBreaks_IsOneNote_AndAnswersNoLaterCheck()
+    {
+        await RunAsync(Reports("paste"), NewRun() + "\nrn", new Paste("torn\n\nskips a frame\n"), "\n\nq");
+
+        Answers(NewReport("paste")).Should().Be("session.a note");
+        NewReport("paste")["results"]![0]!["note"]!.GetValue<string>().Should().Be("torn skips a frame");
     }
 
     [Fact]
@@ -1200,11 +1233,11 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task U_IsOfferedAtACommandChecksFirstStepToo()
     {
-        Variant(c => c["areas"]![0]!["checks"]![1]!["command"] = new JsonArray("unlock"));
+        Variant(c => c.StepsOf("session")[1]!["command"] = new JsonArray("unlock"));
 
         await RunAsync(Reports("undo-command"), NewRun() + "\nr\nu");
 
-        output.Should().Contain("r runs: scripts/testbed.sh unlock\nr run  s skip  u undo  q stop> u\n  took back session.a: ok");
+        output.Should().Contain("r runs: scripts/testbed.sh unlock\n\n[Session 2/2 · run 2/4] session.b\nSee: Check B.\nr run  s skip  u undo  q stop> u\n  took back session.a: ok");
     }
 
     [Fact]
@@ -1213,15 +1246,15 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("undo-start"), NewRun() + "\nuer\n\n\n\nut\nq");
 
         Answers(Report(Path.Combine(Reports("undo-start"), "phone"))).Should().Be("session.a ok,session.b ok,home.a ok");
-        output.Should().Contain("[Session 1/2 · run 1/4] session.a  (blocking)\nCheck A\nrefs: #1\nr runs: scripts/testbed.sh expire-session mira\nr run  s skip  q stop>")
-            .And.Contain("[Home 1/2 · run 3/4] home.a\nHome A\nrefs: #2 #3\nEnter ok  i issue  s skip  n note  q stop>")
+        output.Should().Contain("[Session 1/2 · run 1/4] session.a  (blocking)\nSee: Check A.\nrefs: #1\nr run  s skip  q stop>")
+            .And.Contain("[Home 1/2 · run 3/4] home.a\nSee: Home A.\nrefs: #2 #3\nEnter ok  i issue  s skip  n note  q stop>")
             .And.NotContain("\a", "t starts no timer at a check without a wait");
     }
 
     [Fact]
     public async Task BlockingIssues_ComeFirstInTheReport()
     {
-        Variant(c => c["areas"]![1]!["checks"]![0]!["blocking"] = true);
+        Variant(c => c.CheckOf("home", 0)["blocking"] = true);
 
         await RunAsync(Reports("order"), NewRun() + "\nr\niX\nY\n\n\n\niX\nY\n\n\n\n");
 
@@ -1231,7 +1264,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AnAnythingElseLog_HoldsNoEarlierChecksCommand()
     {
-        Variant(c => c["areas"]![0]!["checks"]![1]!["command"] = new JsonArray("unlock"));
+        Variant(c => c.StepsOf("session")[1]!["command"] = new JsonArray("unlock"));
 
         await RunAsync(Reports("else-log"), NewRun() + "\nr\nr\nnlater\n\nq");
 
@@ -1246,7 +1279,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("undo-resume"), Resume() + "\nuq");
 
         Answers(Report(Path.Combine(Reports("undo-resume"), "phone"))).Should().BeEmpty();
-        output.Should().Contain("[Session 2/2 · run 2/4] session.b\nCheck B\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> u\n  took back session.a: ok\n")
+        output.Should().Contain("[Session 2/2 · run 2/4] session.b\nSee: Check B.\nEnter ok  i issue  s skip  n note  t timer  u undo  q stop> u\n  took back session.a: ok\n")
             .And.Contain("[Session 1/2 · run 1/4] session.a");
     }
 
@@ -1256,7 +1289,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("undo-order"), NewRun() + "\nr\niX\nY\n\nq");
         await RunAsync(Reports("undo-order"), Resume() + "u");
 
-        output.Should().Contain("took back session.b: issue\n  $ scripts/testbed.sh fast\n\n[Session 2/2 · run 2/4] session.b", "an undo back into a check runs the setup first");
+        output.Should().Contain("took back session.b: issue\n  $ scripts/testbed.sh fast\n\nDo: Do B.\n\n[Session 2/2 · run 2/4] session.b", "an undo back into a check runs the setup first");
     }
 
     [Fact]
@@ -1307,17 +1340,6 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AResumedArea_DoesNotOfferToTakeBackItsAreaSkip()
-    {
-        await RunAsync(Reports("skip-new"), NewRun() + "sq");
-        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Add(JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
-
-        await RunAsync(Reports("skip-new"), Resume() + "\nq");
-
-        output.Should().Contain("[Session 3/3 · run 3/5] session.new\nNew\nEnter ok  i issue  s skip  n note  q stop> q");
-    }
-
-    [Fact]
     public async Task U_AtACheckAddedAfterANote_TakesBackTheNote_AndStillAsksTheCheck()
     {
         await RunAsync(Reports("added-note"), NewRun() + "\nr\n\nnlater\n\nq");
@@ -1345,28 +1367,30 @@ public sealed class WizardTests : IAsyncDisposable
         doc["areasDone"]!.ToJsonString().Should().Be("""["session"]""");
     }
 
-    [Theory]
-    [InlineData("Open the `burst` case's day, then `undated`, then `burst` again.", "links burst undated", "links to burst undated\n")]
-    [InlineData("Open the `undated` case.", "links undated", "links to undated\n")]
-    public async Task ACheckThatNamesCases_ShowsTheirLinksUnderItsText(string text, string call, string links)
+    [Fact]
+    public async Task AStep_ShowsTheLinksOfTheCasesItAndItsChecksName_OnceEach()
     {
-        Variant(c => c["areas"]![1]!["checks"]![0]!["text"] = text);
+        Variant(c =>
+        {
+            c.StepsOf("home")[0]!["do"] = "Open the `burst` case's day.";
+            c.CheckOf("home", 0)["see"] = "The `undated` case is not among `burst`.";
+        });
 
         await RunAsync(Reports("links"), NewRun() + "\nr\n\n\n\nq");
 
-        output.Should().Contain($"home.a\n{text}\n{links}refs: #2 #3\nEnter ok");
-        testbed.Calls.Where(c => c.StartsWith("links", StringComparison.Ordinal)).Should().Equal(call);
+        output.Should().Contain("\nDo: Open the `burst` case's day.\nlinks to burst undated\n\n[Home 1/2 · run 3/4] home.a\nSee: The `undated` case is not among `burst`.\nrefs: #2 #3\nEnter ok");
+        testbed.Calls.Where(c => c.StartsWith("links", StringComparison.Ordinal)).Should().Equal("links burst undated");
     }
 
     [Fact]
-    public async Task ACheckWhoseLinksFail_SaysSo_AndIsAsked()
+    public async Task AStepWhoseLinksFail_SaysSo_AndItsCheckIsAsked()
     {
         testbed.Failing.Add("links");
-        Variant(c => c["areas"]![1]!["checks"]![0]!["text"] = "Open `burst`.");
+        Variant(c => c.StepsOf("home")[0]!["do"] = "Open `burst`.");
 
         await RunAsync(Reports("links-fail"), NewRun() + "\nr\n\n\n\n\nq");
 
-        output.Should().Contain("Open `burst`.\nlinks failed\nrefs: #2 #3\nEnter ok");
+        output.Should().Contain("Do: Open `burst`.\nlinks failed\n\n[Home 1/2 · run 3/4] home.a\n");
         Answers(NewReport("links-fail")).Should().Be("session.a ok,session.b ok,home.a ok");
     }
 
@@ -1425,7 +1449,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         await RunAsync(Reports("undo-latest"), Resume() + "\nuq");
 
-        output.Should().Contain("took back session.new: ok\n\n[Session 1/3 · run 1/5] session.new");
+        output.Should().Contain("took back session.new: ok\n\nDo: Do new.\n\n[Session 1/3 · run 1/5] session.new");
     }
 
     [Fact]
@@ -1443,7 +1467,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AnAreaWhoseChecksAreGone_StillEndsItsAnythingElse_AndUndoesToNothing()
     {
         await RunAsync(Reports("gone"), NewRun() + "\nr\n\nq");
-        Variant(c => c["areas"]![0]!["checks"] = new JsonArray());
+        Variant(c => c.Areas["session"]!["steps"] = new JsonArray());
 
         await RunAsync(Reports("gone"), Resume() + "uuse\nq");
 
@@ -1452,16 +1476,15 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ADoneAreaThatGainsACheck_IsAskedAgain_AndIsListedDoneOnce()
+    public async Task ADoneAreaThatGainsACheck_IsNotOpenedAgain()
     {
-        await RunAsync(Reports("done-twice"), NewRun() + "\nr\n\n\nq");
-        Variant(c => c["areas"]![0]!["checks"]!.AsArray().Add(JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.new", "text": "New", "devices": ["phone"], "blocking": false, "refs": [] }""")));
+        await RunAsync(Reports("done-gains"), NewRun() + "\nr\n\n\nq");
+        Variant(c => c.StepsOf("session").Add(HandsOnFixture.Step("session.new")));
 
-        await RunAsync(Reports("done-twice"), Resume() + "\n\n\nq");
+        await RunAsync(Reports("done-gains"), Resume() + "q");
 
-        var doc = Report(Path.Combine(Reports("done-twice"), "phone"));
-        Answers(doc).Should().Be("session.a ok,session.b ok,session.new ok");
-        doc["areasDone"]!.ToJsonString().Should().Be("""["session"]""");
+        output.Should().NotContain("== Session").And.Contain("== Home (area 2 of 2) ==");
+        Answers(Report(Path.Combine(Reports("done-gains"), "phone"))).Should().Be("session.a ok,session.b ok");
     }
 
     [Fact]
@@ -1616,14 +1639,14 @@ public sealed class WizardTests : IAsyncDisposable
 
         (await RunAsync(Reports("setup-retry"), NewRun() + "\n", Works("fast"), "rq")).Should().Be(0);
 
-        output.Should().Contain("fast failed\n  the setup [\"fast\"] failed\nr try again  s skip area  q stop> r\n  $ scripts/testbed.sh fast\n\n[Session 1/2 · run 1/4] session.a");
+        output.Should().Contain("fast failed\n  the setup [\"fast\"] failed\nr try again  s skip area  q stop> r\n  $ scripts/testbed.sh fast\n\nDo: Do A.\n");
         testbed.Changes.Should().Be("fast,fast,normal,unlock");
     }
 
     [Fact]
     public async Task SAfterAFailedSetup_ResetsFirst_ThenSkipsTheArea()
     {
-        Variant(c => c["areas"]![0]!["setup"] = JsonNode.Parse("""[["fast"], ["due", "mira"]]"""));
+        Variant(c => c.Areas["session"]!["setup"] = JsonNode.Parse("""[["fast"], ["due", "mira"]]"""));
         testbed.Failing.Add("due");
 
         (await RunAsync(Reports("setup-skip"), NewRun() + "\ns\n\n\n\n")).Should().Be(0);
@@ -1695,6 +1718,235 @@ public sealed class WizardTests : IAsyncDisposable
         output.Should().StartWith("  1 Phone\n  2 Laptop\nDevice? ");
     }
 
+    private static void SplitFirstStep(ChecklistFiles files)
+    {
+        var checks = files.StepsOf("session")[0]!["checks"]!.AsArray();
+        checks.Add(JsonNode.Parse(/*lang=json,strict*/ """{ "id": "session.a2", "see": "Check A2.", "devices": ["phone"], "blocking": false }"""));
+    }
+
+    private static void AddConditions(ChecklistFiles files)
+    {
+        files.StepsOf("session").Add(HandsOnFixture.Step("session.dark", "Do dark.", "Night.", "dark"));
+        files.StepsOf("home").Add(HandsOnFixture.Step("home.cut", "Do cut.", "Cut.", "reduce-motion"));
+        files.StepsOf("home").Add(HandsOnFixture.Step("home.dark", "Do home dark.", "Night at home.", "dark"));
+    }
+
+    private const string FirstLegs = "\nr\n\n\n\n\n\n\n";
+
+    [Fact]
+    public async Task AStepWithSeveralChecks_IsShownAndRunOnce_AndEachCheckHasItsOwnAnswer()
+    {
+        Variant(SplitFirstStep);
+
+        await RunAsync(Reports("split"), NewRun() + "\nr\niseen\nwant\n\nq");
+
+        output.Split("Do: Do A.\n").Should().HaveCount(2);
+        output.Should().Contain("[Session 1/3 · run 1/5] session.a  (blocking)\nSee: Check A.\n")
+            .And.Contain("[Session 2/3 · run 2/5] session.a2\nSee: Check A2.\nEnter ok  i issue  s skip  n note  r run again  u undo  q stop> i");
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
+        var phone = Path.Combine(Reports("split"), "phone");
+        Answers(Report(phone)).Should().Be("session.a2 issue,session.a ok");
+        foreach (var check in new[] { "session.a", "session.a2" })
+            Read(Path.Combine(phone, Stem(phone), $"{check}.log")).Should().StartWith("$ scripts/testbed.sh expire-session mira\nexpired 1 of mira's sessions\n$ scripts/testbed.sh logs ");
+    }
+
+    [Fact]
+    public async Task ASkipBeforeTheCommand_LeavesItToTheStepsNextCheck()
+    {
+        Variant(SplitFirstStep);
+
+        await RunAsync(Reports("split-skip"), NewRun() + "\ns\nr\nq");
+
+        output.Should().Contain("session.a2\nSee: Check A2.\nr run  s skip  u undo  q stop> r");
+        Answers(NewReport("split-skip")).Should().Be("session.a skip,session.a2 ok");
+    }
+
+    [Fact]
+    public async Task U_WithinAStep_AsksItsCheckAgain_WithoutTheStep()
+    {
+        Variant(SplitFirstStep);
+
+        await RunAsync(Reports("split-undo"), NewRun() + "\nr\nu\n\nq");
+
+        output.Split("Do: Do A.\n").Should().HaveCount(2);
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
+        Answers(NewReport("split-undo")).Should().Be("session.a ok,session.a2 ok");
+    }
+
+    [Fact]
+    public async Task U_AtAnythingElse_ShowsTheLastStepAgain()
+    {
+        await RunAsync(Reports("else-step"), NewRun() + "\nr\n\nuq");
+
+        output.Should().Contain("took back session.b: ok\n\nDo: Do B.\n\n[Session 2/2 · run 2/4] session.b");
+    }
+
+    [Fact]
+    public async Task AStepsSetup_RunsBeforeItIsShown()
+    {
+        Variant(c => c.StepsOf("session")[1]!["setup"] = JsonNode.Parse("""[["due", "crawl"], ["delete"]]"""));
+
+        await RunAsync(Reports("step-setup"), NewRun() + "\nr\nq");
+
+        testbed.Changes.Should().Be("fast,expire-session mira,due crawl,delete,normal,unlock");
+        output.Should().Contain("  $ scripts/testbed.sh due crawl\n  $ scripts/testbed.sh delete\n\nDo: Do B.\n");
+    }
+
+    [Fact]
+    public async Task AStepsSetupGivenUp_SkipsTheRestOfTheArea_AfterItsReset()
+    {
+        Variant(c => c.StepsOf("session")[1]!["setup"] = JsonNode.Parse("""[["delete"]]"""));
+        testbed.Failing.Add("delete");
+
+        await RunAsync(Reports("step-setup-fails"), NewRun() + "\nr\nrsq");
+
+        output.Should().Contain("  the setup [\"delete\"] failed\nr try again  s skip area  q stop> r\n").And.NotContain("Do: Do B.").And.Contain("== Home (area 2 of 2) ==");
+        testbed.Changes.Should().Be("fast,expire-session mira,delete,delete,normal,unlock");
+        var doc = NewReport("step-setup-fails");
+        Answers(doc).Should().Be("session.a ok,session.b skip");
+        doc["results"]![1]!["reason"]!.GetValue<string>().Should().Be("area skipped");
+        doc["areasDone"]!.ToJsonString().Should().Be("""["session"]""");
+    }
+
+    [Fact]
+    public async Task ChecksThatNeedACondition_AreAskedInItsPass_AfterEveryArea()
+    {
+        Variant(AddConditions);
+
+        (await RunAsync(Reports("passes"), NewRun() + FirstLegs + "\n\n\n\n\n\n\n\n")).Should().Be(0);
+
+        output.Should().Contain("[Home 2/2 · run 4/7] home.b")
+            .And.Contain("Enter done  q stop> \n\n== Reduce Motion ==\nTurn Reduce Motion on.\nEnter start  s skip pass  q stop> \n\n== Reduce Motion, Home (area 1 of 1) ==\nHome's cards.\nStart in: Signed in, on Home\n")
+            .And.Contain("\nDo: Do cut.\n\n[Reduce Motion, Home 1/1 · run 5/7] home.cut\nSee: Cut.\nEnter ok  i issue  s skip  n note  q stop> \n\nTurn Reduce Motion off.\n\n== Dark appearance ==\nSet the device to dark.\n")
+            .And.Contain("== Dark appearance, Session (area 1 of 2) ==").And.Contain("[Dark appearance, Home 1/1 · run 7/7] home.dark")
+            .And.Contain("\n\nSet the device to light.\n\nReport: ");
+        output.Split("Tap around:").Should().HaveCount(3, "a pass asks no Anything else?");
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock,fast,normal,unlock", "an area is set up again in a pass");
+        var doc = NewReport("passes");
+        Answers(doc).Should().Be("session.a ok,session.b ok,home.a ok,home.b ok,home.cut ok,session.dark ok,home.dark ok");
+        Without(doc["results"]![4], "knobs", "build", "answeredAt", "shownAt").Should().Be(
+            /*lang=json,strict*/ """{"id":"home.cut","area":"home","do":"Do cut.","see":"Cut.","blocking":false,"refs":[],"answer":"ok","needs":"reduce-motion"}""");
+        doc["areasDone"]!.ToJsonString().Should().Be("""["session","home"]""");
+    }
+
+    [Fact]
+    public async Task ASkippedPass_RecordsItsUnansweredChecks_AndIsNotOfferedAgain()
+    {
+        Variant(AddConditions);
+
+        await RunAsync(Reports("pass-skip"), NewRun() + FirstLegs + "\n\n\nsq");
+
+        output.Should().NotContain("== Dark appearance, Session").And.NotContain("Set the device to light.");
+        var doc = NewReport("pass-skip");
+        Answers(doc).Should().EndWith("home.cut ok,session.dark skip,home.dark skip");
+        doc["results"]!.AsArray().TakeLast(2).Should().OnlyContain(r => (string)r!["reason"]! == "pass skipped" && (string)r["needs"]! == "dark" && r["shownAt"] == null);
+        doc["finished"].Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AResumedRun_GoesOnInItsPass_AndPassesOverTheAnsweredOnes()
+    {
+        Variant(AddConditions);
+        await RunAsync(Reports("pass-resume"), NewRun() + FirstLegs + "\n\n\n\n\n\nq");
+
+        (await RunAsync(Reports("pass-resume"), Resume() + "\n\n\n")).Should().Be(0);
+
+        output.Should().NotContain("== Session").And.NotContain("== Reduce Motion").And.NotContain("Dark appearance, Session")
+            .And.Contain("== Dark appearance ==\nSet the device to dark.\n").And.Contain("== Dark appearance, Home (area 2 of 2) ==");
+    }
+
+    [Fact]
+    public async Task AnAreaSkippedInAPass_SkipsOnlyItsChecksThere_AndIsNotDone()
+    {
+        Variant(AddConditions);
+        await UnfinishedAsync("pass-area", results: """{"id":"session.a","answer":"ok"},{"id":"session.b","answer":"ok"},{"id":"home.a","answer":"ok"},{"id":"home.b","answer":"ok"},{"id":"home.cut","answer":"ok"}""");
+
+        (await RunAsync(Reports("pass-area"), Resume() + "\ns\n\n")).Should().Be(0);
+
+        var doc = Report(Path.Combine(Reports("pass-area"), "phone"));
+        Answers(doc).Should().EndWith("session.dark skip,home.dark ok");
+        doc["results"]![5]!["reason"]!.GetValue<string>().Should().Be("area skipped");
+        doc["areasDone"].Should().BeNull();
+        testbed.Changes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnAreaSkippedAtItsStart_IsStillAskedInAPass()
+    {
+        Variant(AddConditions);
+
+        await RunAsync(Reports("area-then-pass"), NewRun() + "sss\n\n\nq");
+
+        Answers(NewReport("area-then-pass")).Should().Be("session.a skip,session.b skip,home.a skip,home.b skip,home.cut skip,session.dark ok");
+    }
+
+    [Fact]
+    public async Task U_TakesBackOnlyTheLegsOwnAnswers()
+    {
+        Variant(c =>
+        {
+            AddConditions(c);
+            c.StepsOf("home").Add(HandsOnFixture.Step("home.cut2", "Do cut two.", "Cut two.", "reduce-motion"));
+        });
+
+        await RunAsync(Reports("pass-undo"), NewRun() + FirstLegs + "\n\nu\nuuq");
+
+        output.Should().Contain("home.cut\nSee: Cut.\nEnter ok  i issue  s skip  n note  q stop> ", "nothing of the leg is answered")
+            .And.Contain("took back home.cut: ok\n\nDo: Do cut.\n").And.NotContain("took back home.b");
+        Answers(NewReport("pass-undo")).Should().Be("session.a ok,session.b ok,home.a ok,home.b ok");
+    }
+
+    [Fact]
+    public async Task U_InAResumedPass_TakesBackTheAnswerGivenBeforeTheResume()
+    {
+        Variant(c =>
+        {
+            AddConditions(c);
+            c.StepsOf("home").Add(HandsOnFixture.Step("home.cut2", "Do cut two.", "Cut two.", "reduce-motion"));
+        });
+        await RunAsync(Reports("pass-undo-resumed"), NewRun() + FirstLegs + "\n\n\nq");
+
+        await RunAsync(Reports("pass-undo-resumed"), Resume() + "\n\nuq");
+
+        output.Should().Contain("took back home.cut: ok\n\nDo: Do cut.\n");
+    }
+
+    [Theory]
+    [InlineData("pass skipped")]
+    [InlineData("area skipped")]
+    public async Task AResumedPass_DoesNotOfferToTakeBackItsSkip(string reason)
+    {
+        Variant(AddConditions);
+        await UnfinishedAsync("pass-gains", results: $$"""{"id":"home.old","area":"home","needs":"reduce-motion","answer":"skip","reason":"{{reason}}"}""", areas: """["home"]""");
+
+        await RunAsync(Reports("pass-gains"), Resume() + "s\n\nq");
+
+        output.Should().Contain("home.cut\nSee: Cut.\nEnter ok  i issue  s skip  n note  q stop> q");
+    }
+
+    [Fact]
+    public async Task AnAreaWhoseEveryCheckNeedsACondition_OpensOnlyInItsPass()
+    {
+        Variant(c => c.Areas["home"]!["steps"] = new JsonArray(HandsOnFixture.Step("home.cut", "Do cut.", "Cut.", "reduce-motion")));
+
+        await RunAsync(Reports("only-pass"), NewRun(areas: "2") + "\n\n\n");
+
+        output.Should().NotContain("== Home").And.Contain("== Reduce Motion, Home (area 1 of 1) ==");
+        NewReport("only-pass")["finished"].Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AnAnswerFromBeforeTheSplit_StaysAsItIs_AndItsAreaIsAskedForTheRest()
+    {
+        const string old = /*lang=json,strict*/ """{"id":"session.a","area":"session","text":"Check A: see","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"}""";
+        await UnfinishedAsync("before", results: old);
+
+        await RunAsync(Reports("before"), Resume() + "\n\nq");
+
+        output.Should().NotContain("] session.a").And.Contain("[Session 2/2 · run 2/4] session.b");
+        Report(Path.Combine(Reports("before"), "phone"))["results"]![0]!.ToJsonString().Should().Be(old);
+    }
+
     [Fact]
     public async Task AnUnreadableStatus_StopsTheRun()
     {
@@ -1729,7 +1981,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ARunWithAnInvalidFile_AsksNothing()
     {
-        Variant(c => c["areas"]![1]!["id"] = "session");
+        Variant(c => c.Index["areas"]!.AsArray().Add("session"));
 
         (await RunAsync(Reports("invalid"), NewRun())).Should().Be(1);
 

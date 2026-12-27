@@ -1,3 +1,4 @@
+using Anichron.Tools.Stryker.Runs;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
@@ -21,6 +22,28 @@ public sealed class StrykerLogTests
     [Fact]
     public void TheLastCount_IsTheRuns()
         => StrykerLog.ReTests("2 of 5 mutant result(s) are reused.\nthen\n1 of 9 mutant result(s) are reused.\n").Should().Be(8);
+
+    [Theory]
+    [InlineData("failed", "failed tests", "a page > shows its title", "a burst opens")]
+    [InlineData("timeout", "time limit")]
+    [InlineData("error", "error outside a test")]
+    public void TheFailureTheInstalledStrykerJSLogs_IsReadWithItsKindAndTests(string fixture, string kind, params string[] tests)
+        => StrykerLog.FailureOfInitialRun(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiMutation", $"initial-run-{fixture}.fixture.txt")), 42)
+            .Should().BeEquivalentTo(new InitialRunFailure(kind, tests, 42), options => options.WithStrictOrdering());
+
+    [Fact]
+    public void AFailureInColour_IsReadWithoutIt()
+        => StrykerLog.FailureOfInitialRun("\u001b[91mOne or more tests failed in the initial\u001b[39m test run:\n\t\u001b[1ma page\u001b[22m shows\n\t\tno title\n", 42)
+            !.Tests.Should().Equal("a page shows");
+
+    [Fact]
+    public void OnlyWhatFollowsTheFailuresLine_NamesAFailedTest()
+        => StrykerLog.FailureOfInitialRun("\tan earlier line\n\t\tits detail\nOne or more tests failed in the initial test run:\n\ta page shows\n\t\tno title\n", 42)
+            !.Tests.Should().Equal("a page shows");
+
+    [Fact]
+    public void ARunWhoseInitialRunPassed_HasNoFailure()
+        => StrykerLog.FailureOfInitialRun("Initial test run succeeded. Ran 2 tests\n", 42).Should().BeNull();
 
     [Fact]
     public void ARunThatLoggedNoCount_HasNone()

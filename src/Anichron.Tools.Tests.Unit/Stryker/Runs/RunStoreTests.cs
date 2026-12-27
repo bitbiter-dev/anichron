@@ -87,10 +87,22 @@ public sealed class RunStoreTests : IDisposable
         store.Read().Should().BeEquivalentTo(new RecordedRuns([retest], 0));
     }
 
+    [Fact]
+    public void AFailedInitialRun_IsReadAsItWasSaved()
+    {
+        var run = Run(4);
+        var failed = run with { Steps = [run.Steps[0] with { InitialRunFailure = new InitialRunFailure(InitialRunFailure.FailedTests, ["a page shows"], 42) }] };
+
+        store.Save(failed);
+
+        store.Read().Should().BeEquivalentTo(new RecordedRuns([failed], 0));
+    }
+
     [Theory]
     [InlineData("mergeBase")]
     [InlineData("retest")]
     [InlineData("uncommitted")]
+    [InlineData("initialRunFailure")]
     public void ARecordFromBeforeAnOptionalField_IsStillRead(string field)
     {
         store.Save(Run(4));
@@ -121,7 +133,7 @@ public sealed class RunStoreTests : IDisposable
 
         var step = JsonNode.Parse(File.ReadAllText(Directory.EnumerateFiles(Folder).Single()))!["steps"]![0]!.AsObject();
         step.Select(field => field.Key).Should().Equal(
-            "project", "kind", "whole", "files", "inputs", "phases", "processorSeconds", "machine", "results", "exitCode", "uncommitted");
+            "project", "kind", "whole", "files", "inputs", "phases", "processorSeconds", "machine", "results", "exitCode", "uncommitted", "initialRunFailure");
         step["results"]![0]!.AsObject().Select(field => field.Key).Should().NotContain("tested");
     }
 }
