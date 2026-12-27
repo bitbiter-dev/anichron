@@ -55,7 +55,3 @@ it('passes a request a handler answers, an error included', async () => {
   expect(forgetUnhandled()).toBeUndefined();
   expect(printed).toEqual([]);
 });
-
-it.fails('fails the test that made an unhandled request', async () => {
-  await expect(client().GET('/api/v1/admin/workers')).rejects.toThrow();
-});

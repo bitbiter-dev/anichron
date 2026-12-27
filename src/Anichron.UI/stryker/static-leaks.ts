@@ -12,13 +12,19 @@ interface PlanReady {
 }
 
 export function staticLeaks({ mutantPlans }: PlanReady, root: string) {
-  const places = mutantPlans
-    .map(({ mutant }) => mutant)
-    .filter((mutant) => mutant.static === true && (mutant.coveredBy ?? []).length > 0)
-    .map(
-      (mutant) => `${relative(root, mutant.fileName)}:${String(mutant.location.start.line + 1)}`,
-    );
-  return [...new Set(places)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const testsByPlace = new Map<string, Set<string>>();
+  for (const { mutant } of mutantPlans) {
+    if (mutant.static !== true) continue;
+    const place = `${relative(root, mutant.fileName)}:${String(mutant.location.start.line + 1)}`;
+    for (const test of mutant.coveredBy ?? [])
+      testsByPlace.set(place, (testsByPlace.get(place) ?? new Set()).add(test));
+  }
+  return [...testsByPlace]
+    .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+    .flatMap(([place, tests]) => [
+      `${place}, covered by`,
+      ...[...tests].sort().map((test) => `  ${test}`),
+    ]);
 }
 
 class StaticLeaksReporter {
@@ -29,7 +35,7 @@ class StaticLeaksReporter {
     if (leaks.length === 0) return;
     console.error(
       [
-        'code ran outside a test (a request, timer or callback outliving it), so these static mutants would rerun the whole suite:',
+        'tests cover these static mutants, so each would rerun the whole suite:',
         ...leaks.map((leak) => `  ${leak}`),
       ].join('\n'),
     );
