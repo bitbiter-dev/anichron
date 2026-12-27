@@ -21,7 +21,4 @@ internal sealed record RecordedStep(string Project, string Kind, PhaseMarkers Ma
 
     /// <summary>Tells, once it has ended, why its initial test run failed, or <c>null</c> when it did not.</summary>
     public Func<InitialRunFailure?> InitialRunFailure { get; init; } = () => null;
-
-    /// <summary>Where its output goes when no run is recorded, or <c>null</c> for this process's own.</summary>
-    public TextWriter? Unrecorded { get; init; }
 }

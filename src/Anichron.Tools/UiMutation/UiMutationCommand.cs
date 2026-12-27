@@ -45,7 +45,7 @@ internal static class UiMutationCommand
             ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
             ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
             ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, seams.Recorder, output, log, ct),
-            ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, output, log, ct),
+            ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, log, ct),
             ["plan", ..] => await PlanAsync(
                 Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths, ct), output),
             ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
@@ -98,7 +98,7 @@ internal static class UiMutationCommand
         return status != 0 ? status : 1;
     }
 
-    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter output, TextWriter log, CancellationToken ct)
+    private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter log, CancellationToken ct)
     {
         var measurement = stryker.Measurement;
         var (checkedPlan, number) = await ShardPlan.CheckAsync(plan, shard, stryker.Paths, stryker.Scripts, ct);
@@ -106,10 +106,9 @@ internal static class UiMutationCommand
         if (checkedPlan.Full)
             measurement.Baseline.Discard();
         await measurement.NoteDriftAsync(await measurement.KnownCommitAsync(), log);
-        await using var logged = new StringWriter();
         var status = await stryker.MeasureAsync(
-            StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), stryker.Pass with { Unrecorded = new TeeWriter(output, logged) });
-        measurement.Baseline.RecordReTests(StrykerLog.ReTests(logged.ToString()));
+            StrykerArguments.Shard(checkedPlan, number), file => checkedPlan.Owns(number, file), stryker.Pass);
+        measurement.Baseline.RecordReTests(stryker.ReTests);
         if (measurement.Baseline.WrittenSincePinned)
         {
             await stryker.TallyHintsAsync(file => checkedPlan.Owns(number, file));
@@ -177,6 +176,9 @@ internal static class UiMutationCommand
         public UiPaths Paths => paths;
 
         public Measurement Measurement => measurement;
+
+        /// <summary>The mutants re-tested, by the last count a pass logged; <c>null</c> when none did.</summary>
+        public int? ReTests { get; private set; }
 
         /// <summary>A pass as the recorder takes it, its scope left out.</summary>
         public RecordedStep Pass => new(UiPaths.Project, MutationStep.Mutation, StrykerLog.Phases)
@@ -267,6 +269,7 @@ internal static class UiMutationCommand
                 pass with { InitialRunFailure = Failure },
                 shown => scripts.StrykerAsync(paths, arguments, new TeeWriter(shown ?? output, logged), seed, ct),
                 ct);
+            ReTests = StrykerLog.ReTests(logged.ToString()) ?? ReTests;
             if (Failure() is { } failure)
                 await log.WriteLineAsync($"the initial test run failed: {string.Join("; ", [failure.Kind, .. failure.Tests])}; shuffle seed: {failure.Seed}");
             return status;

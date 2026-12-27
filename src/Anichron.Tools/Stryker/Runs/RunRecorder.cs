@@ -46,7 +46,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
 
     /// <summary>
     /// Runs <paramref name="command"/> as a step of the open run, and returns its exit code. Its output goes through the
-    /// writer it is given, or outside a recorded run to the step's <see cref="RecordedStep.Unrecorded"/>.
+    /// writer it is given, which is <c>null</c> outside a recorded run.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="command">Runs it.</param>
@@ -54,7 +54,7 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
     public async Task<int> StepAsync(RecordedStep step, Func<TextWriter?, Task<int>> command, CancellationToken ct)
     {
         if (recording is not { } open)
-            return await command(step.Unrecorded);
+            return await command(null);
 
         var pathspecs = await TryAsync(() => Task.FromResult(step.Inputs()));
         var compared = step.Compared is { } listed ? await TryAsync(() => Task.FromResult(listed())) : null;
@@ -78,10 +78,11 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
             var inputs = before is not null && exitCode is not null && await FingerprintAsync(CancellationToken.None) == before ? before : null;
             var uncommittedAfter = await UncommittedAsync(CancellationToken.None);
             var results = readResults is null ? null : await TryAsync(() => Task.FromResult(readResults()));
+            var failure = await TryAsync(() => Task.FromResult(step.InitialRunFailure()!));
             var recorded = new MutationStep(
                 step.Project, step.Kind, step.Whole, step.Files, inputs, spent, used, await samples ?? [], results ?? [], exitCode,
                 uncommitted is null || uncommittedAfter is null ? null : [.. uncommitted.Union(uncommittedAfter).Order(StringComparer.Ordinal)],
-                step.InitialRunFailure());
+                failure);
             await SaveAsync(open, open.Run with { Steps = [.. open.Run.Steps, recorded] });
         }
 

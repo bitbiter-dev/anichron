@@ -27,7 +27,8 @@ async function renderMotion() {
 
 const motion = () => screen.getByRole('region', { name: 'Motion' });
 
-const replayedToasts = () => screen.queryAllByRole('alertdialog');
+const replayedToasts = () =>
+  screen.queryAllByRole('alertdialog').filter((toast) => !motion().contains(toast));
 
 const replay = async (name: string) => {
   await user().click(within(motion()).getByRole('button', { name: `Replay ${name}` }));
