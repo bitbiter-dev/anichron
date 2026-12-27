@@ -377,7 +377,7 @@ public sealed class MagickImageDecoderTests
     [InlineData(12, "link")]
     public async Task DecodeAsync_RgbJpegWhoseProfileCannotBeApplied_DecodesWithoutAProfileAsync(int offset, string part)
     {
-        var jpeg = WithProfilePart(RgbJpeg(), offset, System.Text.Encoding.ASCII.GetBytes(part));
+        var jpeg = WithProfilePart(RgbJpeg(), offset, Encoding.ASCII.GetBytes(part));
 
         using var image = await DecodeAsync(jpeg);
 
@@ -390,7 +390,7 @@ public sealed class MagickImageDecoderTests
     [InlineData(128, "\0\0\0\0")]
     public async Task DecodeAsync_CmykJpegWhoseProfileCannotBeApplied_ComesOutInSrgbAsOneWithoutAProfileAsync(int offset, string part)
     {
-        var jpeg = WithProfilePart(CmykJpeg(tagged: true), offset, System.Text.Encoding.ASCII.GetBytes(part));
+        var jpeg = WithProfilePart(CmykJpeg(tagged: true), offset, Encoding.ASCII.GetBytes(part));
         using var untagged = new MagickImage(CmykJpeg(tagged: true));
         untagged.RemoveProfile("icc");
 
