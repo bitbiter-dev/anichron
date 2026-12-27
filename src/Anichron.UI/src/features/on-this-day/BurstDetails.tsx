@@ -8,7 +8,7 @@ import { motionTiming } from '../../shared/ui/motion-timing';
 import { PlayerDialog } from '../../shared/ui/PlayerDialog';
 import { ReturnButton } from '../../shared/ui/ReturnButton';
 import { tv } from '../../shared/ui/tv';
-import { useDotWindow } from './burst-dots';
+import { dotWindow } from './burst-dots';
 import type { ShownMemory } from './shown-memory';
 import { useMemoryActions } from './use-memory-actions';
 import { useBurstDetails } from './use-burst-details';
@@ -63,7 +63,7 @@ function Details({ shown, close, interactions }: Omit<BurstDetailsProps, 'open'>
 }
 
 function BurstDots({ place, count }: { place: number; count: number }) {
-  const { shown, offset, dots } = useDotWindow(place, count);
+  const { shown, offset, dots } = dotWindow(place, count);
   return (
     <div
       aria-hidden
