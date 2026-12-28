@@ -83,6 +83,15 @@ function currentTabs() {
     .map((link) => link.getAttribute('aria-label'));
 }
 
+const knob = (options = {}) =>
+  within(screen.getByRole('navigation', options)).queryByTestId('tab-knob');
+
+const placeOf: Record<string, string> = {
+  Today: 'translateX(0%)',
+  Settings: 'translateX(100%)',
+  Admin: 'translateX(200%)',
+};
+
 const screens = [
   {
     path: '/',
@@ -98,6 +107,7 @@ describe('the lit bottom-bar tab', () => {
     const { container } = await open(shown);
 
     expect(currentTabs()).toEqual([tab]);
+    expect(knob()).toHaveStyle({ transform: placeOf[tab] });
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -114,6 +124,7 @@ describe('the lit bottom-bar tab', () => {
         .getAllByRole('link', { hidden: true, current: 'page' })
         .map((link) => link.getAttribute('aria-label')),
     ).toEqual(['Today']);
+    expect(knob({ hidden: true })).toHaveStyle({ transform: placeOf.Today });
     expect(await axeResults(container)).toHaveNoViolations();
   });
 });
@@ -275,8 +286,6 @@ describe('a bottom-bar tab tap', () => {
     expect(at(router)).toEqual(before);
   });
 });
-
-const knob = () => within(screen.getByRole('navigation')).queryByTestId('tab-knob');
 
 describe('the tab knob', () => {
   it.each([

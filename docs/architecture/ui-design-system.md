@@ -189,7 +189,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
   - `contrast.ts` evaluates the tokens' own declarations, with `--glass-opacity` as the app sets it, an `oklch()` clipped to sRGB.
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
-- **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
+- **VoiceOver**: a screen's hands-on checks (`tools/hands-on/README.md`, "A test or a check") cover these points:
   1. Every control announces its role, name and state.
   2. A field announces its label, and its error when it has one.
   3. An alert that appears is announced without moving focus.

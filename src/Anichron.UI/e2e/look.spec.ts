@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { admin, createAccount, mediaUser, signInPage } from './accounts';
+import { today } from './story';
 import { surface } from './surfaces';
+import { homeHeadline } from '../src/test/home';
 import { expect, test, type Capture } from './test';
 import { anyText, blank, text } from './locale';
 
@@ -103,6 +105,15 @@ const tabTo = async (page: Page, target: Locator) => {
   throw new Error('Tab never reached the control');
 };
 
+const ringShows = (control: Locator) =>
+  control.evaluate((element) =>
+    [element, ...element.querySelectorAll('*')].some((part) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(part);
+      const photoRing = getComputedStyle(part, '::after').boxShadow;
+      return `${outlineStyle} ${outlineWidth}` === 'solid 2px' || photoRing.includes('2px inset');
+    }),
+  );
+
 const label = (control: Locator) => control.locator('xpath=ancestor::label[1]');
 
 const corner = (locator: Locator) => style(locator, 'border-top-left-radius');
@@ -171,6 +182,45 @@ test('a tile draws the ring inside the photo, over a line in the page colour', a
   expect(shadow).toContain(`${ink} 0px 0px 0px 2px inset`);
   expect(shadow).toMatch(/ 0px 0px 0px 4px inset$/);
 });
+
+for (const { path, title, credentials, links } of [
+  { path: '/', title: homeHeadline, credentials: mediaUser, links: 'card and days' },
+  {
+    path: '/settings',
+    title: text('settings.title'),
+    credentials: mediaUser,
+    links: 'stacks and rows',
+  },
+  { path: '/admin', title: text('admin.title'), credentials: admin, links: 'rows and links' },
+]) {
+  test(`${path} rings its ${links} under the keyboard, and none of them under a press`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: today });
+    await signInPage(page, credentials);
+    await page.goto(path);
+    const main = page.getByRole('main');
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeAttached();
+    await expect(main).not.toHaveAttribute('aria-busy', 'true');
+    await expect(main.getByRole('link').nth(1)).toBeVisible();
+    const controls = await main.getByRole('link').all();
+
+    await page.keyboard.press('Tab');
+    for (const control of controls) {
+      await control.focus();
+      expect(await ringShows(control), await control.innerText()).toBe(true);
+    }
+
+    for (const control of controls) {
+      await control.hover();
+      await page.mouse.down();
+      expect(await ringShows(control), await control.innerText()).toBe(false);
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    await expect(page).toHaveURL(path);
+  });
+}
 
 test('every login control is at least 44 px tall', async ({ page }) => {
   await page.goto('/login');

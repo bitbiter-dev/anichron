@@ -26,7 +26,7 @@ const toastActionStyles = tv({
 });
 
 const shellStyles =
-  'pt-2 outline-none data-leaving:pointer-events-none data-leaving:overflow-hidden';
+  'toast-width pt-2 outline-none data-leaving:pointer-events-none data-leaving:overflow-hidden';
 
 const regionStyles = tv({
   base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center px-4 outline-none',

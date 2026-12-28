@@ -67,6 +67,10 @@ test('a password changed from settings goes home with a toast', async ({ page, r
     })
     .toBeLessThanOrEqual((bar?.y ?? 0) - 12);
   expect(await offCentre(page.getByText(toast))).toBeLessThanOrEqual(1);
+  const card = page.getByRole('alertdialog', { name: toast });
+  await expect(card.getByRole('button')).toHaveCount(0);
+  const pill = await page.getByTestId('tab-pill').boundingBox();
+  expect((await card.boundingBox())?.width).toBeGreaterThan(pill?.width ?? Infinity);
   await expect(page).toHaveURL('/');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: text('settings.title') })).toBeVisible();
