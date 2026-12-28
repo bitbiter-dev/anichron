@@ -29,8 +29,7 @@ internal static class ProjectReports
 
     /// <summary>Whether a download that should have matched several artifacts matched one, whose folder names no run.</summary>
     /// <param name="parts">Where the artifacts were downloaded.</param>
-    /// <param name="planned">How many runs were planned.</param>
-    public static bool ArrivedAlone(string parts, int planned) => planned > 1 && File.Exists(Path.Combine(parts, FileName));
+    public static bool ArrivedAlone(string parts) => File.Exists(Path.Combine(parts, FileName));
 
     /// <summary>The names as <c>name=value</c> lines for <c>$GITHUB_OUTPUT</c>.</summary>
     public static IEnumerable<string> Lines() => [$"parts={Pattern}"];

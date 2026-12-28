@@ -52,6 +52,8 @@ public sealed class DodGitPortTests : IAsyncLifetime
         (await git.ListAsync(IDodGit.WorkingTree, "docs", Ct)).Should().Equal("docs/new.txt");
         (await git.ShowAsync(IDodGit.WorkingTree, "shared.txt", Ct)).Should().Be("changed\n");
         (await git.ShowAsync(IDodGit.WorkingTree, "feature.txt", Ct)).Should().BeNull();
+        (await git.ListAsync("HEAD", ".", Ct)).Should().Equal(".gitignore", "feature.txt", "shared.txt");
+        (await git.ShowAsync("HEAD", "shared.txt", Ct)).Should().Be("one\n");
     }
 
     [Fact]

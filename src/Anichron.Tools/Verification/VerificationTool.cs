@@ -31,7 +31,7 @@ internal static class VerificationTool
         string[] targets = [.. own.Where(argument => argument != "--fix")];
         if (targets.FirstOrDefault(target => target.StartsWith('-')) is { } unknown)
             throw new ToolStopException($"unknown option {unknown}; a flag of the check's own command goes after --", 2);
-        IReadOnlyList<string[]> runs = check.Targets == Targets.Project && targets.Length > 1 ? [.. targets.Select(target => new[] { target })] : [targets];
+        IReadOnlyList<string[]> runs = check.Targets == Targets.Project && targets.Length > 0 ? [.. targets.Select(target => new[] { target })] : [targets];
         CheckCall[] calls = [.. runs.Select(run => CheckCall.Of(check, own.Contains("--fix"), run, flags, root, seams.WorkingDirectory))];
         return await runner.RecordAsync(false, () => EachAsync(runner, check.Name, calls, ct), ct);
     }

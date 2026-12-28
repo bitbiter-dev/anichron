@@ -29,6 +29,7 @@ public sealed class CheckRunnerTests : IAsyncLifetime
 
     [Theory]
     [InlineData("lint", "[light] ui: eslint .")]
+    [InlineData("test", "[light] .: dotnet test --solution src")]
     [InlineData("types", "[] .: tsc")]
     [InlineData("e2e", "[heavy] .: playwright")]
     [InlineData("mutation", "[] .: until it stops: <checkout>/scripts/mutation-changed.sh")]
@@ -48,6 +49,17 @@ public sealed class CheckRunnerTests : IAsyncLifetime
         (await scene.VerifyInAsync("ui/src", "lint", "--fix", "a.ts", "--", "--quiet")).Should().Be(0);
 
         scene.Ran.Should().Equal("[] ui: eslint --fix src/a.ts --quiet");
+    }
+
+    [Fact]
+    public async Task SeveralFiles_AreCheckedInOneRun()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("ui/b.ts");
+
+        (await scene.VerifyAsync("lint", "ui/a.ts", "ui/b.ts")).Should().Be(0);
+
+        scene.Ran.Should().Equal("[] ui: eslint a.ts b.ts");
     }
 
     [Fact]

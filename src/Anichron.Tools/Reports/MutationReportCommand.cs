@@ -168,7 +168,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         var missing = located.Where(run => !File.Exists(run.Report)).Select(run => run.Name).ToList();
         if (missing.Count > 0)
         {
-            throw new ToolStopException(ProjectReports.ArrivedAlone(parts, runs.Count)
+            throw new ToolStopException(ProjectReports.ArrivedAlone(parts)
                 ? $"one mutation report arrived, without its name, of: {string.Join(' ', missing)}"
                 : $"no mutation report from: {string.Join(' ', missing)}");
         }
