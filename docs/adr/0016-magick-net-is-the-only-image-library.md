@@ -27,7 +27,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 
 - **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. AVIF stills (major brand `avif`) are read as `MagickFormat.Avif`. Anything else, an animated AVIF (`avis`) and every vector or script format included, is `UnreadableImageException` before a coder sees it.
 - **A pixel budget:** a picture whose header declares more than `MagickImageDecoder.PixelBudget` is `UnreadableImageException` before it is decoded. Sizes the header ping misses count too: a HEIF's coded size (`HeifCodedSize`) and composed canvas (`HeifCanvasSize`), and a TIFF's tile size (`TiffDirectory`).
-  - What could hide a size is refused the same way, before the ping: a HEIF with no coded size, a composed canvas that cannot be found or more items than libheif reads (`HeifCanvasSize.ItemLimit`), and a TIFF with more samples per pixel than `TiffDirectory.SampleLimit`.
+  - What could hide a size is refused the same way, before the ping: a HEIF with no coded size, a composed canvas that cannot be found or more items than libheif reads (`HeifItemList.ItemLimit`), and a TIFF with more samples per pixel than `TiffDirectory.SampleLimit`.
   - A TIFF's largest tile or strip is bounded in bytes too (`TiffDirectory.ByteBudget`), so large samples cannot multiply it. Magick holds a tile as wide as the picture, so it counts so. libtiff replaces some invalid tags with a default, so an invalid one counts as the largest value.
   - A JPEG's scans times its pixels stay under `ImageCompleteness.ScanBudget`, which leaves room for an ordinary progressive JPEG at the full pixel budget.
   - A BMP that holds a whole JPEG or PNG (`BmpHeader`) is off the allow-list, because the header ping itself would decode it.
@@ -36,7 +36,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 - **A memory allowance:** the pixel budget bounds one picture, and `PictureMemory` all those `MagickImageDecoder` decodes at once in a Worker (`Worker:PictureMemoryGigabytes`). A decode reserves its estimate first, and its `UprightImage` returns it. Compact previews and burst checks read small proxies and stay outside.
   - Reservations are granted strictly in arrival order, so no picture waits forever. One estimated above the allowance takes all of it and decodes alone; none is refused.
   - The estimates (`MagickImageDecoder.Kind`) are measured in the Worker's image, because Magick's own memory limit does not cover what libheif, libjpeg and libtiff hold. Measure them again when a Magick.NET update changes a decoder.
-  - A HEIF's estimate follows the codecs its items name (`HeifCodec`), whatever its brand. The largest counts unless they are all HEVC.
+  - A HEIF's estimate follows its codec (`HeifCodec`), never its brand.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
   - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
   - `EmbeddedMetadata` reads the orientation from what was taken out, and a colour profile that only a Photoshop block holds. It owns their precedence, except that of a PNG's own texts (`PngMetadata`). Of several texts, segments or blocks that say the same, it reads one.
@@ -44,7 +44,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
 - **Metadata is read in one place:** ingestion and burst detection read a file through `MediaMetadata` (`metadata-is-read-in-one-place`).
   - Of a picture it reads only the fields the Worker uses, each once: the first of several wins, and for XMP and IPTC the first that holds a date. A new field joins the allow-list in `ExifFields` or `PictureDirectories`.
-  - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifCanvasSize.ItemLimit`.
+  - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemList.ItemLimit`.
   - A picture is read by what its bytes are. One that holds a video, or a format off the list, has no metadata.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
   - A TIFF's tiles are checked (`ImageCompleteness.EnsureTiff`), because Magick drops libtiff's error on a cut tile and leaves it black.

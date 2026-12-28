@@ -12,13 +12,10 @@ internal static class HeifCanvasSize
     private const int overlaySizeAt = 10;
     private const int longestHeader = overlaySizeAt + 8;
 
-    /// <summary>The most items libheif reads from a file.</summary>
-    internal const int ItemLimit = 1000;
-
     /// <summary>The pixels of the largest canvas; 0 when no image is composed.</summary>
     /// <param name="file">The whole file.</param>
     /// <exception cref="UnreadableImageException">
-    /// A composed image's canvas cannot be found, the file lists more items than <see cref="ItemLimit"/>, or a box is smaller
+    /// A composed image's canvas cannot be found, the file lists more items than <see cref="HeifItemList.ItemLimit"/>, or a box is smaller
     /// than its header.
     /// </exception>
     /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
@@ -27,7 +24,7 @@ internal static class HeifCanvasSize
         try
         {
             var largest = 0ul;
-            foreach (var meta in IsoBox.Named(file, "meta"u8))
+            foreach (var meta in IsoBox.ContentsOf(file, "meta"u8))
                 largest = Math.Max(largest, LargestCanvas(IsoBox.AfterVersion(meta), file));
             return largest;
         }
@@ -46,14 +43,14 @@ internal static class HeifCanvasSize
 
         int[] kinds = [gridSizeAt, overlaySizeAt];
 
-        var itemData = IsoBox.Named(meta, "idat"u8);
-        foreach (var locations in IsoBox.Named(meta, "iloc"u8))
+        var itemData = IsoBox.ContentsOf(meta, "idat"u8);
+        foreach (var locations in IsoBox.ContentsOf(meta, "iloc"u8))
         {
             var reader = new SequentialByteArrayReader(locations);
             var layout = HeifLocationLayout.Read(reader);
             var items = layout.ReadItemNumber(reader);
-            if (items > ItemLimit)
-                throw TooManyItems();
+            if (items > HeifItemList.ItemLimit)
+                throw HeifItemList.TooManyItems();
 
             for (; items > 0; items--)
             {
@@ -123,9 +120,6 @@ internal static class HeifCanvasSize
         reader.Skip(sizeAt - 2);
         return wide ? (ulong)reader.GetUInt32() * reader.GetUInt32() : (ulong)reader.GetUInt16() * reader.GetUInt16();
     }
-
-    internal static UnreadableImageException TooManyItems()
-        => new($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
 
     private static UnreadableImageException Unreadable(Exception? cause = null)
         => new("The canvas of a composed HEIF image cannot be read.", cause!);

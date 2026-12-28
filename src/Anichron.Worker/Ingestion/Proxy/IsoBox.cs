@@ -38,7 +38,7 @@ internal static class IsoBox
     /// <param name="wanted">The four characters of the type.</param>
     /// <exception cref="IncompleteImageException">A box ends after <paramref name="boxes"/> do.</exception>
     /// <exception cref="UnreadableImageException">A box is smaller than its header.</exception>
-    public static List<byte[]> Named(ReadOnlySpan<byte> boxes, ReadOnlySpan<byte> wanted)
+    public static List<byte[]> ContentsOf(ReadOnlySpan<byte> boxes, ReadOnlySpan<byte> wanted)
     {
         var found = new List<byte[]>();
         while (TryTake(ref boxes, out var type, out var content))
