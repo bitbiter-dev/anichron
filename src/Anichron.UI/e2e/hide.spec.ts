@@ -1,13 +1,12 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
-import { bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
+import { assetsOfDay, bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
 import { hiddenName, memoryName, text } from './locale';
 import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
 type Asset = components['schemas']['AssetDto'];
-type OnThisDay = components['schemas']['OnThisDayDto'];
 
 const storyOf2025 = `/day/${mediaDay}?year=2025`;
 
@@ -39,15 +38,6 @@ async function press(page: Page, scope: Locator, name: string) {
   const saved = interactionSaved(page);
   await scope.getByRole('button', { name, exact: true }).click();
   expect((await saved).ok()).toBe(true);
-}
-
-async function assetsOfDay(request: APIRequestContext, token: string) {
-  const day = await request.get('/api/v1/flashbacks/on-this-day', {
-    headers: bearer(token),
-    params: { date: mediaDay },
-  });
-  expect(day.status(), await day.text()).toBe(200);
-  return ((await day.json()) as OnThisDay).years.flatMap((year) => year.assets);
 }
 
 async function burstFrames(request: APIRequestContext) {

@@ -88,7 +88,7 @@ Open http://localhost:8080 and sign in as `admin`. The rest: **[self-hosting gui
 
 ## Supported browsers
 
-[Baseline Widely available](https://web.dev/baseline) ([ADR 0027](docs/adr/0027-the-ui-supports-baseline-widely-available.md)), resolved from the browserslist query in [`package.json`](src/Anichron.UI/package.json).
+[Baseline Widely available](https://web.dev/baseline) ([ADR 0027](docs/adr/0027-the-ui-supports-baseline-widely-available.md)), resolved from the browserslist query in [`package.json`](src/Anichron.UI/package.json), and Firefox for iOS.
 
 <!-- browser-support:start -->
 | | Browser | Oldest supported |
@@ -100,6 +100,7 @@ Open http://localhost:8080 and sign in as `admin`. The rest: **[self-hosting gui
 | <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/edge/edge_48x48.png" alt="" width="24" height="24"> | Edge | 125 |
 | <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox | 127 |
 | <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox for Android | 127 |
+| <img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox_48x48.png" alt="" width="24" height="24"> | Firefox for iOS | Current version, on iOS 17.5 or later |
 <!-- browser-support:end -->
 
 ## Documentation

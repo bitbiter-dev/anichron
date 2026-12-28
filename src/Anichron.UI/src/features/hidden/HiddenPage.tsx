@@ -116,7 +116,7 @@ function SectionView({ section, screen }: SectionViewProps) {
     <LeavingSection id={section.id} labelledBy={id} className="group flex flex-col gap-2">
       <h2
         id={id}
-        className="flex items-center self-start font-semibold group-first:relative group-first:z-2 group-first:min-h-(--select-row-height)"
+        className="flex items-center self-start font-semibold group-first:min-h-(--select-row-height)"
       >
         {t(section.heading.key, { ...section.heading, formatParams: monthFormat() })}
       </h2>

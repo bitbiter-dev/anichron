@@ -1,11 +1,17 @@
 import i18next, { type ParseKeys } from 'i18next';
 import { takenFormat } from '../src/features/hidden/hidden';
+import de from '../src/i18n/locales/de.json' with { type: 'json' };
 import en from '../src/i18n/locales/en.json' with { type: 'json' };
 
 const i18n = i18next.createInstance();
-void i18n.init({ lng: 'en', resources: { en: { translation: en } }, initAsync: false });
+void i18n.init({
+  lng: 'en',
+  resources: { en: { translation: en }, de: { translation: de } },
+  initAsync: false,
+});
 
 export const text = i18n.getFixedT('en');
+export const germanText = i18n.getFixedT('de');
 
 const escaped = (literal: string) => literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
