@@ -204,16 +204,21 @@ const contextImports = (message) => [
   { name: '@tanstack/react-router', importNames: ['useRouteContext'], message },
 ];
 const adminCall =
-  'An admin data call goes through the client it is handed, a Client<AdminPaths> (src/api/admin/paths.ts), which knows only the admin paths (ADR 0033).';
+  'An admin data call goes through the client it is handed, a Client<AdminPaths> (src/api/admin/paths.ts), which knows only the admin paths (ADR 0033). A cast could name another path, so only those to the types in adminCasts (eslint.config.js) pass.';
 const adminCallImports = [
   { regex: '(^|/)generated/v1(\\.[a-z]+)*$', importNames: ['paths'], message: adminCall },
   { regex: '(^|/)session(\\.[a-z]+)*$', importNames: ['createSession'], message: adminCall },
 ];
 const cast = ':matches(TSAsExpression, TSTypeAssertion)';
+const adminCasts = [
+  'type="TSStringKeyword"',
+  'typeName.name=/^(const|WorkItem|WorkItemGroup)$/',
+  'elementType.typeName.name="WorkItemGroup"',
+];
 const adminCallSyntax = [
   'TSImportType',
   ...loads('/session/'),
-  `${cast}[typeAnnotation.type=/^TS(Never|Unknown|Any)Keyword$/]`,
+  `${cast}${adminCasts.map((type) => `:not([typeAnnotation.${type}])`).join('')}`,
   `${cast}[typeAnnotation.typeName.name!="const"] > :matches(Literal, TemplateLiteral).expression`,
   `CallExpression[callee.object.name="client"] > ${cast}.arguments`,
 ].map(only(adminCall));
@@ -343,7 +348,7 @@ const e2eText = [
 ].map((selector) => ({
   selector,
   message:
-    'An E2E check reads what the user sees from the catalog through text(...) from e2e/locale.ts.',
+    'An E2E check reads what the user sees from the catalog through text(...) from e2e/locale.ts. Of the texts held apart from their use, lint sees only a capitalised phrase in a constant; the others are left to review.',
 }));
 
 export default defineConfig([

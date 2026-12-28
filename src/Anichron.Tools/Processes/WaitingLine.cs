@@ -28,7 +28,7 @@ internal static class WaitingLine
     {
         var turns = ahead.Select(run => run.Turn).OfType<Turn>().ToList();
         var labelled = turns.Count(turn => turn.Labelled);
-        var waiting = ahead.Skip(machineLock.Slots).Select(run => run.Turn).OfType<Turn>().Where(turn => turn.Kind == TurnKind.Sweep);
+        var waiting = ahead.Skip(machineLock.Slots).Select(run => run.Turn).OfType<Turn>().Where(turn => turn is { Kind: TurnKind.Sweep, Started: false });
         var overtook = turns.Where(turn => turn.Arrived > own.Arrived).Union(waiting).Count(turn => turn.Labelled == own.Labelled && turn.Kind != own.Kind);
         var place = $"{Start(machineLock.Name)}, behind {Number(ahead.Count)}, held by process {Number(ahead[0].ProcessId)}: {holding}";
         return string.Join("; ", ((string?[])[place, Labelled(labelled), Overtaken(own, overtook, zone)]).OfType<string>());

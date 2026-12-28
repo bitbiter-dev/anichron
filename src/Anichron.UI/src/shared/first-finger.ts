@@ -23,7 +23,6 @@ export function createFirstFinger() {
   };
 
   return {
-    isOther,
     listen: listenToFirst,
     attach: () => {
       const stops = [

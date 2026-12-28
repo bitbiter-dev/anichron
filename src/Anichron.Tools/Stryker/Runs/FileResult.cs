@@ -13,9 +13,13 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="Tests">The tests that cover them, summed over the mutants.</param>
 /// <param name="Seconds">How long their tests ran, summed over the mutants, or <c>null</c> when the report measures none.</param>
 /// <param name="Pending">How many the run had not finished with.</param>
-/// <param name="KillerSets">Which tests its detected mutants depend on, or <c>null</c> for a UI run's file.</param>
+/// <param name="KillerSets">
+/// Which tests its detected mutants depend on, or <c>null</c> for a UI run's file and for a record whose
+/// <c>killerSets</c> left some sets out.
+/// </param>
 internal sealed record FileResult(
-    string File, int Killed, int Survived, int Uncovered, int TimedOut, int Errored, int Tests, double? Seconds = null, int Pending = 0, KillerSets? KillerSets = null)
+    string File, int Killed, int Survived, int Uncovered, int TimedOut, int Errored, int Tests, double? Seconds = null, int Pending = 0,
+    [property: JsonPropertyName("distinctKillerSets")] KillerSets? KillerSets = null)
 {
     [JsonIgnore]
     public int Tested => Killed + Survived + TimedOut + Errored;

@@ -129,7 +129,21 @@ public sealed class ChecksTests : IDisposable
 
         var read = () => Checks.ReadAsync(index, testbed, TestContext.Current.CancellationToken);
 
-        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{file} is not valid JSON");
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{file} cannot be read: ?*");
+    }
+
+    [Theory]
+    [InlineData("checks.json", /*lang=json,strict*/ """{ "devices": {}, "devices": {} }""", "devices")]
+    [InlineData("areas/home.json", /*lang=json,strict*/ """{ "steps": [{ "wait": 1, "wait": 2 }] }""", "wait")]
+    public async Task AFileWithAFieldTwice_IsRefusedByItsNameAndTheFields(string name, string content, string field)
+    {
+        var index = HandsOnFixture.Files().WriteTo(folder.Path);
+        var file = Path.Combine(folder.Path, name);
+        await File.WriteAllTextAsync(file, content, TestContext.Current.CancellationToken);
+
+        var read = () => Checks.ReadAsync(index, testbed, TestContext.Current.CancellationToken);
+
+        (await read.Should().ThrowAsync<ToolStopException>()).WithMessage($"{file} cannot be read: *{field}*");
     }
 
     [Fact]
@@ -232,6 +246,67 @@ public sealed class ChecksTests : IDisposable
         => Validate(f => f.CheckOf("home", 0).AsObject().Remove("see")).Should().Equal("check home.a: see is missing or not a string");
 
     [Fact]
+    public void AFieldTheFormatDoesNotList_Fails()
+        => Validate(f =>
+            {
+                f.Index["group"] = new JsonObject();
+                f.Index["conditions"]![0]!["needs"] = "dark";
+                f.Areas["home"]!["wait"] = 3;
+                f.StepsOf("home")[0]!["see"] = "It shows.";
+                f.CheckOf("home", 0)["blockng"] = false;
+                f.CheckOf("home", 1)["need"] = "dark";
+            })
+            .Should().Equal(
+                "index: unknown field group",
+                "condition reduce-motion: unknown field needs",
+                "area home: unknown field wait",
+                "area home, step 1: unknown field see",
+                "check home.a: unknown field blockng",
+                "check home.b: unknown field need");
+
+    [Fact]
+    public void EveryFieldTheFormatLists_Passes()
+        => Validate(f =>
+            {
+                var home = f.Areas["home"]!;
+                home["devices"] = new JsonArray("both");
+                home["refs"] = new JsonArray("#7");
+                home["blocking"] = true;
+                home["setup"] = new JsonArray();
+                home["reset"] = new JsonArray();
+                home["steps"] = JsonNode.Parse(
+                    """
+                    [{ "do": "Look.", "devices": ["phone"], "refs": [], "blocking": false, "setup": [["delete"]], "command": ["unlock"], "wait": 3, "checks": [
+                      { "id": "home.a", "see": "It shows.", "devices": ["laptop"], "refs": ["#8"], "blocking": true, "needs": "dark", "notCovered": "Takes hours." }] }]
+                    """);
+            })
+            .Should().BeEmpty();
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\" \"")]
+    public void ANotCoveredWithoutAReason_Fails(string value)
+        => Validate(f => f.CheckOf("home", 0)["notCovered"] = JsonNode.Parse(value)).Should().Equal("check home.a: notCovered is not a reason");
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("\"phone\"")]
+    [InlineData("null")]
+    public void AGroupWithoutADevice_Fails(string members)
+        => Validate(f => f.Index["groups"]!["none"] = JsonNode.Parse(members)).Should().Equal("group none: a list of at least one device");
+
+    [Fact]
+    public void AnAreaWithoutAStep_AndAStepWithoutACheck_Fail()
+        => Validate(f =>
+            {
+                f.Areas["session"]!["steps"] = new JsonArray();
+                f.StepsOf("home")[1]!["checks"] = new JsonArray();
+            })
+            .Should().Equal("area session: steps is empty", "area home, step 2: checks is empty");
+
+    [Fact]
     public void AnIdThatIsNoString_Fails()
         => Validate(f => f.CheckOf("home", 0)["id"] = 7).Should().Equal("check 7: id is missing or not a string");
 
@@ -319,6 +394,10 @@ public sealed class ChecksTests : IDisposable
     [Fact]
     public void AnUnknownCondition_Fails()
         => Validate(f => f.CheckOf("home", 0)["needs"] = "motion").Should().Equal("check home.a: unknown condition motion");
+
+    [Fact]
+    public void ANullCondition_Fails()
+        => Validate(f => f.CheckOf("home", 0)["needs"] = null).Should().Equal("check home.a: unknown condition null");
 
     [Fact]
     public void ACheckIdEndingInAnythingElse_Fails()

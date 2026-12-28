@@ -38,7 +38,7 @@ internal static class LandTool
                 seams.Clock,
                 seams.Environment,
                 Directory.SetCurrentDirectory,
-                async (work, token) => await (await LockQueue.OpenAsync(MachineLock.Land, seams, token))
+                async (work, token) => await (await LockQueue.OpenAsync(MachineLock.Land, seams, callerGone: () => false, token))
                     .RunAsync(TurnKind.Short, $"scripts/land.sh in {seams.WorkingDirectory}", work, token),
                 seams.Say,
                 seams.Log),
