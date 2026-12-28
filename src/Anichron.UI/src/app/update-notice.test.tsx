@@ -82,11 +82,16 @@ describe('the new-version notice', () => {
   it.each([
     ['Later', () => user().click(button('Later'))],
     ['Escape', () => user().keyboard('{Escape}')],
-    ['a tap outside', () => user().click(document.body)],
+    [
+      'a tap outside',
+      async () => {
+        await advance(500);
+        await user().click(document.body);
+      },
+    ],
   ])('closes on %s without reloading', async (_, close) => {
     const { updates } = await waiting();
     expect(noticeDialog()).toBeVisible();
-    await advance(500);
 
     await close();
 
