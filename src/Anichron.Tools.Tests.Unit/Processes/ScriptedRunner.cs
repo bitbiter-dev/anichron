@@ -57,6 +57,9 @@ internal sealed class ScriptedRunner(Func<ScriptedRunner.Call, ProcessResult> an
         return (await RunAsync(fileName, arguments, workingDirectory, ct)).ExitCode;
     }
 
+    public async Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+        => (await RunAsync(fileName, arguments, workingDirectory, ct)).ExitCode;
+
     public static ProcessResult Ok(string output) => new(0, output, "");
 
     internal sealed record Call(string FileName, IReadOnlyList<string> Arguments, string WorkingDirectory, string StandardInput)

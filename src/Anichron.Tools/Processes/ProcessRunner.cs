@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Anichron.Tools.Processes;
 
@@ -56,6 +57,17 @@ internal sealed class ProcessRunner : IProcessRunner
         SetEnvironment(process, environment);
         process.Start();
         await ExitAsync(process, ct);
+        ct.ThrowIfCancellationRequested();
+        return process.ExitCode;
+    }
+
+    public async Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+    {
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(fileName, arguments) { WorkingDirectory = workingDirectory };
+        process.Start();
+        await using (ct.Register(() => Process.Start("/bin/kill", ["-TERM", process.Id.ToString(CultureInfo.InvariantCulture)]).Dispose()))
+            await process.WaitForExitAsync(CancellationToken.None);
         ct.ThrowIfCancellationRequested();
         return process.ExitCode;
     }

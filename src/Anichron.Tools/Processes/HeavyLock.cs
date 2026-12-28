@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Anichron.Tools.Processes;
 
 /// <summary>A command run under the machine's one heavy lock, by the <c>heavy-turn</c> tool.</summary>
@@ -17,15 +15,8 @@ internal static class HeavyLock
     /// <param name="git">Reads the setting, which every worktree of the clone shares.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The setting is no whole number of at least 1.</exception>
-    public static async Task<MachineLock> LockAsync(GitCli git, CancellationToken ct)
-    {
-        const string setting = "anichron.heavySlots";
-        if (await git.SettingAsync(setting, ct) is not { } value)
-            return Of(2);
-        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var slots) && slots > 0
-            ? Of(slots)
-            : throw new ToolStopException($"{setting} in the git config is \"{value}\", not a whole number of at least 1");
-    }
+    public static Task<MachineLock> LockAsync(GitCli git, CancellationToken ct)
+        => MachineLock.ConfiguredAsync(git, name, "anichron.heavySlots", 2, ct);
 
     /// <summary>The lock, held by <paramref name="slots"/> commands at once.</summary>
     /// <param name="slots">How many.</param>

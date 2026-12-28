@@ -49,8 +49,7 @@ export function circleOf(state: CircleInput): Circle | null {
   return resumed ? 'resumed' : null;
 }
 
-export function createClock(end: () => void) {
-  let remaining = 0;
+export function createClock(end: () => void, remaining = 0) {
   let startedAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
@@ -136,9 +135,14 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
   let resumed = false;
   const resumedClock = createClock(() => {
     update(() => {
-      resumed = false;
+      setResumed(false);
     });
-  });
+  }, resumedMilliseconds);
+
+  function setResumed(on: boolean) {
+    resumed = on;
+    resumedClock.set(resumedMilliseconds);
+  }
 
   function settle(visit: number, load: Load, from: readonly Load[] = ['loading']) {
     if (visit === position.visit && from.includes(position.load))
@@ -161,7 +165,7 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
     settle,
     enter(place: At) {
       position = at(place);
-      resumed = false;
+      setResumed(false);
       paused = staysPaused;
     },
     unpause() {
@@ -184,8 +188,7 @@ export function createPlayback<At>({ start, update, kindAt, decoded, settled }: 
         update(() => {
           paused = !paused;
           staysPaused = paused;
-          resumed = !paused;
-          resumedClock.set(resumedMilliseconds);
+          setResumed(!paused);
         });
       },
       toggleSound: () => {
