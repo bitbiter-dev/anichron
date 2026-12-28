@@ -68,7 +68,9 @@ test('the bottom bar floats inside the screen, its centred pill fitting equal 80
   expect((await page.getByTestId('tab-knob').boundingBox())?.width).toBe(80);
   const pill = await page.getByTestId('tab-pill').boundingBox();
   expect((pill?.x ?? 0) * 2 + (pill?.width ?? 0)).toBeCloseTo(viewport.width, 0);
-  expect((pill?.width ?? 0) - 80 * items.length).toBeLessThanOrEqual(12);
+  const around = (pill?.width ?? 0) - 80 * items.length;
+  expect(around).toBeGreaterThanOrEqual(0);
+  expect(around).toBeLessThanOrEqual(12);
 });
 
 test('the bottom bar keeps its pill centred, with the return button at its right end', async ({

@@ -52,23 +52,26 @@
     },
     {
       "do": "From Home, tap Settings and Today in turn a few times, ending on Today, then go back with the device's back.",
+      "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#945"],
       "checks": [
-        { "id": "shell.tab-taps-leave", "see": "The app leaves, never retracing the tabs.", "devices": ["iphone-safari", "android-chrome"] }
+        { "id": "shell.tab-taps-leave", "see": "The app leaves, never retracing the tabs." }
       ]
     },
     {
       "do": "Tap Settings, Hidden and Today, then go back twice.",
+      "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#945"],
       "checks": [
-        { "id": "shell.tab-taps-back", "see": "Settings shows, then Home.", "devices": ["iphone-safari", "android-chrome"] }
+        { "id": "shell.tab-taps-back", "see": "Settings shows, then Home." }
       ]
     },
     {
       "do": "On Hidden and on Change password, tap the return button.",
+      "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#756", "#1007", "#1048"],
       "checks": [
-        { "id": "shell.return-button-right", "see": "It sits at the right edge of the screen and goes back to Settings, the tab pill staying where it is.", "devices": ["iphone-safari", "android-chrome"] }
+        { "id": "shell.return-button-right", "see": "It sits at the right edge of the screen and goes back to Settings, the tab pill staying where it is." }
       ]
     },
     {
@@ -119,6 +122,7 @@
       "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#969", "#988"],
       "checks": [
+        { "id": "shell.toast-undo", "see": "Undo is in the text colour, underlined." },
         { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too." }
       ]
     },

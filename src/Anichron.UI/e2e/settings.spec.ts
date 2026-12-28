@@ -84,8 +84,7 @@ test('the library stacks lead in a row, each with its name and count below its p
 }) => {
   await signInPage(page, mediaUser);
   await page.goto('/settings');
-  const boxes = [];
-  for (const shelf of ['hidden', 'removed', 'undated'] as const) {
+  const placeOf = async (shelf: 'hidden' | 'removed' | 'undated') => {
     const name = text(`library.${shelf}`);
     const stack = page.getByRole('link', { name: startingWith(`${name}, `) });
     await expect(stack).toBeVisible();
@@ -95,14 +94,12 @@ test('the library stacks lead in a row, each with its name and count below its p
     const count = await boxOf(stack.getByText(text('library.total', { total }), { exact: true }));
     expect(label.y).toBeGreaterThanOrEqual(box.y + box.width);
     expect(count.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
-    boxes.push(box);
-  }
+    return box;
+  };
 
-  const [hidden, removed, undated] = boxes as [
-    (typeof boxes)[number],
-    (typeof boxes)[number],
-    (typeof boxes)[number],
-  ];
+  const hidden = await placeOf('hidden');
+  const removed = await placeOf('removed');
+  const undated = await placeOf('undated');
   expect([removed.y, undated.y]).toEqual([hidden.y, hidden.y]);
   expect(removed.x).toBeGreaterThanOrEqual(hidden.x + hidden.width);
   expect(undated.x).toBeGreaterThanOrEqual(removed.x + removed.width);

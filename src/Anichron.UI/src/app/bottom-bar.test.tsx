@@ -289,13 +289,13 @@ describe('a bottom-bar tab tap', () => {
 
 describe('the tab knob', () => {
   it.each([
-    { shown: today, width: '33.333333333333336%', transform: 'translateX(0%)' },
-    { shown: settings, width: '33.333333333333336%', transform: 'translateX(100%)' },
-    { shown: admin, width: '33.333333333333336%', transform: 'translateX(200%)' },
-  ])('sits under the lit tab on $shown.path', async ({ shown, width, transform }) => {
+    { shown: today, tab: 'Today' },
+    { shown: settings, tab: 'Settings' },
+    { shown: admin, tab: 'Admin' },
+  ])('is a third of the bar, under the lit tab, on $shown.path', async ({ shown, tab }) => {
     await open(shown);
 
-    expect(knob()).toHaveStyle({ width, transform });
+    expect(knob()).toHaveStyle({ width: '33.333333333333336%', transform: placeOf[tab] });
   });
 
   it('is half the bar for a user with two tabs', async () => {

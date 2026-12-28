@@ -148,7 +148,7 @@ test("a band's switch rows draw the ring inside, square to the band, and a press
   await page.mouse.up();
 });
 
-test('the Language row draws the ring inside itself when its select has focus', async ({
+test('the Language row draws the ring inside itself under the keyboard, and none under a press', async ({
   page,
   request,
 }) => {
@@ -158,6 +158,12 @@ test('the Language row draws the ring inside itself when its select has focus', 
 
   await tabTo(page, select);
   expect(await ring(select.locator('xpath=..'))).toBe(`solid 2px -2px ${ink}`);
+
+  await page.getByRole('heading', { name: text('settings.appearance') }).click();
+  await select.hover();
+  await page.mouse.down();
+  expect(await ring(select.locator('xpath=..'))).toMatch(/^none /);
+  await page.mouse.up();
 });
 
 test("a band's fold action draws the ring around itself", async ({ page }) => {
@@ -201,7 +207,7 @@ for (const { path, title, credentials, links } of [
     await page.goto(path);
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeAttached();
-    await expect(main).not.toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     await expect(main.getByRole('link').nth(1)).toBeVisible();
     const controls = await main.getByRole('link').all();
 
@@ -214,7 +220,7 @@ for (const { path, title, credentials, links } of [
     for (const control of controls) {
       await control.hover();
       await page.mouse.down();
-      expect(await ringShows(control), await control.innerText()).toBe(false);
+      expect(await ringShows(main), await control.innerText()).toBe(false);
       await page.mouse.move(0, 0);
       await page.mouse.up();
     }
