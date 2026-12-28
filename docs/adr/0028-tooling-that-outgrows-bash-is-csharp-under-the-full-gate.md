@@ -28,4 +28,5 @@ Status: accepted (decided and designed on #1084)
 
 - Each run of such a script builds the project first; the build is incremental against the worktree's `obj/`, and the copied output is left in `$TMPDIR`.
 - A script that ports its logic deletes its bash tests with it; the C# tests replace them.
-- `with-lock.sh`, `merge-review.sh` and the other scripts stay bash until their logic outgrows it.
+- The `heavy` and `land` locks are the tools' (`Anichron.Tools.Processes.LockQueue`). `with-lock.sh` stays bash for the one lock taken before the tools are built, `tools-build`.
+- `merge-review.sh` and the other scripts stay bash until their logic outgrows it.

@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
 using Anichron.Tools.Tests.Unit.Stryker;
 using System.Text.Json.Nodes;
@@ -110,6 +111,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
             ExitCode = 1,
         });
         run.Steps[1].Files.Should().Equal("src/App/Foo.cs");
+        ws.Runs.Select(script => script.Turn).Should().Equal(null, TurnKind.Short);
         ws.Recorded.Said.Should().BeEmpty();
     }
 
@@ -155,6 +157,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         var step = ws.Recorded.Run.Steps[1];
         step.Whole.Should().Be("changed beyond what a scoped run sees: App.Tests.Unit/Helper.cs (no test names App.Tests.Unit/Helper.cs)");
         step.Files.Should().BeEmpty();
+        ws.Runs.Select(script => script.Turn).Should().Equal(null, TurnKind.Sweep);
     }
 
     [Fact]

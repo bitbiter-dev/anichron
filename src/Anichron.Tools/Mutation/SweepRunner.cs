@@ -100,7 +100,7 @@ internal sealed class SweepRunner(
         await Lines.WriteAsync(output, $"== {name}");
         var status = await recorder.StepAsync(
             step,
-            shown => scripts.SweepAsync(plan.Root, sweep.Args, Directory.CreateDirectory(Path.Combine(temporary.Path, name)).FullName, shown, ct),
+            shown => scripts.SweepAsync(plan.Root, step.Turn, sweep.Args, Directory.CreateDirectory(Path.Combine(temporary.Path, name)).FullName, shown, ct),
             ct);
         await Lines.WriteAsync(output, $"== {name}: exit {status}");
         return status;
