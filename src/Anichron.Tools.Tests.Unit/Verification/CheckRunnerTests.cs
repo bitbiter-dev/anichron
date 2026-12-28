@@ -10,6 +10,7 @@ public sealed class CheckRunnerTests : IAsyncLifetime
         {
           "checks": [
             { "name": "lint", "command": ["eslint"], "all": ["."], "fix": ["--fix"], "targets": "files", "directory": "ui", "slot": "light", "calls": [] },
+            { "name": "test", "command": ["dotnet", "test"], "all": ["--solution", "src"], "targets": "project", "slot": "light", "calls": [] },
             { "name": "types", "command": ["tsc"], "slot": "none", "calls": [] },
             { "name": "e2e", "command": ["playwright"], "slot": "heavy", "calls": [] },
             { "name": "mutation", "command": ["scripts/mutation-changed.sh"], "slot": "own", "calls": [] }
@@ -66,6 +67,18 @@ public sealed class CheckRunnerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SeveralTestProjects_RunOneByOne_AndTheFirstFailureIsTheExitCode()
+    {
+        scene.Answers["dotnet test --project src/B.Tests.Unit"] = () => new ProcessResult(2, "", "");
+        scene.Answers["dotnet test --project src/C.Tests.Unit"] = () => new ProcessResult(8, "", "");
+
+        (await scene.VerifyAsync("test", "A.Tests.Unit", "B.Tests.Unit", "C.Tests.Unit", "D.Tests.Unit")).Should().Be(2);
+
+        scene.Ran.Should().Equal("ABCD".Select(project => $"[light] .: dotnet test --project src/{project}.Tests.Unit"));
+        Record()["checks"]!.AsArray().Should().HaveCount(4);
+    }
+
+    [Fact]
     public async Task ACommandThatIsNotInstalled_FailsTheCheck()
     {
         scene.Answers["tsc"] = VerifyScene.Missing;
@@ -77,7 +90,7 @@ public sealed class CheckRunnerTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("verify: no check is called lnt; there are lint, types, e2e, mutation\n", "lnt")]
+    [InlineData("verify: no check is called lnt; there are lint, test, types, e2e, mutation\n", "lnt")]
     [InlineData("verify: unknown option --quiet; a flag of the check's own command goes after --\n", "lint", "--quiet")]
     [InlineData("verify: types has no --fix\n", "types", "--fix")]
     public async Task AUsageError_RunsNothing(string said, params string[] arguments)

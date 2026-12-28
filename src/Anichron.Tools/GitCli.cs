@@ -101,6 +101,16 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return File.Exists(file) ? await File.ReadAllTextAsync(file, ct) : null;
     }
 
+    /// <summary>The files of the working tree under <paramref name="pathspecs"/>, in order, without those git ignores.</summary>
+    /// <param name="pathspecs">The files.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyList<string>> WorkingFilesAsync(IReadOnlyList<string> pathspecs, CancellationToken ct)
+    {
+        var top = await TopLevelAsync(ct);
+        var listed = Split(await ReadAsync(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", .. pathspecs], ct), '\0');
+        return [.. new SortedSet<string>(listed, StringComparer.Ordinal).Where(file => File.Exists(Path.Combine(top, file)))];
+    }
+
     public async Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
         => Lines(await ReadAsync(["ls-tree", "-r", "--name-only", revision, "--", directory], ct));
 
@@ -153,9 +163,8 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<string> WorkingFingerprintAsync(IReadOnlyList<string> pathspecs, IReadOnlyList<string> appended, CancellationToken ct)
     {
         var top = await TopLevelAsync(ct);
-        var listed = Split(await ReadAsync(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", .. pathspecs], ct), '\0');
         var entries = new List<string>();
-        foreach (var file in new SortedSet<string>(listed, StringComparer.Ordinal).Where(file => File.Exists(Path.Combine(top, file))))
+        foreach (var file in await WorkingFilesAsync(pathspecs, ct))
             entries.Add($"{file} {Hash(await File.ReadAllBytesAsync(Path.Combine(top, file), ct))}");
         return Hash(Encoding.UTF8.GetBytes(string.Join('\n', [.. entries, .. appended])))[..16];
     }

@@ -8,9 +8,11 @@ internal sealed class DodGitPort(GitCli git) : IDodGit
 
     public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => git.IsAncestorOfHeadAsync(sha, ct);
 
-    public Task<string?> ShowAsync(string revision, string path, CancellationToken ct) => git.ShowAsync(revision, path, ct);
+    public Task<string?> ShowAsync(string revision, string path, CancellationToken ct)
+        => revision == IDodGit.WorkingTree ? git.WorkingTextAsync(path, ct) : git.ShowAsync(revision, path, ct);
 
-    public Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct) => git.ListAsync(revision, directory, ct);
+    public Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
+        => revision == IDodGit.WorkingTree ? git.WorkingFilesAsync([directory], ct) : git.ListAsync(revision, directory, ct);
 
     public Task<string?> MergeBaseAsync(string reference, CancellationToken ct) => git.MergeBaseAsync(reference, ct);
 

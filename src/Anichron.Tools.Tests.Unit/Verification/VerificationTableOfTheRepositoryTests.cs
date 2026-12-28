@@ -49,4 +49,30 @@ public sealed class VerificationTableOfTheRepositoryTests
     [InlineData("docs/architecture/ingestion.md", "docs", "dod")]
     public void AFile_SelectsWhatJudgesIt(string file, params string[] checks)
         => Table.Select([file]).Checks.Select(check => check.Name).Should().Equal(checks);
+
+    [Theory]
+    [InlineData("src/Anichron.UI/package.json", "mutation-setup")]
+    [InlineData("scripts/testbed.sh", "hands-on")]
+    [InlineData("tools/media/testbed.py", "hands-on")]
+    [InlineData("src/Anichron.Tools/HandsOn/Checks.cs", "hands-on")]
+    [InlineData("scripts/docs-guard.sh", "docs")]
+    [InlineData("scripts/compose-guard.sh", "compose")]
+    [InlineData("scripts/node-pins.sh", "node-pins")]
+    [InlineData("scripts/tool-versions.sh", "tool-versions")]
+    [InlineData("scripts/browser-support.sh", "browser-table")]
+    [InlineData("scripts/lfs-pointers.sh", "lfs-pointers")]
+    [InlineData("src/Anichron.Tools/Dod/Check.cs", "dod")]
+    [InlineData(".github/workflows/ci.yml", "dod")]
+    [InlineData(".husky/task-runner.json", "dod")]
+    [InlineData("src/Anichron.UI/e2e/media/mira/lighthouse.jpg", "lfs-pointers")]
+    [InlineData("src/Anichron.UI/src/design/photo.jpg", "lfs-pointers")]
+    [InlineData("src/Anichron.API.Tests.Unit/TestWebRoot/icon.png", "lfs-pointers")]
+    [InlineData("src/Anichron.Tools.Tests.Unit/Anichron.Tools.Tests.Unit.csproj", "script-tests")]
+    [InlineData(".github/PULL_REQUEST_TEMPLATE.md", "docs")]
+    public void AFileACheckReads_SelectsThatCheck(string file, string check)
+        => Table.Select([file]).Checks.Select(picked => picked.Name).Should().Contain(check);
+
+    [Fact]
+    public void MarkdownUnderSrc_IsNoDocument()
+        => Table.Areas.Single(area => area.Name == "documents").Holds("src/Anichron.API/Notes.md").Should().BeFalse();
 }

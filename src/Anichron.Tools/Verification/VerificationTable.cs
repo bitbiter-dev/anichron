@@ -32,7 +32,7 @@ internal enum Targets
     [JsonStringEnumMemberName("none")]
     None = 0,
 
-    /// <summary>Files; a light check of some takes no slot.</summary>
+    /// <summary>Files or folders; a light check of files alone takes no slot.</summary>
     [JsonStringEnumMemberName("files")]
     Files = 1,
 
@@ -71,6 +71,10 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
 
     /// <summary>What an agent can name for it.</summary>
     public Targets Targets { get; init; }
+
+    /// <summary>Whether <paramref name="file"/> is the script it runs, so that a change to it selects the check; never a heavy one.</summary>
+    /// <param name="file">A path from the checkout's top level.</param>
+    public bool RunsScript(string file) => Slot is Slot.None or Slot.Light && Directory is null && Command[0] == file;
 }
 
 /// <summary>Files that are checked alike.</summary>
@@ -88,7 +92,7 @@ internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyL
     public IReadOnlyList<string> Tests { get; init; } = [];
 
     public bool Holds(string file)
-        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.NonBacktracking));
+        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.None, TimeSpan.FromSeconds(1)));
 }
 
 /// <summary>A check a change selects or mentions.</summary>
@@ -154,7 +158,9 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
     /// <param name="files">Their paths, from the checkout's top level.</param>
     public Selection Select(IReadOnlyList<string> files)
     {
-        var touched = Areas.Where(area => files.Any(area.Holds)).ToList();
+        var touched = Areas.Where(area => files.Any(area.Holds))
+            .Concat(Checks.Where(check => files.Any(check.RunsScript)).Select(check => new Area($"the script of {check.Name}", [], [check.Name])))
+            .ToList();
         return new Selection(
             Pick(check => Selects(touched, check)),
             Pick(check => touched.Where(area => area.Mentions.Contains(check.Name))),
