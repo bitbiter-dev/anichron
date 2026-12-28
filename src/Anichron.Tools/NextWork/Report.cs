@@ -53,8 +53,8 @@ internal static partial class Report
         var taken = urgent.Select(item => item.Issue.Number).ToHashSet();
         var rest = byNumber.Values.Where(item => !taken.Contains(item.Issue.Number) && InMilestones(item.Issue, filters)).ToList();
         var pools = new Pools(
-            urgent,
-            Of(byNumber.Values, Status.InProgress),
+            [.. urgent.Where(item => item.Status != Status.InProgress)],
+            [.. Of(byNumber.Values, Status.InProgress).OrderByDescending(item => taken.Contains(item.Issue.Number))],
             [.. rest.Where(item => !LacksRelease(item) && InReleases(item.Issue, filters))],
             [.. rest.Where(LacksRelease)]);
         return string.Join('\n', Sections
