@@ -20,12 +20,43 @@ internal enum Slot
     Own = 3,
 }
 
+/// <summary>What an agent can name for a check to run on.</summary>
+internal enum Targets
+{
+    None = 0,
+
+    /// <summary>Files; a light check of some takes no slot.</summary>
+    Files = 1,
+
+    /// <summary>Test projects, by their folder under <c>src/</c>.</summary>
+    Project = 2,
+}
+
 /// <summary>One check of <c>scripts/verification.json</c>.</summary>
 /// <param name="Name">What an agent calls it.</param>
 /// <param name="Command">The program and its arguments.</param>
 /// <param name="Slot">What it waits for.</param>
 /// <param name="Calls">The direct calls it replaces, which <c>scripts/verify-guard.sh</c> blocks.</param>
-internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Slot, IReadOnlyList<string> Calls);
+internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Slot, IReadOnlyList<string> Calls)
+{
+    /// <summary>Where it runs, from the checkout's top level, or <c>null</c> for there.</summary>
+    public string? Directory { get; init; }
+
+    /// <summary>The arguments that make it judge, which a fix leaves out.</summary>
+    public IReadOnlyList<string> Judge { get; init; } = [];
+
+    /// <summary>The arguments that make it repair, or <c>null</c> when it cannot.</summary>
+    public IReadOnlyList<string>? Fix { get; init; }
+
+    /// <summary>The arguments of a run without a target.</summary>
+    public IReadOnlyList<string> All { get; init; } = [];
+
+    /// <summary>The arguments before named files.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+
+    /// <summary>What an agent can name for it.</summary>
+    public Targets Targets { get; init; }
+}
 
 /// <summary>Files that are checked alike.</summary>
 /// <param name="Name">Its name.</param>
