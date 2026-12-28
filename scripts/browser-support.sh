@@ -7,8 +7,10 @@
 # below), its name and the oldest version the query resolves to (the package's
 # `browser-floor` script, which the floor run's Chrome also comes from). caniuse-lite lists only the newest Android
 # release, so Chrome and Firefox for Android take their desktop engine's
-# version. It replaces the lines between <!-- browser-support:start --> and
-# <!-- browser-support:end -->. Any other query fails.
+# version. Firefox for iOS gets a row beside them: its current version, on iOS
+# Safari's oldest, since iOS supplies its engine. The table replaces the lines
+# between <!-- browser-support:start --> and <!-- browser-support:end -->. Any
+# other query fails.
 # The query moves with the date, so Renovate rewrites the table after each UI
 # dependency update (renovate.json5).
 #   --check   writes nothing and fails if the table's browsers differ. It
@@ -35,8 +37,8 @@ case "$#" in
   *) usage ;;
 esac
 
-# name|logo|browserslist id whose oldest version the row shows
-core=(
+# name|logo|browserslist id whose oldest version the row shows|optional wording around the version, at %s
+browsers=(
   'Safari on iOS|safari-ios/safari-ios_48x48.png|ios_saf'
   'Safari|safari/safari_48x48.png|safari'
   'Chrome|chrome/chrome_48x48.png|chrome'
@@ -44,6 +46,7 @@ core=(
   'Edge|edge/edge_48x48.png|edge'
   'Firefox|firefox/firefox_48x48.png|firefox'
   'Firefox for Android|firefox/firefox_48x48.png|firefox'
+  'Firefox for iOS|firefox/firefox_48x48.png|ios_saf|Current version, on iOS %s or later'
 )
 
 # oldest <id> < resolved: the browser's oldest version, or nothing.
@@ -53,18 +56,19 @@ oldest() {
 
 # table <resolved file or empty>: with no file, every version is "…", for --check.
 table() {
-  local query browser name logo id version
+  local query browser name logo id wording version
   echo '| | Browser | Oldest supported |'
   echo '|---|---|---|'
   while IFS= read -r query; do
     [ "${query,,}" = 'baseline widely available' ] \
       || die "'$query' is not 'baseline widely available': teach scripts/browser-support.sh to put it in words"
-    for browser in "${core[@]}"; do
-      IFS='|' read -r name logo id <<<"$browser"
+    for browser in "${browsers[@]}"; do
+      IFS='|' read -r name logo id wording <<<"$browser"
       version='…'
       if [ -n "$1" ]; then
         version="$(oldest "$id" < "$1")"
         [ -n "$version" ] || die "the query resolves to no version of $id"
+        [ -z "$wording" ] || version="${wording/'%s'/$version}"
       fi
       printf '| <img src="%s/%s" alt="" width="24" height="24"> | %s | %s |\n' "$logos" "$logo" "$name" "$version"
     done

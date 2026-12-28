@@ -17,11 +17,7 @@ public sealed class WebpAnimationTests
     private const string Lossless = "5650384C 03000000 C1C2C3 00 ";
     private const string Unknown = "58585858 02000000 D1D2 ";
 
-    private static byte[] Riff(string chunks)
-    {
-        var body = Hex(chunks);
-        return [.. "RIFF"u8, .. BitConverter.GetBytes(body.Length + 4), .. "WEBP"u8, .. body];
-    }
+    private static byte[] Riff(string chunks) => WebpParts.Riff(Hex(chunks));
 
     private static string Frame(string chunks)
     {

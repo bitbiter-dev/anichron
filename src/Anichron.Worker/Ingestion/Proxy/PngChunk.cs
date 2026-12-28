@@ -14,7 +14,7 @@ internal static class PngChunk
     /// <param name="chunks">The chunks, left at the one after.</param>
     /// <param name="type">The four characters of the chunk's type.</param>
     /// <param name="body">What the chunk holds.</param>
-    public static bool TryTake(ref ReadOnlySpan<byte> chunks, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> body)
+    public static bool TryTake(scoped ref ReadOnlySpan<byte> chunks, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> body)
     {
         type = body = default;
         if (!BinaryPrimitives.TryReadUInt32BigEndian(chunks, out var length) || (ulong)length + framing > (ulong)chunks.Length)
