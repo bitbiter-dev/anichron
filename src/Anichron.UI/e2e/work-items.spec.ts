@@ -62,7 +62,8 @@ test('the list of kinds fits the screen, and a tap outside closes it', async ({ 
   await page.goto('/admin/work-items');
   await page.getByRole('button', { name: text('workItems.queue.action') }).click();
   const form = page.getByRole('dialog', { name: text('workItems.queue.title') });
-  await form.getByRole('button', { name: text('workItems.queue.kind') }).click();
+  const kind = form.getByRole('button', { name: text('workItems.queue.kind') });
+  await kind.click();
   const kinds = page.getByRole('listbox');
   await expect(kinds).toBeVisible();
   await expect
@@ -79,7 +80,8 @@ test('the list of kinds fits the screen, and a tap outside closes it', async ({ 
   await page.mouse.click(screen.width / 2, 5);
 
   await expect(kinds).toHaveCount(0);
-  await expect(form).toBeVisible();
+  await kind.click();
+  await expect(kinds).toBeVisible();
 });
 
 test('a schedule edited on the work items screen keeps its interval', async ({

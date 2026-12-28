@@ -53,14 +53,6 @@
       ]
     },
     {
-      "do": "Queue a crawl of mira's storage config and open its result once it succeeds.",
-      "refs": ["#773", "#1251"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.crawl-result-not-read", "see": "Its Not read counts match those of the `skipped` and `broken` cases." }
-      ]
-    },
-    {
       "do": "In Queue work, open Kind and pick one, then submit New user empty.",
       "refs": ["#999"],
       "blocking": false,

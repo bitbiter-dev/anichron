@@ -4,7 +4,9 @@ import {
   changePasswordPage,
   createAccount,
   fillInSignIn,
+  loginHeading,
   mediaUser,
+  sessionRenewed,
   signInPage,
   signOutPage,
 } from './accounts';
@@ -12,8 +14,6 @@ import { expect, test } from './test';
 import { homeHeading } from '../src/test/home';
 import { anyTodayCard, germanText, text } from './locale';
 import { today } from './story';
-
-const loginHeading = { level: 1, name: text('login.title') } as const;
 
 const openTab = (context: BrowserContext) => context.newPage();
 
@@ -83,9 +83,7 @@ test('a password changed in one tab leaves the other signed in', async ({ contex
   await second.goto('/settings');
   const settings = second.getByRole('heading', { level: 1, name: text('settings.title') });
   await expect(settings).toBeAttached();
-  const renewed = second.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/v1/auth/refresh',
-  );
+  const renewed = sessionRenewed(second);
 
   await changePasswordPage(first, account, `${account.username} new passphrase`);
 

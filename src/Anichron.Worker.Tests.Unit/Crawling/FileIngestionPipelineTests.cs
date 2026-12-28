@@ -540,11 +540,12 @@ public sealed class FileIngestionPipelineTests
         var full = true;
         var pipeline = fixture.BuildWithMiddlewares([new ScriptedMiddleware(_ =>
             full ? throw new WaitingForSpaceException() : Task.CompletedTask)]);
-        await pipeline.RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+        var first = await pipeline.RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
         full = false;
         var next = await pipeline.RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
 
+        first.Result.Should().Be(new CrawlResult(Found: 1, Processed: 0, Failed: 0) { WaitingForSpace = 1 });
         next.Result.Should().Be(new CrawlResult(Found: 1, Processed: 1, Failed: 0));
         next.SucceededPaths.Should().Equal("a.jpg");
     }

@@ -3,6 +3,8 @@ import {
   changePasswordPage,
   createAccount,
   inAnotherBrowser,
+  loginHeading,
+  sessionRenewed,
   setAccess,
   signInPage,
 } from './accounts';
@@ -10,7 +12,6 @@ import { homeHeading } from '../src/test/home';
 import { text } from './locale';
 import { expect, test } from './test';
 
-const loginHeading = { level: 1, name: text('login.title') } as const;
 const adminTab = (page: Page) =>
   page.getByRole('navigation').getByRole('link', { name: text('shell.admin') });
 
@@ -19,9 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function untilTheSessionRenews(page: Page) {
-  const renewed = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/v1/auth/refresh',
-  );
+  const renewed = sessionRenewed(page);
   await page.clock.fastForward('14:00');
   return (await renewed).status();
 }

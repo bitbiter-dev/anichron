@@ -113,15 +113,23 @@ export async function submitPasswordChange(page: Page, current: string, next: st
   await page.getByRole('button', { name: text('password.submit'), exact: true }).click();
 }
 
-export async function signOutPage(page: Page) {
+async function openAccount(page: Page) {
   await page.getByRole('link', { name: text('shell.settings') }).click();
   await page.getByRole('button', { name: text('settings.account') }).click();
+}
+
+export const loginHeading = { level: 1, name: text('login.title') } as const;
+
+export const sessionRenewed = (page: Page) =>
+  page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/refresh');
+
+export async function signOutPage(page: Page) {
+  await openAccount(page);
   await page.getByRole('button', { name: text('signOut') }).click();
 }
 
 export async function changePasswordPage(page: Page, account: Account, next: string) {
-  await page.getByRole('link', { name: text('shell.settings') }).click();
-  await page.getByRole('button', { name: text('settings.account') }).click();
+  await openAccount(page);
   await page.getByRole('link', { name: text('settings.changePassword'), exact: true }).click();
   await submitPasswordChange(page, account.password, next);
   await expect(page.getByRole('heading', homeHeading)).toBeVisible();

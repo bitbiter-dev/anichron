@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { admin, createAccount, mediaUser, signInPage, type Account } from './accounts';
+import { admin, createAccount, mediaUser, signInPage } from './accounts';
 import { boxOf } from './boxes';
 import { startingWith, text } from './locale';
 import { expect, test } from './test';
@@ -27,7 +27,7 @@ async function nameOf(page: Page, username: string) {
 }
 
 test('a folder is added to a person, disabled, enabled and removed', async ({ page, request }) => {
-  const account: Account = await createAccount(request, { photos: false });
+  const account = await createAccount(request, { photos: false });
   const path = `/data/originals/${account.username}`;
   await signInPage(page, admin);
   const other = await nameOf(page, mediaUser.username);
@@ -41,7 +41,7 @@ test('a folder is added to a person, disabled, enabled and removed', async ({ pa
   await form.getByRole('button', { name: text('storage.add.submit'), exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(storage).toContainText(path);
-  await expect(row).toContainText(none);
+  await expect(row).toContainText(`/${none}`);
   await expectAccessible(page);
 
   const swipe = async () => {
