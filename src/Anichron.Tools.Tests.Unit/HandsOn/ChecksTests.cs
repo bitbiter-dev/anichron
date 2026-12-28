@@ -396,6 +396,10 @@ public sealed class ChecksTests : IDisposable
         => Validate(f => f.CheckOf("home", 0)["needs"] = "motion").Should().Equal("check home.a: unknown condition motion");
 
     [Fact]
+    public void ANullCondition_Fails()
+        => Validate(f => f.CheckOf("home", 0)["needs"] = null).Should().Equal("check home.a: unknown condition null");
+
+    [Fact]
     public void ACheckIdEndingInAnythingElse_Fails()
         => Validate(f => f.CheckOf("home", 0)["id"] = "home.anything-else")
             .Should().Equal("check home.anything-else: ids ending in .anything-else are reserved for anything-else entries");

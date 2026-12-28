@@ -30,7 +30,7 @@ internal static partial class Checks
 
     private static (string Name, string Type)[] SharedFields => [("devices", arrayType), ("refs", arrayType), ("blocking", booleanType)];
 
-    private static string[] IndexNames => ["devices", "groups", "conditions", "areas"];
+    private static string[] IndexNames() => ["devices", "groups", "conditions", "areas"];
 
     private static string[] ConditionNames() => Names(ConditionFields);
 
@@ -152,7 +152,7 @@ internal static partial class Checks
 
     private static IEnumerable<string> IndexErrors(JsonNode? index)
     {
-        foreach (var error in Unlisted("index", index, IndexNames))
+        foreach (var error in Unlisted("index", index, IndexNames()))
             yield return error;
         var devices = Field(index, "devices") as JsonObject;
         if (devices is not { Count: > 0 } || devices.Any(device => Type(device.Value) != stringType))
@@ -229,20 +229,26 @@ internal static partial class Checks
             .. Unlisted(where, check, CheckNames()),
             .. FormErrors(where, "see", check, seeWords, known),
             .. SharedErrors(where, check, inherited, known),
+            .. ReasonErrors(where, check),
         ];
         foreach (var error in errors)
             yield return error;
-        if (check is JsonObject fields && fields.TryGetPropertyValue("notCovered", out var reason) && (Type(reason) != stringType || string.IsNullOrWhiteSpace((string)reason!)))
-            yield return $"{where}: notCovered is not a reason";
         var shared = inherited.Under(check);
         if (shared.Devices is null or JsonArray { Count: 0 })
             yield return $"{where}: no devices on it, its step or its area";
         if (shared.Blocking is null)
             yield return $"{where}: no blocking on it, its step or its area";
-        if (Field(check, "needs") is { } needs && known.Conditions.All(condition => condition.Id != Text(needs)))
-            yield return $"{where}: unknown condition {Text(needs)}";
+        if (check is JsonObject fields && fields.TryGetPropertyValue("needs", out var needs) && (needs is null || known.Conditions.All(condition => condition.Id != Text(needs))))
+            yield return $"{where}: unknown condition {Text(needs) ?? "null"}";
         if (id?.EndsWith(anythingElse, StringComparison.Ordinal) == true)
             yield return $"{where}: ids ending in {anythingElse} are reserved for anything-else entries";
+    }
+
+    private static IEnumerable<string> ReasonErrors(string where, JsonNode? check)
+    {
+        if (check is not JsonObject fields || !fields.TryGetPropertyValue("notCovered", out var reason))
+            return [];
+        return Type(reason) == stringType && !string.IsNullOrWhiteSpace((string)reason!) ? [] : [$"{where}: notCovered is not a reason"];
     }
 
     /// <summary>The breaks of the one form an action and an expectation have.</summary>
