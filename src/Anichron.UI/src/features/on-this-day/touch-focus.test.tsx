@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
+import { unloadIsHeld } from '../../test/browser-history';
 import { refreshSucceeds } from '../../test/handlers/auth';
 import {
   memory,
@@ -49,9 +50,10 @@ async function opened() {
   await advance(100);
 }
 
-async function openByTouch() {
+async function openByTouch(beforeTouch: () => void = () => undefined) {
   const rendered = renderApp('/');
   const link = await day('8 Nov');
+  beforeTouch();
   await touchWithoutClick(link)([link]);
   await opened();
   return rendered;
@@ -64,6 +66,15 @@ describe('a touch the browser sends no click for', () => {
     expect(button('Pause')).toHaveFocus();
     expect(rings()).toEqual([]);
     expect(await axeResults(container)).toHaveNoViolations();
+  });
+
+  it('shows no ring in a page that was about to be left and stayed', async () => {
+    await openByTouch(() => {
+      expect(unloadIsHeld()).toBe(false);
+    });
+
+    expect(button('Pause')).toHaveFocus();
+    expect(rings()).toEqual([]);
   });
 
   it.each([
