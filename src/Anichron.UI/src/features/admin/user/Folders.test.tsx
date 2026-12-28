@@ -470,6 +470,23 @@ describe("a folder's actions", () => {
     expect(offsetOf('/')).toBe('translateX(0px)');
   });
 
+  it('stay shut when a tap on their row takes the focus from them', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    await tabInto('/');
+    const slider = sliderOf('/');
+    expect(offsetOf('/')).toBe('translateX(-176px)');
+
+    fireEvent.pointerDown(slider, at(300));
+    act(() => {
+      (document.activeElement as HTMLElement).blur();
+    });
+    expect(offsetOf('/')).toBe('translateX(0px)');
+    fireEvent.pointerUp(slider, at(300));
+
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+
   it('open on a quick flick left, however short', async () => {
     serve([ofMira(1, '/data/originals/mira')]);
     await open();
