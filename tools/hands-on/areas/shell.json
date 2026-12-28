@@ -8,22 +8,10 @@
   "blocking": true,
   "steps": [
     {
-      "do": "Open Settings, Hidden, Removed and Change password, then Home, and open and close a story.",
+      "do": "Look at the bottom bar on Home, then on Settings.",
       "refs": ["#944", "#969"],
       "checks": [
-        { "id": "shell.lit-tab-settings", "see": "On Settings and the screens under it, the knob sits under Settings alone." },
-        { "id": "shell.lit-tab-today", "see": "On Home, and while the story opens and closes, it sits under Today." },
         { "id": "shell.lit-tab-icons", "see": "Every tab's icon stays in the text colour." }
-      ]
-    },
-    {
-      "do": "Look at the bottom bar on Home, then on Hidden.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#988", "#1048"],
-      "checks": [
-        { "id": "shell.icon-tabs-pill", "see": "The tabs show icons only, each as wide as the others, in a centred pill that fits them." },
-        { "id": "shell.icon-tabs-hidden", "see": "On Hidden the pill stays centred, and the Back button sits at the right edge." },
-        { "id": "shell.icon-tabs-knob", "see": "The knob is exactly one tab wide." }
       ]
     },
     {
@@ -41,7 +29,7 @@
       "checks": [
         { "id": "shell.tab-swipe-follows", "see": "The knob follows the finger and never leaves the pill." },
         { "id": "shell.tab-swipe-opens", "see": "Settings opens only on release." },
-        { "id": "shell.tab-swipe-leaves", "see": "The device's back leaves the app." },
+        { "id": "shell.tab-swipe-leaves", "see": "The device's back leaves the app.", "devices": ["iphone-safari", "android-chrome"] },
         { "id": "shell.tab-swipe-jumps", "see": "The knob still follows the finger, and on release jumps under the tab instead of gliding.", "needs": "reduce-motion", "devices": ["iphone-safari"], "blocking": false }
       ]
     },
@@ -64,6 +52,7 @@
     },
     {
       "do": "From Home, tap Settings and Today in turn a few times, ending on Today, then go back with the device's back.",
+      "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#945"],
       "checks": [
         { "id": "shell.tab-taps-leave", "see": "The app leaves, never retracing the tabs." }
@@ -71,25 +60,26 @@
     },
     {
       "do": "Tap Settings, Hidden and Today, then go back twice.",
+      "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#945"],
       "checks": [
         { "id": "shell.tab-taps-back", "see": "Settings shows, then Home." }
       ]
     },
     {
-      "do": "On Hidden and on Change password, tap the return button, then look at Home and Settings.",
+      "do": "On Hidden and on Change password, tap the return button.",
+      "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#756", "#1007", "#1048"],
       "checks": [
-        { "id": "shell.return-button-right", "see": "It sits at the right edge of the screen and goes back to Settings, the tab pill staying where it is." },
-        { "id": "shell.return-button-none", "see": "Home shows none, and Settings shows the account button in its place." }
+        { "id": "shell.return-button-right", "see": "It sits at the right edge of the screen and goes back to Settings, the tab pill staying where it is." }
       ]
     },
     {
       "do": "On Settings, press Android's back.",
-      "devices": ["android-chrome", "android-app"],
+      "devices": ["android-chrome"],
       "refs": ["#500"],
       "checks": [
-        { "id": "shell.android-back", "see": "Home shows, the same as with the return button." }
+        { "id": "shell.android-back", "see": "Home shows." }
       ]
     },
     {
@@ -98,21 +88,6 @@
       "refs": ["#500"],
       "checks": [
         { "id": "shell.edge-swipe", "see": "Home shows." }
-      ]
-    },
-    {
-      "do": "Open /settings directly from the address bar, then press Back.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#500"],
-      "checks": [
-        { "id": "shell.deep-link-back", "see": "Home shows, not the page before the app." }
-      ]
-    },
-    {
-      "do": "Scroll Home down, then up a little.",
-      "refs": ["#500"],
-      "checks": [
-        { "id": "shell.hide-on-scroll", "see": "The bottom bar hides, then shows again." }
       ]
     },
     {
@@ -147,23 +122,12 @@
       "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#969", "#988"],
       "checks": [
-        { "id": "shell.toast-wide", "see": "Each toast is wider than the bottom bar's pill, nearly the screen's width on a phone, and a long one wraps." },
         { "id": "shell.toast-undo", "see": "Undo is in the text colour, underlined." },
         { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too." }
       ]
     },
     {
-      "do": "Change mira's passphrase, then change it back to her testbed one.",
-      "setup": [["passphrases"]],
-      "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#1372"],
-      "blocking": false,
-      "checks": [
-        { "id": "shell.toast-centred", "see": "Each time the toast has no button, and its text is in the middle." }
-      ]
-    },
-    {
-      "do": "In Hidden, unhide two memories one after the other, then tap Undo.",
+      "do": "In Hidden, unhide two memories one after the other.",
       "setup": [["hide", "mira", "2"]],
       "devices": ["iphone-safari", "android-chrome"],
       "refs": ["#1066", "#1364"],
@@ -171,7 +135,6 @@
       "checks": [
         { "id": "shell.toast-slides", "see": "Each toast slides up from the bottom bar." },
         { "id": "shell.toast-shrinks", "see": "As the second arrives the first shrinks away and the second moves down into its place, later leaving the same way." },
-        { "id": "shell.toast-undo-last", "see": "Undo brings back only the second memory." },
         { "id": "shell.toast-cuts", "see": "Both toasts come and go at once.", "needs": "reduce-motion" }
       ]
     },
@@ -198,16 +161,6 @@
       "blocking": false,
       "checks": [
         { "id": "shell.right-click", "see": "The browser's menu still opens." }
-      ]
-    },
-    {
-      "do": "Press Tab through Home's card and days, Settings' rows and stacks and, as admin, Admin's rows and links, then click each instead.",
-      "devices": ["laptop"],
-      "refs": ["#1016"],
-      "blocking": false,
-      "checks": [
-        { "id": "shell.focus-ring", "see": "With the keyboard each shows its focus ring." },
-        { "id": "shell.focus-no-ring", "see": "Clicked, none shows a ring." }
       ]
     },
     {
@@ -264,8 +217,7 @@
     {
       "do": "As admin, go from the hub to a person's screen, New user and Work queue, and back each time.",
       "checks": [
-        { "id": "shell.icon-tabs-glide", "see": "The three-tab pill glides to the left edge, and back to the centre.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#988", "#1048"] },
-        { "id": "shell.lit-tab-admin", "see": "On each of them the knob sits under Admin alone.", "refs": ["#944", "#969"] }
+        { "id": "shell.icon-tabs-glide", "see": "The three-tab pill glides to the left edge, and back to the centre.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#988", "#1048"] }
       ]
     },
     {

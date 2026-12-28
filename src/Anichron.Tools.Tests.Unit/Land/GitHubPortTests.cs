@@ -109,12 +109,12 @@ public sealed class GitHubPortTests
     [Fact]
     public async Task Runs_ListThePullRequestRunsOfAWorkflowOnACommit()
     {
-        Answers(/*lang=json,strict*/ """[{"databaseId":3,"createdAt":"2026-11-13T10:00:03Z"}]""");
+        Answers(/*lang=json,strict*/ """[{"databaseId":3,"status":"in_progress","createdAt":"2026-11-13T10:00:03Z"}]""");
 
         (await gh.RunsAsync("ci.yml", "abc", CancellationToken.None))
-            .Should().Equal(Summary(3, "2026-11-13T10:00:03Z"));
+            .Should().Equal(new WorkflowRunSummary(3, "in_progress", At("2026-11-13T10:00:03Z")));
         arguments.Should().Equal(
-            "run", "list", "--workflow", "ci.yml", "--commit", "abc", "--event", "pull_request", "--json", "databaseId,createdAt");
+            "run", "list", "--workflow", "ci.yml", "--commit", "abc", "--event", "pull_request", "--json", "databaseId,status,createdAt");
     }
 
     [Fact]
@@ -128,6 +128,16 @@ public sealed class GitHubPortTests
         (await gh.RunAsync(3, CancellationToken.None)).Should().BeEquivalentTo(new WorkflowRun(
             "in_progress", "", "https://ci/3", At("2026-11-13T10:00:03Z"), [new WorkflowJob("Changes", "completed", "success")]));
         arguments.Should().Equal("run", "view", "3", "--json", "status,conclusion,url,jobs,createdAt");
+    }
+
+    [Fact]
+    public async Task CancelRun_CancelsTheRun()
+    {
+        Answers("");
+
+        await gh.CancelRunAsync(3, CancellationToken.None);
+
+        arguments.Should().Equal("run", "cancel", "3");
     }
 
     [Fact]

@@ -10,9 +10,10 @@
 # they print it.
 #
 # Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
-# a draft again if it had been marked ready and is still open, or still ready
-# if its head passed every required check (run land.sh again to merge it), or
-# the tool did not build; 2 usage, or refused before queueing
+# a draft again, its unfinished CI and CodeQL runs cancelled, if it had been
+# marked ready and is still open, or still ready if its head passed every
+# required check (run land.sh again to merge it), or the tool did not build;
+# 2 usage, or refused before queueing
 # (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
 # failed or stopped by a signal; before the merge, a signal's code
 # (scripts/tools.sh).

@@ -27,9 +27,9 @@ fi
 
 event="$1"
 backend=true
+paths=$(cat)
 
 if [ "$event" = pull_request ]; then
-  paths=$(cat)
   if [ -n "$paths" ] && ! awk '
     /^src\/Anichron\.UI\/(upgrade|patches)\// { backend = 1; next }
     /^src\/Anichron\.UI\/(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|tsconfig[^\/]*\.json)$/ { backend = 1; next }

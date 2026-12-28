@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Anichron.Tools.Processes;
 
 /// <summary>A lock every worktree of the repository on this machine shares.</summary>
@@ -7,6 +9,22 @@ internal sealed record MachineLock(string Name, int Slots)
 {
     /// <summary>One landing at a time (<c>scripts/land.sh</c>).</summary>
     public static MachineLock Land => new("land", 1);
+
+    /// <summary>The lock <paramref name="name"/>, held by as many runs at once as the clone's git config sets.</summary>
+    /// <param name="git">Reads the setting, which every worktree of the clone shares.</param>
+    /// <param name="name">The lock.</param>
+    /// <param name="setting">The setting's name.</param>
+    /// <param name="unset">How many hold it in a clone without the setting.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">The setting is no whole number of at least 1.</exception>
+    public static async Task<MachineLock> ConfiguredAsync(GitCli git, string name, string setting, int unset, CancellationToken ct)
+    {
+        if (await git.SettingAsync(setting, ct) is not { } value)
+            return new MachineLock(name, unset);
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var slots) && slots > 0
+            ? new MachineLock(name, slots)
+            : throw new ToolStopException($"{setting} in the git config is \"{value}\", not a whole number of at least 1");
+    }
 }
 
 /// <summary>What a queue runs against.</summary>

@@ -83,6 +83,9 @@ echo "other events"
 
 assert_areas 'a push marks the backend changed whatever its paths' 'backend=true' \
   push src/Anichron.UI/index.html
+mapfile -t many < <(seq -f 'src/Anichron.UI/src/%06g.ts' 20000)
+assert_areas 'a push reads its whole list, so the command that writes it never fails' 'backend=true' \
+  push "${many[@]}"
 assert_areas 'a manual run marks the backend changed' 'backend=true' \
   workflow_dispatch
 

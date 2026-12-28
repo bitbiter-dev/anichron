@@ -7,6 +7,7 @@ namespace Anichron.Tools.Mutation;
 
 /// <summary>What the repository's build and Stryker setup say a plan reads.</summary>
 /// <param name="Exclusions">Stryker's arguments for <c>stryker-config.json</c>'s <c>mutate</c> list.</param>
+/// <param name="Unmutated">The git pathspecs that leave out the same files.</param>
 /// <param name="Unread">The git pathspecs that leave out <c>since.ignore-changes-in</c>.</param>
 /// <param name="SolutionFolders">The folder under <c>src/</c> of every project in the solution.</param>
 /// <param name="TestInputs">
@@ -15,42 +16,28 @@ namespace Anichron.Tools.Mutation;
 /// </param>
 internal sealed partial record MutationSetup(
     IReadOnlyList<string> Exclusions,
+    IReadOnlyList<string> Unmutated,
     IReadOnlyList<string> Unread,
     IReadOnlyList<string> SolutionFolders,
     IReadOnlyDictionary<string, IReadOnlyList<string>> TestInputs)
 {
-    /// <summary>The folders under <c>src/</c> that <paramref name="folder"/>'s project and its unit tests are built from, their own included.</summary>
-    /// <param name="src">The checkout's <c>src/</c>.</param>
-    /// <param name="folder">The project's folder.</param>
-    public static IReadOnlyList<string> BuiltFrom(string src, string folder)
-    {
-        var folders = new List<string>();
-        var open = new Queue<string>([folder, TestSubjects.TestsOf(folder)]);
-        while (open.TryDequeue(out var next))
-        {
-            var project = Path.Combine(src, next, $"{next}.csproj");
-            if (folders.Contains(next) || !File.Exists(project))
-                continue;
-            folders.Add(next);
-            foreach (var reference in XDocument.Load(project).Descendants("ProjectReference"))
-                open.Enqueue(Path.GetFileNameWithoutExtension(((string)reference.Attribute("Include")!).Replace('\\', '/')));
-        }
-
-        return folders;
-    }
-
     /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests is built from: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include. A file a test opens by its path is not among them.</summary>
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folder">The project's folder.</param>
     public IReadOnlyList<string> InputsOf(string src, string folder)
         => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){MutationOptions.Src}*",
-            .. BuiltFrom(src, folder).Select(built => MutationOptions.Src + built),
+            .. ProjectReferences.BuiltFrom(src, [folder, TestSubjects.TestsOf(folder)]).Select(built => MutationOptions.Src + built),
             .. TestInputs.Where(input => input.Value.Contains(folder)).Select(input => Pathspec(input.Key))];
 
     /// <summary>What the runs of all of <paramref name="folders"/>' projects are built from.</summary>
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folders">The projects' folders.</param>
     public IReadOnlyList<string> InputsOf(string src, IEnumerable<string> folders) => [.. folders.SelectMany(folder => InputsOf(src, folder)).Distinct()];
+
+    /// <summary>Stryker's arguments to mutate everything but <paramref name="files"/> and <see cref="Exclusions"/>.</summary>
+    /// <param name="files">Relative to <c>src/</c>.</param>
+    public IReadOnlyList<string> Without(IEnumerable<string> files)
+        => [.. Exclusions, .. files.SelectMany(file => new[] { "-m", $"!**/{file}" })];
 
     /// <summary>The folders of the projects whose unit tests include <paramref name="path"/>. A <c>*</c> in an include matches a <c>/</c> too.</summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
@@ -71,8 +58,10 @@ internal sealed partial record MutationSetup(
             : [];
         string[] projects = [.. XDocument.Load(Path.Combine(src, "Anichron.slnx")).Descendants("Project")
             .Select(project => (string)project.Attribute("Path")!)];
+        string[] unmutated = [.. stryker.GetProperty("mutate").EnumerateArray().Select(glob => glob.GetString()!)];
         return new MutationSetup(
-            [.. stryker.GetProperty("mutate").EnumerateArray().SelectMany(glob => new[] { "-m", glob.GetString()! })],
+            [.. unmutated.SelectMany(glob => new[] { "-m", glob })],
+            [.. unmutated.Select(glob => $":(exclude,glob)src/{glob[1..]}")],
             [.. ignored.Select(glob => $":(exclude,glob)src/{glob}")],
             [.. projects.Select(FolderOf)],
             projects.Select(project => (Path: project, Tested: TestSubjects.ProjectOf(project)))

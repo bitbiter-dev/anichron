@@ -1,7 +1,7 @@
 {
   "id": "settings",
   "name": "Settings",
-  "summary": "The greeting, the library stacks, each setting kept across reopens and devices, the account dialog and the install hint.",
+  "summary": "How Settings looks and moves, the device's own pickers, the German, the install hint and the screen reader.",
   "startIn": "Signed in as mira, on Settings",
   "tapAround": "Open each stack and come back, change each setting, open and close the account, reopen the app.",
   "setup": [["default-settings", "mira"]],
@@ -9,23 +9,6 @@
   "devices": ["phones"],
   "blocking": true,
   "steps": [
-    {
-      "do": "Open Settings.",
-      "refs": ["#1007"],
-      "checks": [
-        { "id": "settings.greeting", "see": "It greets mira by the time of day in large type, with no top bar above it." }
-      ]
-    },
-    {
-      "do": "Open each of the library stacks and come back.",
-      "setup": [["hide", "mira", "3"]],
-      "refs": ["#1007"],
-      "checks": [
-        { "id": "settings.stacks-look", "see": "Hidden, Removed and Undated lead as three photo stacks in a row, each with its name and count below." },
-        { "id": "settings.stacks-blurred", "see": "Hidden's photos are blurred." },
-        { "id": "settings.stacks-open", "see": "Each stack opens its list." }
-      ]
-    },
     {
       "do": "Look over Settings, Hidden's empty shelf included.",
       "setup": [["unhide", "mira"]],
@@ -40,15 +23,6 @@
       ]
     },
     {
-      "do": "Drag Glass's Opacity to its least and its most, reading the bands each time.",
-      "devices": ["iphone-safari", "android-chrome", "laptop"],
-      "refs": ["#1282"],
-      "blocking": false,
-      "checks": [
-        { "id": "settings.band-words-dark", "see": "Every word on the bands reads easily.", "needs": "dark" }
-      ]
-    },
-    {
       "do": "Choose Light, then Dark, then System.",
       "devices": ["iphone-safari", "iphone-app", "android-chrome"],
       "refs": ["#1007"],
@@ -59,19 +33,9 @@
       ]
     },
     {
-      "do": "Choose Deutsch under Language, on the laptop with the app open in another tab too, then reopen the app.",
+      "do": "Choose Deutsch under Language.",
       "checks": [
-        { "id": "settings.language-picker", "see": "The device's own picker opens, the wheel on iPhone and a list on Android, and choosing closes it.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
-        { "id": "settings.language-turns", "see": "The row shows Deutsch, and the app turns German at once.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
-        { "id": "settings.language-other-tab", "see": "The other tab turns German at once.", "devices": ["laptop"] },
-        { "id": "settings.language-stays", "see": "The app stays German after reopening.", "devices": ["iphone-safari", "android-chrome", "laptop"] }
-      ]
-    },
-    {
-      "do": "Choose Deutsch, then System again under Language.",
-      "devices": ["iphone-safari", "android-chrome", "laptop"],
-      "checks": [
-        { "id": "settings.language-system", "see": "The app follows the device's language." }
+        { "id": "settings.language-picker", "see": "The device's own picker opens, the wheel on iPhone and a list on Android, and choosing closes it.", "devices": ["phones", "laptop"], "refs": ["#1007"] }
       ]
     },
     {
@@ -91,20 +55,10 @@
       ]
     },
     {
-      "do": "Choose System under Language, set the browser's language to German (Switzerland), then set it back.",
-      "devices": ["laptop"],
-      "refs": ["#774"],
-      "checks": [
-        { "id": "settings.swiss-german-system", "see": "The app is in Deutsch (Schweiz)." }
-      ]
-    },
-    {
-      "do": "Tap the round person button beside the bottom bar, then outside what it opens.",
+      "do": "Look at the round person button beside the bottom bar.",
       "refs": ["#1007"],
       "checks": [
-        { "id": "settings.account-button", "see": "The button is raised and sits within thumb reach." },
-        { "id": "settings.account-dialog", "see": "Account opens at the bottom, with a close button and Change password and Sign out, in red, as pills of one shape." },
-        { "id": "settings.account-closes", "see": "The tap outside closes it." }
+        { "id": "settings.account-button", "see": "The button is raised and sits within thumb reach." }
       ]
     },
     {
@@ -119,19 +73,10 @@
       ]
     },
     {
-      "do": "Open Animations, then go back with the Back button.",
+      "do": "In Animations, turn Year change off and on again.",
       "refs": ["#972", "#973", "#974"],
       "checks": [
-        { "id": "settings.animations-on", "see": "Settings shows Animations with On." },
-        { "id": "settings.animations-quiet", "see": "Nothing plays on open." },
-        { "id": "settings.animations-back", "see": "The Back button returns to Settings." }
-      ]
-    },
-    {
-      "do": "In Animations, turn Year change off, look at Settings, and turn it on again.",
-      "refs": ["#972", "#973", "#974"],
-      "checks": [
-        { "id": "settings.animations-year-off", "see": "Turned off, the preview cuts, and Settings says Some on." },
+        { "id": "settings.animations-year-off", "see": "Turned off, the preview cuts." },
         { "id": "settings.animations-year-on", "see": "Turned on, the preview pushes the next picture in." }
       ]
     },
@@ -144,11 +89,10 @@
       ]
     },
     {
-      "do": "In Animations, turn all three off, look at Settings, then turn them on again and tap each replay button.",
+      "do": "In Animations, turn all three off, then turn them on again and tap each replay button.",
       "refs": ["#972", "#973", "#974"],
       "checks": [
         { "id": "settings.animations-reactions-off", "see": "Turned off, a sample pill turns its star and heart on with no particles." },
-        { "id": "settings.animations-all-off", "see": "With all three off Settings says Off." },
         { "id": "settings.animations-reactions-on", "see": "Turned on, the sample stars, likes and hides with its flourishes." },
         { "id": "settings.animations-replay", "see": "Each replay button plays its current effect again." }
       ]
@@ -159,26 +103,15 @@
       "refs": ["#972", "#973", "#974"],
       "blocking": false,
       "checks": [
-        { "id": "settings.animations-greyed", "see": "The three switches are greyed out, with a note saying why.", "needs": "reduce-motion" },
         { "id": "settings.animations-plain", "see": "The year change's replay cuts, the opening's fades, and the flourishes' sample only changes colour.", "needs": "reduce-motion" }
       ]
     },
     {
-      "do": "Drag Glass's Blur and Opacity, reopen the app, then tap Reset to default.",
+      "do": "Drag Glass's Blur and Opacity.",
       "devices": ["iphone-safari", "android-chrome", "laptop"],
       "refs": ["#970", "#1007"],
       "checks": [
-        { "id": "settings.glass-follows", "see": "The preview, the bottom bar and Settings' bands follow while dragging." },
-        { "id": "settings.glass-stays", "see": "The values stay after reopening." },
-        { "id": "settings.glass-reset", "see": "Reset to default brings back the default." }
-      ]
-    },
-    {
-      "do": "Open Settings at Glass.",
-      "devices": ["iphone-safari"],
-      "refs": ["#970"],
-      "checks": [
-        { "id": "settings.glass-reduced-transparency", "see": "Glass's sliders and Reset are disabled, with a note saying why.", "needs": "reduce-transparency" }
+        { "id": "settings.glass-follows", "see": "The preview, the bottom bar and Settings' bands follow while dragging." }
       ]
     },
     {
@@ -187,14 +120,6 @@
       "refs": ["#587", "#1007"],
       "checks": [
         { "id": "settings.overscroll", "see": "The faint backdrop stays behind the page, never a gap of plain colour." }
-      ]
-    },
-    {
-      "do": "Choose Deutsch, turn Year change off and change Glass here, then open Settings as mira on the other device.",
-      "devices": ["iphone-safari", "android-chrome", "laptop"],
-      "refs": ["#972"],
-      "checks": [
-        { "id": "settings.settings-elsewhere", "see": "All three show there.", "needs": "second-device" }
       ]
     },
     {

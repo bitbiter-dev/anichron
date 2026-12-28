@@ -124,7 +124,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
-  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch.
+  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch. It listens on `<html>`, so it runs after React Aria's `document` listener even when React Aria has added that one again after a `beforeunload`.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 - Interaction state reaches a look only through the style function (ADR 0029).
 
@@ -140,7 +140,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A new toast with an action replaces the one showing in its queue; one without an action replaces nothing and is never replaced (`show`).
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
-  - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined; without one, its text is centred. The Viewer's region takes the dark scheme, because the player is black in both themes.
+  - Each toast has a width of its own (`toast-width`, `bars.css`), wider on a desktop screen. Its text is on the left, and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, its track `ViewerTrack.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
@@ -189,7 +189,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
   - `contrast.ts` evaluates the tokens' own declarations, with `--glass-opacity` as the app sets it, an `oklch()` clipped to sRGB.
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
-- **VoiceOver**: a screen's hands-on checks (`.claude/docs/definition-of-done.md`, `ui-hands-on-checks`) cover these points:
+- **VoiceOver**: a screen's hands-on checks (`tools/hands-on/README.md`, "A test or a check") cover these points:
   1. Every control announces its role, name and state.
   2. A field announces its label, and its error when it has one.
   3. An alert that appears is announced without moving focus.

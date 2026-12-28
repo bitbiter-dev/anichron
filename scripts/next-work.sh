@@ -3,12 +3,12 @@
 #                             [--table <name>]...
 #
 # Prints the /next-work report (.claude/skills/next-work/SKILL.md) as
-# markdown: the open issues, classified, ranked and put in tables.
+# markdown: the open issues, each with one status, ranked and put in tables.
 #
 # --release and --milestone keep only issues with that label or milestone;
 # --table names the tables printed. Each filter may repeat; values of one
-# filter are alternatives. The tables, and which filters each obeys, are
-# Anichron.Tools.NextWork.Report.Sections.
+# filter are alternatives. The tables are Anichron.Tools.NextWork.Report.Sections;
+# which filters each obeys, and which issues are left out, its Render.
 #
 # The rules are Anichron.Tools.NextWork (src/Anichron.Tools), run by
 # scripts/tools.sh.

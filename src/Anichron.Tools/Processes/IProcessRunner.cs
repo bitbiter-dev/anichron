@@ -61,6 +61,16 @@ internal interface IProcessRunner
         string workingDirectory,
         IReadOnlyDictionary<string, string> environment,
         CancellationToken ct);
+
+    /// <summary>
+    /// Runs <paramref name="fileName"/> as <see cref="RunAttachedAsync"/> does, but cancelling sends it TERM and leaves its
+    /// children to it.
+    /// </summary>
+    /// <param name="fileName">The program, looked up on <c>PATH</c>.</param>
+    /// <param name="arguments">Its arguments, each passed as is.</param>
+    /// <param name="workingDirectory">The directory it runs in.</param>
+    /// <param name="ct">Asks the process to stop, then throws once it has exited.</param>
+    Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct);
 }
 
 internal sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError);
