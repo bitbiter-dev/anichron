@@ -137,10 +137,10 @@ public sealed class FindingsTests
         var skipped = Report(
             "3.json",
             Run,
-            Result("a.carried", "skip", Later, issue: 1, verifies: Early),
+            Result("a.carried", "skip", Later, verifies: Early),
             Result("a.recorded", "skip", Later, issue: 9, verifies: Early),
             Result("a.dropped", "skip", Later, dropped: "no", verifies: Early),
-            Result("a.corrected", "skip", Later, issue: 5, verifies: Early));
+            Result("a.corrected", "skip", Later, verifies: Early));
 
         var findings = Finding.Of(report, [report, there, skipped]);
 
