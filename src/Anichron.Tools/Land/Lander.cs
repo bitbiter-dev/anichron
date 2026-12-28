@@ -196,7 +196,6 @@ internal sealed class Lander(
                 await MakeReadyAsync(ct);
                 if (!await AwaitStartedAsync(Ci.Workflow, remote, ct) || !await AwaitStartedAsync(CodeQl.Workflow, remote, ct))
                     throw await BackToDraftAsync("Its ready runs on the old head never started.");
-                runsToCome = false;
                 since = null;
                 draft = false;
             }
