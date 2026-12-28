@@ -1482,7 +1482,12 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task AnAreaWhoseChecksAreGone_StillEndsItsAnythingElse_AndUndoesToNothing()
     {
         await RunAsync(Reports("gone"), NewRun() + "\nr\n\nq");
-        Variant(c => c.Areas["session"]!["steps"] = new JsonArray());
+        Variant(c =>
+        {
+            var elsewhere = HandsOnFixture.Step("session.new");
+            elsewhere["devices"] = new JsonArray("laptop");
+            c.Areas["session"]!["steps"] = new JsonArray(elsewhere);
+        });
 
         await RunAsync(Reports("gone"), Resume() + "uuse\nq");
 

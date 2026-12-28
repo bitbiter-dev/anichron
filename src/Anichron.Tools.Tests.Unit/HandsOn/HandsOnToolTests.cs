@@ -142,7 +142,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
 
         await RunAsync("check");
 
-        log.ToString().Should().Be("hands-on: /repo/tools/hands-on/checks.json is not valid JSON\n");
+        log.ToString().Should().StartWith("hands-on: /repo/tools/hands-on/checks.json cannot be read: ");
         scripted.Calls.Should().BeEmpty();
     }
 
