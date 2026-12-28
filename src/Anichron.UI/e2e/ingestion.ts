@@ -10,7 +10,7 @@ const waitSeconds = 300;
 const crawlMilliseconds = 60_000;
 const logs = "the stack's logs";
 
-export async function finishedWorkItems(request: APIRequestContext, token: string) {
+export async function listFinishedWorkItems(request: APIRequestContext, token: string) {
   const response = await request.get('/api/v1/admin/work-items', {
     headers: bearer(token),
     params: { group: 'Finished', pageSize: 200 },
@@ -25,7 +25,7 @@ async function itemsOf(
   kind: Schemas['WorkKind'],
   { name, storageConfigId }: Library,
 ) {
-  const ours = (await finishedWorkItems(request, token)).filter(
+  const ours = (await listFinishedWorkItems(request, token)).filter(
     (item) => item.kind === kind && item.storageConfigId === storageConfigId,
   );
   const failed = ours.find((item) => item.status === 'Failed' || item.status === 'Cancelled');

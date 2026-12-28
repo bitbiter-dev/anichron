@@ -477,7 +477,7 @@ public sealed class LanderTests : IAsyncDisposable
     public async Task AFailedJobWithCodeQlPassedAndTheGateNotReported_MakesThePrADraftAndNamesTheJob()
     {
         gitHub.StillRunning(3, "Changes", ("E2E — chromium", "failure"));
-        gitHub.ChecksBeforeTheGate = [new("CodeQL", "pass")];
+        gitHub.ChecksWhileRunning = [new("CodeQL", "pass")];
 
         (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
 
@@ -488,11 +488,28 @@ public sealed class LanderTests : IAsyncDisposable
     public async Task AFailedJobWhileTheGateOfAnEarlierRunStillShowsPassed_MakesThePrADraft()
     {
         gitHub.StillRunning(3, "Changes", ("E2E — chromium", "failure"));
-        gitHub.ChecksBeforeTheGate = [new("CI gate", "pass"), new("CodeQL", "pass")];
+        gitHub.ChecksWhileRunning = [new("CI gate", "pass"), new("CodeQL", "pass")];
 
         (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
 
         ItStoppedOnTheFailedE2EJob();
+    }
+
+    [Fact]
+    public async Task ASignalWhileTheGateOfAnEarlierRunStillShowsPassed_MakesThePrADraftAndCancelsTheRun()
+    {
+        PollEvery(30);
+        gitHub.StillRunning(3, "Changes");
+        gitHub.ChecksWhileRunning = [new("CI gate", "pass"), new("CodeQL", "skipping")];
+        var landing = WatchLandingAsync(timeoutMinutes: 10);
+        await PollsAsync(1);
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(30)));
+
+        await signal.CancelAsync();
+
+        (await landing).Should().Be(Dispatched.SignalCode);
+        gitHub.IsDraft.Should().BeTrue();
+        Cancelled.Should().Equal("cancel 3");
     }
 
     private void ItStoppedOnTheFailedE2EJob()

@@ -91,8 +91,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public List<RequiredCheck> Checks { get; } = [new("CI gate", "pass"), new("CodeQL", "pass")];
 
-    /// <summary>What <c>pr checks</c> reports while a viewed run has not succeeded: its gate's state, unless set.</summary>
-    public IReadOnlyList<RequiredCheck>? ChecksBeforeTheGate { get; set; }
+    /// <summary>What <c>pr checks</c> reports while a run goes on: a neutral CodeQL, and no gate before its job starts.</summary>
+    public IReadOnlyList<RequiredCheck> ChecksWhileRunning { get; set; } = [new("CodeQL", "skipping")];
 
     public bool NoChecksYet { get; set; }
 
@@ -334,7 +334,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         if (lastViewed.Count == 0)
             return [.. HeadChecks];
         if (lastViewed.Values.FirstOrDefault(run => run.Conclusion != "success") is { } unfinished)
-            return ChecksBeforeTheGate ?? [new("CI gate", unfinished.Conclusion is null ? "pending" : "fail")];
+            return unfinished.Conclusion is null ? ChecksWhileRunning : [new("CI gate", "fail")];
         if (NoChecksYet)
         {
             NoChecksYet = false;

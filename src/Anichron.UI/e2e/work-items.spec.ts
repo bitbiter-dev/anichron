@@ -1,6 +1,6 @@
 import { expectAccessible } from './accessibility';
 import { admin, createAccount, signIn, signInPage } from './accounts';
-import { finishedWorkItem, finishedWorkItems, requestCrawl } from './ingestion';
+import { finishedWorkItem, listFinishedWorkItems, requestCrawl } from './ingestion';
 import { text } from './locale';
 import { expect, test } from './test';
 
@@ -10,13 +10,18 @@ test('a requested crawl appears on the work items screen and fails there without
 }) => {
   test.setTimeout(120_000);
   const token = await signIn(request, admin.username, admin.password);
-  const [ingested] = await finishedWorkItems(request, token);
-  if (!ingested) throw new Error('Global setup left no finished work item.');
+  const [earlier] = await listFinishedWorkItems(request, token);
+  if (!earlier) throw new Error('Global setup left no finished work item.');
   await signInPage(page, admin);
-  await page.goto(`/admin/work-items?item=${ingested.id}`);
+  const listed = page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url());
+    return pathname === '/api/v1/admin/work-items' && searchParams.get('group') === 'Finished';
+  });
+  await page.goto(`/admin/work-items?item=${earlier.id}`);
+  await (await listed).finished();
   const done = page.getByRole('region', { name: text('workItems.sections.finished.title') });
   await expect(
-    done.getByRole('button', { name: text(`workItems.kinds.${ingested.kind}`), expanded: true }),
+    done.getByRole('button', { name: text(`workItems.kinds.${earlier.kind}`), expanded: true }),
   ).toBeVisible();
   await page.evaluate(() => Object.assign(window, { notReloaded: true }));
 
