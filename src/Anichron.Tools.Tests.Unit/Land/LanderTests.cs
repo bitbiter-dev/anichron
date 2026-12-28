@@ -167,15 +167,16 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ADraftPr_IsMarkedReadyOnItsOldHeadAndItsRunsAwaitedBeforeThePush()
+    public async Task ADraftPr_IsPushedAndItsDraftRunsAwaitedBeforeItIsMarkedReady()
     {
         Draft();
 
         (await LandAsync()).Should().Be(0);
 
-        gitHub.RemoteAtReady.Should().Equal(Shas.Head0);
+        gitHub.RemoteAtReady.Should().Equal([git.Head], "no ready run starts on the old head");
         events.Should().ContainInOrder(
-            "ready", $"runs ci.yml {Shas.Head0}", $"runs codeql.yml {Shas.Head0}", $"push {git.Head}");
+            $"push {git.Head}", $"runs ci.yml {git.Head}", $"runs codeql.yml {git.Head}", "ready", "run 3", "run 4", $"merge {git.Head}");
+        events.Should().NotContain([$"runs ci.yml {Shas.Head0}", $"runs codeql.yml {Shas.Head0}", "draft"]);
     }
 
     [Fact]
@@ -613,7 +614,6 @@ public sealed class LanderTests : IAsyncDisposable
     [Fact]
     public async Task ASignalDuringThePush_CancelsTheOldHeadsRunsAndTheNewHeadsListedLater()
     {
-        Draft();
         gitHub.StillRunning(3, "Changes");
         gitHub.StillRunning(4, "Analyze (C#)");
         git.OnPush = signal.Cancel;
@@ -628,9 +628,37 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFailedPushAfterTheOldHeadsRunsStarted_CancelsThose()
+    public async Task ASignalDuringADraftsPush_LeavesADraftAndCancelsTheRunsListedLater()
     {
         Draft();
+        git.OnPush = signal.Cancel;
+        ListLate(7, 8);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(Dispatched.SignalCode);
+
+        gitHub.IsDraft.Should().BeTrue();
+        events.Should().NotContain("ready");
+        Cancelled.Should().Equal("cancel 5", "cancel 6");
+    }
+
+    [Fact]
+    public async Task ASignalWhileTheDraftsRunsAreAwaited_LeavesADraftAndCancelsThem()
+    {
+        Draft();
+        gitHub.DraftRunsListedAfter["ci.yml"] = 1;
+        gitHub.OnDraftList = signal.Cancel;
+        gitHub.Pending[8] = gitHub.Pending[9] = 1;
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(Dispatched.SignalCode);
+
+        gitHub.IsDraft.Should().BeTrue();
+        events.Should().NotContain("ready");
+        Cancelled.Should().Equal("cancel 8", "cancel 9");
+    }
+
+    [Fact]
+    public async Task AFailedPushOfAReadyPr_CancelsTheOldHeadsRunsStillGoing()
+    {
         git.PushFails = true;
         gitHub.StillRunning(3, "Changes");
         gitHub.StillRunning(4, "Analyze (C#)");
@@ -821,47 +849,66 @@ public sealed class LanderTests : IAsyncDisposable
         events.TakeWhile(e => e != "draft").Should().NotContain(e => e.StartsWith("runs", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task ReadyRunsThatNeverStartOnTheOldHead_StopItBeforeThePush()
+    [Theory]
+    [InlineData("ci.yml")]
+    [InlineData("codeql.yml")]
+    public async Task ADraftRunThatNeverStartsOnThePushedHead_StopsItBeforeThePrIsReady(string workflow)
     {
         Draft();
-        gitHub.NoRunsOn.Add(Shas.Head0);
+        gitHub.DraftRuns[workflow].Clear();
 
         (await LandAsync()).Should().Be(1);
 
         Lines.Should().ContainInOrder(
-            $"land: ci.yml never started on {Shas.Head0}",
-            "land: not merged, PR #7 is a draft again. Its ready runs on the old head never started.");
-        git.Remote.Should().Be(Shas.Head0);
+            $"land: {workflow} never started on {git.Head}",
+            "land: not merged, PR #7 is a draft again. Its draft runs on the pushed head never started.");
+        events.Should().NotContain("ready");
+        gitHub.IsDraft.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task ACodeQlRunThatNeverStartsOnTheOldHead_StopsItBeforeThePush()
+    [Theory]
+    [InlineData("ci.yml")]
+    [InlineData("codeql.yml")]
+    public async Task ADraftRunListedLate_IsWaitedForBeforeThePrIsReady(string workflow)
     {
         Draft();
-        gitHub.Runs["codeql.yml"] = [Summary(4, "2026-11-13T09:00:00Z")];
+        gitHub.DraftRunsListedAfter[workflow] = 2;
 
-        (await LandAsync()).Should().Be(1);
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
 
-        Output.Should().Contain($"land: codeql.yml never started on {Shas.Head0}");
-        git.Remote.Should().Be(Shas.Head0);
+        events.TakeWhile(e => e != "ready").Count(e => e == $"runs {workflow} {git.Head}").Should().Be(3);
     }
 
     [Fact]
-    public async Task AnOldHeadThatConflictsWithMaster_IsPushedBeforeThePrIsMarkedReady()
+    public async Task ADraftRunCreatedInTheSecondThePrBecameReady_IsNotTakenForTheReadyRun()
+    {
+        Draft();
+        foreach (var (workflow, id, rootJob) in new[] { ("ci.yml", 8, "Changes"), ("codeql.yml", 9, "Analyze (C#)") })
+        {
+            gitHub.DraftRuns[workflow] = [Summary(id, "2026-11-13T10:00:00Z")];
+            gitHub.RunViews[id] = Run(id, "success", rootJob, "success", "2026-11-13T10:00:00Z");
+            gitHub.RunsLater[workflow] = gitHub.Runs[workflow];
+            gitHub.Runs[workflow] = [];
+        }
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
+
+        events.Should().NotContain(["run 8", "run 9"]);
+        events.Should().ContainInOrder("run 3", $"merge {git.Head}");
+    }
+
+    [Fact]
+    public async Task ADraftWhoseConflictWasResolvedButNotPushed_IsLandedOnTheResolvedHead()
     {
         Draft();
         git.MasterAhead = false;
         git.Head = Shas.Of(3);
         git.History.Add(git.Head);
-        git.OldHeadMergesCleanly = false;
-        gitHub.NoRunsOn.Add(Shas.Head0);
         gitHub.Body = DoneBody(git.Head, Done);
 
         (await LandAsync()).Should().Be(0);
 
         gitHub.RemoteAtReady.Should().Equal(Shas.Of(3));
-        events.Should().NotContain($"runs ci.yml {Shas.Head0}");
         events.Should().Contain($"merge {Shas.Of(3)}");
     }
 
@@ -1388,16 +1435,6 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(1);
 
         Output.Should().Contain("CI: null https://ci/3");
-    }
-
-    [Fact]
-    public async Task RunsCreatedAsThePrWasMarkedReady_AreItsReadyRunsOnTheOldHead()
-    {
-        Draft();
-        gitHub.Runs["ci.yml"] = [Summary(3, "2026-11-13T10:00:00Z")];
-        gitHub.Runs["codeql.yml"] = [Summary(4, "2026-11-13T10:00:00Z")];
-
-        (await LandAsync()).Should().Be(0);
     }
 
     [Fact]
