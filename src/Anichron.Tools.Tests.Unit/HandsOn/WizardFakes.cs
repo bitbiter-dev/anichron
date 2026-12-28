@@ -134,3 +134,19 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
         return Commits.TryGetValue(revision, out var commits) && commits.Contains(commit);
     }
 }
+
+/// <summary>A repository with the <see cref="Issues"/> it was given; one it lacks fails as when GitHub is out of reach.</summary>
+internal sealed class FakeHandsOnGitHub : IHandsOnGitHub
+{
+    public Dictionary<int, FindingIssue> Issues { get; } = [];
+
+    /// <summary>The number of each issue asked for, in order.</summary>
+    public List<int> Asked { get; } = [];
+
+    public async Task<FindingIssue> IssueAsync(int number, CancellationToken ct)
+    {
+        Asked.Add(number);
+        await Task.Yield();
+        return Issues.TryGetValue(number, out var issue) ? issue : throw new GitHubException("issue view", "no such host", unreachable: true);
+    }
+}

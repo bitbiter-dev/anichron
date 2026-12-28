@@ -299,6 +299,17 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AResumedRunOfNamedChecks_StopsWhenNoneIsLeft()
+    {
+        var file = await WriteReportAsync(
+            "no-check-left", "20260101T000000Z", /*lang=json,strict*/ """{"device":"phone","scope":"all","checks":["home.gone"],"finished":null,"results":[]}""");
+
+        (await RunAsync(Reports("no-check-left"), Resume())).Should().Be(1);
+
+        output.Should().EndWith($"q stop> \nhands-on: {file} has no check the checklist still has\n");
+    }
+
+    [Fact]
     public async Task AResumedReportWithAnUnknownScope_StopsTheRun()
     {
         var file = await UnfinishedAsync("unknown-scope", "every");

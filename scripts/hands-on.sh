@@ -14,10 +14,9 @@
 # its blocking checks with a finding, and those with no answer (Floor, beside the
 # wizard). The release wizard reads it. `ask` starts a run of the named checks
 # alone. `verify` asks the findings of a report again, by default of the picked
-# device's latest run: those without an issue, and those whose issue is closed
-# and whose fix the testbed's build has. It lists the others with the reason;
-# `--all` asks every one not fixed, dropped or already asked again
-# (Anichron.Tools.HandsOn.FindingSorter). `record` writes on a finding's result, named by its id and its
+# device's latest run, and lists those it doesn't ask with the reason; `--all`
+# asks them whatever became of their issues, and works without GitHub. Which are
+# asked: Anichron.Tools.HandsOn.FindingSorter. `record` writes on a finding's result, named by its id and its
 # `answeredAt`, the issue it became or why it was dropped; /hands-on-report
 # calls it.
 #

@@ -66,5 +66,5 @@ internal sealed record Check(string Id, string Do, string See, bool Blocking)
     public SortedFinding? Verifies { get; init; }
 
     /// <summary>What its answer is found by, see <see cref="Result.Key"/>.</summary>
-    public string Key => Result.KeyOf(Id, Verifies?.Finding.Result.AnsweredAt);
+    public string Key => Verifies?.Finding.Key ?? Id;
 }

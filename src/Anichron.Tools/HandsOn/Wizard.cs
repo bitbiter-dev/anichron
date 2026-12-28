@@ -272,6 +272,8 @@ internal sealed partial class Wizard
         var areas = report.Areas?.Intersect(checklist.Areas.Select(area => area.Id)).ToList();
         if (areas is { Count: 0 })
             throw new ToolStopException($"{report.Path} has no area the checklist still has");
+        if (report.Checks?.Intersect(checklist.Areas.SelectMany(area => area.Checks).Select(check => check.Id)).Any() == false)
+            throw new ToolStopException($"{report.Path} has no check the checklist still has");
         resumable = report;
         await prompts.SayAsync($"Resuming {report.Path} ({scope.Name}{(areas is null ? "" : $"; {string.Join(", ", areas)}")}).\n");
         await preflight.ResumeAsync(report.Build, ct);
@@ -447,7 +449,7 @@ internal sealed partial class Wizard
     private async Task VisitAsync(Walk walk, Entry? visited, CancellationToken ct)
     {
         while (visited is not null)
-            visited = await (visited.IsAnythingElse ? VisitAnythingElseAsync(walk, visited, ct) : VisitCheckAsync(walk, visited, ct));
+            visited = await (visited.IsAddition ? VisitAnythingElseAsync(walk, visited, ct) : VisitCheckAsync(walk, visited, ct));
     }
 
     private async Task<Entry?> VisitCheckAsync(Walk walk, Entry entry, CancellationToken ct)

@@ -44,7 +44,7 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
         var build = continued is null ? await preflight.NewRunAsync(ct) : await preflight.ResumeAsync(continued.Build, ct);
         var sorted = await seams.Keys.LendAsync(() => new FindingSorter(seams.GitHub, seams.Git, build).SortAsync(findings, request.All, ct));
         var answered = continued?.AnsweredKeys ?? new HashSet<string>();
-        var asked = sorted.Where(finding => finding.NotAsked is null || answered.Contains(KeyOf(finding))).ToList();
+        var asked = sorted.Where(finding => finding.NotAsked is null || (answered.Contains(finding.Finding.Key) && !finding.Finding.IsAskedAgainSince)).ToList();
         await ListAsync(verified, continued, asked, [.. sorted.Except(asked)]);
         if (asked.Count == 0)
             return null;
@@ -81,8 +81,6 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
         if (dropped > 0)
             await prompts.SayAsync($"  not {dropped} dropped\n");
     }
-
-    private static string KeyOf(SortedFinding finding) => Result.KeyOf(finding.Finding.Result.Id, finding.Finding.Result.AnsweredAt);
 
     /// <summary>
     /// The legs that ask the findings, each on its check as it is now, in its area's flow. One whose check is gone is asked as

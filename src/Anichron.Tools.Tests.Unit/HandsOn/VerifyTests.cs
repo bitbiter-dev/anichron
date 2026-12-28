@@ -21,8 +21,7 @@ public sealed class VerifyTests : IAsyncDisposable
     private readonly FakeTestbed testbed = new() { Build = Build("abc", "def") };
     private readonly Timeline timeline = new();
     private readonly FakeHandsOnGit git = new();
-    private readonly IHandsOnGitHub gitHub = Substitute.For<IHandsOnGitHub>();
-    private readonly Dictionary<int, FindingIssue> issues = [];
+    private readonly FakeHandsOnGitHub gitHub = new();
     private string output = "";
 
     public VerifyTests()
@@ -37,11 +36,6 @@ public sealed class VerifyTests : IAsyncDisposable
         checks = files.WriteTo(root);
         git.Commits["abc"] = ["fix"];
         git.Commits["def"] = ["fix"];
-        gitHub.IssueAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(async call =>
-        {
-            await Task.Yield();
-            return issues.TryGetValue(call.Arg<int>(), out var issue) ? issue : throw new GitHubException("issue view", "no such host", unreachable: true);
-        });
     }
 
     public async ValueTask DisposeAsync()
@@ -84,7 +78,7 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task TheDevicesLatestRun_HasItsFindingsAskedAgain_InTheirAreasState_WithoutAnythingElse()
     {
-        issues[1] = new FindingIssue(1, "A flickers", FindingIssueState.Closed, ["fix"]);
+        gitHub.Issues[1] = new FindingIssue(1, "A flickers", FindingIssueState.Closed, ["fix"]);
         Write("20251201T000000Z", Finding("home.a", "older"));
         Write(Run, $"{Finding("home.b", "cards jump")},{Finding("session.a", "it flickers", ",\"issue\":1")}");
         Write("20260102T000000Z", "", ",\"verifies\":\"other.json\"");
@@ -117,7 +111,7 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task FindingsNotAsked_AreListedWithTheReason_AndDroppedOnesCounted()
     {
-        issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
+        gitHub.Issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
         var path = Write(
             Run, $"{Finding("home.a", "late", ",\"issue\":4")},{Finding("home.b", "meant so", ",\"dropped\":\"as designed\"")},{Finding("session.a", "torn")}");
 
@@ -130,7 +124,7 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task WhenNoFindingIsAsked_ItEnds()
     {
-        issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
+        gitHub.Issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
         var path = Write(Run, Finding("home.a", "late", ",\"issue\":4"));
 
         (await RunAsync(path, false, NoBaseline)).Should().Be(0);
@@ -152,8 +146,8 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task All_AsksWhateverTheIssue_AndShowsAnUnknownState_WithoutGitHub()
     {
-        issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
-        issues[5] = new FindingIssue(5, "B", FindingIssueState.NotPlanned, []);
+        gitHub.Issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
+        gitHub.Issues[5] = new FindingIssue(5, "B", FindingIssueState.NotPlanned, []);
         var path = Write(
             Run, $"{Finding("home.a", "late", ",\"issue\":4")},{Finding("home.b", "torn", ",\"issue\":5")},{Finding("session.a", "gone", ",\"issue\":6")}");
 
@@ -222,7 +216,7 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task ASkipWithAnIssue_ShowsItsReason_AndAnUnsaidOneItsAnswer()
     {
-        issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix"]);
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix"]);
         static string Skip(string id, string more) => $$"""{"id":"{{id}}","area":"home","answer":"skip","issue":1,"answeredAt":"{{At}}"{{more}}}""";
         var path = Write(Run, $"{Skip("home.a", ",\"reason\":\"no menu\"")},{Skip("home.b", "")}");
 
@@ -248,6 +242,31 @@ public sealed class VerifyTests : IAsyncDisposable
         report["finished"].Should().NotBeNull();
         (await RunAsync(path, false, NoBaseline)).Should().Be(0);
         output.Should().Contain("  not home.a, fixed: late\n  not home.b, fixed: torn\n");
+    }
+
+    [Fact]
+    public async Task AContinuedVerification_LeavesOutAFindingARunAnsweredSince()
+    {
+        var path = Write(Run, $"{Finding("home.a", "late")},{Finding("home.b", "torn")}");
+        await RunAsync(path, false, $"{NoBaseline}\n{Details}\nsno time\nq");
+        Write("20260401T000000Z", Finding("home.a", "worse").Replace("2026-01-01", "2026-04-01", StringComparison.Ordinal));
+
+        await RunAsync(path, false, "\n\nq");
+
+        output.Should().Contain("Asked again: 1 of 2 findings").And.Contain("  not home.a, asked again since: late\n").And.Contain("\nHome 1/1 · run 1/1\n");
+    }
+
+    [Fact]
+    public async Task AContinuedVerification_KeepsWhatItAnswered_ThoughItsIssueOpenedAgain()
+    {
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix"]);
+        var path = Write(Run, $"{Finding("home.a", "late", ",\"issue\":1")},{Finding("home.b", "torn")}");
+        await RunAsync(path, false, $"{NoBaseline}\n{Details}\n\nq");
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Open, []);
+
+        await RunAsync(path, false, "\n\nq");
+
+        output.Should().Contain("Asked again: 2 of 2 findings").And.Contain("\nHome 2/2 · run 2/2\n");
     }
 
     [Fact]

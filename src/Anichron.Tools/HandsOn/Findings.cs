@@ -4,7 +4,9 @@ namespace Anichron.Tools.HandsOn;
 
 /// <summary>A finding of a run, with the answers it got when it was asked again.</summary>
 /// <param name="Result">Its result in the run's report.</param>
-/// <param name="Verified">Its latest result in the reports that verify that one; <c>null</c> when it was not asked again.</param>
+/// <param name="Verified">
+/// Its latest result in the reports that verify that one, but for a skip that holds nothing new; <c>null</c> without one.
+/// </param>
 /// <param name="IsAskedAgainSince">Whether a run on the device answered its check later.</param>
 internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgainSince)
 {
@@ -16,6 +18,9 @@ internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgai
 
     /// <summary>Its images' paths.</summary>
     public IReadOnlyList<string> Images { get; init; } = [];
+
+    /// <summary>The <see cref="Result.Key"/> of an answer that verifies it.</summary>
+    public string Key => Result.KeyOf(Result.Id, Result.AnsweredAt);
 
     public int? Issue => Verified?.Issue ?? Result.Issue;
 
@@ -34,13 +39,13 @@ internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgai
             .ToLookup(result => (result.Id, result.Verifies));
         var answered = device.Where(other => other.Verifies is null)
             .SelectMany(other => other.Results)
-            .Where(result => result.Answer != AnswerKinds.Skip && !Checks.IsAnythingElse(result.Id))
+            .Where(result => (result.Answer != AnswerKinds.Skip || result.Issue is not null) && !Checks.IsAnythingElse(result.Id))
             .ToLookup(result => result.Id, result => result.AnsweredAt);
         return
         [
             .. report.Results.Where(result => result.IsFinding || result.Issue is not null).Select(result => new Finding(
                 result,
-                verified[(result.Id, result.AnsweredAt)].LastOrDefault(),
+                verified[(result.Id, result.AnsweredAt)].LastOrDefault(answer => TellsMore(answer, result)),
                 answered[result.Id].Any(at => string.CompareOrdinal(at, result.AnsweredAt) > 0))
             {
                 Line = report.LineOf(result) ?? result.Reason ?? $"answered {result.Answer}",
@@ -49,6 +54,9 @@ internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgai
             }),
         ];
     }
+
+    private static bool TellsMore(Result answer, Result found)
+        => answer.Answer != AnswerKinds.Skip || answer.Dropped is not null || answer.Issue != found.Issue;
 }
 
 /// <summary>Whether a finding is asked again.</summary>

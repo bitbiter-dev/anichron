@@ -11,18 +11,12 @@ public sealed class FindingsTests
     private const string Late = "2026-01-02T00:00:00Z";
     private const string Later = "2026-01-03T00:00:00Z";
 
-    private readonly Dictionary<int, FindingIssue> issues = [];
-    private readonly IHandsOnGitHub gitHub = Substitute.For<IHandsOnGitHub>();
+    private readonly FakeHandsOnGitHub gitHub = new();
     private readonly FakeHandsOnGit git = new();
     private string build = Build("api1", "worker1");
 
     public FindingsTests()
     {
-        gitHub.IssueAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(async call =>
-        {
-            await Task.Yield();
-            return issues.TryGetValue(call.Arg<int>(), out var issue) ? issue : throw new GitHubException("issue view", "no such host", unreachable: true);
-        });
         git.Commits["api1"] = ["fix1", "fix2"];
         git.Commits["worker1"] = ["fix1"];
     }
@@ -52,7 +46,7 @@ public sealed class FindingsTests
     [Fact]
     public async Task TheFindings_AreThoseAnswered_AndASkipWithAnIssue()
     {
-        issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
 
         (await SortedAsync(Report(
             Run, null, Result("a.issue"), Result("a.repeated"), Result("a.ok", "ok"), Result("a.skip", "skip"), Result("a.undone", "skip", issue: 1), Result("a.anything-else"))))
@@ -62,11 +56,11 @@ public sealed class FindingsTests
     [Fact]
     public async Task AFindingWithAnIssue_IsAsked_OnceTheBuildHasEveryFix()
     {
-        issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
-        issues[2] = new FindingIssue(2, "t", FindingIssueState.Closed, ["fix1", "fix2"]);
-        issues[3] = new FindingIssue(3, "t", FindingIssueState.Closed, []);
-        issues[4] = new FindingIssue(4, "t", FindingIssueState.Open, ["fix1"]);
-        issues[5] = new FindingIssue(5, "t", FindingIssueState.NotPlanned, ["fix1"]);
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
+        gitHub.Issues[2] = new FindingIssue(2, "t", FindingIssueState.Closed, ["fix1", "fix2"]);
+        gitHub.Issues[3] = new FindingIssue(3, "t", FindingIssueState.Closed, []);
+        gitHub.Issues[4] = new FindingIssue(4, "t", FindingIssueState.Open, ["fix1"]);
+        gitHub.Issues[5] = new FindingIssue(5, "t", FindingIssueState.NotPlanned, ["fix1"]);
         var report = Report(Run, null, Result("a.1", issue: 1), Result("a.2", issue: 2), Result("a.3", issue: 3), Result("a.4", issue: 4), Result("a.5", issue: 5));
 
         (await SortedAsync(report)).Should().Equal(
@@ -84,7 +78,7 @@ public sealed class FindingsTests
     [InlineData("api1", null)]
     public async Task AServiceOfNoKnownCommit_HasNoFix(string? api, string? worker)
     {
-        issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
         build = Build(api, worker);
 
         (await SortedAsync(Report(Run, null, Result("a.1", issue: 1)))).Should().Equal("a.1: #1's fix is not in the build");
@@ -134,13 +128,38 @@ public sealed class FindingsTests
     }
 
     [Fact]
+    public void ASkippedVerification_ChangesAFinding_OnlyByWhatWasRecordedOnIt()
+    {
+        var report = Report(Run, null, Result("a.carried", issue: 1), Result("a.recorded", issue: 1), Result("a.dropped", issue: 1), Result("a.corrected", issue: 5));
+        var there = Report(
+            "2.json", Run, Result("a.carried", at: Late, issue: 9, verifies: Early), Result("a.recorded", at: Late, issue: 1, verifies: Early));
+        var skipped = Report(
+            "3.json",
+            Run,
+            Result("a.carried", "skip", Later, issue: 1, verifies: Early),
+            Result("a.recorded", "skip", Later, issue: 9, verifies: Early),
+            Result("a.dropped", "skip", Later, dropped: "no", verifies: Early),
+            Result("a.corrected", "skip", Later, issue: 5, verifies: Early));
+
+        var findings = Finding.Of(report, [report, there, skipped]);
+
+        findings.Select(finding => finding.Issue).Should().Equal(9, 9, 1, 5);
+        findings.Select(finding => finding.Dropped).Should().Equal(null, null, "no", null);
+    }
+
+    [Fact]
+    public async Task ALaterSkipWithAnIssue_IsAnAnswerSince()
+        => (await SortedAsync(Report(Run, null, Result("a.1")), false, Report("2.json", null, Result("a.1", "skip", Late, issue: 4))))
+            .Should().Equal("a.1: asked again since");
+
+    [Fact]
     public async Task AnIssueOfSeveralFindings_IsAskedForOnce()
     {
-        issues[1] = new FindingIssue(1, "t", FindingIssueState.Open, []);
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Open, []);
 
         await SortedAsync(Report(Run, null, Result("a.1", issue: 1), Result("a.2", issue: 1)));
 
-        await gitHub.Received(1).IssueAsync(1, Arg.Any<CancellationToken>());
+        gitHub.Asked.Should().Equal(1);
     }
 
     [Fact]
@@ -153,6 +172,6 @@ public sealed class FindingsTests
     {
         (await SortedAsync(Report(Run, null, Result("a.1", issue: 1), Result("a.2", issue: 1)), all: true)).Should().Equal("a.1: asked", "a.2: asked");
 
-        await gitHub.Received(1).IssueAsync(1, Arg.Any<CancellationToken>());
+        gitHub.Asked.Should().Equal(1);
     }
 }

@@ -9,8 +9,8 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="Result">Its answer; <c>null</c> before it has one.</param>
 internal sealed record Entry(Leg Leg, Check Check, Result? Result)
 {
-    /// <summary>Whether it is an answer to "Anything else?", which is no check.</summary>
-    public bool IsAnythingElse => Check.Key == Checks.AnythingElse(Leg.Area).Id;
+    /// <summary>Whether it was added at the area's "Anything else?", and is no check the leg asks.</summary>
+    public bool IsAddition => Check.Key == Checks.AnythingElse(Leg.Area).Id;
 }
 
 /// <summary>An entry as it was shown, until its answer is recorded.</summary>

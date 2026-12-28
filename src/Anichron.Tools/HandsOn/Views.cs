@@ -165,7 +165,7 @@ internal sealed class Views(Ink ink, RunAnswers answers)
     private IEnumerable<Row> Section(Leg leg, int number)
     {
         var entries = answers.EntriesOf(leg);
-        yield return new Row(Numbered(number), $"{leg.Name}  {entries.Count(entry => entry is { IsAnythingElse: false, Result: not null })} of {leg.Checks.Count}");
+        yield return new Row(Numbered(number), $"{leg.Name}  {entries.Count(entry => entry is { IsAddition: false, Result: not null })} of {leg.Checks.Count}");
         foreach (var result in entries.Select(entry => entry.Result).OfType<Result>().Where(result => result.Answer == AnswerKinds.Finding))
             yield return new Row("     ", Said(result));
     }
