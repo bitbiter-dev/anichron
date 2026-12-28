@@ -1,5 +1,4 @@
 using Anichron.Tools.Dod;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Dod;
 
@@ -15,12 +14,12 @@ public sealed class DodGitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new DodGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log));
+        git = new DodGitPort(new GitCli(repositories.Runner, repositories.Worktree, log));
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 
@@ -68,7 +67,7 @@ public sealed class DodGitPortTests : IAsyncLifetime
         await repositories.CommitAsync(repositories.Other, "shared.txt", "theirs\n", "theirs");
         await repositories.GitAsync(repositories.Other, "push", "-q", "origin", "HEAD:master");
         await GitAsync("fetch", "-q", "origin", "master");
-        await new BoundedRunner().RunAsync("git", ["merge", "-q", "origin/master"], repositories.Worktree, Ct);
+        await repositories.Runner.RunAsync("git", ["merge", "-q", "origin/master"], repositories.Worktree, Ct);
         await repositories.CommitAsync(repositories.Worktree, "shared.txt", "both\n", "resolved");
         await repositories.ResolvedReviewAsync(0, await GitAsync("rev-parse", "--short", "HEAD"));
 

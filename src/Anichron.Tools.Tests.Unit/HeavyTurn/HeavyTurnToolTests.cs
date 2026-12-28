@@ -22,6 +22,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        await runner.DisposeAsync();
         await log.DisposeAsync();
         scratch.Dispose();
     }
