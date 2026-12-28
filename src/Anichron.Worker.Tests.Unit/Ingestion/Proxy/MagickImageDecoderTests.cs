@@ -1082,6 +1082,30 @@ public sealed class MagickImageDecoderTests
         return ShouldBeRefusedAsync(heif, "The HEIF lists more than the 1000 items its decoder reads.");
     }
 
+    /// <summary>The picture of <c>exif-image.avif</c>, 60 by 44, and an XMP packet in the compact box that needs no <c>meta</c> box.</summary>
+    /// <param name="xmp">The packet.</param>
+    private static byte[] MiniBox(byte[] xmp)
+    {
+        var header = $"00001000 00101000 0 0111011 0101011 00 0 1 00 100 000000000111001 0 {xmp.Length - 1:B20}".Replace(" ", "", StringComparison.Ordinal);
+        byte[] bytes = [.. header.Chunk(8).Select(bits => Convert.ToByte(new string(bits).PadRight(8, '0'), 2))];
+        return Box("mini", bytes, Hex("81000C00"), EmbeddedFixtures.Read("exif-image.avif")[484..542], xmp);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DecodeAsync_HeifWithAMiniBox_ThrowsUnreadableBeforeMagickGetsItsXmpAsync(bool beforeTheMetaBox)
+    {
+        var decoy = HeifItems.File([new("hvc1", Box("mdat"))], size: (8, 8));
+        "mif1avif"u8.CopyTo(decoy.AsSpan(8));
+        var at = beforeTheMetaBox ? (int)BinaryPrimitives.ReadUInt32BigEndian(decoy) : decoy.Length;
+        byte[] original = [.. decoy[..at], .. MiniBox(Encoding.UTF8.GetBytes(PngParts.Xmp(6))), .. decoy[at..]];
+        using var untouched = new MagickImage(original, MagickFormat.Avif);
+        untouched.ProfileNames.Should().Contain("xmp");
+
+        await ShouldBeRefusedAsync(original, "The HEIF describes its picture in a mini box, which the Worker does not read.");
+    }
+
     private static byte[] TiffWithSamples(ushort? declared = null)
     {
         using var source = new MagickImage(new MagickColor("#A07050"), 8, 8);
@@ -1241,25 +1265,6 @@ public sealed class MagickImageDecoderTests
         Encoding.ASCII.GetBytes(brand).CopyTo(original.AsSpan(8));
 
         return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + pixelBytes);
-    }
-
-    /// <summary>The picture of <c>exif-image.avif</c>, 60 by 44, in the compact box that needs no <c>meta</c> box.</summary>
-    private static byte[] MiniBox()
-    {
-        var header = "00001000 00001000 0 0111011 0101011 00 0 00 100 000000000111001".Replace(" ", "", StringComparison.Ordinal);
-        byte[] bytes = [.. header.Chunk(8).Select(bits => Convert.ToByte(new string(bits).PadRight(8, '0'), 2))];
-        return Box("mini", bytes, Hex("81000C00"), EmbeddedFixtures.Read("exif-image.avif")[484..542]);
-    }
-
-    [Fact]
-    public async Task DecodeAsync_HeifWhoseMetaBoxIsNotTheOneDecoded_ReservesTheLargerEstimateAsync()
-    {
-        byte[] original = [.. HeifItems.File([new("hvc1", Box("mdat"))], size: (8, 8)), .. MiniBox()];
-        "mif1avif"u8.CopyTo(original.AsSpan(8));
-
-        using (var image = await DecodeAsync(original))
-            image.Size.Should().Be(new PixelSize(60, 44));
-        await ShouldReserveUntilDisposedAsync(original, original.Length + (60 * 44 * 26));
     }
 
     [Fact]
