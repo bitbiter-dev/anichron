@@ -1,0 +1,52 @@
+using Anichron.Testing.Files;
+using Anichron.Tools.Tests.Unit.Processes;
+using Anichron.Tools.Verification;
+
+namespace Anichron.Tools.Tests.Unit.Verification;
+
+/// <summary><c>scripts/verification.json</c> against the repository it describes.</summary>
+public sealed class VerificationTableOfTheRepositoryTests
+{
+    private static string TableFile => RepositoryFile.Find(VerificationTable.File);
+
+    private static string Root => Path.GetDirectoryName(Path.GetDirectoryName(TableFile))!;
+
+    private static VerificationTable Table => VerificationTable.Parse(File.ReadAllText(TableFile));
+
+    [Fact]
+    public async Task EveryTrackedFile_IsInAnArea()
+    {
+        var files = await new GitCli(new BoundedRunner(), Root, TextWriter.Null).TrackedAsync(".", TestContext.Current.CancellationToken);
+
+        files.Should().Contain(VerificationTable.File);
+        Table.Select(files).Unknown.Should().BeEmpty("a new kind of file needs an area in {0}, or a place in its last one", VerificationTable.File);
+    }
+
+    [Fact]
+    public void EveryNamedTestProject_IsAUnitTestProject()
+        => Table.Areas.SelectMany(area => area.Tests).Except([UnitTests.All, UnitTests.Dependents])
+            .Should().BeSubsetOf(ProjectReferences.UnitTests(Path.Combine(Root, "src")));
+
+    [Fact]
+    public void TheWholeRun_HoldsNoHeavyCheck()
+        => Table.Areas.SelectMany(area => area.Checks).Select(name => Table.Named(name).Slot).Should().NotContain([Slot.Heavy, Slot.Own]);
+
+    [Fact]
+    public void NoCheck_RunsStrykerItself()
+        => Table.Checks.SelectMany(check => check.Command).Should().NotContain(word => word.Contains("stryker", StringComparison.OrdinalIgnoreCase));
+
+    [Fact]
+    public void EveryCheck_ReplacesADirectCall_AndNoCallHasTwo()
+    {
+        Table.Checks.Should().OnlyContain(check => check.Calls.Count > 0);
+        Table.Checks.SelectMany(check => check.Calls).Select(call => string.Join(' ', call)).Should().OnlyHaveUniqueItems();
+    }
+
+    [Theory]
+    [InlineData("src/Anichron.Core/Domain/User.cs", "mutation-setup", "build", "test", "schema", "openapi", "format")]
+    [InlineData("src/Anichron.Tools/Lines.cs", "mutation-setup", "build", "test", "format")]
+    [InlineData("LICENSE")]
+    [InlineData("docs/architecture/ingestion.md", "docs", "dod")]
+    public void AFile_SelectsWhatJudgesIt(string file, params string[] checks)
+        => Table.Select([file]).Checks.Select(check => check.Name).Should().Equal(checks);
+}

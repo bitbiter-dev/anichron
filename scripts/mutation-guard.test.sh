@@ -150,6 +150,11 @@ tree
 sed -i.bak 's#"!\*\*/App/Wiring.cs"#"!**/App/Wiring.cs", "!**/App/Other.cs"#' "$work/repo/src/stryker-config.json"
 check 'an excluded path ADR 0005 does not name fails' 1 'excludes App/Other.cs'
 
+tree
+mkdir -p "$work/repo/src/Anichron.Tools/StrykerOutput/run/reports"
+echo '{ "source": "mutation-part-" }' >"$work/repo/src/Anichron.Tools/StrykerOutput/run/reports/mutation-report.json"
+check "a local run's report spelling an artifact name passes" 0 'mutation setup matches its rules'
+
 for file in .github/workflows/ci.yml scripts/mutation-merge.sh src/Anichron.Tools/Mutation/Plan.cs; do
   tree
   mkdir -p "$(dirname "$work/repo/$file")"
