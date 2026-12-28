@@ -131,6 +131,16 @@ internal static class PlantedTypes
         public static void Unpack(string path, string folder) => TarFile.ExtractToDirectory(path, folder, overwriteFiles: false);
     }
 
+    internal static class TarsAFile
+    {
+        public static void Add(TarWriter archive, string path) => archive.WriteEntry(path, "a");
+    }
+
+    internal static class UnpacksATarEntry
+    {
+        public static void Unpack(TarEntry entry, string path) => entry.ExtractToFile(path, overwrite: false);
+    }
+
     internal static class ReturnsAPhysicalFileResult
     {
         public static ActionResult Serve(string path) => new PhysicalFileResult(path, "image/webp");

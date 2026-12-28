@@ -107,6 +107,7 @@ internal static class ArchitectureRules
         + @"|System\.IO\.Path::Exists\("
         + @"|System\.Xml\.\S+::(Load|Save|Create)\(System\.String"
         + @"|System\.Xml\.(XmlTextReader|XmlTextWriter|XPath\.XPathDocument)::\.ctor\(System\.String"
+        + @"|System\.Formats\.Tar\.(TarWriter::WriteEntry(Async)?\(System\.String|TarEntry::ExtractToFile)"
         + @"|System\.Reflection\.Assembly::(LoadFile|(Unsafe)?LoadFrom)\("
         + @"|System\.Runtime\.Loader\.AssemblyLoadContext::LoadFrom(Assembly|NativeImage)Path\("
         + @"|Microsoft\.AspNetCore\.Http\.(Typed)?Results::(Physical|Virtual)?File\(System\.String"

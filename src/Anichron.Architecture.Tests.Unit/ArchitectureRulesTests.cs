@@ -87,6 +87,8 @@ public sealed class ArchitectureRulesTests
     [InlineData(typeof(PlantedTypes.OpensAZipFile))]
     [InlineData(typeof(PlantedTypes.ZipsAFile))]
     [InlineData(typeof(PlantedTypes.UnpacksATarFile))]
+    [InlineData(typeof(PlantedTypes.TarsAFile))]
+    [InlineData(typeof(PlantedTypes.UnpacksATarEntry))]
     [InlineData(typeof(PlantedTypes.ReturnsAPhysicalFileResult))]
     [InlineData(typeof(PlantedTypes.ReturnsAVirtualFileResult))]
     [InlineData(typeof(PlantedTypes.LoadsAnAssemblyFile))]
