@@ -332,7 +332,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
                 log,
                 TestContext.Current.CancellationToken);
 
-            output.ToString().Should().Contain("\u001b[H\u001b[2J\u001b[1mSession (area 1 of 2)\u001b[0m\n");
+            output.ToString().Should().Contain("\u001b[H\r \u001b[J\r\u001b[1mSession (area 1 of 2)\u001b[0m\n");
         }
         finally
         {

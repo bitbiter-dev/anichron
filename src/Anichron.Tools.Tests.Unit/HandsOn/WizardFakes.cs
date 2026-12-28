@@ -109,9 +109,13 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
     /// <summary>The commits each revision has.</summary>
     public Dictionary<string, string[]> Commits { get; } = [];
 
+    /// <summary>Runs as a fetch, which may ask at the terminal, does.</summary>
+    public Action OnFetch { get; set; } = () => { };
+
     public async Task<bool> FetchMasterAsync(CancellationToken ct)
     {
         await Task.Yield();
+        OnFetch();
         Calls.Add("fetch");
         return !FetchFails;
     }

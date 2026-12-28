@@ -77,7 +77,7 @@ internal sealed partial class Wizard
     {
         (this.checklist, this.settings, this.seams, this.prompts, this.named) = (checklist, settings, seams, prompts, named);
         commands = new TestbedCommands(seams.Testbed, prompts, seams.Output);
-        preflight = new TestbedPreflight(prompts, seams.Testbed, commands, seams.Git);
+        preflight = new TestbedPreflight(prompts, seams.Keys, seams.Testbed, commands, seams.Git);
         reports = new ReportFolder(settings.Reports);
     }
 

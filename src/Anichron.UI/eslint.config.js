@@ -86,7 +86,7 @@ const loads = (module) => [
 const buildsClient =
   'The API client is built in src/api/client.ts alone; a data call goes through the client it is handed.';
 const syntaxGuards = {
-  ownClient: loads('/^openapi-fetch$/').map(only(buildsClient)),
+  ownClient: loads('/(^|\\u002F)openapi-fetch(\\u002F|$)/').map(only(buildsClient)),
   controls: [
     `JSXOpeningElement${intrinsic}:matches([name.name=/^(button|input|select|textarea)$/], [name.property.name=/^(button|input|select|textarea)$/])`,
     `JSXOpeningElement${intrinsic} > JSXAttribute[name.name="role"] > Literal[value=/^(${widgetRoles})$/]`,
@@ -209,13 +209,20 @@ const adminCallImports = [
   { regex: '(^|/)generated/v1(\\.[a-z]+)*$', importNames: ['paths'], message: adminCall },
   { regex: '(^|/)session(\\.[a-z]+)*$', importNames: ['createSession'], message: adminCall },
 ];
-const adminCallSyntax = ['TSImportType', ...loads('/session/')].map(only(adminCall));
+const cast = ':matches(TSAsExpression, TSTypeAssertion)';
+const adminCallSyntax = [
+  'TSImportType',
+  ...loads('/session/'),
+  `${cast}[typeAnnotation.type=/^TS(Never|Unknown|Any)Keyword$/]`,
+  `${cast}[typeAnnotation.typeName.name!="const"] > :matches(Literal, TemplateLiteral).expression`,
+  `CallExpression[callee.object.name="client"] > ${cast}.arguments`,
+].map(only(adminCall));
 const propertyGuards = { visibility: visibilityProperties, timers: timerProperties };
 
 const importGuards = {
   ownClient: [
     {
-      name: 'openapi-fetch',
+      regex: '(^|/)openapi-fetch(/|$)',
       importNames: ['default', 'createPathBasedClient'],
       message: buildsClient,
     },
@@ -332,6 +339,7 @@ const e2eText = [
   'ObjectExpression:has(> Property[key.name="level"]) > Property[key.name="name"] > Literal',
   'Property[key.name=/^(hasText|hasNotText)$/] > Literal',
   'CallExpression[callee.property.name=/^(getBy(Text|Label|Placeholder|AltText|Title)|to(Have|Contain)Text|toHaveAccessibleName)$/] > Literal.arguments',
+  'VariableDeclarator > Literal[value=/^[A-Z].* /]',
 ].map((selector) => ({
   selector,
   message:

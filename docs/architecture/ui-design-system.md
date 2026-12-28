@@ -45,7 +45,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Themes
 
 - Each semantic token is a `light-dark()` of two primitives, so screens need no `dark:` classes.
-- A CSS declaration with a gradient that follows the theme uses `var(--gradient-start)` as a stop, which differs between the themes by an invisible amount. Safari at the floor otherwise keeps the old theme's colours after a switch. `lint/theme-gradients.test.ts` finds one in a `.css` file that doesn't.
+- A CSS declaration with a gradient that follows the theme uses `var(--gradient-start)` as a stop, which differs between the themes by an invisible amount. Safari at the floor otherwise keeps the old theme's colours after a switch. `lint/theme-gradients.test.ts` finds one in a `.css` file that doesn't, and any gradient utility in an `@apply`, which cannot take the stop.
 - `data-theme` on `<html>` sets `color-scheme` and so overrides the system choice; without it, the device decides.
 - The System / Light / Dark choice is stored per device (`src/shared/theme.ts`, which owns the storage key), followed across tabs through the `storage` event, and System when storage is unavailable.
 - `/theme-init.js` applies it before first paint: a nested Vite build (`vite.theme-init.config.ts`) of `src/app/theme-init.ts`, because the CSP forbids an inline script. Plugins in `vite.config.ts` emit it into the build and serve it under `pnpm dev`.
@@ -71,14 +71,15 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - The segmented control's knob is placed the same way: a raised neutral (`segment`) on the sunken track, its word semibold in `fg`.
   - A sideways drag on the bottom bar's pill (`src/app/tab-swipe.ts`) moves it with the finger. The release settles it under the nearest tab, or the next one on a flick, and goes there as a tap would.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
-- **Selection controls** (`SelectControls.tsx`): text buttons at the right of a row right above the thumbnails, not in the top bar; in Hidden the row shares the first section heading's line. While selecting it stays under the top bar (`--select-row-top`, `bars.css`) on the page colour, which hides the thumbnails passing below it but never that heading.
+- **Selection controls** (`SelectControls.tsx`): text buttons at the right of a row right above the thumbnails, not in the top bar; in Hidden the row lies over the first section heading's line. While selecting it stays under the top bar (`--select-row-top`, `bars.css`) on the page colour, which covers that heading, still read by a screen reader, and the thumbnails passing below.
+  - Over a list the selection emptied, the row holds only Cancel.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it goes to the screen's first entry and replaces that with the parent. So the return button, Android's back button and Safari's edge swipe agree.
   - Entries with one pathname are one screen.
   - A selection in Hidden or Removed is such an entry over its screen (`selecting`, `use-selection-entry.ts`): every way back ends it first. Entering the route with it never shows a selection (`selection-route.ts`).
 - A burst's frames are a history entry of the story's route, its `burst` search param, which the story follows (`frames-entry.ts`). They close by the rule with the story as parent. Entering the route drops the param (`dropFrames`), and so does a forward to a burst the story has moved past.
 - A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
-- **One finger at a time:** in a Viewer and on a list one can select in, no other finger counts while the first is down (`src/shared/first-finger.ts`).
+- **One finger at a time:** in a Viewer, on a list one can select in, on a swipe row and on Home's thumbnail links, no other finger counts while the first is down (`src/shared/first-finger.ts`).
 - **A long press** selects no text, lifts no link or picture to drag, and shows no preview, callout or menu, except in text fields and `pre`: `src/app/base.css`, guarded by `selection` in `eslint.config.js`. Android's touch menu is stopped outside them in `src/app/long-press.ts`; a mouse keeps its own.
 
 ## Motion and focus
@@ -113,7 +114,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Star, pressed on, spins in shaded `player-star`, throwing small stars, and shimmers while on; pressed off, it bursts with a flash into fragments. Like, pressed on, beats: the outline shrinks to a dot and grows back filled `player-like`; pressed off, it twists and breaks in two. Code: `src/shared/reactions.ts`, `src/app/reactions.css`.
 - Turning one on also pauses the story until Play or the next move (`pauseUntilMoved` in `story.ts`); the pause button's pause outlasts a move. A burst's frames leave the story as it was.
 - Only a press plays one, never a change from data, and a press on the same button while it plays is turned down.
-- Hide pulls the viewer's picture (`data-hides` in `Viewer.tsx`) down a curved funnel into the eye, which blinks as it arrives (`funnel` in `reactions.ts`). The memory leaves and Undo shows only once it finishes; until then the clock and any video wait (`hiding` in `story.ts`), a second press does nothing, and a closed story hides nothing. Burst frames do the same.
+- Hide pulls the viewer's picture (`data-hides` in `ViewerTrack.tsx`) down a curved funnel into the eye, which blinks as it arrives (`funnel` in `reactions.ts`). The memory leaves and Undo shows only once it finishes; until then the clock and any video wait (`hiding` in `story.ts`), a second press does nothing, and a closed story hides nothing. Burst frames do the same.
   - The funnel is cut from the picture as contained in the screen, not from the screen, and every corner is rounded (`pictureSizeOf`, `rowsOf`). A picture that ends above the eye is stretched down into it (`stretch`).
 - Whether the pop, the year push and the flourishes play is `src/shared/animations.ts`: not under reduced motion or with the user's Opening, Year change or Star, like and hide off (Settings → Animations). Off, Star and Like only change colour and Hide acts at once.
 - The Animations page previews each in a box over a sample picture: the same `Push`, which has no bar (`shove.ts` pushes without one), the same stand-in, popping from a pressed sample circle, and a sample pill playing star, like and hide in turn (`ReactionSample`).
@@ -140,11 +141,11 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined; without one, its text is centred. The Viewer's region takes the dark scheme, because the player is black in both themes.
-- **Viewer** (`Viewer.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
+- **Viewer** (`Viewer.tsx`, its track `ViewerTrack.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
-  - `overlay` moves with the image; `ViewerControls`' `fixed` stays put and hides with the controls. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
+  - `ViewerControls`' `fixed` stays put as the track moves and hides with the controls. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
   - A burst's frames show their place as dots in `fixed`, a sliding window of them in a long burst (`burst-dots.ts`), and return to the story through the slot.
   - `ViewerTop` keeps its buttons at the top and centres a title of one or two lines on them; Removed's three lines centre their first on them. The pills sit in a row below.
   - The chrome slot gets the track's position, the card and its dimming (`dims`). The story moves its top and fades its bar with the track, and reads both others for its closing (`use-story-chrome.ts`); while it pops, the whole story stays hidden behind the stand-in (`hiddenWhileGrowing`, `use-entrance.ts`).
@@ -157,7 +158,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A `bottom` one (the account sheet) sits above the bottom bar on a lighter, blurred scrim, on the bubble's surface, with a close button beside its title.
-  - A confirmation before a destructive action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
+  - A confirmation is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`. Its button's `variant` is a prop, danger unless named.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under its shown-once sentence and the caller's `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
 - Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each labelled bottom right over a scrim. The labels are hidden from screen readers; `name` is screen-reader-only text, so the link is named by its content. The caller words each label, owns the link and tap, and passes `busy` and its `state` (`ThumbnailLink.tsx`).
   - Keyboard focus rings the picture box; busy, the box pulses (`--animate-skeleton`) inside an `accent` outline that fades in after `--delay-loading-ring` (`loading-outline`). Home's row scrolls sideways, the next card peeking in on a phone (`cardPlace`, `OnThisDayPage.tsx`).

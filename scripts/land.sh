@@ -2,7 +2,8 @@
 # Usage: scripts/land.sh
 #
 # Lands the current worktree's branch on master, one PR at a time on this
-# machine, in the order callers arrive (the `land` lock, scripts/with-lock.sh).
+# machine, in the order callers arrive, work labelled skips-queue first (the
+# `land` lock, Anichron.Tools.Processes.LockQueue).
 # What it checks, waits for and retries is Anichron.Tools.Land.Lander; its
 # LAND_* settings and their defaults are LandSettings (src/Anichron.Tools).
 # The tool's own lines start with `land: `; what git and gh print is shown as
@@ -17,11 +18,11 @@
 # (scripts/tools.sh).
 #
 # The tool is built outside the worktree it removes (scripts/tools-build.sh),
-# then run once to refuse before queueing and once under the lock.
+# then run once to refuse before queueing and once to take its turn and land.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
 tool=$("$here/tools-build.sh")
 dotnet "$tool" land --preflight "$@"
-exec "$here/with-lock.sh" land dotnet "$tool" land "$@"
+exec dotnet "$tool" land "$@"

@@ -11,6 +11,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { renderApp } from '../../test/render-app';
+import { secondFinger } from '../../test/second-finger';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
 import { touchWithoutClick } from '../../test/touch';
@@ -142,5 +143,19 @@ describe('two fingers on two stories', () => {
     router.history.back();
     await advance(1000);
     expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('open the next one touched once the first finger has lifted, even while the second still rests', async () => {
+    const { router } = renderApp('/');
+    const [link, other] = [await day('8 Nov'), await day('Yesterday')];
+    const at = { clientX: 200, clientY: 300 };
+    fireEvent.pointerDown(document.body, { pointerId: 1, isPrimary: true, pointerType: 'touch' });
+    secondFinger(at).down(other);
+    fireEvent.pointerUp(document.body, { pointerId: 1, isPrimary: true, pointerType: 'touch' });
+
+    await secondFinger(at, 3).tap(link);
+    await opened();
+
+    expect(router.state.location.pathname).toBe('/day/2026-11-08');
   });
 });

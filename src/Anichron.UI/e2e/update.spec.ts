@@ -1,5 +1,5 @@
 import { expectAccessible } from './accessibility';
-import { createAccount } from './accounts';
+import { createAccount, signInPage } from './accounts';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
 import { text } from './locale';
@@ -9,7 +9,7 @@ test.skip(
   'The service worker runs in Chromium only',
 );
 
-const notice = 'A new version is available';
+const notice = text('shell.newVersion');
 
 test('an open app offers a new build served behind the same origin, and reloads into it', async ({
   page,
@@ -18,11 +18,7 @@ test('an open app offers a new build served behind the same origin, and reloads 
   baseURL,
 }) => {
   const account = await createAccount(request);
-  await page.goto('/login');
-  await page.getByLabel(text('login.usernameOrEmail')).fill(account.username);
-  await page.getByLabel(text('login.password')).fill(account.password);
-  await page.getByRole('button', { name: text('login.submit') }).click();
-  await expect(page.getByRole('heading', homeHeading)).toBeVisible();
+  await signInPage(page, account);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });

@@ -31,7 +31,7 @@ internal static class MutationChangedTool
         var runner = new SweepRunner(scripts, recorder, to.Output, to.Error, to.TemporaryRoot);
         return options.Retest
             ? new MutationRetest(git, checkout, scripts, runner, to.Output).RunAsync(options, ct)
-            : new MutationChanged(git, scripts, runner, to.Output, to.Error).RunAsync(options, ct);
+            : new MutationChanged(git, checkout, scripts, runner, to.Output, to.Error).RunAsync(options, ct);
     }
 
     /// <summary>Where the tool writes.</summary>

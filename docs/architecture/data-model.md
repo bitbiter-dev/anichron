@@ -14,7 +14,7 @@ Fluent API only (`domain-has-no-data-annotations`), one `<Entity>Configuration` 
 | `MediaAsset` | One file under a storage config: path, `ContentHash`, capture date (ADR 0015), the file's modified time, media type, soft-delete flag and `SoftDeleteReason`, `ArrivedAt` (`ingestion.md`), `PairedAssetId` (Live Photo → its MOV), `IsLivePhotoVideo` (ADR 0019) |
 | `Metadata` | 1:1 with an asset: the owned `MediaDescription` (size, GPS, orientation, camera, duration) and the BlurHash |
 | `ProxyFile` | One generated file per asset and `ProxyType` |
-| `Burst` | Photos of one config taken moments apart; `PrimaryAssetId` is the cover |
+| `Burst` | Photos of one config taken moments apart; `PrimaryAssetId` is its earliest member; the cover a viewer sees (`GLOSSARY.md`) is chosen on read (`FlashbackReader`) |
 | `BurstCheck` | One row per photo burst detection has checked |
 | `AssetInteraction` | Per-user star, like, hide, views |
 | `SeenDay` | A calendar date a user has seen (`GLOSSARY.md`), keyed by user and date; written by the API, never unset |

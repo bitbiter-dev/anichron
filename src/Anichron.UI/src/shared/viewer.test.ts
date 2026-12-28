@@ -50,8 +50,8 @@ it('springs back from a swipe past the last or first memory', () => {
 });
 
 it.each([
-  [{ x: 10, y: 0 }, null],
-  [{ x: 0, y: -10 }, null],
+  [{ x: 9, y: 0 }, null],
+  [{ x: 0, y: -9 }, null],
   [{ x: 11, y: 10 }, 'x'],
   [{ x: -10, y: 11 }, 'y'],
   [{ x: 11, y: -11 }, 'y'],

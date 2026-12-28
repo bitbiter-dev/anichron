@@ -478,6 +478,7 @@ describe('the viewer', () => {
         keptSource(proxyUrl(id(4), 'preview')),
       ]);
     });
+    expect(track().querySelectorAll('[role="img"]')).toHaveLength(3);
     expect(received.filter((url) => url.includes('/preview?')).sort()).toEqual(
       [2, 3, 4].map((n) => proxyUrl(id(n), 'preview')),
     );

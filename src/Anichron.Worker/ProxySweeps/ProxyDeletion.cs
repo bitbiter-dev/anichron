@@ -1,10 +1,8 @@
-using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Ingestion.Proxy;
 using NodaTime;
-using System.IO.Abstractions;
 
 namespace Anichron.Worker.ProxySweeps;
 
@@ -30,7 +28,6 @@ internal sealed partial class ProxyDeletionHandler(
     IProxyOrphanStore store,
     IUnitOfWork unitOfWork,
     ProxyFileRemover remover,
-    IFileSystem fileSystem,
     IClock clock,
     ILogger<ProxyDeletionHandler> logger) : IWorkHandler<ProxyDeletionPayload, ProxyDeletionResult>
 {
@@ -44,7 +41,7 @@ internal sealed partial class ProxyDeletionHandler(
         {
             foreach (var orphan in batch)
             {
-                var outcome = await DeleteAsync(orphan, ct);
+                var outcome = await remover.RemoveAsync(orphan.ProxyPath, new ProxyFileStamp(orphan.SizeBytes, orphan.LastWriteTime), ct);
                 orphan.DeletionOutcome = outcome;
                 orphan.ProcessedAt = clock.GetCurrentInstant();
                 await unitOfWork.SaveChangesAsync(ct);
@@ -59,25 +56,6 @@ internal sealed partial class ProxyDeletionHandler(
         return result;
     }
 
-    private async Task<ProxyDeletionOutcome> DeleteAsync(ProxyOrphan orphan, CancellationToken ct)
-    {
-        if (await store.IsReferencedAsync(orphan.ProxyPath, ct))
-            return ProxyDeletionOutcome.SkippedReferenced;
-
-        if (StoragePath.ResolveProxy(orphan.ProxyPath) is not { } file)
-        {
-            Log.OutsideRoot(logger, orphan.ProxyPath);
-            return ProxyDeletionOutcome.Failed;
-        }
-
-        if (!fileSystem.File.Exists(file))
-            return ProxyDeletionOutcome.Missing;
-        if (ProxyFileStamp.Of(fileSystem.FileInfo.New(file)) != new ProxyFileStamp(orphan.SizeBytes, orphan.LastWriteTime))
-            return ProxyDeletionOutcome.SkippedChanged;
-
-        return remover.Delete(orphan.ProxyPath, file) ? ProxyDeletionOutcome.Deleted : ProxyDeletionOutcome.Failed;
-    }
-
     private static partial class Log
     {
         [LoggerMessage(
@@ -86,8 +64,5 @@ internal sealed partial class ProxyDeletionHandler(
                 + "{SkippedChanged} changed, {Missing} missing, {Failed} failed.")]
         public static partial void Finished(
             ILogger logger, Guid sweepId, int deleted, int skippedReferenced, int skippedChanged, int missing, int failed);
-
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Did not delete orphaned proxy file {ProxyPath}: it resolves outside the proxy root.")]
-        public static partial void OutsideRoot(ILogger logger, string proxyPath);
     }
 }

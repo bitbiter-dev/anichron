@@ -21,10 +21,11 @@ internal static class TestbedBuild
 /// ended, and <c>scripts/testbed.sh phone</c> must succeed. A new run is offered the latest build and the baseline first.
 /// </summary>
 /// <param name="prompts">What it asks.</param>
+/// <param name="keys">Lends git the terminal.</param>
 /// <param name="testbed">The running testbed.</param>
 /// <param name="commands">Runs the testbed's commands.</param>
 /// <param name="git">The checkout, to tell how far the build is behind master.</param>
-internal sealed class TestbedPreflight(Prompts prompts, ITestbed testbed, TestbedCommands commands, IHandsOnGit git)
+internal sealed class TestbedPreflight(Prompts prompts, IKeys keys, ITestbed testbed, TestbedCommands commands, IHandsOnGit git)
 {
     /// <summary>Gets the testbed ready for a new run and returns the build it runs on.</summary>
     /// <param name="ct">A signal.</param>
@@ -89,7 +90,7 @@ internal sealed class TestbedPreflight(Prompts prompts, ITestbed testbed, Testbe
 
         if (TestbedBuild.RevisionOf(pulled, "worker") is not { Length: > 0 } revision)
             return;
-        if (await git.FetchMasterAsync(ct) && await git.CommitsBehindMasterAsync(revision, ct) is { } behind and > 0)
+        if (await keys.LendAsync(() => git.FetchMasterAsync(ct)) && await git.CommitsBehindMasterAsync(revision, ct) is { } behind and > 0)
         {
             await prompts.SayAsync(behind == 1
                 ? "edge is 1 commit behind origin/master; CI may still be publishing.\n"

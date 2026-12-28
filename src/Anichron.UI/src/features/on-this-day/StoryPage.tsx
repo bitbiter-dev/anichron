@@ -15,14 +15,8 @@ import { PopFrame } from '../../shared/ui/PopFrame';
 import { openingTiming, usePop } from '../../shared/pop';
 import { Push } from '../../shared/ui/Push';
 import { Toasts } from '../../shared/ui/Toast';
-import {
-  Viewer,
-  ViewerBar,
-  ViewerControls,
-  neighbourOf,
-  ViewerStill,
-  ViewerTop,
-} from '../../shared/ui/Viewer';
+import { Viewer, ViewerBar, ViewerControls, ViewerTop } from '../../shared/ui/Viewer';
+import { neighbourOf, ViewerStill } from '../../shared/ui/ViewerTrack';
 import type { ViewerHandle } from '../../shared/viewer';
 import type { StorySequence } from './navigation';
 import type { ShownMemory } from './shown-memory';

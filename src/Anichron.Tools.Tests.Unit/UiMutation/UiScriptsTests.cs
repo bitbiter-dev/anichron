@@ -1,4 +1,5 @@
 using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
@@ -75,11 +76,11 @@ public sealed class UiScriptsTests
                     stop.Token)
                 .Returns(3);
 
-            (await scripts.StrykerAsync(checkout, ["--mutate", "src/a b.ts"], output, 1234567, stop.Token)).Should().Be(3);
+            (await scripts.StrykerAsync(checkout, TurnKind.Short, ["--mutate", "src/a b.ts"], output, 1234567, stop.Token)).Should().Be(3);
 
-            fileName.Should().Be(Path.Combine(root.Path, "scripts", "with-lock.sh"));
+            fileName.Should().Be("dotnet");
             arguments.Should().Equal(
-                "heavy", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
+                HeavyLockTests.Tools, "heavy-turn", "short", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
             directory.Should().Be(checkout.Ui);
             environment.Should().Equal(new Dictionary<string, string> { ["ANICHRON_SHUFFLE_SEED"] = "1234567" });
             streamedTo.Should().BeSameAs(output);

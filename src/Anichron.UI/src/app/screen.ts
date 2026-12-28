@@ -8,7 +8,8 @@ export function useScreen() {
 }
 
 export function useReturnTo() {
-  const parent = useScreen()?.parent;
+  const screen = useScreen();
   const own = useLocation({ select: ({ pathname }) => pathname });
-  return useSelectionEntry().selecting ? own : parent;
+  const { selecting } = useSelectionEntry();
+  return selecting && screen?.selects ? own : screen?.parent;
 }

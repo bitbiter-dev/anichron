@@ -50,6 +50,17 @@
       ]
     },
     {
+      "do": "In Deutsch, tap Auswählen in Hidden, then Alle auswählen, then Abbrechen.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "blocking": false,
+      "refs": ["#1425"],
+      "checks": [
+        { "id": "hidden-removed.controls-over-heading", "see": "While selecting, the controls take the first heading's place, with nothing printed under them." },
+        { "id": "hidden-removed.select-moves-nothing", "see": "No thumbnail moves as the selection starts and ends." },
+        { "id": "hidden-removed.heading-returns", "see": "Abbrechen brings the heading back." }
+      ]
+    },
+    {
       "do": "In Hidden, tap Select, drag across thumbnails with one finger, and touch and drag with a second one meanwhile.",
       "refs": ["#634", "#1362", "#1367"],
       "checks": [
@@ -244,6 +255,17 @@
       "refs": ["#1007"],
       "checks": [
         { "id": "hidden-removed.empty", "see": "Hidden says only Nothing here yet., in the middle of the screen." }
+      ]
+    },
+    {
+      "do": "Open Hidden, select all, unhide them and confirm, then go forward with the browser's own forward and tap Cancel.",
+      "setup": [["unhide", "mira"], ["hide", "mira", "3"]],
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1427"],
+      "blocking": false,
+      "checks": [
+        { "id": "hidden-removed.emptied-cancel", "see": "After going forward, Cancel shows over the empty list, with no Select all." },
+        { "id": "hidden-removed.emptied-cancel-ends", "see": "Cancel goes, and the empty Hidden stays." }
       ]
     }
   ]

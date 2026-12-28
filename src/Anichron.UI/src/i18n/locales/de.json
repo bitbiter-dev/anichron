@@ -246,7 +246,8 @@
       "title_one": "{{count}} Erinnerung einblenden?",
       "title_other": "{{count}} Erinnerungen einblenden?",
       "body_one": "Sie erscheint wieder in deinen Geschichten.",
-      "body_other": "Sie erscheinen wieder in deinen Geschichten."
+      "body_other": "Sie erscheinen wieder in deinen Geschichten.",
+      "action": "Einblenden"
     },
     "unhiddenCount_one": "{{count}} Erinnerung eingeblendet",
     "unhiddenCount_other": "{{count}} Erinnerungen eingeblendet",

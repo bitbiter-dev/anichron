@@ -1,0 +1,50 @@
+using System.Buffers.Binary;
+
+namespace Anichron.Worker.Ingestion.Proxy;
+
+/// <summary>What a picture's Photoshop resource blocks hold that turns or colours it. Of several blocks of one kind, the last one holds.</summary>
+internal readonly ref struct PhotoshopResources
+{
+    private const ushort profileId = 1039;
+    private const ushort exifId = 1058;
+    private const ushort xmpId = 1060;
+    private const int smallestBlock = 12;
+
+    public PhotoshopResources(ReadOnlySpan<byte> blocks)
+    {
+        while (TryTake(ref blocks, out var id, out var data))
+        {
+            if (id == profileId)
+                ColourProfile = data;
+            else if (id == exifId)
+                Exif = data;
+            else if (id == xmpId)
+                Xmp = data;
+        }
+    }
+
+    public ReadOnlySpan<byte> ColourProfile { get; }
+
+    public ReadOnlySpan<byte> Exif { get; }
+
+    public ReadOnlySpan<byte> Xmp { get; }
+
+    private static bool TryTake(scoped ref ReadOnlySpan<byte> blocks, out ushort id, out ReadOnlySpan<byte> data)
+    {
+        id = 0;
+        data = default;
+        if (!blocks.StartsWith("8BIM"u8) || blocks.Length < smallestBlock)
+            return false;
+
+        id = BinaryPrimitives.ReadUInt16BigEndian(blocks[4..]);
+        var name = 1 + blocks[6];
+        var size = blocks[Math.Min(6 + name + (name % 2), blocks.Length)..];
+        if (!BinaryPrimitives.TryReadUInt32BigEndian(size, out var length) || length > (uint)(size.Length - sizeof(uint)))
+            return false;
+
+        data = size.Slice(sizeof(uint), (int)length);
+        var after = sizeof(uint) + data.Length;
+        blocks = size[Math.Min(after + (after % 2), size.Length)..];
+        return true;
+    }
+}

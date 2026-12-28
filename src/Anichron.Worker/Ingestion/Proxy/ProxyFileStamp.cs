@@ -2,7 +2,7 @@ using Anichron.Worker.Files;
 using NodaTime;
 using System.IO.Abstractions;
 
-namespace Anichron.Worker.ProxySweeps;
+namespace Anichron.Worker.Ingestion.Proxy;
 
 internal readonly record struct ProxyFileStamp(long SizeBytes, Instant LastWriteTime)
 {

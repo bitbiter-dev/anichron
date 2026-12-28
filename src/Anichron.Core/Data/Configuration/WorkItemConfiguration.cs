@@ -10,9 +10,9 @@ internal sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
     {
         builder.ToTable(t => t.HasComment(
                 "Durable work for the Worker, scheduled by Workers or requested by an admin. "
-                + "Only IWorkQueue inserts rows; the API's only other write is an admin's cancel, and "
-                + "every other state change belongs to the Worker's executor. Delivery is at least "
-                + "once, so handlers start from scratch and converge."
+                + "Only IWorkQueue inserts rows; the API's only other writes are an admin's cancel and "
+                + "a storage config's stop, and every other state change belongs to the Worker's executor. "
+                + "Delivery is at least once, so handlers start from scratch and converge."
             ));
         builder.Property(w => w.Kind).HasConversion<string>().HasComment(
             "WorkKind, persisted as text. Picks the payload type and the handler through the "

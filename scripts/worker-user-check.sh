@@ -34,6 +34,7 @@ uid=4242
 run_as="$uid:4243"
 stranger=4300:4300
 port=8445
+api_url="https://localhost:$port/api/v1"
 deadline=120
 passphrase='worker user check passphrase'
 
@@ -97,11 +98,7 @@ api() {
   local args=(-fsSk -X "$1" -H 'Content-Type: application/json')
   [ -z "${3:-}" ] || args+=(-H "Authorization: Bearer $3")
   [ -z "${4:-}" ] || args+=(--data "$4")
-  curl "${args[@]}" "https://localhost:$port/api/v1$2"
-}
-
-sign_in() {
-  api POST /auth/login/mobile '' "$(jq -nc --arg p "$1" '{usernameOrEmail: "admin", password: $p}')" | jq -er .accessToken
+  curl "${args[@]}" "$api_url$2"
 }
 
 # crawl_of <token> <user id> <root>: adds the storage config and prints its first finished crawl.
@@ -136,11 +133,9 @@ run_against "$stack" "$override" "$own_proxies" >&2 || die "the doc's own-proxie
 compose up --detach --wait --quiet-pull >&2 || die 'the stack did not start'
 [ "$(compose exec -T anichron-worker id -u)" = "$uid" ] || die "the Worker does not run as uid $uid"
 
-temporary=$("$root/scripts/migrate-passphrase.sh" "$stack") || die "cannot read the admin's temporary password"
-token=$(sign_in "$temporary") || die 'the admin cannot sign in'
-api POST /users/me/password "$token" "$(jq -nc --arg c "$temporary" --arg n "$passphrase" '{currentPassword: $c, newPassword: $n}')" >/dev/null \
-  || die "the admin's password could not be changed"
-token=$(sign_in "$passphrase") || die 'the admin cannot sign in with the new password'
+printf %s "$passphrase" | "$root/scripts/first-sign-in.sh" "$stack" "$api_url" || die 'the first sign-in failed'
+token=$(api POST /auth/login/mobile '' "$(jq -nc --arg p "$passphrase" '{usernameOrEmail: "admin", password: $p}')" | jq -er .accessToken) \
+  || die 'the admin cannot sign in with the new password'
 admin=$(api GET /users/me "$token" | jq -er .id) || die "the admin's id could not be read"
 
 say 'crawling a root the Worker may not read'

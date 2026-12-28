@@ -17,7 +17,6 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MemoryKind } from '../memory-kinds';
 import type { LiveState } from '../playback';
 import { useSwipe } from '../use-swipe';
 import { useZonePress } from '../use-zone-press';
@@ -26,61 +25,25 @@ import {
   createGestures,
   type Gestures,
   type Sequence,
-  type Step,
   type Tap,
   type ViewerHandle,
 } from '../viewer';
 import { CloseButton } from './CloseButton';
-import { MemoryImage } from './MemoryImage';
 import { motionTiming } from './motion-timing';
 import { BurstBadge, type BurstBadgeProps, LiveButton, Sound } from './PlayerControls';
 import { focusVariantOf, tv } from './tv';
+import { ViewerTrack } from './ViewerTrack';
 import { mergeProps } from 'react-aria/mergeProps';
 import { useFocusRing } from 'react-aria/useFocusRing';
 
-interface CurrentSlot extends Omit<ComponentProps<typeof MemoryImage>, 'className'> {
-  key: number | string;
-  image: 'picture' | 'poster' | null;
-}
-
-export interface Still {
-  key: string;
-  name: ReturnType<MemoryKind['name']>;
-  blurhash: ComponentProps<typeof MemoryImage>['blurhash'];
-  src: string | null;
-  ratio: number | null;
-}
-
-interface Neighbour {
-  ratio: number | null;
-  picture: ReactNode;
-}
-
-type Neighbours = Record<Step, Neighbour | null>;
-
-interface VideoEvents {
-  ref: Ref<HTMLVideoElement>;
-  onCanPlay: () => void;
-  onPlaying: () => void;
-  onWaiting: () => void;
-  onEnded: () => void;
-  onError: () => void;
-}
-
-interface ViewerProps {
+interface ViewerProps extends Omit<ComponentProps<typeof ViewerTrack>, 'ref' | 'style'> {
   sequence: Sequence;
-  current: CurrentSlot;
-  neighbours: Neighbours;
-  beyond?: Neighbours;
-  video: { events: VideoEvents; shown: boolean; next: string | null };
-  failed: boolean;
-  overlay?: ReactNode;
   chrome: (handle: ViewerHandle) => ReactNode;
   children?: ReactNode;
 }
 
-export function Viewer({ chrome, ...props }: ViewerProps) {
-  const [gestures] = useState(() => createGestures(props.sequence));
+export function Viewer({ sequence, chrome, children, ...shown }: ViewerProps) {
+  const [gestures] = useState(() => createGestures(sequence));
   const track = useRef<HTMLDivElement>(null);
   const swipe = useSwipe(gestures, track);
   const card = useRef<HTMLDivElement>(null);
@@ -99,14 +62,11 @@ export function Viewer({ chrome, ...props }: ViewerProps) {
           className="absolute inset-0 overflow-hidden"
         >
           <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
-          <m.div ref={track} style={swipe.track} className={trackStyles}>
-            <Track {...props} />
-            {props.overlay}
-          </m.div>
+          <ViewerTrack ref={track} style={swipe.track} {...shown} />
           <Zones gestures={gestures} />
           {chrome({ track: swipe.track.x, card: cardOf, dims: swipe.dims })}
         </m.div>
-        {props.children}
+        {children}
       </MotionConfig>
     </LazyMotion>
   );
@@ -187,126 +147,6 @@ export function ViewerBar({ style, place = 'centre', children }: BarProps) {
     <m.div style={style} data-floating="player" className={barStyles({ place })}>
       {children}
     </m.div>
-  );
-}
-
-const trackStyles = '@container absolute inset-0 [--frame:calc(80cqw-1rem)]';
-
-const boxStyles = tv({
-  base: 'absolute inset-0',
-  variants: { edges: { true: 'mx-auto max-w-(--frame)' } },
-});
-
-function Track({
-  current: { key, ...current },
-  neighbours,
-  beyond,
-  video,
-  failed,
-}: Omit<ViewerProps, 'chrome'>) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div data-hides className={boxStyles({ edges: beyond !== undefined })}>
-        <Picture key={key} {...current} />
-        <video
-          {...video.events}
-          hidden={!video.shown}
-          aria-hidden
-          muted
-          playsInline
-          controls={false}
-          className="absolute inset-0 size-full object-contain"
-        />
-      </div>
-      {video.next && (
-        <video key={video.next} src={video.next} preload="auto" hidden aria-hidden muted />
-      )}
-      {failed && (
-        <p className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center font-semibold">
-          {t('viewer.failed')}
-        </p>
-      )}
-      <Beside step="previous" neighbours={neighbours} beyond={beyond} />
-      <Beside step="next" neighbours={neighbours} beyond={beyond} />
-    </>
-  );
-}
-
-function Picture({ image, src, onDecoded, onFailed, ...memory }: Omit<CurrentSlot, 'key'>) {
-  const className = 'absolute inset-0';
-  if (image === 'poster') return <MemoryImage {...memory} src={src} className={className} />;
-  return (
-    <MemoryImage
-      {...memory}
-      src={image && src}
-      onDecoded={onDecoded}
-      onFailed={onFailed}
-      className={className}
-    />
-  );
-}
-
-const neighbourStyles = tv({
-  base: 'absolute top-0 h-full',
-  variants: {
-    edges: {
-      true: 'w-(--frame) [--near:calc(50%+40cqw)]',
-      false: 'w-full [--near:100%]',
-    },
-    shaped: { true: '' },
-    step: { previous: 'right-(--near)', next: 'left-(--near)' },
-  },
-  compoundVariants: [{ edges: true, shaped: true, class: 'w-auto max-w-(--frame)' }],
-});
-
-interface BesideProps extends Pick<ViewerProps, 'neighbours' | 'beyond'> {
-  step: Step;
-}
-
-function Beside({ step, neighbours, beyond }: BesideProps) {
-  const neighbour = neighbours[step];
-  if (!neighbour) return null;
-  return (
-    <div inert aria-hidden data-neighbour={step} {...boxOf(neighbour, step, beyond !== undefined)}>
-      {neighbour.picture}
-      {beyond?.[step] && <div {...boxOf(beyond[step], step, true)}>{beyond[step].picture}</div>}
-    </div>
-  );
-}
-
-function boxOf({ ratio }: Neighbour, step: Step, edges: boolean) {
-  return {
-    style: { aspectRatio: ratio ?? undefined },
-    className: neighbourStyles({ step, edges, shaped: ratio !== null }),
-  };
-}
-
-export function neighbourOf(still: Still | null, children?: ReactNode) {
-  return (
-    still && {
-      ratio: still.ratio,
-      picture: (
-        <ViewerStill key={still.key} still={still}>
-          {children}
-        </ViewerStill>
-      ),
-    }
-  );
-}
-
-export function ViewerStill({ still, children }: { still: Still; children?: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <MemoryImage
-        label={t(still.name)}
-        blurhash={still.blurhash}
-        src={still.src}
-        className="absolute inset-0"
-      />
-      {children}
-    </>
   );
 }
 

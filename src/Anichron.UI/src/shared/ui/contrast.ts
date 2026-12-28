@@ -44,9 +44,13 @@ function bytesOfOklch(lightness: number, chroma: number, hue: number) {
 
 type RegexMatch<T extends (string | undefined)[]> = [string, ...T];
 
-export function declarations(css: string) {
+export function everyDeclaration(css: string) {
   const matches = css.matchAll(/--([\w-]+):\s*([^;]+);/g) as Iterable<RegexMatch<[string, string]>>;
-  return new Map([...matches].map(([, name, value]) => [name, value]));
+  return [...matches].map(([, name, value]) => [name, value] as const);
+}
+
+export function declarations(css: string) {
+  return new Map(everyDeclaration(css));
 }
 
 // Red, green and blue in bytes, each multiplied by the alpha that follows them.
@@ -158,9 +162,9 @@ export function shownColour(
   layers: readonly string[],
   set: Record<string, string> = {},
 ) {
-  const declared = new Map([...declarations(css), ...Object.entries(set)]);
+  const tokens = new Map([...everyDeclaration(css), ...Object.entries(set)]);
   const shown = layers
-    .map((layer) => evaluated(layer, theme, declared))
+    .map((layer) => evaluated(layer, theme, tokens))
     .reduceRight((under, layer) => mixed(layer, 1, under, 1 - (layer[3] ?? 0)));
   if (Number(shown[3]).toFixed(3) !== '1.000')
     throw new Error(`${layers.join(' over ')} is see-through`);

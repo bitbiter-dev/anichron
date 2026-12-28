@@ -19,16 +19,18 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
     /// <summary>Runs <paramref name="run"/>, whose steps go through <see cref="StepAsync"/>, and returns its exit code.</summary>
     /// <param name="run">The run.</param>
     /// <param name="ct">A signal.</param>
-    public Task<int> RunAsync(Func<Task<int>> run, CancellationToken ct) => RunAsync(null, null, run, ct);
+    public Task<int> RunAsync(Func<Task<int>> run, CancellationToken ct) => RunAsync(null, null, null, run, ct);
 
     /// <summary>As the other, for a run planned from a merge-base.</summary>
     /// <param name="mergeBase">Its <see cref="MutationRun.MergeBase"/>.</param>
     /// <param name="retest">Its <see cref="MutationRun.Retest"/>.</param>
+    /// <param name="planned">Its <see cref="MutationRun.Planned"/>.</param>
     /// <param name="run">The run.</param>
     /// <param name="ct">A signal.</param>
-    public async Task<int> RunAsync(string? mergeBase, RetestOf? retest, Func<Task<int>> run, CancellationToken ct)
+    public async Task<int> RunAsync(
+        string? mergeBase, RetestOf? retest, IReadOnlyList<string>? planned, Func<Task<int>> run, CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(seams.Environment("CI")) || await TryAsync(() => OpenAsync(mergeBase, retest, ct)) is not { } opened)
+        if (!string.IsNullOrEmpty(seams.Environment("CI")) || await TryAsync(() => OpenAsync(mergeBase, retest, planned, ct)) is not { } opened)
             return await run();
 
         recording = opened;
@@ -115,12 +117,12 @@ internal sealed class RunRecorder(string stack, IRunGit git, ToolSeams seams, Fu
         }
     }
 
-    private async Task<Recording> OpenAsync(string? mergeBase, RetestOf? retest, CancellationToken ct)
+    private async Task<Recording> OpenAsync(string? mergeBase, RetestOf? retest, IReadOnlyList<string>? planned, CancellationToken ct)
     {
         var common = await git.CommonDirectoryAsync(ct);
         var machine = new Machine(seams.Runner, HeavyLock.QueueIn(common));
         var run = new MutationRun(
-            stack, seams.Clock.GetUtcNow(), await git.BranchAsync(ct), await git.HeadAsync(ct), await machine.PowerAsync(ct), 0, null, [], mergeBase, retest);
+            stack, seams.Clock.GetUtcNow(), await git.BranchAsync(ct), await git.HeadAsync(ct), await machine.PowerAsync(ct), 0, null, [], mergeBase, retest, planned);
         return new Recording(new RunStore(common), machine, seams.Clock.GetTimestamp(), run);
     }
 
