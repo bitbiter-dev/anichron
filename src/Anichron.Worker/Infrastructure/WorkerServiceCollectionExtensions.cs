@@ -151,6 +151,7 @@ internal static class WorkerServiceCollectionExtensions
 
         private void AddImageProxyServices()
         {
+            services.AddSingleton<PictureMemory>();
             services.AddSingleton<IUprightImageDecoder, MagickImageDecoder>();
             services.AddSingleton<IUprightImageSource, UprightImageSource>();
             services.AddSingleton<IImageProcessor, MagickImageProcessor>();
