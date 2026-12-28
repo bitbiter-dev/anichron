@@ -4,7 +4,7 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
-    /// <summary>The most pixels a JPEG's scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.</summary>
+    /// <summary>The most pixels a file's JPEG scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.</summary>
     internal const ulong ScanBudget = 20 * MagickImageDecoder.PixelBudget;
 
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
@@ -20,29 +20,11 @@ internal static class ImageCompleteness
     /// <exception cref="UnreadableImageException">The scans take more than <see cref="ScanBudget"/>.</exception>
     public static void EnsureJpeg(ReadOnlySpan<byte> jpeg)
     {
-        var rest = jpeg[JpegSegment.SignatureLength..];
-        var scans = 0ul;
-        var pixels = 0ul;
-        while (JpegSegment.TryTake(ref rest, out var marker, out _, out var body))
-        {
-            if (marker == JpegSegment.EndOfImage)
-            {
-                EnsureWithinScanBudget(scans, pixels);
-                return;
-            }
-
-            pixels = Math.Max(pixels, JpegSegment.FramePixels(marker, body));
-            if (marker == JpegSegment.StartOfScan)
-                scans++;
-        }
-
-        throw JpegEndsEarly();
-    }
-
-    private static void EnsureWithinScanBudget(ulong scans, ulong pixels)
-    {
-        if (scans * pixels > ScanBudget)
-            throw new UnreadableImageException($"The JPEG has {scans} scans of {pixels} pixels, more than the {ScanBudget} the Worker decodes.");
+        var scans = JpegScans.Of(jpeg);
+        if (!scans.IsWhole)
+            throw JpegEndsEarly();
+        if (scans.Pixels > ScanBudget)
+            throw new UnreadableImageException($"The JPEG has {scans.Count} scans of {scans.FramePixels} pixels, more than the {ScanBudget} the Worker decodes.");
     }
 
     public static void EnsureWebp(ReadOnlySpan<byte> webp)
@@ -82,13 +64,21 @@ internal static class ImageCompleteness
             throw BmpEndsEarly();
     }
 
-    /// <summary>Checks the tiles only: a strip that is cut short makes libtiff fail, a tile only comes out black.</summary>
+    /// <summary>
+    /// Checks where the tiles end, not the strips: a strip that is cut short makes libtiff fail, a tile only comes out black.
+    /// Checks the scans of the JPEGs in both.
+    /// </summary>
     /// <param name="tiff">The whole file.</param>
     /// <exception cref="IncompleteImageException">A tile's data ends after the file does.</exception>
+    /// <exception cref="UnreadableImageException">The JPEGs take more than <see cref="ScanBudget"/>, or overlap.</exception>
     public static void EnsureTiff(ReadOnlySpan<byte> tiff)
     {
         if (TiffDirectory.TilesEnd(tiff) > (ulong)tiff.Length)
             throw TiffEndsEarly();
+
+        var pixels = TiffJpegs.Of(tiff).Pixels;
+        if (pixels > ScanBudget)
+            throw new UnreadableImageException($"Decoding the JPEGs in the TIFF goes through {pixels} pixels, more than the {ScanBudget} the Worker decodes.");
     }
 
     private static IncompleteImageException JpegEndsEarly()

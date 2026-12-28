@@ -144,7 +144,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, 6, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, 9, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
-        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels, TiffDirectory.LargestBlock, TiffMetadata.Strip),
+        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffPixels, TiffDirectory.LargestBlock, TiffMetadata.Strip),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, 9, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => Heif(MagickFormat.Heic),
         _ when IsAvifStill(original) => Heif(MagickFormat.Avif),
@@ -153,6 +153,9 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static Kind Heif(MagickFormat format)
         => new(format, 26, ImageCompleteness.EnsureHeif, HeifPixels, Strip: HeifMetadata.Strip, HevcBytesPerPixel: 13);
+
+    private static ulong TiffPixels(ReadOnlySpan<byte> tiff)
+        => Math.Max(TiffDirectory.TilePixels(tiff), TiffJpegs.Of(tiff).LargestFrame);
 
     private static ulong HeifPixels(ReadOnlySpan<byte> heif)
         => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));
