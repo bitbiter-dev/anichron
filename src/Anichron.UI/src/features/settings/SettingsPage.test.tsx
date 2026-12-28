@@ -47,6 +47,7 @@ describe('the headline', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Settings$/);
     expect(screen.getByText(greeting)).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText(greeting)).toHaveClass('text-headline');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 

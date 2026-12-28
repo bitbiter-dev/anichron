@@ -46,7 +46,8 @@ jobs:
     name: Backend — ${{ matrix.name }}
     runs-on: ubuntu-latest
     needs: targets
-    # Both sweeps on one runner; step limits below the job's keep the summary.
+    # A project, or a shard of a large one (ADR 0010). Both sweeps on one runner;
+    # step limits below the job's keep the summary.
     timeout-minutes: 100
     strategy:
       fail-fast: false

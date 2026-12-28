@@ -14,13 +14,12 @@ async function submitPasswordChange(page: Page, current: string, next: string) {
   await page.getByRole('button', { name: text('password.submit'), exact: true }).click();
 }
 
-const offCentre = (message: Locator) =>
+const leftInset = (message: Locator) =>
   message.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
-    const words = range.getBoundingClientRect();
     const card = (element.closest('[role="alertdialog"]') as HTMLElement).getBoundingClientRect();
-    return Math.abs(words.left + words.right - card.left - card.right) / 2;
+    return range.getBoundingClientRect().left - card.left;
   });
 
 test('a temporary password is changed first, then the requested page opens', async ({
@@ -66,7 +65,11 @@ test('a password changed from settings goes home with a toast', async ({ page, r
       return (shown?.y ?? Infinity) + (shown?.height ?? 0);
     })
     .toBeLessThanOrEqual((bar?.y ?? 0) - 12);
-  expect(await offCentre(page.getByText(toast))).toBeLessThanOrEqual(1);
+  expect(await leftInset(page.getByText(toast))).toBeCloseTo(16, 0);
+  const card = page.getByRole('alertdialog', { name: toast });
+  await expect(card.getByRole('button')).toHaveCount(0);
+  const screen = page.viewportSize()?.width ?? 0;
+  expect((await card.boundingBox())?.width).toBeCloseTo(Math.min(320, screen - 32), 0);
   await expect(page).toHaveURL('/');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: text('settings.title') })).toBeVisible();

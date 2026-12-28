@@ -27,7 +27,7 @@ export async function setUp(
   if (response.status() !== 200)
     throw new Error(
       'The bootstrap admin cannot sign in with the temporary password anichron-migrate logged, so the database is not fresh. ' +
-        'Restart it: docker compose -f src/docker-compose.e2e.yml down, then up.',
+        'The tests need a new stack, which scripts/verify.sh e2e starts for each run.',
     );
   const { accessToken } = (await response.json()) as { accessToken: string };
   await changePassword(context, accessToken, temporaryPassword, admin.password);

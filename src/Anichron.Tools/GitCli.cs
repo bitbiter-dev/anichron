@@ -38,6 +38,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<string> CommonDirectoryAsync(CancellationToken ct)
         => (await ReadAsync(["rev-parse", "--path-format=absolute", "--git-common-dir"], ct)).TrimEnd('\n');
 
+    /// <summary>The checkout's own git directory, an absolute path, which goes with a removed worktree.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> DirectoryAsync(CancellationToken ct)
+        => (await ReadAsync(["rev-parse", "--absolute-git-dir"], ct)).TrimEnd('\n');
+
     /// <summary>What the git config says for <paramref name="name"/>, or <c>null</c> when it is unset.</summary>
     /// <param name="name">The setting.</param>
     /// <param name="ct">A signal.</param>
@@ -70,7 +75,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return result.ExitCode == 0 ? result.StandardOutput.TrimEnd() : null;
     }
 
-    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, "HEAD"], ct);
+    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, "HEAD", ct);
+
+    /// <summary>Whether <paramref name="revision"/> has <paramref name="sha"/>; <c>false</c> too when git knows either not.</summary>
+    /// <param name="sha">The commit looked for.</param>
+    /// <param name="revision">The commit whose history is searched.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> IsAncestorAsync(string sha, string revision, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, revision], ct);
 
     public async Task<int> DepthAsync(string sha, CancellationToken ct)
         => int.Parse(await ReadAsync(["rev-list", "--count", sha], ct), CultureInfo.InvariantCulture);
@@ -98,7 +109,10 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
         => Lines(await ReadAsync(["ls-tree", "-r", "--name-only", revision, "--", directory], ct));
 
-    public async Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => Lines(await ReadAsync(["ls-files", "--", path], ct));
+    public Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => TrackedAsync([path], ct);
+
+    public async Task<IReadOnlyList<string>> TrackedAsync(IReadOnlyList<string> pathspecs, CancellationToken ct)
+        => Lines(await ReadAsync(["ls-files", "--", .. pathspecs], ct));
 
     public async Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
@@ -181,7 +195,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <summary>Whether <paramref name="sha"/> is on origin/master.</summary>
     /// <param name="sha">The commit.</param>
     /// <param name="ct">A signal.</param>
-    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, originMaster], ct);
+    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, originMaster, ct);
 
     /// <summary>origin/master's last commits, newest first.</summary>
     /// <param name="count">At most how many.</param>

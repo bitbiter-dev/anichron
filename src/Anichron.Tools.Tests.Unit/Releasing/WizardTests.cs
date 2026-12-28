@@ -444,13 +444,13 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFloorReportWithAnIssueOrAGap_ShowsBoth_AndTakesAReason()
+    public async Task AFloorReportWithAFindingOrAGap_ShowsBoth_AndTakesAReason()
     {
         repository.Floor[1] = new FloorReport(Sha(2), ["home.scroll"], ["session.a", "session.b"]);
 
         await RunAsync(FirstVersion, "2\n", "seen\n");
 
-        output.Should().Contain("  hands-on checks on the floor simulator: an issue in home.scroll; no answer to session.a, session.b\n");
+        output.Should().Contain("  hands-on checks on the floor simulator: a finding in home.scroll; no answer to session.a, session.b\n");
         repository.Record.Floor!.Reason.Should().Be("seen");
     }
 
