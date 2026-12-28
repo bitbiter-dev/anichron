@@ -264,7 +264,7 @@
       "refs": ["#1427"],
       "blocking": false,
       "checks": [
-        { "id": "hidden-removed.emptied-cancel", "see": "After going forward, Cancel shows over the empty list, with no Select all." },
+        { "id": "hidden-removed.emptied-cancel", "see": "After going forward, Cancel shows over the empty list, covering nothing, with no Select all." },
         { "id": "hidden-removed.emptied-cancel-ends", "see": "Cancel goes, and the empty Hidden stays." }
       ]
     }
