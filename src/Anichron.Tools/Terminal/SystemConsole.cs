@@ -14,7 +14,8 @@ internal sealed class SystemConsole : IConsole
 
     public int Height => Console.WindowHeight;
 
-    public IDisposable OnResume(Action resumed) => PosixSignalRegistration.Create(PosixSignal.SIGCONT, _ => resumed());
+    public IDisposable OnResume(Action resumed)
+        => OperatingSystem.IsWindows() ? Stream.Null : PosixSignalRegistration.Create(PosixSignal.SIGCONT, _ => resumed());
 
     public ConsoleKeyInfo ReadKey() => Console.ReadKey(intercept: true);
 }

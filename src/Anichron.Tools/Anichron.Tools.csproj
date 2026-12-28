@@ -6,8 +6,4 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
-  <ItemGroup>
-    <SupportedPlatform Remove="Windows" />
-  </ItemGroup>
-
 </Project>
