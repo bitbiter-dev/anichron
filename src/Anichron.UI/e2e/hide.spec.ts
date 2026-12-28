@@ -112,9 +112,7 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
 
   await press(page, story(page), text('story.hide'));
   const toast = page.getByRole('alertdialog');
-  await expect
-    .poll(async () => (await boxOf(actionPill(story(page)))).y - (await boxOf(toast)).bottom)
-    .toBeGreaterThan(0);
+  await expect.poll(() => gapBetween(toast, actionPill(story(page)))).toBeGreaterThan(0);
 
   await openStory(page, memoryName('burst', 2025, 1, 1));
   await expect(memory(page, kiteInStory)).toHaveCount(0);

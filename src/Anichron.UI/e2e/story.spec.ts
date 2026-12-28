@@ -4,7 +4,7 @@ import { mediaDay, mediaUser, signInPage } from './accounts';
 import { daysBefore } from '../src/features/on-this-day/day';
 import { removedMemory } from '../src/test/handlers/soft-deleted';
 import { homeHeading } from '../src/test/home';
-import { boxOf, expectOneCentreLine, expectRound } from './layout';
+import { boxOf, edgesOf, expectOneCentreLine, expectRound, gapBetween } from './layout';
 import { anyDay, anyText, anyTodayCard, blank, memoryName, seenDay, text } from './locale';
 import { actionPill, button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
@@ -181,14 +181,14 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
     expect(Math.abs(inFrames.x - x)).toBeLessThanOrEqual(pillBorder);
     expect(Math.abs(inFrames.y - y)).toBeLessThanOrEqual(pillBorder);
   }
-  const pill = await boxOf(actionPill(frames));
-  const dots = await boxOf(frames.getByTestId('burst-dots'));
-  expect(pill.y - dots.bottom).toBeGreaterThanOrEqual(16);
+  expect(
+    await gapBetween(frames.getByTestId('burst-dots'), actionPill(frames)),
+  ).toBeGreaterThanOrEqual(16);
   const back = frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true });
   const screenWidth = (page.viewportSize() as ViewportSize).width;
-  await expect.poll(async () => screenWidth - (await boxOf(back)).right).toBeLessThanOrEqual(16);
+  await expect.poll(async () => screenWidth - (await edgesOf(back)).right).toBeLessThanOrEqual(16);
   await expectRound(back);
-  expect((await boxOf(back)).x).toBeGreaterThan(pill.right);
+  expect((await edgesOf(back)).left).toBeGreaterThan((await edgesOf(actionPill(frames))).right);
 
   await swipe(page, -150, 0);
   await expectShown(frame(2));
@@ -213,11 +213,11 @@ test('the title and the buttons beside it share one centre line, a gap under the
 }) => {
   const title = story(page).getByRole('status').locator('..');
   const expectPillUnderTitle = async (pill: Locator) => {
-    const above = await boxOf(title);
     const below = await boxOf(pill);
-    expect(below.y).toBeGreaterThanOrEqual(above.bottom);
-    expect(below.y - above.bottom).toBeLessThan(below.height);
-    expect(below.x).toBeCloseTo(above.x, 0);
+    const gap = await gapBetween(title, pill);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(below.height);
+    expect(below.x).toBeCloseTo((await boxOf(title)).x, 0);
   };
   await open(page);
   await pauseOnFirst(page);
@@ -226,8 +226,7 @@ test('the title and the buttons beside it share one centre line, a gap under the
     button(page, text('viewer.play')),
     button(page, text('viewer.close')),
   ]);
-  const progress = await boxOf(story(page).locator('ol'));
-  expect((await boxOf(title)).y - progress.bottom).toBeGreaterThanOrEqual(8);
+  expect(await gapBetween(story(page).locator('ol'), title)).toBeGreaterThanOrEqual(8);
 
   await moveToBurst(page);
   await expectPillUnderTitle(burstPill(page));
@@ -258,10 +257,10 @@ test.describe('with the service worker blocked, so the test can answer for the s
     await expect(message).toBeVisible();
     await expect
       .poll(async () => {
-        const { x, right } = await boxOf(message);
-        const before = await boxOf(frames.locator('[data-neighbour="previous"]'));
-        const after = await boxOf(frames.locator('[data-neighbour="next"]'));
-        return x >= before.right && right <= after.x;
+        const { left, right } = await edgesOf(message);
+        const before = await edgesOf(frames.locator('[data-neighbour="previous"]'));
+        const after = await edgesOf(frames.locator('[data-neighbour="next"]'));
+        return left >= before.right && right <= after.left;
       })
       .toBe(true);
   });

@@ -3,10 +3,10 @@ import { expect } from './test';
 
 export const floatingGap = 12;
 
-export async function boxOf(part: Locator) {
-  const box = await part.boundingBox();
-  if (!box) throw new Error(`${String(part)} has no box.`);
-  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+export async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('It has no box.');
+  return box;
 }
 
 export const textBounds = (locator: Locator) =>
