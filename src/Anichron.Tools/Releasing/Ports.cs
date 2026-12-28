@@ -42,11 +42,11 @@ internal sealed record PublishedImages(string Tag, string Digests);
 
 /// <summary>What <c>scripts/hands-on.sh floor</c> says of a commit; it passed when both lists are empty.</summary>
 /// <param name="Commit">The commit.</param>
-/// <param name="Issues">The blocking checks whose latest answer is an issue.</param>
+/// <param name="Findings">The blocking checks whose latest answer is a finding.</param>
 /// <param name="Unanswered">The blocking checks without an answer.</param>
-internal sealed record FloorReport(string Commit, IReadOnlyList<string> Issues, IReadOnlyList<string> Unanswered)
+internal sealed record FloorReport(string Commit, IReadOnlyList<string> Findings, IReadOnlyList<string> Unanswered)
 {
-    public bool Passed => Issues.Count + Unanswered.Count == 0;
+    public bool Passed => Findings.Count + Unanswered.Count == 0;
 }
 
 /// <summary>The release's GitHub repository.</summary>

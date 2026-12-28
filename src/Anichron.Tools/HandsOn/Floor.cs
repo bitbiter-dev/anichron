@@ -5,9 +5,9 @@ namespace Anichron.Tools.HandsOn;
 
 /// <summary>What the floor simulator's finished reports say of one commit; it passed when both lists are empty.</summary>
 /// <param name="Commit">The commit both images were built from.</param>
-/// <param name="Issues">The blocking checks whose latest answer is an issue.</param>
+/// <param name="Findings">The blocking checks whose latest answer is a finding.</param>
 /// <param name="Unanswered">The blocking checks without an answer.</param>
-internal sealed record FloorResult(string Commit, IReadOnlyList<string> Issues, IReadOnlyList<string> Unanswered);
+internal sealed record FloorResult(string Commit, IReadOnlyList<string> Findings, IReadOnlyList<string> Unanswered);
 
 /// <summary>The blocking checks of the oldest iOS the app supports, by the commit they were answered on.</summary>
 internal static class Floor
@@ -43,7 +43,7 @@ internal static class Floor
         var latest = answers.Where(result => result.Answer != AnswerKinds.Skip).OrderBy(result => result.AnsweredAt, StringComparer.Ordinal).GroupBy(result => result.Id).ToDictionary(check => check.Key, check => check.Last());
         return new FloorResult(
             commit,
-            [.. blocking.Where(id => latest.TryGetValue(id, out var result) && result.Answer == AnswerKinds.Issue)],
+            [.. blocking.Where(id => latest.TryGetValue(id, out var result) && result.Answer == AnswerKinds.Finding)],
             [.. blocking.Where(id => !latest.ContainsKey(id))]);
     }
 
