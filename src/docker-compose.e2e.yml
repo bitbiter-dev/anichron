@@ -24,14 +24,15 @@
 # and a next build's sw.js to a browser with the cookie
 # anichron-e2e-build=next (e2e/update.spec.ts).
 #
-#   docker build -f src/Anichron.API/Dockerfile -t anichron-api:e2e src
-#   docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:e2e src
-#   docker compose -f src/docker-compose.e2e.yml up --detach --wait
-#   pnpm --dir src/Anichron.UI e2e
-#   docker compose -f src/docker-compose.e2e.yml down --volumes
+#   scripts/verify.sh e2e [<spec>...] [-- --project <name>]
+#
+# builds the images from the checkout, starts this stack under
+# the checkout's own names on a free port, runs the tests and
+# removes it all (E2EStack, src/Anichron.Tools/Verification).
+# CI and the scripts named above start it themselves.
 #
 # The floor run (chrome-floor) also needs E2E_FLOOR_CHROME,
-# exported before pnpm e2e: install the floor Chrome as the
+# exported before the run: install the floor Chrome as the
 # E2E job's "Start installing the browsers" step does (ci.yml).
 # ============================================================
 

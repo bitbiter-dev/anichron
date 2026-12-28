@@ -22,6 +22,9 @@ internal sealed class VerifyScene : IAsyncDisposable
     /// <summary>The checks' calls, each with its directory from the checkout and the locks it ran under.</summary>
     public List<string> Ran { get; } = [];
 
+    /// <summary>The variables each check's process was given, in the order of <see cref="Ran"/>.</summary>
+    public List<IReadOnlyDictionary<string, string>> Environments { get; } = [];
+
     /// <summary>What another run waiting for a check's lock reads it as, per check that held one.</summary>
     public List<string> Holding { get; } = [];
 
@@ -34,6 +37,9 @@ internal sealed class VerifyScene : IAsyncDisposable
 
     public string Checkout => repositories.Worktree;
 
+    /// <summary>The compose project of the checkout's E2E stack, <c>&lt;stack&gt;</c> in <see cref="Ran"/> and <see cref="Answers"/>.</summary>
+    public string Stack => E2EStack.NameOf(Checkout);
+
     public string Records => Path.Combine(repositories.Main, ".git", "anichron-verification-runs");
 
     public TimeProvider Clock => timeline.Clock;
@@ -45,6 +51,15 @@ internal sealed class VerifyScene : IAsyncDisposable
     {
         stop.Cancel();
         throw new OperationCanceledException(stop.Token);
+    };
+
+    /// <summary>What a step does that no stop ends, when the terminal sends the signal to its process too.</summary>
+    /// <param name="then">What the scene answers from then on.</param>
+    public Func<ProcessResult> CutShort(Action then) => () =>
+    {
+        stop.Cancel();
+        then();
+        return new ProcessResult(Dispatched.SignalCode, "", "");
     };
 
     /// <summary>Moves the clock on, as a check that takes time does.</summary>
@@ -84,16 +99,18 @@ internal sealed class VerifyScene : IAsyncDisposable
         await Log.DisposeAsync();
     }
 
-    private ProcessResult Check(string fileName, IReadOnlyList<string> arguments, string directory)
+    private ProcessResult Check(
+        string fileName, IReadOnlyList<string> arguments, string directory, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
     {
-        var locks = Path.Combine(repositories.Main, ".git", "anichron-locks");
-        var held = Directory.Exists(locks)
-            ? Directory.EnumerateDirectories(locks, "*.queue").Where(queue => Directory.EnumerateFileSystemEntries(queue).Any()).Select(Path.GetFileNameWithoutExtension)
-            : [];
-        if (Directory.Exists(locks))
-            Holding.AddRange(Directory.EnumerateFiles(locks, "*.command", SearchOption.AllDirectories).Select(File.ReadAllText));
-        var line = string.Join(' ', [fileName, .. arguments]);
-        Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line.Replace(Checkout, "<checkout>", StringComparison.Ordinal)}");
+        ct.ThrowIfCancellationRequested();
+        var git = Path.Combine(repositories.Main, ".git");
+        var locks = new[] { git, Path.Combine(git, "worktrees", "wt") }.Select(at => Path.Combine(at, "anichron-locks")).Where(Directory.Exists).ToList();
+        var held = locks.SelectMany(at => Directory.EnumerateDirectories(at, "*.queue"))
+            .Where(queue => Directory.EnumerateFileSystemEntries(queue).Any()).Select(Path.GetFileNameWithoutExtension);
+        Holding.AddRange(locks.SelectMany(at => Directory.EnumerateFiles(at, "*.command", SearchOption.AllDirectories)).Select(File.ReadAllText));
+        var line = string.Join(' ', [fileName, .. arguments]).Replace(Checkout, "<checkout>", StringComparison.Ordinal).Replace(Stack, "<stack>", StringComparison.Ordinal);
+        Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line}");
+        Environments.Add(environment);
         return Answers.TryGetValue(line, out var answer) || Answers.TryGetValue(fileName, out answer) ? answer() : ScriptedRunner.Ok("");
     }
 
@@ -103,29 +120,33 @@ internal sealed class VerifyScene : IAsyncDisposable
     {
         private readonly BoundedRunner real = new();
 
+        private static Dictionary<string, string> Unchanged => [];
+
         public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
-            => real.RunAsync(fileName, arguments, workingDirectory, ct);
+            => fileName is "docker" or "gh"
+                ? Task.FromResult(scene.Check(fileName, arguments, workingDirectory, Unchanged, ct))
+                : real.RunAsync(fileName, arguments, workingDirectory, ct);
 
         public Task<ProcessResult> RunAsync(
             string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
             => real.RunAsync(fileName, arguments, workingDirectory, standardInput, ct);
 
-        public async Task<int> StreamAsync(
-            string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
-        {
-            var result = scene.Check(fileName, arguments, workingDirectory);
-            await output.WriteAsync(result.StandardOutput.AsMemory(), ct);
-            return result.ExitCode;
-        }
-
         public Task<int> StreamAsync(
+            string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
+            => StreamAsync(fileName, arguments, workingDirectory, Unchanged, output, ct);
+
+        public async Task<int> StreamAsync(
             string fileName,
             IReadOnlyList<string> arguments,
             string workingDirectory,
             IReadOnlyDictionary<string, string> environment,
             TextWriter output,
             CancellationToken ct)
-            => StreamAsync(fileName, arguments, workingDirectory, output, ct);
+        {
+            var result = scene.Check(fileName, arguments, workingDirectory, environment, ct);
+            await output.WriteAsync(result.StandardOutput.AsMemory(), ct);
+            return result.ExitCode;
+        }
 
         public Task<int> RunAttachedAsync(
             string fileName,
@@ -133,9 +154,15 @@ internal sealed class VerifyScene : IAsyncDisposable
             string workingDirectory,
             IReadOnlyDictionary<string, string> environment,
             CancellationToken ct)
-            => Task.FromResult(scene.Check(fileName, arguments, workingDirectory).ExitCode);
+            => Task.FromResult(scene.Check(fileName, arguments, workingDirectory, environment, ct).ExitCode);
 
-        public Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
-            => Task.FromResult(scene.Check($"until it stops: {fileName}", arguments, workingDirectory).ExitCode);
+        public Task<int> RunUntilItStopsAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string workingDirectory,
+            IReadOnlyDictionary<string, string> environment,
+            TextWriter? output,
+            CancellationToken ct)
+            => StreamAsync($"until it stops: {fileName}", arguments, workingDirectory, environment, output ?? TextWriter.Null, ct);
     }
 }
