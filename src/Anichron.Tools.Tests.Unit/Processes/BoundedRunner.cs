@@ -52,8 +52,14 @@ internal sealed class BoundedRunner(TimeProvider clock) : IProcessRunner, IAsync
         CancellationToken ct)
         => BoundedAsync(fileName, arguments, (leader, led, stop) => runner.RunAttachedAsync(leader, led, workingDirectory, environment, stop), ct);
 
-    public Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
-        => BoundedAsync(fileName, arguments, (leader, led, stop) => runner.RunUntilItStopsAsync(leader, led, workingDirectory, stop), ct);
+    public Task<int> RunUntilItStopsAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        TextWriter? output,
+        CancellationToken ct)
+        => BoundedAsync(fileName, arguments, (leader, led, stop) => runner.RunUntilItStopsAsync(leader, led, workingDirectory, environment, output, stop), ct);
 
     public async ValueTask DisposeAsync()
     {
