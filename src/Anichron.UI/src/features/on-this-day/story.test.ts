@@ -73,6 +73,19 @@ it('stops a Live Photo its button is still loading once the story ends on it', a
   expect(story.state()).toMatchObject({ ended: true, play: { state: 'still' } });
 });
 
+it('tells its listener nothing while a memory plays', async () => {
+  const { story, stop } = liveStory();
+  stop();
+  const listener = vi.fn();
+  const stopListening = story.subscribe(listener);
+
+  await advance(4000);
+
+  stopListening();
+  expect(story.state().running).toBe(true);
+  expect(listener).not.toHaveBeenCalled();
+});
+
 const picture = { kind: 'picture', durationSeconds: null } as const;
 
 function seenStory(kinds: Parameters<typeof createStory>[0]) {
