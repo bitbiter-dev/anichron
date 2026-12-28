@@ -5,6 +5,8 @@ namespace Anichron.Worker.Settings;
 
 public sealed record WorkerSettings : IValidatableObject
 {
+    private const double bytesPerGigabyte = 1_000_000_000;
+
     // Stryker disable once String
     public string User { get; init; } = string.Empty;
 
@@ -100,8 +102,19 @@ public sealed record WorkerSettings : IValidatableObject
     [Range(0.0, double.MaxValue)]
     public double ProxyReserveGigabytes { get; init; } = 5;
 
+    /// <summary>
+    /// The memory, in gigabytes of 10^9 bytes, this Worker's picture decodes share. It counts estimates of decoding, not
+    /// the Worker's whole memory.
+    /// </summary>
+    [Range(0.0, double.MaxValue, MinimumIsExclusive = true)]
+    public double PictureMemoryGigabytes { get; init; } = 2;
+
     public IReadOnlyList<string> ExcludedDirectoryNames()
         => ConfigurationList.Parse(ExcludedDirectories, static name => name);
+
+    public long ProxyReserveBytes() => (long)(ProxyReserveGigabytes * bytesPerGigabyte);
+
+    public long PictureMemoryBytes() => (long)(PictureMemoryGigabytes * bytesPerGigabyte);
 
     /// <summary>How long after its last heartbeat that reached the database, or its claim, a running item stops itself.</summary>
     public TimeSpan SelfStopAfter() => TimeSpan.FromSeconds(WorkLeaseSeconds) / 2;

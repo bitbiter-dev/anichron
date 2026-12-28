@@ -3,7 +3,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
-using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -261,7 +261,7 @@ public sealed class MetadataExtractionMiddlewareTests
     {
         var original = Fixture(name);
         var orientation = (await ExtractAsync(original)).Orientation;
-        using var decoded = await new MagickImageDecoder().DecodeAsync(original, [], TestContext.Current.CancellationToken);
+        using var decoded = await PictureMemories.Decoder().DecodeAsync(original, [], TestContext.Current.CancellationToken);
         using var stored = StoredPixels(original);
         stored.Orientation = (ImageMagick.Orientation)orientation;
 
@@ -304,7 +304,7 @@ public sealed class MetadataExtractionMiddlewareTests
     {
         var original = Fixture(name);
         var stored = await ExtractAsync(original);
-        using var decoded = await new MagickImageDecoder().DecodeAsync(original, [], TestContext.Current.CancellationToken);
+        using var decoded = await PictureMemories.Decoder().DecodeAsync(original, [], TestContext.Current.CancellationToken);
 
         var upright = ExifOrientation.SwapsAxes(stored.Orientation) ? (stored.Height, stored.Width) : (stored.Width, stored.Height);
 
