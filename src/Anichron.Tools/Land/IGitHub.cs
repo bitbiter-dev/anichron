@@ -36,7 +36,7 @@ internal interface IGitHub
     /// <param name="ct">Stops the call.</param>
     Task CancelRunAsync(long id, CancellationToken ct);
 
-    /// <summary>The PR's required checks; empty while none is reported.</summary>
+    /// <summary>Every check master requires of the PR; one that has not reported yet is pending.</summary>
     /// <param name="number">The PR.</param>
     /// <param name="ct">Stops the call.</param>
     Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct);

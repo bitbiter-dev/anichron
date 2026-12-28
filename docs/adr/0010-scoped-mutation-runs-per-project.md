@@ -27,6 +27,7 @@ Status: accepted
 - A change touching three projects runs Stryker at least three times.
 - Each shard repeats the build, the initial test run and the coverage capture, so a split run takes more runner time for a shorter wait.
 - No single shard's result is the project's: the gate reads the merged report, and the merge refuses a file that a run had to mutate and left out (`PlannedRuns.cs`).
+- Shards are balanced by lines, so their work can differ. `Mutation` compares their covering tests, which do not depend on the runner as time does, and only warns (`ShardEvenness.cs`).
 - A project without a `<Name>.Tests.Unit` cannot be a mutation target: the sweep refuses it.
 - A test in one project no longer counts towards another project's score. The integration and architecture tests count towards none.
 - `mutation-guard.sh` allows `--test-project` and `dotnet stryker` only in `stryker-sweep.sh`.
