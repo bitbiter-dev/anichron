@@ -15,13 +15,19 @@ internal static class StrykerReports
             ["files"] = new JsonObject { ["Example.cs"] = File(statuses) },
         };
 
-    /// <summary>A file whose mutants have <paramref name="statuses"/>, ids from 1.</summary>
+    /// <summary>A file whose mutants have <paramref name="statuses"/>, ids and lines from 1.</summary>
     /// <param name="statuses">Each mutant's status.</param>
     public static JsonObject File(params string[] statuses)
         => new()
         {
             ["language"] = "cs",
-            ["mutants"] = new JsonArray([.. statuses.Select((status, index) => new JsonObject { ["id"] = $"{index + 1}", ["status"] = status })]),
+            ["mutants"] = new JsonArray([.. statuses.Select((status, index) => new JsonObject
+            {
+                ["id"] = $"{index + 1}",
+                ["status"] = status,
+                ["mutatorName"] = "Boolean mutation",
+                ["location"] = new JsonObject { ["start"] = new JsonObject { ["line"] = index + 1 } },
+            })]),
         };
 
     /// <summary><paramref name="count"/> times <paramref name="status"/>.</summary>
