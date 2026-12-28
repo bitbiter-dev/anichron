@@ -34,7 +34,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - `IsoBox` is the only walker of a HEIF's boxes. It throws on a box smaller than its header or ending after what holds it, so no reader stops early.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
   - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
-  - `EmbeddedMetadata` reads the orientation from what was taken out, and a colour profile that only a Photoshop block holds. It owns their precedence. Of several texts, segments or blocks that say the same, it reads one.
+  - `EmbeddedMetadata` reads the orientation from what was taken out, and a colour profile that only a Photoshop block holds. It owns their precedence, except that of a PNG's own texts (`PngMetadata`). Of several texts, segments or blocks that say the same, it reads one.
   - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
   - A TIFF's tiles are checked (`ImageCompleteness.EnsureTiff`), because Magick drops libtiff's error on a cut tile and leaves it black.
