@@ -23,7 +23,7 @@ internal sealed partial class MetadataExtractionMiddleware(ILogger<MetadataExtra
         try
         {
             using var stream = original.OpenRead();
-            var directories = ImageMetadataReader.ReadMetadata(stream);
+            var directories = MediaMetadata.Read(stream, mediaType);
             return Extract(directories, HeifPrimaryItemOf(stream), mediaType);
         }
         catch (Exception ex) when (BrokenFile.Rejected(ex))
