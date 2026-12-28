@@ -93,7 +93,7 @@ public sealed class JpegMetadataTests
     [InlineData("junk")]
     public void Strip_AnExifWithoutATiffBesideAnother_GivesTheOrientationOfTheOther(string held)
     {
-        var empty = Segment(0xE1, [.. "Exif\0\0"u8, .. System.Text.Encoding.ASCII.GetBytes(held)]);
+        var empty = Segment(0xE1, [.. "Exif\0\0"u8, .. Encoding.ASCII.GetBytes(held)]);
 
         JpegMetadata.Strip(Jpeg(Exif(3), empty, Picture)).Orientation.Should().Be(3);
         JpegMetadata.Strip(Jpeg(empty, Exif(3), Xmp(8), Picture)).Orientation.Should().Be(3);
