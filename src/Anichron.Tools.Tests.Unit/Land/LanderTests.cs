@@ -583,6 +583,34 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AStopThatLooksForLateRuns_WaitsAPollBetweenTwoLooks()
+    {
+        environment["LAND_POLL_SECONDS"] = "30";
+        git.PushedAlready();
+        gitHub.SignalOnReady = true;
+        var landing = WatchLandingAsync(timeoutMinutes: 1);
+
+        await PollsAsync(1);
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
+
+        (await landing).Should().Be(Dispatched.SignalCode);
+        gitHub.StopLists.Should().HaveCount(4, "two looks of 20 seconds and the 30 between them pass the minute");
+    }
+
+    [Fact]
+    public async Task AFailedJobBeforeTheOtherRunIsListed_CancelsThatOneOnceItIs()
+    {
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.Runs["codeql.yml"].Clear();
+        ListLate(int.MaxValue, 4);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Cancelled.Should().Equal("cancel 3", "cancel 6");
+        Output.Should().Contain("CI: failed https://ci/3 (Docs). CodeQL: unfinished no-run");
+    }
+
+    [Fact]
     public async Task ASignalDuringThePush_CancelsTheOldHeadsRunsAndTheNewHeadsListedLater()
     {
         Draft();
