@@ -1,0 +1,141 @@
+using Anichron.Testing.Time;
+using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
+using Anichron.Tools.Verification;
+using System.ComponentModel;
+
+namespace Anichron.Tools.Tests.Unit.Verification;
+
+/// <summary>The dispatched <c>verify</c> tool on a real checkout with real locks; the checks themselves are scripted.</summary>
+internal sealed class VerifyScene : IAsyncDisposable
+{
+    private readonly Timeline timeline = new();
+    private readonly GitRepositories repositories;
+    private readonly CheckProcesses processes;
+
+    private VerifyScene(GitRepositories repositories)
+    {
+        this.repositories = repositories;
+        processes = new CheckProcesses(this);
+    }
+
+    /// <summary>The checks' calls, each with its directory from the checkout and the locks it ran under.</summary>
+    public List<string> Ran { get; } = [];
+
+    /// <summary>What another run waiting for a check's lock reads it as, per check that held one.</summary>
+    public List<string> Holding { get; } = [];
+
+    /// <summary>What each program or command line does; any other passes and prints nothing.</summary>
+    public Dictionary<string, Func<ProcessResult>> Answers { get; } = [];
+
+    public StringWriter Output { get; } = new() { NewLine = "\n" };
+
+    public StringWriter Log { get; } = new() { NewLine = "\n" };
+
+    public string Checkout => repositories.Worktree;
+
+    public string Records => Path.Combine(repositories.Main, ".git", "anichron-verification-runs");
+
+    public TimeProvider Clock => timeline.Clock;
+
+    private readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+    /// <summary>What a check does when a signal ends the run.</summary>
+    public Func<ProcessResult> Interrupted => () =>
+    {
+        stop.Cancel();
+        throw new OperationCanceledException(stop.Token);
+    };
+
+    /// <summary>Moves the clock on, as a check that takes time does.</summary>
+    /// <param name="seconds">How long.</param>
+    public void Takes(double seconds) => timeline.Clock.Advance(TimeSpan.FromSeconds(seconds));
+
+    public static async Task<VerifyScene> CreateAsync(string table)
+    {
+        var scene = new VerifyScene(await GitRepositories.CreateAsync());
+        scene.repositories.Write(VerificationTable.File, table);
+        await scene.repositories.GitAsync(scene.Checkout, "add", "-A");
+        await scene.repositories.GitAsync(scene.Checkout, "commit", "-q", "-m", "table");
+        await scene.repositories.GitAsync(scene.Checkout, "push", "-q", "origin", "HEAD:base");
+        await scene.repositories.GitAsync(scene.Checkout, "update-ref", "refs/remotes/origin/master", "HEAD");
+        return scene;
+    }
+
+    public void Write(string path, string content = "") => repositories.Write(path, content);
+
+    public Task<string> GitAsync(params string[] arguments) => repositories.WorktreeGitAsync(arguments);
+
+    public Task<int> VerifyAsync(params string[] arguments) => VerifyInAsync("", arguments);
+
+    public Task<int> VerifyInAsync(string directory, params string[] arguments)
+        => ToolCommand.RunAsync(
+            ["verify", Checkout, .. arguments],
+            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, Log),
+            () => Dispatched.SignalCode,
+            stop.Token);
+
+    public async ValueTask DisposeAsync()
+    {
+        stop.Dispose();
+        await timeline.DisposeAsync();
+        repositories.Dispose();
+        await Output.DisposeAsync();
+        await Log.DisposeAsync();
+    }
+
+    private ProcessResult Check(string fileName, IReadOnlyList<string> arguments, string directory)
+    {
+        var locks = Path.Combine(repositories.Main, ".git", "anichron-locks");
+        var held = Directory.Exists(locks)
+            ? Directory.EnumerateDirectories(locks, "*.queue").Where(queue => Directory.EnumerateFileSystemEntries(queue).Any()).Select(Path.GetFileNameWithoutExtension)
+            : [];
+        if (Directory.Exists(locks))
+            Holding.AddRange(Directory.EnumerateFiles(locks, "*.command", SearchOption.AllDirectories).Select(File.ReadAllText));
+        var line = string.Join(' ', [fileName, .. arguments]);
+        Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line.Replace(Checkout, "<checkout>", StringComparison.Ordinal)}");
+        return Answers.TryGetValue(line, out var answer) || Answers.TryGetValue(fileName, out answer) ? answer() : ScriptedRunner.Ok("");
+    }
+
+    public static Func<ProcessResult> Missing => () => throw new Win32Exception(2);
+
+    private sealed class CheckProcesses(VerifyScene scene) : IProcessRunner
+    {
+        private readonly BoundedRunner real = new();
+
+        public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+            => real.RunAsync(fileName, arguments, workingDirectory, ct);
+
+        public Task<ProcessResult> RunAsync(
+            string fileName, IReadOnlyList<string> arguments, string workingDirectory, string standardInput, CancellationToken ct)
+            => real.RunAsync(fileName, arguments, workingDirectory, standardInput, ct);
+
+        public async Task<int> StreamAsync(
+            string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
+        {
+            var result = scene.Check(fileName, arguments, workingDirectory);
+            await output.WriteAsync(result.StandardOutput.AsMemory(), ct);
+            return result.ExitCode;
+        }
+
+        public Task<int> StreamAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string workingDirectory,
+            IReadOnlyDictionary<string, string> environment,
+            TextWriter output,
+            CancellationToken ct)
+            => StreamAsync(fileName, arguments, workingDirectory, output, ct);
+
+        public Task<int> RunAttachedAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string workingDirectory,
+            IReadOnlyDictionary<string, string> environment,
+            CancellationToken ct)
+            => Task.FromResult(scene.Check(fileName, arguments, workingDirectory).ExitCode);
+
+        public Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+            => Task.FromResult(scene.Check($"until it stops: {fileName}", arguments, workingDirectory).ExitCode);
+    }
+}
