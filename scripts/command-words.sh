@@ -17,8 +17,11 @@
 # - `subshell` names the shell it runs in: `0`, and `<name>.<number>` for one
 #   opened in <name> by a parenthesis or a substitution.
 #
+# Fails, without a call, when awk does.
+#
 # Limits: backticks are ordinary text, `((` always starts arithmetic, and the `)`
-# of a `case` pattern closes a parenthesis or substitution around the `case`.
+# of a `case` pattern closes a parenthesis or substitution around the `case`. In
+# `$[...]` and an array index, `<<` starts a heredoc.
 each_command() {
   local each=$2 words=() fields=() field
   local piped=false subshell=0
@@ -156,6 +159,7 @@ each_command() {
       end_command()
       while (shell) { leave(); end_command() }
     }')
+  wait "$!" || return 1
   for field in "${fields[@]}"; do
     case "$field" in
       w*) words+=("${field:1}") ;;

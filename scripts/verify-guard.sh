@@ -10,8 +10,10 @@
 # Reads the command as the shell does (scripts/command-words.sh): through
 # `NAME=value`, env, time, timeout, nice, nohup, exec, xargs, eval, shell
 # keywords and `bash -c`, and through pnpm, npm, npx and node_modules/.bin. A
-# `cd` counts in the subshell it runs in; one to a directory it cannot work out
-# counts for nothing. A search, a quoted text, --help and --version pass.
+# `cd` counts in the subshell it runs in. A directory named through a variable or
+# a substitution, other than a leading $HOME, counts for nothing, and one that is
+# not there yet belongs to the checkout around it. A search, a quoted text,
+# --help and --version pass.
 #
 # It cannot see:
 # - into a script an agent writes and runs, or feeds to a shell in a heredoc;
@@ -76,14 +78,17 @@ names_a_tool() {
   grep -qF -- "$parts" <<<"$1"
 }
 
-# checkout_of <path>: the top level of the checkout the path lies in.
+# checkout_of <absolute path>: the top level of the checkout the path lies in, or
+# would lie in once it is there.
 checkout_of() {
   local at=$1
-  [ -d "$at" ] || at=$(dirname "$at")
+  while [ -n "$at" ] && [ ! -d "$at" ]; do at=${at%/*}; done
+  at=${at:-/}
   git -C "$at" rev-parse --show-toplevel 2>/dev/null
 }
 
 # resolve <path>: sets path to it, absolute, with a leading ~ or $HOME filled in.
+# Fails when another variable or a substitution is left in it.
 resolve() {
   path=$1
   case "$path" in
@@ -92,10 +97,11 @@ resolve() {
     '${HOME}'|'${HOME}/'*) path=$HOME${path#'${HOME}'} ;;
   esac
   case "$path" in /*) ;; *) path=$dir/$path ;; esac
+  [[ "${path#"$dir/"}" != *[\$\`]* ]]
 }
 
 # The directory each subshell is in, and the one it was in before its last cd.
-declare -A dirs=([0]=$dir) left=()
+declare -A dirs=([0]=$dir) previous_dirs=()
 
 # enter_subshell: sets dir to the directory of the subshell the command runs in,
 # which starts where the shell around it is.
@@ -110,22 +116,59 @@ enter_subshell() {
 change_dir() {
   local path to
   while [[ "${1:-}" == -?* ]]; do shift; done
-  if [ "${1:-}" = - ]; then path=${left[$subshell]:-$dir}; else resolve "${1:-$HOME}"; fi
-  to=$(cd "$path" 2>/dev/null && pwd) || return 0
-  left[$subshell]=$dir
+  if [ "${1:-}" = - ]; then path=${previous_dirs[$subshell]:-$dir}; else resolve "${1:-$HOME}" || return 0; fi
+  to=$(cd "$path" 2>/dev/null && pwd) || to=$path
+  previous_dirs[$subshell]=$dir
   dirs[$subshell]=$to
 }
 
 # guard_text <command>: guards a command given as text, in a shell of its own.
 guard_text() {
   (
-    dirs=([0]=$dir) left=()
+    dirs=([0]=$dir) previous_dirs=()
     each_command "$1" guard
   ) || exit
 }
 
+# skip_flags [<pattern>]: drops the flags words starts with, and the value after one
+# that matches the pattern.
+skip_flags() {
+  while [[ "${words[0]:-}" == -* ]]; do
+    # shellcheck disable=SC2053
+    [[ "${words[0]}" == ${1:-} ]] && words=("${words[@]:1}")
+    words=("${words[@]:1}")
+  done
+}
+
+# skip_runner_flags: the same for the flags of pnpm and npm, and sets judged to the
+# directory one names.
+skip_runner_flags() {
+  local named path
+  while [[ "${words[0]:-}" == -* ]]; do
+    named=''
+    case "$runner ${words[0]}" in
+      'pnpm --dir='*|'npm --prefix='*) named=${words[0]#*=} ;;
+      'pnpm --dir'|'npm --prefix'|*' -C') named=${words[1]:-}; words=("${words[@]:1}") ;;
+      'pnpm --filter'|'pnpm --filter-prod'|'pnpm -F'|'pnpm --reporter'|'npm -w'|'npm --workspace'|'npm -p'|*' --package'|*' --loglevel')
+        words=("${words[@]:1}") ;;
+    esac
+    [ -n "$named" ] && resolve "$named" && judged=$path
+    words=("${words[@]:1}")
+  done
+}
+
+# names_no_target <tool> <flag>: whether the path after the flag is one the call
+# writes to or reads its settings from.
+names_no_target() {
+  case "$1 $2" in
+    dotnet\ *[=:]*|'dotnet --project'|'dotnet --solution'|'dotnet --include'|'dotnet --no-'*|'dotnet --nologo'|'dotnet --verify-no-changes') return 1 ;;
+    'dotnet -'*|*' -o'|*' --output'|*' --output-file'|*' --outputFile'|*' --outDir'|*' --config'|*' --cache-location'|*' --ignore-path'|*' --coverage.'*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 guard() {
-  local words=("$@") judged='' fix='' elsewhere=false accepts='' i word first lines=() root path runner folder verify found
+  local words=("$@") judged='' fix='' elsewhere=false accepts='' lines=() shown='' i word first root path runner folder verify found
 
   enter_subshell
   while [ "${#words[@]}" -gt 0 ]; do
@@ -134,10 +177,7 @@ guard() {
       env|timeout|gtimeout|nice|xargs)
         first=${words[0]}
         words=("${words[@]:1}")
-        while [[ "${words[0]:-}" == -* ]]; do
-          case "${words[0]}" in -u|-C|-k|-s|-n|-P|-I|-L|-d|-a|-E|--unset|--kill-after|--signal) words=("${words[@]:1}") ;; esac
-          words=("${words[@]:1}")
-        done
+        skip_flags '@(-u|-C|-k|-s|-n|-P|-I|-L|-d|-a|-E|--unset|--kill-after|--signal)'
         [[ "$first" == *timeout ]] && words=("${words[@]:1}") ;;
       *.sh) break ;;
       /*|*/node_modules/.bin/*|node_modules/.bin/*) words[0]=${words[0]##*/} ;;
@@ -162,63 +202,50 @@ guard() {
   esac
   [ "${#words[@]}" -gt 0 ] || return 0
 
+  [ "${words[0]}" = npx ] && words=(npm exec "${words[@]:1}")
   case "${words[0]}" in
     pnpm|npm)
       runner=${words[0]}
       words=("${words[@]:1}")
-      while [[ "${words[0]:-}" == -* ]]; do
-        case "$runner ${words[0]}" in
-          'pnpm --dir='*|'npm --prefix='*) resolve "${words[0]#*=}"; judged=$path ;;
-          'pnpm --dir'|'npm --prefix'|*' -C') resolve "${words[1]:-}"; judged=$path; words=("${words[@]:1}") ;;
-          'pnpm --filter'|'pnpm --filter-prod'|'pnpm -F'|'pnpm --reporter'|'npm -w'|'npm --workspace'|*' --loglevel') words=("${words[@]:1}") ;;
-        esac
-        words=("${words[@]:1}")
-      done
+      skip_runner_flags
       case "${words[0]:-}" in
         exec|x|dlx)
           words=("${words[@]:1}")
-          while [[ "${words[0]:-}" == -* ]]; do words=("${words[@]:1}"); done ;;
+          skip_runner_flags ;;
         *)
           case "${words[0]:-}" in
             run|run-script|rum|urn)
               words=("${words[@]:1}")
-              while [[ "${words[0]:-}" == -* ]]; do words=("${words[@]:1}"); done ;;
+              skip_runner_flags ;;
             t|tst) words[0]='test' ;;
           esac
+          shown="$runner ${words[*]}"
           lines+=("pnpm ${words[*]}") ;;
       esac ;;
     dotnet)
       if [ "${words[*]:1:2}" = 'tool run' ]; then words=("${words[@]:3}"); fi ;;
-    npx)
-      words=("${words[@]:1}")
-      while [[ "${words[0]:-}" == -* ]]; do
-        case "${words[0]}" in -p|--package) words=("${words[@]:1}") ;; esac
-        words=("${words[@]:1}")
-      done ;;
     *.sh)
-      resolve "${words[0]}"
-      folder=$(cd "${path%/*}" 2>/dev/null && pwd) || folder=${path%/*}
-      judged=$folder/${path##*/}
+      if resolve "${words[0]}"; then judged=$path; fi
+      folder=${path%/*}
+      if [[ "$folder/" == */.* ]]; then folder=$(cd "$folder" 2>/dev/null && pwd) || folder=${path%/*}; fi
       words[0]=${folder##*/}/${path##*/} ;;
   esac
   [ "${#words[@]}" -gt 0 ] || return 0
-  lines+=("${words[*]}")
+  word=${words[*]}
+  [[ "$word" == 'dotnet run '* ]] && word=${word%% -- *}
+  lines+=("$word")
   find_call "${lines[@]}" || return 0
 
-  # A directory that is not there was named by something the hook cannot read.
-  [ -z "$judged" ] || [ -d "$judged" ] || [ -d "${judged%/*}" ] || judged=''
   for ((i = 0; i < ${#words[@]}; i++)); do
     word=${words[$i]}
     case "$word" in
       --help|-h|--version) return 0 ;;
       --fix|--write|format:fix) fix=' --fix' ;;
-      -o|--output|--output-file|--outputFile|--outDir|--artifacts-path|--results-directory|--config|--configfile|--config-file|--cache-location|--ignore-path)
-        i=$((i + 1)); continue ;;
       --project=*|--solution=*|--file=*|--prefix=*) word=${word#*=} ;;
     esac
     [ "$i" -gt 0 ] && [ -z "$judged" ] || continue
-    resolve "$word"
-    [ -e "$path" ] || continue
+    names_no_target "${words[0]}" "${words[$((i - 1))]}" && continue
+    resolve "$word" && [ -e "$path" ] || continue
     if root=$(checkout_of "$path") && [ -f "$root/scripts/verify.sh" ]; then judged=$path; else elsewhere=true; fi
   done
   [[ "${words[*]}" == 'dotnet format'* && "${words[*]}" != *--verify-no-changes* ]] && fix=' --fix'
@@ -227,12 +254,12 @@ guard() {
   root=$(checkout_of "${judged:-$dir}") || return 0
   [ -f "$root/scripts/verify.sh" ] || return 0
   load "$root/scripts/verification.json"
-  find_call "${lines[@]}" || return 0
+  find_call "${lines[@]}" || { load "$here/verification.json"; return 0; }
   verify=$root/scripts/verify.sh
   [ "$dir" = "$root" ] && verify=scripts/verify.sh
   [ "${targets[$found]}" = none ] || accepts=' [<target>...]'
   {
-    echo "Not directly: \`${lines[0]}\`. Run $verify ${names[$found]}$fix$accepts [-- <flag>...], which gives it its slot on this machine."
+    echo "Not directly: \`${shown:-${lines[0]}}\`. Run $verify ${names[$found]}$fix$accepts [-- <flag>...], which gives it its slot on this machine."
     echo "Everything the change needs: $verify. Targets and flags: $verify --help."
   } >&2
   exit 2

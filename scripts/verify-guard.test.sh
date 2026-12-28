@@ -96,6 +96,9 @@ expect_blocked 'a redirect before the command' ' scripts/verify.sh build ' "> $t
 expect_blocked 'an argument after a redirect' ' scripts/verify.sh integration ' 'dotnet test --solution src 2>&1 -p:TestSuite=Integration'
 expect_blocked 'an output directory elsewhere' ' scripts/verify.sh build ' "dotnet build -o $tmp"
 expect_blocked 'an output directory before the project' "$other/scripts/verify.sh build " "dotnet build --output $tmp $other/src"
+expect_blocked 'a report elsewhere' ' scripts/verify.sh format ' "dotnet format --verify-no-changes --report $tmp"
+expect_blocked 'a diagnosis elsewhere' ' scripts/verify.sh test ' "dotnet test --diag $tmp"
+expect_blocked 'coverage elsewhere' ' scripts/verify.sh ui-test ' "pnpm vitest run --coverage.reportsDirectory $tmp"
 expect_blocked 'a file here after one outside every checkout' ' scripts/verify.sh shellcheck ' "shellcheck $tmp/loose.sh scripts/docs-guard.sh"
 
 expect_blocked 'a cd to ~' "$repo/scripts/verify.sh build " 'cd ~/repo/src && dotnet build' "$tmp"
@@ -104,7 +107,8 @@ expect_blocked 'a cd to ${HOME}' ' scripts/verify.sh build ' 'cd "${HOME}/other"
 expect_blocked 'a cd to a substitution' ' scripts/verify.sh build ' 'cd "$(git rev-parse --show-toplevel)/src" && dotnet build'
 expect_blocked 'the same unquoted' ' scripts/verify.sh build ' 'cd $(git rev-parse --show-toplevel) && dotnet build'
 expect_blocked 'a cd to a variable' ' scripts/verify.sh build ' 'cd "$root" && dotnet build'
-expect_blocked 'a cd that fails' ' scripts/verify.sh build ' 'cd missing/dir; dotnet build'
+expect_blocked 'a cd to a directory not there yet' "$repo/scripts/verify.sh build " 'mkdir -p new/dir; cd new/dir; dotnet build'
+expect_blocked 'a cd below $HOME to a variable' ' scripts/verify.sh build ' 'cd "$HOME/$name" && dotnet build'
 expect_blocked 'a cd with a flag' "$other/scripts/verify.sh build " "cd -P -- $other/src && dotnet build"
 expect_blocked 'a cd and back' ' scripts/verify.sh build ' "cd $tmp && ls; cd - && dotnet build"
 expect_blocked 'a tool directory in a variable' ' scripts/verify.sh ui-test ' 'pnpm --dir "$root/src/Anichron.UI" test'
@@ -142,6 +146,11 @@ expect_blocked 'npm t' ' scripts/verify.sh ui-test ' 'npm --prefix src/Anichron.
 expect_blocked 'npm run' ' scripts/verify.sh ui-lint ' 'npm run lint --prefix src/Anichron.UI'
 expect_blocked "another checkout by npm's --prefix" "$other/scripts/verify.sh ui-lint " "npm --prefix $other/src/Anichron.UI run-script lint"
 expect_blocked 'a tool through npm exec' ' scripts/verify.sh ui-test ' 'npm exec -- vitest run'
+expect_blocked 'npm run with a flag before the script' ' scripts/verify.sh ui-lint ' 'npm run --prefix src/Anichron.UI lint'
+expect_blocked 'pnpm run with one' "$other/scripts/verify.sh ui-test " "pnpm run --dir $other/src/Anichron.UI test"
+expect_blocked 'pnpm exec with one' ' scripts/verify.sh ui-test ' 'pnpm exec --dir src/Anichron.UI vitest run'
+expect_blocked 'npm exec with one' ' scripts/verify.sh ui-test ' 'npm exec --prefix src/Anichron.UI -- vitest run'
+expect_blocked 'npm in the message' 'Not directly: `npm test`' 'npm test'
 expect_blocked 'npx with a package' ' scripts/verify.sh ui-typecheck ' 'npx -p typescript tsc'
 expect_blocked 'pnpm t' ' scripts/verify.sh ui-test ' 'pnpm t'
 expect_blocked 'pnpm run-script' ' scripts/verify.sh ui-test ' 'pnpm run-script test'
@@ -161,6 +170,10 @@ long=$(printf 'echo "a line of text, number %s"\n' {1..2000})
 expect_blocked 'after 60,000 characters' ' scripts/verify.sh build ' "$long"$'\ndotnet build'
 took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$long"$'\ndotnet build' >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
 if [ "$took" -lt 2500 ]; then pass 'and well inside its limit'; else fail 'and well inside its limit' 'under 2500 ms of CPU time' "$took ms"; fi
+
+cp -R "$repo" "$tmp/older-table"
+echo '{"checks": []}' >"$tmp/older-table/scripts/verification.json"
+expect_blocked 'after a call in a checkout that lists fewer' ' scripts/verify.sh build ' "(cd $tmp/older-table && dotnet build); dotnet build"
 
 mkdir "$tmp/tools"
 printf '#!/bin/sh\necho "awk ran" >&2\nexit 1\n' >"$tmp/tools/awk"
@@ -197,6 +210,9 @@ expect_allowed 'verify.sh with files of several kinds' 'scripts/verify.sh shellc
 expect_allowed 'verify.sh with a tool in its flags' 'scripts/verify.sh ui-test -- -t "pnpm test"'
 expect_allowed 'another script that reads a script test' 'scripts/changed-areas.sh scripts/a.test.sh'
 expect_allowed 'a cd outside every checkout in the same subshell' "(cd $tmp && dotnet build)"
+expect_allowed 'a new project outside every checkout' "mkdir $tmp/new && cd $tmp/new && dotnet new console && dotnet build"
+expect_allowed 'a project outside every checkout after a flag' "dotnet build --no-restore $tmp"
+expect_allowed 'dotnet run with a test project as an argument' 'dotnet run --project src/Anichron.Tools -- Foo.Tests.Unit'
 expect_allowed 'a cd home' 'cd && dotnet build'
 expect_allowed 'a tool in a comment' $'ls # then dotnet build\n# dotnet test'
 expect_allowed 'a tool in a heredoc inside a substitution' $'git commit -m "$(cat <<\'E\'\nIt\'s run by\ndotnet build\nE\n)"'
