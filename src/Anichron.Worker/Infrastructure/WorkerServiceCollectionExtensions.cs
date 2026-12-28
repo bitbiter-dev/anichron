@@ -59,6 +59,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddScoped<IBurstRepository, EfBurstRepository>();
             services.AddScoped<IIngestionFailureRepository, EfIngestionFailureRepository>();
             services.AddScoped<IProxyOrphanStore, EfProxyOrphanStore>();
+            services.AddScoped<IProxyReferences, EfProxyReferences>();
             services.AddScoped<IAssetPurgeStore, EfAssetPurgeStore>();
             services.AddScoped<EnabledStorageConfigs>();
             services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AnichronDbContext>());
@@ -113,7 +114,7 @@ internal static class WorkerServiceCollectionExtensions
             services.AddSingleton<ProxyStagingWriter>();
             services.AddSingleton<ProxyDisk>();
             services.AddSingleton<ProxyAdmission>();
-            services.AddSingleton<ProxyFileRemover>();
+            services.AddScoped<ProxyFileRemover>();
             services.AddImageProxyServices();
             services.AddVideoProxyServices();
             services.AddScoped<PairedMovResolver>();

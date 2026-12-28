@@ -2,7 +2,12 @@ import { useTranslation } from 'react-i18next';
 import type { Confirmation } from '../use-confirmation';
 import { Modal } from './Modal';
 
-export function ConfirmDialog({ confirmation }: { confirmation: Confirmation | undefined }) {
+interface ConfirmDialogProps {
+  confirmation: Confirmation | undefined;
+  variant?: 'primary' | 'danger';
+}
+
+export function ConfirmDialog({ confirmation, variant = 'danger' }: ConfirmDialogProps) {
   const { t } = useTranslation();
   if (!confirmation) return null;
   const { values } = confirmation;
@@ -17,7 +22,7 @@ export function ConfirmDialog({ confirmation }: { confirmation: Confirmation | u
         action: {
           label: t(confirmation.action, values),
           onPress: confirmation.confirm,
-          variant: 'danger',
+          variant,
         },
       }}
     >

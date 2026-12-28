@@ -28,10 +28,11 @@ const swipeActionStyles = tv({
 });
 
 export function SwipeRow({ actions, busy, children, ...options }: SwipeRowProps) {
-  const swipe = useSwipeRow(options, actions.length);
+  const { attach, ...swipe } = useSwipeRow(options, actions.length);
   return (
     <div className="overflow-clip" {...swipe.focusWithin}>
       <div
+        ref={attach}
         // eslint-disable-next-line jsx-a11y/aria-props
         aria-actions={swipe.ariaActions}
         data-dragging={swipe.dragging || undefined}

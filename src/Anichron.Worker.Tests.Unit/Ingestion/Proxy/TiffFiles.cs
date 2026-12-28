@@ -16,6 +16,7 @@ internal static class TiffFiles
     public const ushort TileByteCounts = 325;
 
     public const ushort OneByte = 1;
+    public const ushort Ascii = 2;
     public const ushort Short = 3;
     public const ushort Long = 4;
     public const ushort Long8 = 16;
@@ -40,7 +41,7 @@ internal static class TiffFiles
         List<byte> after = [];
         foreach (var entry in entries)
         {
-            var size = entry.Type switch { Short => 2, Long8 => 8, _ => 4 };
+            var size = entry.Type switch { OneByte or Ascii => 1, Short => 2, Long8 => 8, _ => 4 };
             byte[] values = [.. entry.Values.SelectMany(value => Number(value, size))];
             directory.AddRange([.. Number(entry.Tag, 2), .. Number(entry.Type, 2), .. Number((uint)entry.Values.Length, 4)]);
             if (values.Length > 4)

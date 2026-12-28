@@ -3703,6 +3703,34 @@ describe('pulling a story down', () => {
     expect(story()).toBeVisible();
   });
 
+  it('keeps springing back while a sideways swipe follows a short pull', async () => {
+    await openStory('/day/2026-11-11?year=2023');
+    await drag(0, 200, middle(), slowly);
+    fireEvent.pointerUp(middle(), { clientX: 200, clientY: 500, pointerId: 1, isPrimary: true });
+    await advance(50);
+    expect(card().style.transform).toMatch(/^translateY/);
+
+    const release = await drag(-30, 0, middle(), 1000);
+
+    expect(card().style.transform).toBe('none');
+    await release();
+  });
+
+  it('goes on from the finger after a second swipe that caught the first springing back', async () => {
+    await openStory('/day/2026-11-11?year=2023');
+    await drag(-100, 0, middle(), slowly);
+    fireEvent.pointerUp(middle(), { clientX: 100, clientY: 300, pointerId: 1, isPrimary: true });
+    await advance(50);
+    await drag(-30, 0);
+    expect(track().style.transform).toBe('translateX(-30px)');
+
+    fireEvent.pointerUp(middle(), { clientX: 170, clientY: 300, pointerId: 1, isPrimary: true });
+    await advance(16);
+
+    expect(track().style.transform).toBe('translateX(-30px)');
+    await advance(2000);
+  });
+
   it('only fades the backdrop under reduced motion', async () => {
     reduceMotion();
     await openStory('/day/2026-11-11?year=2023');

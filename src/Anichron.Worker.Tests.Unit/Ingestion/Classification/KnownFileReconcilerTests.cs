@@ -66,15 +66,14 @@ public sealed class KnownFileReconcilerTests
             clock.GetCurrentInstant().Returns(Now);
             var guids = Substitute.For<IGuidFactory>();
             guids.NewGuid().Returns(NewProxyId);
-            var movProxyWriter = new PairedMovProxyWriter(
-                [MovGenerator],
-                new TwoLevelHexShardStrategy(),
-                new ProxyStagingWriter(FileSystem, clock, guids, new FakeLogger<ProxyStagingWriter>()),
-                Repository,
-                ProxySpaces.Admission(), new FakeLogger<PairedMovProxyWriter>());
-            return new KnownFileReconciler(
-                new SeenInStorage(clock, FileSystem), Repository,
-                new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), new FakeLogger<StoredContent>()), guids, movProxyWriter, Logger);
+            return new IngestionParts(Repository, FileSystem)
+            {
+                Clock = clock,
+                Guids = guids,
+                Bursts = Bursts,
+                MovGenerators = [MovGenerator],
+                ReconcilerLogger = Logger,
+            }.Reconciler;
         }
     }
 

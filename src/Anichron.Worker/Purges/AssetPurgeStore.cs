@@ -1,5 +1,4 @@
 using Anichron.Core.Data;
-using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Anichron.Worker.Purges;
@@ -25,11 +24,6 @@ internal interface IAssetPurgeStore
     /// <param name="assetIds">The ids to look for.</param>
     /// <param name="ct">Cancels the read.</param>
     Task<int> CountPresentAsync(Guid storageConfigId, IReadOnlyList<Guid> assetIds, CancellationToken ct);
-
-    /// <summary>Whether any <see cref="ProxyFile"/> row, a soft-deleted asset's included, references the path.</summary>
-    /// <param name="proxyPath">A path relative to the proxy root.</param>
-    /// <param name="ct">Cancels the read.</param>
-    Task<bool> IsReferencedAsync(string proxyPath, CancellationToken ct);
 }
 
 internal sealed class EfAssetPurgeStore(AnichronDbContext db) : IAssetPurgeStore
@@ -54,7 +48,4 @@ internal sealed class EfAssetPurgeStore(AnichronDbContext db) : IAssetPurgeStore
 
     public Task<int> CountPresentAsync(Guid storageConfigId, IReadOnlyList<Guid> assetIds, CancellationToken ct)
         => db.MediaAssets.IgnoreQueryFilters().CountAsync(a => a.StorageConfigId == storageConfigId && assetIds.Contains(a.Id), ct);
-
-    public Task<bool> IsReferencedAsync(string proxyPath, CancellationToken ct)
-        => db.ProxyFiles.IgnoreQueryFilters().AnyAsync(p => p.ProxyPath == proxyPath, ct);
 }

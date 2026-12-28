@@ -41,7 +41,8 @@ public sealed class ImageIngestionBlurhashTests
         repository.AddProxyFiles(Arg.Do<IEnumerable<ProxyFile>>(proxyRows.AddRange));
         var options = Options.Create(new WorkerSettings());
         var processor = new MagickImageProcessor(options);
-        var stagingWriter = new ProxyStagingWriter(fileSystem, clock, guids, new FakeLogger<ProxyStagingWriter>());
+        var parts = new IngestionParts(repository, fileSystem) { Clock = clock, Guids = guids };
+        var stagingWriter = parts.StagingWriter;
         var videoProcessor = Substitute.For<IVideoProcessor>();
         videoProcessor.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => fileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01], CancellationToken.None));
@@ -64,14 +65,9 @@ public sealed class ImageIngestionBlurhashTests
                 [
                     new NewContentWriter(
                         repository,
-                        new SeenInStorage(clock, fileSystem),
-                        new PairedMovResolver(
-                            repository, new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, fileSystem), new FakeLogger<StoredContent>()),
-                            new SeenInStorage(clock, fileSystem), guids, new FakeLogger<PairedMovResolver>()),
-                        new PairedMovProxyWriter(
-                            [], new TwoLevelHexShardStrategy(), stagingWriter, repository,
-                            ProxySpaces.Admission(),
-                            new FakeLogger<PairedMovProxyWriter>()),
+                        parts.Seen,
+                        parts.MovResolver,
+                        parts.MovProxyWriter,
                         new CaptureZones(DateTimeZoneProviders.Tzdb, DateTimeZone.Utc, new FakeLogger<CaptureZones>())),
                 ],
                 new IngestionSaver(Substitute.For<IUnitOfWork>(), repository, new Arrival(clock)),

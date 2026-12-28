@@ -26,58 +26,55 @@ grep -q '^epic:' <<<"$labels" && exit 0
 
 own=$(jq '(.author.login // "") as $author | $author != "" and ($author == "app/github-actions" or $author == ((.url // "") | split("/")[3]))' <<<"$issue")
 
-texts=$(jq -r --argjson own "$own" '[if $own then .body // "" else "" end] + [.comments[]? | select(.authorAssociation == "OWNER") | .body | select(test("(?m)^## Agent Brief"))] | join("\n\n## \n\n")' <<<"$issue")
+# HTML comments count for nothing; one left open runs to the end of its text.
+texts=$(jq -r --argjson own "$own" '
+  def visible: gsub("(?<code>`[^`\n]*`)|<!--[\\s\\S]*?(-->|\\z)"; .code // "");
+  [if $own then .body // "" else "" end]
+    + [.comments[]? | select(.authorAssociation == "OWNER") | .body | select(test("(?m)^## Agent Brief"))]
+  | map(visible) | join("\n\n## \n\n")' <<<"$issue")
 
-# The text of a `## <name>` section and of every `**<name>:**` field line,
-# matched case-insensitively, with an optional trailing colon on the heading and
-# an optional list marker before the field.
+# The text of every `## <name>` section and `**<name>:**` field, matched
+# case-insensitively, without subheadings. Both end at the next `##` heading or
+# brief field; a field also ends at any other `**Name:**` line, a list item
+# included.
 part() {
   awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
-    BEGIN {
-      heading = "^##[[:space:]]+" name ":?[[:space:]]*$"
-      field = "^[[:space:]]*([-*][[:space:]]+)?\\*\\*" name ":?\\*\\*:?"
-    }
-    { line = tolower($0) }
-    line ~ heading { inside = 1; next }
-    inside && /^##?[[:space:]]/ { inside = 0 }
-    inside { print; next }
-    line ~ field { match(line, field); print substr($0, RLENGTH + 1) }
-  ' <<<"$texts"
-}
-
-# The text of every `**<name>:**` field and `## <name>` section, each up to the
-# next brief field or `##` heading, without subheadings and HTML comments.
-# Unlike `part`, it reads a field past its own line.
-field_block() {
-  jq -Rrs 'gsub("<!--[\\s\\S]*?-->"; "")' <<<"$texts" | awk -v name="$(tr '[:upper:]' '[:lower:]' <<<"$1")" '
     BEGIN {
       marker = "^[[:space:]]*(([-*+]|[0-9]+[.])[[:space:]]+)?\\*\\*"
       heading = "^##[[:space:]]+" name ":?[[:space:]]*$"
       field = marker name ":?\\*\\*:?"
+      any_field = marker "[^*]+(:\\*\\*|\\*\\*:)"
       brief_field = marker "(category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?\\*\\*"
     }
     { line = tolower($0) }
-    line ~ heading { inside = 1; next }
-    line ~ field { inside = 1; match(line, field); print substr($0, RLENGTH + 1); next }
+    line ~ heading { inside = 1; in_field = 0; next }
+    line ~ field {
+      inside = 1; in_field = 1
+      match(line, field); print substr($0, RLENGTH + 1); next
+    }
     line ~ brief_field || /^##?[[:space:]]/ { inside = 0 }
+    in_field && line ~ any_field { inside = 0 }
     inside && !/^###/
-  '
+  ' <<<"$texts"
 }
+
+# Whether a part says anything: a dash or other bare punctuation does not.
+filled() { grep -q '[^[:space:][:punct:]]' <<<"$(part "$1")"; }
 
 missing=()
 
-if [ "$own" != true ] && ! grep -q '[^[:space:][:punct:]]' <<<"$(field_block 'Desired behavior')"; then
+if [ "$own" != true ] && ! filled 'Desired behavior'; then
   missing+=('Requirement: a non-empty "**Desired behavior:**" field or "## Desired behavior" section')
 fi
 
-if ! grep -q '[^[:space:]]' <<<"$(part 'First caller')"; then
+if ! filled 'First caller'; then
   missing+=('First caller: a non-empty "## First caller" section or "**First caller:**" field')
 fi
 
 design=$(part 'Design')
 if ! grep -Eiq '(^|[^[:alnum:]])not needed because[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]|#issuecomment-[0-9]+|docs/adr/[0-9]{4}-' <<<"$design" &&
   ! { grep -Eiq '(^|[^[:alnum:]])decision([^[:alnum:]]|$)' <<<"$design" &&
-    grep -q '[^[:space:]]' <<<"$(part 'Decision')"; }; then
+    filled 'Decision'; }; then
   missing+=('Design: a "## Design" section or "**Design:**" field with a link to the approved design note (an #issuecomment link) or an ADR, one naming the non-empty "## Decision" section or "**Decision:**" field that settles it, or "Design: not needed because <reason>"')
 fi
 

@@ -156,16 +156,6 @@ public sealed class AssetPurgeStoreTests(PostgresServer server)
         present.Should().Be(2);
     }
 
-    [Fact]
-    public async Task IsReferencedAsync_SeesSoftDeletedRowsPathsAsync()
-    {
-        var library = await LibraryAsync(Asset(Config, "a", proxies: ProxyType.Thumbnail));
-        await using var db = PostgresServer.Context(library.ConnectionString);
-        var store = new EfAssetPurgeStore(db);
-
-        (await store.IsReferencedAsync("a/Thumbnail", Ct), await store.IsReferencedAsync("b/Thumbnail", Ct)).Should().Be((true, false));
-    }
-
     private static async Task<FileOutcome> ClassifyAsync(Library library, MediaAsset asset)
     {
         await using var db = PostgresServer.Context(library.ConnectionString);

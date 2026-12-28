@@ -4,8 +4,6 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
-    private const byte gifTrailer = 0x3B;
-
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
     {
         var more = true;
@@ -45,8 +43,26 @@ internal static class ImageCompleteness
 
     public static void EnsureGif(ReadOnlySpan<byte> gif)
     {
-        if (gif[^1] != gifTrailer)
-            throw GifEndsEarly();
+        var at = GifBlock.First(gif);
+        while (at < gif.Length)
+        {
+            switch (gif[at])
+            {
+                case GifBlock.Trailer:
+                    return;
+                case GifBlock.Extension:
+                    at = GifBlock.AfterExtension(gif, at);
+                    break;
+                case GifBlock.Picture:
+                    at = GifBlock.AfterPicture(gif, at);
+                    break;
+                default:
+                    at++;
+                    break;
+            }
+        }
+
+        throw GifEndsEarly();
     }
 
     public static void EnsureBmp(ReadOnlySpan<byte> bmp)

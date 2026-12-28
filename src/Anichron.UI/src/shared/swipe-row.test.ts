@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offsetOf, settles, startsDrag } from './swipe-row';
+import { offsetOf, settles } from './swipe-row';
 
 describe('a swiped row', () => {
   it('follows the finger between shut and fully open', () => {
@@ -35,16 +35,5 @@ describe('a released row', () => {
   it('stays where half its actions put it when moving right slowly or quickly', () => {
     expect(settles(-150, 300)).toBe(true);
     expect(settles(-60, 2000)).toBe(false);
-  });
-});
-
-describe('a pointer on a row', () => {
-  it.each([
-    [-9, 0, false],
-    [-10, 0, true],
-    [10, -9, true],
-    [10, 10, false],
-  ])('moved %s sideways and %s up or down starts a drag: %s', (dx, dy, starts) => {
-    expect(startsDrag(dx, dy)).toBe(starts);
   });
 });

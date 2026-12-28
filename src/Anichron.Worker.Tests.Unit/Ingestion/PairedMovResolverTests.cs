@@ -5,6 +5,7 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
@@ -58,9 +59,7 @@ public sealed class PairedMovResolverTests
                     new FileClassification(FileOutcome.Unchanged, photo),
                     new FileClassification(storedVideo is null ? FileOutcome.New : videoOutcome, storedVideo, retiredByTheVideo),
                     PairingAction.AttachMov));
-            var seen = new SeenInStorage(clock, FileSystem);
-            var storedContent = new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>());
-            return new PairedMovResolver(Repository, storedContent, seen, guids, Logger)
+            return new IngestionParts(Repository, FileSystem) { Clock = clock, Guids = guids, MovResolverLogger = Logger }.MovResolver
                 .PairAsync(Context, photo, CancellationToken.None);
         }
     }

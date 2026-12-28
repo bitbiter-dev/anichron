@@ -23,8 +23,6 @@ namespace Anichron.Tools.MarkReady;
 /// <param name="say">Where its progress goes.</param>
 internal sealed class ReadyMarker(IIssues issues, ILabelScripts scripts, TimeProvider clock, MarkReadySettings settings, TextWriter output, TextWriter say)
 {
-    internal const string Bot = "github-actions";
-
     /// <summary>Marks <paramref name="number"/> ready, and returns 0 once the bot has kept it so.</summary>
     /// <param name="number">The issue.</param>
     /// <param name="release">A release label to add, or <c>null</c>.</param>
@@ -75,7 +73,7 @@ internal sealed class ReadyMarker(IIssues issues, ILabelScripts scripts, TimePro
         var after = await issues.ViewAsync(number, ct);
         if (!after.Labels.Contains(Ready))
         {
-            var comment = after.Comments.LastOrDefault(comment => comment.Author == Bot)?.Body;
+            var comment = after.Comments.LastOrDefault(comment => comment.Author == CountedWords.Bot)?.Body;
             throw new ToolStopException($"the bot moved #{number} back; add what it lacks and run scripts/mark-ready.sh again:\n{comment}");
         }
 
