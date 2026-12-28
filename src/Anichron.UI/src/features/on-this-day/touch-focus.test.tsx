@@ -7,6 +7,7 @@ import { refreshSucceeds } from '../../test/handlers/auth';
 import {
   memory,
   onThisDayAnswers,
+  proxyPath,
   recentDaysAnswers,
   recentDaysOf,
   yearGroup,
@@ -95,6 +96,42 @@ describe('a touch the browser sends no click for', () => {
     expect(control).toHaveFocus();
     expect(rings()).toEqual([]);
   });
+
+  it.each([
+    ['a photo', {}],
+    [
+      'a Live Photo',
+      {
+        mediaType: 'LivePhoto' as const,
+        livePhotoVideoUrl: proxyPath('0199a1b2-c3d4-7e5f-8a9b-0000000d1108', 'video'),
+      },
+    ],
+    [
+      'a burst',
+      { burst: { burstId: '0199a1b2-c3d4-7e5f-8a9b-0000000e1108', isCover: true, count: 3 } },
+    ],
+  ])(
+    'shows no ring on the pause button or the tap zones after a tap on the middle of %s',
+    async (_, kind) => {
+      const shown = (date: string) =>
+        yearsOf(date).map(({ year, assets }) =>
+          yearGroup(year, ...assets.map((asset) => ({ ...asset, ...kind }))),
+        );
+      server.use(onThisDayAnswers(shown), recentDaysAnswers(recentDaysOf(shown)));
+      await openByTouch();
+      const middle = button('Previous').nextElementSibling as Element;
+
+      await touchWithoutClick(middle)([middle]);
+
+      expect(rings()).toEqual([]);
+      for (const name of ['Pause', 'Previous', 'Next']) {
+        act(() => {
+          button(name).focus();
+        });
+        expect(rings()).toEqual([]);
+      }
+    },
+  );
 
   it('shows no ring after two fingers at once in a story', async () => {
     await openByTouch();

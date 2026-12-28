@@ -43,15 +43,21 @@ function fakeAnimate(this: Animated, keyframes: Keyframe[], options: KeyframeAni
   const fill = options.fill ?? 'none';
   const timers: ReturnType<typeof setTimeout>[] = [];
   const animation = { onfinish: null as (() => void) | null, cancel: () => undefined };
-  animation.cancel = () => {
-    for (const timer of timers) clearTimeout(timer);
-  };
   const touched = options.easing
     ? [...propertiesOf(frames), 'animation-timing-function']
     : propertiesOf(frames);
   const before = new Map(
     touched.map((property) => [property, this.style.getPropertyValue(property)]),
   );
+  let inEffect = true;
+  const drop = () => {
+    if (inEffect) restore(this, before);
+    inEffect = false;
+  };
+  animation.cancel = () => {
+    for (const timer of timers) clearTimeout(timer);
+    drop();
+  };
   if (options.easing) this.style.setProperty('animation-timing-function', options.easing);
   const backwards = fill === 'backwards' || fill === 'both';
   offsetsOf(frames).forEach((offset, index) => {
@@ -64,7 +70,7 @@ function fakeAnimate(this: Animated, keyframes: Keyframe[], options: KeyframeAni
   });
   timers.push(
     setTimeout(() => {
-      if (fill !== 'forwards' && fill !== 'both') restore(this, before);
+      if (fill !== 'forwards' && fill !== 'both') drop();
     }, delay + duration),
     setTimeout(
       () => {
