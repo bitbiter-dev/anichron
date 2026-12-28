@@ -22,7 +22,7 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
     [Theory]
     [InlineData("unknown option: --raw", "--raw")]
     [InlineData("unknown option: ready", "ready")]
-    [InlineData("unknown table: nope (one of ready, design, grilling, human, no-release, ideas, noted)", "--table", "nope")]
+    [InlineData("unknown table: nope (one of ready, design, grilling, human, in-progress, blocked, needs-info, relabel, parents, ideas, no-release)", "--table", "nope")]
     [InlineData("--release needs a value", "--table", "ready", "--release")]
     [InlineData("--milestone needs a value", "--milestone")]
     [InlineData("--table needs a value", "--table")]
@@ -42,9 +42,13 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
     [InlineData("design")]
     [InlineData("grilling")]
     [InlineData("human")]
-    [InlineData("no-release")]
+    [InlineData("in-progress")]
+    [InlineData("blocked")]
+    [InlineData("needs-info")]
+    [InlineData("relabel")]
+    [InlineData("parents")]
     [InlineData("ideas")]
-    [InlineData("noted")]
+    [InlineData("no-release")]
     public async Task NextWork_TakesEachTable(string table)
     {
         (await RunAsync("--table", table, "--release")).Should().Be(2);
@@ -59,8 +63,8 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
         scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns([]);
         gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns(
         [
-            new OpenIssue(7, "https://github.com/o/r/issues/7", "Seven", "", null, ["ready-for-agent", "alpha"], "Epic", [], 0, 0, null, [], []),
-            new OpenIssue(8, "https://github.com/o/r/issues/8", "Eight", "", null, ["ready-for-agent", "beta"], "Other", [], 0, 0, null, [], []),
+            new OpenIssue(7, "https://github.com/o/r/issues/7", "Seven", "", null, ["ready-for-agent", "alpha"], "Epic", [], [], null, [], []),
+            new OpenIssue(8, "https://github.com/o/r/issues/8", "Eight", "", null, ["ready-for-agent", "beta"], "Other", [], [], null, [], []),
         ]);
 
         (await RunAsync("--release", "alpha", "--release", "beta", "--milestone", "Epic", "--table", "ready")).Should().Be(0);
@@ -73,8 +77,6 @@ public sealed class NextWorkCommandTests : IAsyncDisposable
             | #7 | Seven | alpha | ready; Epic, not in its order |
 
             1 issue.
-
-            **Also noted:** none.
 
             """);
         log.ToString().Should().BeEmpty();

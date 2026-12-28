@@ -21,32 +21,12 @@ internal sealed partial record MutationSetup(
     IReadOnlyList<string> SolutionFolders,
     IReadOnlyDictionary<string, IReadOnlyList<string>> TestInputs)
 {
-    /// <summary>The folders under <c>src/</c> that <paramref name="folder"/>'s project and its unit tests are built from, their own included.</summary>
-    /// <param name="src">The checkout's <c>src/</c>.</param>
-    /// <param name="folder">The project's folder.</param>
-    public static IReadOnlyList<string> BuiltFrom(string src, string folder)
-    {
-        var folders = new List<string>();
-        var open = new Queue<string>([folder, TestSubjects.TestsOf(folder)]);
-        while (open.TryDequeue(out var next))
-        {
-            var project = Path.Combine(src, next, $"{next}.csproj");
-            if (folders.Contains(next) || !File.Exists(project))
-                continue;
-            folders.Add(next);
-            foreach (var reference in XDocument.Load(project).Descendants("ProjectReference"))
-                open.Enqueue(Path.GetFileNameWithoutExtension(((string)reference.Attribute("Include")!).Replace('\\', '/')));
-        }
-
-        return folders;
-    }
-
     /// <summary>What a run of <paramref name="folder"/>'s project and its unit tests is built from: the pinned tools and the sweep's script, the files directly in <c>src/</c>, the projects they are built from, and the files the tests include. A file a test opens by its path is not among them.</summary>
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folder">The project's folder.</param>
     public IReadOnlyList<string> InputsOf(string src, string folder)
         => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){MutationOptions.Src}*",
-            .. BuiltFrom(src, folder).Select(built => MutationOptions.Src + built),
+            .. ProjectReferences.BuiltFrom(src, [folder, TestSubjects.TestsOf(folder)]).Select(built => MutationOptions.Src + built),
             .. TestInputs.Where(input => input.Value.Contains(folder)).Select(input => Pathspec(input.Key))];
 
     /// <summary>What the runs of all of <paramref name="folders"/>' projects are built from.</summary>

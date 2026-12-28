@@ -4,6 +4,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 
 ## Running it
 
+- **An agent starts a run with `scripts/verify.sh mutation` or `ui-mutation`,** the script's flags after `--` (CLAUDE.md, "Testing"). Those hold no slot themselves: the scripts below take a heavy one per step, and holding one around them would block a machine that has a single slot.
 - **Full sweep:** `scripts/mutation-changed.sh --all`, every target project whole. Every setting that affects the measurement lives in `src/stryker-config.json` or `scripts/stryker-sweep.sh`, so a local run judges exactly as CI does.
 - **Every run goes through `scripts/stryker-sweep.sh`.** It runs a project against only its own unit test project (ADR 0010), restores first and fails on `Analysis of project … failed`. Without that, Stryker silently leaves the project unmutated and still reports a score for the rest.
 - **An errored mutant is retested once** (`GLOSSARY.md`) in the same run: the sweep runs Stryker again over the errored spans alone, with the run's own arguments but its narrowing (`ReportRetest.Arguments`), and splices the results in (`ReportRetest.Splice`).
@@ -103,7 +104,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
   - the initial test run: `dryRunTimeoutMinutes` in `stryker.config.json`.
 - **A local `vitest` run caps its workers** (`maxWorkers` in `vite.config.ts`), because it takes no `heavy` lock. CI has its runner to itself and keeps Vitest's default; under StrykerJS the runner's patch sets one worker each.
 - **The tool picks each StrykerJS run's shuffle seed** (`UiScripts.SeedVariable`) and says it when the initial test run fails, with the kind of failure and the failed tests (`StrykerLog.FailureOfInitialRun`, its lines pinned by `stryker/initial-run.test.ts`).
-  - Replay the order with `pnpm exec vitest run --maxWorkers=1 --sequence.seed=<seed>`.
+  - Replay the order with `scripts/verify.sh ui-test -- --maxWorkers=1 --sequence.seed=<seed>`.
   - The initial run bails, so it names the first failed test, not every one that would fail.
 - **A mutant runs its hinted killer first** (`GLOSSARY.md`): `stryker/killer-first.ts` wraps the Vitest runner and runs that test alone, then the whole covering set unless it killed. A survivor, timeout or error is decided as without it.
   - The tool writes the hints (`KillerHints.cs`) to the file `killerFirst.hints` names: `changed` from the baseline it starts from, `plan` from its seed for the shards. `plan` copies them and the seed beside the plan, and `shard` puts them back (`PlanFile.Carries`). No baseline, no hints.

@@ -31,4 +31,12 @@ public sealed class HandsOnGitPortTests : IAsyncLifetime
 
         (await git.CommitsBehindMasterAsync(repositories.Head0, Ct)).Should().Be(1);
     }
+
+    [Fact]
+    public async Task ItTellsWhetherARevisionHasACommit()
+    {
+        (await git.HasCommitAsync(repositories.Head0, $"{repositories.Head0}^", Ct)).Should().BeTrue();
+        (await git.HasCommitAsync($"{repositories.Head0}^", repositories.Head0, Ct)).Should().BeFalse();
+        (await git.HasCommitAsync("0123456789abcdef0123456789abcdef01234567", $"{repositories.Head0}^", Ct)).Should().BeFalse();
+    }
 }

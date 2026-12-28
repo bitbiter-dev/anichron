@@ -70,7 +70,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return result.ExitCode == 0 ? result.StandardOutput.TrimEnd() : null;
     }
 
-    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, "HEAD"], ct);
+    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, "HEAD", ct);
+
+    /// <summary>Whether <paramref name="revision"/> has <paramref name="sha"/>; <c>false</c> too when git knows either not.</summary>
+    /// <param name="sha">The commit looked for.</param>
+    /// <param name="revision">The commit whose history is searched.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> IsAncestorAsync(string sha, string revision, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, revision], ct);
 
     public async Task<int> DepthAsync(string sha, CancellationToken ct)
         => int.Parse(await ReadAsync(["rev-list", "--count", sha], ct), CultureInfo.InvariantCulture);
@@ -184,7 +190,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <summary>Whether <paramref name="sha"/> is on origin/master.</summary>
     /// <param name="sha">The commit.</param>
     /// <param name="ct">A signal.</param>
-    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, originMaster], ct);
+    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, originMaster, ct);
 
     /// <summary>origin/master's last commits, newest first.</summary>
     /// <param name="count">At most how many.</param>

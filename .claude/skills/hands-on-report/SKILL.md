@@ -21,13 +21,15 @@ Each result is a **finding**, a **listed skip**, or neither:
 - **Listed skip:** every `skip`, with its `reason` or "no reason given". A skipped area or condition (`tools/hands-on/README.md`, `shownAt`) is listed once. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
 - `ok` is neither.
 
+In a report with `verifies` (`tools/hands-on/README.md`), a finding is one that is still there after its fix.
+
 A finding's build is its result's (`tools/hands-on/README.md`, `knobs`, `build`), "unknown" when that is `null`.
 
 A finding's name is its `number`: F1, F2, … as the wizard showed it. A skip that is a finding takes the next numbers. For each finding, resolve its results' `images` and `log` against the report's folder, as given. Look at the images (a HEIC first converted with `sips -s format jpeg` into `<dir>`), and read the log (`tools/hands-on/README.md`, `log`). They inform the cause and the size. Done when every result is placed and every finding's attachments are read.
 
 ## 2. Find what open issues already cover
 
-For each finding, search the open issues: the issues among its checks' `refs`, and `gh issue list --state open --search "<words from its line, do and see>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what would settle it. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
+A finding whose result holds an `issue` is covered by that issue; when it is closed, the grilling decides between reopening it and a new one. For each other finding, search the open issues: the issues among its checks' `refs`, and `gh issue list --state open --search "<words from its line, do and see>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what would settle it. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
 
 A covered finding stays in the grilling, which may decide the issue's scope is wrong. Done when every finding names its covering issue or "none".
 
@@ -86,7 +88,9 @@ In this order, one write at a time, keeping each new issue's number and database
 3. **Comments** on the covering issues, one per finding: its line, its checks' ids, device, the finding's build and knobs, and the report's file name. A confirmed change of scope edits that issue's body as well, or on an issue another account opened goes in a new `## Agent Brief` comment that carries every part, and a covered blocking failure adds `high-priority`.
 4. **Orders:** insert each new issue into its milestone description's order at the confirmed place, as design-process.md's "Milestone orders" says (`gh api --method PATCH repos/{owner}/{repo}/milestones/<n> -f description=...`).
 
-Done when every confirmed row exists on GitHub.
+5. **The report:** for every finding, joined, opened or dropped, record what became of it on each of its results, those whose `sameAs` points to it included, named by check id and `answeredAt`: `scripts/hands-on.sh record <report file> <id> <answeredAt> <issue>`, or `... dropped "<reason>"`. A finding of a child issue records the child.
+
+Done when every confirmed row exists on GitHub and every finding's result holds its `issue` or `dropped`.
 
 ## 6. Report
 
