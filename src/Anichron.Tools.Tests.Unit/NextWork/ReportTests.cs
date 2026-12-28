@@ -30,8 +30,7 @@ public sealed class ReportTests
         int number,
         string labels = "",
         string? milestone = null,
-        int blockedBy = 0,
-        int blocking = 0,
+        int[]? blockedBy = null,
         int? parent = null,
         int[]? children = null,
         string? title = null,
@@ -47,8 +46,7 @@ public sealed class ReportTests
             labels.Split(',', StringSplitOptions.RemoveEmptyEntries),
             milestone,
             assignees ?? [],
-            blockedBy,
-            blocking,
+            blockedBy ?? [],
             parent,
             children ?? [],
             comments ?? []);
@@ -64,25 +62,27 @@ public sealed class ReportTests
         OpenIssue[] issues =
         [
             Issue(501, "ready-for-agent,alpha", "Epic A"),
-            Issue(502, "ready-for-agent,alpha", "Epic A", blocking: 2, title: "Issue 502 | piped"),
-            Issue(503, "ready-for-agent,alpha", "Epic A", blockedBy: 1),
+            Issue(502, "ready-for-agent,alpha", "Epic A", title: "Issue 502 | piped"),
+            Issue(503, "ready-for-agent,alpha", "Epic A", blockedBy: [502]),
             Issue(510, "ready-for-agent,alpha", "Epic B"),
             Issue(511, "ready-for-agent,alpha"),
             Issue(512, "ready-for-agent,v1.0"),
             Issue(520, "needs-design,alpha", "Epic A"),
             Issue(521, "needs-design,alpha", comments: NoteThenDecision),
-            Issue(522, "needs-design,alpha", blockedBy: 1),
+            Issue(522, "needs-design,alpha", blockedBy: [502, 501]),
             Issue(530, "needs-triage,alpha", "Epic A", children: [531]),
             Issue(531, "ready-for-agent,alpha", "Epic A", parent: 530),
             Issue(540, "needs-triage,alpha"),
             Issue(541, "needs-design,alpha", comments: OpenQuestions),
             Issue(542, "ready-for-human,alpha", "Epic A", comments: OpenQuestions),
             Issue(543, "ready-for-human,v1.0"),
-            Issue(544, "ready-for-human,alpha", blockedBy: 2),
+            Issue(544, "ready-for-human,alpha", blockedBy: [561]),
             Issue(545, "ready-for-human"),
             Issue(546, "ready-for-human,alpha", assignees: ["mira"]),
             Issue(550, "enhancement,alpha", author: "github-actions"),
             Issue(551, "idea"),
+            Issue(554, "needs-info,v1.0"),
+            Issue(555, "ready-for-agent", assignees: ["alice"]),
             Issue(552, "ready-for-agent"),
             Issue(553, "needs-triage"),
             Issue(560, "ready-for-agent,high-priority"),
@@ -116,21 +116,24 @@ public sealed class ReportTests
         Render(Fixture()).Should().Be("""
             ## High priority
 
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #560 | Issue 560 | high-priority | ready; no milestone |
-            | #562 | Issue 562 | high-priority | ready; no milestone |
-            | #565 | Issue 565 |  | ready; no milestone; child of #564 |
+            | # | Title | Status | Labels | Why |
+            |---|-------|--------|--------|-----|
+            | #560 | Issue 560 | Ready | high-priority | ready; no milestone |
+            | #562 | Issue 562 | Ready for maintainer | high-priority | ready; no milestone |
+            | #563 | Issue 563 | Parent | high-priority | open sub-issues #564; no milestone |
+            | #564 | Issue 564 | Parent |  | open sub-issues #565; no milestone; child of #563 |
+            | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
+            | #561 | Issue 561 | In progress | alpha, high-priority | PR #601; no milestone; blocks #544 |
 
-            3 issues.
+            6 issues.
 
             ## Ready to implement
 
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
-            | #501 | Issue 501 | alpha | ready; Epic A, order 1 |
+            | #501 | Issue 501 | alpha | ready; Epic A, order 1; blocks #522 |
             | #510 | Issue 510 | alpha | ready; Epic B, order 1 |
-            | #502 | Issue 502 \| piped | alpha | ready; Epic A, order 3; blocks 2 |
+            | #502 | Issue 502 \| piped | alpha | ready; Epic A, order 3; blocks #503, #522 |
             | #511 | Issue 511 | alpha | ready; no milestone |
             | #531 | Issue 531 | alpha | ready; Epic A, not in its order; child of #530 |
             | #512 | Issue 512 | v1.0 | ready; no milestone |
@@ -164,15 +167,51 @@ public sealed class ReportTests
 
             2 issues.
 
-            ## No release label
+            ## In progress
 
-            | # | Title | State | Labels | Why |
-            |---|-------|-------|--------|-----|
-            | #552 | Issue 552 | Ready |  | ready; no milestone |
-            | #553 | Issue 553 | Grilling |  | needs-triage; no milestone |
-            | #545 | Issue 545 | Human |  | ready; no milestone |
+            | # | Title | Labels | Why |
+            |---|-------|--------|-----|
+            | #561 | Issue 561 | alpha, high-priority | PR #601; no milestone; blocks #544 |
+            | #546 | Issue 546 | alpha | assigned to mira; no milestone |
+            | #580 | Issue 580 | alpha | PR #602; no milestone |
+            | #555 | Issue 555 |  | assigned to alice; no milestone |
+
+            4 issues.
+
+            ## Blocked
+
+            | # | Title | Blocked by | Labels | Why |
+            |---|-------|------------|--------|-----|
+            | #503 | Issue 503 | #502 | alpha | otherwise ready; Epic A, order 4 |
+            | #522 | Issue 522 | #501, #502 | alpha | needs a design; no milestone |
+            | #544 | Issue 544 | #561 | alpha | otherwise ready; no milestone |
 
             3 issues.
+
+            ## Needs info
+
+            | # | Title | Labels | Why |
+            |---|-------|--------|-----|
+            | #554 | Issue 554 | v1.0 | needs-info; no milestone |
+
+            1 issue.
+
+            ## Needs relabelling
+
+            | # | Title | Labels | Why |
+            |---|-------|--------|-----|
+            | #550 | Issue 550 | enhancement, alpha | no state label; no milestone |
+            | #570 | Issue 570 | beta | fails readiness; no milestone |
+
+            2 issues.
+
+            ## Parents
+
+            | # | Title | Labels | Why |
+            |---|-------|--------|-----|
+            | #530 | Issue 530 | alpha | open sub-issues #531; Epic A, order 5 |
+
+            1 issue.
 
             ## Ideas
 
@@ -182,67 +221,42 @@ public sealed class ReportTests
 
             1 issue.
 
-            **Also noted:**
+            ## No release label
 
-            - #503 Issue 503: blocked by 1
-            - #522 Issue 522: blocked by 1, needs a design
-            - #544 Issue 544: blocked by 2
-            - #550 Issue 550: no state label
-            - #570 Issue 570: fails readiness
-            - #592 Action Required: Fix Renovate Configuration: no state label
-            - #593 Dependency Dashboard: no state label
+            | # | Title | Status | Labels | Why |
+            |---|-------|--------|--------|-----|
+            | #552 | Issue 552 | Ready |  | ready; no milestone |
+            | #553 | Issue 553 | Needs grilling |  | needs-triage; no milestone |
+            | #545 | Issue 545 | Ready for maintainer |  | ready; no milestone |
+            | #555 | Issue 555 | In progress |  | assigned to alice; no milestone |
+            | #592 | Action Required: Fix Renovate Configuration | Needs relabelling |  | no state label; no milestone |
+            | #593 | Dependency Dashboard | Needs relabelling |  | no state label; no milestone |
 
-            """);
-    }
-
-    [Fact]
-    public void FiltersNarrowEveryTable_ButKeepHighPriority()
-    {
-        Render(Fixture(), new Filters(["v1.0"], [], ["ready"])).Should().Be("""
-            ## High priority
-
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #560 | Issue 560 | high-priority | ready; no milestone |
-            | #562 | Issue 562 | high-priority | ready; no milestone |
-            | #565 | Issue 565 |  | ready; no milestone; child of #564 |
-
-            3 issues.
-
-            ## Ready to implement
-
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #512 | Issue 512 | v1.0 | ready; no milestone |
-
-            1 issue.
-
-            **Also noted:** none.
+            6 issues.
 
             """);
     }
 
     [Fact]
-    public void EmptyOptionalTables_AreLeftOut()
+    public void AReleaseFilter_KeepsHighPriorityInProgressAndNoRelease_AndLeavesEmptyOptionalTablesOut()
     {
-        Render(Fixture(), new Filters(["v1.0"], [], [])).Should().Be("""
+        Render(Fixture(), new Filters(["v2.0"], [], [])).Should().Be("""
             ## High priority
 
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #560 | Issue 560 | high-priority | ready; no milestone |
-            | #562 | Issue 562 | high-priority | ready; no milestone |
-            | #565 | Issue 565 |  | ready; no milestone; child of #564 |
+            | # | Title | Status | Labels | Why |
+            |---|-------|--------|--------|-----|
+            | #560 | Issue 560 | Ready | high-priority | ready; no milestone |
+            | #562 | Issue 562 | Ready for maintainer | high-priority | ready; no milestone |
+            | #563 | Issue 563 | Parent | high-priority | open sub-issues #564; no milestone |
+            | #564 | Issue 564 | Parent |  | open sub-issues #565; no milestone; child of #563 |
+            | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
+            | #561 | Issue 561 | In progress | alpha, high-priority | PR #601; no milestone; blocks #544 |
 
-            3 issues.
+            6 issues.
 
             ## Ready to implement
 
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #512 | Issue 512 | v1.0 | ready; no milestone |
-
-            1 issue.
+            None.
 
             ## Needs a design (`/design-issue <n>`)
 
@@ -254,80 +268,87 @@ public sealed class ReportTests
 
             ## Ready for the maintainer
 
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #543 | Issue 543 | v1.0 | ready; no milestone |
+            None.
 
-            1 issue.
-
-            **Also noted:** none.
-
-            """);
-    }
-
-    [Fact]
-    public void AnEmptyReadyForTheMaintainerTable_SaysNone()
-    {
-        Section(Render(Fixture(), new Filters(["beta"], [], [])), "## Ready for the maintainer")
-            .Should().Be("## Ready for the maintainer\n\nNone.\n");
-    }
-
-    [Fact]
-    public void AnEmptyOptionalTableNamedByTable_SaysNone()
-    {
-        Render(Fixture(), new Filters(["v1.0"], [], ["ideas"])).Should().Be("""
-            ## High priority
+            ## In progress
 
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
-            | #560 | Issue 560 | high-priority | ready; no milestone |
-            | #562 | Issue 562 | high-priority | ready; no milestone |
-            | #565 | Issue 565 |  | ready; no milestone; child of #564 |
+            | #561 | Issue 561 | alpha, high-priority | PR #601; no milestone; blocks #544 |
+            | #546 | Issue 546 | alpha | assigned to mira; no milestone |
+            | #580 | Issue 580 | alpha | PR #602; no milestone |
+            | #555 | Issue 555 |  | assigned to alice; no milestone |
 
-            3 issues.
+            4 issues.
 
-            ## Ideas
+            ## Blocked
 
             None.
 
-            **Also noted:** none.
+            ## No release label
+
+            | # | Title | Status | Labels | Why |
+            |---|-------|--------|--------|-----|
+            | #552 | Issue 552 | Ready |  | ready; no milestone |
+            | #553 | Issue 553 | Needs grilling |  | needs-triage; no milestone |
+            | #545 | Issue 545 | Ready for maintainer |  | ready; no milestone |
+            | #555 | Issue 555 | In progress |  | assigned to alice; no milestone |
+            | #592 | Action Required: Fix Renovate Configuration | Needs relabelling |  | no state label; no milestone |
+            | #593 | Dependency Dashboard | Needs relabelling |  | no state label; no milestone |
+
+            6 issues.
 
             """);
     }
 
     [Fact]
-    public void AMilestoneFilter_NarrowsTheTables()
+    public void FiltersNarrowATable_ButKeepHighPriority()
     {
-        Render(Fixture(), new Filters([], ["Epic B"], ["ready", "grilling"])).Should().Be("""
+        Render(Fixture(), new Filters(["v1.0"], [], ["ready"])).Should().Be("""
             ## High priority
 
-            | # | Title | Labels | Why |
-            |---|-------|--------|-----|
-            | #560 | Issue 560 | high-priority | ready; no milestone |
-            | #562 | Issue 562 | high-priority | ready; no milestone |
-            | #565 | Issue 565 |  | ready; no milestone; child of #564 |
+            | # | Title | Status | Labels | Why |
+            |---|-------|--------|--------|-----|
+            | #560 | Issue 560 | Ready | high-priority | ready; no milestone |
+            | #562 | Issue 562 | Ready for maintainer | high-priority | ready; no milestone |
+            | #563 | Issue 563 | Parent | high-priority | open sub-issues #564; no milestone |
+            | #564 | Issue 564 | Parent |  | open sub-issues #565; no milestone; child of #563 |
+            | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
+            | #561 | Issue 561 | In progress | alpha, high-priority | PR #601; no milestone; blocks #544 |
 
-            3 issues.
+            6 issues.
 
             ## Ready to implement
 
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
-            | #510 | Issue 510 | alpha | ready; Epic B, order 1 |
+            | #512 | Issue 512 | v1.0 | ready; no milestone |
 
             1 issue.
-
-            ## Needs grilling with the maintainer
-
-            None.
-
-            **Also noted:** none.
 
             """);
     }
 
+    [Fact]
+    public void AnEmptyOptionalTableNamedByTable_SaysNone()
+    {
+        Section(Render(Fixture(), new Filters(["v1.0"], [], ["ideas"])), "## Ideas").Should().Be("## Ideas\n\nNone.\n");
+    }
+
+    [Fact]
+    public void AMilestoneFilter_NarrowsEveryTableButHighPriorityAndInProgress()
+    {
+        var report = Render(Fixture(), new Filters([], ["Epic B"], []));
+
+        Rows(Section(report, "## High priority")).Should().Equal(560, 562, 563, 564, 565, 561);
+        Rows(Section(report, "## Ready to implement")).Should().Equal(510);
+        Section(report, "## Needs grilling with the maintainer").Should().EndWith("\n\nNone.\n");
+        Rows(Section(report, "## In progress")).Should().Equal(561, 546, 580, 555);
+        Section(report, "## No release label").Should().EndWith("\n\nNone.\n");
+    }
+
     private static string Why(string report, int number)
-        => report.Split('\n').Single(line => line.StartsWith($"| #{number} |", StringComparison.Ordinal) || line.StartsWith($"- #{number} ", StringComparison.Ordinal));
+        => report.Split('\n').Single(line => line.StartsWith($"| #{number} |", StringComparison.Ordinal));
 
     [Theory]
     [InlineData("", "needs-design, no note")]
@@ -365,7 +386,7 @@ public sealed class ReportTests
                 Comment("2026-01-03", "Design approved, at the same moment."),
             ])));
 
-        Why(report, 1).Should().Be("- #1 Issue 1: note approved, still needs-design");
+        Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | note approved, still needs-design; no milestone |");
         Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | note awaits review; no milestone |");
     }
 
@@ -381,14 +402,14 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void AnApprovedNoteOnABlockedIssue_IsNotedAsApproved()
+    public void AnApprovedNoteOnABlockedIssue_NeedsRelabelling()
     {
-        Why(Render(Of(Issue(1, "needs-design,alpha", blockedBy: 2, comments:
+        Why(Render(Of(Issue(1, "needs-design,alpha", blockedBy: [9, 8], comments:
             [
                 Comment("2026-01-01", "## Design note\n\nOne."),
                 Comment("2026-01-02", "design APPROVED"),
             ]))), 1)
-            .Should().Be("- #1 Issue 1: note approved, still needs-design");
+            .Should().Be("| #1 | Issue 1 | alpha | note approved, still needs-design; no milestone; blocked by #8, #9 |");
     }
 
     [Theory]
@@ -439,15 +460,14 @@ public sealed class ReportTests
 
     [Theory]
     [InlineData("needs-triage,needs-design", "| #1 | Issue 1 | alpha | needs-triage; no milestone |")]
-    [InlineData("needs-design,ready-for-agent", "- #1 Issue 1: state labels needs-design, ready-for-agent")]
-    [InlineData("enhancement", "- #1 Issue 1: no state label")]
+    [InlineData("needs-design,ready-for-agent", "| #1 | Issue 1 | alpha | state labels needs-design, ready-for-agent; no milestone |")]
+    [InlineData("enhancement", "| #1 | Issue 1 | enhancement, alpha | no state label; no milestone |")]
     public void StateLabels_DecideWhereAnIssueGoes(string labels, string row)
     {
         Why(Render(Of(Issue(1, labels + ",alpha"))), 1).Should().Be(row);
     }
 
     [Theory]
-    [InlineData("needs-info")]
     [InlineData("wontfix")]
     [InlineData("release-record")]
     [InlineData("wayfinder:map")]
@@ -463,10 +483,27 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void AnIssueWithAStateButNoWork_IsLeftOut()
+    public void AStateLabelTheReportDoesNotKnow_NeedsRelabelling()
     {
-        Render(Of(Issue(1, "needs-info-later,needs-triage-done,alpha")) with { StateLabels = ["needs-info-later"] })
-            .Should().NotContain("#1");
+        var report = Render(Of(Issue(1, "needs-review,alpha")) with { StateLabels = ["needs-review"] });
+
+        Rows(Section(report, "## Needs relabelling")).Should().Equal(1);
+        Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | unknown state label needs-review; no milestone |");
+    }
+
+    [Fact]
+    public void AnIssueThatNeedsInfo_SaysSoWhateverItsThread()
+    {
+        Rows(Section(Render(Of(Issue(1, "needs-info,alpha", comments: OpenQuestions))), "## Needs info")).Should().Equal(1);
+    }
+
+    [Fact]
+    public void ABlockedIssueThatNeedsGrilling_StaysThere_AndNamesItsBlockers()
+    {
+        var report = Render(Of(Issue(1, "needs-triage,alpha", blockedBy: [9, 8])));
+
+        Rows(Section(report, "## Needs grilling with the maintainer")).Should().Equal(1);
+        Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | needs-triage; no milestone; blocked by #8, #9 |");
     }
 
     [Fact]
@@ -492,11 +529,13 @@ public sealed class ReportTests
     {
         var snapshot = Of(
             Issue(1, "ready-for-agent,alpha", "Epic"),
-            Issue(2, "ready-for-agent,alpha", "Epic", blocking: 1),
-            Issue(3, "ready-for-agent,alpha", "Epic", blocking: 3),
+            Issue(2, "ready-for-agent,alpha", "Epic"),
+            Issue(3, "ready-for-agent,alpha", "Epic"),
             Issue(4, "ready-for-agent,alpha", "Epic"),
             Issue(5, "ready-for-agent,alpha", "Other"),
-            Issue(6, "ready-for-agent,alpha", "Epic")) with
+            Issue(6, "ready-for-agent,alpha", "Epic"),
+            Issue(7, "ready-for-agent,alpha", blockedBy: [3, 2]),
+            Issue(8, "ready-for-agent,alpha", blockedBy: [3])) with
         {
             Milestones = [new("Epic", "#6, then #4 and #6 again"), new("Other", null), new("Unused", "#5")],
         };
@@ -518,20 +557,18 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void ATable_ShowsAtMostTen()
+    public void ATable_ShowsEveryRow()
     {
-        var report = Render(Of([.. Enumerable.Range(1, 11).Select(n => Issue(n, "ready-for-agent,alpha"))]));
+        var ready = Section(Render(Of([.. Enumerable.Range(1, 30).Select(n => Issue(n, "ready-for-agent,alpha"))])), "## Ready to implement");
 
-        var ready = Section(report, "## Ready to implement");
-        Rows(ready).Should().Equal(Enumerable.Range(1, 10));
-        ready.Should().EndWith("\n\n10 of 11 shown.\n");
+        Rows(ready).Should().Equal(Enumerable.Range(1, 30));
+        ready.Should().EndWith("\n\n30 issues.\n");
     }
 
     [Fact]
-    public void TenRows_AreAllShown()
+    public void FiveIdeas_AreAllShown()
     {
-        Section(Render(Of([.. Enumerable.Range(1, 10).Select(n => Issue(n, "ready-for-agent,alpha"))])), "## Ready to implement")
-            .Should().EndWith("| #10 | Issue 10 | alpha | ready; no milestone |\n\n10 issues.\n");
+        Section(Render(Of([.. Enumerable.Range(1, 5).Select(n => Issue(n, "idea"))])), "## Ideas").Should().EndWith("\n\n5 issues.\n");
     }
 
     [Fact]
@@ -544,29 +581,38 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void TheNoReleaseTable_ShowsEveryRow()
+    public void TheNoReleaseTable_ListsEveryStatusInTheReportsOrder_AndNoIdea()
     {
-        Rows(Section(Render(Of([.. Enumerable.Range(1, 12).Select(n => Issue(n, "needs-triage"))])), "## No release label"))
-            .Should().HaveCount(12);
+        var report = Render(Of(
+            Issue(1, "idea"),
+            Issue(2, "needs-triage", children: [3]),
+            Issue(3),
+            Issue(4, "needs-info"),
+            Issue(5, "ready-for-agent", blockedBy: [3]),
+            Issue(6, "ready-for-agent", assignees: ["mira"]),
+            Issue(7, "ready-for-human"),
+            Issue(8, "needs-triage"),
+            Issue(9, "needs-design"),
+            Issue(10, "ready-for-agent"),
+            Issue(11, "idea", assignees: ["mira"])));
+
+        var table = Section(report, "## No release label");
+        Rows(table).Should().Equal(10, 9, 8, 7, 6, 5, 4, 3, 2);
+        table.Split('\n').Where(line => line.StartsWith("| #", StringComparison.Ordinal)).Skip(1).Select(line => line.Split(" | ")[2]).Should().Equal(
+            "Ready", "Needs design", "Needs grilling", "Ready for maintainer", "In progress", "Blocked", "Needs info", "Needs relabelling", "Parent");
+        Why(table, 5).Should().Be("| #5 | Issue 5 | Blocked |  | otherwise ready; no milestone; blocked by #3 |");
+        Rows(Section(report, "## Ideas")).Should().Equal(1);
+        Rows(Section(report, "## In progress")).Should().Equal(6, 11);
     }
 
     [Fact]
-    public void TheNoReleaseTable_ListsReadyThenDesignThenGrilling()
+    public void HighPriority_ShowsABlockedIssuesBlockers_AndAnIdea()
     {
-        var report = Render(Of(Issue(1, "needs-triage"), Issue(2, "needs-design"), Issue(3, "ready-for-agent")));
+        var report = Render(Of(Issue(1, "ready-for-agent,high-priority", blockedBy: [9]), Issue(2, "idea,high-priority")));
 
-        Rows(Section(report, "## No release label")).Should().Equal(3, 2, 1);
-        Why(report, 2).Should().Be("| #2 | Issue 2 | Design |  | needs-design, no note; no milestone |");
-    }
-
-    [Fact]
-    public void HighPriority_ListsANotedIssueAsAlsoNoted_AndAnIdea()
-    {
-        var report = Render(Of(Issue(1, "ready-for-agent,high-priority", blockedBy: 1), Issue(2, "idea,high-priority")));
-
-        Why(report, 1).Should().Be("| #1 | Issue 1 | high-priority | also noted: blocked by 1 |");
-        Why(report, 2).Should().Be("| #2 | Issue 2 | idea, high-priority | idea; no milestone |");
-        report.Should().Contain("**Also noted:** none.").And.NotContain("## Ideas");
+        Why(report, 1).Should().Be("| #1 | Issue 1 | Blocked | high-priority | otherwise ready; no milestone; blocked by #9 |");
+        Why(report, 2).Should().Be("| #2 | Issue 2 | Idea | idea, high-priority | idea; no milestone |");
+        report.Should().NotContain("## Ideas");
     }
 
     [Fact]
@@ -577,7 +623,7 @@ public sealed class ReportTests
             Issue(2, "needs-triage,high-priority", children: [3]),
             Issue(3, "ready-for-agent,high-priority", parent: 1)));
 
-        Rows(Section(report, "## High priority")).Should().Equal(3);
+        Rows(Section(report, "## High priority")).Should().Equal(1, 2, 3);
     }
 
     [Fact]
@@ -595,9 +641,9 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void ADeletedAuthorsDashboard_IsNoted()
+    public void ADeletedAuthorsDashboard_IsListed()
     {
-        Why(Render(Of(Issue(1, title: "Dependency Dashboard", author: null))), 1).Should().Be("- #1 Dependency Dashboard: no state label");
+        Why(Render(Of(Issue(1, title: "Dependency Dashboard", author: null))), 1).Should().Be("| #1 | Dependency Dashboard | Needs relabelling |  | no state label; no milestone |");
     }
 
     [Fact]
@@ -607,10 +653,10 @@ public sealed class ReportTests
     }
 
     [Fact]
-    public void OpenPrsWorktreesAndAssignees_HideAnIssueInProgress()
+    public void OpenPrsWorktreesAndAssignees_PutAnIssueInProgress()
     {
         var snapshot = Of([.. ClaimedNumbers
-            .Select(n => Issue(n, "needs-triage,high-priority", assignees: n == 308 ? ["mira", "alice"] : null))]) with
+            .Select(n => Issue(n, "needs-triage,alpha", assignees: n == 308 ? ["mira", "alice"] : null))]) with
         {
             PullRequests =
             [
@@ -626,14 +672,31 @@ public sealed class ReportTests
             WorktreeBranches = ["master", "feat/306-307-later", "2026-12-17-cleanup", "fix/2026-12-17-1088-x", "6/7"],
         };
 
-        Rows(Section(Render(snapshot), "## High priority")).Should().Equal(5, 6, 12, 17, 304, 2026);
+        var report = Render(snapshot);
+
+        Rows(Section(report, "## Needs grilling with the maintainer")).Should().Equal(5, 6, 12, 17, 304, 2026);
+        Rows(Section(report, "## In progress")).Should().Equal(9, 301, 302, 303, 306, 307, 308, 309, 310, 1088);
+        Why(report, 301).Should().Be("| #301 | Issue 301 | alpha | PR #401, PR #404, PR #1000; no milestone |");
+        Why(report, 306).Should().Be("| #306 | Issue 306 | alpha | worktree feat/306-307-later; no milestone |");
+        Why(report, 308).Should().Be("| #308 | Issue 308 | alpha | assigned to mira, assigned to alice; no milestone |");
     }
 
     [Fact]
-    public void AnIssueInProgress_IsInNoTable()
+    public void AWorktreeOnAnOpenPrsBranch_IsLeftToThePr()
     {
-        Render(Of(Issue(1, "ready-for-agent,alpha", assignees: ["mira"]), Issue(2, "ready-for-agent,high-priority")) with { WorktreeBranches = ["feat/2-x"] })
-            .Should().NotContain("#1").And.NotContain("#2").And.NotContain("## High priority");
+        var snapshot = Of(Issue(1, "ready-for-agent,alpha", assignees: ["mira"])) with
+        {
+            PullRequests = [new(401, "feat: x (#1)", "feat/1-x", [1])],
+            WorktreeBranches = ["feat/1-x", "feat/1-y"],
+        };
+
+        Why(Render(snapshot), 1).Should().Be("| #1 | Issue 1 | alpha | PR #401, worktree feat/1-y, assigned to mira; no milestone |");
+    }
+
+    [Fact]
+    public void ASkippedIssueInProgress_StaysOut()
+    {
+        Render(Of(Issue(1, "wontfix,alpha", assignees: ["mira"]))).Should().NotContain("#1");
     }
 
     [Fact]
@@ -642,17 +705,18 @@ public sealed class ReportTests
         var snapshot = Of(Issue(1, "needs-triage,high-priority", children: [2]), Issue(2, "ready-for-agent,alpha", parent: 1));
         var report = Render(snapshot with { WorktreeBranches = ["feat/1-x"] });
 
-        report.Should().NotContain("## High priority").And.NotContain("| #1 |");
+        Rows(Section(report, "## High priority")).Should().Equal(1);
+        Rows(Section(report, "## Ready to implement")).Should().Equal(2);
         Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | ready; no milestone; child of #1 |");
     }
 
     [Theory]
     [InlineData("ready-for-agent")]
     [InlineData("ready-for-human")]
-    public void AReadyIssueTheReadinessScriptFails_IsNoted(string label)
+    public void AReadyIssueTheReadinessScriptFails_NeedsRelabelling(string label)
     {
         Why(Render(Of(Issue(1, $"{label},alpha")) with { PassReadiness = new HashSet<int>() }), 1)
-            .Should().Be("- #1 Issue 1: fails readiness");
+            .Should().Be("| #1 | Issue 1 | alpha | fails readiness; no milestone |");
     }
 
     [Fact]
@@ -678,8 +742,13 @@ public sealed class ReportTests
     [InlineData("design", "## Needs a design (`/design-issue <n>`)")]
     [InlineData("grilling", "## Needs grilling with the maintainer")]
     [InlineData("human", "## Ready for the maintainer")]
-    [InlineData("no-release", "## No release label")]
+    [InlineData("in-progress", "## In progress")]
+    [InlineData("blocked", "## Blocked")]
+    [InlineData("needs-info", "## Needs info")]
+    [InlineData("relabel", "## Needs relabelling")]
+    [InlineData("parents", "## Parents")]
     [InlineData("ideas", "## Ideas")]
+    [InlineData("no-release", "## No release label")]
     public void ATableNamedAlone_IsTheOnlyTablePrinted(string table, string heading)
     {
         var report = Render(Fixture(), new Filters([], [], [table]));
@@ -688,22 +757,12 @@ public sealed class ReportTests
             .Should().Equal("## High priority", heading);
     }
 
-    [Fact]
-    public void NotedAlone_PrintsOnlyAlsoNoted()
-    {
-        var report = Render(Fixture(), new Filters([], [], ["noted"]));
-
-        report.Split('\n').Where(line => line.StartsWith("## ", StringComparison.Ordinal)).Should().Equal("## High priority");
-        report.Should().Contain("- #503 Issue 503: blocked by 1\n");
-    }
-
     private static string Section(string report, string heading)
     {
         var start = report.IndexOf(heading + "\n", StringComparison.Ordinal);
         start.Should().BeGreaterThanOrEqualTo(0, $"the report has {heading}");
         var end = report.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var notes = report.IndexOf("\n**Also noted", start, StringComparison.Ordinal);
-        return report[start..(end < 0 ? notes : Math.Min(end, notes))];
+        return end < 0 ? report[start..] : report[start..end];
     }
 
     private static IEnumerable<int> Rows(string table)

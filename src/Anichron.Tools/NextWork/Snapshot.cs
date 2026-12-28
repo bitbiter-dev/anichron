@@ -2,7 +2,7 @@ namespace Anichron.Tools.NextWork;
 
 internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 
-/// <summary>An open issue as GitHub reports it, every label and sub-issue read, and every comment the owner's account wrote.</summary>
+/// <summary>An open issue as GitHub reports it, every label, blocker and sub-issue read, and every comment the owner's account wrote.</summary>
 /// <param name="Number">Its number.</param>
 /// <param name="Url">Its link.</param>
 /// <param name="Title">Its title.</param>
@@ -11,8 +11,7 @@ internal sealed record IssueComment(string Body, DateTimeOffset CreatedAt);
 /// <param name="Labels">Its labels, in GitHub's order.</param>
 /// <param name="Milestone">Its milestone's title.</param>
 /// <param name="Assignees">Its assignees' logins.</param>
-/// <param name="BlockedBy">How many issues block it.</param>
-/// <param name="Blocking">How many issues it blocks.</param>
+/// <param name="BlockedBy">The open issues that block it, by number.</param>
 /// <param name="Parent">Its parent's number.</param>
 /// <param name="OpenChildren">Its open sub-issues' numbers.</param>
 /// <param name="Comments">The comments the repository owner's account wrote, oldest first.</param>
@@ -25,8 +24,7 @@ internal sealed record OpenIssue(
     IReadOnlyList<string> Labels,
     string? Milestone,
     IReadOnlyList<string> Assignees,
-    int BlockedBy,
-    int Blocking,
+    IReadOnlyList<int> BlockedBy,
     int? Parent,
     IReadOnlyList<int> OpenChildren,
     IReadOnlyList<IssueComment> Comments);

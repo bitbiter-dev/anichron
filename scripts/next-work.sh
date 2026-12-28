@@ -3,7 +3,7 @@
 #                             [--table <name>]...
 #
 # Prints the /next-work report (.claude/skills/next-work/SKILL.md) as
-# markdown: the open issues, classified, ranked and put in tables.
+# markdown: the open issues, each with one status, ranked and put in tables.
 #
 # --release and --milestone keep only issues with that label or milestone;
 # --table names the tables printed. Each filter may repeat; values of one

@@ -6,12 +6,17 @@ namespace Anichron.Tools.NextWork;
 /// <summary>What shows that someone is on an issue: an open PR, a worktree, an assignee.</summary>
 internal static partial class Work
 {
-    public static IReadOnlySet<int> InProgress(Snapshot snapshot)
+    /// <summary>What shows it, by issue number. A worktree on an open PR's branch is left to the PR.</summary>
+    /// <param name="snapshot">What the report is read from.</param>
+    public static ILookup<int, string> InProgress(Snapshot snapshot)
         => snapshot.PullRequests
-            .SelectMany(pr => pr.ClosingIssues.Concat(TitleIssues(pr.Title)).Concat(BranchIssues(pr.HeadRefName)))
-            .Concat(snapshot.WorktreeBranches.SelectMany(BranchIssues))
-            .Concat(snapshot.Issues.Where(issue => issue.Assignees.Count > 0).Select(issue => issue.Number))
-            .ToHashSet();
+            .SelectMany(pr => pr.ClosingIssues.Concat(TitleIssues(pr.Title)).Concat(BranchIssues(pr.HeadRefName))
+                .Select(number => (Number: number, Sign: $"PR #{pr.Number}")))
+            .Concat(snapshot.WorktreeBranches.Except(snapshot.PullRequests.Select(pr => pr.HeadRefName))
+                .SelectMany(branch => BranchIssues(branch).Select(number => (Number: number, Sign: $"worktree {branch}"))))
+            .Concat(snapshot.Issues.SelectMany(issue => issue.Assignees.Select(login => (issue.Number, Sign: $"assigned to {login}"))))
+            .Distinct()
+            .ToLookup(found => found.Number, found => found.Sign);
 
     /// <summary>
     /// The issues a branch names: each run of numbers and dashes at its start or after a <c>/</c>, a leading date
