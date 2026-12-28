@@ -20,13 +20,18 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
 
-    private readonly record struct Kind(MagickFormat Format, CompletenessCheck EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], byte[]>? Cut = null);
+    private readonly record struct Kind(MagickFormat Format, CompletenessCheck EnsureComplete, HiddenPixels? HiddenPixels = null, Func<byte[], BarePicture>? Strip = null);
 
     public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
         var kind = KindOf(original);
         kind.EnsureComplete(original);
-        var image = Read(kind.Cut?.Invoke(original) ?? original, kind, bounds);
+        var picture = kind.Strip?.Invoke(original) ?? new BarePicture(original);
+        var image = Read(picture.File, kind, bounds);
+        if (picture.Orientation is { } orientation)
+            image.Orientation = (Orientation)orientation;
+        if (picture.ColourProfile is { } profile && image.GetColorProfile() is null)
+            image.SetProfile(new ColorProfile(profile));
         Normalise(image);
         return Task.FromResult(new UprightImage(image));
     }
@@ -52,15 +57,15 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
 
     private static Kind KindOf(byte[] original) => original switch
     {
-        [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, ImageCompleteness.EnsureJpeg),
-        [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, ImageCompleteness.EnsurePng, Cut: PngText.Cut),
-        [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif),
+        [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip),
+        [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, ImageCompleteness.EnsurePng, Strip: PngMetadata.Strip),
+        [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
-            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, Cut: WebpAnimation.FirstFrame),
-        [(byte)'I', (byte)'I', 0x2A, 0x00, ..] or [(byte)'M', (byte)'M', 0x00, 0x2A, ..] => new(MagickFormat.Tiff, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels),
+            => new(MagickFormat.WebP, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
+        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels, TiffMetadata.Strip),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, ImageCompleteness.EnsureBmp),
-        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels),
-        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels),
+        _ when IsHeicStill(original) => new(MagickFormat.Heic, ImageCompleteness.EnsureHeif, HeifPixels, HeifMetadata.Strip),
+        _ when IsAvifStill(original) => new(MagickFormat.Avif, ImageCompleteness.EnsureHeif, HeifPixels, HeifMetadata.Strip),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
 
