@@ -21,12 +21,8 @@ export async function expectOneCentreLine(title: Locator, buttons: Locator[]) {
 export async function expectRound(control: Locator) {
   const { width, height } = await boxOf(control);
   expect(width).toBeCloseTo(height, 0);
-  const cornersInside = await control.evaluate((element) => {
-    const { left, right, top, bottom } = element.getBoundingClientRect();
-    const inset = 3;
-    return [left + inset, right - inset]
-      .flatMap((x) => [top + inset, bottom - inset].map((y) => document.elementFromPoint(x, y)))
-      .filter((hit) => element.contains(hit)).length;
-  });
-  expect(cornersInside).toBe(0);
+  const radius = await control.evaluate((element) =>
+    parseFloat(getComputedStyle(element).borderRadius),
+  );
+  expect(radius).toBeGreaterThanOrEqual(width / 2);
 }
