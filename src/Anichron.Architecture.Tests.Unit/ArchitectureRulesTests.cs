@@ -17,6 +17,8 @@ public sealed class ArchitectureRulesTests
 
     public static TheoryData<string> FileOpeners => [.. ArchitectureRules.MayOpenByPath];
 
+    public static TheoryData<string> FileWriters => [.. ArchitectureRules.MayWriteByPath];
+
     private static HashSet<string> Violators(string rule) => Violators(ArchitectureRules.Named(rule).Rule);
 
     private static HashSet<string> Violators(IArchRule rule)
@@ -72,18 +74,38 @@ public sealed class ArchitectureRulesTests
     [InlineData(typeof(PlantedTypes.MapsAFile))]
     [InlineData(typeof(PlantedTypes.ReadsAPathWithAStreamReader))]
     [InlineData(typeof(PlantedTypes.WritesAPathWithAStreamWriter))]
-    public void ATypeThatOpensFilesItself_BreaksApiReadsNoFileSystem(Type planted)
+    [InlineData(typeof(PlantedTypes.ServesAPhysicalFile))]
+    [InlineData(typeof(PlantedTypes.ServesAFileByPath))]
+    [InlineData(typeof(PlantedTypes.ServesAVirtualFile))]
+    [InlineData(typeof(PlantedTypes.SendsAFile))]
+    [InlineData(typeof(PlantedTypes.ProvidesADirectory))]
+    [InlineData(typeof(PlantedTypes.LoadsAnXmlDocument))]
+    [InlineData(typeof(PlantedTypes.ReadsXmlByPath))]
+    [InlineData(typeof(PlantedTypes.AsksWhetherAPathExists))]
+    public void ATypeThatReachesFilesItself_BreaksApiReadsNoFileSystem(Type planted)
         => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().Equal(planted.FullName);
 
-    [Fact]
-    public void ATypeThatReadsAStreamItIsGiven_KeepsApiReadsNoFileSystem()
-        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(typeof(PlantedTypes.ReadsAStream)))).Should().BeEmpty();
+    [Theory]
+    [InlineData(typeof(PlantedTypes.ReadsAStream))]
+    [InlineData(typeof(PlantedTypes.ServesAStream))]
+    [InlineData(typeof(PlantedTypes.LoadsXmlFromAStream))]
+    public void ATypeThatReadsAStreamItIsGiven_KeepsApiReadsNoFileSystem(Type planted)
+        => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().BeEmpty();
 
     [Theory]
     [InlineData(typeof(PlantedTypes.AddsABurst))]
     [InlineData(typeof(PlantedTypes.TakesTheMediaRepository))]
-    public void ATypeThatTakesAMediaRepository_BreaksOnlyWorkerWritesMedia(Type planted)
+    [InlineData(typeof(PlantedTypes.TakesTheConcreteMediaRepository))]
+    [InlineData(typeof(PlantedTypes.TakesTheConcreteBurstRepository))]
+    [InlineData(typeof(PlantedTypes.TakesTheConcreteFailureRepository))]
+    [InlineData(typeof(PlantedTypes.DeletesMediaInTheDatabase))]
+    [InlineData(typeof(PlantedTypes.DeletesASetOfProxyFiles))]
+    public void ATypeThatCanWriteMedia_BreaksOnlyWorkerWritesMedia(Type planted)
         => Violators(ArchitectureRules.WritesNoMedia(Only(planted))).Should().Equal(planted.FullName);
+
+    [Fact]
+    public void ATypeThatWritesAnotherTable_KeepsOnlyWorkerWritesMedia()
+        => Violators(ArchitectureRules.WritesNoMedia(Only(typeof(PlantedTypes.DeletesInvitesInTheDatabase)))).Should().BeEmpty();
 
     [Theory]
     [InlineData(typeof(PlantedTypes.AddsABurst))]
@@ -101,17 +123,43 @@ public sealed class ArchitectureRulesTests
     [InlineData(typeof(PlantedTypes.ReplacesThroughFileInfo))]
     [InlineData(typeof(PlantedTypes.MovesThroughIDirectory))]
     [InlineData(typeof(PlantedTypes.MovesThroughDirectoryInfo))]
-    public void ATypeThatMovesCopiesOrReplacesAFile_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
+    [InlineData(typeof(PlantedTypes.LinksThroughIFile))]
+    [InlineData(typeof(PlantedTypes.LinksThroughIFileInfo))]
+    [InlineData(typeof(PlantedTypes.LinksThroughIDirectory))]
+    public void ATypeThatMovesCopiesReplacesOrLinksAFile_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
         => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(planted))).Should().Equal(planted.FullName);
 
-    [Fact]
-    public void ATypeThatDeletesAFile_KeepsProxiesReachFinalNameOnlyInStagingWriter()
-        => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(typeof(PlantedTypes.DeletesAFile)))).Should().BeEmpty();
+    [Theory]
+    [InlineData(typeof(PlantedTypes.WritesThroughIFile))]
+    [InlineData(typeof(PlantedTypes.WritesLaterThroughIFile))]
+    [InlineData(typeof(PlantedTypes.CreatesThroughIFile))]
+    [InlineData(typeof(PlantedTypes.CreatesThroughFileInfo))]
+    [InlineData(typeof(PlantedTypes.AppendsThroughFile))]
+    [InlineData(typeof(PlantedTypes.OpensToWriteThroughIFileInfo))]
+    public void ATypeThatWritesAFileByPath_BreaksProxiesReachFinalNameOnlyInStagingWriter(Type planted)
+        => Violators(ArchitectureRules.WritesNoFileByPath(Only(planted))).Should().Equal(planted.FullName);
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.DeletesAFile))]
+    [InlineData(typeof(PlantedTypes.CreatesADirectory))]
+    public void ATypeThatPutsNoFileAnywhere_KeepsProxiesReachFinalNameOnlyInStagingWriter(Type planted)
+        => Violators(ArchitectureRules.PutsNoFileAtAPath(Only(planted)).And(ArchitectureRules.WritesNoFileByPath(Only(planted))))
+            .Should().BeEmpty();
+
+    [Theory]
+    [MemberData(nameof(FileWriters))]
+    public void EachTypeThatMayWriteAFileByPath_WouldBreakTheRule(string writer)
+        => Violators(ArchitectureRules.WorkerWritesNoFileByPathBeyond([]))
+            .Should().Contain(name => Regex.IsMatch(name, writer), "an exemption that excuses nothing hides a rule that matches nothing");
 
     [Theory]
     [InlineData(typeof(PlantedTypes.RequiresAProperty))]
     [InlineData(typeof(PlantedTypes.LeavesAPropertyUnmapped))]
     [InlineData(typeof(PlantedTypes.NamesItsTable))]
+    [InlineData(typeof(PlantedTypes.IndexesAProperty))]
+    [InlineData(typeof(PlantedTypes.LimitsAPropertyToAscii))]
+    [InlineData(typeof(PlantedTypes.NamesItsConfiguration))]
+    [InlineData(typeof(PlantedTypes.NamesItsGenericConfiguration))]
     public void ATypeWithADataAnnotation_BreaksDomainHasNoDataAnnotations(Type planted)
         => Violators(ArchitectureRules.HasNoDataAnnotations(Only(planted))).Should().Equal(planted.FullName);
 

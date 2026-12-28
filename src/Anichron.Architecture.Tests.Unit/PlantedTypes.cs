@@ -1,9 +1,18 @@
+using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.Extensions.FileProviders;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.IO.Abstractions;
 using System.IO.MemoryMappedFiles;
+using System.Xml;
+using System.Xml.Linq;
+using IFileInfo = System.IO.Abstractions.IFileInfo;
 
 namespace Anichron.Architecture.Tests.Unit;
 
@@ -54,6 +63,56 @@ internal static class PlantedTypes
         public static StreamWriter Open(string path) => new(path);
     }
 
+    internal static class ServesAPhysicalFile
+    {
+        public static PhysicalFileHttpResult Serve(string path) => TypedResults.PhysicalFile(path);
+    }
+
+    internal static class ServesAFileByPath
+    {
+        public static IResult Serve(string path) => Results.File(path);
+    }
+
+    internal static class ServesAVirtualFile
+    {
+        public static VirtualFileHttpResult Serve(string path) => TypedResults.VirtualFile(path);
+    }
+
+    internal static class SendsAFile
+    {
+        public static Task SendAsync(HttpResponse response, string path) => response.SendFileAsync(path);
+    }
+
+    internal static class ProvidesADirectory
+    {
+        public static object Provide(string path) => new PhysicalFileProvider(path);
+    }
+
+    internal static class LoadsAnXmlDocument
+    {
+        public static XDocument Load(string path) => XDocument.Load(path);
+    }
+
+    internal static class ReadsXmlByPath
+    {
+        public static XmlReader Open(string path) => XmlReader.Create(path);
+    }
+
+    internal static class AsksWhetherAPathExists
+    {
+        public static bool Has(string path) => Path.Exists(path);
+    }
+
+    internal static class ServesAStream
+    {
+        public static IResult Serve(Stream stream) => Results.File(stream, "image/webp");
+    }
+
+    internal static class LoadsXmlFromAStream
+    {
+        public static XDocument Load(Stream stream) => XDocument.Load(stream);
+    }
+
     internal static class ReadsAStream
     {
         public static string Read(Stream stream)
@@ -71,6 +130,37 @@ internal static class PlantedTypes
     internal sealed class TakesTheMediaRepository(IMediaAssetRepository media)
     {
         public IMediaAssetRepository Media => media;
+    }
+
+    internal sealed class TakesTheConcreteMediaRepository(EfMediaAssetRepository media)
+    {
+        public EfMediaAssetRepository Media => media;
+    }
+
+    internal sealed class TakesTheConcreteBurstRepository(EfBurstRepository bursts)
+    {
+        public EfBurstRepository Bursts => bursts;
+    }
+
+    internal sealed class TakesTheConcreteFailureRepository(EfIngestionFailureRepository failures)
+    {
+        public EfIngestionFailureRepository Failures => failures;
+    }
+
+    internal static class DeletesMediaInTheDatabase
+    {
+        public static Task DeleteAsync(AnichronDbContext db) => db.MediaAssets.ExecuteDeleteAsync();
+    }
+
+    internal static class DeletesASetOfProxyFiles
+    {
+        public static async Task<bool> DeleteAsync(AnichronDbContext db)
+            => await db.Set<ProxyFile>().ExecuteDeleteAsync() > 0;
+    }
+
+    internal static class DeletesInvitesInTheDatabase
+    {
+        public static Task DeleteAsync(AnichronDbContext db) => db.Invites.ExecuteDeleteAsync();
     }
 
     internal sealed class HoldsABurst
@@ -123,6 +213,60 @@ internal static class PlantedTypes
         public static void Move(DirectoryInfo directory, string to) => directory.MoveTo(to);
     }
 
+    internal static class WritesThroughIFile
+    {
+        public static void Write(IFile file, string path, byte[] bytes) => file.WriteAllBytes(path, bytes);
+    }
+
+    internal static class WritesLaterThroughIFile
+    {
+        public static async Task<int> WriteAsync(IFile file, string path, byte[] bytes)
+        {
+            await file.WriteAllBytesAsync(path, bytes);
+            return bytes.Length;
+        }
+    }
+
+    internal static class CreatesThroughIFile
+    {
+        public static Stream Create(IFile file, string path) => file.Create(path);
+    }
+
+    internal static class CreatesThroughFileInfo
+    {
+        public static Stream Create(FileInfo file) => file.Create();
+    }
+
+    internal static class AppendsThroughFile
+    {
+        public static void Append(string path, string text) => File.AppendAllText(path, text);
+    }
+
+    internal static class OpensToWriteThroughIFileInfo
+    {
+        public static Stream Open(IFileInfo file) => file.OpenWrite();
+    }
+
+    internal static class LinksThroughIFile
+    {
+        public static void Link(IFile file, string path, string target) => file.CreateSymbolicLink(path, target);
+    }
+
+    internal static class LinksThroughIFileInfo
+    {
+        public static void Link(IFileInfo file, string target) => file.CreateAsSymbolicLink(target);
+    }
+
+    internal static class LinksThroughIDirectory
+    {
+        public static void Link(IDirectory directory, string path, string target) => directory.CreateSymbolicLink(path, target);
+    }
+
+    internal static class CreatesADirectory
+    {
+        public static void Create(IDirectory directory, string path) => directory.CreateDirectory(path);
+    }
+
     internal static class DeletesAFile
     {
         public static void Delete(IFile file, string path) => file.Delete(path);
@@ -142,4 +286,32 @@ internal static class PlantedTypes
 
     [Table("Planted")]
     internal sealed class NamesItsTable;
+
+    [Index(nameof(Name))]
+    internal sealed class IndexesAProperty
+    {
+        public string? Name { get; init; }
+    }
+
+    internal sealed class LimitsAPropertyToAscii
+    {
+        [Unicode(false)]
+        public string? Name { get; init; }
+    }
+
+    [EntityTypeConfiguration(typeof(ConfigurationOfItsOwn))]
+    internal sealed class NamesItsConfiguration;
+
+    [EntityTypeConfiguration<ConfigurationOfAnother, NamesItsGenericConfiguration>]
+    internal sealed class NamesItsGenericConfiguration;
+
+    internal sealed class ConfigurationOfItsOwn : IEntityTypeConfiguration<NamesItsConfiguration>
+    {
+        public void Configure(EntityTypeBuilder<NamesItsConfiguration> builder) => builder.HasNoKey();
+    }
+
+    internal sealed class ConfigurationOfAnother : IEntityTypeConfiguration<NamesItsGenericConfiguration>
+    {
+        public void Configure(EntityTypeBuilder<NamesItsGenericConfiguration> builder) => builder.HasNoKey();
+    }
 }

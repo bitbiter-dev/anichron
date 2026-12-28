@@ -69,6 +69,8 @@ internal static class UiMutationCommand
             if (changed.Count == 0)
                 return await Lines.WriteAsync(log, $"nothing changed under {UiPaths.UiDirectory} since {options.Base}; nothing to mutate");
             await measurement.NoteDriftAsync(await measurement.SeedAsync(options.PullRequest, log), log);
+            if (!measurement.Baseline.Exists)
+                pass = stryker.Pass with { Whole = MutationStep.NoBaseline };
         }
 
         var arguments = StrykerArguments.Changed(options.All);
@@ -267,7 +269,7 @@ internal static class UiMutationCommand
             InitialRunFailure? Failure() => StrykerLog.FailureOfInitialRun(logged.ToString(), seed);
             var status = await recorder.StepAsync(
                 pass with { InitialRunFailure = Failure },
-                shown => scripts.StrykerAsync(paths, arguments, new TeeWriter(shown ?? output, logged), seed, ct),
+                shown => scripts.StrykerAsync(paths, pass.Turn, arguments, new TeeWriter(shown ?? output, logged), seed, ct),
                 ct);
             ReTests = StrykerLog.ReTests(logged.ToString()) ?? ReTests;
             if (Failure() is { } failure)

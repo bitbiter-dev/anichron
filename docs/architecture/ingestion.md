@@ -115,7 +115,7 @@ The proxy disk is short of space when it has no more free than `Worker:ProxyRese
 
 ## Failure ownership
 
-- `ProxyStagingWriter` is the only place a proxy reaches its final name: it writes a per-attempt `.tmp`, renames it, then registers the proxy on the item.
+- `ProxyStagingWriter` is the only place a proxy reaches its final name: its caller writes a per-attempt `.tmp`, and it renames it, then registers the proxy on the item. `ArchitectureRules.MayWriteByPath` lists the types that may write a file by path (`proxies-reach-final-name-only-in-staging-writer`).
 - When a step fails, waiting for space included, `IngestionPipelineRunner` deletes only the proxies this attempt created and its temporary files. It removes a directory only when it is empty, never recursively, because other rows and attempts share content-derived paths.
 - On a lost race, the item releases the MOV proxies it staged, because the winner owns them.
 - A clean shutdown drops the in-flight temporary file, keeps completed proxies and re-throws the cancellation.
