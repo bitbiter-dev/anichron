@@ -21,11 +21,6 @@ internal sealed partial record MutationSetup(
     IReadOnlyList<string> SolutionFolders,
     IReadOnlyDictionary<string, IReadOnlyList<string>> TestInputs)
 {
-    /// <summary>Stryker's arguments to mutate everything but <paramref name="files"/> and <see cref="Exclusions"/>.</summary>
-    /// <param name="files">Relative to <c>src/</c>.</param>
-    public IReadOnlyList<string> Without(IEnumerable<string> files)
-        => [.. Exclusions, .. files.SelectMany(file => new[] { "-m", $"!**/{file}" })];
-
     /// <summary>The folders under <c>src/</c> that <paramref name="folder"/>'s project and its unit tests are built from, their own included.</summary>
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folder">The project's folder.</param>
@@ -58,6 +53,11 @@ internal sealed partial record MutationSetup(
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folders">The projects' folders.</param>
     public IReadOnlyList<string> InputsOf(string src, IEnumerable<string> folders) => [.. folders.SelectMany(folder => InputsOf(src, folder)).Distinct()];
+
+    /// <summary>Stryker's arguments to mutate everything but <paramref name="files"/> and <see cref="Exclusions"/>.</summary>
+    /// <param name="files">Relative to <c>src/</c>.</param>
+    public IReadOnlyList<string> Without(IEnumerable<string> files)
+        => [.. Exclusions, .. files.SelectMany(file => new[] { "-m", $"!**/{file}" })];
 
     /// <summary>The folders of the projects whose unit tests include <paramref name="path"/>. A <c>*</c> in an include matches a <c>/</c> too.</summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
