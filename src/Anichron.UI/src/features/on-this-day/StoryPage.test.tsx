@@ -543,7 +543,10 @@ describe('a story playing', () => {
     ]);
     await advance(60_000);
     expect(showing()).toBe(preview(ids.b2021));
-    expect(segment(1).getAttribute('data-state')).toBe('seen');
+    expect([0, 1].map((index) => segment(index).getAttribute('data-state'))).toEqual([
+      'seen',
+      'seen',
+    ]);
 
     await user().click(button('Next'));
     await advance(0);
