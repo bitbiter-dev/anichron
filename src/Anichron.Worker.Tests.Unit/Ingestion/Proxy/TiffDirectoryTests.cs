@@ -208,6 +208,10 @@ public sealed class TiffDirectoryTests
         => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, Short, 1000), new(TileByteCounts, Short, 30)])).Should().Be(1030);
 
     [Fact]
+    public void TilesEnd_OffsetStoredAsAByte_IsRead()
+        => TiffDirectory.TilesEnd(Tiff(false, [.. tileSize, new(TileOffsets, OneByte, 100), new(TileByteCounts, OneByte, 30)])).Should().Be(130);
+
+    [Fact]
     public void TilesEnd_BothTags_TakesTheTiles()
         => TiffDirectory.TilesEnd(Tiff(false,
             [new(StripOffsets, Long, 9000), new(StripByteCounts, Long, 900), .. tileSize, new(TileOffsets, Long, 1000), new(TileByteCounts, Long, 30)])).Should().Be(1030);
