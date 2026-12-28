@@ -10,7 +10,7 @@ namespace Anichron.Tools.Verification;
 internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 {
     /// <summary>What a shell exits with when it cannot find a command.</summary>
-    public const int NotStarted = 127;
+    private const int notStarted = 127;
 
     private readonly List<CheckRun> checks = [];
 
@@ -87,25 +87,36 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         Task<int> StartAsync(CancellationToken token)
         {
             started = seams.Clock.GetTimestamp();
-            return call.Stack ? new E2EStack(seams.WorkingDirectory, seams).RunAsync(RunAsync, token) : RunAsync(new Dictionary<string, string>(), token);
+            return call.Stack ? new E2EStack(seams).RunAsync(RunAsync, token) : RunAsync(new Dictionary<string, string>(), token);
         }
 
         async Task<int> RunAsync(IReadOnlyDictionary<string, string> environment, CancellationToken token)
         {
             string[] arguments = [.. call.Command.Skip(1)];
-            try
+            return await StartingAsync(call.Command[0], output ?? seams.Say, () => (output, call.Slot) switch
             {
-                if (output is not null)
-                    return await seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, environment, output, token);
-                return call.Slot == Slot.Own
-                    ? await seams.Runner.RunUntilItStopsAsync(call.Command[0], arguments, call.Directory, environment, null, token)
-                    : await seams.Runner.RunAttachedAsync(call.Command[0], arguments, call.Directory, environment, token);
-            }
-            catch (Win32Exception error)
-            {
-                await (output ?? seams.Say).WriteLineAsync($"cannot start {call.Command[0]}: {error.Message}".AsMemory(), CancellationToken.None);
-                return NotStarted;
-            }
+                (not null, _) => seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, environment, output, token),
+                (_, Slot.Own) => seams.Runner.RunUntilItStopsAsync(call.Command[0], arguments, call.Directory, environment, null, token),
+                _ => seams.Runner.RunAttachedAsync(call.Command[0], arguments, call.Directory, environment, token),
+            });
+        }
+    }
+
+    /// <summary>Runs a program, or says that it cannot be started.</summary>
+    /// <param name="program">Its name.</param>
+    /// <param name="output">Where that is said.</param>
+    /// <param name="run">Runs it.</param>
+    /// <returns>Its exit code, or a shell's for a command it cannot find.</returns>
+    internal static async Task<int> StartingAsync(string program, TextWriter output, Func<Task<int>> run)
+    {
+        try
+        {
+            return await run();
+        }
+        catch (Win32Exception error)
+        {
+            await output.WriteLineAsync($"cannot start {program}: {error.Message}".AsMemory(), CancellationToken.None);
+            return notStarted;
         }
     }
 

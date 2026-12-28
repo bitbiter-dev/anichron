@@ -170,6 +170,43 @@ public sealed class E2EStackTests : IAsyncLifetime
         scene.Ran.TakeLast(3).Should().Equal(Under(at), Under(down), Under(untag));
     }
 
+    [Fact]
+    public async Task ASignalThatCutsTheRemovalShort_StartsItAgain()
+    {
+        scene.Answers[tests] = () =>
+        {
+            scene.Answers[down] = scene.CutShort(() => scene.Answers.Remove(down));
+            return ScriptedRunner.Ok("");
+        };
+
+        (await scene.VerifyAsync("e2e")).Should().Be(0);
+
+        scene.Ran.TakeLast(5).Should().Equal(Under(tests), Under(down), Under(untag), Under(down), Under(untag));
+        scene.Log.ToString().Should().Contain($"verify: removing the stack {scene.Stack} again\n");
+    }
+
+    [Fact]
+    public async Task ASignalWhileClearing_EndsTheRunOnceTheLeftoverIsGone()
+    {
+        scene.Answers[down] = scene.CutShort(() => scene.Answers.Remove(down));
+
+        (await scene.VerifyAsync("e2e")).Should().Be(Dispatched.SignalCode);
+
+        ShouldHaveRun(down, untag, down, untag);
+    }
+
+    [Fact]
+    public async Task LogsThatCannotBeRead_AreNotSaidToBeSaved()
+    {
+        scene.Answers[tests] = Fails(5, "");
+        scene.Answers[logs] = Fails(1, "no such project\n");
+
+        (await scene.VerifyAsync("e2e")).Should().Be(5);
+
+        File.Exists(LogsFile).Should().BeFalse();
+        scene.Log.ToString().Should().Contain("verify: reading the stack's logs failed, exit 1:\nverify: no such project\n").And.NotContain("logs are in");
+    }
+
     [Theory]
     [InlineData(0, 3)]
     [InlineData(5, 5)]

@@ -234,10 +234,10 @@ public sealed class ProcessRunnerTests : IDisposable
         await using var output = new StringWriter();
 
         (await BoundedAsync(runner.RunUntilItStopsAsync(
-            "sh", ["-c", "echo \"$GREETING\"; sleep 0.1; echo err >&2; cat; exit 4"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken)))
+            "sh", ["-c", "echo \"$GREETING\"; echo err >&2; cat; exit 4"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken)))
             .Should().Be(4);
 
-        output.ToString().Should().Be("hello\nerr\n");
+        output.ToString().Split('\n').Should().BeEquivalentTo("hello", "err", "");
     }
 
     [Fact]

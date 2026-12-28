@@ -1,21 +1,25 @@
-using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace Anichron.Tools.Verification;
 
+/// <summary>Runs a check with the variables that lead it to the stack.</summary>
+/// <param name="environment">The variables.</param>
+/// <param name="ct">A signal.</param>
+internal delegate Task<int> OnStack(IReadOnlyDictionary<string, string> environment, CancellationToken ct);
+
 /// <summary>
 /// The stack of <c>src/docker-compose.e2e.yml</c> on images built from the checkout, up for one run of a check. The
 /// caller holds the checkout's own lock, so whatever already has the stack's name is a leftover.
 /// </summary>
-/// <param name="root">The checkout.</param>
-/// <param name="seams">What the tool runs against.</param>
-internal sealed class E2EStack(string root, ToolSeams seams)
+/// <param name="seams">What the tool runs against, its working directory the checkout.</param>
+internal sealed class E2EStack(ToolSeams seams)
 {
     private const string docker = "docker";
     private const string logs = "src/Anichron.UI/test-results/stack.log";
 
-    private readonly string name = NameOf(root);
+    private readonly string root = seams.WorkingDirectory;
+    private readonly string name = NameOf(seams.WorkingDirectory);
 
     private string ApiImage => $"anichron-api:{name}";
 
@@ -40,12 +44,13 @@ internal sealed class E2EStack(string root, ToolSeams seams)
     /// </summary>
     /// <param name="command">Runs the check with the variables that lead it to the stack.</param>
     /// <param name="ct">A signal; the removal outlasts it.</param>
-    public async Task<int> RunAsync(Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<int>> command, CancellationToken ct)
+    public async Task<int> RunAsync(OnStack command, CancellationToken ct)
     {
         var cleared = await RemoveAsync($"clearing what an earlier run left of {name}", ct);
         if (cleared != 0)
             return cleared;
 
+        ct.ThrowIfCancellationRequested();
         int exitCode;
         var removed = 0;
         try
@@ -54,13 +59,13 @@ internal sealed class E2EStack(string root, ToolSeams seams)
         }
         finally
         {
-            removed = await RemoveAsync($"removing the stack {name}", CancellationToken.None);
+            removed = await RemoveAsync($"removing the stack {name}", ct);
         }
 
         return exitCode == 0 ? removed : exitCode;
     }
 
-    private async Task<int> BuildAndRunAsync(Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<int>> command, CancellationToken ct)
+    private async Task<int> BuildAndRunAsync(OnStack command, CancellationToken ct)
     {
         foreach (var (image, dockerfile) in new[] { (ApiImage, "src/Anichron.API/Dockerfile"), (WorkerImage, "src/Anichron.Worker/Dockerfile") })
         {
@@ -75,7 +80,7 @@ internal sealed class E2EStack(string root, ToolSeams seams)
         return exitCode;
     }
 
-    private async Task<int> StartAndRunAsync(Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<int>> command, CancellationToken ct)
+    private async Task<int> StartAndRunAsync(OnStack command, CancellationToken ct)
     {
         var started = await StepAsync($"starting the stack {name}", Compose("up", "--detach", "--wait", "--quiet-pull"), ct);
         if (started != 0)
@@ -92,22 +97,38 @@ internal sealed class E2EStack(string root, ToolSeams seams)
 
     private async Task SaveLogsAsync(CancellationToken ct)
     {
+        await using var output = new StringWriter();
+        var read = await DockerAsync(Compose("logs", "--no-color"), output, ct);
+        if (read != 0)
+        {
+            await FailedAsync("reading the stack's logs", read, output.ToString());
+            return;
+        }
+
         var file = Path.Combine(root, logs);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        await using (var output = File.CreateText(file))
-            await DockerAsync(Compose("logs", "--no-color"), output, ct);
+        await File.WriteAllTextAsync(file, output.ToString(), CancellationToken.None);
         await SayAsync($"the stack's logs are in {logs}");
     }
 
-    /// <summary>Removes the stack, its volumes and its images; what is not there counts as removed.</summary>
+    /// <summary>
+    /// Removes the stack, its volumes and its images; what is not there counts as removed. No signal stops it, but a
+    /// terminal sends one to docker too, so a removal that failed under one starts again.
+    /// </summary>
     /// <param name="what">What the run says it does.</param>
-    /// <param name="ct">A signal.</param>
+    /// <param name="ct">The signal.</param>
     private async Task<int> RemoveAsync(string what, CancellationToken ct)
     {
-        var stack = await StepAsync(what, Compose("down", "--volumes", "--remove-orphans", "--timeout", "0"), ct);
+        var exitCode = await RemoveOnceAsync(what);
+        return exitCode != 0 && ct.IsCancellationRequested ? await RemoveOnceAsync($"{what} again") : exitCode;
+    }
+
+    private async Task<int> RemoveOnceAsync(string what)
+    {
+        var stack = await StepAsync(what, Compose("down", "--volumes", "--remove-orphans", "--timeout", "0"), CancellationToken.None);
         string[] images = [ApiImage, WorkerImage];
         await using var output = new StringWriter();
-        var untagged = await DockerAsync(["image", "rm", "--force", .. images], output, ct);
+        var untagged = await DockerAsync(["image", "rm", "--force", .. images], output, CancellationToken.None);
         if (untagged != 0)
             await FailedAsync($"removing {string.Join(" and ", images)}", untagged, output.ToString());
         return stack == 0 ? untagged : stack;
@@ -127,18 +148,8 @@ internal sealed class E2EStack(string root, ToolSeams seams)
     /// <param name="arguments">Its arguments.</param>
     /// <param name="output">Where its output goes.</param>
     /// <param name="ct">Asks it to stop.</param>
-    private async Task<int> DockerAsync(IReadOnlyList<string> arguments, TextWriter output, CancellationToken ct)
-    {
-        try
-        {
-            return await seams.Runner.RunUntilItStopsAsync(docker, arguments, root, Names, output, ct);
-        }
-        catch (Win32Exception error)
-        {
-            await output.WriteLineAsync($"cannot start {docker}: {error.Message}".AsMemory(), CancellationToken.None);
-            return CheckRunner.NotStarted;
-        }
-    }
+    private Task<int> DockerAsync(IReadOnlyList<string> arguments, TextWriter output, CancellationToken ct)
+        => CheckRunner.StartingAsync(docker, output, () => seams.Runner.RunUntilItStopsAsync(docker, arguments, root, Names, output, ct));
 
     private async Task<int> FailedAsync(string what, int exitCode, string output)
     {

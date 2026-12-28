@@ -53,6 +53,15 @@ internal sealed class VerifyScene : IAsyncDisposable
         throw new OperationCanceledException(stop.Token);
     };
 
+    /// <summary>What a step does that no stop ends, when the terminal sends the signal to its process too.</summary>
+    /// <param name="then">What the scene answers from then on.</param>
+    public Func<ProcessResult> CutShort(Action then) => () =>
+    {
+        stop.Cancel();
+        then();
+        return new ProcessResult(Dispatched.SignalCode, "", "");
+    };
+
     /// <summary>Moves the clock on, as a check that takes time does.</summary>
     /// <param name="seconds">How long.</param>
     public void Takes(double seconds) => timeline.Clock.Advance(TimeSpan.FromSeconds(seconds));

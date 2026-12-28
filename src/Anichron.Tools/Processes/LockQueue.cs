@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Anichron.Tools.Processes;
 
-/// <summary>A lock every worktree of the repository on this machine shares.</summary>
+/// <summary>A lock the runs on this machine share, across every worktree or within one checkout.</summary>
 /// <param name="Name">Its name, as <c>scripts/with-lock.sh</c> takes it.</param>
 /// <param name="Slots">How many runs hold it at once.</param>
 internal sealed record MachineLock(string Name, int Slots)
