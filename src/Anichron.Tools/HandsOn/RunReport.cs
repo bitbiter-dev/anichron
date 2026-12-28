@@ -262,23 +262,38 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public static JsonArray Listed(IEnumerable<string> words) => [.. words.Select(word => JsonValue.Create(word))];
 
-    public static RunReport Load(string path) => new(path, JsonNode.Parse(File.ReadAllText(path))!.AsObject());
+    /// <summary>Reads a report.</summary>
+    /// <param name="path">Its file.</param>
+    /// <exception cref="ToolStopException">The file is damaged.</exception>
+    public static RunReport Load(string path)
+    {
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { AllowDuplicateProperties = false }) is JsonObject document && HoldsResults(document)
+                ? new(path, document)
+                : throw new ToolStopException($"the report {path} is damaged: it holds no list of results");
+        }
+        catch (JsonException e)
+        {
+            throw new ToolStopException($"the report {path} is damaged: {e.Message}");
+        }
+    }
+
+    private static bool HoldsResults(JsonObject document)
+        => document["results"] is JsonArray results && results.All(result => result is JsonObject fields && fields["id"]?.GetValueKind() == JsonValueKind.String);
 
     /// <summary>The report the maintainer or a skill named.</summary>
     /// <param name="path">Its file.</param>
-    /// <exception cref="ToolStopException">There is no report.</exception>
+    /// <exception cref="ToolStopException">There is no report, or it is damaged.</exception>
     public static RunReport LoadNamed(string path)
     {
-        var refusal = new ToolStopException($"{path} is not a report");
         try
         {
-            return JsonNode.Parse(File.ReadAllText(path)) is JsonObject document && document["results"] is JsonArray
-                ? new RunReport(path, document)
-                : throw refusal;
+            return Load(path);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ToolStopException)
         {
-            throw refusal;
+            throw new ToolStopException($"{path} is not a report");
         }
     }
 

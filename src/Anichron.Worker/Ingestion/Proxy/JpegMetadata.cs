@@ -34,7 +34,7 @@ internal static class JpegMetadata
         ReadOnlySpan<byte> rest = jpeg.AsSpan(JpegSegment.SignatureLength);
         while (JpegSegment.TryTake(ref rest, out var marker, out var length, out var body) && marker != JpegSegment.EndOfImage)
         {
-            if (marker == app1 && body.StartsWith(EmbeddedOrientation.ExifHeader))
+            if (marker == app1 && exif.IsEmpty && EmbeddedOrientation.IsExif(body))
                 exif = body;
             else if (marker == app1 && body.StartsWith(XmpHeader))
                 xmp = body[XmpHeader.Length..];

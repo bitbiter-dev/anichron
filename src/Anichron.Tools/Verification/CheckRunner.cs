@@ -13,6 +13,7 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
     private const int notStarted = 127;
 
     private readonly List<CheckRun> checks = [];
+    private readonly Func<bool> callerGone = ParentProcess.WatchGone();
 
     /// <summary>The checks the run left out.</summary>
     public List<string> Skipped { get; } = [];
@@ -63,7 +64,7 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         try
         {
             exitCode = call.Stack
-                ? await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, ct), _ => InSlotAsync())
+                ? await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, callerGone, ct), _ => InSlotAsync())
                 : await InSlotAsync();
         }
         finally
@@ -77,8 +78,8 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 
         async Task<int> InSlotAsync() => call.Slot switch
         {
-            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, ct), StartAsync),
-            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, ct), StartAsync),
+            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, callerGone, ct), StartAsync),
+            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, callerGone, ct), StartAsync),
             _ => await StartAsync(ct),
         };
 

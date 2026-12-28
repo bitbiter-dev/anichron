@@ -24,7 +24,7 @@ touch "$tmp/loose.sh"
 
 # hook <command> [<cwd>]: the hook's exit status and stderr for a Bash call
 hook() {
-  jq -n --arg c "$1" --arg d "${2:-$repo}" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' | { "$script" >/dev/null; } 2>&1
+  jq -n --arg c "$1" --arg d "${2:-$repo}" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' | { HOME="$tmp" "$script" >/dev/null; } 2>&1
 }
 
 # expect_blocked <label> <replacement> <command> [<cwd>]
@@ -87,6 +87,102 @@ expect_blocked 'another checkout by --dir' "$other/scripts/verify.sh ui-test " "
 expect_blocked 'another checkout by a file' "$other/scripts/verify.sh shellcheck " "shellcheck $other/scripts/docs-guard.sh"
 expect_blocked 'another checkout by its script' "$other/scripts/verify.sh docs " "$other/scripts/docs-guard.sh"
 
+expect_blocked 'output to a file elsewhere' ' scripts/verify.sh build ' 'dotnet build > /dev/null 2>&1'
+expect_blocked 'the same without the blank' ' scripts/verify.sh build ' 'dotnet build >/dev/null'
+expect_blocked 'errors to a file elsewhere' ' scripts/verify.sh ui-test ' 'pnpm --dir src/Anichron.UI test 2> /dev/null'
+expect_blocked 'both to a file elsewhere' ' scripts/verify.sh mutation ' 'dotnet stryker &> /dev/null'
+expect_blocked 'input from a file elsewhere' ' scripts/verify.sh ui-format ' 'pnpm --dir src/Anichron.UI exec prettier --check . < /dev/null'
+expect_blocked 'a redirect before the command' ' scripts/verify.sh build ' "> $tmp/log dotnet build"
+expect_blocked 'an argument after a redirect' ' scripts/verify.sh integration ' 'dotnet test --solution src 2>&1 -p:TestSuite=Integration'
+expect_blocked 'an output directory elsewhere' ' scripts/verify.sh build ' "dotnet build -o $tmp"
+expect_blocked 'an output directory before the project' "$other/scripts/verify.sh build " "dotnet build --output $tmp $other/src"
+expect_blocked 'a report elsewhere' ' scripts/verify.sh format ' "dotnet format --verify-no-changes --report $tmp"
+expect_blocked 'a diagnosis elsewhere' ' scripts/verify.sh test ' "dotnet test --diag $tmp"
+expect_blocked 'coverage elsewhere' ' scripts/verify.sh ui-test ' "pnpm vitest run --coverage.reportsDirectory $tmp"
+expect_blocked 'a file here after one outside every checkout' ' scripts/verify.sh shellcheck ' "shellcheck $tmp/loose.sh scripts/docs-guard.sh"
+
+expect_blocked 'a cd to ~' "$repo/scripts/verify.sh build " 'cd ~/repo/src && dotnet build' "$tmp"
+expect_blocked 'a cd to $HOME' ' scripts/verify.sh build ' 'cd "$HOME/repo" && dotnet build' "$tmp"
+expect_blocked 'a cd to ${HOME}' ' scripts/verify.sh build ' 'cd "${HOME}/other" && dotnet build' "$tmp"
+expect_blocked 'a cd to a substitution' ' scripts/verify.sh build ' 'cd "$(git rev-parse --show-toplevel)/src" && dotnet build'
+expect_blocked 'the same unquoted' ' scripts/verify.sh build ' 'cd $(git rev-parse --show-toplevel) && dotnet build'
+expect_blocked 'a cd to a variable' ' scripts/verify.sh build ' 'cd "$root" && dotnet build'
+expect_blocked 'a cd to a directory not there yet' "$repo/scripts/verify.sh build " 'mkdir -p new/dir; cd new/dir; dotnet build'
+expect_blocked 'a cd below $HOME to a variable' ' scripts/verify.sh build ' 'cd "$HOME/$name" && dotnet build'
+expect_blocked 'a cd with a flag' "$other/scripts/verify.sh build " "cd -P -- $other/src && dotnet build"
+expect_blocked 'a cd and back' ' scripts/verify.sh build ' "cd $tmp && ls; cd - && dotnet build"
+expect_blocked 'a tool directory in a variable' ' scripts/verify.sh ui-test ' 'pnpm --dir "$root/src/Anichron.UI" test'
+expect_blocked 'a script by a path in a variable' ' scripts/verify.sh docs ' '"$root/scripts/docs-guard.sh"'
+expect_blocked "another checkout's script by ~" "$other/scripts/verify.sh docs " 'bash ~/other/scripts/docs-guard.sh'
+expect_blocked 'another checkout by ~' "$other/scripts/verify.sh ui-test " 'pnpm --dir ~/other/src/Anichron.UI test'
+
+expect_blocked 'after a cd in a subshell' ' scripts/verify.sh build ' "(cd $tmp && ls); dotnet build"
+expect_blocked 'after a cd in a substitution' ' scripts/verify.sh build ' "x=\$(cd $tmp && pwd); dotnet build"
+expect_blocked 'after a cd in bash -c' ' scripts/verify.sh build ' "bash -c 'cd $tmp'; dotnet build"
+expect_blocked 'in the subshell of a cd' "$other/scripts/verify.sh build " "(cd $other/src && (dotnet build))"
+expect_blocked 'between nested subshells' "$other/scripts/verify.sh build " "(cd $other/src; (cd $tmp; ls); dotnet build)"
+
+expect_blocked 'a substitution in double quotes' ' scripts/verify.sh build ' 'out="$(dotnet build)"'
+expect_blocked 'one with quotes of its own' ' scripts/verify.sh test ' 'echo "got: $(dotnet test --solution "src" | tail -1) lines"'
+expect_blocked 'a process substitution' ' scripts/verify.sh build ' 'diff <(dotnet build) old.txt'
+expect_blocked 'after a substitution in an argument' ' scripts/verify.sh integration ' 'dotnet test --solution "$(pwd)/src" -p:TestSuite=Integration'
+
+expect_blocked 'after an apostrophe in a comment' ' scripts/verify.sh build ' $'ls # don\'t\ndotnet build'
+expect_blocked 'after a comment line with a quote' ' scripts/verify.sh build ' $'# say "hi\ndotnet build'
+expect_blocked 'after an escaped quote in an ANSI-C string' ' scripts/verify.sh build ' $'echo $\'it\\\'s\'\ndotnet build'
+expect_blocked 'after a # inside a word' ' scripts/verify.sh build ' 'echo a#b; dotnet build'
+
+expect_blocked 'after a heredoc ended by a word with -' ' scripts/verify.sh build ' $'cat <<"A-B"\nhello\nA-B\ndotnet build'
+expect_blocked 'after a heredoc ended by a word with .' ' scripts/verify.sh build ' $'cat <<E.F > x\nit\'s\nE.F\ndotnet build'
+expect_blocked 'after two heredocs' ' scripts/verify.sh build ' $'cat <<A - <<\\B\na\nA\nb\nB\ndotnet build'
+expect_blocked 'on the line of a heredoc' ' scripts/verify.sh build ' $'cat <<E && dotnet build\nhello\nE'
+expect_blocked 'after a shift' ' scripts/verify.sh build ' $'echo $((1 << n))\ndotnet build'
+expect_blocked 'after a shift in (( ))' ' scripts/verify.sh build ' $'((x = 1 << n))\ndotnet build'
+expect_blocked 'after a quoted <<' ' scripts/verify.sh build ' $'grep "<<EOF" x\ndotnet build'
+expect_blocked 'after a here-string' ' scripts/verify.sh build ' $'cat <<<EOF\ndotnet build'
+
+expect_blocked 'npm test' "$repo/scripts/verify.sh ui-test " 'npm test' "$repo/src/Anichron.UI"
+expect_blocked 'npm t' ' scripts/verify.sh ui-test ' 'npm --prefix src/Anichron.UI t'
+expect_blocked 'npm run' ' scripts/verify.sh ui-lint ' 'npm run lint --prefix src/Anichron.UI'
+expect_blocked "another checkout by npm's --prefix" "$other/scripts/verify.sh ui-lint " "npm --prefix $other/src/Anichron.UI run-script lint"
+expect_blocked 'a tool through npm exec' ' scripts/verify.sh ui-test ' 'npm exec -- vitest run'
+expect_blocked 'npm run with a flag before the script' ' scripts/verify.sh ui-lint ' 'npm run --prefix src/Anichron.UI lint'
+expect_blocked 'pnpm run with one' "$other/scripts/verify.sh ui-test " "pnpm run --dir $other/src/Anichron.UI test"
+expect_blocked 'pnpm exec with one' ' scripts/verify.sh ui-test ' 'pnpm exec --dir src/Anichron.UI vitest run'
+expect_blocked 'npm exec with one' ' scripts/verify.sh ui-test ' 'npm exec --prefix src/Anichron.UI -- vitest run'
+expect_blocked 'npm in the message' 'Not directly: `npm test`' 'npm test'
+expect_blocked 'npx with a package' ' scripts/verify.sh ui-typecheck ' 'npx -p typescript tsc'
+expect_blocked 'pnpm t' ' scripts/verify.sh ui-test ' 'pnpm t'
+expect_blocked 'pnpm run-script' ' scripts/verify.sh ui-test ' 'pnpm run-script test'
+expect_blocked 'pnpm with a filter' ' scripts/verify.sh ui-test ' 'pnpm --filter x test'
+expect_blocked 'pnpm by its path' ' scripts/verify.sh ui-test ' '/opt/homebrew/bin/pnpm test'
+expect_blocked 'a unit test project run as a program' ' scripts/verify.sh test ' 'dotnet run --project src/Anichron.Core.Tests.Unit'
+expect_blocked 'the integration test project run as a program' ' scripts/verify.sh integration ' 'dotnet run --project src/Anichron.Tests.Integration'
+expect_blocked 'the script behind one mutation run' ' scripts/verify.sh mutation ' 'scripts/stryker-sweep.sh --project Anichron.Core.csproj'
+expect_blocked 'eval' ' scripts/verify.sh build ' 'eval "dotnet build"'
+expect_blocked 'after gtimeout' ' scripts/verify.sh build ' 'gtimeout 600 dotnet build'
+
+expect_blocked 'a check with targets offers them' 'verify.sh docs [<target>...] [-- <flag>...],' 'scripts/docs-guard.sh'
+expect_blocked 'one with projects as targets too' 'verify.sh test [<target>...] [-- <flag>...],' 'dotnet test'
+expect_blocked 'a check without targets does not' 'verify.sh build [-- <flag>...],' 'dotnet build'
+
+long=$(printf 'echo "a line of text, number %s"\n' {1..2000})
+expect_blocked 'after 60,000 characters' ' scripts/verify.sh build ' "$long"$'\ndotnet build'
+took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$long"$'\ndotnet build' >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
+if [ "$took" -lt 2500 ]; then pass 'and well inside its limit'; else fail 'and well inside its limit' 'under 2500 ms of CPU time' "$took ms"; fi
+
+cp -R "$repo" "$tmp/older-table"
+echo '{"checks": []}' >"$tmp/older-table/scripts/verification.json"
+expect_blocked 'after a call in a checkout that lists fewer' ' scripts/verify.sh build ' "(cd $tmp/older-table && dotnet build); dotnet build"
+
+mkdir "$tmp/tools"
+printf '#!/bin/sh\necho "awk ran" >&2\nexit 1\n' >"$tmp/tools/awk"
+chmod +x "$tmp/tools/awk"
+out=$(PATH="$tmp/tools:$PATH" hook 'ls -la; git status'); status=$?
+assert_eq 'a command that names no tool is not read word by word' '0:' "$status:$out"
+out=$(PATH="$tmp/tools:$PATH" hook 'ls; dotnet restore' 2>&1)
+assert_contains 'one that names a tool is' 'awk ran' "$out"
+
 stack='docker compose -f src/docker-compose.e2e.yml'
 expect_blocked 'starting the E2E stack' ' scripts/verify.sh e2e ' "$stack up --detach --wait"
 expect_blocked 'the same with a project name and --file=' ' scripts/verify.sh e2e ' 'E2E_PORT=8450 docker compose -p mine --file=src/docker-compose.e2e.yml up -d'
@@ -108,6 +204,21 @@ expect_allowed 'its files from here' "shellcheck $older/scripts/docs-guard.sh"
 expect_allowed 'a file outside every checkout' "shellcheck $tmp/loose.sh"
 expect_allowed 'a directory outside every checkout' 'dotnet build' "$tmp"
 expect_allowed 'verify.sh itself' 'scripts/verify.sh test src/Anichron.Core.Tests.Unit -- --filter-class A'
+expect_allowed 'verify.sh with a script test' 'scripts/verify.sh script-tests scripts/issue-readiness.test.sh'
+expect_allowed 'the same by its absolute path, from bash' "bash $repo/scripts/verify.sh script-tests scripts/a.test.sh"
+expect_allowed 'verify.sh with files of several kinds' 'scripts/verify.sh shellcheck scripts/docs-guard.sh scripts/a.test.sh'
+expect_allowed 'verify.sh with a tool in its flags' 'scripts/verify.sh ui-test -- -t "pnpm test"'
+expect_allowed 'another script that reads a script test' 'scripts/changed-areas.sh scripts/a.test.sh'
+expect_allowed 'a cd outside every checkout in the same subshell' "(cd $tmp && dotnet build)"
+expect_allowed 'a new project outside every checkout' "mkdir $tmp/new && cd $tmp/new && dotnet new console && dotnet build"
+expect_allowed 'a project outside every checkout after a flag' "dotnet build --no-restore $tmp"
+expect_allowed 'dotnet run with a test project as an argument' 'dotnet run --project src/Anichron.Tools -- Foo.Tests.Unit'
+expect_allowed 'a cd home' 'cd && dotnet build'
+expect_allowed 'a tool in a comment' $'ls # then dotnet build\n# dotnet test'
+expect_allowed 'a tool in a heredoc inside a substitution' $'git commit -m "$(cat <<\'E\'\nIt\'s run by\ndotnet build\nE\n)"'
+expect_allowed 'a tool in a heredoc ended by a quoted word' $'cat > notes.md <<"A-B"\ndotnet build\nA-B'
+expect_allowed 'npm install' 'npm --prefix src/Anichron.UI install'
+expect_allowed 'pnpm with a filter and another script' 'pnpm --filter test dev'
 expect_allowed 'dotnet run' 'dotnet run --project src/Anichron.API -- migrate'
 expect_allowed 'a restore' 'dotnet restore src --force-evaluate'
 expect_allowed 'pnpm install' 'pnpm --dir src/Anichron.UI install'

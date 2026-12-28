@@ -52,6 +52,42 @@ public sealed class LockQueueTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARunThatCountsFewerSlots_TradesNoTicketWithAHolder_SoNoThirdRunStarts()
+    {
+        var (first, _) = await HoldBothSlotsAsync();
+        var sweep = await heavy.JoinCountingAsync("sweep", 2, TurnKind.Sweep);
+        await first.FinishAsync();
+        await heavy.AdvanceAsync(10);
+        sweep.Works.Should().BeTrue();
+
+        var single = await heavy.JoinCountingAsync("single", 1);
+        var last = await heavy.JoinAsync("last");
+
+        heavy.Owners.TakeLast(3).Should().Equal(sweep.Owner, single.Owner, last.Owner);
+        single.Works.Should().BeFalse();
+        last.Works.Should().BeFalse();
+        single.Lines.Should().ContainSingle().Which.Should().EndWith(": second");
+    }
+
+    [Fact]
+    public async Task AWaitingRunWhoseCallerHasGone_LeavesTheQueue_AndNeverStarts()
+    {
+        var (first, second) = await HoldBothSlotsAsync();
+        var orphan = await heavy.JoinAsync("orphan");
+        orphan.CallerGone = true;
+        second.CallerGone = true;
+        await first.FinishAsync();
+
+        await heavy.AdvanceAsync(10);
+
+        await FluentActions.Awaiting(orphan.EndedAsync).Should().ThrowAsync<ToolStopException>()
+            .WithMessage("the process that started this run has gone, so it leaves the queue");
+        orphan.Works.Should().BeFalse();
+        heavy.Owners.Should().Equal(second.Owner);
+        second.Ended.IsCompleted.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ARunWhoseWorkFails_LeavesTheQueue()
     {
         var run = await heavy.JoinAsync("tests");
