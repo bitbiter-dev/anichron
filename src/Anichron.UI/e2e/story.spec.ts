@@ -2,19 +2,11 @@ import type { Locator, Page, ViewportSize } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { mediaDay, mediaUser, signInPage } from './accounts';
 import { daysBefore } from '../src/features/on-this-day/day';
+import { removedMemory } from '../src/test/handlers/soft-deleted';
 import { homeHeading } from '../src/test/home';
+import { boxOf, expectOneCentreLine, expectRound } from './layout';
 import { anyDay, anyText, anyTodayCard, blank, memoryName, seenDay, text } from './locale';
-import type { components } from '../src/api/generated/v1';
-import {
-  actionPill,
-  boxOf,
-  button,
-  expectOneCentreLine,
-  freezeClock,
-  memory,
-  story,
-  today,
-} from './story';
+import { actionPill, button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
 const memoryMilliseconds = 5000;
@@ -86,9 +78,13 @@ async function expectOneLine(label: Locator) {
   expect(lines).toBe(1);
 }
 
-async function openBurst(page: Page) {
+async function pauseOnFirst(page: Page) {
   await expectShown(memory(page, memoryName('photo', 2025, 1, 2)));
   await button(page, text('viewer.pause')).click();
+  await expect(button(page, text('viewer.play'))).toBeVisible();
+}
+
+async function moveToBurst(page: Page) {
   await button(page, text('viewer.next')).click();
   await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
 }
@@ -109,12 +105,8 @@ test("the landing screen offers today's card and a recent day, which pops into i
   const recent = page.getByRole('list', { name: text('onThisDay.recentDays') });
   await expect(recent.getByRole('link', { name: anyDay('13 Jun') })).toBeVisible();
   await expectOneLine(page.getByRole('heading', homeHeading));
-  await expectOneLine(
-    recent
-      .getByRole('link', { name: anyDay('13 Jun') })
-      .locator('span')
-      .last(),
-  );
+  for (const day of await recent.getByRole('link').all())
+    await expectOneLine(day.locator('span').last());
   await expectAccessible(page);
 
   await recent.getByRole('link', { name: anyDay('13 Jun') }).click();
@@ -167,15 +159,14 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   page,
 }) => {
   await open(page);
-  await openBurst(page);
+  await pauseOnFirst(page);
+  await moveToBurst(page);
   const actions = ['story.star', 'story.like', 'story.hide'] as const;
-  const placesIn = (viewer: Locator) =>
-    Promise.all(
-      actions.map((action) =>
-        boxOf(viewer.getByRole('button', { name: text(action), exact: true })),
-      ),
-    );
-  const inStory = await placesIn(story(page));
+  const placeOf = (viewer: Locator, action: (typeof actions)[number]) =>
+    boxOf(viewer.getByRole('button', { name: text(action), exact: true }));
+  const inStory = await Promise.all(
+    actions.map(async (action) => ({ action, ...(await placeOf(story(page), action)) })),
+  );
 
   await burstPill(page).click();
 
@@ -185,19 +176,19 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   await expectShown(frame(1));
   await expectEdge(frames, 'next');
   await expect(frames.locator('[data-neighbour="previous"]')).toHaveCount(0);
-  for (const [index, place] of (await placesIn(frames)).entries()) {
-    expect(Math.abs(place.left - (inStory[index]?.left ?? NaN))).toBeLessThanOrEqual(pillBorder);
-    expect(Math.abs(place.top - (inStory[index]?.top ?? NaN))).toBeLessThanOrEqual(pillBorder);
+  for (const { action, x, y } of inStory) {
+    const inFrames = await placeOf(frames, action);
+    expect(Math.abs(inFrames.x - x)).toBeLessThanOrEqual(pillBorder);
+    expect(Math.abs(inFrames.y - y)).toBeLessThanOrEqual(pillBorder);
   }
   const pill = await boxOf(actionPill(frames));
   const dots = await boxOf(frames.getByTestId('burst-dots'));
-  expect(pill.top - dots.bottom).toBeGreaterThanOrEqual(16);
-  const back = await boxOf(
-    frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true }),
-  );
-  expect(back.width).toBeCloseTo(back.height, 0);
-  expect(back.left).toBeGreaterThan(pill.right);
-  expect((page.viewportSize() as ViewportSize).width - back.right).toBeLessThanOrEqual(16);
+  expect(pill.y - dots.bottom).toBeGreaterThanOrEqual(16);
+  const back = frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true });
+  const screenWidth = (page.viewportSize() as ViewportSize).width;
+  await expect.poll(async () => screenWidth - (await boxOf(back)).right).toBeLessThanOrEqual(16);
+  await expectRound(back);
+  expect((await boxOf(back)).x).toBeGreaterThan(pill.right);
 
   await swipe(page, -150, 0);
   await expectShown(frame(2));
@@ -210,7 +201,7 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   await expectEdge(frames, 'next');
   await page.setViewportSize({ width, height });
 
-  await frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true }).click();
+  await back.click();
 
   await expect(frames).toBeHidden();
   await expectShown(memory(page, memoryName('burst', 2025, 2, 2)));
@@ -224,20 +215,21 @@ test('the title and the buttons beside it share one centre line, a gap under the
   const expectPillUnderTitle = async (pill: Locator) => {
     const above = await boxOf(title);
     const below = await boxOf(pill);
-    expect(below.top).toBeGreaterThanOrEqual(above.bottom);
-    expect(below.top - above.bottom).toBeLessThan(below.height);
-    expect(below.left).toBeCloseTo(above.left, 0);
+    expect(below.y).toBeGreaterThanOrEqual(above.bottom);
+    expect(below.y - above.bottom).toBeLessThan(below.height);
+    expect(below.x).toBeCloseTo(above.x, 0);
   };
   await open(page);
+  await pauseOnFirst(page);
 
   await expectOneCentreLine(title, [
-    button(page, text('viewer.pause')),
+    button(page, text('viewer.play')),
     button(page, text('viewer.close')),
   ]);
   const progress = await boxOf(story(page).locator('ol'));
-  expect((await boxOf(title)).top - progress.bottom).toBeGreaterThanOrEqual(8);
+  expect((await boxOf(title)).y - progress.bottom).toBeGreaterThanOrEqual(8);
 
-  await openBurst(page);
+  await moveToBurst(page);
   await expectPillUnderTitle(burstPill(page));
 
   await button(page, text('viewer.next')).click();
@@ -246,14 +238,15 @@ test('the title and the buttons beside it share one centre line, a gap under the
   await expectPillUnderTitle(button(page, text('story.playLivePhoto')));
 });
 
-test.describe('with answers of its own', () => {
+test.describe('with the service worker blocked, so the test can answer for the server', () => {
   test.use({ serviceWorkers: 'block' });
 
   test("a frame that cannot be loaded says so within its own width, off its neighbours' edges", async ({
     page,
   }) => {
     await open(page);
-    await openBurst(page);
+    await pauseOnFirst(page);
+    await moveToBurst(page);
     await page.route('**/api/v1/proxies/**', (route) => route.fulfill({ status: 404 }));
     await burstPill(page).click();
     const frames = framesOf(page);
@@ -265,10 +258,10 @@ test.describe('with answers of its own', () => {
     await expect(message).toBeVisible();
     await expect
       .poll(async () => {
-        const { left, right } = await boxOf(message);
+        const { x, right } = await boxOf(message);
         const before = await boxOf(frames.locator('[data-neighbour="previous"]'));
         const after = await boxOf(frames.locator('[data-neighbour="next"]'));
-        return left >= before.right && right <= after.left;
+        return x >= before.right && right <= after.x;
       })
       .toBe(true);
   });
@@ -277,7 +270,8 @@ test.describe('with answers of its own', () => {
     page,
   }) => {
     await open(page);
-    await openBurst(page);
+    await pauseOnFirst(page);
+    await moveToBurst(page);
     await burstPill(page).click();
     const closeIn = (viewer: Locator) =>
       viewer.getByRole('button', { name: text('viewer.close'), exact: true });
@@ -297,22 +291,7 @@ test.describe('with answers of its own', () => {
       closeIn(undated),
     ]);
 
-    const gone: components['schemas']['SoftDeletedAssetDto'] = {
-      id: '0199a1b2-c3d4-7e5f-8a9b-000000000001',
-      mediaType: 'Image',
-      year: 2024,
-      month: 6,
-      day: 15,
-      width: 4032,
-      height: 3024,
-      durationSeconds: null,
-      proxies: { thumbnail: null, preview: null, compactPreview: null, video: null },
-      blurhash: null,
-      livePhotoVideoUrl: null,
-      path: '2024/harbour.jpg',
-      lastSeenInStorage: '2026-06-01T12:00:00Z',
-      reason: 'Missing',
-    };
+    const gone = removedMemory('0199a1b2-c3d4-7e5f-8a9b-000000000001', '2024/harbour.jpg');
     await page.route('**/api/v1/assets/soft-deleted*', (route) =>
       route.fulfill({ json: { items: [gone], next: null, total: 1 } }),
     );
@@ -368,9 +347,9 @@ test('a Live Photo plays its video and a video starts muted until the speaker is
   await expect(video).toHaveJSProperty('paused', false);
   await expect(video).toHaveJSProperty('muted', true);
 
+  await expectRound(button(page, text('story.soundOn')));
   const speaker = await boxOf(button(page, text('story.soundOn')));
   const pill = await boxOf(actionPill(story(page)));
-  expect(speaker.width).toBeCloseTo(speaker.height, 0);
   expect(Math.abs(speaker.height - pill.height)).toBeLessThanOrEqual(2 * pillBorder);
   await expectOneCentreLine(actionPill(story(page)), [button(page, text('story.soundOn'))]);
 

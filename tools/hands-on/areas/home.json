@@ -56,7 +56,7 @@
       "setup": [["unsee", "mira"]],
       "checks": [
         { "id": "home.unseen-badge-light", "see": "In light, an unseen day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
-        { "id": "home.unseen-badge-dark", "see": "An unseen day has the lagoon badge, cut out in the band's colour, and the watched day has none.", "needs": "dark", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
+        { "id": "home.unseen-badge-dark", "see": "An unseen day has the lagoon badge, cut out in the band's colour.", "needs": "dark", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
         { "id": "home.seen-colours", "see": "Its picture keeps its colours.", "devices": ["iphone-safari"], "refs": ["#769", "#1006"] }
       ]
     },

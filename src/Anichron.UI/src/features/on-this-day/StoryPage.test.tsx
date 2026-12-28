@@ -99,6 +99,9 @@ const allOnScreen = (selector: string) =>
   [...story().querySelectorAll(selector)].filter((element) => !element.closest('[inert]'));
 const onScreen = (selector: string) => allOnScreen(selector)[0] ?? null;
 const segment = (index: number) => allOnScreen('ol > li > span')[index] as HTMLElement;
+const segmentStates = () =>
+  allOnScreen('ol > li > span').map((span) => span.getAttribute('data-state'));
+const circle = () => story().querySelector('[data-circle]');
 const picture = () => onScreen(fromStore) as HTMLImageElement;
 const standIn = () => onScreen('img:not([src^="memory:"])');
 
@@ -543,10 +546,7 @@ describe('a story playing', () => {
     ]);
     await advance(60_000);
     expect(showing()).toBe(preview(ids.b2021));
-    expect([0, 1].map((index) => segment(index).getAttribute('data-state'))).toEqual([
-      'seen',
-      'seen',
-    ]);
+    expect(segmentStates()).toEqual(['seen', 'seen']);
 
     await user().click(button('Next'));
     await advance(0);
@@ -620,16 +620,14 @@ describe('a story playing', () => {
     previewsNotPrefetched();
     await openStory('/day/2026-11-11?year=2025');
 
-    const states = () =>
-      allOnScreen('ol > li > span').map((span) => span.getAttribute('data-state'));
-    expect(states()).toEqual(['playing', 'next']);
+    expect(segmentStates()).toEqual(['playing', 'next']);
     expect(segment(0).style.animationDuration).toBe('5000ms');
     expect(segment(0).style.animationPlayState).toBe('paused');
     await shown();
     expect(segment(0).style.animationPlayState).toBe('running');
     await advance(5000);
     expect(segment(1).style.animationPlayState).toBe('paused');
-    expect(states()).toEqual(['seen', 'playing']);
+    expect(segmentStates()).toEqual(['seen', 'playing']);
     await shown();
     await advance(5000);
     expect(segment(0).style.animationPlayState).toBe('paused');
@@ -1472,7 +1470,6 @@ describe('a video', () => {
   });
 
   describe('its circle', () => {
-    const circle = () => story().querySelector('[data-circle]');
     const circleOf = () => circle()?.getAttribute('data-circle');
 
     async function gone() {
@@ -1939,6 +1936,7 @@ describe('a Live Photo', () => {
     await user().click(middle());
 
     expect(showing()).toBe(preview(ids.b2025));
+    expect(circle()).toBeNull();
   });
 
   it('pauses while held before its photo shows, playing nothing, and plays on when released', async () => {
@@ -2296,7 +2294,7 @@ describe('a Live Photo', () => {
       await fire('ended');
 
       expect(segment(0).style.animationPlayState).toBe('running');
-      expect(story().querySelector('[data-circle]')).toBeNull();
+      expect(circle()).toBeNull();
       await advance(2999);
       expect(showing()).toBe(preview(ids.a2025));
       await advance(1);
@@ -3225,14 +3223,13 @@ describe('moving through a story', () => {
   it('goes to the next memory and back with the Next and Previous buttons', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
-    const progress = () => [0, 1].map((index) => segment(index).getAttribute('data-state'));
 
     await user().click(button('Next'));
     expect(showing()).toBe(preview(ids.b2025));
-    expect(progress()).toEqual(['seen', 'playing']);
+    expect(segmentStates()).toEqual(['seen', 'playing']);
     await user().click(button('Previous'));
     expect(showing()).toBe(preview(ids.a2025));
-    expect(progress()).toEqual(['playing', 'next']);
+    expect(segmentStates()).toEqual(['playing', 'next']);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -3347,6 +3344,7 @@ describe('moving through a story', () => {
     ).toEqual(['Previous', 'Next', 'Pause', 'Close', 'Star', 'Like', 'Hide']);
     await user().click(middle());
     expect(showing()).toBe(preview(ids.b2025));
+    expect(circle()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -4426,13 +4424,14 @@ describe('starring, liking and hiding', () => {
   });
 
   it.each([
-    ['a tap on an edge', () => user().click(button('Next'))],
-    ['a tap in the middle', () => user().click(middle())],
-    ['a swipe', () => swipe(-200, 0)],
-  ])('plays on from the next memory after %s once a star paused it', async (_, move) => {
+    ['a tap on an edge', 'Star', () => user().click(button('Next'))],
+    ['a tap in the middle', 'Star', () => user().click(middle())],
+    ['a swipe', 'Star', () => swipe(-200, 0)],
+    ['a tap on an edge', 'Like', () => user().click(button('Next'))],
+  ])('plays on from the next memory after %s once %s paused it', async (_, reaction, move) => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();
-    await user().click(button('Star'));
+    await user().click(button(reaction));
 
     await move();
     await shown();
@@ -5342,6 +5341,7 @@ describe('a burst', () => {
     await user().click(middle());
 
     expect(showing()).toBe(preview(ids.b2025));
+    expect(circle()).toBeNull();
     expect(button('Pause')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
     expect(opened).toEqual([]);

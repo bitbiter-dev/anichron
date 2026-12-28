@@ -2,17 +2,9 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { assetsOfDay, bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
-import { anyTodayCard, hiddenName, memoryName, text } from './locale';
-import {
-  actionPill,
-  boxOf,
-  button,
-  expectOneCentreLine,
-  freezeClock,
-  memory,
-  story,
-  today,
-} from './story';
+import { boxOf, expectOneCentreLine } from './layout';
+import { anyText, anyTodayCard, blank, hiddenName, memoryName, text } from './locale';
+import { actionPill, button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
 
 type Asset = components['schemas']['AssetDto'];
@@ -26,14 +18,18 @@ const ownUser = () => hideUser(test.info().project.name);
 
 const kiteInStory = memoryName('photo', 2025, 1, 2);
 
-async function openStory(page: Page, shown: string) {
-  await page.goto(storyOf2025);
+async function pauseOn(page: Page, shown: string) {
   await expect(memory(page, shown)).toBeVisible();
   await freezeClock(page);
   await button(page, text('viewer.pause')).click();
   await expect(button(page, text('viewer.play'))).toBeVisible();
   await page.clock.resume();
   await expect(memory(page, shown)).toBeVisible();
+}
+
+async function openStory(page: Page, shown: string) {
+  await page.goto(storyOf2025);
+  await pauseOn(page, shown);
 }
 
 const interactionSaved = (page: Page) =>
@@ -93,7 +89,7 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await press(page, story(page), text('story.hide'));
   const toast = page.getByRole('alertdialog');
   await expect
-    .poll(async () => (await boxOf(actionPill(story(page)))).top - (await boxOf(toast)).bottom)
+    .poll(async () => (await boxOf(actionPill(story(page)))).y - (await boxOf(toast)).bottom)
     .toBeGreaterThan(0);
 
   await openStory(page, memoryName('burst', 2025, 1, 1));
@@ -114,9 +110,10 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
 
   await kite.click();
   const viewer = page.getByRole('dialog', { name: text('hidden.title') });
-  await expectOneCentreLine(viewer.locator('p').first(), [
-    viewer.getByRole('button', { name: text('viewer.close'), exact: true }),
-  ]);
+  await expectOneCentreLine(
+    viewer.getByText(anyText('hidden.caption', { taken: blank, hidden: blank })),
+    [viewer.getByRole('button', { name: text('viewer.close'), exact: true })],
+  );
   await press(page, viewer, text('hidden.unhide'));
   await page.reload();
   await expect(page.getByText(text('library.empty'))).toBeVisible();
@@ -138,7 +135,7 @@ test('a star and a like are still there when the story is opened again', async (
   await button(page, text('viewer.close')).click();
   await expect(story(page)).toBeHidden();
   await page.getByRole('link', { name: anyTodayCard('15 Jun') }).click();
-  await expect(memory(page, kiteInStory)).toBeVisible();
+  await pauseOn(page, kiteInStory);
   await expectPressed(true);
 
   await openStory(page, kiteInStory);

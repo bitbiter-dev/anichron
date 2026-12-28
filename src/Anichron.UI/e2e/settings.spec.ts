@@ -1,14 +1,9 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, fillInSignIn, mediaUser, signInPage } from './accounts';
+import { boxOf } from './layout';
 import { germanText, startingWith, text } from './locale';
 import { expect, test } from './test';
-
-const boxOf = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error('It has no box.');
-  return box;
-};
 
 async function save(page: Page, setting: string, change: () => Promise<unknown>) {
   const saved = page.waitForResponse(
