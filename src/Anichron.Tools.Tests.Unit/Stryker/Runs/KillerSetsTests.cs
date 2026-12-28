@@ -34,11 +34,13 @@ public sealed class KillerSetsTests
         => Holds(Of(Mutant("Killed", ["1", "3", "2"], "1", "2", "3", "4")), ["BarTests.cs", "FooTests.cs"]);
 
     [Fact]
-    public void ASetThatContainsAnother_IsLeftOut_AndEqualOnesAreKeptOnce()
+    public void EachDistinctSet_IsKept_ThoughItContainsAnother()
         => Holds(
             Of(Mutant("Killed", ["1", "3"]), Mutant("Killed", ["2"]), Mutant("Killed", ["1"]), Mutant("Killed", ["3", "4"]), Mutant("Killed", ["1", "4", "3"])),
+            ["BarTests.cs", "FooTests.cs"],
             ["FooTests.cs"],
-            ["BarTests.cs", "ZooTests.cs"]);
+            ["BarTests.cs", "ZooTests.cs"],
+            ["BarTests.cs", "FooTests.cs", "ZooTests.cs"]);
 
     [Fact]
     public void ATimedOutMutant_HasEachFileThatCoversItAsASet()
@@ -49,7 +51,7 @@ public sealed class KillerSetsTests
     {
         var bare = new JsonObject { ["id"] = "1", ["status"] = "Timeout" };
 
-        Holds(Of(Mutant("Killed", ["1"]), bare), Array.Empty<string>());
+        Holds(Of(Mutant("Killed", ["1"]), bare), ["FooTests.cs"], []);
     }
 
     [Theory]
