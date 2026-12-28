@@ -24,16 +24,20 @@ internal static class XmpPacket
 
     private static string? TextOf(ReadOnlySpan<byte> xmp, string propertyNamespace, string name, bool orAttribute)
     {
+        string? found = null;
         try
         {
             using var text = new StringReader(Encoding.UTF8.GetString(xmp[Math.Max(xmp.IndexOf((byte)'<'), 0)..]));
             using var reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
-            return reader.ReadToFollowing("RDF", rdfNamespace) ? TextInRdf(reader, propertyNamespace, name, orAttribute) : null;
+            if (reader.ReadToFollowing("RDF", rdfNamespace))
+                found = TextInRdf(reader, propertyNamespace, name, orAttribute);
         }
         catch (XmlException)
         {
-            return null;
+            // A malformed packet has no property.
         }
+
+        return found;
     }
 
     private static string? TextInRdf(XmlReader reader, string propertyNamespace, string name, bool orAttribute)

@@ -43,8 +43,7 @@ internal sealed class HeifMetadataItems
             return null;
 
         var (offset, length) = places.MinBy(extent => extent.Offset);
-        var fileLength = (ulong)stream.Length;
-        if (offset > fileLength || length > fileLength - offset)
+        if ((UInt128)offset + length > (ulong)stream.Length)
             return null;
 
         stream.Position = (long)offset;
@@ -59,8 +58,8 @@ internal sealed class HeifMetadataItems
     {
         if (item is [(byte)'M', (byte)'M', ..] or [(byte)'I', (byte)'I', ..])
             return item;
-        return BinaryPrimitives.TryReadUInt32BigEndian(item, out var offset) && offset <= (uint)(item.Length - exifOffsetLength)
-            ? item[(exifOffsetLength + (int)offset)..]
+        return BinaryPrimitives.TryReadUInt32BigEndian(item, out var offset)
+            ? item[(int)Math.Min((long)offset + exifOffsetLength, item.Length)..]
             : [];
     }
 

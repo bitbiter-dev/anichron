@@ -128,6 +128,11 @@ public sealed class HeifPrimaryItemTests
         => CodedSize(Heif(Pitm(1), Box("iprp", Properties(Irot(1)), Ipma(Entry(1, 0x82), Entry(2, 0x82), Entry(1, 0x83))))).Should().BeNull();
 
     [Fact]
+    public void Read_EntryPastTheDeclaredCount_IsLeftOut()
+        => CodedSize(Heif(Pitm(1), Box("iprp", Properties(Irot(1)), FullBox("ipma", 0, 0, UInt32(1), Entry(1, 0x82), Entry(1, 0x83)))))
+            .Should().Be(new HeifSize(64, 32));
+
+    [Fact]
     public void Read_SizeOfAnotherItem_IsNotThePrimarys()
         => CodedSize(Heif(Pitm(2), Box("iprp", Properties(Irot(1)), Ipma(Entry(1, 0x82), Entry(2, 0x83))))).Should().BeNull();
 

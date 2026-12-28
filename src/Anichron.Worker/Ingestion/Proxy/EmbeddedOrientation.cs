@@ -20,7 +20,8 @@ internal static class EmbeddedOrientation
 
     /// <summary>The orientation an XMP packet has as an element of its description; null when it has none.</summary>
     /// <param name="xmp">The packet. It is read as UTF-8 whatever it declares, as Magick reads it.</param>
-    public static uint? OfXmp(ReadOnlySpan<byte> xmp) => Number(Encoding.UTF8.GetBytes(XmpPacket.Element(xmp, tiffNamespace, "Orientation") ?? ""));
+    public static uint? OfXmp(ReadOnlySpan<byte> xmp)
+        => XmpPacket.Element(xmp, tiffNamespace, "Orientation") is { } orientation ? Number(Encoding.UTF8.GetBytes(orientation)) : null;
 
     /// <summary>The number a text property holds; null when it is none.</summary>
     /// <param name="text">The property's text.</param>

@@ -108,6 +108,8 @@ public sealed class ImageCompletenessTests
     [InlineData("FFC4 000B 08 FFFF FFFF 01 011100 ", 21)]
     [InlineData("FFC8 000B 08 FFFF FFFF 01 011100 ", 21)]
     [InlineData("FFCC 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFDB 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFE0 000B 08 FFFF FFFF 01 011100 ", 21)]
     [InlineData("FFD0 ", 21)]
     [InlineData("FFC2 0006 08 FFFF FF ", 21)]
     public void EnsureJpeg_AsManyScansAsThePictureMayHave_Passes(string frames, int scans)

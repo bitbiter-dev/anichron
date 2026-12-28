@@ -19,7 +19,6 @@ internal sealed class PictureDirectories
 {
     private const byte iptcMarker = 0x1C;
     private const int iptcHeader = 5;
-    private const int longIptcLength = 0x8000;
 
     private readonly Dictionary<Type, Directory> directories = [];
 
@@ -107,12 +106,12 @@ internal sealed class PictureDirectories
     {
         tag = 0;
         value = default;
-        if (iptc.Length < iptcHeader || iptc[0] != iptcMarker)
+        if (iptc is not [iptcMarker, _, _, _, _, ..])
             return false;
 
         tag = BinaryPrimitives.ReadUInt16BigEndian(iptc[1..]);
-        var length = BinaryPrimitives.ReadUInt16BigEndian(iptc[3..]);
-        if (length >= longIptcLength || length > iptc.Length - iptcHeader)
+        var length = BinaryPrimitives.ReadInt16BigEndian(iptc[3..]);
+        if (length < 0 || length > iptc.Length - iptcHeader)
             return false;
 
         value = iptc.Slice(iptcHeader, length);

@@ -57,6 +57,6 @@ internal sealed class ExifFields(bool withPhotoshop) : ExifTiffHandler([], exifS
     private static bool IsApples(in TiffReaderContext context, int valueOffset, int byteCount)
     {
         var header = "Apple iOS\0"u8;
-        return byteCount >= header.Length && header.SequenceEqual(context.Reader.GetBytes(valueOffset, header.Length));
+        return header.SequenceEqual(context.Reader.GetBytes(valueOffset, Math.Min(byteCount, header.Length)));
     }
 }

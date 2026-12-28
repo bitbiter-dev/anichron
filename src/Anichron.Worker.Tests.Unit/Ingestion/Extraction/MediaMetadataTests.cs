@@ -114,9 +114,19 @@ public sealed class MediaMetadataTests
     public void Read_ExifWithAThumbnailDirectory_LeavesItOut()
     {
         var block = Block(Text(Make, "One"));
-        BitConverter.GetBytes(8 + 2 + 12 + 4 + 4).CopyTo(block, 8 + 2 + 12);
+        BitConverter.GetBytes(block.Length).CopyTo(block, 8 + 2 + 12);
 
         Read(WholeJpeg(ExifSegment([.. block, .. Block(Text(Make, "Two"))[8..]]))).Should().ContainSingle().Which.Should().BeOfType<ExifIfd0Directory>();
+    }
+
+    [Fact]
+    public void Read_ExifWithARawFilesMarker_KeepsNoField()
+    {
+        const byte panasonic = 0x55;
+        var block = Block(Text(Make, "One"));
+        block[2] = panasonic;
+
+        Read(WholeJpeg(ExifSegment(block))).SelectMany(directory => directory.Tags).Should().BeEmpty();
     }
 
     [Fact]
@@ -370,6 +380,10 @@ public sealed class MediaMetadataTests
             .Should().Be((typeof(GifHeaderDirectory), 40, 30));
 
     [Fact]
+    public void Read_GifWithoutItsTrailer_IsRead()
+        => XmpDay(Read(GifWith(XmpDated(Day))[..^1])).Should().Be(Day);
+
+    [Fact]
     public void Read_GifXmpAfterItsTrailer_IsLeftOut()
         => XmpDay(Read([.. "GIF89a"u8, 40, 0, 30, 0, 0, 0, 0, 0x3B, .. GifWith(XmpDated(Day))[13..]])).Should().BeNull();
 
@@ -399,6 +413,10 @@ public sealed class MediaMetadataTests
         => MakeOf(Read(WebpParts.Riff(WebpParts.Chunk("EXIF", [.. Encoding.ASCII.GetBytes(header), .. Block(Text(Make, "One"))])))).Should().Be("One");
 
     [Fact]
+    public void Read_WebpExif_KeepsOnlyTheFieldsTheWorkerUses()
+        => Tags<ExifIfd0Directory>(Read(WebpParts.Riff(WebpParts.Chunk("EXIF", Block(Text(Make, "One"), Text(305, "Editor")))))).Should().Equal(Make);
+
+    [Fact]
     public void Read_WebpCutInAChunk_KeepsWhatIsBefore()
         => MakeOf(Read(WebpParts.Riff(WebpParts.Chunk("EXIF", Block(Text(Make, "One"))), [.. "XMP "u8, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]))).Should().Be("One");
 
@@ -426,6 +444,10 @@ public sealed class MediaMetadataTests
     [Fact]
     public void Read_Tiff_IsReadAsExif()
         => MakeOf(Read(Block(Text(Make, "One")))).Should().Be("One");
+
+    [Fact]
+    public void Read_TiffWithPhotoshopBlocks_ReadsThem()
+        => XmpDay(Read(Block(Bytes(Photoshop, PngParts.Photoshop(1060, Even(XmpDated(Day))))))).Should().Be(Day);
 
     [Fact]
     public void Read_TiffMarkedAsACanonOriginal_IsReadAsATiff()
