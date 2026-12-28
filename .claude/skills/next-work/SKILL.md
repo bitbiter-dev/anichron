@@ -15,7 +15,7 @@ A read-only report. The skill changes no label, comment or issue: what to do wit
 | a milestone or epic | `--milestone '<exact title>'` |
 | a kind of work, or what is blocked or mislabelled | `--table <name>`: the names, and what each prints, are `Sections` in `src/Anichron.Tools/NextWork/Report.cs` |
 
-High priority and In progress ignore `--release` and `--milestone`, and No release label ignores `--release`.
+A high-priority issue in progress, or such a sub-issue of a high-priority parent, is listed at the top of In progress, not under High priority. High priority and In progress ignore `--release` and `--milestone`, and No release label ignores `--release`.
 
 No filter in the request means no flag. Example: "alpha, triage only" is `--release alpha --table grilling`.
 

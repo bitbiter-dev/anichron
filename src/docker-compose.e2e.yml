@@ -5,11 +5,11 @@
 # PostgreSQL on tmpfs so every run starts from an empty
 # database. One Worker serves every user; it ingests the made-up
 # library in Anichron.UI/e2e/media/mira (E2E_LIBRARY: another
-# one, scripts/readme-screenshots.sh) and the copies of it that
-# global setup writes into Anichron.UI/e2e/media/run, one per
-# browser project (e2e/hide.spec.ts). Both are mounted read-only
-# at the same path in the API and the Worker, and ingested once
-# global setup adds their storage configs. anichron-migrate
+# one, scripts/readme-screenshots.sh) and the copies of it in
+# Anichron.UI/e2e/media/run (docs/architecture/ui-serving.md,
+# "Tests"). Both are mounted read-only at the same path in the
+# API and the Worker, and ingested once their storage configs
+# are added. anichron-migrate
 # migrates and creates the bootstrap admin before the API
 # starts, and global setup reads its temporary password from
 # the log; `--wait` accepts it exiting 0, as it does
