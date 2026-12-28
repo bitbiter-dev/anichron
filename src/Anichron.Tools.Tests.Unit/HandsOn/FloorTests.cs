@@ -79,6 +79,17 @@ public sealed class FloorTests : IDisposable
         Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":["b"],"unanswered":["a"]}]""");
     }
 
+    [Fact]
+    public void AFindingAskedAgain_CountsByItsNewAnswer_OnTheBuildItWasAskedOn()
+    {
+        const string later = "2026-01-02T00:00:00Z";
+        var verifies = $"\"verifies\":\"2026-01-01T00:00:00Z\",{On("abc")}";
+        Report("1", $"{Answered("a", "finding", On("abc"))},{Answered("b", "ok", On("abc"))}");
+        Report("2", $"{Answered("a", "ok", verifies, later)},{Answered("b", "finding", verifies, later)}");
+
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":["b"],"unanswered":[]}]""");
+    }
+
     [Theory]
     [InlineData("abc", "def")]
     [InlineData("abc", null)]

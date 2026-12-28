@@ -16,6 +16,7 @@ public sealed class WizardTests : IAsyncDisposable
     private readonly Timeline timeline = new();
     private readonly FakeHandsOnGit git = new();
     private string checks;
+    private IReadOnlyList<string>? named;
     private string output = "";
     private Display display = Display.Log;
 
@@ -46,8 +47,8 @@ public sealed class WizardTests : IAsyncDisposable
         await using var writer = new StringWriter();
         var settings = new HandsOnSettings(checks, reports, Path.Combine(root, "home"), tick);
         scripted = new ScriptedKeys(keys);
-        var seams = new WizardSeams(scripted, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, timeline.Clock, display);
-        var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, ct), writer, signal);
+        var seams = new WizardSeams(scripted, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, Substitute.For<IHandsOnGitHub>(), timeline.Clock, display);
+        var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, new WizardRequest { Named = named }, ct), writer, signal);
         output = writer.ToString();
         return status;
     }
@@ -295,6 +296,17 @@ public sealed class WizardTests : IAsyncDisposable
         (await RunAsync(Reports("no-area-left"), Resume())).Should().Be(1);
 
         output.Should().EndWith($"q stop> \nhands-on: {file} has no area the checklist still has\n");
+    }
+
+    [Fact]
+    public async Task AResumedRunOfNamedChecks_StopsWhenNoneIsLeft()
+    {
+        var file = await WriteReportAsync(
+            "no-check-left", "20260101T000000Z", /*lang=json,strict*/ """{"device":"phone","scope":"all","checks":["home.gone"],"finished":null,"results":[]}""");
+
+        (await RunAsync(Reports("no-check-left"), Resume())).Should().Be(1);
+
+        output.Should().EndWith($"q stop> \nhands-on: {file} has no check the checklist still has\n");
     }
 
     [Fact]
@@ -1527,6 +1539,71 @@ public sealed class WizardTests : IAsyncDisposable
         (await RunAsync(Reports("invalid"), NewRun())).Should().Be(1);
 
         output.Should().Be("hands-on: duplicate area id session\n");
+    }
+
+    [Fact]
+    public async Task NamedChecks_AreAskedAlone_InTheirAreasFlow()
+    {
+        named = ["home.b", "session.a"];
+
+        (await RunAsync(Reports("named"), $"{Phone}\n{NoBaseline}iOS\nSafari\n" + "\nr\n\n\n\n\n")).Should().Be(0);
+
+        var report = Report(Path.Combine(Reports("named"), "phone"));
+        Answers(report).Should().Be("session.a ok,home.b ok");
+        report["checks"]!.ToJsonString().Should().Be("""["home.b","session.a"]""");
+        ((string)report["scope"]!).Should().Be("all");
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
+        output.Should().Contain("\nSession 1/1 · run 1/2\n").And.Contain("\nHome 1/1 · run 2/2\n")
+            .And.Contain("Tap around: Sign in and out.").And.NotContain("Scope?").And.NotContain("Areas (");
+    }
+
+    [Fact]
+    public async Task ANamedRun_StartsAnew_AndIsResumedWithItsChecks()
+    {
+        named = ["home.a", "home.b"];
+        await UnfinishedAsync("named-resume", day: "01");
+        await RunAsync(Reports("named-resume"), $"{Phone}\n{NoBaseline}iOS\nSafari\n\n\nq");
+        output.Should().NotContain("Unfinished runs");
+        named = null;
+
+        (await RunAsync(Reports("named-resume"), Resume() + "\n\n\n")).Should().Be(0);
+
+        output.Should().Contain("all checks: 1 of 2 answered");
+        Answers(NewReport("named-resume")).Should().Be("home.a ok,home.b ok");
+        output.Should().NotContain("\nSession");
+    }
+
+    [Fact]
+    public async Task OnlyTheDevicesEveryNamedCheckRunsOn_AreOffered()
+    {
+        named = ["home.a", "session.c"];
+
+        await RunAsync(Reports("named-device"), "1\nq");
+
+        output.Should().StartWith("  1 Laptop\nDevice? ");
+    }
+
+    [Theory]
+    [InlineData("there is no check home.z", "home.a", "home.z")]
+    [InlineData("session.d is never asked: its notCovered says why", "session.d")]
+    [InlineData("no device runs all of session.b, session.c", "session.b", "session.c")]
+    public async Task NamedChecksThatCannotBeAsked_StopTheRun(string said, params string[] ids)
+    {
+        named = ids;
+
+        (await RunAsync(Reports("named-wrong"), "")).Should().Be(1);
+
+        output.Should().Be($"hands-on: {said}\n");
+    }
+
+    [Fact]
+    public async Task AReportThatVerifiesAnother_IsNoUnfinishedRun()
+    {
+        await WriteReportAsync("verifying", "20260102T000000Z", /*lang=json,strict*/ """{"device":"phone","scope":"all","verifies":"20260101T000000Z.json","finished":null,"results":[]}""");
+
+        await RunAsync(Reports("verifying"), $"{Phone}\nq");
+
+        output.Should().NotContain("Unfinished runs");
     }
 
     private static JsonNode ResultOf(JsonNode report, string id) => report["results"]!.AsArray().Single(result => (string)result!["id"]! == id)!;

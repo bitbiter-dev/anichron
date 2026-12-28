@@ -18,11 +18,22 @@ internal sealed record HandsOnSettings(string Checks, string Reports, string Hom
 /// <param name="Output">What the maintainer reads.</param>
 /// <param name="Error">Where failures go, each after the tool's name.</param>
 /// <param name="Testbed">The running testbed.</param>
-/// <param name="Git">The checkout, to tell how far the build is behind master.</param>
+/// <param name="Git">The checkout, to tell what the build has.</param>
+/// <param name="GitHub">Tells what became of a finding's issue.</param>
 /// <param name="Clock">Every timestamp.</param>
 /// <param name="Display">How the run's views are shown.</param>
 internal sealed record WizardSeams(
-    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock, Display Display);
+    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, IHandsOnGitHub GitHub, TimeProvider Clock, Display Display);
+
+/// <summary>What the wizard was started for: a run it asks the maintainer about, unless it names checks or findings.</summary>
+internal sealed record WizardRequest
+{
+    /// <summary>The ids of the only checks to ask, in a new run.</summary>
+    public IReadOnlyList<string>? Named { get; init; }
+
+    /// <summary>The findings to ask again, in place of a run.</summary>
+    public VerifyRequest? Verify { get; init; }
+}
 
 /// <summary>
 /// The hands-on wizard: walks the maintainer through the checks on one device, against the running testbed, and
@@ -32,7 +43,8 @@ internal sealed record WizardSeams(
 /// <para>
 /// A run asks for the device, then resumes one of its unfinished reports (<see cref="UnfinishedRuns"/>) or starts a new
 /// one. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and its answers.
-/// A new run asks for the scope (<see cref="Scope"/>), the areas, and the OS and browser versions, offering the device's last. Either
+/// A new run asks for the scope (<see cref="Scope"/>), the areas, and the OS and browser versions, offering the device's
+/// last; one started for named checks offers only the devices they all run on, and asks for neither scope nor areas. Either
 /// way, <see cref="TestbedPreflight"/> gets the testbed ready first. An area the run leaves out is not shown, set up or
 /// recorded.
 /// </para>
@@ -67,19 +79,22 @@ internal sealed partial class Wizard
     private readonly TestbedPreflight preflight;
     private readonly ReportFolder reports;
     private readonly List<string> notices = [];
+    private readonly WizardRequest request;
     private RunReport? resumable;
     private Leg? toReset;
     private bool resetFailed;
 
-    private Wizard(Checklist checklist, HandsOnSettings settings, WizardSeams seams, Prompts prompts)
+    private Wizard(Checklist checklist, HandsOnSettings settings, WizardSeams seams, Prompts prompts, WizardRequest request)
     {
-        (this.checklist, this.settings, this.seams, this.prompts) = (checklist, settings, seams, prompts);
+        (this.checklist, this.settings, this.seams, this.prompts, this.request) = (checklist, settings, seams, prompts, request);
         commands = new TestbedCommands(seams.Testbed, prompts, seams.Output);
         preflight = new TestbedPreflight(prompts, seams.Keys, seams.Testbed, commands, seams.Git);
         reports = new ReportFolder(settings.Reports);
     }
 
     private static Choice Finding => new('f', AnswerKinds.Finding);
+
+    private static Choice StillThere => new('f', AnswerKinds.Verifying(AnswerKinds.Finding));
 
     private static Choice SameAs => new('=', "same as");
 
@@ -108,15 +123,16 @@ internal sealed partial class Wizard
     /// <summary>Runs the wizard and returns its exit code: 0 done or quit, 1 a reset failed.</summary>
     /// <param name="settings">Where it reads and writes.</param>
     /// <param name="seams">What it talks to.</param>
+    /// <param name="request">What it was started for.</param>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">A step failed, or a file could not be read or written.</exception>
-    public static async Task<int> RunAsync(HandsOnSettings settings, WizardSeams seams, CancellationToken ct)
+    /// <exception cref="ToolStopException">A step failed, a file could not be read or written, or a named check can't be asked.</exception>
+    public static async Task<int> RunAsync(HandsOnSettings settings, WizardSeams seams, WizardRequest request, CancellationToken ct)
     {
         try
         {
             var checklist = await Checks.ReadAsync(settings.Checks, seams.Testbed, ct);
             var prompts = new Prompts(seams.Keys, seams.Output, Tick(settings.Tick ?? "1"), seams.Display);
-            return await new Wizard(checklist, settings, seams, prompts).RunAsync(ct);
+            return await new Wizard(checklist, settings, seams, prompts, request).RunAsync(ct);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -157,19 +173,46 @@ internal sealed partial class Wizard
         return resetFailed ? 1 : 0;
     }
 
-    private static string ResumeHint(RunReport report) => $"Run scripts/hands-on.sh again to resume {report.Path}.\n";
+    private string ResumeHint(RunReport report) => $"Run scripts/hands-on.sh{VerifyArguments(report)} again to resume {report.Path}.\n";
+
+    private string VerifyArguments(RunReport report)
+    {
+        if (report.Verifies is not { } verified)
+            return "";
+        var all = request.Verify!.All ? " --all" : "";
+        return $" verify {Path.Combine(report.Folder, verified)}{all}";
+    }
 
     private async Task WalkAsync(CancellationToken ct)
     {
-        var device = await prompts.PickAsync("Device?", checklist.Devices, device => device.Name, ct);
-        var unfinished = await new UnfinishedRuns(prompts, reports, checklist.Areas, seams.Clock).PickAsync(device.Id, ct);
+        if (request.Verify is null)
+        {
+            await WalkRunAsync(ct);
+            return;
+        }
+
+        if (await new Verification(checklist, reports, prompts, preflight, seams).PlanAsync(request.Verify, ct) is not { } plan)
+            return;
+        resumable = plan.Continued ?? await NewReportAsync(plan.Run, ct);
+        await WalkLegsAsync(resumable, plan.Legs, ct);
+    }
+
+    private async Task WalkRunAsync(CancellationToken ct)
+    {
+        var named = request.Named;
+        var device = await prompts.PickAsync("Device?", named is null ? checklist.Devices : DevicesOf(named), device => device.Name, ct);
+        var unfinished = named is not null ? null : await new UnfinishedRuns(prompts, reports, checklist.Areas, seams.Clock).PickAsync(device.Id, ct);
         var history = new History(reports.Of(device.Id));
         var (report, selection) = unfinished is null
             ? await StartAsync(device, history, ct)
             : (unfinished, await ResumeAsync(unfinished, device, history, ct));
-        var legs = selection.Plan(checklist);
+        await WalkLegsAsync(report, selection.Plan(checklist), ct);
+    }
+
+    private async Task WalkLegsAsync(RunReport report, IReadOnlyList<Leg> legs, CancellationToken ct)
+    {
         var walk = new Walk(new RunAnswers(seams.Testbed, seams.Clock, notices.Add, report, legs), seams.Display.Ink);
-        foreach (var leg in legs.Where(leg => leg.IsOwnStart && !walk.Answers.IsOver(leg)))
+        foreach (var leg in legs.Where(leg => leg.Condition is null && !walk.Answers.IsOver(leg)))
             await RunLegAsync(walk, leg, ct);
         foreach (var condition in checklist.Conditions)
             await RunPassAsync(walk, condition, [.. legs.Where(leg => leg.Condition == condition && !walk.Answers.IsOver(leg))], ct);
@@ -178,17 +221,40 @@ internal sealed partial class Wizard
         await prompts.SayAsync(Ending(report));
     }
 
+    private List<Device> DevicesOf(IReadOnlyList<string> checkIds)
+    {
+        var checks = checkIds.Select(id => checklist.Areas.SelectMany(area => area.Checks).FirstOrDefault(check => check.Id == id)
+            ?? throw new ToolStopException($"there is no check {id}")).ToList();
+        if (checks.Find(check => check.NotCovered) is { } never)
+            throw new ToolStopException($"{never.Id} is never asked: its notCovered says why");
+        var devices = checklist.Devices.Where(device => checks.TrueForAll(check => check.Devices.Contains(device.Id))).ToList();
+        return devices.Count > 0 ? devices : throw new ToolStopException($"no device runs all of {string.Join(", ", checkIds)}");
+    }
+
     private async Task<(RunReport Report, Selection Selection)> StartAsync(Device device, History history, CancellationToken ct)
     {
         var build = await preflight.NewRunAsync(ct);
-        var scope = await prompts.PickAsync("Scope?", Scope.All, scope => scope.Label, ct);
-        var everyArea = new Selection(device.Id, scope, null, history);
-        var selection = everyArea with { AreaIds = await PickAreasAsync(everyArea, ct) };
-        var last = reports.Of(device.Id) is [.., var newest] ? newest : null;
+        var selection = request.Named is { } named
+            ? new Selection(device.Id, Scope.Every, null, history) { CheckIds = named }
+            : await PickSelectionAsync(device, history, ct);
+        var run = new RunDetails(device, selection.Scope.Name, build) { Areas = selection.AreaIds, Checks = selection.CheckIds };
+        resumable = await NewReportAsync(run, ct);
+        return (resumable, selection);
+    }
+
+    private async Task<RunReport> NewReportAsync(RunDetails run, CancellationToken ct)
+    {
+        var last = reports.Of(run.Device.Id) is [.., var newest] ? newest : null;
         var os = await prompts.AskAsync("OS and version?", last?.Os ?? "", ct);
         var browser = await prompts.AskAsync("Browser and version (or the app)?", last?.Browser ?? "", ct);
-        resumable = reports.Start(new RunDetails(device, scope.Name, selection.AreaIds, os, browser, build), RunReport.Now(seams.Clock));
-        return (resumable, selection);
+        return reports.Start(run, os, browser, RunReport.Now(seams.Clock));
+    }
+
+    private async Task<Selection> PickSelectionAsync(Device device, History history, CancellationToken ct)
+    {
+        var scope = await prompts.PickAsync("Scope?", Scope.All, scope => scope.Label, ct);
+        var everyArea = new Selection(device.Id, scope, null, history);
+        return everyArea with { AreaIds = await PickAreasAsync(everyArea, ct) };
     }
 
     private async Task<IReadOnlyList<string>?> PickAreasAsync(Selection everyArea, CancellationToken ct)
@@ -206,10 +272,12 @@ internal sealed partial class Wizard
         var areas = report.Areas?.Intersect(checklist.Areas.Select(area => area.Id)).ToList();
         if (areas is { Count: 0 })
             throw new ToolStopException($"{report.Path} has no area the checklist still has");
+        if (report.Checks?.Intersect(checklist.Areas.SelectMany(area => area.Checks).Select(check => check.Id)).Any() == false)
+            throw new ToolStopException($"{report.Path} has no check the checklist still has");
         resumable = report;
         await prompts.SayAsync($"Resuming {report.Path} ({scope.Name}{(areas is null ? "" : $"; {string.Join(", ", areas)}")}).\n");
         await preflight.ResumeAsync(report.Build, ct);
-        return new Selection(device.Id, scope, areas, history);
+        return new Selection(device.Id, scope, areas, history) { CheckIds = report.Checks };
     }
 
     private static string Ending(RunReport report)
@@ -260,7 +328,7 @@ internal sealed partial class Wizard
             if (toReset is null && !await SetUpAsync(leg, ct))
                 return false;
             var entry = walk.Answers.EntriesOf(leg)[walk.Answers.NextIn(leg)];
-            if (!await OpenStepAsync(walk, leg, leg.StepAt(leg.PositionOf(entry.Check.Id)), ct))
+            if (!await OpenStepAsync(walk, leg, leg.StepAt(leg.PositionOf(entry.Check.Key)), ct))
                 return false;
             await AskCheckAsync(walk, entry, ct);
         }
@@ -381,12 +449,12 @@ internal sealed partial class Wizard
     private async Task VisitAsync(Walk walk, Entry? visited, CancellationToken ct)
     {
         while (visited is not null)
-            visited = await (visited.IsAnythingElse ? VisitAnythingElseAsync(walk, visited, ct) : VisitCheckAsync(walk, visited, ct));
+            visited = await (visited.IsAddition ? VisitAnythingElseAsync(walk, visited, ct) : VisitCheckAsync(walk, visited, ct));
     }
 
     private async Task<Entry?> VisitCheckAsync(Walk walk, Entry entry, CancellationToken ct)
     {
-        var (leg, step) = (entry.Leg, entry.Leg.StepAt(entry.Leg.PositionOf(entry.Check.Id)));
+        var (leg, step) = (entry.Leg, entry.Leg.StepAt(entry.Leg.PositionOf(entry.Check.Key)));
         var shown = walk.IsAt(leg, step) ? walk.Shown! : await ReadStepAsync(leg, step, ct);
         var question = walk.Answers.QuestionOf(entry, shown.Commands);
         return await AskAsync(
@@ -425,7 +493,9 @@ internal sealed partial class Wizard
     }
 
     private static IReadOnlyList<Choice> CheckKeys(Walk walk, Entry entry, ShownStep shown)
-        => [Choice.Enter(AnswerKinds.Ok), .. FindingKeys(walk, entry), Skip, .. StepKeys(shown)];
+        => entry.Check.Verifies is null
+            ? [Choice.Enter(AnswerKinds.Ok), .. FindingKeys(walk, entry), Skip, .. StepKeys(shown)]
+            : [Choice.Enter(AnswerKinds.Verifying(AnswerKinds.Ok)), StillThere, Skip, .. StepKeys(shown)];
 
     private static IReadOnlyList<Choice> FindingKeys(Walk walk, Entry entry)
         => walk.Answers.FindingsBeside(entry).Count > 0 ? [Finding, SameAs] : [Finding];
@@ -587,7 +657,7 @@ internal sealed partial class Wizard
         IReadOnlyList<string> images = [];
         IReadOnlyList<Func<Task<bool>>> steps = choice switch
         {
-            _ when choice == Finding => [FindingAsync, ImagesAsync],
+            _ when choice == Finding || choice == StillThere => [FindingAsync, ImagesAsync],
             _ when choice == SameAs => [SameAsAsync],
             _ when choice == Skip => [ReasonAsync],
             _ => [],

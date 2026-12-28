@@ -5604,6 +5604,25 @@ describe('a burst', () => {
       expect(place()).toBe('/');
     });
 
+    it('leaves for Home when its last frame is hidden after its frames were opened and closed before', async () => {
+      years = [yearGroup(2025, frame(ids.a2025, 0))];
+      await storyOverHome();
+      await openDetails();
+      await user().click(returnButton());
+      await browserTraversal();
+      await openDetails();
+      await user().click(detailsButton('Hide'));
+      await user().click(detailsButton('Hide'));
+
+      await user().click(detailsButton('Hide'));
+      await browserTraversal();
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: storyName })).toBeNull();
+      });
+      expect(place()).toBe('/');
+    });
+
     it('leaves its history alone when a memory that is no burst is hidden', async () => {
       await storyOverHome();
       await user().click(button('Next'));

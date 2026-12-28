@@ -12,7 +12,7 @@ export function useTabGo(tabs: readonly Pick<BarItem, 'to' | 'pushes'>[]) {
   const pushing = tabs.some(({ to, pushes }) => pushes && to === pathname);
   const go = ({ to, search }: TabDestination) => {
     if (pushing) void router.navigate({ to, search });
-    else if (pathname !== to) back.to(to, router.buildLocation({ to, search }).href);
+    else if (pathname !== to) back.to(router.buildLocation({ to, search }).href);
   };
   const tap = (tab: TabDestination) => (event: MouseEvent) => {
     if (opensElsewhere(event) || pushing) return;

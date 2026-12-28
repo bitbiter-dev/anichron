@@ -46,6 +46,8 @@ internal static partial class Checks
     /// <param name="area">The area.</param>
     public static Check AnythingElse(Area area) => new(area.Id + anythingElse, area.TapAround, "Anything else?", Blocking: false);
 
+    public static bool IsAnythingElse(string id) => id.EndsWith(anythingElse, StringComparison.Ordinal);
+
     /// <summary>Reads the index and the area files beside it, once they break no rule.</summary>
     /// <param name="path">The index.</param>
     /// <param name="testbed">Lists the commands and cases a step and its checks may name.</param>
@@ -240,7 +242,7 @@ internal static partial class Checks
             yield return $"{where}: no blocking on it, its step or its area";
         if (check is JsonObject fields && fields.TryGetPropertyValue("needs", out var needs) && (needs is null || known.Conditions.All(condition => condition.Id != Text(needs))))
             yield return $"{where}: unknown condition {Text(needs) ?? "null"}";
-        if (id?.EndsWith(anythingElse, StringComparison.Ordinal) == true)
+        if (id is not null && IsAnythingElse(id))
             yield return $"{where}: ids ending in {anythingElse} are reserved for anything-else entries";
     }
 

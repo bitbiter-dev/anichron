@@ -2,7 +2,9 @@ using Anichron.Tools.Terminal;
 
 namespace Anichron.Tools.HandsOn;
 
-/// <summary>The menu of a device's unfinished runs: resume or abandon one, or start a new run.</summary>
+/// <summary>
+/// The menu of a device's unfinished runs: resume or abandon one, or start a new run. A report that verifies another is no run.
+/// </summary>
 /// <param name="prompts">What it asks.</param>
 /// <param name="reports">The reports.</param>
 /// <param name="areas">Every area, to count what a run has left.</param>
@@ -20,7 +22,7 @@ internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IRea
         {
             var all = reports.Of(deviceId);
             var history = new History(all);
-            var unfinished = all.Where(report => !report.IsFinished).Reverse().ToList();
+            var unfinished = all.Where(report => !report.IsFinished && report.Verifies is null).Reverse().ToList();
             if (unfinished.Count == 0)
                 return null;
             await prompts.SayAsync("Unfinished runs:\n");
@@ -42,7 +44,7 @@ internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IRea
     private string Line(RunReport report, string deviceId, History history)
     {
         var progress = Scope.Named(report.Scope) is { } scope
-            ? new Selection(deviceId, scope, report.Areas, history).Progress(areas, report.AnsweredIds)
+            ? new Selection(deviceId, scope, report.Areas, history) { CheckIds = report.Checks }.Progress(areas, report.AnsweredKeys)
             : $"{report.Scope}: unknown scope";
         return $"started {report.Started}, {progress}, {TestbedBuild.Named(report.Build)}";
     }
