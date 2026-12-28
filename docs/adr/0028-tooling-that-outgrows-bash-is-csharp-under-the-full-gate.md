@@ -22,12 +22,14 @@ Status: accepted (decided and designed on #1084)
 - **File-based apps (`dotnet run file.cs`):** Stryker.NET cannot mutate them.
 - **A local `dotnet tool`:** a pack and version bump on every change, and a branch's change does not run until the bump.
 - **`dotnet run` from the worktree:** the build output is deleted while a tool that removes its worktree still runs.
-- **A fresh build directory per run:** `obj/` moves with it (`UseArtifactsOutput`), so every run restores and compiles cold.
+- **A build per run:** every run compiles, and waits for the other sessions' builds.
+- **Compiling a kept build through the worktree's `obj/`:** another build writes there without the lock, so its older output could be kept under the new key.
 - **A kept build per worktree:** it needs the same key, use marks and sweep, and every worktree still builds what another has built.
 - **A lower threshold or a whole-project exclusion:** survivors hide in the slack (`docs/mutation-testing.md`, "Why there is no slack").
 
 ## Consequences
 
+- A build restores and compiles cold, in a directory of its own.
 - A file the build starts to read outside the project's folder joins `inputs` in `scripts/tools-build.sh`; otherwise its change is answered with an older build.
 - The assembly names no commit (`Anichron.Tools.csproj`): every commit would be another build.
 - A script that ports its logic deletes its bash tests with it; the C# tests replace them.

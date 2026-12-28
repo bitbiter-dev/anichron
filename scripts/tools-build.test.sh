@@ -33,6 +33,9 @@ cat >"$work/bin/dotnet" <<FAKE
 set -eu
 [ "\$1" != --version ] || exec cat '$work/sdk'
 echo "\$*" >>'$work/built'
+for argument; do
+  case "\$argument" in -p:ArtifactsPath=*) mkdir "\${argument#*=}"; echo "\${argument#*=}" >'$work/artifacts' ;; esac
+done
 while [ "\$1" != -o ]; do shift; done
 if [ -e '$work/during' ]; then
   mv '$work/during' '$work/during.now'
@@ -63,6 +66,8 @@ echo 'tools-build.sh'
 
 first=$(build)
 assert_eq 'the first call builds, and prints a finished build' '1 one' "$(count) $(tail -n 1 "$first")"
+assert_contains 'a build compiles in its own directory' "$builds/building." "$(cat "$work/artifacts")"
+assert_no_path 'and leaves nothing of it in the finished build' "$(dirname "$first")/artifacts"
 assert_eq 'an unchanged checkout gets the same build' "$first 1" "$(build) $(count)"
 assert_eq 'another worktree with the same sources gets it too' "$first 1" "$(build "$work/other") $(count)"
 
@@ -221,5 +226,19 @@ sh -c 'exit 0' &
 dead=$!
 wait "$dead"
 assert_exit 'the pid of a process that has ended is a usage error' 2 'no process' "$repo/scripts/tools-build.sh" "$dead"
+
+cat >"$work/bin/ps" <<'FAKE'
+#!/bin/sh
+echo "$(/bin/ps "$@") ${LC_ALL:-none}"
+FAKE
+chmod +x "$work/bin/ps"
+echo german >"$project/Program.cs"
+german=$(dirname "$(LC_ALL=de_DE.UTF-8 build)")
+expire "$german"
+echo english >"$project/Program.cs"
+LC_ALL=en_US.UTF-8 build >/dev/null
+rm "$work/bin/ps"
+hash -r
+assert_file 'a sweep keeps a build whose user marked it in another locale' "$german/ready"
 
 finish_tests

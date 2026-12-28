@@ -17,7 +17,10 @@
 # A directory gets its key as its name, and loses it, by one rename, so one
 # under a key is whole, also without `ready` (a sweep was stopped). One named
 # building.* is unfinished, abandoned, or serves only the call that built it,
-# because an input changed meanwhile.
+# because an input changed meanwhile or could not be read.
+#
+# A build compiles in its own directory, never through the worktree's obj/,
+# which another build may be writing without this lock.
 #
 # After a build, a sweep removes the builds no live process uses: building.* at
 # once, the others a day after their last use.
@@ -70,18 +73,18 @@ reuse() { mark "$1" 2>/dev/null && touch -c "$1/ready" && [ -e "$1/ready" ]; }
 # in_use <build>: a live process is marked. Removes the marks of ended ones,
 # each moved aside first: its pid's new owner may be replacing it.
 in_use() {
-  local mark used=false
-  for mark in "$1"/users/*; do
-    [ -L "$mark" ] || continue
-    if alive "$(readlink "$mark")"; then
+  local user used=false
+  for user in "$1"/users/*; do
+    [ -L "$user" ] || continue
+    if alive "$(readlink "$user")"; then
       used=true
-    elif ! mv "$mark" "$mark~"; then
+    elif ! mv "$user" "$user~"; then
       used=true
-    elif alive "$(readlink "$mark~")"; then
-      mv "$mark~" "$mark"
+    elif alive "$(readlink "$user~")"; then
+      mv "$user~" "$user"
       used=true
     else
-      rm "$mark~"
+      rm "$user~"
     fi
   done
   $used
@@ -89,24 +92,24 @@ in_use() {
 
 # Runs under the lock.
 sweep() {
-  local build away
-  for build in "$builds"/*; do
-    [ "$build" != "$out" ] || continue
-    case "$build" in
+  local dir away
+  for dir in "$builds"/*; do
+    [ "$dir" != "$out" ] || continue
+    case "$dir" in
       "$builds"/building.*)
-        in_use "$build" || rm -rf "$build"
+        in_use "$dir" || rm -rf "$dir"
         continue
         ;;
     esac
-    if [ -e "$build/ready" ]; then
-      [ -n "$(find "$build/ready" -mmin +1440)" ] || continue
-      rm "$build/ready" || continue
-      if ! in_use "$build"; then
-        away=$(mktemp -d "$builds/building.XXXXXXXX") && mv "$build" "$away/" && rm -rf "$away"
+    if [ -e "$dir/ready" ]; then
+      [ -n "$(find "$dir/ready" -mmin +1440)" ] || continue
+      rm "$dir/ready" || continue
+      if ! in_use "$dir"; then
+        away=$(mktemp -d "$builds/building.XXXXXXXX") && mv "$dir" "$away/" && rm -rf "$away"
         continue
       fi
     fi
-    : >"$build/ready"
+    : >"$dir/ready"
   done
 }
 
@@ -127,11 +130,12 @@ build() {
 
   mkdir "$out/users"
   mark "$out"
-  if ! relay dotnet build src/Anichron.Tools -o "$out" --no-incremental -v quiet -nologo >"$out/build.log" 2>&1; then
+  if ! relay dotnet build src/Anichron.Tools -o "$out" -p:ArtifactsPath="$out/artifacts" -v quiet -nologo >"$out/build.log" 2>&1; then
     cat "$out/build.log" >&2
     rm -rf "$out"
     exit 1
   fi
+  rm -rf "$out/artifacts"
   if [ -n "$key" ] && [ "$(input_key || true)" = "$key" ] && unchanged_since "$out/started"; then
     : >"$out/ready"
     mv "$out" "$builds/$key"
@@ -140,6 +144,7 @@ build() {
   sweep || true
 }
 
+# --locked: this script's own second call, holding the lock.
 locked=false
 if [ "${1:-}" = --locked ]; then
   locked=true
