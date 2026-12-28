@@ -4,8 +4,9 @@ Status: accepted (decided on #536 and #537)
 
 ## Decision
 
-- **Landing:** agents land their own PRs through `scripts/land.sh`, under a lock shared by every worktree on the machine. It merges master, marks the PR ready before pushing, so no draft run follows the ready one (unless the pushed head conflicts with master, which GitHub runs nothing on), waits for `CI gate` and `CodeQL`, and squash-merges without the maintainer's confirmation.
+- **Landing:** agents land their own PRs through `scripts/land.sh`, under a lock shared by every worktree on the machine. It merges master, pushes, marks the PR ready once the draft's own runs on the pushed head exist, waits for `CI gate` and `CodeQL`, and squash-merges without the maintainer's confirmation.
   - The one exception: Renovate's routine PR merges itself, and the maintainer merges its others (ADR 0024).
+- **A failed job ends the landing:** `land.sh` stops at the first one, except a mutation job or one that does not gate (`Lander.StopsTheLanding`). Every stop that makes the PR a draft again also cancels its unfinished CI and CodeQL runs.
 - **Resuming:** a landing stopped after its head passed leaves the PR ready. Run again with nothing to merge in or push, it merges on that pass, since marking the PR ready again would start a new run.
 - **Drafts:** a draft PR runs no CI or CodeQL job. Its gate job passes under the name `Draft, no CI`, so a commit has no `CI gate` until its ready run reports one.
 - **Master:** a push whose tree passed `CI gate` on its PR only publishes images and the UI mutation baseline.
@@ -18,20 +19,24 @@ Status: accepted (decided on #536 and #537)
 - **A skipped required check counts as passed:** a draft whose gate were skipped would satisfy branch protection on the commit it is later marked ready on.
 - **Branch protection counts every check of a required name on the commit:** a failed `CI gate` from a draft's run would block the merge after the ready run passed.
 - **The squash merge of an up-to-date head is the tree its CI tested,** so a second full run on master only repeats it.
+- **A push before the PR is ready starts full CI once, on the commit it lands:** marked ready first, it starts on the old head too, and the push's runs wait until that one has ended. GitHub may read a push's draft state late, so the landing waits for the draft's runs before it marks the PR ready.
 - **Local mutation before landing** keeps each survivor from costing a full CI run.
+- **A failed job already decides the landing:** waiting for the rest of the run, mostly mutation, only holds up the landings behind it. A failed mutation job is the exception: its run shows every survivor in one round.
 
 ## Rejected
 
 - **Turning off the up-to-date requirement:** PRs could merge in parallel, but master would catch conflicts between them only after the merge.
 - **Mutation only in CI:** saves local time, but every survivor costs another full run.
 - **Cancelling a draft's run instead of skipping it:** a cancelled run still bills the minutes it ran.
+- **Marking the PR ready first and force-cancelling the old head's runs:** it still starts runs only to cancel them.
+- **Cancelling from the workflow:** jobs that run a PR's code would need `actions: write`, and it would miss a landing stopped by a signal or its timeout.
 - **A merge queue:** not offered for a repository owned by a user.
 
 ## Consequences
 
 - PRs land one after another; each waits for the one in CI before it.
 - A change that weakens the tests of a file nobody touched is caught by the weekly run, after the merge, unless its PR mutated the whole scope.
+- A second problem that a cancelled job would have shown costs another round, and a cancelled UI mutation run leaves no result to start from.
 - Badges and the Pages reports change weekly, not on every merge.
 - A draft's run still bills its gate job.
 - A passed PR can sit ready outside the lock, so a push to it starts CI unlocked. Only the landing convention keeps others from pushing it; the cost is one extra run.
-- Marking a PR ready before the push starts CI and CodeQL on the old head, which the push's runs cancel after they have billed a few minutes.

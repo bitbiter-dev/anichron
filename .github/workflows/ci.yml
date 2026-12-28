@@ -544,12 +544,12 @@ jobs:
           path: ${{ runner.temp }}/upgrade/
           retention-days: 7
 
-  # One Stryker run per project, in parallel, each against its own unit tests
-  # (ADR 0010). A pull request mutates the files it changed, and runs whole the
-  # projects a change a scoped run cannot see reaches (MutationChanged);
-  # the target projects come from the IsMutationTarget convention, so a new
-  # project is mutated without editing this file. Only a pull request mutates;
-  # the weekly full run sweeps master.
+  # One Stryker run per project, a large one split into shards of whole files,
+  # in parallel, each against its own unit tests (ADR 0010). A pull request
+  # mutates the files it changed, and runs whole the projects a change a scoped
+  # run cannot see reaches (MutationChanged); the target projects come from the
+  # IsMutationTarget convention, so a new project is mutated without editing
+  # this file. Only a pull request mutates; the weekly full run sweeps master.
   mutation-targets:
     name: Mutation targets
     needs: changes
@@ -589,7 +589,7 @@ jobs:
   mutation-project:
     name: Mutation — ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 50
     needs: mutation-targets
     if: needs.mutation-targets.outputs.projects != '[]'
     permissions:
@@ -615,7 +615,7 @@ jobs:
       # The gate is the thresholds in stryker-config.json, all 100. The job
       # fails below them; the Mutation job still merges every report it got.
       - name: Mutation test
-        timeout-minutes: 60
+        timeout-minutes: 40
         env:
           ARGS: ${{ toJSON(matrix.args) }}
         run: |

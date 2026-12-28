@@ -257,7 +257,7 @@ public sealed class LandToolTests : IAsyncDisposable
             signal.Token);
 
         code.Should().Be(Dispatched.SignalCode);
-        events[^1].Should().Be("draft");
+        events.Should().ContainInOrder("draft", "cancel 3");
         ownersAtTheEnd.Should().Be(1);
         scene.Owners.Should().BeEmpty();
     }

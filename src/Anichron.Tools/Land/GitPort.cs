@@ -20,8 +20,6 @@ internal sealed class GitPort(GitCli git) : IGit
 
     public Task<bool> PushAsync(string branch, CancellationToken ct) => git.PushAsync(branch, ct);
 
-    public Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct) => git.MergesCleanlyAsync(sha, ct);
-
     public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => git.IsAncestorOfHeadAsync(sha, ct);
 
     public Task<string?> ShowAsync(string revision, string path, CancellationToken ct) => git.ShowAsync(revision, path, ct);

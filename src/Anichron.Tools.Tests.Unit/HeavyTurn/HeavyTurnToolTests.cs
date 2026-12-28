@@ -87,8 +87,9 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             dotnet "$1" heavy-turn short sh -c 'echo $$ >started; exec sleep 1000' &
             tool=$!
             read -r command <started
-            kill -KILL "$tool" "$command"
+            kill -KILL "$tool"
             wait "$tool" 2>/dev/null
+            kill -KILL "$command"
             dotnet "$1" heavy-turn sweep echo ran 2>&1
             ls .git/anichron-locks/heavy.queue
             """);

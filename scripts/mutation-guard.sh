@@ -158,7 +158,10 @@ names=src/Anichron.Tools/Stryker/ProjectReports.cs
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$names" ] \
     && violations+=("$file: spells a project report's artifact name; take it from scripts/tools.sh mutation-report artifacts or the plan's artifact")
-done < <(cd "$root" && grep -rlF 'mutation-part-' .github/workflows scripts src/Anichron.Tools 2>/dev/null \
+done < <(cd "$root" && {
+  grep -rlF 'mutation-part-' .github/workflows scripts
+  grep -rlF --include='*.cs' 'mutation-part-' src/Anichron.Tools
+} 2>/dev/null \
   | grep -v '\.test\.sh$' | grep -vxF "scripts/$(basename "${BASH_SOURCE[0]}")" | sort || true)
 
 if [ "${#violations[@]}" -gt 0 ]; then

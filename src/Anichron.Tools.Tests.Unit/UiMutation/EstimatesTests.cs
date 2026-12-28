@@ -1,3 +1,4 @@
+using Anichron.Tools.Stryker;
 using Anichron.Tools.UiMutation;
 using System.Text.Json.Nodes;
 
@@ -85,11 +86,11 @@ public sealed class EstimatesTests
     [Fact]
     public void AChangedLine_ReTestsTheMutantsOnIt()
         => Estimates.Of(Baseline(), ["src/a.ts"], Lines("src/a.ts", new LineRange(4, 4)), NoLines)
-            .Should().Equal(new FileEstimate("src/a.ts", 23));
+            .Should().Equal(new FileEstimate("src/a.ts", 23, 46));
 
     [Fact]
     public void ARangeTouchingAMutantsEnds_ReTestsIt()
-        => Estimates.Of(Baseline(), ["src/a.ts"], Lines("src/a.ts", new LineRange(5, 7)), NoLines).Should().Equal(new FileEstimate("src/a.ts", 3));
+        => Estimates.Of(Baseline(), ["src/a.ts"], Lines("src/a.ts", new LineRange(5, 7)), NoLines).Should().Equal(new FileEstimate("src/a.ts", 3, 6));
 
     [Fact]
     public void ARangeBeforeAMutant_ReTestsNoneOfIt()
@@ -101,31 +102,31 @@ public sealed class EstimatesTests
 
     [Fact]
     public void AnIgnoredMutant_IsNeverReTested()
-        => Estimates.Of(Baseline(), ["src/b.ts"], Lines("src/b.ts", LineRange.Whole), NoLines).Should().Equal(new FileEstimate("src/b.ts", 10));
+        => Estimates.Of(Baseline(), ["src/b.ts"], Lines("src/b.ts", LineRange.Whole), NoLines).Should().Equal(new FileEstimate("src/b.ts", 10, 20));
 
     [Fact]
     public void AChangedTest_ReTestsWhatItKilledButNotWhatItOnlyCovered()
-        => OfTests("src/a.test.ts", new LineRange(9, 9)).Should().Equal(new FileEstimate("src/a.ts", 20));
+        => OfTests("src/a.test.ts", new LineRange(9, 9)).Should().Equal(new FileEstimate("src/a.ts", 20, 40));
 
     [Fact]
     public void AChangedTest_ReTestsTheStaticMutantsItKilledAndNoOthers()
-        => OfTests("src/a.test.ts", new LineRange(3, 3)).Should().Equal(new FileEstimate("src/a.ts", 10), new FileEstimate("src/b.ts", 4));
+        => OfTests("src/a.test.ts", new LineRange(3, 3)).Should().Equal(new FileEstimate("src/a.ts", 10, 20), new FileEstimate("src/b.ts", 4, 8));
 
     [Fact]
     public void AChangedTest_ReTestsWhatItCoveredWhenNothingKilledIt()
-        => OfTests("src/other.test.ts", new LineRange(6, 6)).Should().Equal(new FileEstimate("src/a.ts", 3), new FileEstimate("src/b.ts", 6));
+        => OfTests("src/other.test.ts", new LineRange(6, 6)).Should().Equal(new FileEstimate("src/a.ts", 3, 6), new FileEstimate("src/b.ts", 6, 12));
 
     [Fact]
     public void ATest_RunsToTheNextTestsStartLine()
-        => OfTests("src/a.test.ts", new LineRange(8, 8)).Should().Equal(new FileEstimate("src/a.ts", 30), new FileEstimate("src/b.ts", 4));
+        => OfTests("src/a.test.ts", new LineRange(8, 8)).Should().Equal(new FileEstimate("src/a.ts", 30, 60), new FileEstimate("src/b.ts", 4, 8));
 
     [Fact]
     public void ATestBeforeAnother_EndsAtItsStart()
-        => OfTests("src/a.test.ts", new LineRange(7, 7)).Should().Equal(new FileEstimate("src/a.ts", 10), new FileEstimate("src/b.ts", 4));
+        => OfTests("src/a.test.ts", new LineRange(7, 7)).Should().Equal(new FileEstimate("src/a.ts", 10, 20), new FileEstimate("src/b.ts", 4, 8));
 
     [Fact]
     public void TheLastTest_RunsToTheEndOfItsFile()
-        => OfTests("src/a.test.ts", new LineRange(9000, 9000)).Should().Equal(new FileEstimate("src/a.ts", 20));
+        => OfTests("src/a.test.ts", new LineRange(9000, 9000)).Should().Equal(new FileEstimate("src/a.ts", 20, 40));
 
     [Fact]
     public void ALineAboveEveryTest_ChangesNoTest()
@@ -137,7 +138,7 @@ public sealed class EstimatesTests
         var baseline = Baseline();
         baseline["testFiles"]!["src/other.test.ts"]!["tests"] = new JsonArray(Test("2"));
 
-        Estimates.Of(baseline, ["src/a.ts"], NoLines, Lines("src/other.test.ts", new LineRange(1, 1))).Should().Equal(new FileEstimate("src/a.ts", 3));
+        Estimates.Of(baseline, ["src/a.ts"], NoLines, Lines("src/other.test.ts", new LineRange(1, 1))).Should().Equal(new FileEstimate("src/a.ts", 3, 6));
     }
 
     [Fact]
@@ -146,7 +147,7 @@ public sealed class EstimatesTests
         var baseline = Baseline();
         baseline["testFiles"]!["src/a.test.ts"]!["tests"] = new JsonArray(Test("0", 3), Test("1", 3), Test("3", 6));
 
-        Estimates.Of(baseline, ["src/a.ts"], NoLines, Lines("src/a.test.ts", new LineRange(5, 5))).Should().Equal(new FileEstimate("src/a.ts", 30));
+        Estimates.Of(baseline, ["src/a.ts"], NoLines, Lines("src/a.test.ts", new LineRange(5, 5))).Should().Equal(new FileEstimate("src/a.ts", 30, 60));
     }
 
     [Fact]
@@ -161,7 +162,7 @@ public sealed class EstimatesTests
         {
             ["src/a.test.ts"] = [new LineRange(9, 9)],
             ["src/other.test.ts"] = [new LineRange(5, 5)],
-        }).Should().Equal(new FileEstimate("src/a.ts", 33));
+        }).Should().Equal(new FileEstimate("src/a.ts", 33, 66));
     }
 
     [Fact]
@@ -171,7 +172,7 @@ public sealed class EstimatesTests
         baseline["files"]!["src/a.ts"]!["mutants"]![0]!["killedBy"] = new JsonArray("9");
         baseline["files"]!["src/a.ts"]!["mutants"]![1]!.AsObject().Remove("killedBy");
 
-        Estimates.Of(baseline, ["src/a.ts"], NoLines, NoLines).Should().Equal(new FileEstimate("src/a.ts", 2));
+        Estimates.Of(baseline, ["src/a.ts"], NoLines, NoLines).Should().Equal(new FileEstimate("src/a.ts", 2, 4));
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public sealed class EstimatesTests
         foreach (var mutant in baseline["files"]!["src/a.ts"]!["mutants"]!.AsArray())
             mutant!.AsObject().Remove("status");
 
-        Estimates.Of(baseline, ["src/a.ts"], NoLines, Lines("src/a.test.ts", new LineRange(9, 9))).Should().Equal(new FileEstimate("src/a.ts", 30));
+        Estimates.Of(baseline, ["src/a.ts"], NoLines, Lines("src/a.test.ts", new LineRange(9, 9))).Should().Equal(new FileEstimate("src/a.ts", 30, 60));
     }
 
     [Fact]
@@ -190,7 +191,7 @@ public sealed class EstimatesTests
         var baseline = Baseline();
         baseline.Remove("testFiles");
 
-        Estimates.Of(baseline, ["src/a.ts"], NoLines, NoLines).Should().Equal(new FileEstimate("src/a.ts", 33));
+        Estimates.Of(baseline, ["src/a.ts"], NoLines, NoLines).Should().Equal(new FileEstimate("src/a.ts", 33, 66));
     }
 
     [Fact]
@@ -201,7 +202,7 @@ public sealed class EstimatesTests
             ["files"] = new JsonObject { ["src/a.ts"] = new JsonObject { ["mutants"] = new JsonArray(new JsonObject { ["id"] = "0" }) } },
         };
 
-        Estimates.Of(baseline, ["src/a.ts"], Lines("src/a.ts", new LineRange(9000, 9000)), NoLines).Should().Equal(new FileEstimate("src/a.ts", 1));
+        Estimates.Of(baseline, ["src/a.ts"], Lines("src/a.ts", new LineRange(9000, 9000)), NoLines).Should().Equal(new FileEstimate("src/a.ts", 1, 2));
     }
 
     [Fact]
@@ -211,7 +212,7 @@ public sealed class EstimatesTests
         var baseline = new JsonObject { ["files"] = new JsonObject { ["src/a.ts"] = new JsonObject { ["mutants"] = new JsonArray(mutant) } } };
 
         Estimates.Of(baseline, ["src/a.ts"], Lines("src/a.ts", new LineRange(2, 2)), NoLines).Should().BeEmpty();
-        Estimates.Of(baseline, ["src/a.ts"], Lines("src/a.ts", new LineRange(9000, 9000)), NoLines).Should().Equal(new FileEstimate("src/a.ts", 1));
+        Estimates.Of(baseline, ["src/a.ts"], Lines("src/a.ts", new LineRange(9000, 9000)), NoLines).Should().Equal(new FileEstimate("src/a.ts", 1, 2));
     }
 
     [Fact]
@@ -222,12 +223,12 @@ public sealed class EstimatesTests
         baseline["files"]!["src/b.ts"]!["source"] = 7;
 
         Estimates.Added(baseline, new Dictionary<string, int> { ["src/new.ts"] = 10, ["src/one.ts"] = 1, ["src/empty.ts"] = 0 })
-            .Should().Equal(new FileEstimate("src/new.ts", 30), new FileEstimate("src/one.ts", 3));
+            .Should().Equal(new FileEstimate("src/new.ts", 30, 60), new FileEstimate("src/one.ts", 3, 6));
     }
 
     [Fact]
     public void AnAddedFile_WithNothingMeasured_IsEstimatedAtOneMutantALine()
-        => Estimates.Added(Baseline(), new Dictionary<string, int> { ["src/new.ts"] = 10 }).Should().Equal(new FileEstimate("src/new.ts", 10));
+        => Estimates.Added(Baseline(), new Dictionary<string, int> { ["src/new.ts"] = 10 }).Should().Equal(new FileEstimate("src/new.ts", 10, 20));
 
     [Fact]
     public void AFileWithoutMutantsOrTestFiles_EstimatesNothing()

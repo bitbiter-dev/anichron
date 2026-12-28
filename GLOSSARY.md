@@ -228,6 +228,10 @@ _Avoid_: Timeout, kill delay, force end
 The lowest version of each supported browser, which the UI must fully support.
 _Avoid_: Minimum browser, oldest browser
 
+**Verification**:
+Judging a change's code by the repository's automated checks, on this machine or one it names. What only a person can see is a hands-on check.
+_Avoid_: Check run, validation, local CI
+
 **Hands-on check**:
 One thing to look at by hand on a real device, which the automated suites cannot check.
 _Avoid_: Manual test, QA step, device check

@@ -7,6 +7,10 @@ internal static class JpegSegment
 {
     public const int SignatureLength = 2;
     public const byte EndOfImage = 0xD9;
+    public const byte StartOfScan = 0xDA;
+    private const byte huffmanTable = 0xC4;
+    private const byte jpegExtension = 0xC8;
+    private const byte arithmeticConditioning = 0xCC;
     private const byte markerPrefix = 0xFF;
     private const int lengthField = 2;
 
@@ -41,6 +45,14 @@ internal static class JpegSegment
         jpeg = rest;
         return true;
     }
+
+    /// <summary>The pixels a frame header declares; 0 when the segment is none.</summary>
+    /// <param name="marker">The segment's marker.</param>
+    /// <param name="body">What the segment holds after its length.</param>
+    public static ulong FramePixels(byte marker, ReadOnlySpan<byte> body)
+        => marker is >= 0xC0 and <= 0xCF and not (huffmanTable or jpegExtension or arithmeticConditioning) && body is [_, _, _, _, _, ..]
+            ? (ulong)BinaryPrimitives.ReadUInt16BigEndian(body[1..]) * BinaryPrimitives.ReadUInt16BigEndian(body[3..])
+            : 0;
 
     private static int DeclaredLength(ReadOnlySpan<byte> segment)
         => BinaryPrimitives.TryReadUInt16BigEndian(segment, out var length) ? length : 0;

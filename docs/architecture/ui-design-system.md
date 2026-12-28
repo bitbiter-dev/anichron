@@ -155,7 +155,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - The story and browsing share one playback core (`createPlayback`, `playback.ts`). Each mode keeps its own update loop and navigation. A middle tap pauses a kind that `pauses` (`memoryKind`); in the story, any other kind moves on.
 - Modals (`Modal.tsx`): a titled dialog over a dimmed backdrop, opaque with the glass's edge and shadow.
   - It stays mounted, so it can leave ("Motion and focus"): it takes `isOpen` and `onClose`, or sits in a `DialogTrigger` and takes its state. Only the first takes `buttons`.
-  - Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
+  - Escape and a tap outside close it, so every modal has a way out. The second tap of a double tap does not (`use-second-tap.ts`). An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A `bottom` one (the account sheet) sits above the bottom bar on a lighter, blurred scrim, on the bubble's surface, with a close button beside its title.
   - A confirmation is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`. Its button's `variant` is a prop, danger unless named.

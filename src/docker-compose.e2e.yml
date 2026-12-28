@@ -5,11 +5,11 @@
 # PostgreSQL on tmpfs so every run starts from an empty
 # database. One Worker serves every user; it ingests the made-up
 # library in Anichron.UI/e2e/media/mira (E2E_LIBRARY: another
-# one, scripts/readme-screenshots.sh) and the copies of it that
-# global setup writes into Anichron.UI/e2e/media/run, one per
-# browser project (e2e/hide.spec.ts). Both are mounted read-only
-# at the same path in the API and the Worker, and ingested once
-# global setup adds their storage configs. anichron-migrate
+# one, scripts/readme-screenshots.sh) and the copies of it in
+# Anichron.UI/e2e/media/run (docs/architecture/ui-serving.md,
+# "Tests"). Both are mounted read-only at the same path in the
+# API and the Worker, and ingested once their storage configs
+# are added. anichron-migrate
 # migrates and creates the bootstrap admin before the API
 # starts, and global setup reads its temporary password from
 # the log; `--wait` accepts it exiting 0, as it does
@@ -24,14 +24,15 @@
 # and a next build's sw.js to a browser with the cookie
 # anichron-e2e-build=next (e2e/update.spec.ts).
 #
-#   docker build -f src/Anichron.API/Dockerfile -t anichron-api:e2e src
-#   docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:e2e src
-#   docker compose -f src/docker-compose.e2e.yml up --detach --wait
-#   pnpm --dir src/Anichron.UI e2e
-#   docker compose -f src/docker-compose.e2e.yml down --volumes
+#   scripts/verify.sh e2e [<spec>...] [-- --project <name>]
+#
+# builds the images from the checkout, starts this stack under
+# the checkout's own names on a free port, runs the tests and
+# removes it all (E2EStack, src/Anichron.Tools/Verification).
+# CI and the scripts named above start it themselves.
 #
 # The floor run (chrome-floor) also needs E2E_FLOOR_CHROME,
-# exported before pnpm e2e: install the floor Chrome as the
+# exported before the run: install the floor Chrome as the
 # E2E job's "Start installing the browsers" step does (ci.yml).
 # ============================================================
 

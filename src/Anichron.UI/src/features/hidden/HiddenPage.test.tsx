@@ -1845,6 +1845,26 @@ describe('unhiding several', () => {
     expect(changed).toEqual([]);
   });
 
+  it('stays open on a second tap within half a second of the first, and closes on a tap outside after it', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(selectionBar() as HTMLElement);
+
+    await advance(499);
+    await user().click(document.body);
+
+    expect(confirmation()).toHaveAccessibleName('Unhide 1 memory?');
+
+    await advance(1);
+    await user().click(document.body);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(changed).toEqual([]);
+  });
+
   it.each(motions)('is gone once Unhide is cancelled under %s', async (_, motion) => {
     motion();
     server.use(onePage(...firstFive()), setHiddenAnswers(changed));

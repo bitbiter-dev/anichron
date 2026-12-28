@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { request, type FullConfig } from '@playwright/test';
 import { admin, changePassword, createUser, hideUser, mediaUser, signIn } from './accounts';
 import { waitForIngestion, type Expectations, type Library } from './ingestion';
+import { copyMediaLibrary } from './media-library';
 
 export default function globalSetup(config: FullConfig) {
   return setUp(
@@ -27,7 +27,7 @@ export async function setUp(
   if (response.status() !== 200)
     throw new Error(
       'The bootstrap admin cannot sign in with the temporary password anichron-migrate logged, so the database is not fresh. ' +
-        'Restart it: docker compose -f src/docker-compose.e2e.yml down, then up.',
+        'The tests need a new stack, which scripts/verify.sh e2e starts for each run.',
     );
   const { accessToken } = (await response.json()) as { accessToken: string };
   await changePassword(context, accessToken, temporaryPassword, admin.password);
@@ -42,12 +42,6 @@ export async function setUp(
   const adminToken = await signIn(context, admin.username, admin.password);
   await waitForIngestion(context, adminToken, libraries, expectations);
   await context.dispose();
-}
-
-function copyMediaLibrary(project: string) {
-  const copy = fileURLToPath(new URL(`media/run/${project}`, import.meta.url));
-  rmSync(copy, { recursive: true, force: true });
-  cpSync(fileURLToPath(new URL('media/mira', import.meta.url)), copy, { recursive: true });
 }
 
 function migrateTemporaryPassword() {
