@@ -237,18 +237,15 @@ public sealed class MetadataExtractionMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_HeicWithABoxTooLargeToAddress_IsABrokenFileAsync()
+    public async Task InvokeAsync_HeicWithABoxTooLargeToAddress_KeepsWhatIsBeforeItAsync()
     {
         var logger = new FakeLogger<MetadataExtractionMiddleware>();
         byte[] boxTooLargeToAddress = [0, 0, 0, 1, .. "free"u8, 0x80, 0, 0, 0, 0, 0, 0, 0];
 
         var extracted = await ExtractFromAsync([.. Fixture("heif-irot90-imir0.heic"), .. boxTooLargeToAddress], MediaType.Image, logger);
 
-        extracted.Should().Be(ExtractedMedia.Empty);
-        logger.Collector.GetSnapshot().Should().ContainSingle()
-            .Which.Should().Match<FakeLogRecord>(r => r.Level == LogLevel.Debug
-                && r.Message.StartsWith("Failed to extract metadata from /abs/media: ", StringComparison.Ordinal)
-                && r.Exception == null);
+        (extracted.Description.Width, extracted.Description.Height, extracted.Description.Orientation).Should().Be((64, 32, 5));
+        logger.Collector.GetSnapshot().Should().BeEmpty();
     }
 
     [Theory]
@@ -351,7 +348,7 @@ public sealed class MetadataExtractionMiddlewareTests
     [InlineData("exif-landscape.mov", 1)]
     public async Task InvokeAsync_Mov_StoresTheVideoTrackSizeWithItsRotationAsOrientationAsync(string name, int orientation)
     {
-        var exif = await ExtractAsync(Fixture(name));
+        var exif = (await ExtractVideoAsync(Fixture(name))).Description;
 
         (exif.Width, exif.Height, exif.Orientation).Should().Be((1920, 1080, orientation));
     }
@@ -362,7 +359,7 @@ public sealed class MetadataExtractionMiddlewareTests
     [InlineData("exif-clip.m4v", 3)]
     [InlineData("exif-clip.avi", 3)]
     public async Task InvokeAsync_Video_StoresItsDurationInWholeSecondsAsync(string name, int seconds)
-        => (await ExtractAsync(Fixture(name))).DurationInSeconds.Should().Be(seconds);
+        => (await ExtractVideoAsync(Fixture(name))).Description.DurationInSeconds.Should().Be(seconds);
 
     [Theory]
     [InlineData("exif-clip.mp4", 64, 48)]
@@ -370,7 +367,7 @@ public sealed class MetadataExtractionMiddlewareTests
     [InlineData("exif-clip.avi", 80, 60)]
     public async Task InvokeAsync_Video_StoresItsUprightPixelSizeAsync(string name, int width, int height)
     {
-        var exif = await ExtractAsync(Fixture(name));
+        var exif = (await ExtractVideoAsync(Fixture(name))).Description;
 
         (exif.Width, exif.Height, exif.Orientation).Should().Be((width, height, 1));
     }

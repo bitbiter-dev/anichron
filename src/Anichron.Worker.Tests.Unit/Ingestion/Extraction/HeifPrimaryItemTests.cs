@@ -1,5 +1,4 @@
 using Anichron.Worker.Ingestion.Extraction;
-using System.Buffers.Binary;
 using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 
@@ -7,16 +6,6 @@ namespace Anichron.Worker.Tests.Unit.Ingestion.Extraction;
 
 public sealed class HeifPrimaryItemTests
 {
-    private static byte[] FullBox(string type, byte version, uint flags, params byte[][] body)
-        => Box(type, [UInt32(((uint)version << 24) | flags), .. body]);
-
-    private static byte[] UInt16(int value)
-    {
-        var bytes = new byte[2];
-        BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)value);
-        return bytes;
-    }
-
     private static byte[] Irot(byte angle) => Box("irot", [angle]);
 
     private static byte[] Clap(params long[] fields) => Box("clap", [.. fields.Select(field => UInt32(unchecked((uint)field)))]);
@@ -118,6 +107,21 @@ public sealed class HeifPrimaryItemTests
         { "no meta", [.. Box("ftyp", Encoding.ASCII.GetBytes("heic")), .. FullBox("moov", 0, 0, Pitm(1), Box("iprp", Properties(Irot(1)), Ipma(Entry(1, 0x83))))] },
         { "an empty file", [] },
     };
+
+    private static HeifSize? CodedSize(byte[] file) => HeifPrimaryItem.Read(new MemoryStream(file)).CodedSize;
+
+    [Fact]
+    public void Read_SizeOfThePrimaryItem_IsItsCodedSize()
+        => CodedSize(Heif(Pitm(1), Box("iprp", Properties(Irot(1)), Ipma(Entry(1, 0x81, 0x82, 0x83))))).Should().Be(new HeifSize(64, 32));
+
+    [Fact]
+    public void Read_SeveralSizesOnThePrimaryItem_TakesTheLast()
+        => CodedSize(Heif(Pitm(1), Box("iprp", Properties(FullBox("ispe", 0, 0, UInt32(8), UInt32(6))), Ipma(Entry(1, 0x82, 0x83)))))
+            .Should().Be(new HeifSize(8, 6));
+
+    [Fact]
+    public void Read_SizeOfAnotherItem_IsNotThePrimarys()
+        => CodedSize(Heif(Pitm(2), Box("iprp", Properties(Irot(1)), Ipma(Entry(1, 0x82), Entry(2, 0x83))))).Should().BeNull();
 
     [Theory]
     [MemberData(nameof(FilesWithoutPrimaryTransforms))]

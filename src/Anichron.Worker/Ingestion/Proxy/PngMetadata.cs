@@ -9,10 +9,12 @@ internal static class PngMetadata
     /// <summary>The most bytes a text may hold, inflated; a longer one counts as missing.</summary>
     internal const int TextLimit = 4 * 1024 * 1024;
 
-    private const int bufferLength = 64 * 1024;
-    private const string rawProfile = "Raw profile type ";
+    /// <summary>What the keyword of a profile written into a text starts with; its type follows.</summary>
+    internal const string RawProfile = "Raw profile type ";
 
-    private static string[] ProfileKeywords() => [rawProfile + "icc", rawProfile + "icm"];
+    private const int bufferLength = 64 * 1024;
+
+    private static string[] ProfileKeywords() => [RawProfile + "icc", RawProfile + "icm"];
 
     /// <summary>The texts that turn or colour a picture.</summary>
     private static string[] Keywords()
@@ -20,7 +22,7 @@ internal static class PngMetadata
         return
         [
             "exif:Orientation", "tiff:Orientation", "XML:com.adobe.xmp",
-            rawProfile + "exif", rawProfile + "app1", rawProfile + "8bim", rawProfile + "xmp",
+            RawProfile + "exif", RawProfile + "app1", RawProfile + "8bim", RawProfile + "xmp",
             .. ProfileKeywords(),
         ];
     }
@@ -79,12 +81,12 @@ internal static class PngMetadata
 
         byte[] Text(string keyword) => texts.TryGetValue(keyword, out var chunk) ? TextOf(png, chunk) : [];
 
-        byte[] Profile(string type) => FromHex(Text(rawProfile + type));
+        byte[] Profile(string type) => FromHex(Text(RawProfile + type));
     }
 
     /// <summary>The bytes of a profile as ImageMagick writes it into a text: a line of its type, one of its length, then hex.</summary>
     /// <param name="text">The text.</param>
-    private static byte[] FromHex(ReadOnlySpan<byte> text)
+    internal static byte[] FromHex(ReadOnlySpan<byte> text)
     {
         var head = text.TrimStart((byte)'\n');
         var afterType = head[(head.IndexOf((byte)'\n') + 1)..];
@@ -106,7 +108,10 @@ internal static class PngMetadata
     private static bool IsText(ReadOnlySpan<byte> type)
         => type.SequenceEqual("tEXt"u8) || type.SequenceEqual("zTXt"u8) || type.SequenceEqual("iTXt"u8);
 
-    private static string? KeywordOf(ReadOnlySpan<byte> body, string[] keywords)
+    /// <summary>Which of some keywords a text has, in any case; null when it has none of them.</summary>
+    /// <param name="body">What the text's chunk holds.</param>
+    /// <param name="keywords">The keywords.</param>
+    internal static string? KeywordOf(ReadOnlySpan<byte> body, string[] keywords)
     {
         foreach (var keyword in keywords)
         {
@@ -118,12 +123,10 @@ internal static class PngMetadata
     }
 
     /// <summary>What a text says; nothing when it is over <see cref="TextLimit"/>, broken or compressed in a way Magick does not read.</summary>
-    /// <param name="png">The whole file.</param>
-    /// <param name="range">The text's chunk.</param>
-    private static byte[] TextOf(byte[] png, Range range)
+    /// <param name="type">The type of the text's chunk.</param>
+    /// <param name="body">What the chunk holds.</param>
+    internal static byte[] TextOf(ReadOnlySpan<byte> type, ReadOnlySpan<byte> body)
     {
-        ReadOnlySpan<byte> chunk = png.AsSpan(range);
-        PngChunk.TryTake(ref chunk, out var type, out var body);
         var text = body[(body.IndexOf((byte)0) + 1)..];
         if (type.SequenceEqual("tEXt"u8))
             return text.Length > TextLimit ? [] : text.ToArray();
@@ -134,6 +137,13 @@ internal static class PngMetadata
 
         var international = AfterNul(AfterNul(text[Math.Min(2, text.Length)..]));
         return international.Length > TextLimit ? [] : international.ToArray();
+    }
+
+    private static byte[] TextOf(byte[] png, Range range)
+    {
+        ReadOnlySpan<byte> chunk = png.AsSpan(range);
+        PngChunk.TryTake(ref chunk, out var type, out var body);
+        return TextOf(type, body);
     }
 
     private static ReadOnlySpan<byte> AfterNul(ReadOnlySpan<byte> text) => text[(text.IndexOf((byte)0) + 1)..];
