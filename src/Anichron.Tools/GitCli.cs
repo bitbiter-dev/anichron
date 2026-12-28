@@ -82,7 +82,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <summary>The full sha of the commit <paramref name="revision"/> names, or <c>null</c>.</summary>
     /// <param name="revision">The revision.</param>
     /// <param name="ct">A signal.</param>
-    public async Task<string?> CommitAsync(string revision, CancellationToken ct)
+    public async Task<string?> ResolveAsync(string revision, CancellationToken ct)
     {
         var result = await GitAsync(["rev-parse", "--verify", "--quiet", "--end-of-options", $"{revision}^{{commit}}"], ct);
         return result.ExitCode == 0 ? result.StandardOutput.TrimEnd() : null;
@@ -211,11 +211,8 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<IReadOnlyDictionary<string, string>> RemoteTagsAsync(string pattern, CancellationToken ct)
     {
         var tags = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var line in Lines(await ReadAsync(["ls-remote", "--tags", "origin", $"refs/tags/{pattern}"], ct)))
-        {
-            var (sha, name) = (line.Split('\t')[0], line.Split('\t')[1]["refs/tags/".Length..]);
-            tags[name.Replace("^{}", "", StringComparison.Ordinal)] = sha;
-        }
+        foreach (var (name, sha) in await RemoteRefsAsync($"refs/tags/{pattern}", ct))
+            tags[name["refs/tags/".Length..].Replace("^{}", "", StringComparison.Ordinal)] = sha;
 
         return tags;
     }

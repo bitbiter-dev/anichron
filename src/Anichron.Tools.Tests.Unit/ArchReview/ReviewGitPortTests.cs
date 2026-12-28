@@ -29,10 +29,10 @@ public sealed class ReviewGitPortTests : IAsyncLifetime
         (await git.FetchMasterAsync(Ct)).Should().BeTrue();
 
         var master = await repositories.GitAsync(repositories.Other, "rev-parse", "HEAD");
-        (await git.CommitAsync("origin/master", Ct)).Should().Be(master);
-        (await git.CommitAsync(master[..8], Ct)).Should().Be(master);
-        (await git.CommitAsync("no-such", Ct)).Should().BeNull();
-        (await git.CommitAsync("HEAD^{tree}", Ct)).Should().BeNull();
+        (await git.ResolveAsync("origin/master", Ct)).Should().Be(master);
+        (await git.ResolveAsync(master[..8], Ct)).Should().Be(master);
+        (await git.ResolveAsync("no-such", Ct)).Should().BeNull();
+        (await git.ResolveAsync("HEAD^{tree}", Ct)).Should().BeNull();
     }
 
     [Fact]

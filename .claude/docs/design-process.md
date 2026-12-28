@@ -120,7 +120,7 @@ When the maintainer decides in conversation, the agent:
 
 ## Milestone orders
 
-An open milestone's description is its intro and its order: the open issues in the sequence to work them, grouped by release label.
+An open milestone's description is its intro, a line `Order:`, and the open issues in the sequence to work them, under a heading per release label.
 
 - **An entry** is the issue's number and a few words. Labels, decisions, links and blockers stay on the issue.
 - **Name another issue** only when the order needs it: within a release label, `/next-work` ranks an issue by where its number first appears (`Anichron.Tools.NextWork.Report`).
@@ -186,7 +186,7 @@ The main session sets up, checks and files; subagents review.
    - It first reads what is decided: the commits' issues, design notes, PR bodies and `## Done` blocks, and the open issues. What these settle or file is no finding.
    - It looks for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
 3. **The last low findings:** check each item of a low-findings issue closed in the range against the PR that closed it, unless that PR's `## Done` has a `batch-items` verdict.
-4. **The whole codebase:** when `range` says it is due, and in the review before each release tag, one more subagent runs `/improve-codebase-architecture` over all of it. It finds knowledge spread over many small PRs, which no range shows.
+4. **The whole codebase:** when `range` says it is due, and in the review before each release tag, one more subagent reviews all of it by the exploration step of `/improve-codebase-architecture`. It reads the skill's `SKILL.md`, since only the maintainer can invoke it, and returns its candidates as findings, with no report or grilling.
 5. **Self-check:** the main session re-verifies every finding against current master.
 6. **File:** one issue per high-impact finding, and one grouped issue of numbered items for the rest, each with the three parts, a milestone and a release label.
 7. **Order:** `scripts/arch-review.sh file` puts them next in the milestone orders and links them as blockers of the release's final review. Link by hand any other work a finding blocks.

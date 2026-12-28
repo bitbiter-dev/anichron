@@ -10,7 +10,7 @@ internal interface IReviewGit
     /// <summary>The full sha of the commit <paramref name="revision"/> names, or <c>null</c>.</summary>
     /// <param name="revision">The revision.</param>
     /// <param name="ct">A signal.</param>
-    Task<string?> CommitAsync(string revision, CancellationToken ct);
+    Task<string?> ResolveAsync(string revision, CancellationToken ct);
 
     /// <summary>Whether <paramref name="descendant"/> is <paramref name="ancestor"/> or has it in its history.</summary>
     /// <param name="ancestor">The older commit.</param>
@@ -27,19 +27,4 @@ internal interface IReviewGit
     /// <param name="reference">The full ref name.</param>
     /// <param name="ct">A signal.</param>
     Task<bool> PushAsync(string commit, string reference, CancellationToken ct);
-}
-
-/// <summary><see cref="IReviewGit"/> on the shared <see cref="GitCli"/>.</summary>
-/// <param name="git">The checkout's git.</param>
-internal sealed class ReviewGitPort(GitCli git) : IReviewGit
-{
-    public Task<bool> FetchMasterAsync(CancellationToken ct) => git.FetchMasterAsync(ct);
-
-    public Task<string?> CommitAsync(string revision, CancellationToken ct) => git.CommitAsync(revision, ct);
-
-    public Task<bool> IsAncestorAsync(string ancestor, string descendant, CancellationToken ct) => git.IsAncestorAsync(ancestor, descendant, ct);
-
-    public Task<IReadOnlyDictionary<string, string>> ReviewRefsAsync(CancellationToken ct) => git.RemoteRefsAsync($"{ReviewMarks.Prefix}*", ct);
-
-    public Task<bool> PushAsync(string commit, string reference, CancellationToken ct) => git.PushRefAsync(commit, reference, ct);
 }

@@ -47,6 +47,14 @@ internal sealed record ReviewIssue(long Id, int Number, string State, IReadOnlyL
 {
     /// <summary>Whether it is open.</summary>
     public bool IsOpen => State == "open";
+
+    /// <summary>Its earliest release label, or <c>null</c>.</summary>
+    public string? Release => Labels.Where(label => ReleaseKey.Of(label) is not null).MinBy(ReleaseKey.Of);
+
+    /// <summary>Whether both have a release label and this one's release is the later.</summary>
+    /// <param name="other">The other issue.</param>
+    public bool IsForALaterReleaseThan(ReviewIssue other)
+        => Release is { } mine && other.Release is { } theirs && Nullable.Compare(ReleaseKey.Of(mine), ReleaseKey.Of(theirs)) > 0;
 }
 
 /// <summary>An issue's milestone.</summary>

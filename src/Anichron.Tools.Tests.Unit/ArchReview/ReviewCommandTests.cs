@@ -22,11 +22,13 @@ public sealed class ReviewCommandTests : IDisposable
         timeline.Clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("ahead", TimeSpan.FromHours(1), "ahead", "ahead"));
         git.FetchMasterAsync(Arg.Any<CancellationToken>()).Returns(true);
         git.ReviewRefsAsync(Arg.Any<CancellationToken>()).Returns(refs);
-        git.CommitAsync("origin/master", Arg.Any<CancellationToken>()).Returns(Head);
-        git.CommitAsync("4444", Arg.Any<CancellationToken>()).Returns(Head);
+        git.ResolveAsync("origin/master", Arg.Any<CancellationToken>()).Returns(Head);
+        git.ResolveAsync("4444", Arg.Any<CancellationToken>()).Returns(Head);
         git.IsAncestorAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         git.PushAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         tracker.BlockersAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        Issue(81, ["alpha"], null);
+        Issue(82, ["ready-for-agent"], null);
         tracker.IssueAsync(20, Arg.Any<CancellationToken>()).Returns(new ReviewIssue(1020, 20, "open", [], null));
         File.WriteAllText(CommentFile, "\nHigh:\n- #7\n\n");
     }
@@ -111,19 +113,20 @@ public sealed class ReviewCommandTests : IDisposable
         Issue(10, ["alpha"], process);
         Describes(12, "Order:\n\nAlpha\n- #1 old\n\nBeta\n- #2 old");
         Describes(1, "Order:");
-        tracker.BlockersAsync(81, Arg.Any<CancellationToken>()).Returns([8, 3]);
+        Issue(83, ["v1.0"], null);
+        tracker.BlockersAsync(82, Arg.Any<CancellationToken>()).Returns([8, 3]);
 
-        (await RunAsync("file", "--blocks", "81", "--blocks", "82", "#7 a rule", "#8 decoding", "#9 a view", "#10 low findings")).Should().Be(0);
+        (await RunAsync("file", "--blocks", "82", "--blocks", "83", "#7 a rule", "#8 decoding", "#9 a view", "#10 low findings")).Should().Be(0);
 
         await tracker.Received(1).DescribeAsync(
             12, "Order:\n\nAlpha\n- #7 a rule\n- #10 low findings\n- #1 old\n\nBeta\n- #9 a view\n- #2 old", Arg.Any<CancellationToken>());
         await tracker.Received(1).DescribeAsync(1, "Order:\n\nAlpha\n- #8 decoding", Arg.Any<CancellationToken>());
         await tracker.ReceivedWithAnyArgs(2).DescribeAsync(default, default!, Ct);
-        await tracker.Received(1).BlockAsync(81, Arg.Is<ReviewIssue>(issue => issue.Id == 1007), Arg.Any<CancellationToken>());
-        await tracker.DidNotReceive().BlockAsync(81, Arg.Is<ReviewIssue>(issue => issue.Id == 1008), Arg.Any<CancellationToken>());
-        await tracker.Received(4).BlockAsync(82, Arg.Any<ReviewIssue>(), Arg.Any<CancellationToken>());
+        await tracker.Received(1).BlockAsync(82, Arg.Is<ReviewIssue>(issue => issue.Id == 1007), Arg.Any<CancellationToken>());
+        await tracker.DidNotReceive().BlockAsync(82, Arg.Is<ReviewIssue>(issue => issue.Id == 1008), Arg.Any<CancellationToken>());
+        await tracker.Received(4).BlockAsync(83, Arg.Any<ReviewIssue>(), Arg.Any<CancellationToken>());
         Said.Should().Be(
-            "#7, #9, #10 in the order of Process\n#8 in the order of Worker\n#7, #8, #9, #10 blocking #81\n#7, #8, #9, #10 blocking #82\n");
+            "#7, #9, #10 in the order of Process\n#8 in the order of Worker\n#7, #8, #9, #10 blocking #82\n#7, #8, #9, #10 blocking #83\n");
     }
 
     [Fact]
@@ -219,28 +222,59 @@ public sealed class ReviewCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task Close_AgainAfterThePush_KeepsTheMark()
+    public async Task Close_AtTheLastReviewsCommit_Stops()
     {
         Reviews(1);
         refs["refs/arch-review/2026-12-28"] = Head;
 
-        (await RunAsync("close", "20", "4444", CommentFile)).Should().Be(0);
+        (await RunAsync("close", "20", "4444", CommentFile)).Should().Be(1);
 
-        await git.DidNotReceiveWithAnyArgs().PushAsync(default!, default!, Ct);
-        await tracker.Received(1).CloseAsync(
-            20,
-            "Reviewed `arch-review/2026-01-01..44444444`, marked as `refs/arch-review/2026-12-28`. This is review 2.\n\nHigh:\n- #7",
-            Arg.Any<CancellationToken>());
+        Stopped.Should().Be($"arch-review: {Head} is where the last review ended, refs/arch-review/2026-12-28\n");
+        await NothingWrittenAsync();
     }
 
     [Fact]
-    public async Task Close_AtTheOnlyMark_Stops()
+    public async Task Close_AClosingThatFailsAfterThePush_GivesTheCommentToCloseItWith()
     {
-        refs["refs/arch-review/2026-12-28"] = Head;
+        Reviews(1);
+        tracker.CloseAsync(20, Arg.Any<string>(), CancellationToken.None)
+            .Returns(Task.FromException(new GitHubException("issue close", "HTTP 502", unreachable: true)));
 
         (await RunAsync("close", "20", "4444", CommentFile)).Should().Be(1);
 
-        Stopped.Should().Be($"arch-review: {Head} is the first review's, so no review ends at it\n");
+        Stopped.Should().Be(string.Join(
+            "\narch-review: ",
+            "arch-review: gh issue close failed: HTTP 502",
+            "The review is marked as refs/arch-review/2026-12-29, but #20 may still be open; close it by hand with this comment:",
+            "",
+            "Reviewed `arch-review/2026-01-01..44444444`, marked as `refs/arch-review/2026-12-29`. This is review 2.",
+            "",
+            "High:",
+            "- #7\n"));
+    }
+
+    [Theory]
+    [InlineData("#7 is given twice, so nothing changed", "#7 a rule", "#7 again")]
+    [InlineData("#7 is given twice, so nothing changed", "--blocks", "7", "#7 a rule")]
+    public async Task File_AnIssueGivenTwice_StopsBeforeAnyChange(string why, params string[] arguments)
+    {
+        (await RunAsync(["file", .. arguments])).Should().Be(1);
+
+        Stopped.Should().Be($"arch-review: {why}\n");
+        tracker.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task File_AFindingForALaterRelease_CannotBlockAnEarlierOnes()
+    {
+        var milestone = new ReviewMilestone(12, "Process");
+        Issue(7, ["alpha"], milestone);
+        Issue(8, ["beta"], milestone);
+        Describes(12, "Order:");
+
+        (await RunAsync("file", "--blocks", "81", "#7 a rule", "#8 a view")).Should().Be(1);
+
+        Stopped.Should().Be("arch-review: #8 is for a later release than #81, so it can't block it and nothing changed; file it in a call of its own\n");
         await NothingWrittenAsync();
     }
 
@@ -284,7 +318,7 @@ public sealed class ReviewCommandTests : IDisposable
     public async Task Close_AnUnknownCommit_Stops()
     {
         Reviews(1);
-        git.CommitAsync("none", Arg.Any<CancellationToken>()).Returns((string?)null);
+        git.ResolveAsync("none", Arg.Any<CancellationToken>()).Returns((string?)null);
 
         (await RunAsync("close", "20", "none", CommentFile)).Should().Be(1);
 

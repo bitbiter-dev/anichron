@@ -36,7 +36,7 @@ internal static partial class Report
             issue => issue.Number,
             issue => Classify(issue, snapshot, inProgress.Contains(issue.Number), releases, orders));
 
-        var urgent = issues.Where(issue => issue.Labels.Contains("high-priority"))
+        var urgent = issues.Where(issue => issue.Labels.Contains(LabelScripts.HighPriority))
             .SelectMany(issue => Leaves(byNumber[issue.Number], byNumber))
             .DistinctBy(item => item.Issue.Number)
             .Ranked(noneFirst: true);

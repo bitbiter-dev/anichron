@@ -43,15 +43,15 @@ internal static partial class MilestoneOrder
 
         var key = ReleaseKey.Of(release);
         var heading = lines.FindIndex(order, line => KeyOf(line) == key);
-        if (heading >= 0)
+        if (heading != -1)
         {
             lines.InsertRange(heading + 1, added);
             return string.Join('\n', lines);
         }
 
         added.Insert(0, release[0] == 'v' ? release : $"{char.ToUpperInvariant(release[0])}{release[1..]}");
-        var later = lines.FindIndex(order, line => KeyOf(line) is { } other && other.CompareTo(key!.Value) > 0);
-        if (later >= 0)
+        var later = lines.FindIndex(order, line => KeyOf(line) is { } other && Math.Sign(other.CompareTo(key!.Value)) == 1);
+        if (later != -1)
         {
             lines.InsertRange(later, [.. added, ""]);
             return string.Join('\n', lines);

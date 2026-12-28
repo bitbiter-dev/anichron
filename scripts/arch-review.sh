@@ -12,13 +12,13 @@
 #   on origin.
 # file: puts the filed findings, given in the sequence to work them, first
 #   under their release label in their milestones' orders, and links each as a
-#   blocker of every --blocks issue. A high-priority issue gets no entry.
+#   blocker of every --blocks issue. A high-priority issue gets no entry. A
+#   finding for a later release than a --blocks issue is refused. Run again
+#   after a failure, it leaves what is in place as it is.
 # close: pushes the reviewed commit as refs/arch-review/<today>, then closes
 #   the review issue with the file's text below a line naming the range, the
-#   review's number and the ref.
-#
-# file and close can be run again after a failure: what is already in place
-# stays as it is.
+#   review's number and the ref. When only the closing fails, it prints the
+#   comment to close the issue with by hand.
 #
 # Exit 0: done. Exit 1: refused or failed, the reason on stderr. Exit 2: usage.
 # A signal's code: scripts/tools.sh.
