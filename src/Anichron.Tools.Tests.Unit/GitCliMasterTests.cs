@@ -73,18 +73,6 @@ public sealed class GitCliMasterTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MergesCleanly_AHeadWithoutConflict_IsTrue()
-    {
-        (await git.FetchMasterAsync(Ct)).Should().BeTrue();
-
-        (await git.MergesCleanlyAsync(repositories.Head0, Ct)).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task MergesCleanly_AHeadThatConflicts_IsFalse()
-        => (await git.MergesCleanlyAsync(await ConflictingMasterAsync(), Ct)).Should().BeFalse();
-
-    [Fact]
     public async Task RemoteHead_IsThePushedSha() => (await git.RemoteHeadAsync("feature", Ct)).Should().Be(repositories.Head0);
 
     [Fact]

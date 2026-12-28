@@ -17,6 +17,16 @@ internal static class IsoBoxes
         return [.. UInt32((uint)(8 + payload.Length)), .. Encoding.ASCII.GetBytes(type), .. payload];
     }
 
+    public static byte[] FullBox(string type, byte version, uint flags, params byte[][] body)
+        => Box(type, [UInt32(((uint)version << 24) | flags), .. body]);
+
+    public static byte[] UInt16(int value)
+    {
+        var bytes = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)value);
+        return bytes;
+    }
+
     public static byte[] UInt32(uint value)
     {
         var bytes = new byte[4];
