@@ -1,7 +1,10 @@
 namespace Anichron.Worker.Ingestion.Extraction;
 
+/// <summary>A property a HEIF gives an item.</summary>
+internal interface IHeifProperty;
+
 /// <summary>A transform libheif applies to a HEIF's primary item when it decodes it.</summary>
-internal interface IHeifTransform;
+internal interface IHeifTransform : IHeifProperty;
 
 /// <summary>An <c>irot</c> or <c>imir</c>.</summary>
 /// <param name="Orientation">The transform as an EXIF orientation.</param>

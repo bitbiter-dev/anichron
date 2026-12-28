@@ -1,4 +1,6 @@
+using Anichron.Core.Domain;
 using Anichron.Worker.Files;
+using Anichron.Worker.Ingestion.Extraction;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif.Makernotes;
 
@@ -34,7 +36,7 @@ internal sealed partial class OriginalPhotoReader(IOriginalFiles originals, ILog
             }
 
             using var stream = original.OpenRead();
-            return Describe(ImageMetadataReader.ReadMetadata(stream));
+            return Describe(MediaMetadata.Read(stream, MediaType.Image));
         }
         catch (Exception ex)
         {

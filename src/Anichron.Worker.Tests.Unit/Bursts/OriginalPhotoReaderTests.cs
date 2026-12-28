@@ -1,5 +1,6 @@
 using Anichron.Worker.Bursts;
 using Anichron.Worker.Tests.Unit.Files;
+using Anichron.Worker.Tests.Unit.Ingestion;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Exif.Makernotes;
 using Microsoft.Extensions.Logging;
@@ -37,6 +38,21 @@ public sealed class OriginalPhotoReaderTests
         });
 
         Read(fileSystem).Should().Be(new OriginalPhotoFacts(CameraBurstId: null));
+        logger.Collector.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void Read_AppleBurst_KnowsItsLabelWhateverElseThePhotoHolds()
+    {
+        var note = ExifBlocks.AppleNote((0x0B, "3F2504E0-4F89-11D3-9A0C-0305E82C3301"));
+        var others = Enumerable.Range(0, 2000).Select(index => new ExifBlocks.Field((ushort)(40_000 + index), 1, 20_000, [8, 0, 0, 0]));
+        var block = ExifBlocks.Block([.. others, ExifBlocks.Nested(ExifBlocks.ExifPointer, ExifBlocks.Bytes(ExifBlocks.MakerNote, note))]);
+        var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            ["/data/originals/mira/a.jpg"] = new(JpegParts.WholeJpeg(JpegParts.ExifSegment(block))),
+        });
+
+        Read(fileSystem).CameraBurstId.Should().Contain("3F2504E0-4F89-11D3-9A0C-0305E82C3301");
         logger.Collector.Count.Should().Be(0);
     }
 

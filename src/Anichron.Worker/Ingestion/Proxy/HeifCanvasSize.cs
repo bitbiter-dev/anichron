@@ -62,7 +62,7 @@ internal static class HeifCanvasSize
         foreach (var locations in Boxes(meta, "iloc"u8))
         {
             var reader = new SequentialByteArrayReader(locations);
-            var layout = LocationLayout.Read(reader);
+            var layout = HeifLocationLayout.Read(reader);
             var items = layout.ReadItemNumber(reader);
             if (items > ItemLimit)
                 throw TooManyItems();
@@ -73,7 +73,7 @@ internal static class HeifCanvasSize
                 var sizesAt = kinds.Where(sizeAt => composed.Contains((item, sizeAt))).ToArray();
                 var method = layout.ReadConstructionMethod(reader);
                 reader.Skip(2);
-                var start = LocationLayout.ReadSized(reader, layout.BaseSize);
+                var start = HeifLocationLayout.ReadSized(reader, layout.BaseSize);
                 var extents = reader.GetUInt16();
                 if (sizesAt.Length == 0)
                 {
@@ -113,18 +113,12 @@ internal static class HeifCanvasSize
 
             foreach (var entry in entries)
             {
-                var reader = new SequentialByteArrayReader(entry);
-                var version = reader.GetByte();
-                reader.Skip(3);
-                if (version < 2)
+                if (HeifItemEntry.Read(new SequentialByteArrayReader(entry)) is not { } item)
                     continue;
-                var id = version == 2 ? reader.GetUInt16() : reader.GetUInt32();
-                reader.Skip(2);
-                var type = reader.GetBytes(4).AsSpan();
-                if (type.SequenceEqual("grid"u8))
-                    composed.Add((id, gridSizeAt));
-                else if (type.SequenceEqual("iovl"u8))
-                    composed.Add((id, overlaySizeAt));
+                if (item.Type == "grid")
+                    composed.Add((item.Id, gridSizeAt));
+                else if (item.Type == "iovl")
+                    composed.Add((item.Id, overlaySizeAt));
             }
         }
 
@@ -132,14 +126,14 @@ internal static class HeifCanvasSize
     }
 
     private static byte[] ReadHeader(
-        SequentialByteArrayReader reader, LocationLayout layout, int extents, ulong start, ReadOnlySpan<byte> source)
+        SequentialByteArrayReader reader, HeifLocationLayout layout, int extents, ulong start, ReadOnlySpan<byte> source)
     {
         var header = new List<byte>();
         for (; extents > 0; extents--)
         {
             reader.Skip(layout.IndexSize);
-            var offset = (UInt128)start + LocationLayout.ReadSized(reader, layout.OffsetSize);
-            var length = LocationLayout.ReadSized(reader, layout.LengthSize);
+            var offset = (UInt128)start + HeifLocationLayout.ReadSized(reader, layout.OffsetSize);
+            var length = HeifLocationLayout.ReadSized(reader, layout.LengthSize);
             if (length == 0 || offset + length > (ulong)source.Length)
                 throw Unreadable();
             header.AddRange(source.Slice((int)offset, (int)Math.Min(length, longestHeader)));
@@ -157,41 +151,9 @@ internal static class HeifCanvasSize
         return wide ? (ulong)reader.GetUInt32() * reader.GetUInt32() : (ulong)reader.GetUInt16() * reader.GetUInt16();
     }
 
-    private static UnreadableImageException TooManyItems()
+    internal static UnreadableImageException TooManyItems()
         => new($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
 
     private static UnreadableImageException Unreadable(Exception? cause = null)
         => new("The canvas of a composed HEIF image cannot be read.", cause!);
-
-    /// <summary>How an <c>iloc</c> box writes where each item's data is.</summary>
-    /// <param name="Version">The box's version.</param>
-    /// <param name="OffsetSize">The bytes of an extent's offset.</param>
-    /// <param name="LengthSize">The bytes of an extent's length.</param>
-    /// <param name="BaseSize">The bytes of an item's base offset.</param>
-    /// <param name="IndexSize">The bytes of an extent's index.</param>
-    private readonly record struct LocationLayout(int Version, int OffsetSize, int LengthSize, int BaseSize, int IndexSize)
-    {
-        public int ExtentLength => IndexSize + OffsetSize + LengthSize;
-
-        public static LocationLayout Read(SequentialByteArrayReader reader)
-        {
-            var version = reader.GetByte();
-            reader.Skip(3);
-            var (offset, length) = Math.DivRem(reader.GetByte(), (byte)16);
-            var (start, index) = Math.DivRem(reader.GetByte(), (byte)16);
-            return new(version, offset, length, start, version == 0 ? 0 : index);
-        }
-
-        public uint ReadItemNumber(SequentialByteArrayReader reader) => Version < 2 ? reader.GetUInt16() : reader.GetUInt32();
-
-        public int ReadConstructionMethod(SequentialByteArrayReader reader) => Version == 0 ? 0 : reader.GetUInt16() & 15;
-
-        public static ulong ReadSized(SequentialByteArrayReader reader, int size) => size switch
-        {
-            0 => 0,
-            4 => reader.GetUInt32(),
-            8 => reader.GetUInt64(),
-            _ => throw Unreadable(),
-        };
-    }
 }
