@@ -18,7 +18,7 @@ public sealed class TiffMetadataTests
     [Fact]
     public void Strip_TagsThePictureDoesNotNeed_AreTakenOutOfTheDirectory()
         => TiffMetadata.Strip(Tiff(Width + Description + Orientation + Artist + Exif + Private, 6, "00000000 AABB"))
-            .Should().BeEquivalentTo(new BarePicture(Tiff(Width + Orientation, 2, "00000000 " + new string('0', 96) + "AABB")));
+            .Should().BeEquivalentTo(new BarePicture(Tiff(Width + Orientation, 2, "00000000 " + new string('0', 96) + "AABB"), 3));
 
     [Fact]
     public void Strip_LittleEndian_TakesTheTagsOutToo()
@@ -162,6 +162,15 @@ public sealed class TiffMetadataTests
     [Fact]
     public void Strip_XmpAndPhotoshopResources_GivesTheOrientationOfTheResources()
         => TiffMetadata.Strip(With((700, Xmp(6)), (34377, PngParts.Photoshop(1058, PngParts.ExifOrientation(8))))).Orientation.Should().Be(8);
+
+    [Fact]
+    public void Strip_ItsOwnOrientationAndXmp_GivesItsOwn()
+    {
+        var xmp = Xmp(1);
+        var entry = $"02BC 0001 {xmp.Length:X8} 00000026 ";
+
+        TiffMetadata.Strip([.. Tiff("0112 0003 00000001 00060000 " + entry, 2, "00000000"), .. xmp]).Orientation.Should().Be(6);
+    }
 
     [Fact]
     public void Strip_XmpThatEndsBeforeItsOrientation_GivesNone()

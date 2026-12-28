@@ -17,6 +17,9 @@ internal enum TurnKind
 /// <param name="Labelled">Whether its issue or PR has the label <see cref="SkipsQueueLabel.Name"/>.</param>
 internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived, bool Labelled)
 {
+    /// <summary>Whether it holds the lock. Its ticket is then its own until it ends, whatever number of slots others count.</summary>
+    public bool Started { get; init; }
+
     public DateTimeOffset OvertakenUntil => Arrived + TurnOrder.SweepLimit;
 }
 

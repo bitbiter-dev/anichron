@@ -5,6 +5,7 @@ import { axisOf, type Sample, sampled, speedOf } from './frames';
 import { offsetOf, settles, swipeReveal } from './swipe-row';
 
 interface Track {
+  pointerId: number;
   x: number;
   y: number;
   base: number;
@@ -40,11 +41,11 @@ export function useSwipeRow(
   });
 
   function end(event: PointerEvent) {
-    if (finger.isOther(event)) return;
     const last = track.current;
+    if (last?.pointerId !== event.pointerId) return;
     track.current = undefined;
     setDrag(undefined);
-    if (last?.dragging)
+    if (last.dragging)
       onOpenChange(
         settles(
           offsetOf(last.base, last.last.x - last.x),
@@ -62,8 +63,9 @@ export function useSwipeRow(
     reveal: swipeReveal(),
     pointer: {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        if (isDisabled) return;
+        if (isDisabled || track.current?.dragging) return;
         track.current = {
+          pointerId: event.pointerId,
           x: event.clientX,
           y: event.clientY,
           base,
@@ -74,7 +76,7 @@ export function useSwipeRow(
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         const current = track.current;
-        if (!current || finger.isOther(event)) return;
+        if (current?.pointerId !== event.pointerId) return;
         const dx = event.clientX - current.x;
         if (!current.dragging) {
           const axis = axisOf(dx, event.clientY - current.y);
