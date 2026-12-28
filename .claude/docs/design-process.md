@@ -63,7 +63,7 @@ A `ready-for-agent` issue has three parts:
 
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`, and the requirement is `**Desired behavior:**`, the skill's own field, with its `**Acceptance criteria:**`.
 
-A field is the visible text on its line, or in the paragraph or list directly below it (`scripts/issue-readiness.sh`).
+A field is the text GitHub shows on its line, or in the paragraph or list directly below it (`scripts/issue-readiness.sh`). Of several briefs, only the newest counts.
 
 - Label an issue `ready-for-agent` only when no design trigger applies, its note is approved, or the maintainer's `## Decision` settles the design; otherwise `needs-design`. This overrides any skill's own labelling.
 - Move an issue to `ready-for-agent` only with `scripts/mark-ready.sh <n>`, and report it ready only once that exits 0.
@@ -122,7 +122,7 @@ When the maintainer decides in conversation, the agent:
 
 ## Milestone orders
 
-An open milestone's description is its intro and its order: the open issues in the sequence to work them, grouped by release label.
+An open milestone's description is its intro, a line `Order:`, and the open issues in the sequence to work them, under a heading per release label.
 
 - **An entry** is the issue's number and a few words. Labels, decisions, links and blockers stay on the issue.
 - **Name another issue** only when the order needs it: within a release label, `/next-work` ranks an issue by where its number first appears (`Anichron.Tools.NextWork.Report`).
@@ -181,11 +181,19 @@ Show the rule failing on a deliberate violation in the PR.
 
 `scripts/arch-review-due.sh` opens an "Architecture review due" issue, labelled `high-priority`, once the merged PRs (bot PRs excluded) since the last `refs/arch-review/YYYY-MM-DD` ref reach its threshold, set in `.github/workflows/arch-review-due.yml`.
 
-1. **Scope:** the range from the last such ref to master. Look for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
-2. **Self-check:** re-verify every finding against current master.
-3. **File:** one issue per high-impact finding, and one grouped issue for the rest, each with the three parts.
-4. **Order:** link them as blockers of the work they affect, and put them next in the milestone orders ("Milestone orders").
-5. **Close:** push the reviewed commit as `refs/arch-review/<date>` (`git push origin <sha>:refs/arch-review/<date>`; never a tag, which GitHub lists beside the releases) and close the review issue.
+The main session sets up, checks and files; subagents review.
+
+1. **Set up:** `scripts/arch-review.sh range` prints the commits to review and whether the whole-codebase pass is due. Cut the range into areas by `git show --stat`.
+2. **Review:** one subagent per area, on its commits and their tests.
+   - It first reads what is decided: the commits' issues, design notes, PR bodies and `## Done` blocks, and the open issues. What these settle or file is no finding.
+   - It looks for design smells, patterns extended past their purpose, building blocks without a caller, and `if`/`else` used as structure.
+3. **The last low findings:** check each item of a low-findings issue closed in the range against the PR that closed it, unless that PR's `## Done` has a `batch-items` verdict.
+4. **The whole codebase:** when `range` says it is due, and in the review before each release tag, one more subagent reviews all of it by the exploration step of `/improve-codebase-architecture`. It reads the skill's `SKILL.md`, since only the maintainer can invoke it, and returns its candidates as findings, with no report or grilling.
+5. **Self-check:** the main session re-verifies every finding against current master.
+6. **File:** one issue per high-impact finding, and one grouped issue of numbered items for the rest, each with the three parts, a milestone and a release label.
+7. **Order:** `scripts/arch-review.sh file` puts them next in the milestone orders and links them as blockers of the release's final review. Link by hand any other work a finding blocks.
+8. **Close:** `scripts/arch-review.sh close` marks the reviewed commit and closes the review issue. Its comment says what was filed, what was not covered and whether the whole-codebase pass ran.
+   - The mark is a ref, never a tag, which GitHub lists beside the releases.
 
 ## Skill by skill
 
@@ -200,7 +208,7 @@ Show the rule failing on a deliberate violation in the PR.
 | `/implement` | Check the label and the three parts first, in the brief when another account opened the issue ("Whose comments count"), and object as soon as the design stops fitting. Then land, pausing only for a look check (CLAUDE.md, "Landing work"). |
 | `/tdd` | The seams come from the issue, its design note and CLAUDE.md's test seams; ask the maintainer only when they leave one open. |
 | `/code-review` | Means `/mattpocock-skills:code-review`. Pass the issue **and its design note** as the spec, `origin/master` as the fixed point, and as standards this file and the Definition of Done's `## Standards` ([definition-of-done.md](definition-of-done.md)). Fix what it finds there; the `dod-reviewer` runs later (CLAUDE.md, "Landing work"). |
-| `/improve-codebase-architecture` | A tool for the architecture review. |
+| `/improve-codebase-architecture` | The architecture review's whole-codebase pass ("Architecture review"). Its findings go into the review's issues. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.
 `/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Release records*, *Priority*, *Skipping the queue* and *Ideas* sections, and `issue-tracker.md`'s comment authors.

@@ -211,6 +211,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - Docs are outlines: what holds, and where it lives in the code.
 - No history, issue narratives, dates or measurements. Those go in the commit and the PR.
 - Never copy a value, list or rule that lives in code, config or another doc; point to it.
+- A file pointer names the file that holds what the line says, not one that only uses it.
 - When code changes, correct the line that became wrong. Don't add a paragraph about the change.
 - An ADR is Decision / Why / Rejected / Consequences, and states only what still holds.
 

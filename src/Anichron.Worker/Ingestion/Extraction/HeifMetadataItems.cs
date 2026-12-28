@@ -19,7 +19,7 @@ internal sealed class HeifMetadataItems
 
     /// <summary>Reads the lists of items (<c>iinf</c>) and of where they are (<c>iloc</c>).</summary>
     /// <param name="stream">The file, positioned at its start.</param>
-    /// <exception cref="UnreadableImageException">The file lists more items than <see cref="HeifCanvasSize.ItemLimit"/>.</exception>
+    /// <exception cref="UnreadableImageException">The file lists more items than <see cref="HeifItemList.ItemLimit"/>.</exception>
     public static HeifMetadataItems Read(Stream stream)
     {
         var items = new HeifMetadataItems();
@@ -102,7 +102,7 @@ internal sealed class HeifMetadataItems
     private static void Count(ref ulong items, uint more)
     {
         items += more;
-        if (items > HeifCanvasSize.ItemLimit)
-            throw HeifCanvasSize.TooManyItems();
+        if (items > HeifItemList.ItemLimit)
+            throw HeifItemList.TooManyItems();
     }
 }

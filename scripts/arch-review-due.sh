@@ -18,7 +18,7 @@ fi
 threshold="$1"
 title_prefix='Architecture review due'
 
-marker=$(git for-each-ref --sort=-refname --count=1 --format='%(refname)' refs/arch-review/)
+marker=$(git for-each-ref --sort=-version:refname --count=1 --format='%(refname)' refs/arch-review/)
 if [ -z "$marker" ]; then
   echo 'no refs/arch-review/* ref found; fetch them, or push one at the last reviewed commit' >&2
   exit 2

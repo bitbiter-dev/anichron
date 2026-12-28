@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
 # Tests for issue-readiness.sh. Run: scripts/issue-readiness.test.sh
+#
+# GitHub's HTML for each text is in scripts/fixtures/issue-readiness.json. After
+# a changed text, run with RECORD_MARKDOWN=1: it asks GitHub for every one again
+# (needs gh, signed in).
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/issue-readiness.sh"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+export MARKDOWN_FIXTURE="$here/fixtures/issue-readiness.json"
+if [ -n "${RECORD_MARKDOWN:-}" ]; then
+  MARKDOWN_RECORDER=$(command -v gh) || exit
+  export MARKDOWN_RECORDER
+  echo '{}' >"$MARKDOWN_FIXTURE"
+fi
+export PATH="$here/fixtures/fake-markdown:$PATH"
 
 # issue <number> <labels-csv> <body> [comment ...]; opened by $author and the comments by $association, else the owner
 issue() {
@@ -132,8 +146,24 @@ done <<'OTHER'
   - **Blocked by:** #5
 <!-- fill in
 OTHER
-check "an unclosed comment in one brief leaves the next one whole" 0 '' \
+check "an unclosed comment in an older brief leaves the newest one whole" 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n<!-- old' "$brief")"
+check "an unclosed comment in the body leaves the newest brief whole" 0 '' \
+  "$(issue 300 ready-for-agent '<!-- old' "$brief")"
+check 'parts spread over two briefs are missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:** A wish.' $'## Agent Brief\n\n'"$parts")"
+check 'a complete older brief does not fill the newest one' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" "$brief" $'## Agent Brief\n\n**Desired behavior:**\n\n'"$parts")"
+check "an older brief adds nothing on the owner's own issue" 1 'Design' \
+  "$(issue 300 ready-for-agent 'Original report.' "$brief" $'## Agent Brief\n\n**First caller:** CI')"
+check "the body and the newest brief share the parts of the owner's own issue" 0 '' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.' $'## Agent Brief\n\n**Design:** not needed because it is docs only.')"
+check 'a complete newest brief makes up for an older one' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:**' "$brief")"
+check 'a later comment that only names or quotes a brief is not the newest one' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" 'See the Agent Brief.' $'> ## Agent Brief\n> **First caller:**' $'```\n## Agent Brief\n```')"
+check "another account's newer brief changes nothing" 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" $'## Agent Brief\n\n**First caller:**' | jq '.comments[1].authorAssociation = "NONE"')"
 check 'a requirement of only a comment over two lines is missing' 1 'Requirement' \
   "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n<!-- fill\nin -->\n\n'"$parts")"
 check "a requirement in another account's comment does not count" 1 'Requirement' \
@@ -218,11 +248,55 @@ done <<'NOTHING'
 - [x]
 1.
 🤖
+![fill in][img]
+![fill [in] now](https://example.org/a.png)
+<img alt='a > b'>
+<img alt='fill in' src='x'>
+[](https://example.org#issuecomment-1)
+&#x3164;
 NOTHING
+while IFS= read -r nothing; do
+  printf -v nothing '%b' "$nothing"
+  for gap in $'\n' $'\n\n'; do
+    check "a requirement of only ${nothing@Q} after ${gap@Q} is missing" 1 'Requirement' \
+      "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**'"$gap$nothing"$'\n\n'"$parts")"
+    check "a first caller section of only ${nothing@Q} after ${gap@Q} is missing" 1 'First caller' \
+      "$(issue 300 ready-for-agent $'## First caller'"$gap$nothing"$'\n\n## Design\nDesign: not needed because it is docs only.')"
+  done
+done <<'NOTHING'
+[//]: #\n"fill in"
+[//]:\n# "fill in"
+[//]:\nhttps://example.org/fill-in
+![fill in][img]\n\n[img]: https://example.org/a.png
+![fill in][]\n\n[fill in]: https://example.org/a.png
+![fill\nin](https://example.org/a.png)
+![fill\nin][img]\n\n[img]: https://example.org/a.png
+> [!NOTE]\n> ![fill in](https://example.org/a.png)
+NOTHING
+while IFS= read -r heading; do
+  printf -v heading '%b' "$heading"
+  check "the text below ${heading@Q} is not the requirement section's" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\n'"$heading")"
+done <<'HEADINGS'
+<h2>Blocked by</h2>\n\nThe export.
+<h1>Blocked by</h1>\nThe export.
+> ## Blocked by\n> The export.
+> ## Blocked by\n\nThe export.
+- ## Blocked by\n  The export.
+1. # Blocked by\n\nThe export.
+**Blocked by**\n---\nThe export.
+**Blocked by**\n===\nThe export.
+Blocked by\n---\n### Who\nThe export.
+HEADINGS
 refused 'the footer' "$footer"
 refused 'a rule and the footer' $'---\n'"$footer"
 refused 'a subheading' $'### Blocked by\nThe export.'
 refused 'an underlined heading' $'Blocked by\n---\nThe export.'
+refused 'an underlined heading in bold' $'**Blocked by**\n---\nThe export.'
+refused 'an underlined heading in bold over equals signs' $'**Blocked by**\n===\nThe export.'
+refused 'an underlined heading in italics' $'_Blocked by_\n---\nThe export.'
+refused 'an underlined heading above a subheading' $'Blocked by\n---\n### Who\nThe export.'
+refused 'an HTML heading' $'<h2>Blocked by</h2>\n\nThe export.'
 refused 'a quoted heading' $'> ### Blocked by\n> The export.'
 refused 'an empty code fence' "$fence"$'text\n'"$fence"
 refused 'a code fence' "$fence"$'text\nThe player stops.\n'"$fence"
@@ -262,17 +336,45 @@ Der Spieler hält an.
 STATED
 check 'a requirement right above a rule and the footer counts' 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n\n**Desired behavior:**\nThe player stops.\n---\n'"$footer")"
-check 'a first caller right above a rule and the next section counts' 0 '' \
+check 'text underlined right above the next section is a heading' 1 'First caller' \
   "$(issue 300 ready-for-agent $'## First caller\nCI job.\n---\n## Design\nDesign: not needed because it is docs only.')"
+while IFS= read -r field; do
+  check "'$field' opens the part it shows" 0 '' \
+    "$(issue 300 ready-for-agent "$field"$' CI\n\n**Design:** not needed because it is docs only.')"
+done <<'FIELDS'
+1) **First caller:**
+__First caller:__
+<b>First caller:</b>
+FIELDS
 while IFS= read -r unread; do
   check "'$unread' opens no part" 1 'First caller' \
     "$(issue 300 ready-for-agent "$unread"$' CI\n\n**Design:** not needed because it is docs only.')"
 done <<'UNREAD'
-1) **First caller:**
 > **First caller:**
-__First caller:__
-<b>First caller:</b>
+*First caller:*
+`**First caller:**`
+\*\*First caller:\*\*
 UNREAD
+check 'a link to the design note behind other text counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** [the note](https://github.com/o/r/issues/300#issuecomment-1)')"
+check 'a link whose address names a decision does not name the Decision' 1 'Design' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\nFail.\n\n## Design\n[TBD](https://example.org/decision)')"
+check 'a design in the list right below its text counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** Approved:\n- https://github.com/o/r/issues/300#issuecomment-1')"
+check 'a design in a list below a later paragraph does not count' 1 'Design' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** TBD.\n\nSee also:\n- docs/adr/0006-design-before-implementation.md')"
+check 'a design in a second list does not count' 1 'Design' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** TBD:\n- One table.\n\n1. See docs/adr/0006-design-before-implementation.md')"
+for heading in 'Blocked by' '**Blocked by**'; do
+  for rule in --- ===; do
+    check "an empty requirement in a paragraph underlined below '$heading' with $rule is missing" 1 'Requirement' \
+      "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Summary:** x\n'"$parts"$'\n**Desired behavior:**\n'"$heading"$'\n'"$rule"$'\nThe export.')"
+  done
+done
+check 'a requirement section of only a subheading over two lines is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\n### Who<br>When')"
+check 'a field in a table opens no part' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n| Field | Value |\n|---|---|\n| **Desired behavior:** |  |\n| Blocked by | the export |')"
 check 'a design in a later item of its list counts' 0 '' \
   "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:**\n- One table.\n\n- See docs/adr/0006-design-before-implementation.md')"
 check 'a design on the second line of its paragraph counts' 0 '' \
@@ -291,5 +393,10 @@ check 'a ready-for-human issue is skipped' 0 '' "$(issue 300 ready-for-human 'Ju
 check 'an issue without labels is skipped' 0 '' "$(issue 300 '' 'Just a body.')"
 check 'an epic is skipped' 0 '' "$(issue 300 'ready-for-agent,epic:1' 'Just a body.')"
 check 'unreadable input is a usage error' 2 'expected the JSON' 'not json'
+echo '{}' >"$tmp/unrendered.json"
+MARKDOWN_FIXTURE="$tmp/unrendered.json" MARKDOWN_RECORDER='' \
+  check 'a body GitHub did not render is an error' 2 'GitHub did not render the text' "$(issue 300 ready-for-agent "$complete")"
+MARKDOWN_FIXTURE="$tmp/unrendered.json" MARKDOWN_RECORDER='' \
+  check 'a brief GitHub did not render is an error' 2 'GitHub did not render the text' "$(author=mira issue 300 ready-for-agent '' "$brief")"
 
 finish_tests

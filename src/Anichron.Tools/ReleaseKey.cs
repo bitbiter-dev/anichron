@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Anichron.Tools.NextWork;
+namespace Anichron.Tools;
 
 /// <summary>
 /// Where a release label falls among the releases: <c>alpha</c> and <c>beta</c> before 1.0, then each

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { storyTitle } from '../src/features/on-this-day/day';
 import { mediaDay } from './accounts';
 import { text } from './locale';
@@ -15,3 +15,5 @@ export const button = (page: Page, name: string) =>
 export async function freezeClock(page: Page) {
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
 }
+
+export const actionPill = (viewer: Locator) => viewer.locator('[data-floating="player"]');
