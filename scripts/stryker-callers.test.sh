@@ -30,6 +30,10 @@ printf '#!/usr/bin/env bash\n# tool run\nargs=(--flag)\n' >"$work/repo/scripts/a
 check 'a script naming the tool only in a comment prints nothing' ''
 
 tree
+printf '{ "calls": ["tool run"] }\n' >"$work/repo/scripts/verification.json"
+check 'the table of the calls agents may not make is no caller' ''
+
+tree
 printf 'other --flag\n' >"$work/repo/scripts/a.sh"
 check 'a script not naming the tool prints nothing' ''
 

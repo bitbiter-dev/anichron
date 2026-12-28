@@ -32,6 +32,10 @@ public sealed class RepositoryTableTests
         => Table.Areas.SelectMany(area => area.Checks).Select(name => Table.Named(name).Slot).Should().NotContain([Slot.Heavy, Slot.Own]);
 
     [Fact]
+    public void NoCheck_RunsStrykerItself()
+        => Table.Checks.SelectMany(check => check.Command).Should().NotContain(word => word.Contains("stryker", StringComparison.OrdinalIgnoreCase));
+
+    [Fact]
     public void EveryCheck_ReplacesADirectCall_AndNoCallHasTwo()
     {
         Table.Checks.Should().OnlyContain(check => check.Calls.Count > 0);

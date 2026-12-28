@@ -1,12 +1,12 @@
-using System.Text.Json.Nodes;
 using Anichron.Tools.Processes;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.Verification;
 
 /// <summary><c>scripts/verify.sh &lt;check&gt;</c>.</summary>
 public sealed class NamedCheckTests : IAsyncLifetime
 {
-    private const string table = """
+    private const string table = /*lang=json,strict*/ """
         {
           "checks": [
             { "name": "lint", "command": ["eslint"], "all": ["."], "fix": ["--fix"], "targets": "files", "directory": "ui", "slot": "light", "calls": [] },

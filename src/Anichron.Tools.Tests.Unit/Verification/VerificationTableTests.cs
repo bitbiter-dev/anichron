@@ -4,7 +4,7 @@ namespace Anichron.Tools.Tests.Unit.Verification;
 
 public sealed class VerificationTableTests
 {
-    private const string table = """
+    private const string table = /*lang=json,strict*/ """
         {
           "checks": [
             { "name": "lint", "command": ["pnpm", "lint"], "slot": "light", "calls": ["eslint"] },

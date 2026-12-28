@@ -1,12 +1,12 @@
-using System.Text.Json.Nodes;
 using Anichron.Tools.Processes;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.Verification;
 
 /// <summary><c>scripts/verify.sh</c> without a check.</summary>
 public sealed class WholeRunTests : IAsyncLifetime
 {
-    private const string table = """
+    private const string table = /*lang=json,strict*/ """
         {
           "checks": [
             { "name": "build", "command": ["dotnet", "build", "src"], "slot": "light", "calls": [] },

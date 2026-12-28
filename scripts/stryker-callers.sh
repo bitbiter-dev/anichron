@@ -4,8 +4,8 @@
 #
 # The lines a mutation guard reads for the flags its tool is passed. A caller
 # is a workflow, the hook config, a helper script or the UI's package.json;
-# the guards, their tests and scripts/fixtures are not. --list prints every
-# caller's path. A unit is a whole caller, but in a workflow, read with yq and
+# the guards, their tests, scripts/fixtures and scripts/verification.json, which
+# lists the calls agents may not make, are not. --list prints every caller's path. A unit is a whole caller, but in a workflow, read with yq and
 # printed back as block-style YAML without its comments, each step, each job
 # without its steps, and the rest of the file are units. Printed as
 # `<path><TAB><line>`: every line but a comment or a blank of each unit that
@@ -30,7 +30,8 @@ done < <(cd "$root" && {
   find .github/workflows scripts .husky -type f \
     \( -name '*.yml' -o -name '*.yaml' -o -name '*.sh' -o -name '*.json' \) \
     ! -name '*.test.sh' ! -path 'scripts/fixtures/*' ! -path scripts/mutation-guard.sh \
-    ! -path scripts/ui-mutation-guard.sh ! -path scripts/stryker-callers.sh 2>/dev/null || true
+    ! -path scripts/ui-mutation-guard.sh ! -path scripts/stryker-callers.sh \
+    ! -path scripts/verification.json 2>/dev/null || true
   [ ! -f src/Anichron.UI/package.json ] || echo src/Anichron.UI/package.json
 } | sort)
 

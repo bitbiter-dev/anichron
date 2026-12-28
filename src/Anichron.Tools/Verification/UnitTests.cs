@@ -45,7 +45,7 @@ internal static partial class UnitTests
     {
         var texts = files.Where(file => file.EndsWith(".cs", StringComparison.Ordinal)).Select(file => Path.Combine(root, file))
             .Where(File.Exists).Select(File.ReadAllText).ToList();
-        if (texts.Exists(text => text.Contains("// Stryker disable all", StringComparison.Ordinal)))
+        if (texts.Exists(text => OnlyIntegrationCovers().IsMatch(text)))
             return true;
         var declared = texts.SelectMany(text => Declared().Matches(text)).Select(match => match.Groups[1].Value).ToHashSet();
         return declared.Count > 0 && Directory.EnumerateFiles(Path.Combine(root, integrationTests), "*.cs", SearchOption.AllDirectories)
@@ -54,6 +54,9 @@ internal static partial class UnitTests
 
     [GeneratedRegex(@"\b(?:class|struct|interface|enum|record)\s+(?!class\b|struct\b)(\w+)")]
     private static partial Regex Declared();
+
+    [GeneratedRegex(@"//\s*Stryker\s+disable\s+all\b")]
+    private static partial Regex OnlyIntegrationCovers();
 
     [GeneratedRegex(@"\w+")]
     private static partial Regex Word();
