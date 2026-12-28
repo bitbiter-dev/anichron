@@ -89,6 +89,9 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     /// <summary>The runs GitHub lists only from the given list call of a stop on, counted from 1.</summary>
     public (int From, string Workflow, WorkflowRunSummary Run)[] ListedLate { get; set; } = [];
 
+    /// <summary>The list call of a stop that GitHub refuses, counted from 1.</summary>
+    public int? RefusedStopList { get; set; }
+
     /// <summary>What <c>run cancel</c> fails with, and how often.</summary>
     public (string Message, int Times) CancelFails { get; set; }
 
@@ -112,6 +115,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     public int MergeOutages { get; set; }
 
     public bool MergeRefused { get; set; }
+
+    public Action? OnMerge { get; set; }
 
     public TimeSpan MergeStep { get; set; }
 
@@ -237,6 +242,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         StopLists.Add($"{workflow} {sha}");
         timeline.Clock.Advance(TimeSpan.FromSeconds(10));
+        if (StopLists.Count == RefusedStopList)
+            throw new GitHubException("run list", "HTTP 403: Forbidden", false);
         return [.. Runs[workflow]
             .Concat(ListedLate.Where(late => late.Workflow == workflow && StopLists.Count >= late.From).Select(late => late.Run))
             .Select(Listed)];
@@ -275,6 +282,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         events.Add($"cancel {id}");
         if (CancelFails.Times > 0)
         {
+            timeline.Clock.Advance(FailureStep);
             CancelFails = CancelFails with { Times = CancelFails.Times - 1 };
             throw new GitHubException("run cancel", CancelFails.Message, GhCli.IsUnreachable(CancelFails.Message));
         }
@@ -301,6 +309,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("pr merge", ct);
         events.Add($"merge {sha}");
+        OnMerge?.Invoke();
         if (MergeCloses)
         {
             State = "CLOSED";

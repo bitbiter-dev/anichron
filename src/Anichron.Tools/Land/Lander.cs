@@ -63,7 +63,10 @@ internal sealed class Lander(
     private string sha = null!;
     private bool draft;
     private bool armed;
-    private bool runsToCome;
+
+    /// <summary>Whether a run this landing started may not be listed by GitHub yet.</summary>
+    private bool runsMayBeUnlisted;
+
     private DateTimeOffset? since;
     private Deadline deadline = null!;
 
@@ -200,10 +203,10 @@ internal sealed class Lander(
                 draft = false;
             }
 
-            runsToCome = true;
+            runsMayBeUnlisted = true;
             if (!await git.PushAsync(branch, ct))
             {
-                runsToCome = false;
+                runsMayBeUnlisted = false;
                 throw await BackToDraftAsync($"Pushing {branch} failed.");
             }
 
@@ -254,7 +257,7 @@ internal sealed class Lander(
         var seen = (await AskAsync(token => gitHub.ReadyEventsAsync(number, token), ct)).Count;
         if (!draft)
             await AskAsync(token => AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), ct);
-        runsToCome = true;
+        runsMayBeUnlisted = true;
         await AskAsync(token => AnsweredAsync(() => gitHub.MarkReadyAsync(number, token)), ct);
         since = await ReadySinceAsync(seen, ct) ?? throw await BackToDraftAsync("Its ready event could not be read.");
     }
@@ -299,13 +302,15 @@ internal sealed class Lander(
                 await ci.LookAsync(ct);
                 await codeQl.LookAsync(ct);
                 if (ci.Found && codeQl.Found)
-                    runsToCome = false;
+                    runsMayBeUnlisted = false;
                 if (ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false })
-                    return Polled.Ended<string?>($"CI: {ci.Outcome ?? ci.Unfinished}. CodeQL: {codeQl.Outcome ?? codeQl.Unfinished}");
+                    return Polled.Ended<string?>(Standing(run => run.Unfinished));
                 return ci.Outcome is null || codeQl.Outcome is null ? Polled.Pending<string?>() : Polled.Ended<string?>(null);
             },
-            () => Task.FromResult<string?>($"CI: {ci.Outcome ?? ci.TimedOut}. CodeQL: {codeQl.Outcome ?? codeQl.TimedOut}"),
+            () => Task.FromResult<string?>(Standing(run => run.TimedOut)),
             ct);
+
+        string Standing(Func<FollowedRun, RunOutcome> without) => $"CI: {ci.Outcome ?? without(ci)}. CodeQL: {codeQl.Outcome ?? without(codeQl)}";
     }
 
     /// <summary>Whether a failed <paramref name="job"/> stops the landing before its run ends.</summary>
@@ -313,24 +318,7 @@ internal sealed class Lander(
     internal static bool StopsTheLanding(string job)
         => job != GateJob && !NotGatingJobs.Contains(job) && !MutationJobs.Any(name => job.StartsWith(name, StringComparison.Ordinal));
 
-    private async Task<long?> ReadyRunAsync(
-        string workflow, DateTimeOffset? from, string rootJob, HashSet<long> skip, CancellationToken ct)
-    {
-        var runs = await AskAsync(token => gitHub.RunsAsync(workflow, sha, token), ct);
-        var candidates = runs
-            .Where(run => from is null || run.CreatedAt >= from)
-            .OrderByDescending(run => run.CreatedAt)
-            .Select(run => run.DatabaseId)
-            .Where(id => !skip.Contains(id));
-        foreach (var id in candidates)
-        {
-            var run = await RunAsync(id, ct);
-            if (run.Jobs.Any(job => job.Name == rootJob && job.Conclusion != "skipped"))
-                return id;
-        }
-
-        return null;
-    }
+    private Task<IReadOnlyList<WorkflowRunSummary>> ListAsync(string workflow, CancellationToken ct) => gitHub.RunsAsync(workflow, sha, ct);
 
     private Task<WorkflowRun> RunAsync(long id, CancellationToken ct) => AskAsync(token => gitHub.RunAsync(id, token), ct);
 
@@ -440,7 +428,8 @@ internal sealed class Lander(
 
     private async Task<ToolStopException> BackToDraftAsync(string reason)
     {
-        var stopBy = clock.GetUtcNow() + StopBudget;
+        var stopped = clock.GetUtcNow();
+        var stopBy = stopped + StopBudget;
         var (_, view) = await TryAskAsync(token => gitHub.ViewAsync(number, token), stopBy, CancellationToken.None);
         if (view?.State == "MERGED")
             return new ToolStopException($"PR #{number} is merged; not making it a draft, and not cleaned up. {reason}", 3, outlastsSignal: true);
@@ -457,7 +446,7 @@ internal sealed class Lander(
             token => AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), stopBy, CancellationToken.None);
         if (!undone)
             await SayAsync($"PR #{number} could not be made a draft again");
-        await CancelRunsAsync(new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopBy);
+        await CancelRunsAsync(new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runsMayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
         return new ToolStopException($"not merged, PR #{number} is a draft again. {reason}");
     }
 
@@ -465,21 +454,21 @@ internal sealed class Lander(
 
     /// <summary>
     /// Cancels the unfinished CI and CodeQL runs of <paramref name="heads"/>, each once, without waiting for them to end.
-    /// While runs are still to come it looks every poll for <see cref="LateRuns"/>, whatever it cancelled: that can be an
-    /// older run than the one to come.
+    /// Looks at least once, and every poll until <paramref name="lookUntil"/>, whatever it cancelled: that can be an older
+    /// run than the one not listed yet.
     /// </summary>
     /// <param name="heads">The PR's head on GitHub, and the one landed.</param>
+    /// <param name="lookUntil">When to stop looking for runs not listed yet.</param>
     /// <param name="stopBy">When to give up on a GitHub that cannot be reached.</param>
-    private async Task CancelRunsAsync(IReadOnlyCollection<string> heads, DateTimeOffset stopBy)
+    private async Task CancelRunsAsync(IReadOnlyCollection<string> heads, DateTimeOffset lookUntil, DateTimeOffset stopBy)
     {
         var asked = new HashSet<long>();
-        var lookUntil = clock.GetUtcNow() + (runsToCome ? LateRuns : TimeSpan.Zero);
         while (true)
         {
             foreach (var head in heads)
             {
-                if (!await CancelRunsAsync(Ci.Workflow, head, asked, stopBy) || !await CancelRunsAsync(CodeQl.Workflow, head, asked, stopBy))
-                    return;
+                await CancelListedAsync(Ci.Workflow, head, asked, stopBy);
+                await CancelListedAsync(CodeQl.Workflow, head, asked, stopBy);
             }
 
             if (clock.GetUtcNow() >= lookUntil)
@@ -488,14 +477,14 @@ internal sealed class Lander(
         }
     }
 
-    private async Task<bool> CancelRunsAsync(string workflow, string head, HashSet<long> asked, DateTimeOffset stopBy)
+    private async Task CancelListedAsync(string workflow, string head, HashSet<long> asked, DateTimeOffset stopBy)
     {
         var name = ShortName(workflow);
         var (listed, runs) = await TryAskAsync(token => gitHub.RunsAsync(workflow, head, token), stopBy, CancellationToken.None);
         if (!listed)
         {
             await SayAsync($"the {name} runs could not be listed; cancel PR #{number}'s unfinished runs by hand");
-            return false;
+            return;
         }
 
         foreach (var id in runs!.Where(run => run.Status != "completed").Select(run => run.DatabaseId).Where(asked.Add))
@@ -504,8 +493,6 @@ internal sealed class Lander(
                 token => AnsweredAsync(() => gitHub.CancelRunAsync(id, token)), stopBy, CancellationToken.None);
             await SayAsync(cancelled ? $"cancelled {name} run {id}" : $"{name} run {id} could not be cancelled");
         }
-
-        return true;
     }
 
     private static string ShortName(string workflow) => Path.GetFileNameWithoutExtension(workflow);
@@ -659,8 +646,23 @@ internal sealed class Lander(
             }
         }
 
-        private Task<long?> NewestAsync(DateTimeOffset? from, CancellationToken ct)
-            => lander.ReadyRunAsync(awaited.Workflow, from, awaited.RootJob, skip, ct);
+        private async Task<long?> NewestAsync(DateTimeOffset? from, CancellationToken ct)
+        {
+            var runs = await lander.AskAsync(token => lander.ListAsync(awaited.Workflow, token), ct);
+            var candidates = runs
+                .Where(run => from is null || run.CreatedAt >= from)
+                .OrderByDescending(run => run.CreatedAt)
+                .Select(run => run.DatabaseId)
+                .Where(listed => !skip.Contains(listed));
+            foreach (var candidate in candidates)
+            {
+                var run = await lander.RunAsync(candidate, ct);
+                if (run.Jobs.Any(job => job.Name == awaited.RootJob && job.Conclusion != "skipped"))
+                    return candidate;
+            }
+
+            return null;
+        }
 
         private async Task ReportAsync(WorkflowRun run)
         {
