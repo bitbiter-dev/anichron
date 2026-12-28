@@ -177,6 +177,7 @@ services:
       # Optional overrides (defaults shown):
       # WORKER__MAXCONCURRENTFILES: 4
       # WORKER__PROXYRESERVEGIGABYTES: 5  # space left free on the proxy disk; new files wait once it is reached
+      # WORKER__PICTUREMEMORYGIGABYTES: 2  # memory the photos decoded at once share; each Worker has its own
       # WORKER__EXCLUDEDDIRECTORIES: Lightroom Previews,tmp  # extra folder names to skip
     volumes:
       - /path/to/alice/photos:/data/originals/alice:ro  # ← this user's storage folder only

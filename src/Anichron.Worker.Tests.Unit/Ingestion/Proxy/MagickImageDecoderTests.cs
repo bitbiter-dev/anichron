@@ -1,4 +1,6 @@
+using Anichron.Testing.Time;
 using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
 using System.Buffers.Binary;
 using System.Text;
@@ -9,7 +11,7 @@ namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 public sealed class MagickImageDecoderTests
 {
     private static Task<UprightImage> DecodeAsync(byte[] original, params IReadOnlyCollection<ProxyBound> bounds)
-        => new MagickImageDecoder().DecodeAsync(original, bounds, TestContext.Current.CancellationToken);
+        => PictureMemories.Decoder().DecodeAsync(original, bounds, TestContext.Current.CancellationToken);
 
     private static ProxyBound Preview => new(ProxyEdge.LongEdge, 200);
     private static ProxyBound Thumbnail => new(ProxyEdge.ShortEdge, 30);
@@ -164,7 +166,7 @@ public sealed class MagickImageDecoderTests
     [Fact]
     public async Task DecodeAsync_TiffWhoseSizeAndSamplesAreStoredAsBytes_DecodesAsync()
     {
-        var tiff = Patched(SingleStripTiff(8), b =>
+        var tiff = Patched(RgbTiff(8), b =>
         {
             foreach (var tag in (ushort[])[256, 257, 277])
                 b[TiffEntry(b, tag) + 2] = 1;
@@ -316,7 +318,7 @@ public sealed class MagickImageDecoderTests
     [Fact]
     public Task DecodeAsync_TiffTagWithADamagedCount_ThrowsUnreadableAsync()
         => ShouldBeBlamedAsync(
-            Patched(SingleStripTiff(8), tiff => BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(TiffEntry(tiff, 259) + 4), 0x20000000)),
+            Patched(RgbTiff(8), tiff => BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(TiffEntry(tiff, 259) + 4), 0x20000000)),
             "Out of memory reading of \"Compression\"*");
 
     [Fact]
@@ -515,11 +517,11 @@ public sealed class MagickImageDecoderTests
     }
 
     [Fact]
-    public void Upright_ImageItCannotNormalise_IsDisposed()
+    public void Upright_FileItCannotRead_DisposesTheImage()
     {
         var empty = new MagickImage();
 
-        var act = () => MagickImageDecoder.Upright(empty);
+        var act = () => MagickImageDecoder.Upright(new UprightImage(empty), new BarePicture([1, 2]), new MagickReadSettings());
 
         act.Should().Throw<MagickException>();
         FluentActions.Invoking(() => empty.Width).Should().Throw<ObjectDisposedException>();
@@ -1109,11 +1111,11 @@ public sealed class MagickImageDecoderTests
     // A TIFF's sample size, and a BMP that holds another picture
     // ==========================================================================
 
-    private static byte[] SingleStripTiff(uint bits, bool floatingPoint = false)
+    private static byte[] RgbTiff(uint bits, bool floatingPoint = false, string rowsPerStrip = "8")
     {
         using var source = new MagickImage(new MagickColor("#A07050"), 8, 8) { Depth = bits };
         source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
-        source.Settings.SetDefine(MagickFormat.Tiff, "rows-per-strip", "8");
+        source.Settings.SetDefine(MagickFormat.Tiff, "rows-per-strip", rowsPerStrip);
         if (floatingPoint)
             source.Settings.SetDefine("quantum:format", "floating-point");
         return source.ToByteArray(MagickFormat.Tiff);
@@ -1135,7 +1137,7 @@ public sealed class MagickImageDecoderTests
     [InlineData(32, true)]
     public async Task DecodeAsync_TiffWithLargeSamplesWithinTheBound_DecodesAsync(int bits, bool floatingPoint)
     {
-        var tiff = SingleStripTiff((uint)bits, floatingPoint);
+        var tiff = RgbTiff((uint)bits, floatingPoint);
         BitsPerSample(tiff).Should().Be(bits);
 
         using var image = await DecodeAsync(tiff, Preview);
@@ -1147,7 +1149,7 @@ public sealed class MagickImageDecoderTests
     [Fact]
     public Task DecodeAsync_TiffWhoseStripTakesMoreThanTheBound_ThrowsUnreadableWithoutDecodingAsync()
     {
-        var tiff = Patched(SingleStripTiff(16), b =>
+        var tiff = Patched(RgbTiff(16), b =>
         {
             foreach (var tag in (ushort[])[256, 257, 278])
             {
@@ -1191,6 +1193,125 @@ public sealed class MagickImageDecoderTests
         var act = () => DecodeAsync(JpegDeclaring(25001, 10000), Preview);
 
         await act.Should().ThrowAsync<UnreadableImageException>().WithMessage("The picture declares 250010000 pixels*");
+    }
+
+    // ==========================================================================
+    // Picture memory
+    // ==========================================================================
+
+    private const long Allowance = 1_000_000_000;
+
+    private static async Task ShouldReserveUntilDisposedAsync(byte[] original, long bytes, params ProxyBound[] bounds)
+    {
+        var memory = PictureMemories.Of(Allowance);
+
+        var decoding = new MagickImageDecoder(memory).DecodeAsync(original, bounds, TestContext.Current.CancellationToken);
+        decoding.IsCompleted.Should().BeTrue("its estimate fits");
+        using (await decoding)
+            await memory.ShouldHaveFreeAsync(Allowance - bytes);
+
+        await memory.ShouldHaveFreeAsync(Allowance);
+    }
+
+    [Theory]
+    [InlineData("burst-4386.jpg", 57_882, 400 * 300 * 9)]
+    [InlineData("exif-image.png", 119, 40 * 24 * 12)]
+    [InlineData("exif-image.bmp", 2_214, 36 * 20 * 9)]
+    [InlineData("exif-image.gif", 946 + 927, 44 * 28 * 6)]
+    [InlineData("exif-image.webp", 84, 52 * 30 * 9)]
+    [InlineData("iphone-4732.heic", 2_516_054 * 2, 4032 * 3024 * 13)]
+    [InlineData("exif-image.avif", 542 * 2, 60 * 44 * 26)]
+    public Task DecodeAsync_PictureOfEachFormat_ReservesItsFileAnyBareCopyAndItsPixelsAsync(string fixture, long fileBytes, long pixelBytes)
+    {
+        var original = EmbeddedFixtures.Read(fixture);
+
+        return ShouldReserveUntilDisposedAsync(original, fileBytes + pixelBytes);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_ScaledJpeg_ReservesForItsFullSizeAsync()
+    {
+        using var source = new MagickImage(MagickColors.CornflowerBlue, 960, 640);
+        var original = source.ToByteArray(MagickFormat.Jpeg);
+
+        await ShouldReserveUntilDisposedAsync(original, original.Length + (960 * 640 * 9), Thumbnail);
+    }
+
+    [Fact]
+    public Task DecodeAsync_PngWhoseTextIsCut_ReservesForTheFileAndItsBareCopyAsync()
+    {
+        var original = PngWith(false, PngParts.Text("Comment", new string('A', 5000)));
+        const int textChunk = 4 + 4 + 8 + 5000 + 4;
+
+        return ShouldReserveUntilDisposedAsync(original, original.Length + (original.Length - textChunk) + (12 * 8 * 12));
+    }
+
+    [Fact]
+    public Task DecodeAsync_AvifCroppedToAFewPixels_ReservesForItsCodedSizeAsync()
+    {
+        var original = EmbeddedFixtures.Read("avif-clap-irot90-imir1.avif");
+
+        return ShouldReserveUntilDisposedAsync(original, original.Length + (12 * 34 * 26));
+    }
+
+    [Theory]
+    [InlineData(8, "8", 8 * 8 * 3)]
+    [InlineData(16, "8", 8 * 8 * 3 * 2)]
+    [InlineData(16, "2", 8 * 2 * 3 * 2)]
+    public Task DecodeAsync_TiffInStrips_ReservesForItsLargestStripTooAsync(int bits, string rowsPerStrip, long stripBytes)
+    {
+        var original = RgbTiff((uint)bits, rowsPerStrip: rowsPerStrip);
+
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + stripBytes + (8 * 8 * 10));
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TiffWithATileTallerThanThePicture_ReservesForThatTileAsWideAsThePictureAsync()
+    {
+        using var source = new MagickImage(new MagickColor("#A07050"), 200, 150);
+        source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
+        source.Settings.SetDefine(MagickFormat.Tiff, "tile-geometry", "64x512");
+        var original = source.ToByteArray(MagickFormat.Tiff);
+
+        await ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (200 * 512 * 3) + (200 * 512 * 10));
+    }
+
+    private static async Task<Task<UprightImage>> DecodeAfterTheMemoryIsReturnedAsync(PictureMemory memory, byte[] original, CancellationTokenSource? giveUp = null)
+    {
+        var everything = memory.ReserveAsync(Allowance, CancellationToken.None);
+        everything.IsCompleted.Should().BeTrue("nothing is reserved yet");
+        using var other = await everything;
+        var decoding = new MagickImageDecoder(memory).DecodeAsync(original, [], giveUp?.Token ?? CancellationToken.None);
+        decoding.IsCompleted.Should().BeFalse("it waits for memory");
+        if (giveUp is not null)
+            await giveUp.CancelAsync();
+        return decoding;
+    }
+
+    [Fact]
+    public async Task DecodeAsync_DecodeFails_ReturnsTheMemoryAsync()
+    {
+        var memory = PictureMemories.Of(Allowance);
+
+        var decoding = await DecodeAfterTheMemoryIsReturnedAsync(memory, GreyTiff("two-strips", false)[..^51]);
+        await Task.WhenAny(decoding).WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
+
+        decoding.Exception.Should().NotBeNull();
+        decoding.Exception.InnerException.Should().BeOfType<UnreadableImageException>();
+        await memory.ShouldHaveFreeAsync(Allowance);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_CancelledWhileItWaitsForMemory_TakesNoneAsync()
+    {
+        using var giveUp = new CancellationTokenSource();
+        var memory = PictureMemories.Of(Allowance);
+
+        var decoding = await DecodeAfterTheMemoryIsReturnedAsync(memory, EmbeddedFixtures.Read("exif-image.png"), giveUp);
+        await Task.WhenAny(decoding).WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
+
+        decoding.IsCanceled.Should().BeTrue();
+        await memory.ShouldHaveFreeAsync(Allowance);
     }
 
     private static void ShouldBeClose(IMagickColor<byte> colour, int red, int green, int blue)
