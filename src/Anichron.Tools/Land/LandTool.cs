@@ -1,4 +1,11 @@
+using Anichron.Tools.Processes;
+
 namespace Anichron.Tools.Land;
+
+/// <summary>Runs <paramref name="work"/> once it has the <c>land</c> lock, and leaves the queue last.</summary>
+/// <param name="work">The landing.</param>
+/// <param name="ct">A signal; it ends the wait, and the landing as the landing takes it.</param>
+internal delegate Task<int> InLandTurn(Func<CancellationToken, Task<int>> work, CancellationToken ct);
 
 /// <summary>What landing runs against.</summary>
 /// <param name="GitHub">GitHub, through <c>gh</c>.</param>
@@ -6,10 +13,12 @@ namespace Anichron.Tools.Land;
 /// <param name="Clock">Every clock read and wait.</param>
 /// <param name="Environment">Reads the <c>LAND_*</c> settings.</param>
 /// <param name="EnterDirectory">Moves the process into a directory, out of a worktree it removes.</param>
+/// <param name="InTurn">Holds the <c>land</c> lock.</param>
 /// <param name="Say">Where land's own lines go, each after <c>land: </c>.</param>
 /// <param name="Log">Where what git and <c>gh</c> printed goes.</param>
 internal sealed record LandSeams(
-    IGitHub GitHub, IGit Git, TimeProvider Clock, Func<string, string?> Environment, Action<string> EnterDirectory, TextWriter Say, TextWriter Log);
+    IGitHub GitHub, IGit Git, TimeProvider Clock, Func<string, string?> Environment, Action<string> EnterDirectory, InLandTurn InTurn, TextWriter Say,
+    TextWriter Log);
 
 /// <summary>The <c>land</c> tool (<c>scripts/land.sh</c>): <c>--preflight</c> refuses before queueing, no argument lands.</summary>
 internal static class LandTool
@@ -29,6 +38,8 @@ internal static class LandTool
                 seams.Clock,
                 seams.Environment,
                 Directory.SetCurrentDirectory,
+                async (work, token) => await (await LockQueue.OpenAsync(MachineLock.Land, seams, token))
+                    .RunAsync(TurnKind.Short, $"scripts/land.sh in {seams.WorkingDirectory}", work, token),
                 seams.Say,
                 seams.Log),
             ct);
@@ -47,10 +58,15 @@ internal static class LandTool
             _ => throw new ToolStopException(usage, 2),
         };
         var settings = LandSettings.From(seams.Environment);
-        var branch = await Preflight.BranchAsync(seams.Git, ct);
         if (!preflight)
-            return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, seams.Say, seams.Log).LandAsync(ct);
-        await Preflight.PullRequestAsync(seams.GitHub, seams.Git, branch, ct);
+            return await seams.InTurn(LandAsync, ct);
+        await Preflight.PullRequestAsync(seams.GitHub, seams.Git, await Preflight.BranchAsync(seams.Git, ct), ct);
         return 0;
+
+        async Task<int> LandAsync(CancellationToken token)
+        {
+            var branch = await Preflight.BranchAsync(seams.Git, token);
+            return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, seams.Say, seams.Log).LandAsync(token);
+        }
     }
 }

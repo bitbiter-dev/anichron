@@ -1,0 +1,32 @@
+{
+  "id": "bad-network",
+  "name": "Bad network",
+  "summary": "The API stopped by a testbed command, with the link on.",
+  "startIn": "Signed in as mira",
+  "tapAround": "Use stories, Hidden and Settings after the API came back.",
+  "reset": [["outage-end"]],
+  "devices": ["iphone-safari", "android-chrome", "laptop"],
+  "refs": ["#1240"],
+  "blocking": false,
+  "steps": [
+    {
+      "do": "Close the app, press r and reopen it once the command is done, tap Retry, then leave it alone.",
+      "command": ["outage", "60"],
+      "checks": [
+        { "id": "bad-network.outage-shown", "see": "Can't reach Anichron shows, and Retry leaves it there." },
+        { "id": "bad-network.outage-recovers", "see": "Within a minute of the API coming back, Home shows on its own." }
+      ]
+    },
+    {
+      "do": "Open a story, press r, star a memory once the command is done, press t, and star it again when the timer ends.",
+      "setup": [["outage-end"]],
+      "command": ["outage", "60"],
+      "wait": 90,
+      "checks": [
+        { "id": "bad-network.api-stopped-star", "see": "The first star doesn't stay." },
+        { "id": "bad-network.api-stopped-toast", "see": "A toast says Couldn't save through Tailscale, or that Anichron is temporarily unavailable at 127.0.0.1." },
+        { "id": "bad-network.api-back-star", "see": "The second star stays, with no reload." }
+      ]
+    }
+  ]
+}

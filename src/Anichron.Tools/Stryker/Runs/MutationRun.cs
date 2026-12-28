@@ -73,6 +73,9 @@ internal sealed record MutationStep(
     /// <summary>The <see cref="Whole"/> of a run asked to mutate everything.</summary>
     public const string AskedForAll = "asked for with --all";
 
+    /// <summary>The <see cref="Whole"/> of an incremental run with nothing to start from.</summary>
+    public const string NoBaseline = "no baseline to start from";
+
     [JsonIgnore]
     public double Seconds => Phases.Sum(phase => phase.Seconds);
 

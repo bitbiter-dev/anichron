@@ -1,0 +1,142 @@
+{
+  "id": "home",
+  "name": "Home",
+  "summary": "Home's cards, scrolling, seen days, and the day moving on.",
+  "startIn": "Signed in as mira, on Home",
+  "tapAround": "Scroll Home, open and close stories, and come back to it after a while.",
+  "setup": [["unsee", "mira"]],
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Open Home and slide both rows.",
+      "refs": ["#523", "#554", "#656", "#1006", "#1282", "#1371"],
+      "checks": [
+        { "id": "home.layout-heading", "see": "Today's date heads Home, on one line, as each day's label is." },
+        { "id": "home.layout-card", "see": "Today's card has only the text On This Day and a year in brackets, on its picture." },
+        { "id": "home.layout-in-full", "see": "The card and the recent days on their band show in full above the bottom bar." },
+        { "id": "home.layout-rows", "see": "Both rows snap with an even edge and show no scroll bar." }
+      ]
+    },
+    {
+      "do": "Look at Today's card and the recent days' circles until the card turns to another year.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1282"],
+      "blocking": false,
+      "checks": [
+        { "id": "home.lifted", "see": "In light, they look lifted, each over a soft shadow in its picture's colour." },
+        { "id": "home.lifted-shadow-fades", "see": "The card's shadow fades over with its picture." },
+        { "id": "home.lifted-dark", "see": "They look lifted, each over a soft shadow in its picture's colour.", "needs": "dark" },
+        { "id": "home.lifted-stands-still", "see": "The card stands still, its shadow too.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Scroll Home.",
+      "refs": ["#523", "#656"],
+      "checks": [
+        { "id": "home.scroll", "see": "It scrolls smoothly, and the top bar turns to glass once content passes under it." }
+      ]
+    },
+    {
+      "do": "Scroll the recent days to their end and tap Earlier days until nothing more comes.",
+      "checks": [
+        { "id": "home.earlier-days", "see": "Earlier days join the row until it reads Nothing earlier." }
+      ]
+    },
+    {
+      "do": "Watch Today's card through a few years, then open a story from it.",
+      "devices": ["iphone-safari"],
+      "refs": ["#1006", "#1371"],
+      "checks": [
+        { "id": "home.today-card-fades", "see": "It fades through the earlier years' pictures, the year in On This Day (yyyy) following each." },
+        { "id": "home.today-card-readable", "see": "The text on the picture is readable over snow and sky." },
+        { "id": "home.today-card-waits", "see": "It stands still while its story is open." }
+      ]
+    },
+    {
+      "do": "Press two recent days at once with two fingers and release, then hold the story's tap zones, and press them with two fingers at once.",
+      "refs": ["#1361"],
+      "checks": [
+        { "id": "home.two-fingers-first", "see": "Only the first day pressed opens." },
+        { "id": "home.two-fingers-no-ring", "see": "No ring shows in its story, nor after a hold or two fingers on its tap zones." }
+      ]
+    },
+    {
+      "do": "Watch an unseen recent day's story to its last memory and close it.",
+      "setup": [["unsee", "mira"]],
+      "checks": [
+        { "id": "home.unseen-badge-light", "see": "In light, an unseen day has a small lagoon badge on its circle's top-right edge, cut out in the band's colour.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
+        { "id": "home.unseen-badge-dark", "see": "An unseen day has the lagoon badge, cut out in the band's colour, and the watched day has none.", "needs": "dark", "devices": ["iphone-safari", "android-chrome"], "refs": ["#968", "#1006"], "blocking": false },
+        { "id": "home.seen-badge-gone", "see": "The watched day's badge is gone at once.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#769", "#968", "#1006"] },
+        { "id": "home.seen-colours", "see": "Its picture keeps its colours.", "devices": ["iphone-safari"], "refs": ["#769", "#1006"] }
+      ]
+    },
+    {
+      "do": "Watch an unseen recent day to its last memory as mira on the other device, then open Home here.",
+      "setup": [["unsee", "mira"]],
+      "devices": ["laptop"],
+      "refs": ["#769", "#1006"],
+      "checks": [
+        { "id": "home.no-badge-elsewhere", "see": "That day has no badge here either.", "needs": "second-device" }
+      ]
+    },
+    {
+      "do": "Turn the wheel over both of Home's rows with Shift held.",
+      "devices": ["laptop"],
+      "refs": ["#769", "#1006"],
+      "checks": [
+        { "id": "home.wheel-scrolls", "see": "Both rows scroll sideways." }
+      ]
+    },
+    {
+      "do": "Open an address that doesn't exist, such as /nowhere, then follow its link.",
+      "devices": ["iphone-safari", "laptop"],
+      "blocking": false,
+      "checks": [
+        { "id": "home.not-found-page", "see": "Page not found shows." },
+        { "id": "home.not-found-link", "see": "Go to On This Day goes Home." }
+      ]
+    },
+    {
+      "do": "Leave Home open past midnight.",
+      "checks": [
+        { "id": "home.new-day", "see": "Today's card and the recent days move on by a day.", "notCovered": "The day changes only at midnight." }
+      ]
+    },
+    {
+      "do": "Reload Home, tap Today's card and a recent day's circle before their pictures arrive, then again once they are there.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#973"],
+      "blocking": false,
+      "checks": [
+        { "id": "home.ring-while-loading", "see": "The card's outline and the circle's ring fade in after a short beat and stay until the story opens.", "needs": "slow-link" },
+        { "id": "home.ring-not-loaded", "see": "Once the pictures are there, a tap opens at once with no ring.", "needs": "slow-link" }
+      ]
+    },
+    {
+      "do": "With Earlier days shown, cut the link, press t, switch to another tab and back, and restore the link when the timer ends.",
+      "wait": 15,
+      "devices": ["laptop"],
+      "refs": ["#1075"],
+      "blocking": false,
+      "checks": [
+        { "id": "home.days-kept", "see": "The days stay, with no Try again.", "needs": "link-off" }
+      ]
+    },
+    {
+      "do": "Go through Home and its bottom bar.",
+      "refs": ["#500"],
+      "checks": [
+        { "id": "home.screen-reader-points", "see": "The five points hold.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"] },
+        { "id": "home.screen-reader-bar", "see": "The bottom bar is a navigation landmark, with Today read as the current page.", "needs": "screen-reader", "devices": ["iphone-safari"] }
+      ]
+    },
+    {
+      "do": "Look at Home's labels.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "checks": [
+        { "id": "home.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
+      ]
+    }
+  ]
+}

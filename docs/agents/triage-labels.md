@@ -42,7 +42,22 @@ A release label names the phase an issue is worked in. Its issues must all be cl
 
 ## Priority
 
-`high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables.
+`high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables. It doesn't affect the machine's locks ("Skipping the queue").
+
+## Skipping the queue
+
+`skips-queue` on an issue or its PR puts that work ahead of all other waiting work in the `heavy` and `land` locks (`Anichron.Tools.Processes.SkipsQueueLabel` says how a run finds its label). It interrupts nothing that runs. A waiting run notices the label being added or removed by itself.
+
+The maintainer decides each time. An agent asks, and never sets the label itself; meanwhile its run waits as ordinary work. It may ask for:
+
+- the fix of a high-severity security vulnerability;
+- a speed-up of mutation testing or landing, where waiting costs everyone behind it;
+- the fix of a broken master;
+- the fix of a gate or test that fails wrongly;
+- the fix of tooling that does damage;
+- after the beta, the fix of a released version that loses data or doesn't start.
+
+One case is automatic: a "Full run failed" issue gets the label when it is opened (`scripts/full-run-report.sh`).
 
 ## Ideas
 
