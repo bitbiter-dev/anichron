@@ -39,4 +39,17 @@ public sealed class MutationGitPortTests : IAsyncLifetime
         (await git.HasCommitAsync(mergeBase, Ct)).Should().BeTrue();
         (await git.HasCommitAsync(new string('a', 40), Ct)).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ItListsAFoldersTrackedFiles_LeavingOutTheExclusions()
+    {
+        string[] files = ["src/App/Foo.cs", "src/App/Migrations/Baseline.cs", "src/App/Program.cs", "src/App/Sub/Program.cs", "src/App/Ünïcode.cs", "src/Apple/Foo.cs"];
+        foreach (var file in files)
+            repositories.Write(file, "class X {}");
+        await GitAsync(["add", "--", .. files]);
+        repositories.Write("src/App/New.cs", "class New {}");
+
+        (await git.TrackedAsync(["src/App", ":(exclude,glob)src/**/Migrations/**", ":(exclude,glob)src/**/App/Program.cs"], Ct))
+            .Should().Equal("src/App/Foo.cs", "src/App/Sub/Program.cs", "src/App/Ünïcode.cs");
+    }
 }
