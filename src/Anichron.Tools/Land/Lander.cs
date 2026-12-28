@@ -13,7 +13,8 @@ namespace Anichron.Tools.Land;
 /// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's one open PR into master ready, waits for the
 /// runs that starts on the old head, and pushes (with no such PR, or more than one open, it stops; with nothing to push, or an old head that
 /// conflicts with master, it pushes first and then marks the PR ready).</item>
-/// <item>Waits for both runs and every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
+/// <item>Waits for both runs, no longer than until a job fails that stops it (<see cref="StopsTheLanding"/>), and for
+/// every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
 /// nothing to merge in or push whose head already passed every required check is merged without a new run. When
 /// master moved while CI ran, it goes back to 1.</item>
 /// <item>Removes the worktree and the local branch.</item>
@@ -24,7 +25,8 @@ namespace Anichron.Tools.Land;
 /// too), and the calls that put the PR back within <see cref="StopBudget"/>. A wait for CI or the required checks ends
 /// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
 /// Anything else stops it and puts the PR back to draft, except when every required check passed at its head (it stays
-/// ready) or <c>## Done</c> was refused on the first round (it stays as it was).
+/// ready) or <c>## Done</c> was refused on the first round (it stays as it was). A PR put back to draft has its
+/// unfinished CI and CodeQL runs cancelled.
 /// </para>
 /// </remarks>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
@@ -48,14 +50,27 @@ internal sealed class Lander(
     /// <summary>The CodeQL workflow, and the job whose run, not skipped, makes a run of it a ready one.</summary>
     internal static (string Workflow, string RootJob) CodeQl => ("codeql.yml", "Analyze (C#)");
 
+    /// <summary>What the names of the mutation jobs start with, in either area: a failed one lets its run finish, so one round shows every survivor.</summary>
+    internal static IReadOnlyList<string> MutationJobs => ["Mutation", "UI mutation"];
+
+    /// <summary>The CI jobs that report without gating.</summary>
+    internal static IReadOnlyList<string> NotGatingJobs => ["Schema diagram"];
+
+    /// <summary>The CI job that fails in a run a newer one replaced too, just before that run ends.</summary>
+    internal static string GateJob => "CI gate";
+
     private int number;
     private string sha = null!;
     private bool draft;
     private bool armed;
+    private bool runsToCome;
     private DateTimeOffset? since;
     private Deadline deadline = null!;
 
     private static TimeSpan StopBudget => TimeSpan.FromSeconds(600);
+
+    /// <summary>How long a stop looks for runs GitHub has not listed yet.</summary>
+    private static TimeSpan LateRuns => TimeSpan.FromSeconds(60);
 
     private TimeSpan Poll => TimeSpan.FromSeconds(settings.Poll);
 
@@ -181,22 +196,26 @@ internal sealed class Lander(
                 await MakeReadyAsync(ct);
                 if (!await AwaitStartedAsync(Ci.Workflow, remote, ct) || !await AwaitStartedAsync(CodeQl.Workflow, remote, ct))
                     throw await BackToDraftAsync("Its ready runs on the old head never started.");
+                runsToCome = false;
                 since = null;
                 draft = false;
             }
 
+            runsToCome = true;
             if (!await git.PushAsync(branch, ct))
+            {
+                runsToCome = false;
                 throw await BackToDraftAsync($"Pushing {branch} failed.");
+            }
+
             await SayAsync($"pushed {branch}");
             if (draft)
                 await MakeReadyAsync(ct);
         }
 
         await SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
-        var ci = await AwaitRunAsync(Ci, ct);
-        var codeQl = await AwaitRunAsync(CodeQl, ct);
-        if (!ci.Succeeded || !codeQl.Succeeded)
-            throw await BackToDraftAsync($"CI: {ci}. CodeQL: {codeQl}");
+        if (await AwaitRunsAsync(ct) is { } failed)
+            throw await BackToDraftAsync(failed);
 
         var failing = await AwaitRequiredAsync(ct);
         if (failing is not null)
@@ -236,6 +255,7 @@ internal sealed class Lander(
         var seen = (await AskAsync(token => gitHub.ReadyEventsAsync(number, token), ct)).Count;
         if (!draft)
             await AskAsync(token => AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), ct);
+        runsToCome = true;
         await AskAsync(token => AnsweredAsync(() => gitHub.MarkReadyAsync(number, token)), ct);
         since = await ReadySinceAsync(seen, ct) ?? throw await BackToDraftAsync("Its ready event could not be read.");
     }
@@ -268,38 +288,31 @@ internal sealed class Lander(
             },
             ct);
 
-    private Task<RunOutcome> AwaitRunAsync((string Workflow, string RootJob) awaited, CancellationToken ct)
+    /// <summary>Waits for both ready runs, until both succeeded (<c>null</c>) or one cannot; then says how each stands.</summary>
+    /// <param name="ct">A signal.</param>
+    private Task<string?> AwaitRunsAsync(CancellationToken ct)
     {
-        var (workflow, rootJob) = awaited;
-        long? id = null;
-        var skip = new HashSet<long>();
-        var reported = new HashSet<string>();
-        var name = Path.GetFileNameWithoutExtension(workflow);
+        var ci = new FollowedRun(this, Ci);
+        var codeQl = new FollowedRun(this, CodeQl);
         return deadline.PollAsync(
             async () =>
             {
-                while ((id ??= await ReadyRunAsync(workflow, since, rootJob, skip, ct)) is { } current)
-                {
-                    var run = await AskAsync(token => gitHub.RunAsync(current, token), ct);
-                    var finished = run.Jobs
-                        .Where(job => job.Status == "completed" && job.Conclusion != "skipped")
-                        .Select(job => $"{job.Name}: {job.Conclusion}");
-                    foreach (var job in finished.Where(reported.Add))
-                        await SayAsync($"{name}: {job}");
-
-                    if (run.Status != "completed")
-                        break;
-                    skip.Add(current);
-                    id = run.Conclusion == "cancelled" ? await ReadyRunAsync(workflow, run.CreatedAt, rootJob, skip, ct) : null;
-                    if (id is null)
-                        return Polled.Ended(new RunOutcome(run.Conclusion ?? "null", run.Url));
-                }
-
-                return Polled.Pending<RunOutcome>();
+                await ci.LookAsync(ct);
+                await codeQl.LookAsync(ct);
+                if (ci.Found && codeQl.Found)
+                    runsToCome = false;
+                if (ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false })
+                    return Polled.Ended<string?>($"CI: {ci.Outcome ?? ci.Unfinished}. CodeQL: {codeQl.Outcome ?? codeQl.Unfinished}");
+                return ci.Outcome is null || codeQl.Outcome is null ? Polled.Pending<string?>() : Polled.Ended<string?>(null);
             },
-            () => Task.FromResult(new RunOutcome("timed-out", id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "no-run")),
+            () => Task.FromResult<string?>($"CI: {ci.Outcome ?? ci.TimedOut}. CodeQL: {codeQl.Outcome ?? codeQl.TimedOut}"),
             ct);
     }
+
+    /// <summary>Whether a failed <paramref name="job"/> stops the landing before its run ends.</summary>
+    /// <param name="job">The job's name.</param>
+    internal static bool StopsTheLanding(string job)
+        => job != GateJob && !NotGatingJobs.Contains(job) && !MutationJobs.Any(name => job.StartsWith(name, StringComparison.Ordinal));
 
     private async Task<long?> ReadyRunAsync(
         string workflow, DateTimeOffset? from, string rootJob, HashSet<long> skip, CancellationToken ct)
@@ -312,13 +325,15 @@ internal sealed class Lander(
             .Where(id => !skip.Contains(id));
         foreach (var id in candidates)
         {
-            var run = await AskAsync(token => gitHub.RunAsync(id, token), ct);
+            var run = await RunAsync(id, ct);
             if (run.Jobs.Any(job => job.Name == rootJob && job.Conclusion != "skipped"))
                 return id;
         }
 
         return null;
     }
+
+    private Task<WorkflowRun> RunAsync(long id, CancellationToken ct) => AskAsync(token => gitHub.RunAsync(id, token), ct);
 
     private Task<string?> AwaitRequiredAsync(CancellationToken ct)
         => deadline.PollAsync(
@@ -443,10 +458,58 @@ internal sealed class Lander(
             token => AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), stopBy, CancellationToken.None);
         if (!undone)
             await SayAsync($"PR #{number} could not be made a draft again");
+        await CancelRunsAsync(new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopBy);
         return new ToolStopException($"not merged, PR #{number} is a draft again. {reason}");
     }
 
     private bool Since(DateTimeOffset created) => since is null || created >= since;
+
+    /// <summary>
+    /// Cancels the unfinished CI and CodeQL runs of <paramref name="heads"/>, each once, without waiting for them to end.
+    /// While runs are still to come it looks every poll for <see cref="LateRuns"/>, whatever it cancelled: that can be an
+    /// older run than the one to come.
+    /// </summary>
+    /// <param name="heads">The PR's head on GitHub, and the one landed.</param>
+    /// <param name="stopBy">When to give up on a GitHub that cannot be reached.</param>
+    private async Task CancelRunsAsync(IReadOnlyCollection<string> heads, DateTimeOffset stopBy)
+    {
+        var asked = new HashSet<long>();
+        var lookUntil = clock.GetUtcNow() + (runsToCome ? LateRuns : TimeSpan.Zero);
+        while (true)
+        {
+            foreach (var head in heads)
+            {
+                if (!await CancelRunsAsync(Ci.Workflow, head, asked, stopBy) || !await CancelRunsAsync(CodeQl.Workflow, head, asked, stopBy))
+                    return;
+            }
+
+            if (clock.GetUtcNow() >= lookUntil)
+                return;
+            await Task.Delay(Poll, clock);
+        }
+    }
+
+    private async Task<bool> CancelRunsAsync(string workflow, string head, HashSet<long> asked, DateTimeOffset stopBy)
+    {
+        var name = ShortName(workflow);
+        var (listed, runs) = await TryAskAsync(token => gitHub.RunsAsync(workflow, head, token), stopBy, CancellationToken.None);
+        if (!listed)
+        {
+            await SayAsync($"the {name} runs could not be listed; cancel PR #{number}'s unfinished runs by hand");
+            return false;
+        }
+
+        foreach (var id in runs!.Where(run => run.Status != "completed").Select(run => run.DatabaseId).Where(asked.Add))
+        {
+            var (cancelled, _) = await TryAskAsync(
+                token => AnsweredAsync(() => gitHub.CancelRunAsync(id, token)), stopBy, CancellationToken.None);
+            await SayAsync(cancelled ? $"cancelled {name} run {id}" : $"{name} run {id} could not be cancelled");
+        }
+
+        return true;
+    }
+
+    private static string ShortName(string workflow) => Path.GetFileNameWithoutExtension(workflow);
 
     private static async Task<object?> AnsweredAsync(Func<Task> call)
     {
@@ -550,6 +613,64 @@ internal sealed class Lander(
         public sealed record Behind : MergeEnd;
 
         public sealed record Stopped(string Reason) : MergeEnd;
+    }
+
+    /// <summary>The ready run of one workflow on the pushed head, and the newer one that replaces it when it is cancelled.</summary>
+    /// <param name="lander">The landing.</param>
+    /// <param name="awaited">The workflow, and the job that makes a run of it a ready one.</param>
+    private sealed class FollowedRun(Lander lander, (string Workflow, string RootJob) awaited)
+    {
+        private const string noRun = "no-run";
+
+        private readonly HashSet<long> skip = [];
+        private readonly HashSet<string> reported = [];
+        private long? id;
+        private string? url;
+
+        /// <summary>How it ended, or that it cannot succeed any more; <c>null</c> until then.</summary>
+        public RunOutcome? Outcome { get; private set; }
+
+        public bool Found => url is not null;
+
+        public RunOutcome Unfinished => new("unfinished", url ?? noRun);
+
+        public RunOutcome TimedOut => new("timed-out", id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? noRun);
+
+        /// <summary>Looks at the run once, unless its outcome is known, and says which of its jobs finished.</summary>
+        /// <param name="ct">A signal.</param>
+        public async Task LookAsync(CancellationToken ct)
+        {
+            while (Outcome is null && (id ??= await NewestAsync(lander.since, ct)) is { } current)
+            {
+                var run = await lander.RunAsync(current, ct);
+                url = run.Url;
+                await ReportAsync(run);
+                if (run.Status != "completed")
+                {
+                    var failed = run.Jobs.Where(job => job is { Status: "completed", Conclusion: "failure" }).Select(job => job.Name).ToList();
+                    if (failed.Exists(StopsTheLanding))
+                        Outcome = new RunOutcome("failed", $"{run.Url} ({string.Join(", ", failed)})");
+                    return;
+                }
+
+                skip.Add(current);
+                id = run.Conclusion == "cancelled" ? await NewestAsync(run.CreatedAt, ct) : null;
+                if (id is null)
+                    Outcome = new RunOutcome(run.Conclusion ?? "null", run.Url);
+            }
+        }
+
+        private Task<long?> NewestAsync(DateTimeOffset? from, CancellationToken ct)
+            => lander.ReadyRunAsync(awaited.Workflow, from, awaited.RootJob, skip, ct);
+
+        private async Task ReportAsync(WorkflowRun run)
+        {
+            var finished = run.Jobs
+                .Where(job => job.Status == "completed" && job.Conclusion != "skipped")
+                .Select(job => $"{job.Name}: {job.Conclusion}");
+            foreach (var job in finished.Where(reported.Add))
+                await lander.SayAsync($"{ShortName(awaited.Workflow)}: {job}");
+        }
     }
 
     private sealed record RunOutcome(string Conclusion, string Detail)

@@ -57,6 +57,11 @@ public sealed class LanderTests : IAsyncDisposable
         return StartLandingAsync();
     }
 
+    private IEnumerable<string> Cancelled => events.Where(e => e.StartsWith("cancel ", StringComparison.Ordinal));
+
+    /// <summary>The last call that did more than list runs, which a stop does after the PR is a draft again.</summary>
+    private string? LastChange => events.FindLast(e => !e.StartsWith("runs ", StringComparison.Ordinal));
+
     private void Draft() => gitHub.IsDraft = true;
 
     private void MasterMovesWhenBehind() => gitHub.OnBehind = () => git.MasterAhead = true;
@@ -172,7 +177,7 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(1);
 
         events.Should().NotContain(e => e.StartsWith("merge ", StringComparison.Ordinal));
-        events[^1].Should().Be("draft");
+        LastChange.Should().Be("draft");
         gitHub.IsDraft.Should().BeTrue();
         Lines.Should().EndWith(
             "land: not merged, PR #7 is a draft again. CI: failure https://ci/3. CodeQL: success https://ci/4");
@@ -424,7 +429,7 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(1);
 
         Lines.Should().EndWith("land: not merged, PR #7 is a draft again. Pushing feature failed.");
-        events[^1].Should().Be("draft");
+        LastChange.Should().Be("draft");
     }
 
     [Fact]
@@ -435,6 +440,231 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(1);
 
         Lines.Should().Equal("land: git rev-parse failed: broken");
+    }
+
+    [Fact]
+    public async Task AFailedJobOfARunStillGoing_StopsAtTheFirstLookAndNamesIt()
+    {
+        gitHub.StillRunning(3, "Changes", ("Scripts and guards", "failure"));
+        gitHub.StillRunning(4, "Analyze (C#)");
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. CI: failed https://ci/3 (Scripts and guards). CodeQL: unfinished https://ci/4");
+        events.Count(e => e == "run 4").Should().Be(2, "it is found, then looked at once");
+        gitHub.IsDraft.Should().BeTrue();
+        events.Should().ContainInOrder("draft", "cancel 3", "cancel 4");
+        Lines.Should().ContainInOrder("land: cancelled ci run 3", "land: cancelled codeql run 4");
+        Cancelled.Should().Equal("cancel 3", "cancel 4");
+        gitHub.StopLists.Should().Equal($"ci.yml {git.Head}", $"codeql.yml {git.Head}");
+    }
+
+    [Fact]
+    public async Task AFailedCodeQlJobWhileCiRuns_StopsAtTheFirstLook()
+    {
+        gitHub.StillRunning(3, "Changes");
+        gitHub.StillRunning(4, "Analyze (C#)", ("Analyze (TypeScript)", "failure"));
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. CI: unfinished https://ci/3. CodeQL: failed https://ci/4 (Analyze (TypeScript))");
+    }
+
+    [Fact]
+    public async Task AFailedJobBeforeTheOtherRunIsFound_StopsWithoutWaitingForIt()
+    {
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.Runs["codeql.yml"] = [];
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. CI: failed https://ci/3 (Docs). CodeQL: unfinished no-run");
+    }
+
+    [Theory]
+    [InlineData("Mutation targets", "failure")]
+    [InlineData("Mutation — Anichron.Tools (1 of 4)", "failure")]
+    [InlineData("Mutation", "failure")]
+    [InlineData("UI mutation / Shard 1", "failure")]
+    [InlineData("Schema diagram", "failure")]
+    [InlineData("CI gate", "failure")]
+    [InlineData("Checks", "cancelled")]
+    public async Task AJobThatDoesNotStopTheLanding_WaitsForTheRunsEnd(string job, string conclusion)
+    {
+        gitHub.StillRunning(3, "Changes", (job, conclusion));
+        gitHub.Pending[3] = 5;
+        gitHub.RunViews[3] = gitHub.RunViews[3] with { Conclusion = "failure" };
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        gitHub.Pending[3].Should().Be(0);
+        Output.Should().Contain("CI: failure https://ci/3. CodeQL: success https://ci/4");
+    }
+
+    [Fact]
+    public async Task AFailedJobAfterAFailedMutationJob_StopsAndNamesBoth()
+    {
+        gitHub.StillRunning(3, "Changes", ("Mutation — Anichron.Core", "failure"), ("E2E — webkit", "failure"));
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Output.Should().Contain("CI: failed https://ci/3 (Mutation — Anichron.Core, E2E — webkit). CodeQL: success https://ci/4");
+    }
+
+    [Fact]
+    public async Task AStopWhileOneRunHasEnded_CancelsOnlyTheOther()
+    {
+        gitHub.StillRunning(3, "Changes");
+        gitHub.RunViews[4] = Run(4, "failure", "Analyze (C#)", "failure", "2026-11-13T10:00:04Z");
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Cancelled.Should().Equal("cancel 3");
+        Output.Should().Contain("CI: unfinished https://ci/3. CodeQL: failure https://ci/4");
+    }
+
+    [Fact]
+    public async Task TheTimeout_CancelsTheRunsStillGoing()
+    {
+        gitHub.StillRunning(3, "Changes");
+        gitHub.PendingStep = TimeSpan.FromMinutes(1);
+
+        (await LandAsync(timeoutMinutes: 10)).Should().Be(1);
+
+        Output.Should().Contain("CI: timed-out 3");
+        Cancelled.Should().Equal("cancel 3");
+    }
+
+    [Fact]
+    public async Task ASignalWhileCiRuns_CancelsBothRuns()
+    {
+        PollEvery(30);
+        gitHub.StillRunning(3, "Changes");
+        gitHub.StillRunning(4, "Analyze (C#)");
+        var landing = WatchLandingAsync(timeoutMinutes: 10);
+        await PollsAsync(1);
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(30)));
+
+        await signal.CancelAsync();
+
+        (await landing).Should().Be(Dispatched.SignalCode);
+        events.Should().ContainInOrder("draft", "cancel 3", "cancel 4");
+        gitHub.StopLists.Should().HaveCount(2, "both runs were seen, so one look is enough");
+    }
+
+    [Fact]
+    public async Task ASignalAsThePrIsMadeReadyAgain_CancelsTheRunsListedLaterToo()
+    {
+        git.PushedAlready();
+        gitHub.SignalOnReady = true;
+        gitHub.StillRunning(3, "Changes");
+        gitHub.StillRunning(4, "Analyze (C#)");
+        ListLate(5, 6);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(Dispatched.SignalCode);
+
+        Cancelled.Should().Equal("cancel 3", "cancel 4", "cancel 5", "cancel 6");
+        gitHub.StopLists.Should().HaveCount(6, "each list takes 10 seconds, and the look lasts a minute");
+    }
+
+    [Fact]
+    public async Task ASignalDuringThePush_CancelsTheOldHeadsRunsAndTheNewHeadsListedLater()
+    {
+        Draft();
+        gitHub.StillRunning(3, "Changes");
+        gitHub.StillRunning(4, "Analyze (C#)");
+        git.OnPush = signal.Cancel;
+        ListLate(7, 8);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(Dispatched.SignalCode);
+
+        Cancelled.Should().Equal("cancel 3", "cancel 4", "cancel 5", "cancel 6");
+        gitHub.StopLists.Should().Equal(
+            $"ci.yml {Shas.Head0}", $"codeql.yml {Shas.Head0}", $"ci.yml {git.Head}", $"codeql.yml {git.Head}",
+            $"ci.yml {Shas.Head0}", $"codeql.yml {Shas.Head0}", $"ci.yml {git.Head}", $"codeql.yml {git.Head}");
+    }
+
+    private void ListLate(int ciFrom, int codeQlFrom)
+    {
+        gitHub.ListedLate =
+        [
+            (ciFrom, "ci.yml", Summary(5, "2026-11-13T10:00:06Z")),
+            (codeQlFrom, "codeql.yml", Summary(6, "2026-11-13T10:00:06Z")),
+        ];
+        gitHub.Pending[5] = gitHub.Pending[6] = 1;
+    }
+
+    [Fact]
+    public async Task AFailedPushAfterTheOldHeadsRunsStarted_CancelsThose()
+    {
+        Draft();
+        git.PushFails = true;
+        gitHub.StillRunning(3, "Changes");
+        gitHub.StillRunning(4, "Analyze (C#)");
+
+        (await LandAsync()).Should().Be(1);
+
+        Cancelled.Should().Equal("cancel 3", "cancel 4");
+        gitHub.StopLists.Should().Equal(
+            $"ci.yml {Shas.Head0}", $"codeql.yml {Shas.Head0}", $"ci.yml {git.Head}", $"codeql.yml {git.Head}");
+    }
+
+    [Fact]
+    public async Task ACancelGitHubRefuses_IsSaidAndTheOtherRunIsStillCancelled()
+    {
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.StillRunning(4, "Analyze (C#)");
+        gitHub.CancelFails = ("Cannot cancel a workflow run that is completed", 1);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        gitHub.IsDraft.Should().BeTrue();
+        Cancelled.Should().Equal("cancel 3", "cancel 4");
+        Lines.Should().ContainInOrder(
+            "Cannot cancel a workflow run that is completed",
+            "land: ci run 3 could not be cancelled",
+            "land: cancelled codeql run 4",
+            "land: not merged, PR #7 is a draft again. CI: failed https://ci/3 (Docs). CodeQL: unfinished https://ci/4");
+    }
+
+    [Fact]
+    public async Task ACancelThatCannotReachGitHub_IsTriedAgain()
+    {
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.CancelFails = ("error connecting to api.github.com", 2);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Cancelled.Should().Equal("cancel 3", "cancel 3", "cancel 3");
+        Lines.Should().Contain("land: cancelled ci run 3");
+    }
+
+    [Fact]
+    public async Task APrClosedWhileCiRuns_HasNoRunCancelled()
+    {
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.ClosesOnView = true;
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Output.Should().Contain("PR #7 is closed");
+        Cancelled.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task ARunANewerOneReplaced_GivesWayToItThoughItsGateFailed(int looksBeforeItEnded)
+    {
+        gitHub.StillRunning(3, "Changes", ("Checks", "cancelled"), ("CI gate", "failure"));
+        gitHub.Pending[3] = looksBeforeItEnded;
+        gitHub.RunViews[3] = gitHub.RunViews[3] with { Conclusion = "cancelled" };
+        gitHub.RunsLater["ci.yml"] = [Summary(3, "2026-11-13T10:00:03Z"), Summary(5, "2026-11-13T10:00:06Z")];
+        gitHub.RunViews[5] = Run(5, "success", "Changes", "success", "2026-11-13T10:00:06Z");
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(0);
     }
 
     [Fact]
@@ -496,7 +726,7 @@ public sealed class LanderTests : IAsyncDisposable
         Lines.Should().ContainInOrder(
             "land: its ready_for_review event never appeared",
             "land: not merged, PR #7 is a draft again. Its ready event could not be read.");
-        events.Should().NotContain(e => e.StartsWith("runs", StringComparison.Ordinal));
+        events.TakeWhile(e => e != "draft").Should().NotContain(e => e.StartsWith("runs", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -632,7 +862,7 @@ public sealed class LanderTests : IAsyncDisposable
             "land: gh pr ready still failing; giving up",
             "land: PR #7 could not be made a draft again",
             "land: not merged, PR #7 is a draft again. land.sh was stopped by a signal.");
-        Lines.Count(line => line == "error connecting to api.github.com").Should().Be(4, "the second view comes at the stop deadline");
+        Lines.Count(line => line == "error connecting to api.github.com").Should().Be(5, "the second view comes at the stop deadline, and the draft and the runs are each tried once");
     }
 
     [Fact]
@@ -789,8 +1019,8 @@ public sealed class LanderTests : IAsyncDisposable
         Lines.Should().ContainInOrder(
             "HTTP 401: Bad credentials (https://api.github.com/graphql)",
             "land: not merged, PR #7 is a draft again. gh run list failed, and not for want of reaching GitHub (see above).");
-        gitHub.RunListFailures.Should().Be(4);
-        events[^1].Should().Be("draft");
+        gitHub.RunListFailures.Should().Be(3, "the wait lists runs once, and so does the stop");
+        LastChange.Should().Be("draft");
     }
 
     [Fact]
@@ -836,7 +1066,7 @@ public sealed class LanderTests : IAsyncDisposable
 
         Output.Should().Contain("merging origin/master failed");
         events.Should().ContainInOrder("merge aborted", "view", "draft");
-        events[^1].Should().Be("draft");
+        LastChange.Should().Be("draft");
     }
 
     [Fact]
@@ -942,7 +1172,7 @@ public sealed class LanderTests : IAsyncDisposable
         Lines.Should().EndWith(
             "land: not merged, PR #7 is a draft again. ## Done row pr-shape reads 'MISSING', not DONE (.claude/docs/definition-of-done.md)");
         events.Count(e => e.StartsWith("merge ", StringComparison.Ordinal)).Should().Be(1);
-        events[^1].Should().Be("draft");
+        LastChange.Should().Be("draft");
     }
 
     [Fact]
@@ -1147,7 +1377,8 @@ public sealed class LanderTests : IAsyncDisposable
         Lines.Should().ContainInOrder(
             "land: PR #7 could not be made a draft again",
             "land: not merged, PR #7 is a draft again. gh run list failed, and not for want of reaching GitHub (see above).");
-        Lines.Count(line => line == "HTTP 401: Bad credentials").Should().Be(3);
+        Lines.Count(line => line == "HTTP 401: Bad credentials").Should().Be(4);
+        Lines.Should().Contain("land: the ci runs could not be listed; cancel PR #7's unfinished runs by hand");
     }
 
     [Fact]

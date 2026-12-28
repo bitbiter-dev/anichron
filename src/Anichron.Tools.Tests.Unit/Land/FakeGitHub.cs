@@ -86,6 +86,19 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public bool SignalOnFailure { get; set; }
 
+    /// <summary>The runs GitHub lists only from the given list call of a stop on, counted from 1.</summary>
+    public (int From, string Workflow, WorkflowRunSummary Run)[] ListedLate { get; set; } = [];
+
+    /// <summary>What <c>run cancel</c> fails with, and how often.</summary>
+    public (string Message, int Times) CancelFails { get; set; }
+
+    /// <summary>The heads each workflow's runs were listed on since the PR was made a draft again, in order.</summary>
+    public List<string> StopLists { get; } = [];
+
+    public bool ClosesOnView { get; set; }
+
+    public bool SignalOnReady { get; set; }
+
     public bool AllFail { get; set; }
 
     public string AllFailMessage { get; set; } = "error connecting to api.github.com";
@@ -115,10 +128,23 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     public static string DoneBody(string reviewed, string rows)
         => $"Closes #9.\n\n## Summary\n\nWhat it does.\n\n## Done\n\nReviewed at {reviewed}.\n\n| Row | Verdict | Claim | Evidence |\n|---|---|---|---|\n{rows}\n\n## Notes\n\n| Row | Verdict | Claim | Evidence |\n|---|---|---|---|\n| x | MISSING | — | outside ## Done |\n";
 
-    public static WorkflowRunSummary Summary(long id, string created) => new(id, At(created));
+    public static WorkflowRunSummary Summary(long id, string created) => new(id, "completed", At(created));
 
     public static WorkflowRun Run(long id, string conclusion, string job, string jobConclusion, string created)
         => new("completed", conclusion, $"https://ci/{id}", At(created), [new WorkflowJob(job, "completed", jobConclusion)]);
+
+    /// <summary>Run <paramref name="id"/> goes on, its job <paramref name="rootJob"/> passed and <paramref name="jobs"/> ended so.</summary>
+    /// <param name="id">The run.</param>
+    /// <param name="rootJob">The job that makes it a ready run.</param>
+    /// <param name="jobs">Its other finished jobs.</param>
+    public void StillRunning(long id, string rootJob, params (string Name, string Conclusion)[] jobs)
+    {
+        Pending[id] = int.MaxValue;
+        RunViews[id] = RunViews[id] with
+        {
+            Jobs = [new WorkflowJob(rootJob, "completed", "success"), .. jobs.Select(job => new WorkflowJob(job.Name, "completed", job.Conclusion))],
+        };
+    }
 
     /// <summary>A head whose required checks passed, and <paramref name="extra"/>.</summary>
     /// <param name="extra">More required checks.</param>
@@ -153,6 +179,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("pr view", ct);
         events.Add("view");
+        if (ClosesOnView)
+            State = "CLOSED";
         var state = MergeStates[0];
         if (MergeStates.Count > 1)
             MergeStates.RemoveAt(0);
@@ -173,6 +201,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         if (!NoReadyEvent)
             readyEvents.Add(ReadyAt);
         IsDraft = false;
+        if (SignalOnReady)
+            await signal.CancelAsync();
     }
 
     public async Task MarkDraftAsync(int number, CancellationToken ct)
@@ -194,12 +224,26 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         if (RunListFailures > 0)
             FailRunList();
         events.Add($"runs {workflow} {sha}");
+        if (IsDraft)
+            return ListForAStop(workflow, sha);
         if (NoRunsOn.Contains(sha))
             return [];
         var first = listed.Add(workflow);
         var runs = !first && RunsLater.TryGetValue(workflow, out var later) ? later : Runs[workflow];
-        return [.. runs];
+        return [.. runs.Select(Listed)];
     }
+
+    private WorkflowRunSummary[] ListForAStop(string workflow, string sha)
+    {
+        StopLists.Add($"{workflow} {sha}");
+        timeline.Clock.Advance(TimeSpan.FromSeconds(10));
+        return [.. Runs[workflow]
+            .Concat(ListedLate.Where(late => late.Workflow == workflow && StopLists.Count >= late.From).Select(late => late.Run))
+            .Select(Listed)];
+    }
+
+    private WorkflowRunSummary Listed(WorkflowRunSummary run)
+        => run with { Status = Pending.GetValueOrDefault(run.DatabaseId) > 0 ? "in_progress" : run.Status };
 
     public async Task<WorkflowRun> RunAsync(long id, CancellationToken ct)
     {
@@ -223,6 +267,17 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         }
 
         return RunViews[id];
+    }
+
+    public async Task CancelRunAsync(long id, CancellationToken ct)
+    {
+        await CallAsync("run cancel", ct);
+        events.Add($"cancel {id}");
+        if (CancelFails.Times > 0)
+        {
+            CancelFails = CancelFails with { Times = CancelFails.Times - 1 };
+            throw new GitHubException("run cancel", CancelFails.Message, GhCli.IsUnreachable(CancelFails.Message));
+        }
     }
 
     public async Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct)

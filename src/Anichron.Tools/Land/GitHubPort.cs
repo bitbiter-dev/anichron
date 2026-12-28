@@ -33,10 +33,12 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
 
     public async Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
         => await gh.JsonAsync<List<WorkflowRunSummary>>(
-            ["run", "list", "--workflow", workflow, "--commit", sha, "--event", "pull_request", "--json", "databaseId,createdAt"], CamelCase, ct);
+            ["run", "list", "--workflow", workflow, "--commit", sha, "--event", "pull_request", "--json", "databaseId,status,createdAt"], CamelCase, ct);
 
     public Task<WorkflowRun> RunAsync(long id, CancellationToken ct)
         => gh.JsonAsync<WorkflowRun>(["run", "view", Argument(id), "--json", "status,conclusion,url,jobs,createdAt"], CamelCase, ct);
+
+    public Task CancelRunAsync(long id, CancellationToken ct) => gh.RunAsync(["run", "cancel", Argument(id)], ct);
 
     public async Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct)
     {

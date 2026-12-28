@@ -32,6 +32,9 @@ internal sealed class FakeGit(List<string> events) : IGit
 
     public bool PushFails { get; set; }
 
+    /// <summary>Called as a push starts, before origin has it.</summary>
+    public Action? OnPush { get; set; }
+
     public bool RemoteFails { get; set; }
 
     public bool HeadFails { get; set; }
@@ -138,6 +141,8 @@ internal sealed class FakeGit(List<string> events) : IGit
     public async Task<bool> PushAsync(string branch, CancellationToken ct)
     {
         await CalledAsync();
+        OnPush?.Invoke();
+        ct.ThrowIfCancellationRequested();
         if (PushFails)
             return false;
         Remote = Head;
