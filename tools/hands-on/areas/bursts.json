@@ -4,6 +4,7 @@
   "summary": "A burst shown as its cover, its frames, and the way back to the story.",
   "startIn": "Signed in as mira",
   "tapAround": "Open the burst cases' days; go in and out of the frames.",
+  "reset": [["outage-end"]],
   "devices": ["phones"],
   "blocking": true,
   "steps": [
@@ -67,6 +68,18 @@
         { "id": "bursts.dots-short-row", "see": "The dots stay one short row, the far end's last two drawn smaller." },
         { "id": "bursts.dots-slide", "see": "From the fifth frame the row slides with each step while the lit dot stays in the middle." },
         { "id": "bursts.dots-last-frame", "see": "Near the last frame the row stands still, the lit dot moves to the end and that end's dots are full size." }
+      ]
+    },
+    {
+      "do": "Open the `burst-long` case's frames, press r at once and, when the command is done, go on to the frames that didn't load.",
+      "setup": [["outage-end"]],
+      "command": ["outage", "60"],
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1427"],
+      "blocking": false,
+      "checks": [
+        { "id": "bursts.failed-frame-edges", "see": "At the sides, a frame that didn't load shows its blurred stand-in, never an empty edge.", "needs": "slow-link" },
+        { "id": "bursts.failed-frame-message", "see": "Couldn't load this memory stands within the frame's own width, off the edges beside it.", "needs": "slow-link" }
       ]
     },
     {

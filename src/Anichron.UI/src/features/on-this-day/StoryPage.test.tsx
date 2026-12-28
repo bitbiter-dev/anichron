@@ -5816,6 +5816,46 @@ describe('a burst', () => {
     expect(await sidesShown()).toEqual({ next: [frameIds[1]] });
   });
 
+  const secondFails = () =>
+    proxyAnswers([], (url) =>
+      url === preview(frameIds[1] as string) ? new HttpResponse(null, { status: 404 }) : undefined,
+    );
+
+  it('keeps the BlurHash of a frame at the side whose download failed', async () => {
+    paintsBlurhashes();
+    const blurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
+    server.use(
+      burstAnswers(() => frameIds.map((id, index) => ({ ...frame(id, index), blurhash }))),
+      secondFails(),
+    );
+    await opened3();
+    const picturesNext = () => (side('next') as HTMLElement).querySelectorAll('[role="img"]');
+    await waitFor(() => {
+      expect([...picturesNext()].map((box) => box.querySelector('img'))).not.toContain(null);
+    });
+    const [failed, arrived] = picturesNext();
+
+    expect(failed?.querySelector('img')).toHaveAttribute('src', preview(frameIds[1] as string));
+    expect(failed?.querySelector('canvas')).not.toBeNull();
+    expect(arrived?.querySelector('canvas')).toBeNull();
+  });
+
+  it('says that a frame failed within its picture, clear of the frames beside it', async () => {
+    server.use(secondFails());
+    await opened3();
+    await user().click(detailsButton('Next'));
+    const shownFrame = () => screen.getByRole('img', { name: 'Frame 2 of 3' });
+    await waitFor(() => {
+      expect(shownFrame().querySelector('img')).not.toBeNull();
+    });
+    fireEvent.error(shownFrame().querySelector('img') as HTMLImageElement);
+    await advance(0);
+    fireEvent.error(shownFrame().querySelector('img') as HTMLImageElement);
+    await advance(0);
+
+    expect(shownFrame().parentElement).toContainElement(within(details()).getByText(failure));
+  });
+
   it("gives a frame at the side its picture's shape, and none without its size", async () => {
     server.use(
       burstAnswers(() => [

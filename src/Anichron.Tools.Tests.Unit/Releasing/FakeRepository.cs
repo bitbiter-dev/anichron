@@ -138,10 +138,17 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
         return Task.CompletedTask;
     }
 
-    public Task<bool> FetchMasterAsync(CancellationToken ct) => Task.FromResult(Fetches);
+    public Task<bool> FetchMasterAsync(CancellationToken ct)
+    {
+        OnProgram();
+        return Task.FromResult(Fetches);
+    }
 
     public Task<IReadOnlyDictionary<string, string>> TagsAsync(CancellationToken ct)
-        => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(Tags));
+    {
+        OnProgram();
+        return Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(Tags));
+    }
 
     public Task<IReadOnlyList<ListedCommit>> MasterCommitsAsync(int count, CancellationToken ct)
         => Task.FromResult<IReadOnlyList<ListedCommit>>([.. Commits.Take(count)]);
@@ -151,7 +158,10 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
     public Task<string?> SignersAsync(string commit, CancellationToken ct) => Task.FromResult(Signers.GetValueOrDefault(commit, DefaultSigners));
 
     public Task<string> ConfigurationChangesAsync(string tag, string commit, CancellationToken ct)
-        => Task.FromResult(Configuration.Length == 0 ? "" : $"{Configuration} {tag}..{commit}");
+    {
+        OnProgram();
+        return Task.FromResult(Configuration.Length == 0 ? "" : $"{Configuration} {tag}..{commit}");
+    }
 
     public Task<bool> SignTagAsync(string tag, string commit, SigningKey key, CancellationToken ct)
     {

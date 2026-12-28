@@ -53,15 +53,15 @@ public sealed class MutationScriptsTests
     [Theory]
     [InlineData(0, false, "short")]
     [InlineData(2, true, "sweep")]
-    public async Task ASweep_RunsUnderTheHeavyLockInSrcWithItsOwnTemporaryDirectory(int exitCode, bool whole, string argument)
+    public async Task ASweep_RunsUnderTheHeavyLockInSrcWithItsOwnTemporaryDirectoryAndReports(int exitCode, bool whole, string argument)
     {
         var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "ran", ""));
         await using var output = new StringWriter();
 
-        (await new MutationScripts(runner).SweepAsync(Root, whole ? TurnKind.Sweep : TurnKind.Short, ["--project", "App.csproj"], "/tmp/own", output, Ct)).Should().Be(exitCode);
+        (await new MutationScripts(runner).SweepAsync(Root, whole ? TurnKind.Sweep : TurnKind.Short, ["--project", "App.csproj"], "/tmp/own", "/repo/reports", output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj"], "/repo/src", ""));
+            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj", "--output", "/repo/reports"], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own" });
         output.ToString().Should().Be("ran");
     }

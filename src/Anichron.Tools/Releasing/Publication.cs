@@ -8,6 +8,7 @@ namespace Anichron.Tools.Releasing;
 internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
 {
     private const int logLines = 20;
+    private const string endOfNote = ".";
 
     /// <summary>How long after its start the workflow's draft is waited for.</summary>
     public static TimeSpan Timeout => TimeSpan.FromMinutes(60);
@@ -94,7 +95,7 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
             return;
         }
 
-        var changes = await seams.Git.ConfigurationChangesAsync(previous, record.Commit, ct);
+        var changes = await seams.Keys.LendAsync(() => seams.Git.ConfigurationChangesAsync(previous, record.Commit, ct));
         await prompts.SayAsync(changes.Length == 0
             ? $"The files a self-hoster configures haven't changed since {previous}.\n"
             : $"The files a self-hoster configures have changed since {previous} (- old line, + new line):\n\n{changes}\n");
@@ -114,10 +115,9 @@ internal sealed class Publication(Prompts prompts, ReleaseSeams seams)
         while (true)
         {
             var note = new List<string>();
-            do
+            while (!note.Contains(endOfNote))
                 note.AddRange(await prompts.AskLinesAsync(">", ct));
-            while (note[^1] != ".");
-            if (string.Join('\n', note.SkipLast(1)).Trim() is { Length: > 0 } text)
+            if (string.Join('\n', note.TakeWhile(line => line != endOfNote)).Trim() is { Length: > 0 } text)
                 return text;
         }
     }

@@ -1,10 +1,11 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BrowsingView } from '../use-browsing';
 import { PauseButton } from './PlayerControls';
-import { neighbourOf, Viewer, ViewerControls, ViewerTop } from './Viewer';
+import { Viewer, ViewerControls, ViewerTop } from './Viewer';
+import { neighbourOf } from './ViewerTrack';
 
-interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overlay' | 'children'> {
+interface BrowsingViewerProps {
   browsing: BrowsingView;
   title: ReactNode;
   pill?: ReactNode;
@@ -14,6 +15,7 @@ interface BrowsingViewerProps extends Pick<ComponentProps<typeof Viewer>, 'overl
   label?: string;
   closeFocused?: boolean;
   edges?: boolean;
+  children?: ReactNode;
 }
 
 function picturesOf({ previous, next }: BrowsingView['viewer']['neighbours']) {

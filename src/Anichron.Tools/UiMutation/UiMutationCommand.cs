@@ -202,7 +202,7 @@ internal static class UiMutationCommand
         private static bool HasResultOfThisRun(JsonNode mutant)
         {
             var status = StrykerReport.Status(mutant);
-            return KillerHints.IsRetested(mutant) || Tally.IsUncovered(status) || Tally.IsErrored(status);
+            return KillerHints.IsRetested(mutant) || Tally.IsUncovered(status) || Tally.IsErrored(status) || Tally.IsPending(status);
         }
 
         /// <summary>

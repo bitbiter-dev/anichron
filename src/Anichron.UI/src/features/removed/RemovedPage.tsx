@@ -30,11 +30,7 @@ export function RemovedPage() {
   return (
     <main aria-busy={screen.loading} className="flex flex-col gap-2 p-4">
       <ListTitle title={t('removed.title')} about={t('removed.about')} total={screen.total} />
-      <SelectControls
-        selecting={screen}
-        available={screen.rows.length > 0}
-        loading={screen.loading}
-      />
+      <SelectControls selecting={screen} loading={screen.loading} />
       {screen.loading && <RowSkeletons count={6} />}
       <Rows screen={screen} />
       {screen.loadingMore && <RowSkeletons count={1} />}

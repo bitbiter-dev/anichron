@@ -256,6 +256,17 @@
       "checks": [
         { "id": "hidden-removed.empty", "see": "Hidden says only Nothing here yet., in the middle of the screen." }
       ]
+    },
+    {
+      "do": "Open Hidden, select all, unhide them and confirm, then go forward with the browser's own forward and tap Cancel.",
+      "setup": [["unhide", "mira"], ["hide", "mira", "3"]],
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1427"],
+      "blocking": false,
+      "checks": [
+        { "id": "hidden-removed.emptied-cancel", "see": "After going forward, Cancel shows over the empty list, with no Select all." },
+        { "id": "hidden-removed.emptied-cancel-ends", "see": "Cancel goes, and the empty Hidden stays." }
+      ]
     }
   ]
 }

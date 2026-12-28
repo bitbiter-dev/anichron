@@ -87,14 +87,18 @@ internal sealed class MutationRetest(
     }
 
     /// <summary>
-    /// Whether <paramref name="run"/> ended with a result for every mutant it planned: each Stryker run passed or left a
-    /// mutant undetected, which explains its failure. One whose unit tests failed ran no Stryker.
+    /// Whether <paramref name="run"/> ended with a result for every mutant it planned: each planned Stryker run ran, and
+    /// passed or left a mutant undetected, which explains its failure. One whose unit tests failed ran no Stryker.
     /// </summary>
     /// <param name="run">A recorded run.</param>
     private static bool Measured(MutationRun run)
-        => run.ExitCode is not null
-            && run.Steps.Any(step => step.Kind == MutationStep.Mutation)
+    {
+        var swept = run.Steps.Where(step => step.Kind == MutationStep.Mutation).Select(step => step.Project).ToList();
+        return run.ExitCode is not null
+            && swept.Count > 0
+            && run.Planned?.SequenceEqual(swept) == true
             && run.Steps.All(step => step.Uncommitted is not null && (step.ExitCode == 0 || step.Results.Any(result => result.HasUndetected)));
+    }
 
     private static ToolStopException Refusal(string reason) => new($"cannot retest: {reason}; run scripts/mutation-changed.sh instead");
 

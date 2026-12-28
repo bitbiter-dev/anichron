@@ -28,8 +28,13 @@ public sealed class ColumnsTests
     [InlineData("\u0915\u093f", 1)]
     [InlineData("\u0301", 0)]
     [InlineData("\u200b\u0007a", 0, 0, 1)]
-    [InlineData("\u001b[31mab\u001b[0m", 1, 1)]
-    [InlineData("\u001b[1;38:5:9ma\u001b[?25l\u001b[0 q写", 1, 2)]
+    [InlineData("\u001b[31mab\u001b[0m", 0, 1, 1, 0)]
+    [InlineData("\u001b[1;38:5:9ma\u001b[?25l\u001b[0 q写", 0, 1, 0, 0, 2)]
     public void EachCharacterTakesItsColumns(string text, params int[] columns)
-        => Columns.OfEach(text).Should().Equal(columns);
+    {
+        var each = Columns.OfEach(text).ToList();
+
+        each.Select(character => character.Columns).Should().Equal(columns);
+        string.Concat(each.Select(character => character.Text)).Should().Be(text);
+    }
 }

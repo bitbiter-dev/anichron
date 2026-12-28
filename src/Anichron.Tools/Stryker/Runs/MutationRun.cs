@@ -13,6 +13,7 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <param name="Steps">What it ran, in order.</param>
 /// <param name="MergeBase">The merge-base it planned from, or <c>null</c> when it has none or its stack plans without one.</param>
 /// <param name="Retest">What a retest rests on, or <c>null</c> for any other run.</param>
+/// <param name="Planned">The projects it was to mutate, in order, or <c>null</c> when its stack or an old record tells none.</param>
 internal sealed record MutationRun(
     string Stack,
     DateTimeOffset Started,
@@ -23,7 +24,8 @@ internal sealed record MutationRun(
     int? ExitCode,
     IReadOnlyList<MutationStep> Steps,
     string? MergeBase = null,
-    RetestOf? Retest = null)
+    RetestOf? Retest = null,
+    IReadOnlyList<string>? Planned = null)
 {
     public const string Backend = "backend";
     public const string Ui = "ui";

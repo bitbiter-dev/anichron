@@ -83,6 +83,16 @@ const notSelecting = () => {
   expect(screen.getByRole('button', { name: 'Select' })).toBeVisible();
 };
 
+it('is none on a screen that selects nothing, which keeps its Account button', async () => {
+  server.use(refreshSucceeds());
+  renderApp('/settings?selecting=true');
+  await screen.findByRole('heading', { level: 1, name: 'Settings' });
+
+  const bar = within(screen.getByRole('navigation'));
+  expect(bar.getByRole('button', { name: /^Account/ })).toBeVisible();
+  expect(bar.queryByRole('button', { name: 'Back' })).toBeNull();
+});
+
 describe.each(screens)(
   'a selection in $path',
   ({ path, title, stack, question, act: action, list, sends }) => {
@@ -320,12 +330,12 @@ describe.each(screens)(
     });
 
     describe('whose work is still being sent', () => {
-      async function sending() {
+      async function sending(count = 1) {
         const answer = hold();
         server.use(sends(answer.until));
         const history = await openFromSettings();
         await startSelecting();
-        await user().click(box(1));
+        for (const one of boxes().slice(0, count)) await user().click(one);
         await user().click(actionBar());
         await user().click(confirm());
         return { history, answer };
@@ -333,7 +343,9 @@ describe.each(screens)(
 
       async function sent(answer: ReturnType<typeof hold>) {
         answer.release();
-        expect(await screen.findByText(/^(1 memory unhidden|Forgot 1 memory)$/)).toBeVisible();
+        expect(
+          await screen.findByText(/^(\d (memory|memories) unhidden|Forgot \d (memory|memories))$/),
+        ).toBeVisible();
         await browserTraversal();
         await advance(1000);
       }
@@ -347,6 +359,25 @@ describe.each(screens)(
         notSelecting();
         expect(place()).toBe(path);
         expect(history.location.state.__TSR_index).toBe(2);
+      });
+
+      it('can be cancelled over the list it empties, during it and on a forward afterwards', async () => {
+        const { answer } = await sending(3);
+        expect(cancel()).toBeVisible();
+
+        await sent(answer);
+        expect(screen.queryByRole('button', { name: /^(Select|Cancel)$/ })).toBeNull();
+        await browserForward();
+        expect(
+          within(selectRow())
+            .getAllByRole('button')
+            .map((button) => button.textContent),
+        ).toEqual(['Cancel']);
+        await user().click(cancel());
+        await browserTraversal();
+
+        expect(place()).toBe(path);
+        expect(screen.queryByRole('button', { name: /^(Select|Cancel)$/ })).toBeNull();
       });
 
       it('goes nowhere when it was cancelled before', async () => {

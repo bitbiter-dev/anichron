@@ -31,9 +31,19 @@ public sealed class FileResultTests
     [Fact]
     public void AFileWithNoMutantTheRunTested_IsLeftOut()
     {
-        var report = Report(("App/Foo.cs", [Mutant("Ignored", "a"), Mutant("CompileError"), Mutant("Pending")]), ("App/Bar.cs", [Mutant("NoCoverage"), Mutant("Ignored", "a")]));
+        var report = Report(("App/Foo.cs", [Mutant("Ignored", "a"), Mutant("CompileError")]), ("App/Bar.cs", [Mutant("NoCoverage"), Mutant("Ignored", "a")]));
 
         FileResult.Of(report, file => file, (_, _) => true).Should().Equal(new FileResult("App/Bar.cs", 0, 0, 1, 0, 0, 0));
+    }
+
+    [Fact]
+    public void APendingMutant_IsCounted_ButNotAsTested()
+    {
+        var result = FileResult.Of(Report(("App/Foo.cs", [Mutant("Ignored", "a"), Mutant("Pending", "a")])), file => file, (_, _) => true)
+            .Should().ContainSingle().Which;
+
+        result.Should().Be(new FileResult("App/Foo.cs", 0, 0, 0, 0, 0, 1, Pending: 1));
+        result.Tested.Should().Be(0);
     }
 
     [Fact]

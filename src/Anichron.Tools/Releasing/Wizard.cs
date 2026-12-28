@@ -62,9 +62,9 @@ internal sealed class Wizard
         var records = await seams.GitHub.OpenRecordsAsync(ct);
         if (records.Count > 1)
             throw new ToolStopException($"more than one release is open; close all but one: {string.Join(' ', records.Select(record => record.Url))}");
-        if (!await seams.Git.FetchMasterAsync(ct))
+        if (!await seams.Keys.LendAsync(() => seams.Git.FetchMasterAsync(ct)))
             throw new ToolStopException("cannot fetch master");
-        var tags = await seams.Git.TagsAsync(ct);
+        var tags = await seams.Keys.LendAsync(() => seams.Git.TagsAsync(ct));
         var release = records.Count == 0 ? await StartAsync(tags, ct) : await ResumeAsync(records[0]);
 
         if (!tags.TryGetValue(release.Record.Tag, out var tagged))
