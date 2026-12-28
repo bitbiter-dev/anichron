@@ -209,7 +209,7 @@ public sealed class WholeRunTests : IAsyncLifetime
 
         await scene.VerifyAsync();
 
-        Output.Contains("not run: integration", StringComparison.Ordinal).Should().Be(mentioned);
+        Output.Contains("not run: integration (code its tests reach); CI runs it", StringComparison.Ordinal).Should().Be(mentioned);
         scene.Ran.Should().NotContain(ran => ran.Contains("integration", StringComparison.Ordinal));
     }
 

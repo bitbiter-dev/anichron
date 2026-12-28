@@ -44,6 +44,7 @@ public sealed class VerificationTableTests
     [InlineData("null")]
     [InlineData("{")]
     [InlineData(/*lang=json,strict*/ """{"checks":[]}""")]
+    [InlineData(/*lang=json,strict*/ """{"checks":[],"areas":null}""")]
     [InlineData(/*lang=json,strict*/ """{"checks":[],"areas":[],"other":1}""")]
     [InlineData(/*lang=json,strict*/ """{"checks":[{"name":"lint","command":["eslint"],"calls":[]}],"areas":[]}""")]
     public void AFileThatIsNoTable_IsRefused(string text)
