@@ -29,6 +29,7 @@ public sealed class WorkerIniDefaultsTests
             ("Worker", "FfprobePath", "ffprobe"),
             ("Worker", "VideoShortEdge", "720"),
             ("Worker", "VideoBitrateKbps", "2000"),
-            ("Worker", "ProxyReserveGigabytes", "5"));
+            ("Worker", "ProxyReserveGigabytes", "5"),
+            ("Worker", "PictureMemoryGigabytes", "2"));
     }
 }

@@ -137,7 +137,7 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
             return "no finished report on this commit";
         string[] parts =
         [
-            .. report.Issues.Count > 0 ? [$"an issue in {string.Join(", ", report.Issues)}"] : Array.Empty<string>(),
+            .. report.Findings.Count > 0 ? [$"a finding in {string.Join(", ", report.Findings)}"] : Array.Empty<string>(),
             .. report.Unanswered.Count > 0 ? [$"no answer to {string.Join(", ", report.Unanswered)}"] : Array.Empty<string>(),
         ];
         return string.Join("; ", parts);

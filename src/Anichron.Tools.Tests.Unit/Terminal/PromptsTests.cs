@@ -47,4 +47,31 @@ public sealed class PromptsTests
         => (await new Prompts(new ScriptedKeys($"a{ScriptedKeys.Esc}b\n"), TextWriter.Null, TimeSpan.Zero)
                 .AskLinesAsync(">", TestContext.Current.CancellationToken))
             .Should().Equal("ab");
+
+    [Fact]
+    public async Task AnAskedLine_StartsWithItsPreset()
+        => (await new Prompts(new ScriptedKeys("b\n"), TextWriter.Null, TimeSpan.Zero).AskAsync("Which?", "a", TestContext.Current.CancellationToken))
+            .Should().Be("ab");
+
+    [Fact]
+    public async Task Esc_TakesOnlyTheChoiceThatTakesIt()
+    {
+        var back = new Choice('c', "back") { TakesEscape = true };
+
+        (await new Prompts(new ScriptedKeys($"{ScriptedKeys.Esc}a"), TextWriter.Null, TimeSpan.Zero).ChooseAsync([new Choice('a', "all"), back], TestContext.Current.CancellationToken))
+            .Should().Be(back);
+        (await new Prompts(new ScriptedKeys($"{ScriptedKeys.Esc}a"), TextWriter.Null, TimeSpan.Zero).ChooseAsync([new Choice('a', "all")], TestContext.Current.CancellationToken))
+            .Key.Should().Be('a');
+    }
+
+    [Fact]
+    public async Task Choices_ThatDoNotFit_GoOnBelowTheFirst()
+    {
+        await using var output = new StringWriter();
+
+        await new Prompts(new ScriptedKeys("a"), output, TimeSpan.Zero, new Display(new Ink(false), () => 14))
+            .ChooseAsync("Go? ", [new Choice('a', "all"), new Choice('b', "bit")], TestContext.Current.CancellationToken);
+
+        output.ToString().Should().Be("Go? a all\n    b bit> a\n");
+    }
 }

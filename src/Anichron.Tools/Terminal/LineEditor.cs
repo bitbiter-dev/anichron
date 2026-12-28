@@ -12,12 +12,11 @@ internal sealed class LineEditor(string prompt, string text)
     private const string leaveFullRow = " \r";
 
     /// <summary>Clears from a row's start on, after a blank: tmux keeps a screen cleared from its first cell in its history.</summary>
-    private const string clearFromRowStart = "\r \u001b[J\r";
+    public const string ClearFromRowStart = "\r \u001b[J\r";
     private const char lineBreakSign = '⏎';
     private const char ctrlA = '\u0001';
     private const char ctrlE = '\u0005';
     private const char ctrlK = '\u000b';
-    private const char ctrlU = '\u0015';
     private const char ctrlW = '\u0017';
 
     private int cursor = text.Length;
@@ -79,7 +78,7 @@ internal sealed class LineEditor(string prompt, string text)
         var fitting = Math.Max(1, height);
         var first = Math.Max(0, row - fitting + 1);
         var end = Math.Min(first + fitting, rows.Count);
-        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append(clearFromRowStart);
+        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append(ClearFromRowStart);
         drawing.Append(end < rows.Count ? line[rows[first]..rows[end]] : line[rows[first]..] + leaveFullRow);
         drawing.Append(Up(end - 1 - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
         drawnRow = row - first;
@@ -108,7 +107,7 @@ internal sealed class LineEditor(string prompt, string text)
             case ctrlK:
                 Delete(cursor, Text.Length);
                 break;
-            case ctrlU:
+            case Keystroke.CtrlU:
                 Delete(0, cursor);
                 break;
             case ctrlW:

@@ -5,6 +5,7 @@ using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
@@ -88,7 +89,7 @@ public sealed class ImageProxyMiddlewareTests
         public Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
         {
             Bounds.Add([.. bounds]);
-            return new MagickImageDecoder().DecodeAsync(original, bounds, ct);
+            return PictureMemories.Decoder().DecodeAsync(original, bounds, ct);
         }
     }
 
@@ -389,6 +390,25 @@ public sealed class ImageProxyMiddlewareTests
         context.ProxyFiles().Should().BeEmpty();
         context.Blurhash.Should().BeNull();
         nextCalled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_VideoItem_ReturnsThePostersMemoryBeforeTheNextStepAsync()
+    {
+        var fixture = new TestFixture();
+        var memory = Substitute.For<IDisposable>();
+        fixture.FrameExtractor.ExtractAsync(Arg.Any<VideoInput>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new UprightImage(new MagickImage(MagickColors.Black, 4, 4), memory));
+        var next = Substitute.For<IngestionDelegate>();
+        var context = MakeVideoContext(fixture.FileSystem);
+
+        await fixture.Build().InvokeAsync(context, next, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            memory.Dispose();
+            _ = next.Invoke(context, CancellationToken.None);
+        });
     }
 
     // ==========================================================================
