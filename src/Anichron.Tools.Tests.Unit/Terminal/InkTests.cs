@@ -13,12 +13,15 @@ public sealed class InkTests
         => Ink.For(isTerminal, name => name == "NO_COLOR" ? noColor : "other").IsOn.Should().Be(coloured);
 
     [Fact]
-    public void AnErrorIsRed_AndAWarningYellow()
+    public void EachMeaning_HasItsCode()
     {
         var ink = new Ink(true);
 
         ink.Error("no").Should().Be("\u001b[31mno\u001b[0m");
         ink.Warning("careful").Should().Be("\u001b[33mcareful\u001b[0m");
+        ink.Good("yes").Should().Be("\u001b[32myes\u001b[0m");
+        ink.Strong("here").Should().Be("\u001b[1mhere\u001b[0m");
+        ink.Dim("aside").Should().Be("\u001b[2maside\u001b[0m");
     }
 
     [Fact]

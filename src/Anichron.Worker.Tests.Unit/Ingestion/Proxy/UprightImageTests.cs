@@ -44,4 +44,25 @@ public sealed class UprightImageTests
 
         pixels.Invoking(p => p.Clone()).Should().Throw<ObjectDisposedException>();
     }
+
+    [Fact]
+    public void Dispose_ImageWithReservedMemory_ReturnsIt()
+    {
+        var memory = Substitute.For<IDisposable>();
+
+        new UprightImage(new MagickImage(MagickColors.Black, 2, 2), memory).Dispose();
+
+        memory.Received(1).Dispose();
+    }
+
+    [Fact]
+    public void Dispose_Copy_LeavesTheMemoryToTheOriginal()
+    {
+        var memory = Substitute.For<IDisposable>();
+        using var image = new UprightImage(new MagickImage(MagickColors.Black, 2, 2), memory);
+
+        image.Clone().Dispose();
+
+        memory.DidNotReceive().Dispose();
+    }
 }
