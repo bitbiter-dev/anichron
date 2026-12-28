@@ -9,11 +9,12 @@
 #
 # Reads the command as the shell does (scripts/command-words.sh): through
 # `NAME=value`, env, time, timeout, nice, nohup, exec, xargs, eval, shell
-# keywords and `bash -c`, and through pnpm, npm, npx and node_modules/.bin. A
-# `cd` counts in the subshell it runs in. A directory named through a variable or
-# a substitution, other than a leading $HOME, counts for nothing, and one that is
-# not there yet belongs to the checkout around it. A search, a quoted text,
-# --help and --version pass.
+# keywords and `bash -c`, and through pnpm, npm, npx, pnpx, corepack and
+# node_modules/.bin. A `cd` counts in the subshell it runs in, and not beyond a
+# pipeline or a list that `&` puts in the background. A directory named through a
+# variable or a substitution, other than a leading $HOME, counts for nothing, and
+# one that is not there yet belongs to the checkout around it. A search, a quoted
+# text, --help, a tool's version flag and `bash -n` pass.
 #
 # It cannot see:
 # - into a script an agent writes and runs, or feeds to a shell in a heredoc;
@@ -21,15 +22,22 @@
 # - what a variable holds: `bash "$test"` in a loop over the script tests;
 # - `dotnet run` in a test project's own directory, or a test project's built
 #   program;
+# - a tool's own file that node runs: `node node_modules/vitest/vitest.mjs`;
+# - that `&` puts a list in the background when the list ends in a group, a loop or
+#   a subshell: `cd /tmp && (ls) & dotnet build`;
 # - a wrapper or a package runner not named above.
 # That is a limit, not a way around it: such a script calls scripts/verify.sh too.
 #
-# Exit 0: allowed, or input it cannot read. Exit 2: blocked, the reason on stderr.
+# Claude Code lets a call through when the hook takes longer than its timeout in
+# .claude/settings.json, so nothing here starts a process for each command.
+#
+# Exit 0: allowed, or input it cannot read. Exit 2: blocked, or bash is too old for
+# the hook, the reason on stderr.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=command-words.sh
-source "$here/command-words.sh"
+source "$here/command-words.sh" || exit 2
 
 input=$(cat)
 [ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" = Bash ] || exit 0
@@ -100,8 +108,20 @@ resolve() {
   [[ "${path#"$dir/"}" != *[\$\`]* ]]
 }
 
-# The directory each subshell is in, and the one it was in before its last cd.
-declare -A dirs=([0]=$dir) previous_dirs=()
+# fold: drops the `.` and `..` of path, as the shell's own cd does.
+fold() {
+  local part rest=$path/
+  path=''
+  while [ -n "$rest" ]; do
+    part=${rest%%/*} rest=${rest#*/}
+    case "$part" in ''|.) ;; ..) path=${path%/*} ;; *) path+=/$part ;; esac
+  done
+  path=${path:-/}
+}
+
+# The directory each subshell is in, the one it was in before its last cd, and the
+# one it was in when its current list of commands began.
+declare -A dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir)
 
 # enter_subshell: sets dir to the directory of the subshell the command runs in,
 # which starts where the shell around it is.
@@ -110,22 +130,32 @@ enter_subshell() {
   while [ -z "${dirs[$at]:-}" ]; do at=${at%.*}; done
   dir=${dirs[$at]}
   dirs[$subshell]=$dir
+  : "${list_dirs[$subshell]:=$dir}"
+}
+
+# end_list: undoes the cds of a list that ran in the background.
+end_list() {
+  case "$operator" in
+    '&') dirs[$subshell]=${list_dirs[$subshell]} ;;
+    ';') list_dirs[$subshell]=${dirs[$subshell]} ;;
+  esac
 }
 
 # change_dir <cd's argument>...
 change_dir() {
-  local path to
+  local path
+  $detached && return 0
   while [[ "${1:-}" == -?* ]]; do shift; done
   if [ "${1:-}" = - ]; then path=${previous_dirs[$subshell]:-$dir}; else resolve "${1:-$HOME}" || return 0; fi
-  to=$(cd "$path" 2>/dev/null && pwd) || to=$path
+  fold
   previous_dirs[$subshell]=$dir
-  dirs[$subshell]=$to
+  dirs[$subshell]=$path
 }
 
 # guard_text <command>: guards a command given as text, in a shell of its own.
 guard_text() {
   (
-    dirs=([0]=$dir) previous_dirs=()
+    dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir)
     each_command "$1" guard
   ) || exit
 }
@@ -140,6 +170,14 @@ skip_flags() {
   done
 }
 
+# The flags that take the next word as their value, those that name a directory
+# apart. npm's come from its config definitions, pnpm's from `pnpm help`.
+xargs_values='@(*([0rtopx])[adEIJLnPRSs]|-arg-file|-delimiter|-max-args|-max-chars|-max-procs|-process-slot-var)'
+declare -A runner_values=(
+  [npm]='@([cLmpw]|-_auth|-access|-allow-@(directory|file|git|remote|scripts)|-also|-audit-level|-auth-type|-before|-ca|-cache|-cache-@(max|min)|-cafile|-call|-cert|-cidr|-cpu|-depth|-diff|-diff-@(dst-prefix|src-prefix|unified)|-editor|-expires|-fetch-*|-git|-globalconfig|-heading|-https-proxy|-include|-init[-.]*|-install-strategy|-key|-libc|-local-address|-location|-lockfile-version|-loglevel|-logs-*|-maxsockets|-message|-min-release-age*|-node-gyp|-node-options|-noproxy|-omit|-only|-os|-otp|-pack-destination|-package|-preid|-proxy|-registry|-replace-registry-host|-sbom-*|-scope|-script-shell|-shell|-tag|-tag-version-prefix|-umask|-user-agent|-userconfig|-viewer|-which|-workspace)'
+  [pnpm]='@(F|-allow-build|-changed-files-ignore-pattern|-cpu|-env-file|-fetch-*|-filter|-filter-prod|-http-proxy|-https-proxy|-libc|-lockfile-dir|-loglevel|-network-concurrency|-no-proxy|-node-linker|-npmrc-auth-file|-os|-package|-pnpr-server|-registry|-reporter|-state-dir|-store-dir|-test-pattern|-user-agent|-userconfig|-workspace-concurrency|-workspace-packages)'
+)
+
 # skip_runner_flags: the same for the flags of pnpm and npm, and sets judged to the
 # directory one names.
 skip_runner_flags() {
@@ -149,8 +187,9 @@ skip_runner_flags() {
     case "$runner ${words[0]}" in
       'pnpm --dir='*|'npm --prefix='*) named=${words[0]#*=} ;;
       'pnpm --dir'|'npm --prefix'|*' -C') named=${words[1]:-}; words=("${words[@]:1}") ;;
-      'pnpm --filter'|'pnpm --filter-prod'|'pnpm -F'|'pnpm --reporter'|'npm -w'|'npm --workspace'|'npm -p'|*' --package'|*' --loglevel')
-        words=("${words[@]:1}") ;;
+      *)
+        # shellcheck disable=SC2053
+        [[ "${words[0]}" == -${runner_values[$runner]} ]] && words=("${words[@]:1}") ;;
     esac
     [ -n "$named" ] && resolve "$named" && judged=$path
     words=("${words[@]:1}")
@@ -167,18 +206,53 @@ names_no_target() {
   esac
 }
 
-guard() {
-  local words=("$@") judged='' fix='' elsewhere=false accepts='' lines=() shown='' i word first root path runner folder verify found
+# compose_line <n>: sets line to the first n words, the files a docker compose
+# command names, and its subcommand.
+compose_line() {
+  local i=$1
+  line=${words[*]:0:$1}
+  while [[ "${words[$i]:-}" == -* ]]; do
+    case "${words[$i]}" in
+      -f|--file) i=$((i + 1)); line+=" ${words[$i]:-}" ;;
+      --file=*) line+=" ${words[$i]#*=}" ;;
+      -f*) line+=" ${words[$i]#-f}" ;;
+      -p|--project-name|--project-directory|--profile|--env-file|--ansi|--progress|--parallel) i=$((i + 1)) ;;
+    esac
+    i=$((i + 1))
+  done
+  line+=" ${words[$i]:-}"
+}
 
+# only_tells <tool> <flag>: whether the flag has the tool tell something and judge nothing.
+only_tells() {
+  case "$1 $2" in
+    *' --help'|*' -h'|*' --version'|'actionlint -version'|'prettier --find-config-path') return 0 ;;
+    'shellcheck -V'|'playwright -V'|'stryker -V'|'depcruise -V'|'tsc -v'|'eslint -v'|'prettier -v'|'vitest -v') return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# guard <word>...: judges a command in the directory it runs in.
+guard() {
   enter_subshell
+  judge "$@"
+  end_list
+}
+
+judge() {
+  local words=("$@") judged='' fix='' elsewhere=false accepts='' lines=() line='' shown='' i word root path runner folder verify found
+
   while [ "${#words[@]}" -gt 0 ]; do
     case "${words[0]}" in
-      [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|time|nohup|exec|command|-p) words=("${words[@]:1}") ;;
-      env|timeout|gtimeout|nice|xargs)
-        first=${words[0]}
-        words=("${words[@]:1}")
-        skip_flags '@(-u|-C|-k|-s|-n|-P|-I|-L|-d|-a|-E|--unset|--kill-after|--signal)'
-        [[ "$first" == *timeout ]] && words=("${words[@]:1}") ;;
+      [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|nohup|command|-p|corepack) words=("${words[@]:1}") ;;
+      function) words=("${words[@]:2}") ;;
+      time) words=("${words[@]:1}"); skip_flags '@(-f|-o|--format|--output)' ;;
+      exec) words=("${words[@]:1}"); skip_flags '-*([cl])a' ;;
+      env) words=("${words[@]:1}"); skip_flags '@(-a|-C|-P|-u|--argv0|--chdir|--unset)' ;;
+      nice) words=("${words[@]:1}"); skip_flags '@(-n|--adjustment)' ;;
+      xargs) words=("${words[@]:1}"); skip_flags "-$xargs_values" ;;
+      timeout|gtimeout) words=("${words[@]:1}"); skip_flags '@(-k|-s|--kill-after|--signal)'; words=("${words[@]:1}") ;;
+      pnpm@*|npm@*) words[0]=${words[0]%%@*} ;;
       *.sh) break ;;
       /*|*/node_modules/.bin/*|node_modules/.bin/*) words[0]=${words[0]##*/} ;;
       *) break ;;
@@ -193,6 +267,7 @@ guard() {
       i=1
       while [[ "${words[$i]:-}" == -* ]]; do
         case "${words[$i]}" in
+          -[!-]*n*|-n*) return 0 ;;
           -*c) guard_text "${words[$((i + 1))]:-}"; return 0 ;;
           -*o) i=$((i + 2)) ;;
           *) i=$((i + 1)) ;;
@@ -202,7 +277,10 @@ guard() {
   esac
   [ "${#words[@]}" -gt 0 ] || return 0
 
-  [ "${words[0]}" = npx ] && words=(npm exec "${words[@]:1}")
+  case "${words[0]}" in
+    npx) words=(npm exec "${words[@]:1}") ;;
+    pnpx) words=(pnpm dlx "${words[@]:1}") ;;
+  esac
   case "${words[0]}" in
     pnpm|npm)
       runner=${words[0]}
@@ -217,29 +295,33 @@ guard() {
             run|run-script|rum|urn)
               words=("${words[@]:1}")
               skip_runner_flags ;;
-            t|tst) words[0]='test' ;;
+            t|tst|it|cit|sit|install-test|install-ci-test|clean-install-test) words[0]='test' ;;
           esac
           shown="$runner ${words[*]}"
           lines+=("pnpm ${words[*]}") ;;
       esac ;;
     dotnet)
       if [ "${words[*]:1:2}" = 'tool run' ]; then words=("${words[@]:3}"); fi ;;
+    docker) if [ "${words[1]:-}" = compose ]; then compose_line 2; fi ;;
+    docker-compose) compose_line 1 ;;
     *.sh)
       if resolve "${words[0]}"; then judged=$path; fi
       folder=${path%/*}
-      if [[ "$folder/" == */.* ]]; then folder=$(cd "$folder" 2>/dev/null && pwd) || folder=${path%/*}; fi
-      words[0]=${folder##*/}/${path##*/} ;;
+      word=${path##*/} path=$folder
+      fold
+      words[0]=${path##*/}/$word ;;
   esac
   [ "${#words[@]}" -gt 0 ] || return 0
-  word=${words[*]}
-  [[ "$word" == 'dotnet run '* ]] && word=${word%% -- *}
-  lines+=("$word")
+  shown=${shown:-${words[*]}}
+  line=${line:-${words[*]}}
+  [[ "$line" == 'dotnet run '* ]] && line=${line%% -- *}
+  lines+=("$line")
   find_call "${lines[@]}" || return 0
 
   for ((i = 0; i < ${#words[@]}; i++)); do
     word=${words[$i]}
+    only_tells "${words[0]}" "$word" && return 0
     case "$word" in
-      --help|-h|--version) return 0 ;;
       --fix|--write|format:fix) fix=' --fix' ;;
       --project=*|--solution=*|--file=*|--prefix=*) word=${word#*=} ;;
     esac
@@ -259,7 +341,7 @@ guard() {
   [ "$dir" = "$root" ] && verify=scripts/verify.sh
   [ "${targets[$found]}" = none ] || accepts=' [<target>...]'
   {
-    echo "Not directly: \`${shown:-${lines[0]}}\`. Run $verify ${names[$found]}$fix$accepts [-- <flag>...], which gives it its slot on this machine."
+    echo "Not directly: \`$shown\`. Run $verify ${names[$found]}$fix$accepts [-- <flag>...], which gives it its slot on this machine."
     echo "Everything the change needs: $verify. Targets and flags: $verify --help."
   } >&2
   exit 2

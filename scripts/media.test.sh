@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the media generator's Python tests, tools/media/test_*.py, inside the
 # generator image (tools/media/Dockerfile), so it needs Docker and no host
-# Python. Run: scripts/media.test.sh [unittest arguments]
+# Python. Run: scripts/verify.sh script-tests scripts/media.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

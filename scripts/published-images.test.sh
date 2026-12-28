@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for published-images.sh. Run: scripts/published-images.test.sh
+# Tests for published-images.sh. Run: scripts/verify.sh script-tests scripts/published-images.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

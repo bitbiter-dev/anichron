@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for lfs-pointers.sh against throwaway local repositories.
-# Run: scripts/lfs-pointers.test.sh
+# Run: scripts/verify.sh script-tests scripts/lfs-pointers.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

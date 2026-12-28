@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for changed-areas.sh. Run: scripts/changed-areas.test.sh
+# Tests for changed-areas.sh. Run: scripts/verify.sh script-tests scripts/changed-areas.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

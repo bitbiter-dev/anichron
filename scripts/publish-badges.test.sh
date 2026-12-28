@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration tests for publish-badges.sh against a throwaway local repository.
-# Run: scripts/publish-badges.test.sh
+# Run: scripts/verify.sh script-tests scripts/publish-badges.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

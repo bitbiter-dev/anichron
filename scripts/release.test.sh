@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for release.sh. Run: scripts/release.test.sh
+# Tests for release.sh. Run: scripts/verify.sh script-tests scripts/release.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

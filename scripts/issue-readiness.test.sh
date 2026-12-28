@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for issue-readiness.sh. Run: scripts/issue-readiness.test.sh
+# Tests for issue-readiness.sh. Run: scripts/verify.sh script-tests scripts/issue-readiness.test.sh
 #
 # GitHub's HTML for each text is in scripts/fixtures/issue-readiness.json. After
 # a changed text, run with RECORD_MARKDOWN=1: it asks GitHub for every one again
