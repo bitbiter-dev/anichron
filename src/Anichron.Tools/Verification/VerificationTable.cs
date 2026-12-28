@@ -82,6 +82,8 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
 /// <param name="Checks">The checks a change to one selects.</param>
 internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyList<string> Checks)
 {
+    private readonly IReadOnlyList<Regex> patterns = [.. Paths.Select(path => new Regex(path, RegexOptions.NonBacktracking))];
+
     /// <summary>The checks a change to one mentions without running them.</summary>
     public IReadOnlyList<string> Mentions { get; init; } = [];
 
@@ -91,7 +93,7 @@ internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyL
     public IReadOnlyList<string> Tests { get; init; } = [];
 
     public bool Holds(string file)
-        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.NonBacktracking));
+        => patterns.Any(pattern => pattern.IsMatch(file));
 }
 
 /// <summary>A check a change selects or mentions.</summary>
@@ -122,7 +124,7 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
 
     /// <summary>Reads the table.</summary>
     /// <param name="json">Its text.</param>
-    /// <exception cref="ToolStopException">It is no table, or an area names a check it does not list.</exception>
+    /// <exception cref="ToolStopException">It is no table, a path is no pattern, or an area names a check it does not list.</exception>
     public static VerificationTable Parse(string json)
     {
         VerificationTable table;
@@ -132,7 +134,11 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
         }
         catch (JsonException error)
         {
-            throw new ToolStopException($"{File}: {error.Message}");
+            throw Refused(error);
+        }
+        catch (RegexParseException error)
+        {
+            throw Refused(error);
         }
 
         var named = table.Areas.SelectMany(area => area.Checks.Concat(area.Mentions).Select(name => ($"area {area.Name}", name)))
@@ -145,6 +151,8 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
 
         return table;
     }
+
+    private static ToolStopException Refused(Exception error) => new($"{File}: {error.Message}");
 
     /// <summary>The check <paramref name="name"/>.</summary>
     /// <param name="name">Its name.</param>

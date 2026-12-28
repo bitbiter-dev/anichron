@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Usage: scripts/stryker-sweep.sh --project <Name>.csproj [stryker args...]
 #
-# Restores the solution of the repository the current directory is in, then
-# runs `dotnet stryker` from src/<Name> against only that project's own unit
-# test project, src/<Name>.Tests.Unit (ADR 0010), with src/stryker-config.json
-# and the solution passed explicitly. Paths in the arguments are relative to
-# src/.
+# In the repository the current directory is in, runs `dotnet stryker` from
+# src/<Name> against only that project's own unit test project,
+# src/<Name>.Tests.Unit (ADR 0010), with src/stryker-config.json passed
+# explicitly. Paths in the arguments are relative to src/.
+#
+# Stryker builds the whole solution it is given, so it gets one of its own,
+# src/<Name>/StrykerOutput/<Name>.slnx, restored first: those two projects,
+# whose references MSBuild builds with them. In CI that build runs no
+# analyzers, which the build job runs. Elsewhere it does: a later local build
+# compiles nothing again, and would miss their findings.
 #
 # The dots reporter's line, a character per tested mutant, is shown as a count
 # at most every STRYKER_PROGRESS_SECONDS (default 30) and once at its end.
@@ -62,7 +67,8 @@ if [ -z "$output" ]; then
   args+=(--output "$output")
 fi
 report="$output/reports/mutation-report.json"
-args+=(--config-file ../stryker-config.json --solution ../Anichron.slnx --test-project "../$tests")
+solution="StrykerOutput/$project.slnx"
+args+=(--config-file ../stryker-config.json --solution "$solution" --test-project "../$tests")
 
 # say_count: shows show_dots' counts.
 say_count() {
@@ -152,7 +158,15 @@ retest() {
   "$here/tools.sh" mutation-report retest "$report" "$retested/reports/mutation-report.json"
 }
 
-dotnet restore Anichron.slnx || exit 1
+mkdir -p "$project/StrykerOutput" || exit 1
+cat >"$project/$solution" <<XML || exit 1
+<Solution>
+  <Project Path="../../$project/$project.csproj" />
+  <Project Path="../../$tests" />
+</Solution>
+XML
+[ "${CI:-}" != true ] || export RunAnalyzers=false
+dotnet restore "$project/$solution" || exit 1
 
 log=$(mktemp "${TMPDIR:-/tmp}/stryker-sweep.XXXXXXXX")
 retested=''

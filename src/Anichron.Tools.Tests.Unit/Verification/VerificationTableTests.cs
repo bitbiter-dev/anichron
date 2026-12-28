@@ -51,6 +51,11 @@ public sealed class VerificationTableTests
         => FluentActions.Invoking(() => VerificationTable.Parse(text)).Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: ?*");
 
     [Fact]
+    public void AnAreaWhosePathIsNoPattern_IsRefused()
+        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("^ui/", "^(ui/", StringComparison.Ordinal)))
+            .Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: *^(ui/*");
+
+    [Fact]
     public void AFileKnownToNeedNoCheck_SelectsNothing()
     {
         var selection = Select("LICENSE");

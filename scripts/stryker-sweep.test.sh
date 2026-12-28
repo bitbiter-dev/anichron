@@ -26,9 +26,10 @@ case "$1" in
 esac
 echo "$*" >>"$FAKE_CALLS"
 case "$1" in
-  restore) exit "${FAKE_RESTORE_STATUS:-0}" ;;
+  restore) cp "$2" "$FAKE_REPORTS/../solution"; exit "${FAKE_RESTORE_STATUS:-0}" ;;
   stryker)
     echo "in $(basename "$PWD")" >>"$FAKE_CALLS"
+    echo "${RunAnalyzers:-unset}" >"$FAKE_REPORTS/../analyzers"
     number=$(grep -c '^stryker ' "$FAKE_CALLS")
     while [ "$#" -gt 0 ] && [ "$1" != --output ]; do shift; done
     if [ -f "$FAKE_REPORTS/$number.json" ]; then
@@ -62,9 +63,20 @@ expect 'a run without --project fails' 1 'needs --project'
   || fail 'nothing runs without --project' '' "$calls"
 
 FAKE_LOG="$clean_log" run --project Anichron.Core.csproj -m '**/Anichron.Core/Foo.cs' --output ../mutation
-want=$'restore Anichron.slnx\nstryker --project Anichron.Core.csproj -m **/Anichron.Core/Foo.cs --output ../../mutation --config-file ../stryker-config.json --solution ../Anichron.slnx --test-project ../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj\nin Anichron.Core'
+want=$'restore Anichron.Core/StrykerOutput/Anichron.Core.slnx\nstryker --project Anichron.Core.csproj -m **/Anichron.Core/Foo.cs --output ../../mutation --config-file ../stryker-config.json --solution StrykerOutput/Anichron.Core.slnx --test-project ../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj\nin Anichron.Core'
 [ "$calls" = "$want" ] && pass "a project runs from its folder against its own unit test project" \
   || fail "a project runs from its folder against its own unit test project" "$want" "$calls"
+
+assert_eq 'the solution holds only the project and its unit tests, whose references MSBuild builds with them' \
+  '<Solution>
+  <Project Path="../../Anichron.Core/Anichron.Core.csproj" />
+  <Project Path="../../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj" />
+</Solution>' "$(cat "$work/solution")"
+
+CI=true FAKE_LOG="$clean_log" run --project Anichron.Core.csproj
+assert_eq "in CI the sweep's build runs no analyzers" false "$(cat "$work/analyzers")"
+CI='' FAKE_LOG="$clean_log" run --project Anichron.Core.csproj
+assert_eq "elsewhere it runs them, so a later build has nothing it did not judge" unset "$(cat "$work/analyzers")"
 
 FAKE_LOG="$clean_log" run --project Anichron.Core.csproj --output /abs/mutation
 [[ "$calls" == *"--output /abs/mutation "* ]] && pass 'an absolute output path is kept' \
@@ -163,11 +175,11 @@ export FAKE_RETEST_ARGS='--project\nAnichron.Core.csproj\n-m\n/a b/B.cs{4..8}\n'
 
 FAKE_LOG="$clean_log" FAKE_SECOND_STATUS=2 run --project Anichron.Core.csproj --output "$work/mutation"
 expect 'a retest that detects its mutants passes, whatever its own score' 0 'the retest left its report'
-common='--config-file ../stryker-config.json --solution ../Anichron.slnx --test-project ../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj'
+common='--config-file ../stryker-config.json --solution StrykerOutput/Anichron.Core.slnx --test-project ../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj'
 retested=$(sed -n 's/^tools mutation-report retest [^ ]* //p' <<<"$calls")
 retested=${retested%/reports/mutation-report.json}
 assert_eq 'an errored mutant is retested with the arguments the tool gives, into a folder of its own' \
-  "restore Anichron.slnx
+  "restore Anichron.Core/StrykerOutput/Anichron.Core.slnx
 stryker --project Anichron.Core.csproj --output $work/mutation $common
 in Anichron.Core
 tools mutation-report retest-args $work/mutation/reports/mutation-report.json -- --project Anichron.Core.csproj --output $work/mutation $common
@@ -198,7 +210,7 @@ rm -f "$work/reports"/*.json
 
 FAKE_RESTORE_STATUS=1 run --project Anichron.Core.csproj
 expect 'a failed restore fails the sweep' 1 ''
-[ "$calls" = 'restore Anichron.slnx' ] && pass 'Stryker does not run after a failed restore' \
-  || fail 'Stryker does not run after a failed restore' 'restore Anichron.slnx' "$calls"
+[ "$calls" = 'restore Anichron.Core/StrykerOutput/Anichron.Core.slnx' ] && pass 'Stryker does not run after a failed restore' \
+  || fail 'Stryker does not run after a failed restore' 'restore Anichron.Core/StrykerOutput/Anichron.Core.slnx' "$calls"
 
 finish_tests
