@@ -8,7 +8,7 @@
 #
 # `check` validates the index and the area files. `floor` prints, as JSON, what the finished
 # reports of the ios-floor-simulator say of each commit they were answered on:
-# its blocking checks with an issue, and those with no answer (Floor, beside the
+# its blocking checks with a finding, and those with no answer (Floor, beside the
 # wizard). The release wizard reads it.
 #
 # Its HANDS_ON_* settings and their defaults are HandsOnTool's.

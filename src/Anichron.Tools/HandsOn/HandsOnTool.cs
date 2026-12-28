@@ -30,6 +30,6 @@ internal static class HandsOnTool
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             seams.Environment("HANDS_ON_TICK"));
         var testbed = new TestbedCli(seams.Runner, seams.Environment("HANDS_ON_TESTBED") ?? Path.Combine(root, "scripts", "testbed.sh"), root);
-        return HandsOnCommand.RunAsync(arguments, settings, new HandsOnSeams(console, seams.Output, seams.Say, testbed, git, seams.Clock), ct);
+        return HandsOnCommand.RunAsync(arguments, settings, new HandsOnSeams(console, seams.Output, seams.Say, testbed, git, seams.Clock, seams.Ink, seams.Environment("TERM")), ct);
     }
 }

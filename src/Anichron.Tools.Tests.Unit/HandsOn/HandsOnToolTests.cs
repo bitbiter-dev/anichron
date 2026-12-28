@@ -127,7 +127,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
 
             (await RunInAsync("/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false, "floor")).Should().Be(0);
 
-            output.ToString().Should().Be($$"""[{"commit":"abc","issues":[],"unanswered":["session.c"]}]{{Environment.NewLine}}""");
+            output.ToString().Should().Be($$"""[{"commit":"abc","findings":[],"unanswered":["session.c"]}]{{Environment.NewLine}}""");
         }
         finally
         {
@@ -264,6 +264,55 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         finally
         {
             root.Dispose();
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, "xterm", true, true)]
+    [InlineData(true, false, "xterm", false, true)]
+    [InlineData(false, true, "xterm", false, true)]
+    [InlineData(false, false, "dumb", false, false)]
+    [InlineData(false, false, "", false, false)]
+    [InlineData(false, false, null, false, false)]
+    public void Views_ArePaintedInPlaceAndColoured_OnlyAtATerminalThatCan(bool inputRedirected, bool outputRedirected, string? terminal, bool painted, bool coloured)
+    {
+        console.IsInputRedirected.Returns(inputRedirected);
+        console.IsOutputRedirected.Returns(outputRedirected);
+        console.Width.Returns(70);
+
+        var display = new HandsOnSeams(console, output, log, new FakeTestbed(), new FakeHandsOnGit(), timeline.Clock, new Ink(true), terminal).Display;
+
+        display.Ink.Should().Be(new Ink(coloured));
+        (display.Width?.Invoke()).Should().Be(painted ? 70 : null);
+    }
+
+    [Fact]
+    public async Task HandsOn_ReadsTheTerminalFromItsEnvironment_AndColoursWithItsInk()
+    {
+        var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
+        try
+        {
+            var checks = HandsOnFixture.Files().WriteTo(folder.Path);
+            Testbed(FakeTestbed.Commands.ToJsonString());
+            console.KeyAvailable.Returns(true);
+            console.Width.Returns(80);
+            var typed = new Queue<char>(StartKeys.NewRun().Replace('\n', '\r') + "q");
+            console.ReadKey().Returns(_ => Pressed(typed.Dequeue()));
+            var environment = HandsOnEnvironment(checks, folder.Path);
+            environment["TERM"] = "xterm-256color";
+
+            await Dispatched.RunAsync(
+                "hands-on",
+                (seams, ct) => HandsOnTool.RunAsync(
+                    [], new ToolSeams(runner, "/repo", timeline.Clock, environment.GetValueOrDefault, output, log) { Say = seams.Say, Ink = new Ink(true) }, console, new FakeHandsOnGit(), ct),
+                log,
+                TestContext.Current.CancellationToken);
+
+            output.ToString().Should().Contain("\u001b[H\r \u001b[J\r\u001b[1mSession (area 1 of 2)\u001b[0m\n");
+        }
+        finally
+        {
+            folder.Dispose();
         }
     }
 }
