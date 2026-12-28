@@ -24,6 +24,8 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     /// <summary>The most pixels a picture may declare; the largest files cameras write hold about 200 megapixels.</summary>
     internal const ulong PixelBudget = 250_000_000;
 
+    private const int colourSpaceOffset = 16;
+
     /// <summary>How the Worker reads a format.</summary>
     /// <param name="Format">The coder.</param>
     /// <param name="BytesPerPixel">
@@ -111,7 +113,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static void TransformToSrgb(MagickImage image)
     {
-        if (image.GetColorProfile() is { ColorSpace: not ColorSpace.CMYK })
+        if (image.GetColorProfile() is { } profile && !IsForCmyk(profile.ToByteArray()))
             image.RemoveProfile("icc");
         ApplyProfile(
             () => image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB),
@@ -121,6 +123,11 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
                 image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
             });
     }
+
+    /// <summary>Whether an ICC profile's header names CMYK as its colour space; Magick.NET throws on a name it does not know.</summary>
+    /// <param name="profile">The profile.</param>
+    private static bool IsForCmyk(ReadOnlySpan<byte> profile)
+        => profile.Length > colourSpaceOffset && profile[colourSpaceOffset..].StartsWith("CMYK"u8);
 
     private static void ApplyProfile(Action apply, Action? whenRefused = null)
     {

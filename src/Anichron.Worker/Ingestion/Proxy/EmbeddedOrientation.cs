@@ -15,6 +15,10 @@ internal static class EmbeddedOrientation
     /// <summary>What a JPEG's EXIF starts with, and what other formats may put before theirs.</summary>
     public static ReadOnlySpan<byte> ExifHeader => "Exif\0\0"u8;
 
+    /// <summary>Whether a segment is an EXIF block with a TIFF in it.</summary>
+    /// <param name="segment">The segment's body.</param>
+    public static bool IsExif(ReadOnlySpan<byte> segment) => segment.StartsWith(ExifHeader) && TiffDirectory.IsTiff(segment[ExifHeader.Length..]);
+
     /// <summary>The orientation of an EXIF block; null when it has none.</summary>
     /// <param name="exif">The block, with or without its <c>Exif</c> header.</param>
     public static uint? OfExif(ReadOnlySpan<byte> exif)

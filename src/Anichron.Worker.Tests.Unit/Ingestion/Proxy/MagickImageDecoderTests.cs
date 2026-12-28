@@ -479,6 +479,8 @@ public sealed class MagickImageDecoderTests
     }
 
     [Theory]
+    [InlineData(16, "4CLR")]
+    [InlineData(16, "none")]
     [InlineData(36, "none")]
     [InlineData(128, "\0\0\0\0")]
     public async Task DecodeAsync_CmykJpegWhoseProfileCannotBeApplied_ComesOutInSrgbAsOneWithoutAProfileAsync(int offset, string part)
