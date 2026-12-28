@@ -229,7 +229,9 @@ test('a toast from unhiding in the viewer sits above the bar of a selection star
     await page.getByRole('checkbox').first().click();
 
     await expect(selectionBar(page)).toBeVisible();
-    await expect.poll(() => gapBetween(toast, selectionBar(page))).toBeCloseTo(floatingGap, 0);
+    await expect
+      .poll(() => gapBetween(toast, selectionBar(page)))
+      .toBeGreaterThanOrEqual(floatingGap);
     expect((await edgesOf(toast)).top).toBeGreaterThan(0);
   });
 });

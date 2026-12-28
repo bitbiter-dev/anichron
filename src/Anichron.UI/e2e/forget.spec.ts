@@ -1,12 +1,15 @@
 import { basename } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
-import { admin, apiContext, createUser, forgetUser, signIn, signInPage } from './accounts';
+import { admin, apiContext, bearer, createUser, forgetUser, signIn, signInPage } from './accounts';
 import { finishedWorkItem, requestCrawl, waitForIngestion } from './ingestion';
 import { edgesOf, floatingGap, gapBetween, selectionBar, tabPill } from './layout';
 import { startingWith, text } from './locale';
 import { copyMediaLibrary, deleteFromCopy } from './media-library';
 import { expect, test } from './test';
+
+type SoftDeletedAssetsPage = components['schemas']['SoftDeletedAssetsPageDto'];
 
 const deleted = '2025-06-15 kite.jpg';
 const kept = '2025-06-13 garden.jpg';
@@ -45,6 +48,15 @@ async function openRemoved(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: text('removed.title') })).toBeVisible();
 }
 
+async function removedCount(request: APIRequestContext) {
+  const { username, password } = ownUser();
+  const response = await request.get('/api/v1/assets/soft-deleted', {
+    headers: bearer(await signIn(request, username, password)),
+  });
+  if (response.status() !== 200) throw new Error(await response.text());
+  return ((await response.json()) as SoftDeletedAssetsPage).items.length;
+}
+
 async function selectDeleted(page: Page) {
   await control(page, text('select.select')).click();
   await page.getByRole('checkbox', { name: deleted, exact: true }).click();
@@ -79,6 +91,7 @@ test('the selection bar keeps a gap above the bottom bar, whose icons stay insid
 
 test('a memory whose file is deleted is listed in Removed, and stays gone once forgotten there', async ({
   page,
+  request,
 }) => {
   await openRemoved(page);
   const row = page.getByRole('main').getByRole('button').filter({ hasText: deleted });
@@ -99,6 +112,7 @@ test('a memory whose file is deleted is listed in Removed, and stays gone once f
 
   await expect(page.getByText(text('removed.forgot', { count: 1 }))).toBeVisible();
   await expect(page.getByText(deleted)).toHaveCount(0);
+  await expect.poll(() => removedCount(request)).toBe(0);
   await page.reload();
   await expect(page.getByText(text('library.empty'))).toBeVisible();
 });
