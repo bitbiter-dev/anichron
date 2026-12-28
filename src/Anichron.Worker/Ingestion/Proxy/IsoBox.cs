@@ -33,6 +33,23 @@ internal static class IsoBox
         return true;
     }
 
+    /// <summary>What each box of one type holds.</summary>
+    /// <param name="boxes">The boxes.</param>
+    /// <param name="wanted">The four characters of the type.</param>
+    /// <exception cref="IncompleteImageException">A box ends after <paramref name="boxes"/> do.</exception>
+    /// <exception cref="UnreadableImageException">A box is smaller than its header.</exception>
+    public static List<byte[]> ContentsOf(ReadOnlySpan<byte> boxes, ReadOnlySpan<byte> wanted)
+    {
+        var found = new List<byte[]>();
+        while (TryTake(ref boxes, out var type, out var content))
+        {
+            if (type.SequenceEqual(wanted))
+                found.Add(content.ToArray());
+        }
+
+        return found;
+    }
+
     /// <summary>What a box holds after its version and flags.</summary>
     /// <param name="content">The box's content.</param>
     public static ReadOnlySpan<byte> AfterVersion(ReadOnlySpan<byte> content) => content[Math.Min(versionAndFlags, content.Length)..];

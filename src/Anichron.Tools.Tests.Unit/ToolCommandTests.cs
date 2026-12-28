@@ -38,7 +38,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land | mutation-changed | mutation-report | mutation-runs | ui-mutation | dod | next-work | hands-on | release-wizard | mark-ready | verify | heavy-turn [<argument>...]{Environment.NewLine}");
+            $"usage: Anichron.Tools land | mutation-changed | mutation-report | mutation-runs | ui-mutation | dod | next-work | hands-on | release-wizard | mark-ready | arch-review | verify | heavy-turn [<argument>...]{Environment.NewLine}");
         runner.Calls.Should().BeEmpty();
     }
 
@@ -143,6 +143,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check | floor |", "hands-on", "now")]
     [InlineData(2, "release-wizard: usage: scripts/release-wizard.sh", "release-wizard", "now")]
     [InlineData(2, "mark-ready: usage: scripts/mark-ready.sh <issue> [--release <label>]", "mark-ready")]
+    [InlineData(2, "arch-review: usage: scripts/arch-review.sh range | file", "arch-review")]
     public async Task EachTool_RunsByItsName(int code, string said, params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(code);
@@ -161,6 +162,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData("next-work")]
     [InlineData("hands-on", "check")]
     [InlineData("mark-ready", "5")]
+    [InlineData("arch-review", "range")]
     public async Task EachTool_EndsACancelledRunWithTheSignalsCode_AndNoStackTrace(params string[] arguments)
     {
         var parts = new ScratchDirectory(Path.GetTempPath(), "tool-command-");

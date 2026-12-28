@@ -37,7 +37,7 @@ no_open_files() {
     esac
   done
 }
-each_command "$command" no_open_files
+each_command "$command" no_open_files || refuse 'cannot split the command into words'
 
 main_checkout() {
   local git_dir common

@@ -25,6 +25,44 @@ internal sealed record HeifItemEntry(uint Id, string Type)
     }
 }
 
+/// <summary>The items a HEIF's <c>iinf</c> boxes list.</summary>
+internal static class HeifItemList
+{
+    /// <summary>The most items libheif reads from a file.</summary>
+    internal const int ItemLimit = 1000;
+
+    private const int flagsLength = 3;
+
+    /// <summary>Reads every item; null for one whose <c>infe</c> box names no type.</summary>
+    /// <param name="meta">What the <c>meta</c> box holds after its version.</param>
+    /// <exception cref="UnreadableImageException">There are more than <see cref="ItemLimit"/>, or a box is smaller than its header.</exception>
+    /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
+    /// <exception cref="IOException">A list or an entry ends within its own fields.</exception>
+    public static List<HeifItemEntry?> Read(ReadOnlySpan<byte> meta)
+    {
+        var items = new List<HeifItemEntry?>();
+        var left = (long)ItemLimit;
+        foreach (var list in IsoBox.ContentsOf(meta, "iinf"u8))
+        {
+            var reader = new SequentialByteArrayReader(list);
+            var countSize = reader.GetByte() == 0 ? 2 : 4;
+            reader.Skip(flagsLength);
+            var declared = countSize == 2 ? reader.GetUInt16() : reader.GetUInt32();
+            var entries = IsoBox.ContentsOf(IsoBox.AfterVersion(list)[countSize..], "infe"u8);
+            left -= Math.Max(declared, entries.Count);
+            if (left < 0)
+                throw TooManyItems();
+
+            items.AddRange(entries.Select(entry => HeifItemEntry.Read(new SequentialByteArrayReader(entry))));
+        }
+
+        return items;
+    }
+
+    internal static UnreadableImageException TooManyItems()
+        => new($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
+}
+
 /// <summary>How an <c>iloc</c> box writes where each item's data is.</summary>
 /// <param name="Version">The box's version.</param>
 /// <param name="OffsetSize">The bytes of an extent's offset.</param>
