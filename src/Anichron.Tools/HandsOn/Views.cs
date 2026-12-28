@@ -17,7 +17,7 @@ internal sealed class Views(Ink ink, RunAnswers answers)
     public IReadOnlyList<Row> Check(Question question, bool hasDetails, bool isSetUp)
     {
         var (leg, check, _) = question.Entry;
-        var position = leg.PositionOf(check.Id);
+        var position = leg.PositionOf(check.Key);
         var step = leg.StepAt(position);
         return
         [
@@ -28,6 +28,7 @@ internal sealed class Views(Ink ink, RunAnswers answers)
             .. step.Command is { } command ? [new Row("     ", $"r runs: scripts/testbed.sh {string.Join(' ', command)}")] : Array.Empty<Row>(),
             Row.Blank,
             .. leg.ChecksOf(step).Select((other, i) => Expectation(leg, other, i == 0 ? "See" : "", other == check)),
+            .. check.Verifies is { } asked ? Found(asked) : [],
             .. Given(question.Entry),
             .. isSetUp ? Array.Empty<Row>() : [new Row("", ink.Warning($"{leg.Name} is not set up now, so the device may show something else."))],
             .. hasDetails ? Details(question.Entry) : [],
@@ -89,8 +90,8 @@ internal sealed class Views(Ink ink, RunAnswers answers)
     {
         get
         {
-            var checks = answers.Sections.SelectMany(leg => leg.Checks).Select(check => check.Id).ToList();
-            var left = checks.Except(answers.Report.AnsweredIds).Count();
+            var checks = answers.Sections.SelectMany(leg => leg.Checks).Select(check => check.Key).ToList();
+            var left = checks.Except(answers.Report.AnsweredKeys).Count();
             var filled = (checks.Count - left) * barLength / Math.Max(1, checks.Count);
             var bar = new string('█', filled) + ink.Dim(new string('░', barLength - filled));
             return new Row($"{bar}  ", answers.Report.Counts + TimeLeft(left));
@@ -112,11 +113,36 @@ internal sealed class Views(Ink ink, RunAnswers answers)
 
     private Row Expectation(Leg leg, Check check, string label, bool isCurrent)
     {
-        var result = answers.EntriesOf(leg)[leg.PositionOf(check.Id)].Result;
+        var result = answers.EntriesOf(leg)[leg.PositionOf(check.Key)].Result;
         var blocking = check.Blocking ? $"  {ink.Warning("blocking")}" : "";
         var answer = result is null || isCurrent ? "" : $"  {Kind(result)}";
         return new Row(label.PadRight(5) + (isCurrent ? "▸ " : "  "), check.See + blocking + answer);
     }
+
+    private static IEnumerable<Row> Found(SortedFinding asked)
+    {
+        var finding = asked.Finding;
+        yield return Row.Blank;
+        yield return new Row("Found  ", finding.Line);
+        yield return new Row("On     ", TestbedBuild.Named(finding.Build));
+        foreach (var image in finding.Images)
+            yield return new Row("Image  ", image);
+        yield return new Row("Issue  ", IssueOf(asked));
+    }
+
+    private static string IssueOf(SortedFinding asked) => asked switch
+    {
+        { Issue: { } issue } => $"#{issue.Number}, {StateOf(issue.State)}: {issue.Title}",
+        { Finding.Issue: { } number } => $"#{number}, state unknown",
+        _ => "none recorded",
+    };
+
+    private static string StateOf(FindingIssueState state) => state switch
+    {
+        FindingIssueState.Open => "open",
+        FindingIssueState.NotPlanned => "closed as not planned",
+        _ => "closed",
+    };
 
     private IEnumerable<Row> Given(Entry entry) => entry.Result is { } result ? [Row.Blank, new Row("Answered: ", Said(result))] : [];
 
@@ -146,12 +172,16 @@ internal sealed class Views(Ink ink, RunAnswers answers)
 
     private static string Numbered(int number) => $"{number,3}  ";
 
-    private string Kind(Result result) => result.Answer switch
+    private string Kind(Result result)
     {
-        AnswerKinds.Ok => ink.Good(AnswerKinds.Ok),
-        AnswerKinds.Finding => ink.Error(AnswerKinds.Finding),
-        var other => ink.Dim($"{other}"),
-    };
+        var word = result.Verifies is null ? result.Answer! : AnswerKinds.Verifying(result.Answer!);
+        return result.Answer switch
+        {
+            AnswerKinds.Ok => ink.Good(word),
+            AnswerKinds.Finding => ink.Error(word),
+            _ => ink.Dim(word),
+        };
+    }
 
     private string Said(Result result) => result switch
     {

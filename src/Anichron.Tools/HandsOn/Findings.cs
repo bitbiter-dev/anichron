@@ -8,6 +8,15 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="IsAskedAgainSince">Whether a run on the device answered its check later.</param>
 internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgainSince)
 {
+    /// <summary>What was found, in a line.</summary>
+    public string Line { get; init; } = "";
+
+    /// <summary>The build it was found on.</summary>
+    public JsonNode? Build { get; init; }
+
+    /// <summary>Its images' paths.</summary>
+    public IReadOnlyList<string> Images { get; init; } = [];
+
     public int? Issue => Verified?.Issue ?? Result.Issue;
 
     public string? Dropped => Verified?.Dropped ?? Result.Dropped;
@@ -32,7 +41,12 @@ internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgai
             .. report.Results.Where(result => result.IsFinding || result.Issue is not null).Select(result => new Finding(
                 result,
                 verified[(result.Id, result.AnsweredAt)].LastOrDefault(),
-                answered[result.Id].Any(at => string.CompareOrdinal(at, result.AnsweredAt) > 0))),
+                answered[result.Id].Any(at => string.CompareOrdinal(at, result.AnsweredAt) > 0))
+            {
+                Line = report.LineOf(result) ?? result.Reason ?? $"answered {result.Answer}",
+                Build = result.Json.ContainsKey("build") ? result.Build : report.Build,
+                Images = [.. result.Images.Select(image => Path.Combine(report.Folder, image))],
+            }),
         ];
     }
 }

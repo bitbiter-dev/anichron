@@ -44,7 +44,7 @@ internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IRea
     private string Line(RunReport report, string deviceId, History history)
     {
         var progress = Scope.Named(report.Scope) is { } scope
-            ? new Selection(deviceId, scope, report.Areas, history) { CheckIds = report.Checks }.Progress(areas, report.AnsweredIds)
+            ? new Selection(deviceId, scope, report.Areas, history) { CheckIds = report.Checks }.Progress(areas, report.AnsweredKeys)
             : $"{report.Scope}: unknown scope";
         return $"started {report.Started}, {progress}, {TestbedBuild.Named(report.Build)}";
     }

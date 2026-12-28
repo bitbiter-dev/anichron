@@ -47,8 +47,8 @@ public sealed class WizardTests : IAsyncDisposable
         await using var writer = new StringWriter();
         var settings = new HandsOnSettings(checks, reports, Path.Combine(root, "home"), tick);
         scripted = new ScriptedKeys(keys);
-        var seams = new WizardSeams(scripted, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, timeline.Clock, display);
-        var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, named, ct), writer, signal);
+        var seams = new WizardSeams(scripted, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, Substitute.For<IHandsOnGitHub>(), timeline.Clock, display);
+        var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, new WizardRequest { Named = named }, ct), writer, signal);
         output = writer.ToString();
         return status;
     }
@@ -1571,7 +1571,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AReportThatVerifiesAnother_IsNoUnfinishedRun()
     {
-        await WriteReportAsync("verifying", "20260102T000000Z", """{"device":"phone","scope":"all","verifies":"20260101T000000Z.json","finished":null,"results":[]}""");
+        await WriteReportAsync("verifying", "20260102T000000Z", /*lang=json,strict*/ """{"device":"phone","scope":"all","verifies":"20260101T000000Z.json","finished":null,"results":[]}""");
 
         await RunAsync(Reports("verifying"), $"{Phone}\nq");
 

@@ -40,6 +40,7 @@ public sealed class RecordCommandTests : IAsyncDisposable
                 new ToolSeams(Substitute.For<IProcessRunner>(), folder.Path, timeline.Clock, _ => null, output, output) { Say = seams.Say },
                 Substitute.For<IConsole>(),
                 new FakeHandsOnGit(),
+                Substitute.For<IHandsOnGitHub>(),
                 ct),
             output,
             CancellationToken.None);
@@ -122,7 +123,7 @@ public sealed class RecordCommandTests : IAsyncDisposable
 
     [Theory]
     [InlineData("[]")]
-    [InlineData("{\"results\":{}}")]
+    [InlineData(/*lang=json,strict*/ """{"results":{}}""")]
     [InlineData("not json")]
     public async Task AFileThatIsNoReport_IsNamed(string text)
     {

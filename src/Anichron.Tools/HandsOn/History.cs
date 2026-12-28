@@ -71,35 +71,9 @@ internal sealed record Selection(string DeviceId, Scope Scope, IEnumerable<strin
         return $"{Scope.Label}: {checks.Count(check => answered.Contains(check.Id))} of {checks.Count} answered";
     }
 
-    /// <summary>
-    /// The run's legs, in order: every area's checks that need no condition, an area without such checks included, then for
-    /// each condition the areas with checks that need it.
-    /// </summary>
+    /// <summary>The run's legs.</summary>
     /// <param name="checklist">Every area and condition.</param>
-    public IReadOnlyList<Leg> Plan(Checklist checklist)
-    {
-        List<Leg> legs =
-        [
-            .. checklist.Areas.Select(area => LegOf(area, null)),
-            .. checklist.Conditions.SelectMany(condition => checklist.Areas.Select(area => LegOf(area, condition))).Where(leg => leg.Checks.Count > 0),
-        ];
-        var total = legs.Sum(leg => leg.Checks.Count);
-        return
-        [
-            .. legs.Select((leg, i) => leg with
-            {
-                Number = legs.Take(i + 1).Count(other => IsBeside(other, leg)),
-                AreaCount = legs.Count(other => IsBeside(other, leg)),
-                Before = legs.Take(i).Sum(other => other.Checks.Count),
-                Total = total,
-            }),
-        ];
-    }
-
-    private static bool IsBeside(Leg other, Leg leg) => other.Condition == leg.Condition && other.Checks.Count > 0;
-
-    private Leg LegOf(Area area, Condition? condition)
-        => new(area, condition, [.. ChecksOf(area).Where(check => check.Needs == condition?.Id)]);
+    public IReadOnlyList<Leg> Plan(Checklist checklist) => Leg.Plan(checklist, ChecksOf);
 }
 
 /// <summary>One area's part of a run: its checks that need no condition, or those that need one.</summary>
@@ -120,8 +94,38 @@ internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check>
     /// <summary>How many checks the run asks.</summary>
     public int Total { get; init; }
 
-    /// <summary>Whether this is the area's own part, whose end is the area's end.</summary>
-    public bool IsOwnStart => Condition is null;
+    /// <summary>
+    /// The legs of a run, in order: every area's checks that need no condition, an area without such checks included, then
+    /// for each condition the areas with checks that need it.
+    /// </summary>
+    /// <param name="checklist">Every area and condition.</param>
+    /// <param name="checksOf">The checks the run asks of an area.</param>
+    public static IReadOnlyList<Leg> Plan(Checklist checklist, Func<Area, IReadOnlyList<Check>> checksOf)
+    {
+        List<Leg> legs =
+        [
+            .. checklist.Areas.Select(area => LegOf(area, null)),
+            .. checklist.Conditions.SelectMany(condition => checklist.Areas.Select(area => LegOf(area, condition))).Where(leg => leg.Checks.Count > 0),
+        ];
+        var total = legs.Sum(leg => leg.Checks.Count);
+        return
+        [
+            .. legs.Select((leg, i) => leg with
+            {
+                Number = legs.Take(i + 1).Count(other => IsBeside(other, leg)),
+                AreaCount = legs.Count(other => IsBeside(other, leg)),
+                Before = legs.Take(i).Sum(other => other.Checks.Count),
+                Total = total,
+            }),
+        ];
+
+        Leg LegOf(Area area, Condition? condition) => new(area, condition, [.. checksOf(area).Where(check => check.Needs == condition?.Id)]);
+    }
+
+    private static bool IsBeside(Leg other, Leg leg) => other.Condition == leg.Condition && other.Checks.Count > 0;
+
+    /// <summary>Whether this is the area's own part of a run, whose end is the area's end. One that asks findings again has none.</summary>
+    public bool IsOwnStart => Condition is null && Checks.All(check => check.Verifies is null);
 
     public string Name => Condition is null ? Area.Name : $"{Condition.Name}, {Area.Name}";
 
@@ -144,10 +148,10 @@ internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check>
     public IEnumerable<Check> ChecksOf(Step step) => step.Checks.Where(Checks.Contains);
 
     /// <summary>The position of the first check without an answer, or the checks' count.</summary>
-    /// <param name="answered">The answered ids.</param>
-    public int FirstWithout(IReadOnlySet<string> answered) => Checks.TakeWhile(check => answered.Contains(check.Id)).Count();
+    /// <param name="answered">The answered checks' keys.</param>
+    public int FirstWithout(IReadOnlySet<string> answered) => Checks.TakeWhile(check => answered.Contains(check.Key)).Count();
 
     /// <summary>The position of a check, or the checks' count when it is not among them.</summary>
-    /// <param name="checkId">The check.</param>
-    public int PositionOf(string checkId) => Checks.TakeWhile(check => check.Id != checkId).Count();
+    /// <param name="key">The check's key.</param>
+    public int PositionOf(string key) => Checks.TakeWhile(check => check.Key != key).Count();
 }

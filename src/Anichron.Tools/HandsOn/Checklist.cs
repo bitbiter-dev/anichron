@@ -61,4 +61,10 @@ internal sealed record Check(string Id, string Do, string See, bool Blocking)
 
     /// <summary>It names why it can't be made fast, and is never asked.</summary>
     public bool NotCovered { get; init; }
+
+    /// <summary>The finding it asks again; <c>null</c> on a run's own check.</summary>
+    public SortedFinding? Verifies { get; init; }
+
+    /// <summary>What its answer is found by, see <see cref="Result.Key"/>.</summary>
+    public string Key => Result.KeyOf(Id, Verifies?.Finding.Result.AnsweredAt);
 }

@@ -63,8 +63,15 @@ A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anich
 - `sameAs`: in place of both, the `number` of the finding it repeats.
 - `reason`: why it was skipped.
 - `images`: the images attached to a finding.
-- `issue`: the number of the issue the finding became or joined; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other.
+- `verifies`: the `answeredAt` of the finding it asks again, in a report that verifies another.
+- `issue`: the number of the issue the finding became or joined, carried over to a result that verifies it; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other.
 - `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
+
+A report with `verifies`, the file name of another in its folder, asks that one's findings again (`scripts/hands-on.sh verify`):
+
+- It has no `scope`. An `ok` says the finding is fixed, a `finding` that it is still there.
+- `Finding` in `src/Anichron.Tools/HandsOn/` says what counts as a finding and as its latest state; `FindingSorter` says which are asked.
+- A finding whose check is gone is asked as it was recorded.
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
 

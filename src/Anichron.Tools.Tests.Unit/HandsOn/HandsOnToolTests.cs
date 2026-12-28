@@ -28,7 +28,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         => Dispatched.RunAsync(
             "hands-on",
             (seams, ct) => HandsOnTool.RunAsync(
-                arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, new FakeHandsOnGit(), ct),
+                arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, new FakeHandsOnGit(), Substitute.For<IHandsOnGitHub>(), ct),
             log,
             new CancellationToken(signalled));
 
@@ -38,13 +38,14 @@ public sealed class HandsOnToolTests : IAsyncDisposable
     [InlineData("check", "now")]
     [InlineData("now")]
     [InlineData("ask")]
+    [InlineData("verify", "report.json", "other.json")]
     [InlineData("record", "report.json", "home.a", "2026-01-01T00:01:00Z")]
     [InlineData("record", "report.json", "home.a", "2026-01-01T00:01:00Z", "12", "13")]
     public async Task HandsOnWithAWrongArgument_IsAUsageError(params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check | floor | ask <check id>... | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]{Environment.NewLine}");
+        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check | floor | ask <check id>... | verify [<report>] [--all] | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]{Environment.NewLine}");
     }
 
     private ScriptedRunner Testbed(string arities)
@@ -304,7 +305,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         console.IsOutputRedirected.Returns(outputRedirected);
         console.Width.Returns(70);
 
-        var display = new HandsOnSeams(console, output, log, new FakeTestbed(), new FakeHandsOnGit(), timeline.Clock, new Ink(true), terminal).Display;
+        var display = new HandsOnSeams(console, output, log, new FakeTestbed(), new FakeHandsOnGit(), Substitute.For<IHandsOnGitHub>(), timeline.Clock, new Ink(true), terminal).Display;
 
         display.Ink.Should().Be(new Ink(coloured));
         (display.Width?.Invoke()).Should().Be(painted ? 70 : null);
@@ -328,7 +329,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await Dispatched.RunAsync(
                 "hands-on",
                 (seams, ct) => HandsOnTool.RunAsync(
-                    [], new ToolSeams(runner, "/repo", timeline.Clock, environment.GetValueOrDefault, output, log) { Say = seams.Say, Ink = new Ink(true) }, console, new FakeHandsOnGit(), ct),
+                    [], new ToolSeams(runner, "/repo", timeline.Clock, environment.GetValueOrDefault, output, log) { Say = seams.Say, Ink = new Ink(true) }, console, new FakeHandsOnGit(), Substitute.For<IHandsOnGitHub>(), ct),
                 log,
                 TestContext.Current.CancellationToken);
 
