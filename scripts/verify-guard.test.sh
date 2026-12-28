@@ -14,7 +14,7 @@ older="$tmp/older"
 for checkout in "$repo" "$other" "$older"; do
   git init -q "$checkout"
   mkdir -p "$checkout/scripts" "$checkout/src/Anichron.UI/src" "$checkout/src/Anichron.Core.Tests.Unit"
-  touch "$checkout/src/Anichron.UI/src/a.ts" "$checkout/scripts/docs-guard.sh" "$checkout/src/Anichron.slnx"
+  touch "$checkout/src/Anichron.UI/src/a.ts" "$checkout/scripts/docs-guard.sh" "$checkout/src/Anichron.slnx" "$checkout/src/docker-compose.e2e.yml"
 done
 for checkout in "$repo" "$other"; do
   cp "$here/verification.json" "$checkout/scripts/"
@@ -87,6 +87,21 @@ expect_blocked 'another checkout by --dir' "$other/scripts/verify.sh ui-test " "
 expect_blocked 'another checkout by a file' "$other/scripts/verify.sh shellcheck " "shellcheck $other/scripts/docs-guard.sh"
 expect_blocked 'another checkout by its script' "$other/scripts/verify.sh docs " "$other/scripts/docs-guard.sh"
 
+stack='docker compose -f src/docker-compose.e2e.yml'
+expect_blocked 'starting the E2E stack' ' scripts/verify.sh e2e ' "$stack up --detach --wait"
+expect_blocked 'the same with a project name and --file=' ' scripts/verify.sh e2e ' 'E2E_PORT=8450 docker compose -p mine --file=src/docker-compose.e2e.yml up -d'
+expect_blocked 'the same between other files' ' scripts/verify.sh e2e ' 'docker compose -f a.yml -f src/docker-compose.e2e.yml -f b.yml up'
+expect_blocked 'the same from its directory' "$repo/scripts/verify.sh e2e " 'cd src && docker-compose -f docker-compose.e2e.yml up'
+expect_blocked "another checkout's E2E stack" "$other/scripts/verify.sh e2e " "docker compose -f $other/src/docker-compose.e2e.yml up"
+expect_blocked 'the same by --file=' "$other/scripts/verify.sh e2e " "docker compose --file=$other/src/docker-compose.e2e.yml up"
+for verb in create start restart run; do
+  expect_blocked "the E2E stack with $verb" ' scripts/verify.sh e2e ' "$stack $verb anichron-migrate"
+  expect_blocked "the same with docker-compose" ' scripts/verify.sh e2e ' "docker-compose -f src/docker-compose.e2e.yml $verb anichron-migrate"
+done
+
+for verb in 'logs anichron-api' ps 'down --volumes'; do expect_allowed "the E2E stack with $verb" "$stack $verb"; done
+expect_allowed 'the development stack' 'docker compose -f src/docker-compose.yml up'
+expect_allowed 'a script that starts its own E2E stack' 'scripts/upgrade-check.sh --from HEAD anichron-api:local anichron-worker:local'
 expect_allowed 'a checkout without verify.sh' 'dotnet build' "$older"
 expect_allowed 'a cd into one' "cd $older && dotnet build"
 expect_allowed 'its files from here' "shellcheck $older/scripts/docs-guard.sh"
