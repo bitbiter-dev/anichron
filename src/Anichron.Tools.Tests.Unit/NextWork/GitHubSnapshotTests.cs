@@ -58,6 +58,46 @@ public sealed class GitHubSnapshotTests
         scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns<IReadOnlyList<string>>(_ => throw new GitHubException("api graphql", "it broke", unreachable: false));
 
         await FluentActions.Awaiting(ReadAsync).Should().ThrowAsync<GitHubException>();
-        await gitHub.DidNotReceiveWithAnyArgs().OpenIssuesAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Issues_AreCheckedSideBySide_UpToTheLimit()
+    {
+        OpenIssue[] issues = [.. Enumerable.Range(1, GitHubSnapshot.ChecksAtOnce + 1).Select(Issue)];
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns(issues);
+        var check = new TaskCompletionSource<IReadOnlyList<string>>();
+        scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns(check.Task);
+
+        var read = ReadAsync();
+
+        await scripts.ReceivedWithAnyArgs(GitHubSnapshot.ChecksAtOnce).MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>());
+        check.SetResult([]);
+        (await read).PassReadiness.Should().BeEquivalentTo(issues.Select(issue => issue.Number));
+    }
+
+    [Fact]
+    public async Task TheReads_RunSideBySide()
+    {
+        var states = new TaskCompletionSource<IReadOnlyList<string>>();
+        scripts.StateLabelsAsync(Arg.Any<CancellationToken>()).Returns(states.Task);
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
+        var read = ReadAsync();
+
+        await gitHub.ReceivedWithAnyArgs(1).OpenIssuesAsync(CancellationToken.None);
+        await gitHub.ReceivedWithAnyArgs(1).OpenMilestonesAsync(CancellationToken.None);
+        await gitHub.ReceivedWithAnyArgs(1).AllOpenPullRequestsAsync(CancellationToken.None);
+        await git.ReceivedWithAnyArgs(1).WorktreeBranchesAsync(CancellationToken.None);
+        states.SetResult(["needs-triage"]);
+        (await read).StateLabels.Should().Equal("needs-triage");
+    }
+
+    [Fact]
+    public async Task AFailingCheck_StopsTheSnapshot()
+    {
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([Issue(7), Issue(8)]);
+        scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<string>>(_ => throw new ToolStopException("it broke"));
+
+        await FluentActions.Awaiting(ReadAsync).Should().ThrowAsync<ToolStopException>().WithMessage("it broke");
     }
 }

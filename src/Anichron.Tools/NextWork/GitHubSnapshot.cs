@@ -6,21 +6,41 @@ namespace Anichron.Tools.NextWork;
 /// <param name="scripts">The label scripts.</param>
 internal sealed class GitHubSnapshot(IIssueTracker gitHub, IWorktrees git, ILabelScripts scripts)
 {
+    /// <summary>How many issues are checked at once: well below the 100 requests GitHub allows at a time.</summary>
+    internal const int ChecksAtOnce = 16;
+
     public async Task<Snapshot> ReadAsync(CancellationToken ct)
     {
-        var states = await scripts.StateLabelsAsync(ct);
-        var issues = await gitHub.OpenIssuesAsync(ct);
-        var milestones = await gitHub.OpenMilestonesAsync(ct);
-        var pullRequests = await gitHub.AllOpenPullRequestsAsync(ct);
-        var worktrees = await git.WorktreeBranchesAsync(ct);
-        var ready = new HashSet<int>();
-        foreach (var issue in issues)
+        var states = scripts.StateLabelsAsync(ct);
+        var issues = gitHub.OpenIssuesAsync(ct);
+        var milestones = gitHub.OpenMilestonesAsync(ct);
+        var pullRequests = gitHub.AllOpenPullRequestsAsync(ct);
+        var worktrees = git.WorktreeBranchesAsync(ct);
+        await Task.WhenAll(states, issues, milestones, pullRequests, worktrees);
+
+        using var slots = new SemaphoreSlim(ChecksAtOnce);
+        var ready = await Task.WhenAll((await issues).Select(issue => IsReadyAsync(issue, slots, ct)));
+
+        return new Snapshot(
+            await issues,
+            await milestones,
+            await pullRequests,
+            await worktrees,
+            await states,
+            (await issues).Zip(ready).Where(check => check.Second).Select(check => check.First.Number).ToHashSet());
+    }
+
+    private async Task<bool> IsReadyAsync(OpenIssue issue, SemaphoreSlim slots, CancellationToken ct)
+    {
+        await slots.WaitAsync(ct);
+        try
         {
             var text = new IssueText(issue.Number, issue.Url, issue.Author, issue.Body, issue.Labels, [.. issue.Comments.Select(comment => comment.Body)]);
-            if ((await scripts.MissingPartsAsync(text, ct)).Count == 0)
-                ready.Add(issue.Number);
+            return (await scripts.MissingPartsAsync(text, ct)).Count == 0;
         }
-
-        return new Snapshot(issues, milestones, pullRequests, worktrees, states, ready);
+        finally
+        {
+            slots.Release();
+        }
     }
 }
