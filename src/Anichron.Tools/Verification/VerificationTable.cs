@@ -88,7 +88,7 @@ internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyL
     public IReadOnlyList<string> Tests { get; init; } = [];
 
     public bool Holds(string file)
-        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking));
+        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.NonBacktracking));
 }
 
 /// <summary>A check a change selects or mentions.</summary>

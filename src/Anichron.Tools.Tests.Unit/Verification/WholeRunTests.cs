@@ -21,6 +21,7 @@ public sealed class WholeRunTests : IAsyncLifetime
             { "name": "C#", "paths": ["^src/[^/]+/.*\\.cs(proj)?$"], "checks": ["build", "schema"], "tests": ["dependents"] },
             { "name": "build settings", "paths": ["^src/[^/]+$"], "checks": ["build"], "tests": ["*"] },
             { "name": "ui", "paths": ["^ui/"], "checks": ["lint"], "mentions": ["e2e"] },
+            { "name": "stories", "paths": ["^ui/stories/"], "checks": ["lint"], "mentions": ["e2e"] },
             { "name": "docs", "paths": ["\\.md$"], "checks": ["docs"] },
             { "name": "lock script", "paths": ["^lock\\.sh$"], "checks": [], "tests": ["Tools.Tests.Unit"] },
             { "name": "nothing to check", "paths": ["^LICENSE$", "\\.json$"], "checks": [] }
@@ -41,6 +42,8 @@ public sealed class WholeRunTests : IAsyncLifetime
         Project("Tools.Tests.Unit", "Tools");
         Project("Anichron.Tests.Integration", "Worker");
         scene.Write("src/Anichron.Tests.Integration/FrameTests.cs", "var frames = new FrameReader();");
+        scene.Write("src/Anichron.Tests.Integration/OtherTests.cs", "var other = 1;");
+        scene.Write("src/Anichron.Tests.Integration/notes.txt", "Frame");
         await scene.GitAsync("add", "-A");
         await scene.GitAsync("commit", "-q", "-m", "projects");
         await scene.GitAsync("update-ref", "refs/remotes/origin/master", "HEAD");
@@ -58,7 +61,7 @@ public sealed class WholeRunTests : IAsyncLifetime
     [Fact]
     public async Task ACheckWithoutASlot_RunsBeforeTheOthers_AndEachPassIsOneLine()
     {
-        scene.Write("ui/a.ts");
+        scene.Write("ui/stories/a.ts");
         scene.Write("README.md");
         scene.Answers["eslint"] = () =>
         {
@@ -71,9 +74,9 @@ public sealed class WholeRunTests : IAsyncLifetime
         scene.Ran.Should().Equal("[] .: docs-guard", "[light] .: eslint");
         Output.Should().Be(
             """
-            lint: ui
+            lint: ui, stories
             docs: docs
-            not run: e2e (ui); CI runs it, and scripts/verify.sh e2e does here
+            not run: e2e (ui, stories); CI runs it, and scripts/verify.sh e2e does here
             passed docs (0 s)
             passed lint (3 s)
             2 of 2 passed
@@ -97,6 +100,19 @@ public sealed class WholeRunTests : IAsyncLifetime
             "[light] .: dotnet test --project src/Core.Tests.Unit --no-build",
             "[light] .: dotnet test --project src/Worker.Tests.Unit --no-build",
             "[] .: derive");
+        Output.Should().StartWith("build: C#\ntest Core.Tests.Unit, Worker.Tests.Unit: C#\nschema: C#\n");
+    }
+
+    [Fact]
+    public async Task ACheckThatIsNotInstalled_FailsWithTheReasonInItsOutput()
+    {
+        scene.Write("ui/a.ts");
+        scene.Answers["eslint"] = VerifyScene.Missing;
+
+        (await scene.VerifyAsync()).Should().Be(1);
+
+        Output.Should().Contain("FAILED lint (0 s), exit 127:\ncannot start eslint: ");
+        scene.Log.ToString().Should().BeEmpty();
     }
 
     [Fact]
@@ -154,7 +170,7 @@ public sealed class WholeRunTests : IAsyncLifetime
         (await scene.VerifyAsync()).Should().Be(1);
 
         scene.Ran.Should().Equal("[] .: docs-guard");
-        Output.Should().EndWith("failed: strange.bin is in no area of scripts/verification.json\n");
+        Output.Should().StartWith("docs: docs\n").And.EndWith("failed: strange.bin is in no area of scripts/verification.json\n");
     }
 
     [Fact]

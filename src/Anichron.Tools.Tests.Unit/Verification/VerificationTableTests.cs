@@ -45,6 +45,7 @@ public sealed class VerificationTableTests
     [InlineData("{")]
     [InlineData(/*lang=json,strict*/ """{"checks":[]}""")]
     [InlineData(/*lang=json,strict*/ """{"checks":[],"areas":[],"other":1}""")]
+    [InlineData(/*lang=json,strict*/ """{"checks":[{"name":"lint","command":["eslint"],"calls":[]}],"areas":[]}""")]
     public void AFileThatIsNoTable_IsRefused(string text)
         => FluentActions.Invoking(() => VerificationTable.Parse(text)).Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: ?*");
 
@@ -60,8 +61,10 @@ public sealed class VerificationTableTests
     [Fact]
     public void AFileInNoArea_IsNamed() => Select("ui/a.ts", "new/file.bin").Unknown.Should().Equal("new/file.bin");
 
-    [Fact]
-    public void AnAreaWithAnUnknownCheck_IsRefused()
-        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("[\"docs\"]", "[\"dcos\"]", StringComparison.Ordinal)))
-            .Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: the area docs names dcos, which is no check");
+    [Theory]
+    [InlineData("[\"docs\"]", "[\"dcos\"]", "the area docs names dcos")]
+    [InlineData("[\"e2e\"]", "[\"e3e\"]", "the area ui names e3e")]
+    public void AnAreaWithAnUnknownCheck_IsRefused(string names, string misspelt, string said)
+        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace(names, misspelt, StringComparison.Ordinal)))
+            .Should().Throw<ToolStopException>().WithMessage($"scripts/verification.json: {said}, which is no check");
 }

@@ -50,6 +50,14 @@ public sealed class CheckRunnerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OthersWaitingForItsSlot_ReadWhichCheckHoldsIt()
+    {
+        await scene.VerifyAsync("lint");
+
+        scene.Holding.Should().Equal("verify lint\n");
+    }
+
+    [Fact]
     public async Task ItsExitCode_IsTheCommands()
     {
         scene.Answers["tsc"] = () => new ProcessResult(7, "", "");
@@ -94,6 +102,7 @@ public sealed class CheckRunnerTests : IAsyncLifetime
 
         await scene.VerifyAsync("lint");
 
+        Path.GetFileName(Directory.EnumerateFiles(scene.Records).Single()).Should().MatchRegex($@"^\d{{8}}T\d{{6}}-{Environment.ProcessId}\.json$");
         var record = Record().AsObject();
         record["started"]!.GetValue<DateTimeOffset>().Should().Be(started);
         record.Remove("started");

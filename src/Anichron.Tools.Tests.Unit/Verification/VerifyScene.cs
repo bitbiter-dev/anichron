@@ -22,6 +22,9 @@ internal sealed class VerifyScene : IAsyncDisposable
     /// <summary>The checks' calls, each with its directory from the checkout and the locks it ran under.</summary>
     public List<string> Ran { get; } = [];
 
+    /// <summary>What another run waiting for a check's lock reads it as, per check that held one.</summary>
+    public List<string> Holding { get; } = [];
+
     /// <summary>What each program or command line does; any other passes and prints nothing.</summary>
     public Dictionary<string, Func<ProcessResult>> Answers { get; } = [];
 
@@ -87,6 +90,8 @@ internal sealed class VerifyScene : IAsyncDisposable
         var held = Directory.Exists(locks)
             ? Directory.EnumerateDirectories(locks, "*.queue").Where(queue => Directory.EnumerateFileSystemEntries(queue).Any()).Select(Path.GetFileNameWithoutExtension)
             : [];
+        if (Directory.Exists(locks))
+            Holding.AddRange(Directory.EnumerateFiles(locks, "*.command", SearchOption.AllDirectories).Select(File.ReadAllText));
         var line = string.Join(' ', [fileName, .. arguments]);
         Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line.Replace(Checkout, "<checkout>", StringComparison.Ordinal)}");
         return Answers.TryGetValue(line, out var answer) || Answers.TryGetValue(fileName, out answer) ? answer() : ScriptedRunner.Ok("");

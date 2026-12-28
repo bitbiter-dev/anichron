@@ -48,7 +48,7 @@ internal static partial class UnitTests
         if (texts.Exists(text => OnlyIntegrationCovers().IsMatch(text)))
             return true;
         var declared = texts.SelectMany(text => Declared().Matches(text)).Select(match => match.Groups[1].Value).ToHashSet();
-        return declared.Count > 0 && Directory.EnumerateFiles(Path.Combine(root, integrationTests), "*.cs", SearchOption.AllDirectories)
+        return Directory.EnumerateFiles(Path.Combine(root, integrationTests), "*.cs", SearchOption.AllDirectories)
             .Any(test => Word().Matches(File.ReadAllText(test)).Any(word => declared.Contains(word.Value)));
     }
 
