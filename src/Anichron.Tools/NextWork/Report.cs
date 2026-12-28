@@ -181,9 +181,7 @@ internal static partial class Report
     /// <param name="byNumber">The issues the report covers.</param>
     private static IEnumerable<Classified> WithDescendants(Classified item, Dictionary<int, Classified> byNumber)
         => item.Status == Status.Parent
-            ? item.Issue.OpenChildren
-                .SelectMany(child => byNumber.TryGetValue(child, out var found) ? WithDescendants(found, byNumber) : [])
-                .Prepend(item)
+            ? [item, .. item.Issue.OpenChildren.SelectMany(child => byNumber.TryGetValue(child, out var found) ? WithDescendants(found, byNumber) : [])]
             : [item];
 
     private static bool LacksRelease(Classified item) => item.ReleaseRank is null && !item.Issue.Labels.Contains(idea);
