@@ -39,8 +39,8 @@ public sealed class VerificationTableTests
         => Select("ui/README.md", "ui/a.ts").Checks.Select(check => check.Name).Should().Equal("lint", "docs");
 
     [Fact]
-    public void AChecksOwnScript_SelectsIt()
-        => Select("scripts/docs-guard.sh").Checks.Should().BeEquivalentTo([new Picked("docs", ["the script of docs"])]);
+    public void AChecksOwnScript_SelectsIt_WhateverElseChanged()
+        => Select("scripts/docs-guard.sh", "LICENSE").Checks.Should().BeEquivalentTo([new Picked("docs", ["the script of docs"])]);
 
     [Fact]
     public void TheScriptOfACheckAfterAnother_SelectsBoth()
