@@ -116,7 +116,8 @@ public sealed class MediaMetadataTests
         var block = Block(Text(Make, "One"));
         BitConverter.GetBytes(block.Length).CopyTo(block, 8 + 2 + 12);
 
-        Read(WholeJpeg(ExifSegment([.. block, .. Block(Text(Make, "Two"))[8..]]))).Should().ContainSingle().Which.Should().BeOfType<ExifIfd0Directory>();
+        Read(WholeJpeg(ExifSegment([.. block, .. Block(Short(Orientation, 6))[8..]])))
+            .SelectMany(directory => directory.Tags).Select(tag => tag.Type).Should().Equal(ExifDirectoryBase.TagMake);
     }
 
     [Fact]
