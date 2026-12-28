@@ -3,7 +3,7 @@ using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Stryker.Runs;
 
-public sealed class RunGitPortTests : IDisposable
+public sealed class RunGitPortTests : IAsyncDisposable
 {
     private readonly ScratchDirectory checkout = new(Path.GetTempPath(), "run-git-");
     private readonly BoundedRunner runner = new();
@@ -11,7 +11,11 @@ public sealed class RunGitPortTests : IDisposable
 
     public RunGitPortTests() => git = new RunGitPort(new GitCli(runner, checkout.Path, TextWriter.Null));
 
-    public void Dispose() => checkout.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        await runner.DisposeAsync();
+        checkout.Dispose();
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

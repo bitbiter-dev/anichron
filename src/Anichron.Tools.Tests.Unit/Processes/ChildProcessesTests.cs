@@ -17,7 +17,8 @@ public sealed class ChildProcessesTests
     {
         var before = ChildProcesses.ProcessorTime();
 
-        await new BoundedRunner().RunAsync(
+        await using var runner = new BoundedRunner();
+        await runner.RunAsync(
             "sh", ["-c", "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done"], Path.GetTempPath(), TestContext.Current.CancellationToken);
 
         ChildProcesses.ProcessorTime().Should().BeGreaterThan(before);

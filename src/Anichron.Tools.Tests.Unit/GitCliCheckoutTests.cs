@@ -1,5 +1,4 @@
 using Anichron.Tools.Processes;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit;
 
@@ -9,19 +8,18 @@ public sealed class GitCliCheckoutTests : IAsyncLifetime
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly StringWriter log = new();
-    private readonly BoundedRunner runner = new();
     private GitRepositories repositories = null!;
     private GitCli git = null!;
 
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new GitCli(runner, repositories.Worktree, log);
+        git = new GitCli(repositories.Runner, repositories.Worktree, log);
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 
@@ -39,7 +37,7 @@ public sealed class GitCliCheckoutTests : IAsyncLifetime
     {
         repositories.Write("src/App/Foo.cs", "class Foo {}");
 
-        (await new GitCli(runner, Path.Combine(repositories.Worktree, "src", "App"), log).TopLevelAsync(Ct))
+        (await new GitCli(repositories.Runner, Path.Combine(repositories.Worktree, "src", "App"), log).TopLevelAsync(Ct))
             .Should().EndWith("/wt").And.Be(await repositories.WorktreeGitAsync("rev-parse", "--show-toplevel"));
     }
 
@@ -66,7 +64,7 @@ public sealed class GitCliCheckoutTests : IAsyncLifetime
     {
         using var elsewhere = new ScratchDirectory(Path.GetTempPath(), "not-a-repository-");
 
-        var act = () => new GitCli(runner, elsewhere.Path, log).HeadAsync(Ct);
+        var act = () => new GitCli(repositories.Runner, elsewhere.Path, log).HeadAsync(Ct);
 
         (await act.Should().ThrowAsync<GitException>()).Which.Message
             .Should().StartWith("git rev-parse failed: fatal: not a git repository").And.NotEndWith("\n");

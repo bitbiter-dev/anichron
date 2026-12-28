@@ -145,10 +145,10 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
         setup = new MeasurementSetup(new RepositoryPort(new GitCli(runner, Repo, TextWriter.Null)), CancellationToken.None);
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        await runner.DisposeAsync();
         root.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     [Fact]

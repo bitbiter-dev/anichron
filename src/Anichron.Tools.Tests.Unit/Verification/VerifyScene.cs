@@ -16,7 +16,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     private VerifyScene(GitRepositories repositories)
     {
         this.repositories = repositories;
-        processes = new CheckProcesses(this);
+        processes = new CheckProcesses(this, repositories.Runner);
     }
 
     /// <summary>The checks' calls, each with its directory from the checkout and the locks it ran under.</summary>
@@ -79,7 +79,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     {
         stop.Dispose();
         await timeline.DisposeAsync();
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await Output.DisposeAsync();
         await Log.DisposeAsync();
     }
@@ -99,10 +99,8 @@ internal sealed class VerifyScene : IAsyncDisposable
 
     public static Func<ProcessResult> Missing => () => throw new Win32Exception(2);
 
-    private sealed class CheckProcesses(VerifyScene scene) : IProcessRunner
+    private sealed class CheckProcesses(VerifyScene scene, BoundedRunner real) : IProcessRunner
     {
-        private readonly BoundedRunner real = new();
-
         public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
             => real.RunAsync(fileName, arguments, workingDirectory, ct);
 

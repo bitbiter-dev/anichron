@@ -3,12 +3,16 @@ using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Processes;
 
-public sealed class ProcessRunnerTests : IDisposable
+public sealed class ProcessRunnerTests : IAsyncDisposable
 {
     private readonly ScratchDirectory directory = new(Path.GetTempPath(), "process-runner-");
-    private readonly ProcessRunner runner = new();
+    private readonly BoundedRunner runner = new();
 
-    public void Dispose() => directory.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        await runner.DisposeAsync();
+        directory.Dispose();
+    }
 
     private static Task<T> BoundedAsync<T>(Task<T> task)
         => task.WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);

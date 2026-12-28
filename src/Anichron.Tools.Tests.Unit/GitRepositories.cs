@@ -6,14 +6,16 @@ namespace Anichron.Tools.Tests.Unit;
 /// A bare origin whose master moved on since <see cref="Worktree"/>'s branch <c>feature</c> was pushed
 /// from it, the worktree of the clone <see cref="Main"/>.
 /// </summary>
-internal sealed class GitRepositories : IDisposable
+internal sealed class GitRepositories : IAsyncDisposable
 {
     private readonly ScratchDirectory root = new(Path.GetTempPath(), "git-cli-");
-    private readonly BoundedRunner runner = new();
 
     private GitRepositories()
     {
     }
+
+    /// <summary>Runs processes in them; what still runs is stopped before they are deleted.</summary>
+    public BoundedRunner Runner { get; } = new();
 
     public string Origin => Path.Combine(root.Path, "origin.git");
 
@@ -32,7 +34,11 @@ internal sealed class GitRepositories : IDisposable
         return repositories;
     }
 
-    public void Dispose() => root.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        await Runner.DisposeAsync();
+        root.Dispose();
+    }
 
     /// <summary>Whether <paramref name="path"/> lies in these repositories' temporary directory.</summary>
     /// <param name="path">A path a test or the code under test named.</param>
@@ -43,7 +49,7 @@ internal sealed class GitRepositories : IDisposable
     {
         if (!Within(directory))
             throw new InvalidOperationException($"git {string.Join(' ', arguments)} would run outside the test's repositories, in '{directory}'");
-        var result = await runner.RunAsync("git", arguments, directory, CancellationToken.None);
+        var result = await Runner.RunAsync("git", arguments, directory, CancellationToken.None);
         return result.ExitCode == 0
             ? result.StandardOutput.TrimEnd()
             : throw new InvalidOperationException($"git {string.Join(' ', arguments)}: {result.StandardError}");
@@ -111,7 +117,7 @@ internal sealed class GitRepositories : IDisposable
         await File.WriteAllTextAsync(
             script,
             $"#!/bin/sh\n[ \"$1 $2\" = '--resolved {Head0}' ] || exit 9\n{string.Concat(merges.Select(merge => $"echo '{merge}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n");
-        await runner.RunAsync("chmod", ["+x", script], Main, CancellationToken.None);
+        await Runner.RunAsync("chmod", ["+x", script], Main, CancellationToken.None);
     }
 
     /// <summary>Writes <c>scripts/merge-review.sh</c> into the worktree, uncommitted.</summary>
@@ -124,7 +130,7 @@ internal sealed class GitRepositories : IDisposable
         await File.WriteAllTextAsync(
             script,
             $"#!/bin/sh\necho \"args: $*\"\n{string.Concat(lines.Select(line => $"echo '{line}'\n"))}echo 'on stderr' >&2\nexit {exitCode}\n");
-        await runner.RunAsync("chmod", ["+x", script], Worktree, CancellationToken.None);
+        await Runner.RunAsync("chmod", ["+x", script], Worktree, CancellationToken.None);
     }
 
     private async Task SetUpAsync()
