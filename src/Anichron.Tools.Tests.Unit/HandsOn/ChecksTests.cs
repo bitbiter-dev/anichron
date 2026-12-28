@@ -133,8 +133,8 @@ public sealed class ChecksTests : IDisposable
     }
 
     [Theory]
-    [InlineData("checks.json", """{ "devices": {}, "devices": {} }""", "devices")]
-    [InlineData("areas/home.json", """{ "steps": [{ "wait": 1, "wait": 2 }] }""", "wait")]
+    [InlineData("checks.json", /*lang=json,strict*/ """{ "devices": {}, "devices": {} }""", "devices")]
+    [InlineData("areas/home.json", /*lang=json,strict*/ """{ "steps": [{ "wait": 1, "wait": 2 }] }""", "wait")]
     public async Task AFileWithAFieldTwice_IsRefusedByItsNameAndTheFields(string name, string content, string field)
     {
         var index = HandsOnFixture.Files().WriteTo(folder.Path);

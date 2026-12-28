@@ -23,6 +23,29 @@ public sealed class RunReportTests : IDisposable
         reports.Of("phone").Select(report => report.Started).Should().Equal("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z");
         reports.Of("laptop").Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("{\"results\":[", "?*")]
+    [InlineData("", "?*")]
+    [InlineData(/*lang=json,strict*/ """{"results":[],"results":[]}""", "*results*")]
+    [InlineData("null", "it holds no list of results")]
+    [InlineData("[]", "it holds no list of results")]
+    [InlineData("{}", "it holds no list of results")]
+    [InlineData(/*lang=json,strict*/ """{"results":{}}""", "it holds no list of results")]
+    [InlineData(/*lang=json,strict*/ """{"results":[{"id":"a"},null]}""", "it holds no list of results")]
+    [InlineData(/*lang=json,strict*/ """{"results":[{"id":"a"},{}]}""", "it holds no list of results")]
+    [InlineData(/*lang=json,strict*/ """{"results":[{"id":1}]}""", "it holds no list of results")]
+    public async Task ADamagedReport_StopsWithItsFile(string text, string reason)
+    {
+        var phone = Path.Combine(folder.Path, "phone");
+        Directory.CreateDirectory(phone);
+        var file = Path.Combine(phone, "1.json");
+        await File.WriteAllTextAsync(file, text, TestContext.Current.CancellationToken);
+
+        FluentActions.Invoking(() => new ReportFolder(folder.Path).Of("phone"))
+            .Should().Throw<ToolStopException>().WithMessage($"the report {file} is damaged: {reason}");
+    }
+
     [Fact]
     public void OfSeveralDoneAreas_EachIsDone_AndNoOther()
     {

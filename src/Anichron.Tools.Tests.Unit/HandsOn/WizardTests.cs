@@ -1286,6 +1286,23 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ASignalDuringAReset_RunsTheWholeResetAgain()
+    {
+        using var stop = new CancellationTokenSource();
+        testbed.OnRun = line =>
+        {
+            if (line != "normal" || stop.IsCancellationRequested)
+                return;
+            stop.Cancel();
+            stop.Token.ThrowIfCancellationRequested();
+        };
+
+        (await RunSignalledAsync(Reports("reset-signal"), null, stop.Token, NewRun() + "\nr\n\n\n")).Should().Be(Dispatched.SignalCode);
+
+        testbed.Changes.Should().Be("fast,expire-session mira,normal,normal,unlock");
+    }
+
+    [Fact]
     public async Task ASignalBeforeAReport_GivesNoResumeHint()
     {
         using var stop = new CancellationTokenSource();
@@ -2096,11 +2113,18 @@ public sealed class WizardTests : IAsyncDisposable
         output.Should().Contain("\n\nthe reset [\"normal\"] failed\nHome (area 2 of 2)\n");
     }
 
+    private static void LeaveSessionToTheLaptop(ChecklistFiles files)
+    {
+        var step = HandsOnFixture.Step("session.new");
+        step["devices"] = new JsonArray("laptop");
+        files.Areas["session"]!["steps"] = new JsonArray(step);
+    }
+
     [Fact]
     public async Task AnAreaWhoseChecksAreGone_StillEndsItsAnythingElse()
     {
         await RunAsync(Reports("gone"), NewRun() + "\nr\n\nfmore\n\nq");
-        Variant(c => c.Areas["session"]!["steps"] = new JsonArray());
+        Variant(LeaveSessionToTheLaptop);
 
         await RunAsync(Reports("gone"), Resume() + "bc\nq");
 
@@ -2204,7 +2228,7 @@ public sealed class WizardTests : IAsyncDisposable
     public async Task ARunWhoseEveryCheckIsGone_StillShowsItsAnythingElse()
     {
         await RunAsync(Reports("all-gone"), NewRun(areas: "1") + "\nr\n\nq");
-        Variant(c => c.Areas["session"]!["steps"] = new JsonArray());
+        Variant(LeaveSessionToTheLaptop);
 
         (await RunAsync(Reports("all-gone"), Resume() + "\n")).Should().Be(0);
 

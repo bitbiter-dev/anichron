@@ -209,7 +209,25 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public static JsonArray Listed(IEnumerable<string> words) => [.. words.Select(word => JsonValue.Create(word))];
 
-    public static RunReport Load(string path) => new(path, JsonNode.Parse(File.ReadAllText(path))!.AsObject());
+    /// <summary>Reads a report.</summary>
+    /// <param name="path">Its file.</param>
+    /// <exception cref="ToolStopException">The file is damaged.</exception>
+    public static RunReport Load(string path)
+    {
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { AllowDuplicateProperties = false }) is JsonObject document && HoldsResults(document)
+                ? new(path, document)
+                : throw new ToolStopException($"the report {path} is damaged: it holds no list of results");
+        }
+        catch (JsonException e)
+        {
+            throw new ToolStopException($"the report {path} is damaged: {e.Message}");
+        }
+    }
+
+    private static bool HoldsResults(JsonObject document)
+        => document["results"] is JsonArray results && results.All(result => result is JsonObject fields && fields["id"]?.GetValueKind() == JsonValueKind.String);
 
     /// <summary>Whether <paramref name="areaId"/>'s "Anything else?" ended, or its first leg was skipped.</summary>
     /// <param name="areaId">The area.</param>

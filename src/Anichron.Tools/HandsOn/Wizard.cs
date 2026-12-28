@@ -318,9 +318,7 @@ internal sealed partial class Wizard
 
     private async Task ResetAsync(CancellationToken ct)
     {
-        var reset = toReset?.Area.Reset ?? [];
-        toReset = null;
-        foreach (var command in reset)
+        foreach (var command in toReset?.Area.Reset ?? [])
         {
             if (!await commands.RunAsync(command, ct))
             {
@@ -330,6 +328,8 @@ internal sealed partial class Wizard
                 resetFailed = true;
             }
         }
+
+        toReset = null;
     }
 
     private static string Quoted(IReadOnlyList<string> command) => JsonSerializer.Serialize(command);
