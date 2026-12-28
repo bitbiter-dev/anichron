@@ -14,7 +14,6 @@ internal sealed class LineEditor(string prompt, string text)
     private const char ctrlA = '\u0001';
     private const char ctrlE = '\u0005';
     private const char ctrlK = '\u000b';
-    private const char ctrlU = '\u0015';
     private const char ctrlW = '\u0017';
 
     private int cursor = text.Length;
@@ -99,7 +98,7 @@ internal sealed class LineEditor(string prompt, string text)
             case ctrlK:
                 Delete(cursor, Text.Length);
                 break;
-            case ctrlU:
+            case Keystroke.CtrlU:
                 Delete(0, cursor);
                 break;
             case ctrlW:

@@ -4,6 +4,8 @@ internal sealed class SystemConsole : IConsole
 {
     public bool IsInputRedirected => Console.IsInputRedirected;
 
+    public bool IsOutputRedirected => Console.IsOutputRedirected;
+
     public TextReader In => Console.In;
 
     public bool KeyAvailable => Console.KeyAvailable;

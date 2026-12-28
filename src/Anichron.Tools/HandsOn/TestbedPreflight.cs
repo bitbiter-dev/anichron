@@ -8,6 +8,11 @@ internal static class TestbedBuild
 {
     public static IReadOnlyList<(string Key, string Name)> Services => [("api", "API"), ("worker", "Worker")];
 
+    /// <summary>Each service with its short revision.</summary>
+    /// <param name="build">The build.</param>
+    public static string Named(JsonNode? build)
+        => string.Join(", ", Services.Select(service => $"{service.Key} {(RevisionOf(build, service.Key) is { } revision ? string.Concat(revision.Take(7)) : "none")}"));
+
     public static string? RevisionOf(JsonNode? build, string service) => (string?)build?[service]?["revision"];
 }
 

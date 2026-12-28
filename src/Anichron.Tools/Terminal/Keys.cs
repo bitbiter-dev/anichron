@@ -9,6 +9,9 @@ namespace Anichron.Tools.Terminal;
 /// <param name="Ended">The input ended.</param>
 internal readonly record struct Keystroke(char Key, bool TimedOut, bool Ended)
 {
+    /// <summary>Empties the line typed so far.</summary>
+    public const char CtrlU = '\u0015';
+
     public static Keystroke End => default(Keystroke) with { Ended = true };
 
     public static Keystroke Timeout => default(Keystroke) with { TimedOut = true };
@@ -18,6 +21,8 @@ internal readonly record struct Keystroke(char Key, bool TimedOut, bool Ended)
     public bool IsEscape => Key == '\u001b';
 
     public bool IsCtrlD => Key == '\u0004';
+
+    public bool IsCtrlU => Key == CtrlU;
 
     public static Keystroke Of(char key) => new(key, false, false);
 }
@@ -48,17 +53,20 @@ internal interface IKeys
     Task<T> LendAsync<T>(Func<Task<T>> program);
 }
 
-/// <summary>Keys from a piped input, read as they arrive.</summary>
+/// <summary>Keys from a piped input, read as they arrive; what is typed for a line replaces the text it starts with.</summary>
 internal sealed class StreamKeys : IKeys
 {
     private readonly Channel<char> chars = Channel.CreateUnbounded<char>();
+    private readonly TextWriter output;
     private readonly TimeProvider clock;
 
     /// <summary>Starts reading <paramref name="input"/>.</summary>
     /// <param name="input">The input.</param>
+    /// <param name="output">Shows the text a line starts with.</param>
     /// <param name="clock">Times a timeout.</param>
-    public StreamKeys(TextReader input, TimeProvider clock)
+    public StreamKeys(TextReader input, TextWriter output, TimeProvider clock)
     {
+        this.output = output;
         this.clock = clock;
         _ = Task.Run(() =>
         {
@@ -89,15 +97,19 @@ internal sealed class StreamKeys : IKeys
 
     public async Task<Line?> ReadLineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
     {
-        var line = new StringBuilder(text);
+        StringBuilder? typed = null;
+        if (text.Length > 0)
+            await output.WriteAsync($"[{text}] ".AsMemory(), CancellationToken.None);
         while (await ReadKeyAsync(null, ct) is { Ended: false } read)
         {
             if (read.Key == '\n')
-                return new Line(line.ToString(), false);
-            if (!read.IsEscape)
-                line.Append(read.Key);
-            else if (canGoBack)
-                return new Line(line.ToString(), true);
+                return new Line(typed?.ToString() ?? text, false);
+            if (read.IsEscape && canGoBack)
+                return new Line(typed?.ToString() ?? text, true);
+            if (read.IsCtrlU)
+                typed = new StringBuilder();
+            else if (!read.IsEscape)
+                typed = (typed ?? new StringBuilder()).Append(read.Key);
         }
 
         return null;
@@ -204,6 +216,8 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
 internal interface IConsole
 {
     bool IsInputRedirected { get; }
+
+    bool IsOutputRedirected { get; }
 
     TextReader In { get; }
 

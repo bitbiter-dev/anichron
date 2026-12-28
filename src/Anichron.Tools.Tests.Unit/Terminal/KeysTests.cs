@@ -19,7 +19,7 @@ public sealed class KeysTests : IAsyncDisposable
     [Fact]
     public async Task StreamKeys_ReadKeysAndLinesInTurn_ThenTheEnd()
     {
-        var keys = new StreamKeys(new StringReader("ab\r\nline one\nrest"), timeline.Clock);
+        var keys = new StreamKeys(new StringReader("ab\r\nline one\nrest"), TextWriter.Null, timeline.Clock);
         var ct = TestContext.Current.CancellationToken;
 
         (await BoundedAsync(keys.ReadKeyAsync(null, ct))).Should().Be(Keystroke.Of('a'));
@@ -32,10 +32,16 @@ public sealed class KeysTests : IAsyncDisposable
         (await BoundedAsync(keys.ReadKeyAsync(Tick, ct))).Should().Be(Keystroke.End);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StreamKeys_CtrlU_EmptiesTheLine_ItsTextIncluded(bool canGoBack)
+        => (await BoundedAsync(LineAsync(new StreamKeys(new StringReader("b\u0015c\n"), TextWriter.Null, timeline.Clock), "a", canGoBack))).Should().Be(new Line("c", false));
+
     [Fact]
     public async Task StreamKeys_ReadANulCharacterAsAKey()
     {
-        var keys = new StreamKeys(new StringReader("\0x"), timeline.Clock);
+        var keys = new StreamKeys(new StringReader("\0x"), TextWriter.Null, timeline.Clock);
         var ct = TestContext.Current.CancellationToken;
 
         (await BoundedAsync(keys.ReadKeyAsync(null, ct))).Should().Be(Keystroke.Of('\0'));
@@ -46,7 +52,7 @@ public sealed class KeysTests : IAsyncDisposable
     public async Task StreamKeys_WithNoKeyWithinTheTimeout_TimeOut_AndThenReadTheNextKey()
     {
         using var input = new HeldReader();
-        var keys = new StreamKeys(input, timeline.Clock);
+        var keys = new StreamKeys(input, TextWriter.Null, timeline.Clock);
 
         var read = keys.ReadKeyAsync(Tick, TestContext.Current.CancellationToken);
         await timeline.ExpectAsync(new TimerArmed(Tick));
@@ -62,7 +68,7 @@ public sealed class KeysTests : IAsyncDisposable
     {
         using var input = new HeldReader();
         using var stop = new CancellationTokenSource();
-        var keys = new StreamKeys(input, timeline.Clock);
+        var keys = new StreamKeys(input, TextWriter.Null, timeline.Clock);
 
         var read = keys.ReadKeyAsync(Tick, stop.Token);
         await timeline.ExpectAsync(new TimerArmed(Tick));
@@ -94,11 +100,11 @@ public sealed class KeysTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task StreamKeys_ReadALineOnFromItsText_EscLeavingItOnlyWhereItCan()
+    public async Task StreamKeys_ReadALineInPlaceOfItsText_EscLeavingItOnlyWhereItCan()
     {
-        var keys = new StreamKeys(new StringReader("b\u001bc\u001bd\n"), timeline.Clock);
+        var keys = new StreamKeys(new StringReader("b\u001bc\u001bd\n"), TextWriter.Null, timeline.Clock);
 
-        (await BoundedAsync(LineAsync(keys, "a", canGoBack: true))).Should().Be(new Line("ab", true));
+        (await BoundedAsync(LineAsync(keys, "a", canGoBack: true))).Should().Be(new Line("b", true));
         (await BoundedAsync(LineAsync(keys))).Should().Be(new Line("cd", false));
     }
 
@@ -270,7 +276,7 @@ public sealed class KeysTests : IAsyncDisposable
 
     [Fact]
     public async Task StreamKeys_AreLentAsTheyAre()
-        => (await new StreamKeys(TextReader.Null, timeline.Clock).LendAsync(() => Task.FromResult(7))).Should().Be(7);
+        => (await new StreamKeys(TextReader.Null, TextWriter.Null, timeline.Clock).LendAsync(() => Task.FromResult(7))).Should().Be(7);
 
     [Fact]
     public async Task TerminalKeys_AMarkedPasteThatWaited_IsNoKeyEither()
@@ -334,6 +340,8 @@ public sealed class KeysTests : IAsyncDisposable
 
         public bool IsInputRedirected => false;
 
+        public bool IsOutputRedirected => false;
+
         public TextReader In => TextReader.Null;
 
         public bool KeyAvailable => waiting.Count > 0;
@@ -357,5 +365,30 @@ public sealed class KeysTests : IAsyncDisposable
         }
 
         private static ConsoleKeyInfo Typed(char key) => new(key, default, false, false, false);
+    }
+
+    [Theory]
+    [InlineData("\n", "iOS 26.1", false)]
+    [InlineData("\u001b", "iOS 26.1", true)]
+    [InlineData("iOS 26.2\n", "iOS 26.2", false)]
+    [InlineData("\u0015\n", "", false)]
+    public async Task StreamKeys_OfferALinesText_KeptWhenNothingIsTyped(string typed, string text, bool wentBack)
+    {
+        var output = new StringWriter();
+
+        (await BoundedAsync(LineAsync(new StreamKeys(new StringReader(typed), output, timeline.Clock), "iOS 26.1", canGoBack: true)))
+            .Should().Be(new Line(text, wentBack));
+
+        output.ToString().Should().Be("[iOS 26.1] ");
+    }
+
+    [Fact]
+    public async Task StreamKeys_ShowNothing_ForALineWithoutAText()
+    {
+        var output = new StringWriter();
+
+        await BoundedAsync(LineAsync(new StreamKeys(new StringReader("a\n"), output, timeline.Clock)));
+
+        output.ToString().Should().BeEmpty();
     }
 }

@@ -38,6 +38,12 @@ internal sealed partial class Screen(int width)
             case "G":
                 column = count - 1;
                 break;
+            case "H":
+                (row, column) = (0, 0);
+                break;
+            case "J" when count == 2:
+                cells.ForEach(Array.Clear);
+                break;
             case "J":
                 Array.Clear(cells[row], column, width - column);
                 cells.RemoveRange(row + 1, cells.Count - row - 1);

@@ -260,6 +260,10 @@ _Avoid_: Reset, clean slate
 A run's results: each answer, with the build, the device and the knobs it was answered under.
 _Avoid_: Log, results file
 
+**Finding** (hands-on):
+What is wrong at a check, or anywhere in its area, in one line. Whether it is a failure or a change request is settled after the run.
+_Avoid_: Issue, note, remark
+
 **Blocking check**:
 A hands-on check that must pass on every device before the beta is tagged.
 _Avoid_: Critical check, must-have
