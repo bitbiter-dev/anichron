@@ -127,7 +127,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     /// <summary>Whether an ICC profile's header names CMYK as its colour space; Magick.NET throws on a name it does not know.</summary>
     /// <param name="profile">The profile.</param>
     private static bool IsForCmyk(ReadOnlySpan<byte> profile)
-        => profile.Length > colourSpaceOffset && profile[colourSpaceOffset..].StartsWith("CMYK"u8);
+        => profile[Math.Min(colourSpaceOffset, profile.Length)..].StartsWith("CMYK"u8);
 
     private static void ApplyProfile(Action apply, Action? whenRefused = null)
     {
