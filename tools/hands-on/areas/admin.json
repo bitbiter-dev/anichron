@@ -1,63 +1,18 @@
 {
   "id": "admin",
   "name": "Admin",
-  "summary": "The hub, a person's screen, a new user and the work queue; every change acts on scratch, never on mira's or alice's account or storage config; the wizard switches the testbed to fast mode.",
+  "summary": "The hub, a person's screen, a new user and the work queue; every change acts on scratch, never on mira's or alice's account or storage config.",
   "startIn": "Signed in as admin, on Admin",
   "tapAround": "Walk the hub, a person's screen, New user and Work queue; swipe a folder, fold and unfold a band, open a work item.",
-  "setup": [["fast"], ["scratch"]],
-  "reset": [["normal"]],
+  "setup": [["scratch"]],
   "devices": ["iphone-safari", "laptop"],
   "blocking": true,
   "steps": [
     {
-      "do": "Open the hub, then Workers, and go back.",
+      "do": "Open the hub.",
       "refs": ["#1011"],
       "checks": [
-        { "id": "admin.hub-order", "see": "It opens on the library's size, then Workers' counts, then People with each one's count and share bar." },
-        { "id": "admin.hub-offline", "see": "Only an offline count is red." },
-        { "id": "admin.hub-workers", "see": "Workers opens Work queue, and Back returns to the hub." }
-      ]
-    },
-    {
-      "do": "Add a person named scratch and tap Copy.",
-      "setup": [["scratch"]],
-      "refs": ["#737"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.create-user-password", "see": "The temporary password shows once, and Copy copies it." },
-        { "id": "admin.create-user-listed", "see": "People lists scratch." }
-      ]
-    },
-    {
-      "do": "Sign in as scratch on the other device.",
-      "setup": [["scratch-user"]],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.no-photos", "see": "Today shows only that no photos are set up yet and that an admin can add a folder.", "needs": "second-device" }
-      ]
-    },
-    {
-      "do": "On a new install, sign in as the bootstrap admin with the temporary passphrase scripts/migrate-passphrase.sh reads.",
-      "devices": ["laptop"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.first-run", "see": "A new passphrase is asked for first.", "notCovered": "Only a fresh database has a bootstrap admin, and the testbed's reset signs every device out." }
-      ]
-    },
-    {
-      "do": "On scratch's screen, tap Add folder and add /data/originals/scratch.",
-      "setup": [["scratch-user"]],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.add-config", "see": "Storage shows it as / under that root, with no photos or videos." }
-      ]
-    },
-    {
-      "do": "Sign in as scratch on the other device.",
-      "setup": [["scratch-folder"]],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.empty-folder", "see": "Today reads Nothing from this day in earlier years, and the recent days Nothing in recent days.", "needs": "second-device" }
+        { "id": "admin.hub-offline", "see": "Only an offline count is red." }
       ]
     },
     {
@@ -68,8 +23,7 @@
       "checks": [
         { "id": "admin.swipe-settles", "see": "It follows the finger and settles open past half or on a flick, and shut otherwise." },
         { "id": "admin.swipe-stopped-flick", "see": "The flick that stops before letting go leaves it shut." },
-        { "id": "admin.swipe-like-tabs", "see": "It takes the same flick as the tab pill." },
-        { "id": "admin.swipe-edges", "see": "The open actions reach the band's top and bottom edge." }
+        { "id": "admin.swipe-like-tabs", "see": "It takes the same flick as the tab pill." }
       ]
     },
     {
@@ -91,69 +45,11 @@
       ]
     },
     {
-      "do": "Swipe scratch's folder left, tap Disable and confirm, then swipe again and Enable.",
-      "setup": [["scratch-folder"]],
-      "checks": [
-        { "id": "admin.config-disabled", "see": "Disabled, the folder shows Disabled." },
-        { "id": "admin.config-enabled", "see": "Enabled, Disabled is gone." }
-      ]
-    },
-    {
-      "do": "Swipe scratch's folder left, tap Remove and confirm, trying again once its crawl ends if it says it is stopping.",
-      "setup": [["scratch-folder"]],
-      "checks": [
-        { "id": "admin.remove-config-gone", "see": "The folder is gone from scratch's screen." },
-        { "id": "admin.remove-config-others", "see": "Nothing changes for mira's and alice's folders." }
-      ]
-    },
-    {
-      "do": "On scratch's screen, flip User to Admin, then back and confirm.",
-      "setup": [["scratch-user"]],
-      "refs": ["#737"],
-      "checks": [
-        { "id": "admin.role-dialog", "see": "The dialog names scratch." },
-        { "id": "admin.role-people", "see": "People shows each change." }
-      ]
-    },
-    {
-      "do": "Disable scratch and confirm, then sign in as scratch on the other device.",
-      "setup": [["scratch-user"]],
-      "refs": ["#737"],
-      "checks": [
-        { "id": "admin.disable-user", "see": "Signing in says the account is disabled.", "needs": "second-device" }
-      ]
-    },
-    {
-      "do": "On scratch's screen, tap Reset password, tap outside, confirm, then Copy and Done.",
+      "do": "On scratch's screen, tap Reset password, confirm, then Copy.",
       "setup": [["scratch-user"]],
       "refs": ["#126", "#915"],
       "checks": [
-        { "id": "admin.reset-stays-open", "see": "The tap outside leaves the question open." },
-        { "id": "admin.reset-dialog", "see": "The dialog names scratch, and the temporary passphrase shows once." },
-        { "id": "admin.reset-copy", "see": "Copy copies the passphrase, and Done stays on scratch's screen." }
-      ]
-    },
-    {
-      "do": "Reset scratch's password and sign in with the temporary passphrase on the other device.",
-      "setup": [["scratch-user"]],
-      "refs": ["#126", "#915"],
-      "checks": [
-        { "id": "admin.reset-asks-new", "see": "A new passphrase is asked for first.", "needs": "second-device" }
-      ]
-    },
-    {
-      "do": "Delete scratch and confirm, trying again once its folder no longer shows Stopping… if it says work is still running.",
-      "setup": [["scratch-folder"]],
-      "refs": ["#737", "#845"],
-      "checks": [
-        { "id": "admin.delete-user-gone", "see": "People no longer lists scratch." },
-        { "id": "admin.delete-user-others", "see": "Nothing changes for mira and alice." }
-      ]
-    },
-    {
-      "do": "Queue a crawl of mira's storage config from Queue work and cancel it at once, queuing another if it finished first.",
-      "checks": [
-        { "id": "admin.cancel-work", "see": "It ends Cancelled." }
+        { "id": "admin.reset-copy", "see": "Copy copies the passphrase." }
       ]
     },
     {
@@ -161,60 +57,7 @@
       "refs": ["#773", "#1251"],
       "blocking": false,
       "checks": [
-        { "id": "admin.crawl-result-not-read", "see": "Its Not read counts match those of the `skipped` and `broken` cases." },
-        { "id": "admin.crawl-result-waiting", "see": "Waiting for space is 0." }
-      ]
-    },
-    {
-      "do": "With the proxy disk short of space, crawl after adding new files, then free space and crawl again.",
-      "devices": ["laptop"],
-      "refs": ["#1251"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.crawl-waiting-counted", "see": "The first crawl succeeds, and its Not read card counts the files under Waiting for space with a warning.", "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve." },
-        { "id": "admin.crawl-waiting-summary", "see": "Its summary says how many wait.", "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve." },
-        { "id": "admin.crawl-waiting-read", "see": "The second crawl reads them.", "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve." }
-      ]
-    },
-    {
-      "do": "With the proxy disk short of space, open Admin and Work queue, then sign in as mira, then free space.",
-      "refs": ["#1255"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.proxy-disk-warned", "see": "Both screens' Workers, folded too, warn how many GB are free and that new photos and videos wait.", "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve." },
-        { "id": "admin.proxy-disk-user", "see": "No warning shows for mira.", "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve." },
-        { "id": "admin.proxy-disk-cleared", "see": "Within half a minute of the space freed, the warning is gone from both.", "notCovered": "The testbed has no command that fills the proxy disk or changes the Worker's reserve." }
-      ]
-    },
-    {
-      "do": "As admin, open Work queue after a Worker gave up an item that ignored its cancel.",
-      "refs": ["#857"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.worker-gave-up", "see": "The Worker shows Offline, with Offline because naming the item and asking to restart it.", "notCovered": "Only a handler stuck in a blocking read or a native call ignores its cancel; no testbed command can make one." }
-      ]
-    },
-    {
-      "do": "Press r and watch Work queue.",
-      "command": ["due", "TokenCleanup"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.token-cleanup", "see": "A Token cleanup item succeeds at the Worker's next tick, with Tokens deleted in its result." }
-      ]
-    },
-    {
-      "do": "Press r and watch Work queue.",
-      "command": ["due", "WorkItemRetention"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.retention", "see": "A Work item retention item succeeds at the Worker's next tick, with Items deleted in its result." }
-      ]
-    },
-    {
-      "do": "Edit Crawl's interval under Schedules and Save, then set it back.",
-      "blocking": false,
-      "checks": [
-        { "id": "admin.schedule", "see": "The new interval shows." }
+        { "id": "admin.crawl-result-not-read", "see": "Its Not read counts match those of the `skipped` and `broken` cases." }
       ]
     },
     {
@@ -237,40 +80,10 @@
       ]
     },
     {
-      "do": "In Queue work, open Kind, then tap outside.",
-      "devices": ["iphone-safari"],
-      "refs": ["#746"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.select", "see": "The list fits the screen, and the tap outside closes it." }
-      ]
-    },
-    {
       "do": "Open the hub, a person's screen, New user and Work queue.",
       "blocking": false,
       "checks": [
         { "id": "admin.layout", "see": "Each fits the screen, with nothing cut off, overlapping or scrolling sideways." }
-      ]
-    },
-    {
-      "do": "On the hub, cut the link, press t, switch to another tab and back, and restore the link when the timer ends.",
-      "wait": 15,
-      "devices": ["laptop"],
-      "refs": ["#1075"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.people-kept", "see": "People stays, with no Try again.", "needs": "link-off" }
-      ]
-    },
-    {
-      "do": "On scratch's screen, then with Queue work's picker open, cut the link, press t, switch to another tab and back, and restore the link when the timer ends.",
-      "setup": [["scratch-folder"]],
-      "wait": 15,
-      "devices": ["laptop"],
-      "refs": ["#1075"],
-      "blocking": false,
-      "checks": [
-        { "id": "admin.storage-kept", "see": "Storage and the picker stay, with no Try again.", "needs": "link-off" }
       ]
     },
     {

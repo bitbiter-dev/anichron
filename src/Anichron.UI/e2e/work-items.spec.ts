@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
+import { boxOf } from './boxes';
 import { admin, bearer, createAccount, signIn, signInPage } from './accounts';
 import { text } from './locale';
 import { expect, test } from './test';
@@ -54,4 +55,79 @@ test('a requested crawl appears on the work items screen and fails there without
   expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true);
 
   await expectAccessible(page, { waitForAnimations: false });
+});
+
+test('the list of kinds fits the screen, and a tap outside closes it', async ({ page }) => {
+  await signInPage(page, admin);
+  await page.goto('/admin/work-items');
+  await page.getByRole('button', { name: text('workItems.queue.action') }).click();
+  const form = page.getByRole('dialog', { name: text('workItems.queue.title') });
+  await form.getByRole('button', { name: text('workItems.queue.kind') }).click();
+  const kinds = page.getByRole('listbox');
+  await expect(kinds).toBeVisible();
+  await expect
+    .poll(() => kinds.evaluate((list) => list.getAnimations({ subtree: true }).length))
+    .toBe(0);
+
+  const screen = page.viewportSize();
+  if (!screen) throw new Error('The page has no viewport.');
+  const { x, y, width, height } = await boxOf(kinds);
+  expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(screen.width);
+  expect(y + height).toBeLessThanOrEqual(screen.height);
+
+  await page.mouse.click(screen.width / 2, 5);
+
+  await expect(kinds).toHaveCount(0);
+  await expect(form).toBeVisible();
+});
+
+test('a schedule edited on the work items screen keeps its interval', async ({
+  page,
+}, testInfo) => {
+  const kinds = ['TokenCleanup', 'WorkItemRetention', 'BurstDetection', 'CompactPreview'] as const;
+  const project = testInfo.config.projects.findIndex(({ name }) => name === testInfo.project.name);
+  const kind = kinds[project];
+  if (!kind) throw new Error('Two projects would edit the same schedule.');
+  const title = text(`workItems.kinds.${kind}`);
+  await signInPage(page, admin);
+  await page.goto('/admin/work-items');
+  const schedules = page.getByRole('region', { name: text('workItems.schedules.title') });
+  const row = schedules.getByRole('listitem').filter({ hasText: title });
+  const editor = page.getByRole('dialog', {
+    name: text('workItems.schedules.edit.title', { kind: title }),
+  });
+  const days = editor.getByRole('textbox', { name: text('workItems.schedules.edit.days') });
+  const hours = editor.getByRole('textbox', { name: text('workItems.schedules.edit.hours') });
+  const showAll = async () => {
+    await schedules.getByRole('button', { name: text('folded.showAll') }).click();
+  };
+  const edit = async () => {
+    await row
+      .getByRole('button', { name: text('workItems.schedules.edit.open', { kind: title }) })
+      .click();
+    await expect(editor).toBeVisible();
+  };
+  const save = async (interval: { days: string; hours: string }) => {
+    await days.fill(interval.days);
+    await hours.fill(interval.hours);
+    await hours.press('Tab');
+    await editor.getByRole('button', { name: text('workItems.schedules.edit.save') }).click();
+    await expect(editor).toHaveCount(0);
+  };
+  const edited = text('workItems.schedules.everyDaysAndHours', { days: 3, hours: 7 });
+  await showAll();
+  await edit();
+  const before = { days: await days.inputValue(), hours: await hours.inputValue() };
+
+  await save({ days: '3', hours: '7' });
+
+  await expect(row).toContainText(edited);
+  await page.reload();
+  await showAll();
+  await expect(row).toContainText(edited);
+
+  await edit();
+  await save(before);
+  await expect(row).not.toContainText(edited);
 });
