@@ -17,6 +17,9 @@
 **/docker-compose*
 **/Dockerfile*
 **/node_modules
+**/playwright-report
+**/test-results
+Anichron.UI/e2e
 **/npm-debug.log
 **/obj
 **/secrets.dev.yaml

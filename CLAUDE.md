@@ -20,7 +20,7 @@ pnpm --dir src/Anichron.UI install
 ## Build & Run
 
 ```bash
-dotnet build
+scripts/verify.sh build
 docker-compose -f src/docker-compose.yml up      # PostgreSQL, the one-shot migrate, API + Worker
 dotnet run --project src/Anichron.API -- migrate # migrate and seed, before the hosts
 dotnet run --project src/Anichron.API            # http://localhost:5207
@@ -32,26 +32,30 @@ Building the images: `docs/development.md`, "Build the images".
 ## Testing
 
 ```bash
-dotnet test --solution src                               # unit tests (default)
-dotnet test --solution src -p:TestSuite=Integration      # integration tests (needs Docker)
-dotnet test --solution src -p:TestSuite=All
-dotnet test --project src/SomeProject.Tests.Unit
-dotnet test --project src/SomeProject.Tests.Unit --filter-method "Namespace.ClassName.MethodName"
-scripts/script-tests.sh                                  # the helper-script tests
+scripts/verify.sh                                        # every check the change needs, before a PR
+scripts/verify.sh build
+scripts/verify.sh test SomeProject.Tests.Unit -- --filter-method "Namespace.ClassName.MethodName"
+scripts/verify.sh format --fix src/SomeProject/File.cs   # --fix repairs; no file: everything
+scripts/verify.sh script-tests scripts/some.test.sh      # the helper-script tests
+scripts/verify.sh integration                            # needs Docker
 ```
 
+**Start every verification through `scripts/verify.sh`**, never the tool behind it: builds, tests, formatters, linters, guards, mutation and E2E runs. Each check gets its slot, so agents don't overload the machine. A hook (`scripts/verify-guard.sh`) blocks a direct call and names the replacement; a script you write calls `verify.sh` too.
+
+- `scripts/verification.json` holds the checks, their slots, and the files that select them. A new kind of file needs an area there.
+- Without a check it judges the change since `origin/master`, uncommitted files included. It names integration and E2E tests a change may need, and never runs them.
+- A light check waits for one of `anichron.lightSlots`, a heavy one for one of `anichron.heavySlots` (git config). A light check on named files or filtered tests waits for nothing.
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
-- ShellCheck runs over the helper scripts in CI; run the command of `ci.yml`'s "ShellCheck the helper scripts" step.
-- An integration project or filter runs nothing without `-p:TestSuite=Integration` (or `All`).
-- A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with `--project`.
+- The integration tests run only with `-p:TestSuite=Integration`, which `verify.sh integration` sets.
+- A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with a named project.
 
 **The git hooks and CI are the gates; don't run the hooks by hand.**
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
-- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds; the full `dotnet format --verify-no-changes` runs only in CI.
+- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds; the full format check runs in `scripts/verify.sh` and CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
-- While working, run only the tests you touched. No hook runs integration or mutation tests; run those yourself when your change needs them.
+- While working, run the tests you touch by name; before the PR, the whole `scripts/verify.sh`. No hook runs integration or mutation tests; run those yourself when your change needs them.
 
 **Test projects** are named `*.Tests.Unit` and `*.Tests.Integration`. `Directory.Build.props` gives them xUnit v3, **NSubstitute** (not Moq), FluentAssertions, `System.IO.Abstractions.TestingHelpers` and coverlet. Internals are visible to test projects.
 
@@ -80,18 +84,18 @@ scripts/script-tests.sh                                  # the helper-script tes
 ### Mutation testing
 
 ```bash
-scripts/mutation-changed.sh                        # changed files only, one Stryker run per project
-scripts/mutation-changed.sh --retest               # after fixing survivors: their files and what changed since
-scripts/mutation-changed.sh --all                  # full sweep, every target project
+scripts/verify.sh mutation                         # changed files only, one Stryker run per project
+scripts/verify.sh mutation -- --retest             # after fixing survivors: their files and what changed since
+scripts/verify.sh mutation -- --all                # full sweep, every target project
 scripts/mutation-runs.sh                           # where the time of the recorded local runs went
 ```
 
-- ⚠️ **Never run `dotnet stryker` directly**: `mutation-changed.sh` runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
+- ⚠️ **Never run `dotnet stryker` directly**: `scripts/mutation-changed.sh`, behind the check, runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
 - `scripts/mutation-guard.sh` (CI) enforces the setup: its rules are in its header. When it fails, fix the setup, not the guard.
 
 #### Surviving mutants: test first, exclude only when equivalent
 
-The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishing a production change, run `scripts/mutation-changed.sh` and resolve every undetected mutant in the files you touched. How it maps tests to sources: `docs/mutation-testing.md`, "The scoped local run". Run the full sweep locally only for a change beyond its files, such as a shared base class.
+The gate is **100%**: one surviving or uncovered mutant fails CI. Before finishing a production change, run `scripts/verify.sh mutation` and resolve every undetected mutant in the files you touched. How it maps tests to sources: `docs/mutation-testing.md`, "The scoped local run". Run the full sweep locally only for a change beyond its files, such as a shared base class.
 
 1. **Write a test.** A survivor is a missing test until proven otherwise. Take the expected value from an independent source, never recomputed as the code does.
 2. **Exclude only an equivalent mutant**: one where no input can tell the original from the mutant. Prove it. "Hard to test" is not equivalence.
@@ -110,10 +114,10 @@ Mutants that flip between runs:
 
 ## The UI (`src/Anichron.UI`)
 
-- **Commands** are the `package.json` scripts, run from `src/Anichron.UI`. `pnpm dev` proxies `/api` to `http://localhost:5207`.
+- **Commands:** the checks are the `ui-` ones of `scripts/verify.sh`; the rest are the `package.json` scripts, run from `src/Anichron.UI`. `pnpm dev` proxies `/api` to `http://localhost:5207`.
 - **API contract change** (an `ErrorCodes` constant included): run `scripts/derive.sh openapi`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
 - **Hooks:** a commit with a UI file runs prettier and ESLint on the staged files, and `typecheck` (incremental) and `depcruise` on the whole project.
-- **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's images, one job per browser engine. Locally, build `anichron-api:e2e` and start `src/docker-compose.e2e.yml` (its header has the commands).
+- **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's images, one job per browser engine. Locally, `scripts/verify.sh e2e` does it all (`ui-serving.md`, "Tests").
 
 **Session:** before any route renders, the app refreshes once and holds the session and user in memory. `src/api/session.ts` renews it with one single-flight refresh on a schedule and when visible again. A `401` from refresh signs out; a `401` from logout refreshes and retries once. Other failed starts show `src/app/StartFailed.tsx`. Data calls live apart, one module per area (`docs/architecture/ui-api.md`).
 
@@ -136,7 +140,7 @@ Mutants that flip between runs:
 - A test leaves no state behind: the suite runs shuffled in shared workers (`docs/mutation-testing.md`, "The UI"). A failure prints its seed; rerun with `--sequence.seed`.
 - Test a `.ts` module directly (seam 3) only for a mutant seam 2 cannot reasonably kill.
 
-**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/ui-mutation-changed.sh`, with the same survivor rules as the backend; a suppression's reason goes in ADR 0014. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
+**Mutation:** StrykerJS mutates `src/**/*.ts` and `src/app/router.tsx` at 100 (ADR 0014). Before finishing, run `scripts/verify.sh ui-mutation`, with the same survivor rules as the backend; a suppression's reason goes in ADR 0014. No private `TMPDIR` needed. `scripts/ui-mutation-guard.sh` (CI) guards the setup.
 
 ## Architecture
 
@@ -274,13 +278,13 @@ Grep stays the tool for text, config and anything that is not a symbol.
 
 Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
 
-1. Run the tests you touched, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
-2. Start `scripts/mutation-changed.sh` and `scripts/ui-mutation-changed.sh` in the background; each skips when its area is unchanged. The backend one runs only the unit tests of the projects it mutates, so it is no full unit-suite run; CI's is, and needs no local one.
+1. Run `scripts/verify.sh` until it passes, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
+2. Start `scripts/verify.sh mutation` and `scripts/verify.sh ui-mutation` in the background; each skips when its area is unchanged. The backend one runs only the unit tests of the projects it mutates, so it is no full unit-suite run; CI's is, and needs no local one.
 3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs, as `.claude/docs/design-process.md`, "Skill by skill", adapts it.
 4. Fix the findings and the surviving mutants. Then spawn the `dod-reviewer` once, last, with only the PR number, and replace `## Done` with its block.
    - After a later fix commit or a conflict resolved while merging master, spawn it again with `model: sonnet`: a delta review (`Anichron.Tools.Dod.Context`). Pass `sonnet` only when the body already has a `Reviewed at`. A clean merge needs no run.
    - Run mutation again only if the fix or the resolution changed code in the mutation scope.
-   - After fixing a local backend run's survivors, run `scripts/mutation-changed.sh --retest`. When its pass is enough before `land.sh`: `docs/mutation-testing.md`, "The retest".
+   - After fixing a local backend run's survivors, run `scripts/verify.sh mutation -- --retest`. When its pass is enough before `land.sh`: `docs/mutation-testing.md`, "The retest".
    - After recording a `## Ruling` or a `## Look`, run `scripts/dod.sh apply <pr>` instead of the reviewer.
    - A merge commit holds only the merge and its conflict resolution; commit any fix after it (`pre-commit` runs `scripts/merge-review.sh --staged`).
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.

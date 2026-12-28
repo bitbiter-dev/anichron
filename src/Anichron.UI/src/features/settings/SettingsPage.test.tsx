@@ -513,6 +513,7 @@ describe('the account button', () => {
   it('closes on a tap outside it', async () => {
     await openSettings();
     openAccount();
+    await advance(500);
 
     await user().click(document.body);
 

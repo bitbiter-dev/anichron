@@ -12,6 +12,7 @@ using Anichron.Tools.Releasing;
 using Anichron.Tools.Reports;
 using Anichron.Tools.Terminal;
 using Anichron.Tools.UiMutation;
+using Anichron.Tools.Verification;
 
 namespace Anichron.Tools;
 
@@ -54,6 +55,7 @@ internal static class ToolCommand
             ("release-wizard", ReleaseWizardTool.RunAsync),
             ("mark-ready", MarkReadyTool.RunAsync),
             ("arch-review", ArchReviewTool.RunAsync),
+            ("verify", VerificationTool.RunAsync),
             (HeavyLock.Tool, HeavyTurnTool.RunAsync),
         ];
 

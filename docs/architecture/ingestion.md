@@ -82,6 +82,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 
 ## Metadata
 
+- `MediaMetadata` reads every file's metadata, for burst detection too. Which fields: ADR 0016.
 - `MetadataExtractionMiddleware.Extract` is pure. One reader per part in `Ingestion/Extraction`: `RecordedDates`, `Positions`, `Frames`, `Durations`.
 - Capture date and time zone: ADR 0015. An undated file gets its proxies, but never appears in On This Day or a burst. Its modified time never becomes a capture date.
 - The time zone is looked up from the GPS position (`CaptureZones`). `TZ` must be the same on the API and every Worker.

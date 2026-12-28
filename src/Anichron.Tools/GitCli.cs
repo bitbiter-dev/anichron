@@ -38,6 +38,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<string> CommonDirectoryAsync(CancellationToken ct)
         => (await ReadAsync(["rev-parse", "--path-format=absolute", "--git-common-dir"], ct)).TrimEnd('\n');
 
+    /// <summary>The checkout's own git directory, an absolute path, which goes with a removed worktree.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> DirectoryAsync(CancellationToken ct)
+        => (await ReadAsync(["rev-parse", "--absolute-git-dir"], ct)).TrimEnd('\n');
+
     /// <summary>What the git config says for <paramref name="name"/>, or <c>null</c> when it is unset.</summary>
     /// <param name="name">The setting.</param>
     /// <param name="ct">A signal.</param>
@@ -113,7 +118,10 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
         => Lines(await ReadAsync(["ls-tree", "-r", "--name-only", revision, "--", directory], ct));
 
-    public async Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => Lines(await ReadAsync(["ls-files", "--", path], ct));
+    public Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => TrackedAsync([path], ct);
+
+    public async Task<IReadOnlyList<string>> TrackedAsync(IReadOnlyList<string> pathspecs, CancellationToken ct)
+        => Lines(await ReadAsync(["ls-files", "--", .. pathspecs], ct));
 
     public async Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
@@ -181,9 +189,6 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var top = await TopLevelAsync(ct);
         return await ShownAsync(await runner.RunAsync(Path.Combine(top, "scripts", "merge-review.sh"), ["--check", originMaster], top, ct));
     }
-
-    public Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct)
-        => SucceedsAsync(["merge-tree", "--write-tree", originMaster, sha], ct);
 
     public async Task<string?> RemoteHeadAsync(string branch, CancellationToken ct)
     {

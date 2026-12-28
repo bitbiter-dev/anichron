@@ -34,4 +34,13 @@ internal sealed class BoundedRunner : IProcessRunner
         IReadOnlyDictionary<string, string> environment,
         CancellationToken ct)
         => runner.RunAttachedAsync(fileName, arguments, workingDirectory, environment, ct).WaitAsync(Timeline.DefaultSilenceLimit, ct);
+
+    public Task<int> RunUntilItStopsAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        TextWriter? output,
+        CancellationToken ct)
+        => runner.RunUntilItStopsAsync(fileName, arguments, workingDirectory, environment, output, ct).WaitAsync(Timeline.DefaultSilenceLimit, CancellationToken.None);
 }
