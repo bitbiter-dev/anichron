@@ -139,7 +139,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static Kind KindOf(byte[] original) => original switch
     {
-        [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip),
+        _ when JpegSegment.IsJpeg(original) => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip),
         [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, 12, ImageCompleteness.EnsurePng, Strip: PngMetadata.Strip),
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, 6, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]

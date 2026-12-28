@@ -354,15 +354,15 @@ public sealed class ImageCompletenessTests
 
     [Fact]
     public void EnsureTiff_WholeTiles_Pass()
-        => CheckTiff(TiffFiles.Tiled()).Should().NotThrow();
+        => CheckTiff(Tiled()).Should().NotThrow();
 
     [Fact]
     public void EnsureTiff_BytesAfterTheTiles_Pass()
-        => CheckTiff([.. TiffFiles.Tiled(), 0x00]).Should().NotThrow();
+        => CheckTiff([.. Tiled(), 0x00]).Should().NotThrow();
 
     [Fact]
     public void EnsureTiff_TileWithoutItsLastByte_Throws()
-        => CheckTiff(TiffFiles.Tiled()[..^1]).Should().Throw<IncompleteImageException>().WithMessage(TiffEndsEarly);
+        => CheckTiff(Tiled()[..^1]).Should().Throw<IncompleteImageException>().WithMessage(TiffEndsEarly);
 
     // ==========================================================================
     // The JPEGs in a TIFF
@@ -386,9 +386,9 @@ public sealed class ImageCompletenessTests
 
     private static byte[] SharedStrips(byte[] jpeg, int strips) => JpegStrips(jpeg, Times(strips, 0), Times(strips, (uint)jpeg.Length));
 
-    private static void ShouldGoThroughTooMuch(byte[] tiff, long pixels)
+    private static void ShouldGoThroughTooMuch(byte[] tiff, long work)
         => CheckTiff(tiff).Should().Throw<UnreadableImageException>()
-            .WithMessage($"Decoding the JPEGs in the TIFF goes through {pixels} pixels, more than the 5000000000 the Worker decodes.");
+            .WithMessage($"Decoding the JPEGs in the TIFF goes through {work} pixels or bytes, more than the 5000000000 the Worker decodes.");
 
     [Fact]
     public void EnsureTiff_JpegStripsWithAsManyScansAsAJpegMayHave_Passes()
@@ -524,6 +524,59 @@ public sealed class ImageCompletenessTests
         CheckTiff(With(0, 1)).Should().NotThrow();
     }
 
+    // Frames of 1x1 with the sampling given, whose blocks are 8 pixels per sampling step.
+    [Theory]
+    [InlineData("01 011100", 64)]
+    [InlineData("01 012100", 128)]
+    [InlineData("01 011200", 128)]
+    [InlineData("03 012200 021100 031100", 256)]
+    [InlineData("03 011100 021100 034200", 512)]
+    [InlineData("01 010000", 64)]
+    public void EnsureTiff_JpegSmallerThanItsBlocks_CountsWholeBlocks(string components, int pixels)
+    {
+        var frame = Hex("08 0001 0001 " + components);
+        var jpeg = JpegOf($"FFC2 {frame.Length + 2:X4} {Convert.ToHexString(frame)}", 100);
+        var most = (int)(5_000_000_000 / (100L * pixels));
+
+        CheckTiff(SharedStrips(jpeg, most)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedStrips(jpeg, most + 1), (most + 1) * 100L * pixels);
+    }
+
+    [Theory]
+    [InlineData("0009 0008", 128)]
+    [InlineData("0008 0009", 128)]
+    [InlineData("0010 0008", 128)]
+    public void EnsureJpeg_FrameThatEndsInsideABlock_CountsTheWholeBlock(string sides, int pixels)
+    {
+        var frame = $"FFC2 000B 08 {sides} 01 011100 ";
+        var most = 5_000_000_000 / pixels;
+
+        CheckJpeg(JpegOf(frame, (int)most)).Should().NotThrow();
+        CheckJpeg(JpegOf(frame, (int)most + 1)).Should().Throw<UnreadableImageException>();
+    }
+
+    [Fact]
+    public void EnsureTiff_SharedJpegLongerThanItsScansArePixels_CountsItsBytes()
+    {
+        var jpeg = JpegOf(string.Concat(Enumerable.Repeat("FFFE 0002 ", 250_000)) + "FFC2 000B 08 0008 0008 01 011100 ", 1);
+        var most = (int)(5_000_000_000 / jpeg.Length);
+
+        CheckTiff(SharedStrips(jpeg, most)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedStrips(jpeg, most + 1), (most + 1L) * jpeg.Length);
+    }
+
+    [Fact]
+    public void EnsureTiff_JpegStripsOfSeparatePlanes_AreAllCounted()
+    {
+        var jpeg = JpegOf(LargestFrame, 7);
+
+        ShouldGoThroughTooMuch(WithData(false, jpeg, start =>
+        [
+            new(Width, Long, 25000), new(Length, Long, 10000), new(Compression, Short, Jpeg), new(StripOffsets, Long, Times(3, start)),
+            new(Samples, Short, 3), new(StripByteCounts, Long, Times(3, (uint)jpeg.Length)), new(PlanarConfiguration, Short, 2),
+        ]), 5_250_000_000);
+    }
+
     // Two strips from the same byte on, which has no end-of-image marker, so each is read to its end.
     private static byte[] OverlappingStrips(int secondCount)
     {
@@ -531,20 +584,18 @@ public sealed class ImageCompletenessTests
         return JpegStrips(jpeg, [0, 0], (uint)jpeg.Length, (uint)secondCount);
     }
 
+    private static readonly int bytesBeforeTheStrips = OverlappingStrips(0).Length - (JpegOf(TenthFrame, 40).Length - 2);
+
     [Fact]
     public void EnsureTiff_OverlappingJpegStripsNoLongerThanTheFile_Passes()
     {
-        var beforeTheData = OverlappingStrips(0).Length - (JpegOf(TenthFrame, 40).Length - 2);
-
-        CheckTiff(OverlappingStrips(beforeTheData)).Should().NotThrow();
+        CheckTiff(OverlappingStrips(bytesBeforeTheStrips)).Should().NotThrow();
     }
 
     [Fact]
     public void EnsureTiff_OverlappingJpegStripsLongerThanTheFile_AreUnreadable()
     {
-        var beforeTheData = OverlappingStrips(0).Length - (JpegOf(TenthFrame, 40).Length - 2);
-
-        CheckTiff(OverlappingStrips(beforeTheData + 1)).Should().Throw<UnreadableImageException>()
+        CheckTiff(OverlappingStrips(bytesBeforeTheStrips + 1)).Should().Throw<UnreadableImageException>()
             .WithMessage("The JPEGs in the TIFF overlap: together they are longer than the file.");
     }
 
@@ -602,6 +653,21 @@ public sealed class ImageCompletenessTests
     public void EnsureTiff_OldStyleJpegWithoutPlanes_IsDecodedOnce(uint samples, uint planarConfiguration)
         => CheckTiff(OldStyle(25000, 10000, new(Samples, Short, samples), new(PlanarConfiguration, Short, planarConfiguration), new(RowsPerStrip, Short, 8)))
             .Should().NotThrow();
+
+    [Theory]
+    [InlineData(1, 1, false)]
+    [InlineData(2, 1, true)]
+    [InlineData(1, 2, true)]
+    [InlineData(0, 1, true)]
+    public void EnsureTiff_OldStyleJpegThatListsOneStrip_HasNoPlanesWhateverItSays(int offsets, int counts, bool hasPlanes)
+    {
+        var tiff = OldStyle(4000, 3000, [.. fivePlanes, new(RowsPerStrip, Short, 8), new(StripOffsets, Long, Times(offsets, 8)), new(StripByteCounts, Long, Times(counts, 8))]);
+
+        if (hasPlanes)
+            ShouldGoThroughTooMuch(tiff, 11_280_000_000);
+        else
+            CheckTiff(tiff).Should().NotThrow();
+    }
 
     [Fact]
     public void EnsureTiff_OldStyleJpegWithoutAPlanarConfiguration_IsDecodedOnce()

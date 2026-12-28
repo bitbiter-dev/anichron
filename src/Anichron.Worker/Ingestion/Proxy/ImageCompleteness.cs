@@ -24,7 +24,7 @@ internal static class ImageCompleteness
         if (!scans.IsWhole)
             throw JpegEndsEarly();
         if (scans.Pixels > ScanBudget)
-            throw new UnreadableImageException($"The JPEG has {scans.Count} scans of {scans.FramePixels} pixels, more than the {ScanBudget} the Worker decodes.");
+            throw new UnreadableImageException($"The JPEG has {scans.Count} scans of {scans.ScanPixels} pixels, more than the {ScanBudget} the Worker decodes.");
     }
 
     public static void EnsureWebp(ReadOnlySpan<byte> webp)
@@ -76,9 +76,9 @@ internal static class ImageCompleteness
         if (TiffDirectory.TilesEnd(tiff) > (ulong)tiff.Length)
             throw TiffEndsEarly();
 
-        var pixels = TiffJpegs.Of(tiff).Pixels;
-        if (pixels > ScanBudget)
-            throw new UnreadableImageException($"Decoding the JPEGs in the TIFF goes through {pixels} pixels, more than the {ScanBudget} the Worker decodes.");
+        var work = TiffJpegs.Of(tiff).Work;
+        if (work > ScanBudget)
+            throw new UnreadableImageException($"Decoding the JPEGs in the TIFF goes through {work} pixels or bytes, more than the {ScanBudget} the Worker decodes.");
     }
 
     private static IncompleteImageException JpegEndsEarly()

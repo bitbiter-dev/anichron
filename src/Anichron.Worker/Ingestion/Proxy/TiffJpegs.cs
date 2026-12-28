@@ -1,13 +1,12 @@
 namespace Anichron.Worker.Ingestion.Proxy;
 
 /// <summary>What decoding the JPEGs in a TIFF's strips or tiles goes through.</summary>
-/// <param name="Pixels">The pixels of every scan of every strip or tile, those that share their bytes included.</param>
+/// <param name="Work">For every strip or tile, those that share their bytes included, the pixels of its scans, or its bytes when they are more.</param>
 /// <param name="LargestFrame">The pixels of the largest JPEG, which libjpeg can hold whole however small its strip is.</param>
-internal readonly record struct TiffJpegs(UInt128 Pixels, ulong LargestFrame)
+internal readonly record struct TiffJpegs(UInt128 Work, ulong LargestFrame)
 {
     private const ulong oldStyleJpeg = 6;
     private const ulong jpeg = 7;
-    private const ulong separatePlanes = 2;
 
     /// <summary>The samples libtiff takes an old-style JPEG to have when its directory does not say.</summary>
     private const ulong oldStyleSamples = 3;
@@ -27,28 +26,28 @@ internal readonly record struct TiffJpegs(UInt128 Pixels, ulong LargestFrame)
         var known = new Dictionary<(ulong Offset, ulong Length), ulong>();
         var blocks = TiffDirectory.Blocks(tiff);
         var read = 0L;
-        UInt128 pixels = 0;
+        UInt128 work = 0;
         var largest = 0ul;
         while (blocks.TryTake(out var offset, out var length))
         {
             var block = Block(tiff, offset, length);
-            if (block is not [0xFF, 0xD8, ..])
+            if (!JpegSegment.IsJpeg(block))
                 continue;
 
-            if (!known.TryGetValue((offset, length), out var blockPixels))
+            if (!known.TryGetValue((offset, length), out var blockWork))
             {
                 var scans = JpegScans.Of(block);
                 read += scans.Length;
                 if (read > tiff.Length)
                     throw new UnreadableImageException("The JPEGs in the TIFF overlap: together they are longer than the file.");
-                blockPixels = known[(offset, length)] = scans.Pixels;
+                blockWork = known[(offset, length)] = Math.Max(scans.Pixels, (ulong)scans.Length);
                 largest = Math.Max(largest, scans.FramePixels);
             }
 
-            pixels += blockPixels;
+            work += blockWork;
         }
 
-        return new(pixels, largest);
+        return new(work, largest);
     }
 
     /// <summary>The bytes of a strip or tile; all that is left of the file when it gives no length, as libtiff then guesses one.</summary>
@@ -63,13 +62,16 @@ internal readonly record struct TiffJpegs(UInt128 Pixels, ulong LargestFrame)
 
     /// <summary>
     /// The pixels an old-style JPEG with separate planes takes: Magick reads each strip plane by plane, and at every change
-    /// of plane libtiff decodes the plane again from its start. One without planes is decoded once, and its further scans never.
+    /// of plane libtiff decodes the plane again from its start. One without planes is decoded once, and its further scans never;
+    /// libtiff takes one that lists a single strip for that, whatever it says of its planes.
     /// </summary>
     /// <param name="tiff">The whole file.</param>
     private static UInt128 OldStylePixels(ReadOnlySpan<byte> tiff)
     {
         var planes = TiffDirectory.First(tiff, TiffDirectory.SamplesPerPixel) ?? oldStyleSamples;
-        if (planes == 1 || TiffDirectory.First(tiff, TiffDirectory.PlanarConfiguration) != separatePlanes)
+        if (planes == 1 || TiffDirectory.First(tiff, TiffDirectory.PlanarConfiguration) != TiffDirectory.SeparatePlanes)
+            return 0;
+        if (TiffDirectory.ListsOneStrip(tiff))
             return 0;
 
         var (blocks, blockPixels) = TiffDirectory.BlocksOfAPlane(tiff);

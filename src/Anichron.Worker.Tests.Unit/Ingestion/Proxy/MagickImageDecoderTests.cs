@@ -1177,7 +1177,7 @@ public sealed class MagickImageDecoderTests
     [Fact]
     public Task DecodeAsync_TiffWhoseJpegStripsHaveTooManyScans_ThrowsUnreadableWithoutDecodingAsync()
         => ShouldBeRefusedAsync(GreyJpegStrips(16000, 15000, 1000, GreyJpeg(16000, 1000, 95)),
-            "Decoding the JPEGs in the TIFF goes through 22800000000 pixels, more than the 5000000000 the Worker decodes.");
+            "Decoding the JPEGs in the TIFF goes through 22800000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
 
     [Fact]
     public Task DecodeAsync_TiffWhoseLastStripHoldsAJpegOverThePixelBudget_ThrowsUnreadableWithoutDecodingAsync()

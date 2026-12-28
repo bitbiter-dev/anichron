@@ -47,7 +47,7 @@ internal static class TiffDirectory
     internal const ushort SamplesPerPixel = 277;
     internal const ushort PlanarConfiguration = 284;
 
-    private const uint separatePlanes = 2;
+    internal const uint SeparatePlanes = 2;
     private const ushort imageWidth = 256;
     private const ushort imageLength = 257;
     private const ushort bitsPerSample = 258;
@@ -114,7 +114,7 @@ internal static class TiffDirectory
     /// <param name="tiff">The whole file.</param>
     private static UInt128 TileCount(ReadOnlySpan<byte> tiff)
     {
-        var planes = Largest(tiff, PlanarConfiguration) == separatePlanes ? Largest(tiff, SamplesPerPixel) ?? 1 : 1;
+        var planes = Largest(tiff, PlanarConfiguration) == SeparatePlanes ? Largest(tiff, SamplesPerPixel) ?? 1 : 1;
         return (UInt128)TilesAlong(tiff, imageWidth, tileWidth) * TilesAlong(tiff, imageLength, tileLength) * planes;
     }
 
@@ -144,6 +144,12 @@ internal static class TiffDirectory
         return (BlocksAlong(width, blockWidth) * BlocksAlong(length, blockLength), (UInt128)blockWidth * blockLength);
     }
 
+    /// <summary>Whether the strips' tags hold one offset and one length.</summary>
+    /// <param name="tiff">The whole file.</param>
+    public static bool ListsOneStrip(ReadOnlySpan<byte> tiff) => ValueCount(tiff, stripOffsets) == 1 && ValueCount(tiff, stripByteCounts) == 1;
+
+    private static uint ValueCount(ReadOnlySpan<byte> tiff, ushort wanted) => UInt32(From(FirstEntry(tiff, wanted), 4), IsBigEndian(tiff));
+
     private static UInt128 BlocksAlong(ulong pictureSide, ulong blockSide)
         => blockSide == 0 ? 0 : ((UInt128)pictureSide + blockSide - 1) / blockSide;
 
@@ -170,7 +176,7 @@ internal static class TiffDirectory
     {
         var bigEndian = IsBigEndian(tiff);
         var entries = Entries(tiff);
-        var after = Math.Min(LengthAfter(entries, tileTag, bigEndian), LengthAfter(entries, stripTag, bigEndian));
+        var after = Math.Min(BytesAfter(entries, tileTag, bigEndian), BytesAfter(entries, stripTag, bigEndian));
         var entry = after == int.MaxValue ? default : entries[^(after + EntryLength)..];
 
         size = SizeOf(entry, bigEndian);
@@ -182,7 +188,7 @@ internal static class TiffDirectory
     /// <param name="entries">The directory's entries.</param>
     /// <param name="wanted">The tag.</param>
     /// <param name="bigEndian">The byte order.</param>
-    private static int LengthAfter(ReadOnlySpan<byte> entries, ushort wanted, bool bigEndian)
+    private static int BytesAfter(ReadOnlySpan<byte> entries, ushort wanted, bool bigEndian)
         => TryTake(ref entries, wanted, bigEndian, out _) ? entries.Length : int.MaxValue;
 
     /// <summary>The pixels of a tile as Magick holds it: at least as wide as the picture.</summary>
