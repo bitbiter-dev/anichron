@@ -179,10 +179,10 @@ public sealed class ExtractionMappingTests
     // Apple's creation date
     // ==========================================================================
 
-    private static QuickTimeMetadataHeaderDirectory AppleCreated(object creationDate)
-        => With(new QuickTimeMetadataHeaderDirectory(), (QuickTimeMetadataHeaderDirectory.TagCreationDate, creationDate));
+    private static QuickTimeMetadataHeaderDirectory AppleCreated(string creationDate)
+        => With(new QuickTimeMetadataHeaderDirectory(), (QuickTimeMetadataHeaderDirectory.TagCreationDate, new StringValue(Encoding.UTF8.GetBytes(creationDate), Encoding.UTF8)));
 
-    private static DateTimeOffset AppleEvening => new(2026, 10, 30, 19, 10, 45, TimeSpan.FromHours(13));
+    private const string AppleEvening = "2026-10-30T19:10:45+13:00";
 
     private static RecordedDate.ClockTime TakenAppleEvening => new(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13));
 
@@ -190,34 +190,37 @@ public sealed class ExtractionMappingTests
         => new(at, offsetMinutes is { } minutes ? Offset.FromSeconds(minutes * 60) : null);
 
     [Theory]
-    [InlineData(0, 13 * 60)]
-    [InlineData(0, -210)]
-    [InlineData(0, 0)]
-    [InlineData(250, 13 * 60)]
-    public void Extract_VideoWithAnAppleCreationDate_IsThatClockTimeWithItsOffset(int millisecond, int offsetMinutes)
-        => Recorded(MediaType.Video, AppleCreated(new DateTimeOffset(2026, 10, 30, 19, 10, 45, millisecond, TimeSpan.FromMinutes(offsetMinutes))))
+    [InlineData("2026-10-30T19:10:45+13:00", 0, 13 * 60)]
+    [InlineData("2026-10-30T19:10:45+1300", 0, 13 * 60)]
+    [InlineData("2026-10-30T19:10:45-03:30", 0, -210)]
+    [InlineData("2026-10-30T19:10:45Z", 0, 0)]
+    [InlineData("2026-10-30T19:10:45.250+13:00", 250, 13 * 60)]
+    public void Extract_VideoWithAnAppleCreationDate_IsThatClockTimeWithItsOffset(string raw, int millisecond, int offsetMinutes)
+        => Recorded(MediaType.Video, AppleCreated(raw))
             .Should().Be(Taken(new LocalDateTime(2026, 10, 30, 19, 10, 45, millisecond), offsetMinutes));
 
     [Theory]
-    [InlineData(12, 30)]
-    [InlineData(0, 0)]
-    public void Extract_VideoWithAnAppleCreationDateWithoutAnOffset_IsDatedByItsMovieHeader(int hour, int minute)
+    [InlineData("2026-12-10T12:30:00")]
+    [InlineData("2026-12-10")]
+    [InlineData("garbage")]
+    [InlineData("")]
+    public void Extract_VideoWithAnAppleCreationDateThatIsNoMoment_IsDatedByItsMovieHeader(string raw)
         => Recorded(MediaType.Video,
                 Movie(Created(Unspecified(2026, 10, 30, 6, 10, 41))),
-                AppleCreated(Unspecified(2026, 12, 10, hour, minute, 0)))
+                AppleCreated(raw))
             .Should().Be(new RecordedDate.Moment(Instant.FromUtc(2026, 10, 30, 6, 10, 41)));
 
     [Fact]
     public void Extract_VideoWithAnAppleCreationDateWithoutAnOffset_IsDatedByItsAviDate()
         => Recorded(MediaType.Video,
                 Avi((AviDirectory.TagDateTimeOriginal, "MON SEP 10 20:52:00 2012")),
-                AppleCreated(Unspecified(2026, 12, 10, 12, 30, 0)))
+                AppleCreated("2026-12-10T12:30:00"))
             .Should().Be(Taken(new LocalDateTime(2012, 9, 10, 20, 52, 0), null));
 
     [Fact]
     public void Extract_VideoWithOnlyAnAppleCreationDateWithoutAnOffset_IsUndatedAndLogged()
     {
-        Recorded(MediaType.Video, AppleCreated(Unspecified(2026, 12, 10, 12, 30, 0))).Should().BeNull();
+        Recorded(MediaType.Video, AppleCreated("2026-12-10T12:30:00")).Should().BeNull();
 
         DebugLogs.Should().ContainSingle().Which.Should().Contain("2026-12-10T12:30:00").And.Contain("Apple");
     }

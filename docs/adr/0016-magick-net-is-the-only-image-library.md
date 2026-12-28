@@ -43,8 +43,10 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A GIF keeps one colour profile, the last before its picture (`GifMetadata`).
   - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
 - **Metadata is read in one place:** ingestion and burst detection read a file through `MediaMetadata` (`metadata-is-read-in-one-place`).
-  - Of a picture it reads only the fields the Worker uses, each once: the first of several wins, and for XMP and IPTC the first that holds a date. A new field joins the allow-list in `ExifFields` or `PictureDirectories`.
+  - Of a picture it reads only the fields the Worker uses, each once: the first of several wins, and for XMP and IPTC the first that holds a date (in a GIF, the first XMP that names one). A new field joins the allow-list in `ExifFields` or `PictureDirectories`.
   - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemList.ItemLimit`.
+  - Of a QuickTime or MP4 video `QuickTimeMetadata` reads only the fields the Worker uses: the first movie header, the first track with a size, Apple's creation date and location, and Canon's EXIF boxes, the first of each kind and by the same allow-list.
+  - An AVI's headers and date come from MetadataExtractor's `AviRiffHandler`. No XMP of a video is read, because no date comes from it.
   - A picture is read by what its bytes are. One that holds a video, or a format off the list, has no metadata.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
   - A TIFF's tiles are checked (`ImageCompleteness.EnsureTiff`), because Magick drops libtiff's error on a cut tile and leaves it black.

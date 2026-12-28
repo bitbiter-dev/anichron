@@ -1,6 +1,7 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Proxy;
 using MetadataExtractor;
+using MetadataExtractor.Formats.Avi;
 using MetadataExtractor.Formats.Bmp;
 using MetadataExtractor.Formats.Gif;
 using MetadataExtractor.Formats.Heif;
@@ -16,13 +17,13 @@ namespace Anichron.Worker.Ingestion.Extraction;
 
 /// <summary>Reads a file's metadata as MetadataExtractor's directories.</summary>
 /// <remarks>
-/// A picture's metadata is read part by part, never through <see cref="ImageMetadataReader"/>: only the fields the Worker
-/// uses, each once.
+/// It is read part by part, never through <see cref="ImageMetadataReader"/>: only the fields the Worker uses, each once.
 /// </remarks>
 internal static class MediaMetadata
 {
     private const int gifHeaderLength = 13;
     private const int largestBmpHeaderLength = 138;
+    private const int aviStreamHeaderLength = 36;
 
     /// <summary>The directories of a photo or video.</summary>
     /// <param name="stream">The file, positioned at its start.</param>
@@ -31,8 +32,10 @@ internal static class MediaMetadata
     public static IReadOnlyList<Directory> Read(Stream stream, MediaType mediaType)
     {
         var type = FileTypeDetector.DetectFileType(stream);
-        if (type is FileType.QuickTime or FileType.Mp4 or FileType.Avi && mediaType == MediaType.Video)
-            return ImageMetadataReader.ReadMetadata(stream);
+        if (type is FileType.QuickTime or FileType.Mp4 && mediaType == MediaType.Video)
+            return QuickTimeMetadata.Read(stream);
+        if (type == FileType.Avi && mediaType == MediaType.Video)
+            return ReadAvi(stream);
 
         var picture = new PictureDirectories();
         ReaderOf(type)(stream, picture);
@@ -50,6 +53,13 @@ internal static class MediaMetadata
         FileType.Heif or FileType.Avif => ReadHeif,
         _ => throw new UnreadableImageException("The file is in no format the Worker reads metadata from."),
     };
+
+    private static List<Directory> ReadAvi(Stream stream)
+    {
+        List<Directory> directories = [];
+        new RiffReader().ProcessRiff(new SequentialStreamReader(stream), new AviChunks(new AviRiffHandler(directories)));
+        return directories;
+    }
 
     private static void ReadWebp(Stream stream, PictureDirectories picture)
         => new RiffReader().ProcessRiff(new SequentialStreamReader(stream), new WebpChunks(picture));
@@ -130,8 +140,9 @@ internal static class MediaMetadata
         stream.ReadExactly(gif);
         var header = gif[..Math.Min(gifHeaderLength, gif.Length)];
         picture.Add(new GifReader().Extract(new SequentialByteArrayReader(header)).OfType<GifHeaderDirectory>());
-        foreach (var extension in GifBlock.Extensions(gif).Where(extension => GifBlock.IsOf(gif.AsSpan(extension), "XMP DataXMP"u8)))
-            picture.AddXmp(gif.AsSpan(extension));
+        var dated = GifBlock.Extensions(gif).FirstOrDefault(extension =>
+            GifBlock.IsOf(gif.AsSpan(extension), "XMP DataXMP"u8) && XmpPacket.Names(gif.AsSpan(extension), RecordedDates.XmpDateProperty));
+        picture.AddXmp(gif.AsSpan(dated));
     }
 
     private static void ReadHeif(Stream stream, PictureDirectories picture)
@@ -153,6 +164,27 @@ internal static class MediaMetadata
         directory.Set(HeicImagePropertiesDirectory.TagImageWidth, size.Width);
         directory.Set(HeicImagePropertiesDirectory.TagImageHeight, size.Height);
         return directory;
+    }
+
+    /// <summary>Passes on an AVI's chunks except a stream header too short to read, which would cost an exception each.</summary>
+    /// <param name="avi">Reads the chunks.</param>
+    private sealed class AviChunks(AviRiffHandler avi) : IRiffHandler
+    {
+        public bool ShouldAcceptRiffIdentifier(ReadOnlySpan<byte> identifier) => avi.ShouldAcceptRiffIdentifier(identifier);
+
+        public bool ShouldAcceptChunk(string fourCc) => avi.ShouldAcceptChunk(fourCc);
+
+        public bool ShouldAcceptList(ReadOnlySpan<byte> fourCc) => avi.ShouldAcceptList(fourCc);
+
+        public void ProcessChunk(string fourCc, byte[] payload)
+        {
+            if (fourCc != "strh" || payload.Length >= aviStreamHeaderLength)
+                avi.ProcessChunk(fourCc, payload);
+        }
+
+        public void AddError(string errorMessage)
+        {
+        }
     }
 
     private sealed class WebpChunks(PictureDirectories picture) : IRiffHandler

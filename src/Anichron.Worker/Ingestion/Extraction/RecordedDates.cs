@@ -7,7 +7,6 @@ using MetadataExtractor.Formats.QuickTime;
 using MetadataExtractor.Formats.Xmp;
 using NodaTime;
 using NodaTime.Text;
-using System.Globalization;
 using XmpCore;
 using Directory = MetadataExtractor.Directory;
 
@@ -22,7 +21,7 @@ internal static partial class RecordedDates
     private const int shortestXmpClock = 16;
     private const int iptcClock = 6;
 
-    private static DateTime QuickTimeEpoch => new(1904, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+    internal static DateTime QuickTimeEpoch => new(1904, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     private delegate RecordedDate? Source(IReadOnlyList<Directory> directories, ILogger logger);
 
@@ -49,12 +48,16 @@ internal static partial class RecordedDates
             : [ExifOriginal, XmpDateCreated, IptcDateCreated];
 
     private static RecordedDate? AppleCreationDate(IReadOnlyList<Directory> directories, ILogger logger)
-        => directories.OfType<QuickTimeMetadataHeaderDirectory>().FirstOrDefault()?.GetObject(QuickTimeMetadataHeaderDirectory.TagCreationDate) switch
-        {
-            DateTimeOffset at => new RecordedDate.ClockTime(LocalDateTime.FromDateTime(at.DateTime), Offset.FromTimeSpan(at.Offset)),
-            DateTime clock => Unparseable("Apple", clock.ToString("s", CultureInfo.InvariantCulture), logger),
-            _ => null,
-        };
+    {
+        var metadata = directories.OfType<QuickTimeMetadataHeaderDirectory>().FirstOrDefault();
+        var raw = metadata?.GetString(QuickTimeMetadataHeaderDirectory.TagCreationDate);
+        if (raw is null)
+            return null;
+
+        return metadata!.TryGetDateTimeOffset(QuickTimeMetadataHeaderDirectory.TagCreationDate, out var at)
+            ? new RecordedDate.ClockTime(LocalDateTime.FromDateTime(at.DateTime), Offset.FromTimeSpan(at.Offset))
+            : Unparseable("Apple", raw, logger);
+    }
 
     private static RecordedDate? ExifOriginal(IReadOnlyList<Directory> directories, ILogger logger)
     {
