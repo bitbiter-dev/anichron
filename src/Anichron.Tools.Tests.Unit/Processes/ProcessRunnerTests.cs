@@ -241,6 +241,20 @@ public sealed class ProcessRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunUntilItStopsAsync_WithoutAnOutput_WritesWhereAnAttachedProcessDoes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var none = new Dictionary<string, string>();
+
+        await BoundedAsync(runner.RunAttachedAsync("sh", ["-c", "ls -Li /dev/fd/2 > attached"], directory.Path, none, ct));
+        await BoundedAsync(runner.RunUntilItStopsAsync("sh", ["-c", "ls -Li /dev/fd/2 > probe"], directory.Path, none, null, ct));
+
+        var attached = await File.ReadAllTextAsync(Path.Combine(directory.Path, "attached"), ct);
+        attached.Should().EndWith("/dev/fd/2\n");
+        (await File.ReadAllTextAsync(Path.Combine(directory.Path, "probe"), ct)).Should().Be(attached, "both have this process's own error output");
+    }
+
+    [Fact]
     public async Task RunUntilItStopsAsync_WithoutAnOutput_HasTheEnvironmentToo()
     {
         await BoundedAsync(runner.RunUntilItStopsAsync(

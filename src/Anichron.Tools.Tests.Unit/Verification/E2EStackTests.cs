@@ -235,7 +235,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(4);
 
-        scene.Log.ToString().Should().Contain("image is in use");
+        scene.Log.ToString().Should().Contain($"verify: removing anichron-api:{scene.Stack} and anichron-worker:{scene.Stack} failed, exit 4:\nverify: image is in use\n");
     }
 
     [Fact]
