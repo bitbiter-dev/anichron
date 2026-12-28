@@ -115,12 +115,14 @@ public sealed class RunStoreTests : IDisposable
     }
 
     [Fact]
-    public void AResultFromBeforeItsKillerSetsWereRecorded_IsStillRead()
+    public void AResultWhoseKillerSetsLeftSomeOut_IsStillRead_WithoutThem()
     {
         store.Save(Run(4));
         var file = Directory.EnumerateFiles(Folder).Single();
         var record = JsonNode.Parse(File.ReadAllText(file))!;
-        record["steps"]![0]!["results"]![0]!.AsObject().Remove("killerSets").Should().BeTrue();
+        var result = record["steps"]![0]!["results"]![0]!.AsObject();
+        result["killerSets"] = result["distinctKillerSets"]!.DeepClone();
+        result.Remove("distinctKillerSets");
         File.WriteAllText(file, record.ToJsonString());
 
         store.Read().Runs.Should().ContainSingle().Which.Steps[0].Results.Should().Equal(new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2));

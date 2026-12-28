@@ -83,7 +83,7 @@
       ]
     },
     {
-      "do": "On scratch's screen, hold a folder half open and swipe it with a second finger.",
+      "do": "On scratch's screen, hold a folder half open, swipe it with a second finger and lift that one, then go on with the first.",
       "setup": [["scratch-folder"]],
       "devices": ["iphone-safari", "android-chrome"],
       "checks": [

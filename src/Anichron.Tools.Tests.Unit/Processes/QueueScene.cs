@@ -60,6 +60,13 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     public Task<SceneRun> JoinAsync(string name, TurnKind kind = TurnKind.Short, TimeSpan? poll = null)
         => JoinAsync(name, kind, poll, LabelReading.Ordinary);
 
+    /// <summary>Has a run join the queue that counts <paramref name="slots"/>, whatever the others count.</summary>
+    /// <param name="name">Its command.</param>
+    /// <param name="slots">How many runs it lets hold the lock.</param>
+    /// <param name="kind">Its kind.</param>
+    public Task<SceneRun> JoinCountingAsync(string name, int slots, TurnKind kind = TurnKind.Short)
+        => JoinAsync(name, kind, null, LabelReading.Ordinary, null, slots);
+
     /// <summary>Has a short run join the queue.</summary>
     /// <param name="name">Its command.</param>
     /// <param name="label">What GitHub says of its label from the start.</param>
@@ -70,11 +77,12 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     /// <param name="label">Asks.</param>
     public Task<SceneRun> JoinAskingAsync(string name, SkipsQueueLabel label) => JoinAsync(name, TurnKind.Short, null, LabelReading.Ordinary, label);
 
-    private async Task<SceneRun> JoinAsync(string name, TurnKind kind, TimeSpan? poll, LabelReading label, SkipsQueueLabel? asks = null)
+    private async Task<SceneRun> JoinAsync(string name, TurnKind kind, TimeSpan? poll, LabelReading label, SkipsQueueLabel? asks = null, int? slots = null)
     {
         var run = new SceneRun(NewProcess(), Running, () => Started.Add(name)) { Label = label, Asks = asks };
         runs.Add(run);
-        var queue = poll is { } own ? new LockQueue(machineLock, common.Path, SeamsOf(run)) { Poll = own } : new LockQueue(machineLock, common.Path, SeamsOf(run));
+        var counted = machineLock with { Slots = slots ?? machineLock.Slots };
+        var queue = poll is { } own ? new LockQueue(counted, common.Path, SeamsOf(run)) { Poll = own } : new LockQueue(counted, common.Path, SeamsOf(run));
         await StepAsync(() => run.Ended = queue.RunAsync(kind, name, run.WorkAsync, run.Signal));
         return run;
     }
@@ -87,7 +95,7 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
         return (work, ct) => new LockQueue(machineLock, common.Path, SeamsOf(run)).RunAsync(TurnKind.Short, "landing", work, ct);
     }
 
-    private LockSeams SeamsOf(SceneRun run) => new(run, run.ReadLabelAsync, timeline.Clock, run.Said);
+    private LockSeams SeamsOf(SceneRun run) => new(run, run.ReadLabelAsync, timeline.Clock, run.Said, () => run.CallerGone);
 
     /// <summary>Takes a ticket as a caller from an older worktree does, which says nothing about itself.</summary>
     public string JoinOlder()
@@ -137,6 +145,9 @@ internal sealed class SceneRun(string owner, IReadOnlyDictionary<int, string> ru
 
     /// <summary>What it asks instead of <see cref="Label"/>, if anything.</summary>
     public SkipsQueueLabel? Asks { get; init; }
+
+    /// <summary>Whether whoever started it has gone.</summary>
+    public bool CallerGone { get; set; }
 
     public int LabelReads { get; private set; }
 

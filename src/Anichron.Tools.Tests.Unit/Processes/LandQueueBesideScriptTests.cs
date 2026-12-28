@@ -28,7 +28,7 @@ public sealed class LandQueueBesideScriptTests : IAsyncLifetime
         => new LockQueue(
             MachineLock.Land,
             Path.Combine(scratch.Path, ".git"),
-            new LockSeams(new ProcessTable(runner), _ => Task.FromResult(LabelReading.Ordinary), TimeProvider.System, said))
+            new LockSeams(new ProcessTable(runner), _ => Task.FromResult(LabelReading.Ordinary), TimeProvider.System, said, () => false))
         {
             Poll = TimeSpan.FromMilliseconds(50),
         }.RunAsync(

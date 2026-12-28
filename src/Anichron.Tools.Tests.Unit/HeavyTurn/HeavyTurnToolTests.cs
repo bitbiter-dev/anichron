@@ -173,6 +173,31 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ACommandWhoseCallerIsKilledBeforeItsTurn_NeverRuns()
+    {
+        var result = await ShAsync(
+            """
+            mkdir bin
+            real=$(command -v git)
+            cat >bin/git <<END
+            #!/bin/sh
+            if [ -s caller ]; then
+              kill -KILL "\$(cat caller)" 2>/dev/null
+              while [ "\$(ps -o ppid= -p "\$PPID" | tr -d ' ')" = "\$(cat caller)" ]; do :; done
+            fi
+            exec "$real" "\$@"
+            END
+            chmod +x bin/git
+            mkfifo said
+            PATH="$PWD/bin:$PATH" sh -c 'echo $$ >caller; dotnet "$1" heavy-turn sweep echo ran >said 2>&1; true' sh "$1" &
+            cat said
+            ls .git/anichron-locks/heavy.queue
+            """);
+
+        result.StandardOutput.Should().Be("heavy-turn: the process that started this run has gone, so it leaves the queue\n");
+    }
+
+    [Fact]
     public async Task ACloneWithABadNumberOfSlots_RunsNothing()
     {
         (await runner.RunAsync("git", ["config", "anichron.heavySlots", "0"], scratch.Path, Ct)).ExitCode.Should().Be(0);
