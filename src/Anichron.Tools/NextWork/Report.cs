@@ -47,18 +47,16 @@ internal static partial class Report
             .ToDictionary(item => item.Issue.Number);
 
         var urgent = byNumber.Values.Where(item => item.Issue.Labels.Contains("high-priority"))
-            .SelectMany(item => WithLeaves(item, byNumber))
+            .SelectMany(item => WithDescendants(item, byNumber))
             .DistinctBy(item => item.Issue.Number)
             .Ranked(noneFirst: true);
         var taken = urgent.Select(item => item.Issue.Number).ToHashSet();
-        var rest = byNumber.Values
-            .Where(item => !taken.Contains(item.Issue.Number) && InMilestones(item.Issue, filters))
-            .ToLookup(item => item.ReleaseRank is null && !item.Issue.Labels.Contains(idea));
+        var rest = byNumber.Values.Where(item => !taken.Contains(item.Issue.Number) && InMilestones(item.Issue, filters)).ToList();
         var pools = new Pools(
             urgent,
             Of(byNumber.Values, Status.InProgress),
-            [.. rest[false].Where(item => InReleases(item.Issue, filters))],
-            [.. rest[true]]);
+            [.. rest.Where(item => !LacksRelease(item) && InReleases(item.Issue, filters))],
+            [.. rest.Where(LacksRelease)]);
         return string.Join('\n', Sections
             .Select(section => (Section: section, Items: section.Items(pools)))
             .Where(shown => Shows(shown.Section, shown.Items.Count, filters))
@@ -140,6 +138,8 @@ internal static partial class Report
             return (Status.Idea, idea);
         if (issue.OpenChildren.Count > 0)
             return (Status.Parent, $"open sub-issues {Numbers(issue.OpenChildren)}");
+        if (state.Count > 1)
+            return (Status.Relabel, $"state labels {string.Join(", ", state)}");
         if (labels.Contains("needs-info"))
             return (Status.Info, "needs-info");
         if (!ready && IssueThread.OpenQuestions(issue.Comments))
@@ -150,8 +150,6 @@ internal static partial class Report
             return (Status.Grilling, "needs-triage");
         if (state.Count == 0)
             return (Status.Relabel, "no state label");
-        if (state.Count > 1)
-            return (Status.Relabel, $"state labels {string.Join(", ", state)}");
         if (labels.Contains("needs-design"))
             return Design(issue);
         if (!ready)
@@ -178,15 +176,17 @@ internal static partial class Report
         });
     }
 
-    /// <summary>The issue and, when it is a parent, every open issue below it.</summary>
+    /// <summary>The issue and, when its status is parent, the same for each of its sub-issues.</summary>
     /// <param name="item">The issue.</param>
     /// <param name="byNumber">The issues the report covers.</param>
-    private static IEnumerable<Classified> WithLeaves(Classified item, Dictionary<int, Classified> byNumber)
+    private static IEnumerable<Classified> WithDescendants(Classified item, Dictionary<int, Classified> byNumber)
         => item.Status == Status.Parent
             ? item.Issue.OpenChildren
-                .SelectMany(child => byNumber.TryGetValue(child, out var found) ? WithLeaves(found, byNumber) : [])
+                .SelectMany(child => byNumber.TryGetValue(child, out var found) ? WithDescendants(found, byNumber) : [])
                 .Prepend(item)
             : [item];
+
+    private static bool LacksRelease(Classified item) => item.ReleaseRank is null && !item.Issue.Labels.Contains(idea);
 
     private static bool InReleases(OpenIssue issue, Filters filters)
         => filters.Releases.Count == 0 || issue.Labels.Any(filters.Releases.Contains);
@@ -223,16 +223,17 @@ internal static partial class Report
         return table.Append(CultureInfo.InvariantCulture, $"{items.Count} issue{(items.Count == 1 ? "" : "s")}.\n").ToString();
     }
 
-    private static string Row(Classified item)
-        => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell(Why(item))} |";
+    private static string Row(Classified item) => Cells(item, ShownLabels(item), Why(item));
 
-    private static string StatusRow(Classified item)
-        => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {StatusName(item.Status)} | {Cell(ShownLabels(item))} | {Cell(Why(item))} |";
+    private static string StatusRow(Classified item) => Cells(item, StatusName(item.Status), ShownLabels(item), Why(item));
 
     private static string BlockedRow(Classified item)
-        => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Numbers(item.Issue.BlockedBy)} | {Cell(ShownLabels(item))} | {Cell(string.Join("; ", Evidence(item)))} |";
+        => Cells(item, Numbers(item.Issue.BlockedBy), ShownLabels(item), string.Join("; ", Evidence(item)));
 
-    private static string IdeaRow(Classified item) => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} |";
+    private static string IdeaRow(Classified item) => Cells(item, ShownLabels(item));
+
+    private static string Cells(Classified item, params string[] rest)
+        => $"| #{item.Issue.Number} | {string.Join(" | ", rest.Prepend(item.Issue.Title).Select(Cell))} |";
 
     private static string StatusName(Status status) => status switch
     {

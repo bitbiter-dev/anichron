@@ -459,7 +459,8 @@ public sealed class ReportTests
     }
 
     [Theory]
-    [InlineData("needs-triage,needs-design", "| #1 | Issue 1 | alpha | needs-triage; no milestone |")]
+    [InlineData("needs-triage,needs-design", "| #1 | Issue 1 | alpha | state labels needs-triage, needs-design; no milestone |")]
+    [InlineData("needs-info,ready-for-agent", "| #1 | Issue 1 | alpha | state labels needs-info, ready-for-agent; no milestone |")]
     [InlineData("needs-design,ready-for-agent", "| #1 | Issue 1 | alpha | state labels needs-design, ready-for-agent; no milestone |")]
     [InlineData("enhancement", "| #1 | Issue 1 | enhancement, alpha | no state label; no milestone |")]
     public void StateLabels_DecideWhereAnIssueGoes(string labels, string row)
