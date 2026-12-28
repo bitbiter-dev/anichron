@@ -36,6 +36,9 @@ internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelS
     /// <summary>The state of an issue an agent may implement.</summary>
     internal const string Ready = "ready-for-agent";
 
+    /// <summary>The label of an issue that goes before every order.</summary>
+    internal const string HighPriority = "high-priority";
+
     public async Task<IReadOnlyList<string>> StateLabelsAsync(CancellationToken ct)
     {
         var script = Path.Combine(root, "scripts", "state-labels.sh");
