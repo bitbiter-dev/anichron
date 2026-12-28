@@ -67,16 +67,17 @@ want=$'restore Anichron.Core/StrykerOutput/Anichron.Core.slnx\nstryker --project
 [ "$calls" = "$want" ] && pass "a project runs from its folder against its own unit test project" \
   || fail "a project runs from its folder against its own unit test project" "$want" "$calls"
 
+src="$(git rev-parse --show-toplevel)/src"
 assert_eq 'the solution holds only the project and its unit tests, whose references MSBuild builds with them' \
-  '<Solution>
-  <Project Path="../../Anichron.Core/Anichron.Core.csproj" />
-  <Project Path="../../Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj" />
-</Solution>' "$(cat "$work/solution")"
+  "<Solution>
+  <Project Path=\"$src/Anichron.Core/Anichron.Core.csproj\" />
+  <Project Path=\"$src/Anichron.Core.Tests.Unit/Anichron.Core.Tests.Unit.csproj\" />
+</Solution>" "$(cat "$work/solution")"
 
 CI=true FAKE_LOG="$clean_log" run --project Anichron.Core.csproj
 assert_eq "in CI the sweep's build runs no analyzers" false "$(cat "$work/analyzers")"
 CI='' FAKE_LOG="$clean_log" run --project Anichron.Core.csproj
-assert_eq "elsewhere it runs them, so a later build has nothing it did not judge" unset "$(cat "$work/analyzers")"
+assert_eq 'elsewhere it runs them' unset "$(cat "$work/analyzers")"
 
 FAKE_LOG="$clean_log" run --project Anichron.Core.csproj --output /abs/mutation
 [[ "$calls" == *"--output /abs/mutation "* ]] && pass 'an absolute output path is kept' \

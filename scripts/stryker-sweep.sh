@@ -8,9 +8,8 @@
 #
 # Stryker builds the whole solution it is given, so it gets one of its own,
 # src/<Name>/StrykerOutput/<Name>.slnx, restored first: those two projects,
-# whose references MSBuild builds with them. In CI that build runs no
-# analyzers, which the build job runs. Elsewhere it does: a later local build
-# compiles nothing again, and would miss their findings.
+# whose references MSBuild builds with them. That build runs the analyzers,
+# except in CI.
 #
 # The dots reporter's line, a character per tested mutant, is shown as a count
 # at most every STRYKER_PROGRESS_SECONDS (default 30) and once at its end.
@@ -161,8 +160,8 @@ retest() {
 mkdir -p "$project/StrykerOutput" || exit 1
 cat >"$project/$solution" <<XML || exit 1
 <Solution>
-  <Project Path="../../$project/$project.csproj" />
-  <Project Path="../../$tests" />
+  <Project Path="$PWD/$project/$project.csproj" />
+  <Project Path="$PWD/$tests" />
 </Solution>
 XML
 [ "${CI:-}" != true ] || export RunAnalyzers=false
