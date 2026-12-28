@@ -119,7 +119,7 @@ public sealed class GitCliFileTests : IAsyncLifetime
     {
         repositories.Write("src/Tool/src/new.ts", "new\n");
 
-        (await git.TrackedAsync("src/Tool/src", Ct)).Should().Equal("src/Tool/src/a.ts");
+        (await git.TrackedAsync(["src/Tool/src"], Ct)).Should().Equal("src/Tool/src/a.ts");
     }
 
     [Fact]

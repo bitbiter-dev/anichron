@@ -25,7 +25,7 @@ internal static class ReportMerge
             .GroupBy(file => file.Path)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .ToList();
-        var shared = groups.Where(group => group.Count(file => Tested(file.File)) > 1).Select(group => group.Key).ToList();
+        var shared = groups.Where(group => group.Count(file => StrykerReport.IsTested(file.File)) > 1).Select(group => group.Key).ToList();
         if (shared.Count > 0)
             throw ReportJoin.Refused($"{string.Join(", ", shared)} is tested in more than one report");
 
@@ -39,15 +39,13 @@ internal static class ReportMerge
             ["thresholds"] = reports[0].Json["thresholds"]?.DeepClone(),
             ["projectRoot"] = CommonRoot(reports.Select(report => report.Json["projectRoot"]?.ToString() ?? "")),
             ["files"] = new JsonObject(groups.Select(group => KeyValuePair.Create(
-                group.Key, group.Select(file => file.File).MinBy(file => Tested(file) ? 0 : 1)))),
+                group.Key, group.Select(file => file.File).MinBy(file => StrykerReport.IsTested(file) ? 0 : 1)))),
             ["testFiles"] = new JsonObject(testFiles
                 .GroupBy(file => file.Key)
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
                 .Select(group => KeyValuePair.Create(group.Key, (JsonNode?)JoinedTests(group.Select(file => file.Value!).ToList())))),
         };
     }
-
-    private static bool Tested(JsonNode file) => StrykerReport.Mutants(file).Any(mutant => !Tally.IsUntested(StrykerReport.Status(mutant)));
 
     private static JsonNode JoinedTests(IReadOnlyList<JsonNode> files)
     {

@@ -26,7 +26,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         => arguments switch
         {
             ["tally", var report] => await LinesAsync(Tally.Of(StrykerReport.Read(report)).Json()),
-            ["summary", var report] => await LinesAsync(Summary(Tally.Of(StrykerReport.Read(report)))),
+            ["summary", var report] => await LinesAsync(Scored(StrykerReport.Read(report))),
             ["summary", var report, "--allow-empty"] => await LinesAsync(AllowingEmpty(StrykerReport.Read(report))),
             ["badge", var report] => await LinesAsync(Badge(StrykerReport.Read(report))),
             ["compare", var a, var b] => await CompareAsync(StrykerReport.Read(a), StrykerReport.Read(b)),
@@ -43,8 +43,27 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     private static string Summary(Tally tally, string scope = "all projects")
         => $"### Mutation score, {scope}: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)";
 
-    private static string AllowingEmpty(StrykerReport report)
-        => report.Statuses.Values.All(Tally.IsUntested) ? noMutants : Summary(Tally.Of(report));
+    private static IEnumerable<string> AllowingEmpty(StrykerReport report)
+        => report.Statuses.Values.All(Tally.IsUntested) ? [noMutants] : Scored(report);
+
+    /// <summary>The score of <paramref name="report"/>, then a table of the mutants no test detected, if any.</summary>
+    /// <param name="report">The report.</param>
+    /// <exception cref="ToolStopException">The tally refuses.</exception>
+    private static IEnumerable<string> Scored(StrykerReport report)
+    {
+        var tally = Tally.Of(report);
+        return tally.Detected == tally.Total
+            ? [Summary(tally)]
+            :
+            [
+                Summary(tally),
+                "",
+                "| Undetected mutant | Mutator | Status |",
+                "|---|---|---|",
+                .. report.AllMutants.Where(mutant => Tally.IsValid(mutant.Status) && !Tally.IsDetected(mutant.Status))
+                    .Select(mutant => $"| {mutant.Place} | {mutant.Mutant["mutatorName"]} | {mutant.Status} |"),
+            ];
+    }
 
     /// <summary>
     /// A shields.io endpoint payload, its colour banded by the thresholds Stryker copies from its config into the
@@ -117,7 +136,8 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     /// Merges the report of each run <paramref name="projects"/> plans (<c>mutation-changed.sh --matrix</c>'s
     /// <c>projects</c>), where <see cref="ProjectReports"/> says it was downloaded under <paramref name="parts"/>, into
     /// <paramref name="into"/>'s <c>mutation-report.json</c>, beside the viewer, <c>mutation-report.html</c>. A run
-    /// without a report, or a refused merge, writes nothing.
+    /// without a report, a shard that did not test its files (<see cref="ShardedRuns"/>), or a refused merge writes
+    /// nothing.
     /// </summary>
     /// <param name="projects">The plan's projects, as JSON.</param>
     /// <param name="parts">Where the artifacts were downloaded.</param>
@@ -126,13 +146,15 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     /// <exception cref="ToolStopException">No plan, a missing report, a refused merge, or no checkout.</exception>
     private async Task<int> MergePartsAsync(string projects, string parts, string into, CancellationToken ct)
     {
-        var names = Names(projects);
-        var located = ProjectReports.Located(parts, names).ToList();
+        var runs = Runs(projects);
+        var located = ProjectReports.Located(parts, [.. runs.Select(run => run.Name)]).ToList();
         var missing = located.Where(run => !File.Exists(run.Report)).Select(run => run.Name).ToList();
         if (missing.Count > 0)
             throw new ToolStopException($"no mutation report from: {string.Join(' ', missing)}");
 
-        var merged = Merged(located.Select(run => run.Report));
+        var reports = located.ConvertAll(run => StrykerReport.Read(run.Report));
+        ShardedRuns.Check([.. runs.Zip(reports)]);
+        var merged = ReportMerge.Merge(reports);
         var root = await checkout.TopLevelAsync(ct);
         Directory.CreateDirectory(into);
         await File.WriteAllTextAsync(Path.Combine(into, ProjectReports.FileName), $"{merged.ToJsonString(Indented)}\n", ct);
@@ -201,7 +223,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
                 + $"| {mutant.Status} | {mutant.Reason?.Replace("|", "\\|", StringComparison.Ordinal) ?? "—"} |"),
         ]);
 
-    private static List<string> Names(string projects)
+    private static List<PlannedRun> Runs(string projects)
     {
         JsonNode? plan;
         try
@@ -214,7 +236,9 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         }
 
         return plan is JsonArray { Count: > 0 } list
-            ? [.. list.Select(project => project?["name"]?.ToString() ?? throw new ToolStopException($"a planned run without a name: {project?.ToJsonString()}"))]
+            ? [.. list.Select(project => new PlannedRun(
+                project?["name"]?.ToString() ?? throw new ToolStopException($"a planned run without a name: {project?.ToJsonString()}"),
+                project["takes"] is JsonArray takes ? [.. takes.Select(file => file!.ToString())] : null))]
             : throw new ToolStopException("no mutation target list to merge against");
     }
 

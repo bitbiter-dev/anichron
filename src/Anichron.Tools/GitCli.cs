@@ -98,7 +98,8 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
         => Lines(await ReadAsync(["ls-tree", "-r", "--name-only", revision, "--", directory], ct));
 
-    public async Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => Lines(await ReadAsync(["ls-files", "--", path], ct));
+    public async Task<IReadOnlyList<string>> TrackedAsync(IReadOnlyList<string> pathspecs, CancellationToken ct)
+        => Split(await ReadAsync(["ls-files", "-z", "--", .. pathspecs], ct), '\0');
 
     public async Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)

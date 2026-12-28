@@ -1,18 +1,24 @@
-namespace Anichron.Tools.UiMutation;
+namespace Anichron.Tools.Stryker;
 
-/// <summary>A run's split: the whole files each shard after the first takes, and each shard's estimated re-tests.</summary>
+/// <summary>A file a run mutates, how much of a shard's cap it takes, and what it weighs against other files.</summary>
+/// <param name="Path">The file.</param>
+/// <param name="Estimate">What counts towards the cap.</param>
+/// <param name="Weight">What the shards are balanced by.</param>
+internal sealed record FileEstimate(string Path, int Estimate, int Weight);
+
+/// <summary>A run's split: the whole files each shard after the first takes, and each shard's estimate.</summary>
 /// <param name="Split">The files of shards 2 to N, each sorted; empty for one shard.</param>
-/// <param name="Total">The estimated re-tests.</param>
-/// <param name="Shards">Each shard's estimated re-tests.</param>
+/// <param name="Total">The files' estimates together.</param>
+/// <param name="Shards">Each shard's estimate.</param>
 internal sealed record ShardSplit(IReadOnlyList<IReadOnlyList<string>> Split, int Total, IReadOnlyList<int> Shards)
 {
     /// <summary>
-    /// Splits <paramref name="files"/> over as many shards as <paramref name="cap"/> re-tests each need: heaviest first,
-    /// each to the lightest shard with room for it, the lower shard on a tie. A file no shard has room for opens another,
-    /// and one over the cap takes a shard of its own.
+    /// Splits <paramref name="files"/> over as many shards as <paramref name="cap"/> needs: heaviest first, each to the
+    /// lightest shard with room for it, the lower shard on a tie. A file no shard has room for opens another, and one
+    /// over the cap takes a shard of its own.
     /// </summary>
     /// <param name="files">The files and their estimates.</param>
-    /// <param name="cap">The re-tests a shard takes at most.</param>
+    /// <param name="cap">The estimate a shard takes at most.</param>
     public static ShardSplit Of(IEnumerable<FileEstimate> files, int cap)
     {
         var ordered = files.OrderByDescending(file => file.Weight).ThenBy(file => file.Path, StringComparer.Ordinal).ToList();

@@ -31,5 +31,13 @@ internal interface IMutationGit
     /// <param name="ct">A signal.</param>
     Task<string?> ShowAsync(string commit, string path, CancellationToken ct);
 
+    /// <summary>The tracked paths matching <paramref name="pathspecs"/>, deleted ones in the working tree included.</summary>
+    /// <param name="pathspecs">
+    /// A folder, then exclusions: beside an exclusion, git lists nothing for a first pathspec with a wildcard.
+    /// </param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">git failed.</exception>
+    Task<IReadOnlyList<string>> TrackedAsync(IReadOnlyList<string> pathspecs, CancellationToken ct);
+
     Task<bool> HasCommitAsync(string sha, CancellationToken ct);
 }

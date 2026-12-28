@@ -5,16 +5,18 @@ using System.Text.Json;
 
 namespace Anichron.Tools.Mutation;
 
-/// <summary>One Stryker run of CI's plan.</summary>
+/// <summary>One Stryker run of CI's plan: a job.</summary>
 /// <param name="Name">The job's name.</param>
 /// <param name="Project">The csproj's file name.</param>
 /// <param name="Args">Its arguments for <c>scripts/stryker-sweep.sh</c>.</param>
-/// <param name="Reason">Why it runs whole, if it does.</param>
-internal sealed record PlanEntry(string Name, string Project, IReadOnlyList<string> Args, string? Reason)
+/// <param name="Reason">Why its project runs whole, if it does.</param>
+/// <param name="Takes">The files a shard after a split run's first takes from it, relative to <c>src/</c>.</param>
+internal sealed record PlanEntry(string Name, string Project, IReadOnlyList<string> Args, string? Reason, IReadOnlyList<string>? Takes = null)
 {
     /// <summary>
-    /// The plan as one line of JSON: <c>{"scope", "projects": [{"name", "project", "args", "artifact", "reason"}]}</c>,
-    /// <c>artifact</c> the run's report (<see cref="ProjectReports"/>).
+    /// The plan as one line of JSON: <c>{"scope", "projects": [{"name", "project", "args", "artifact", "reason", "takes"}]}</c>,
+    /// <c>artifact</c> the run's report (<see cref="ProjectReports"/>). A split run's shards follow one another, and those
+    /// after the first have <c>takes</c>.
     /// </summary>
     /// <param name="scope"><c>full</c> or <c>changed</c>.</param>
     /// <param name="entries">The runs.</param>
@@ -40,13 +42,20 @@ internal sealed record PlanEntry(string Name, string Project, IReadOnlyList<stri
         json.WriteStartObject();
         json.WriteString("name", Name);
         json.WriteString("project", Project);
-        json.WriteStartArray("args");
-        foreach (var arg in Args)
-            json.WriteStringValue(arg);
-        json.WriteEndArray();
+        WriteStrings(json, "args", Args);
         json.WriteString("artifact", ProjectReports.Artifact(Name));
         if (Reason is not null)
             json.WriteString("reason", Reason);
+        if (Takes is not null)
+            WriteStrings(json, "takes", Takes);
         json.WriteEndObject();
+    }
+
+    private static void WriteStrings(Utf8JsonWriter json, string name, IReadOnlyList<string> values)
+    {
+        json.WriteStartArray(name);
+        foreach (var value in values)
+            json.WriteStringValue(value);
+        json.WriteEndArray();
     }
 }

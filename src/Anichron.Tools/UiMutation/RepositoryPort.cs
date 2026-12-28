@@ -34,7 +34,7 @@ internal sealed class RepositoryPort(GitCli git) : IRepository
 
     public Task<bool> DiffersAsync(string from, string to, IReadOnlyList<string> paths, CancellationToken ct) => git.DiffersAsync(from, to, paths, ct);
 
-    public Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => git.TrackedAsync(path, ct);
+    public Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => git.TrackedAsync([path], ct);
 
     public Task<string> DiffFilesAsync(string before, string after, CancellationToken ct) => git.DiffFilesAsync(before, after, ct);
 }
