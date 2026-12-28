@@ -6,8 +6,9 @@ namespace Anichron.Worker.Ingestion.Proxy;
 internal readonly ref struct PhotoshopResources
 {
     private const ushort profileId = 1039;
-    private const ushort exifId = 1058;
-    private const ushort xmpId = 1060;
+    internal const ushort IptcId = 1028;
+    internal const ushort ExifId = 1058;
+    internal const ushort XmpId = 1060;
     private const int smallestBlock = 12;
 
     public PhotoshopResources(ReadOnlySpan<byte> blocks)
@@ -16,9 +17,9 @@ internal readonly ref struct PhotoshopResources
         {
             if (id == profileId)
                 ColourProfile = data;
-            else if (id == exifId)
+            else if (id == ExifId)
                 Exif = data;
-            else if (id == xmpId)
+            else if (id == XmpId)
                 Xmp = data;
         }
     }
@@ -29,7 +30,11 @@ internal readonly ref struct PhotoshopResources
 
     public ReadOnlySpan<byte> Xmp { get; }
 
-    private static bool TryTake(scoped ref ReadOnlySpan<byte> blocks, out ushort id, out ReadOnlySpan<byte> data)
+    /// <summary>Takes the first resource off <paramref name="blocks"/>; false when it is cut or none is left.</summary>
+    /// <param name="blocks">The blocks, left at the one after.</param>
+    /// <param name="id">What the resource is.</param>
+    /// <param name="data">What it holds.</param>
+    internal static bool TryTake(scoped ref ReadOnlySpan<byte> blocks, out ushort id, out ReadOnlySpan<byte> data)
     {
         id = 0;
         data = default;

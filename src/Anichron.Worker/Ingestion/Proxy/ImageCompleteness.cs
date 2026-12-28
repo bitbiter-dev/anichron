@@ -4,6 +4,9 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
+    /// <summary>The most pixels a JPEG's scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.</summary>
+    internal const ulong ScanBudget = 20 * MagickImageDecoder.PixelBudget;
+
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
     {
         var more = true;
@@ -11,16 +14,35 @@ internal static class ImageCompleteness
             more = IsoBox.TryTake(ref heif, out _, out _);
     }
 
+    /// <summary>Checks the scans too, because the decoder goes through the whole picture for each.</summary>
+    /// <param name="jpeg">The whole file.</param>
+    /// <exception cref="IncompleteImageException">The file ends before the picture does.</exception>
+    /// <exception cref="UnreadableImageException">The scans take more than <see cref="ScanBudget"/>.</exception>
     public static void EnsureJpeg(ReadOnlySpan<byte> jpeg)
     {
         var rest = jpeg[JpegSegment.SignatureLength..];
-        while (JpegSegment.TryTake(ref rest, out var marker, out _, out _))
+        var scans = 0ul;
+        var pixels = 0ul;
+        while (JpegSegment.TryTake(ref rest, out var marker, out _, out var body))
         {
             if (marker == JpegSegment.EndOfImage)
+            {
+                EnsureWithinScanBudget(scans, pixels);
                 return;
+            }
+
+            pixels = Math.Max(pixels, JpegSegment.FramePixels(marker, body));
+            if (marker == JpegSegment.StartOfScan)
+                scans++;
         }
 
         throw JpegEndsEarly();
+    }
+
+    private static void EnsureWithinScanBudget(ulong scans, ulong pixels)
+    {
+        if (scans * pixels > ScanBudget)
+            throw new UnreadableImageException($"The JPEG has {scans} scans of {pixels} pixels, more than the {ScanBudget} the Worker decodes.");
     }
 
     public static void EnsureWebp(ReadOnlySpan<byte> webp)
@@ -46,20 +68,9 @@ internal static class ImageCompleteness
         var at = GifBlock.First(gif);
         while (at < gif.Length)
         {
-            switch (gif[at])
-            {
-                case GifBlock.Trailer:
-                    return;
-                case GifBlock.Extension:
-                    at = GifBlock.AfterExtension(gif, at);
-                    break;
-                case GifBlock.Picture:
-                    at = GifBlock.AfterPicture(gif, at);
-                    break;
-                default:
-                    at++;
-                    break;
-            }
+            if (gif[at] == GifBlock.Trailer)
+                return;
+            at = GifBlock.After(gif, at);
         }
 
         throw GifEndsEarly();
