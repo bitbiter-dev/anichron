@@ -9,7 +9,7 @@ namespace Anichron.Tools;
 /// <param name="Author">The login of who opened it, an app's as <see cref="GhCli.AppLogin"/> gives it, or <c>null</c> for a deleted account.</param>
 /// <param name="Body">Its body.</param>
 /// <param name="Labels">Its label names.</param>
-/// <param name="OwnerComments">The bodies of the comments the repository owner's account wrote.</param>
+/// <param name="OwnerComments">The bodies of the comments the repository owner's account wrote, oldest first.</param>
 internal sealed record IssueText(
     int Number, string Url, string? Author, string Body, IReadOnlyList<string> Labels, IReadOnlyList<string> OwnerComments);
 
