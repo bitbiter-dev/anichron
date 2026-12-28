@@ -45,7 +45,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 ## Themes
 
 - Each semantic token is a `light-dark()` of two primitives, so screens need no `dark:` classes.
-- A CSS declaration with a gradient that follows the theme uses `var(--gradient-start)` as a stop, which differs between the themes by an invisible amount. Safari at the floor otherwise keeps the old theme's colours after a switch. `lint/theme-gradients.test.ts` finds one in a `.css` file that doesn't, and any gradient utility in an `@apply`, which cannot take the stop.
+- A CSS declaration with a gradient that follows the theme uses `var(--gradient-start)` as a stop, which differs between the themes by an invisible amount. Safari at the floor otherwise keeps the old theme's colours after a switch. `lint/theme-gradients.test.ts` finds one in a `.css` file that doesn't, a used token holding a gradient per theme, and gradient utilities in an `@apply`.
 - `data-theme` on `<html>` sets `color-scheme` and so overrides the system choice; without it, the device decides.
 - The System / Light / Dark choice is stored per device (`src/shared/theme.ts`, which owns the storage key), followed across tabs through the `storage` event, and System when storage is unavailable.
 - `/theme-init.js` applies it before first paint: a nested Vite build (`vite.theme-init.config.ts`) of `src/app/theme-init.ts`, because the CSP forbids an inline script. Plugins in `vite.config.ts` emit it into the build and serve it under `pnpm dev`.

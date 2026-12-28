@@ -448,6 +448,28 @@ describe("a folder's actions", () => {
     expect(slider).not.toHaveAttribute('data-dragging');
   });
 
+  it('stay with the finger that swipes when a mouse is pressed and lifted meanwhile', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+    const mouse = { ...at(100), pointerId: 9, pointerType: 'mouse', isPrimary: true };
+
+    fireEvent.pointerDown(slider, { ...at(300), isPrimary: true });
+    fireEvent.pointerMove(slider, at(250));
+    fireEvent.pointerDown(slider, mouse);
+    fireEvent.pointerMove(slider, { ...mouse, clientX: 20 });
+    expect(offsetOf('/')).toBe('translateX(-50px)');
+    fireEvent.pointerUp(slider, mouse);
+    expect(slider).toHaveAttribute('data-dragging');
+
+    fireEvent.pointerMove(slider, at(290));
+    fireEvent.pointerUp(slider, at(290));
+    expect(slider).not.toHaveAttribute('data-dragging');
+    expect(offsetOf('/')).toBe('translateX(0px)');
+    fireEvent.pointerMove(slider, { ...mouse, clientX: 20 });
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+
   it('open on a quick flick left, however short', async () => {
     serve([ofMira(1, '/data/originals/mira')]);
     await open();

@@ -301,6 +301,7 @@ describe('the grid', () => {
     const main = await screen.findByRole('main');
     await advance(1000);
     expect(main).toHaveAttribute('aria-busy', 'true');
+    expect(main.querySelector('[class*=" -mb-["]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: tileName(1) })).toBeNull();
     answer.release();
     expect(await screen.findByRole('button', { name: tileName(1) })).toBeVisible();
@@ -1349,6 +1350,32 @@ describe('selecting hidden memories', () => {
     ).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(tile(tileName(1))).toBeVisible();
+  });
+
+  it('lays its row over the first heading, and over nothing once the list it emptied has none', async () => {
+    const answer = hold();
+    server.use(
+      hiddenAnswers((after) =>
+        after === null ? { items: [hidden(1, at(11, 18))], next: 'page1' } : fails(),
+      ),
+      setHiddenAnswers([], async ({ ids }) => {
+        await answer.until;
+        return ids;
+      }),
+    );
+    intoView();
+    await openHidden();
+    await advance(10_000);
+    await startSelecting();
+    expect(selectRow().className).toContain(' -mb-[');
+
+    await user().click(box(1));
+    await unhideSelected();
+
+    expect(screen.getByText("Couldn't load more hidden memories.")).toBeVisible();
+    expect(selectRow().className).not.toContain('-mb-[');
+    answer.release();
+    expect(await toast('1 memory unhidden')).toBeVisible();
   });
 
   it('offers no Select while nothing is hidden', async () => {
