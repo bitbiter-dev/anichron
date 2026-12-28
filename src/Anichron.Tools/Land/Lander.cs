@@ -25,9 +25,9 @@ namespace Anichron.Tools.Land;
 /// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
 /// too), and the calls that put the PR back within <see cref="StopBudget"/>. A wait for CI or the required checks ends
 /// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
-/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head (it stays
-/// ready) or <c>## Done</c> was refused on the first round (it stays as it was). A PR put back to draft has its
-/// unfinished CI and CodeQL runs cancelled.
+/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head and
+/// no run is awaited (it stays ready) or <c>## Done</c> was refused on the first round (it stays as it was). A PR put
+/// back to draft has its unfinished CI and CodeQL runs cancelled.
 /// </para>
 /// </remarks>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
@@ -67,6 +67,9 @@ internal sealed class Lander(
 
     /// <summary>Whether a run this landing started may not be listed by GitHub yet.</summary>
     private bool runsMayBeUnlisted;
+
+    /// <summary>Whether this landing awaits runs of its own, so a pass the required checks show is an earlier run's.</summary>
+    private bool awaiting;
 
     /// <summary>The runs the pushed head had as a draft: one can share its second with the ready event.</summary>
     private readonly HashSet<long> draftRuns = [];
@@ -192,6 +195,7 @@ internal sealed class Lander(
             return;
         }
 
+        awaiting = true;
         if (remote == sha)
         {
             await MakeReadyAsync(ct);
@@ -221,6 +225,7 @@ internal sealed class Lander(
         var failing = await AwaitRequiredAsync(ct);
         if (failing is not null)
             throw await BackToDraftAsync($"Required checks: {failing}");
+        awaiting = false;
         await SayAsync("every required check passed");
     }
 
@@ -429,6 +434,8 @@ internal sealed class Lander(
     private async Task<ToolStopException> StopAsync(string reason)
         => number == 0 ? new ToolStopException(reason) : await BackToDraftAsync(reason);
 
+    /// <summary>Puts the PR back to draft and cancels its unfinished runs, unless its head passed every required check and it awaits no new run.</summary>
+    /// <param name="reason">Why the landing stops.</param>
     private async Task<ToolStopException> BackToDraftAsync(string reason)
     {
         var stopped = clock.GetUtcNow();
@@ -439,7 +446,7 @@ internal sealed class Lander(
         if (view?.State == "CLOSED")
             return new ToolStopException($"PR #{number} is closed; not making it a draft. {reason}");
 
-        var checks = view is null
+        var checks = view is null || awaiting
             ? null
             : (await TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
         if (RequiredChecks.Passed(view, checks, sha))

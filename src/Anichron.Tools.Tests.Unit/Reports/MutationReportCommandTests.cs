@@ -1125,6 +1125,91 @@ public sealed class MutationReportCommandTests : IDisposable
         (await MergeShardsAsync(first, CoreFiles(StrykerReports.File(statuses), StrykerReports.File("Killed"), LeftOutInAFolder, LeftOutInAFolder))).Should().Be(0, Log);
     }
 
+    // The shards' evenness
+
+    private static JsonObject Tested(string status, int coveringTests)
+        => new() { ["id"] = "1", ["status"] = status, ["coveredBy"] = new JsonArray([.. Enumerable.Range(0, coveringTests).Select(test => JsonValue.Create($"t{test}"))]) };
+
+    private static JsonObject Shard(params (string File, JsonObject[] Mutants)[] files)
+        => new() { ["files"] = new JsonObject(files.Select(file => KeyValuePair.Create(file.File, (JsonNode?)new JsonObject { ["mutants"] = new JsonArray([.. file.Mutants]) }))) };
+
+    private static string Named(params string[] names) => new JsonArray([.. names.Select(name => new JsonObject { ["name"] = name, ["project"] = "Any.csproj" })]).ToJsonString();
+
+    private string JobSummary => Path.Combine(root.Path, "summary.md");
+
+    private Task<int> ShardsAsync(params string[] names) => RunAsync("shards", Named(names), Parts, JobSummary);
+
+    [Fact]
+    public async Task ASplitRun_ListsItsShardsInTheSummary_AndWarnsOfAnUnevenOne()
+    {
+        await File.WriteAllTextAsync(JobSummary, "before\n", TestContext.Current.CancellationToken);
+        Part("Anichron.Worker", Shard(("/src/W.cs", [Tested("Killed", 900)])));
+        Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", 1), Tested("Timeout", 2), Tested("Ignored", 50), Tested("CompileError", 50)])));
+        Part("Core (2 of 2)", Shard(
+            ("/src/B.cs", [Tested("Killed", 3), new JsonObject { ["id"] = "2", ["status"] = "NoCoverage" }, new JsonObject { ["id"] = "3", ["status"] = "NoCoverage" }]),
+            ("/src/C.cs", [Tested("Timeout", 2), Tested("Timeout", 2)])));
+
+        (await ShardsAsync("Anichron.Worker", "Core (1 of 2)", "Core (2 of 2)")).Should().Be(0, Log);
+
+        (await File.ReadAllTextAsync(JobSummary, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n").Should().Be(
+            """
+            before
+            ### Mutation shards of Core
+
+            | Shard | Mutants | Covering tests | Timeouts |
+            |---|---|---|---|
+            | Core (1 of 2) | 2 | 3 | 1 |
+            | Core (2 of 2) | 5 | 7 | 2 |
+
+            The largest shard has 1.40 times the average shard's covering tests.
+
+
+            """);
+        Output.Should().Be("::warning::the shards of Core are uneven: Core (2 of 2) has 1.40 times the average shard's covering tests, most of them in /src/C.cs\n");
+    }
+
+    [Theory]
+    [InlineData(13, 7, "1.30")]
+    [InlineData(5, 5, "1.00")]
+    [InlineData(0, 0, "1.00")]
+    public async Task ShardsUpToTheLimit_AreListedWithoutAWarning(int first, int second, string ratio)
+    {
+        Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", first)])));
+        Part("Core (2 of 2)", Shard(("/src/B.cs", [Tested("Killed", second)])));
+
+        (await ShardsAsync("Core (1 of 2)", "Core (2 of 2)")).Should().Be(0, Log);
+
+        (await File.ReadAllTextAsync(JobSummary, TestContext.Current.CancellationToken)).Should().Contain($"has {ratio} times");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EachSplitRun_IsMeasuredByItself()
+    {
+        Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", 5)])));
+        Part("Core (2 of 2)", Shard(("/src/B.cs", [Tested("Killed", 5)])));
+        Part("Worker (1 of 2)", Shard());
+        Part("Worker (2 of 2)", Shard(("/src/D.cs", [Tested("Killed", 4)])));
+
+        (await ShardsAsync("Core (1 of 2)", "Core (2 of 2)", "Worker (1 of 2)", "Worker (2 of 2)")).Should().Be(0, Log);
+
+        (await File.ReadAllLinesAsync(JobSummary, TestContext.Current.CancellationToken)).Where(line => line.StartsWith("###", StringComparison.Ordinal))
+            .Should().Equal("### Mutation shards of Core", "### Mutation shards of Worker");
+        Output.Should().Be("::warning::the shards of Worker are uneven: Worker (2 of 2) has 2.00 times the average shard's covering tests, most of them in /src/D.cs\n");
+    }
+
+    [Fact]
+    public async Task ARunThatIsNotSplit_SaysNothingOfShards()
+    {
+        Part("Core", Shard(("/src/A.cs", [Tested("Killed", 5)])));
+        Part("Core (changed tests)", Shard(("/src/B.cs", [Tested("Killed", 1)])));
+
+        (await ShardsAsync("Core", "Core (changed tests)")).Should().Be(0, Log);
+
+        (await File.ReadAllTextAsync(JobSummary, TestContext.Current.CancellationToken)).Should().BeEmpty();
+        Output.Should().BeEmpty();
+    }
+
     // Scoped runs
 
     private const string ScopedSplitPlan = /*lang=json,strict*/ """
