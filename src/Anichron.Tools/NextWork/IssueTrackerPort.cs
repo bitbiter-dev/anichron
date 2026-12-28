@@ -12,9 +12,10 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
     private const string issueQuery =
         "query($owner: String!, $repo: String!, $endCursor: String) { repository(owner: $owner, name: $repo) { "
         + "issues(states: OPEN, first: 50, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { "
-        + "number url title body author { __typename login } milestone { title } issueDependenciesSummary { blockedBy blocking } parent { number } "
+        + "number url title body author { __typename login } milestone { title } parent { number } "
         + "labels(first: 100) { pageInfo { hasNextPage } nodes { name } } "
         + "assignees(first: 100) { pageInfo { hasNextPage } nodes { login } } "
+        + "blockedBy(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
         + "subIssues(first: 100) { pageInfo { hasNextPage } nodes { number state } } "
         + "comments(first: 100) { pageInfo { hasNextPage } nodes { " + commentFields + " } } } } } }";
 
@@ -27,6 +28,7 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         {
             var labels = await AllNodesAsync(issue.Number, "labels", "name", issue.Labels, ct);
             var assignees = await AllNodesAsync(issue.Number, "assignees", "login", issue.Assignees, ct);
+            var blockers = await AllNodesAsync(issue.Number, "blockedBy", "number state", issue.BlockedBy, ct);
             var subIssues = await AllNodesAsync(issue.Number, "subIssues", "number state", issue.SubIssues, ct);
             var comments = await AllNodesAsync(issue.Number, "comments", commentFields, issue.Comments, ct);
             issues.Add(new OpenIssue(
@@ -38,10 +40,9 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
                 [.. labels.Select(label => label.Name)],
                 issue.Milestone?.Title,
                 [.. assignees.Select(assignee => assignee.Login)],
-                issue.IssueDependenciesSummary.BlockedBy,
-                issue.IssueDependenciesSummary.Blocking,
+                OpenNumbers(blockers),
                 issue.Parent?.Number,
-                [.. subIssues.Where(subIssue => subIssue.State == "OPEN").Select(subIssue => subIssue.Number)],
+                OpenNumbers(subIssues),
                 [.. comments.Where(comment => CountedWords.OfComment(comment.AuthorAssociation)).Select(comment => new IssueComment(comment.Body, comment.CreatedAt))]));
         }
 
@@ -59,6 +60,9 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         return [.. pullRequests.Where(pr => !pr.IsCrossRepository).Select(pr => new PullRequestRef(
             pr.Number, pr.Title, pr.HeadRefName, [.. pr.ClosingIssuesReferences.Select(issue => issue.Number)]))];
     }
+
+    private static IReadOnlyList<int> OpenNumbers(IEnumerable<LinkedIssueNode> issues)
+        => [.. issues.Where(issue => issue.State == "OPEN").Select(issue => issue.Number)];
 
     private async Task<IReadOnlyList<T>> AllNodesAsync<T>(
         int number, string name, string fields, Connection<T> firstPage, CancellationToken ct)
@@ -105,20 +109,18 @@ internal sealed class IssueTrackerPort(GhCli gh) : IIssueTracker
         string Body,
         AuthorJson? Author,
         MilestoneNode? Milestone,
-        Dependencies IssueDependenciesSummary,
         IssueReference? Parent,
         Connection<LabelNode> Labels,
         Connection<AssigneeNode> Assignees,
-        Connection<SubIssueNode> SubIssues,
+        Connection<LinkedIssueNode> BlockedBy,
+        Connection<LinkedIssueNode> SubIssues,
         Connection<CommentNode> Comments);
 
     private sealed record CommentNode(string Body, DateTimeOffset CreatedAt, string AuthorAssociation);
 
     private sealed record MilestoneNode(string Title);
 
-    private sealed record Dependencies(int BlockedBy, int Blocking);
-
     private sealed record LabelNode(string Name);
 
-    private sealed record SubIssueNode(int Number, string State);
+    private sealed record LinkedIssueNode(int Number, string State);
 }
