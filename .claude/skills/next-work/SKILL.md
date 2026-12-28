@@ -1,6 +1,6 @@
 ---
 name: next-work
-description: Next work from the issue tracker, as ranked tables. Ready to implement, needs an agent's design note, needs a grilling session with the maintainer, or ready for the maintainer to do, by release, then the issues without a release and a few ideas. Use when asked what to work on next, which issues are ready, or what needs design or a decision.
+description: Next work from the issue tracker, as ranked tables. Every open issue gets one status, such as ready, needs design, needs grilling, in progress or blocked and by what; high priority comes first, issues without a release label last. Use when asked what to work on next, which issues are ready, in progress or blocked, or what needs design or a decision.
 ---
 
 A read-only report. The skill changes no label, comment or issue: what to do with the lists is the maintainer's call.
@@ -14,6 +14,8 @@ A read-only report. The skill changes no label, comment or issue: what to do wit
 | a release label (`alpha`, `beta`, `v1.0`; what each gates: `docs/agents/triage-labels.md`, "Release labels") | `--release <label>` |
 | a milestone or epic | `--milestone '<exact title>'` |
 | a kind of work, or what is blocked or mislabelled | `--table <name>`: the names, and what each prints, are `Sections` in `src/Anichron.Tools/NextWork/Report.cs` |
+
+High priority and In progress ignore `--release` and `--milestone`, and No release label ignores `--release`.
 
 No filter in the request means no flag. Example: "alpha, triage only" is `--release alpha --table grilling`.
 

@@ -30,7 +30,7 @@ A row is gated only when all three hold: a miss is expensive to fix after the me
 
 | Row | Ruling | Scope |
 |---|---|---|
-| ui-hands-on-checks | <the maintainer's words> | one-off |
+| ui-behaviour-covered | <the maintainer's words> | one-off |
 | first-caller | <the maintainer's words> | rule wrong |
 ```
 
@@ -129,12 +129,12 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | permissions-policy | A feature needs a browser permission | The PR's change to `Permissions-Policy` | `docs/architecture/ui-serving.md`, "Security headers" | judgement |
 | sw-fallback-rule | Changes the server's fallback rule or `src/app/app-shell.ts` routing | The other half of the pair | `docs/architecture/ui-serving.md`, "Service worker" | diff |
 | look-confirmed | Changes a look the design page shows, a new base component included | The maintainer's current `## Look` PR comment | `docs/architecture/ui-design-system.md`, "Reviewing the look" | judgement |
+| ui-behaviour-covered | Changes UI behaviour, or adds a hands-on check | What covers each changed behaviour and its feature's main path, and no added check for what a test can read | `tools/hands-on/README.md`, "A test or a check" | judgement |
 
 ### Feature documentation
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| ui-hands-on-checks | Changes UI behaviour | Its checks in `tools/hands-on/` | `tools/hands-on/README.md`, "The checks" | judgement |
 | testbed-case | Adds or changes a media feature that depends on the files | Its testbed case | `.claude/docs/design-process.md`, "What every issue carries"; `tools/media/README.md`, "The testbed" | judgement |
 | area-doc-corrected | Changes code in an area with a `docs/architecture/*.md` | That doc's now-wrong lines | CLAUDE.md, "Feature references" | judgement |
 | docs-corrected | Makes a line in CLAUDE.md, `docs/` or `.claude/docs/` wrong (config, env vars, commands, paths) | The now-wrong line | CLAUDE.md, "Docs" | judgement |
