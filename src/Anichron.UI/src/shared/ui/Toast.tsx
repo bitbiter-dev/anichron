@@ -18,7 +18,7 @@ export const toastStyles = tv({
   },
 });
 
-export const toastMessageStyles = 'min-w-0 flex-1 py-2 only:pr-3 only:text-center';
+export const toastMessageStyles = 'min-w-0 flex-1 py-2 only:pr-3';
 
 const toastActionStyles = tv({
   base: 'min-h-11 shrink-0 press rounded-full px-4 font-semibold text-fg underline',
@@ -26,7 +26,7 @@ const toastActionStyles = tv({
 });
 
 const shellStyles =
-  'pt-2 outline-none data-leaving:pointer-events-none data-leaving:overflow-hidden';
+  'toast-width pt-2 outline-none data-leaving:pointer-events-none data-leaving:overflow-hidden';
 
 const regionStyles = tv({
   base: 'fixed inset-x-0 above-bottom-bar toast-region z-30 flex flex-col items-center px-4 outline-none',

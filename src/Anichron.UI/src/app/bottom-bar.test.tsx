@@ -83,6 +83,15 @@ function currentTabs() {
     .map((link) => link.getAttribute('aria-label'));
 }
 
+const knob = (options = {}) =>
+  within(screen.getByRole('navigation', options)).queryByTestId('tab-knob');
+
+const placeOf: Record<string, string> = {
+  Today: 'translateX(0%)',
+  Settings: 'translateX(100%)',
+  Admin: 'translateX(200%)',
+};
+
 const screens = [
   {
     path: '/',
@@ -98,6 +107,7 @@ describe('the lit bottom-bar tab', () => {
     const { container } = await open(shown);
 
     expect(currentTabs()).toEqual([tab]);
+    expect(knob()).toHaveStyle({ transform: placeOf[tab] });
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -114,6 +124,7 @@ describe('the lit bottom-bar tab', () => {
         .getAllByRole('link', { hidden: true, current: 'page' })
         .map((link) => link.getAttribute('aria-label')),
     ).toEqual(['Today']);
+    expect(knob({ hidden: true })).toHaveStyle({ transform: placeOf.Today });
     expect(await axeResults(container)).toHaveNoViolations();
   });
 });
@@ -276,17 +287,15 @@ describe('a bottom-bar tab tap', () => {
   });
 });
 
-const knob = () => within(screen.getByRole('navigation')).queryByTestId('tab-knob');
-
 describe('the tab knob', () => {
   it.each([
-    { shown: today, width: '33.333333333333336%', transform: 'translateX(0%)' },
-    { shown: settings, width: '33.333333333333336%', transform: 'translateX(100%)' },
-    { shown: admin, width: '33.333333333333336%', transform: 'translateX(200%)' },
-  ])('sits under the lit tab on $shown.path', async ({ shown, width, transform }) => {
+    { shown: today, tab: 'Today' },
+    { shown: settings, tab: 'Settings' },
+    { shown: admin, tab: 'Admin' },
+  ])('is a third of the bar, under the lit tab, on $shown.path', async ({ shown, tab }) => {
     await open(shown);
 
-    expect(knob()).toHaveStyle({ width, transform });
+    expect(knob()).toHaveStyle({ width: '33.333333333333336%', transform: placeOf[tab] });
   });
 
   it('is half the bar for a user with two tabs', async () => {
