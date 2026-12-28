@@ -69,6 +69,9 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
     /// <summary>The check that must pass first in the whole run, which selects it too.</summary>
     public string? After { get; init; }
 
+    /// <summary>Whether it runs against the E2E stack, built from the checkout for this one run (<see cref="E2EStack"/>).</summary>
+    public bool Stack { get; init; }
+
     /// <summary>What an agent can name for it.</summary>
     public Targets Targets { get; init; }
 }
