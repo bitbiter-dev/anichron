@@ -9,6 +9,8 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/test-lib.sh"
 script="$here/issue-readiness.sh"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 
 export MARKDOWN_FIXTURE="$here/fixtures/issue-readiness.json"
 if [ -n "${RECORD_MARKDOWN:-}" ]; then
@@ -42,9 +44,6 @@ check() {
 }
 
 complete=$'## What to build\nA thing.\n\n## First caller\nThe On This Day endpoint (#38).\n\n## Design\nDesign: not needed because it reuses the existing repository pattern.'
-
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
 
 echo 'issue-readiness.sh'
 check 'a complete issue is ready and silent' 0 '' "$(issue 300 ready-for-agent "$complete")"
@@ -254,6 +253,7 @@ done <<'NOTHING'
 <img alt='a > b'>
 <img alt='fill in' src='x'>
 [](https://example.org#issuecomment-1)
+&#x3164;
 NOTHING
 while IFS= read -r nothing; do
   printf -v nothing '%b' "$nothing"
@@ -359,8 +359,22 @@ check 'a link to the design note behind other text counts' 0 '' \
   "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** [the note](https://github.com/o/r/issues/300#issuecomment-1)')"
 check 'a link whose address names a decision does not name the Decision' 1 'Design' \
   "$(issue 300 ready-for-agent $'## First caller\nCI.\n\n## Decision\nFail.\n\n## Design\n[TBD](https://example.org/decision)')"
-check 'a list below the text of a design does not settle it' 1 'Design' \
-  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** TBD.\n\n- See docs/adr/0006-design-before-implementation.md')"
+check 'a design in the list right below its text counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** Approved:\n- https://github.com/o/r/issues/300#issuecomment-1')"
+check 'a design in a list below a later paragraph does not count' 1 'Design' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** TBD.\n\nSee also:\n- docs/adr/0006-design-before-implementation.md')"
+check 'a design in a second list does not count' 1 'Design' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** TBD:\n- One table.\n\n1. See docs/adr/0006-design-before-implementation.md')"
+for heading in 'Blocked by' '**Blocked by**'; do
+  for rule in --- ===; do
+    check "an empty requirement in a paragraph underlined below '$heading' with $rule is missing" 1 'Requirement' \
+      "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Summary:** x\n'"$parts"$'\n**Desired behavior:**\n'"$heading"$'\n'"$rule"$'\nThe export.')"
+  done
+done
+check 'a requirement section of only a subheading over two lines is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n## Desired behavior\n\n### Who<br>When')"
+check 'a field in a table opens no part' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n| Field | Value |\n|---|---|\n| **Desired behavior:** |  |\n| Blocked by | the export |')"
 check 'a design in a later item of its list counts' 0 '' \
   "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:**\n- One table.\n\n- See docs/adr/0006-design-before-implementation.md')"
 check 'a design on the second line of its paragraph counts' 0 '' \
