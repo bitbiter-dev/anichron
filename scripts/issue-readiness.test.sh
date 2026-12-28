@@ -163,6 +163,107 @@ check 'a body of no known author does not count' 1 'First caller' "$(issue 300 r
 check 'a body of no known repository does not count' 1 'First caller' "$(issue 300 ready-for-agent "$complete" | jq 'del(.url)')"
 check 'a body of neither a known author nor repository does not count' 1 'First caller' \
   "$(issue 300 ready-for-agent "$complete" | jq 'del(.author, .url)')"
+footer='🤖 Generated with [Claude Code](https://claude.com/claude-code)'
+fence='```'
+
+# refused <label> <text>: an empty requirement, first caller or design followed by <text> is missing
+refused() {
+  check "an empty requirement before $1 is missing" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n**Desired behavior:**\n'"$2")"
+  check "an empty requirement a line above $1 is missing" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n\n**Desired behavior:**\n\n'"$2")"
+  check "an empty first caller before $1 is missing" 1 'First caller' \
+    "$(issue 300 ready-for-agent $'**Design:** not needed because it is docs only.\n\n**First caller:**\n'"$2")"
+  check "an empty design before $1 is missing" 1 'Design' \
+    "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:**\n'"$2"$' docs/adr/0006-design.md')"
+}
+while IFS= read -r line; do
+  refused "'$line'" "$line"
+done <<'LINES'
+- [ ] **Blocked by:** #5
+- [x] **Blocked by:** #5
+1) **Blocked by:** #5
+> **Blocked by:** #5
+> - **Blocked by:** #5
+***Blocked by:*** #5
+__Blocked by:__ #5
+*Blocked by:* #5
+_Blocked by_: #5
+**_Blocked by:_** #5
+**Blocked by** : #5
+<b>Blocked by:</b> #5
+LINES
+while IFS= read -r nothing; do
+  check "a requirement of only '$nothing' is missing" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n'"$nothing"$'\n\n'"$parts")"
+  check "a first caller section of only '$nothing' is missing" 1 'First caller' \
+    "$(issue 300 ready-for-agent $'## First caller\n'"$nothing"$'\n\n## Design\nDesign: not needed because it is docs only.')"
+done <<'NOTHING'
+[//]: # (fill in)
+&nbsp;
+&#160;
+<br>
+<span title="fill in"></span>
+`<!-- fill in -->`
+`` <!-- fill in --> ``
+![fill in](https://example.org/a.png)
+[](https://example.org)
+- [x]
+1.
+🤖
+NOTHING
+refused 'the footer' "$footer"
+refused 'a rule and the footer' $'---\n'"$footer"
+refused 'a subheading' $'### Blocked by\nThe export.'
+refused 'an underlined heading' $'Blocked by\n---\nThe export.'
+refused 'a quoted heading' $'> ### Blocked by\n> The export.'
+refused 'an empty code fence' "$fence"$'text\n'"$fence"
+refused 'a code fence' "$fence"$'text\nThe player stops.\n'"$fence"
+refused 'a tilde fence' $'~~~\nThe player stops.\n~~~'
+refused 'a fence that holds a shorter one' "$fence"$'`\n'"$fence"$'\nThe player stops.\n'"$fence"$'`'
+refused 'an unclosed code fence' "$fence"$'\nThe player stops.'
+refused 'a code fence and a later paragraph' "$fence"$'\nx\n'"$fence"$'\nThe export.'
+check 'a first caller section of only the footer is missing' 1 'First caller' \
+  "$(issue 300 ready-for-agent $'## Design\nDesign: not needed because it is docs only.\n\n## First caller\n\n'"$footer")"
+check 'a brief quoted in a code fence is missing' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" "$fence"$'\n'"$brief"$'\n'"$fence")"
+check 'a field on the line of an empty one does not fill it' 1 'Requirement' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n'"$parts"$'\n**Desired behavior:** **Blocked by:** #5')"
+check 'a later paragraph does not settle the design' 1 'Design' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** TBD.\n\nSee docs/adr/0006-design-before-implementation.md')"
+check 'a later paragraph does not fill a dash' 1 'First caller' \
+  "$(issue 300 ready-for-agent $'**Design:** not needed because it is docs only.\n\n**First caller:** -\n\nThe export.')"
+check 'a paragraph after an empty list does not fill it' 1 'First caller' \
+  "$(issue 300 ready-for-agent $'**Design:** not needed because it is docs only.\n\n**First caller:**\n-\n\nThe export.')"
+check 'the message says which form a requirement needs' 1 'directly below it, before any labelled line' \
+  "$(author=mira issue 300 ready-for-agent "$complete" $'## Agent Brief\n\n**Desired behavior:**\n- **On pause:** at once\n\n'"$parts")"
+
+while IFS= read -r stated; do
+  check "a requirement of '$stated' counts" 0 '' \
+    "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n\n**Desired behavior:**\n\n'"$stated"$'\n\n'"$footer")"
+done <<'STATED'
+The player stops.
+- The player stops.
+- [ ] The player stops.
+1) The player stops.
+> The player stops.
+**Always** stop: at once.
+`<video>` stops.
+Der Spieler hält an.
+プレーヤーは止まる。
+STATED
+check 'a design in a later item of its list counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:**\n- One table.\n\n- See docs/adr/0006-design-before-implementation.md')"
+check 'a design on the second line of its paragraph counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** One table,\nsee docs/adr/0006-design-before-implementation.md')"
+check 'an autolink to the design note counts' 0 '' \
+  "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:** <https://github.com/o/r/issues/300#issuecomment-1>')"
+check 'text beside a code fence in a section counts' 0 '' \
+  "$(issue 300 ready-for-agent $'## First caller\n'"$fence"$'\nx\n'"$fence"$'\nCI.\n\n## Design\nDesign: not needed because it is docs only.')"
+check 'Windows line ends change nothing' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' "${brief//$'\n'/$'\r\n'}")"
+check 'Windows line ends fill nothing' 1 'First caller' \
+  "$(issue 300 ready-for-agent $'**Design:** TBD.\r\n\r\n**First caller:**\r\n\r\n### Blocked by\r\n#5')"
 check 'a low issue number exempts nothing' 1 'First caller' "$(issue 125 ready-for-agent 'Just a body.')"
 check 'an issue without ready-for-agent is skipped' 0 '' "$(issue 300 needs-design 'Just a body.')"
 check 'a ready-for-human issue is skipped' 0 '' "$(issue 300 ready-for-human 'Just a body.')"
