@@ -8,8 +8,28 @@ using System.Text.Json;
 
 namespace Anichron.API.Tests.Unit.Infrastructure;
 
-public sealed class UiServingTests
+public sealed class UiServingTests(UiServingTests.ServedUi ui) : IClassFixture<UiServingTests.ServedUi>
 {
+    public sealed class ServedUi : IAsyncLifetime
+    {
+        private WebApplication? app;
+
+        internal HttpClient Client { get; private set; } = null!;
+
+        public async ValueTask InitializeAsync()
+        {
+            app = await StartAsync(TestWebRoot);
+            Client = app.GetTestClient();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            Client?.Dispose();
+            if (app is not null)
+                await app.DisposeAsync();
+        }
+    }
+
     private static string TestWebRoot => Path.Combine(AppContext.BaseDirectory, "Infrastructure", "TestWebRoot");
 
     private static async Task<WebApplication> StartAsync(string webRoot)
@@ -30,30 +50,19 @@ public sealed class UiServingTests
         return app;
     }
 
-    private static async Task<HttpResponseMessage> GetAsync(string path, string? webRoot = null)
-    {
-        await using var app = await StartAsync(webRoot ?? TestWebRoot);
-        using var client = app.GetTestClient();
-        var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
-        await response.Content.LoadIntoBufferAsync(TestContext.Current.CancellationToken);
-        return response;
-    }
+    private Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path, acceptEncoding: null);
 
-    private static async Task<HttpResponseMessage> SendAsync(
+    private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method, string path, string? acceptEncoding, Action<HttpRequestMessage>? configure = null)
     {
-        await using var app = await StartAsync(TestWebRoot);
-        using var client = app.GetTestClient();
         using var request = new HttpRequestMessage(method, path);
         if (acceptEncoding is not null)
             request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
         configure?.Invoke(request);
-        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-        await response.Content.LoadIntoBufferAsync(TestContext.Current.CancellationToken);
-        return response;
+        return await ui.Client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
-    private static Task<HttpResponseMessage> GetAcceptingAsync(string path, string? acceptEncoding)
+    private Task<HttpResponseMessage> GetAcceptingAsync(string path, string? acceptEncoding)
         => SendAsync(HttpMethod.Get, path, acceptEncoding);
 
     private static Task<string> BodyAsync(HttpResponseMessage response)
@@ -123,10 +132,7 @@ public sealed class UiServingTests
     [Fact]
     public async Task UnknownApiPath_IsAJsonNotFoundForEveryMethodAsync()
     {
-        await using var app = await StartAsync(TestWebRoot);
-        using var client = app.GetTestClient();
-
-        using var response = await client.DeleteAsync("/api/v1/nothing-here", TestContext.Current.CancellationToken);
+        using var response = await SendAsync(HttpMethod.Delete, "/api/v1/nothing-here", acceptEncoding: null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -155,10 +161,7 @@ public sealed class UiServingTests
     [Fact]
     public async Task PathWithoutExtension_IsNotFoundForAMethodOtherThanGetOrHeadAsync()
     {
-        await using var app = await StartAsync(TestWebRoot);
-        using var client = app.GetTestClient();
-
-        using var response = await client.PostAsync("/login", null, TestContext.Current.CancellationToken);
+        using var response = await SendAsync(HttpMethod.Post, "/login", acceptEncoding: null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentLength.Should().Be(0);
@@ -167,11 +170,7 @@ public sealed class UiServingTests
     [Fact]
     public async Task PathWithoutExtension_ServesIndexToHeadAsync()
     {
-        await using var app = await StartAsync(TestWebRoot);
-        using var client = app.GetTestClient();
-
-        using var request = new HttpRequestMessage(HttpMethod.Head, "/login");
-        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        using var response = await SendAsync(HttpMethod.Head, "/login", acceptEncoding: null);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
@@ -323,12 +322,13 @@ public sealed class UiServingTests
     [Fact]
     public async Task WithoutABuiltUi_TheApiStillServesAndTheAppIsNotFoundAsync()
     {
-        var missing = Path.Combine(AppContext.BaseDirectory, "no-ui-built");
+        await using var app = await StartAsync(Path.Combine(AppContext.BaseDirectory, "no-ui-built"));
+        using var client = app.GetTestClient();
 
-        using var health = await GetAsync("/api/v1/healthz", missing);
-        using var app = await GetAsync("/", missing);
+        using var health = await client.GetAsync("/api/v1/healthz", TestContext.Current.CancellationToken);
+        using var page = await client.GetAsync("/", TestContext.Current.CancellationToken);
 
         health.StatusCode.Should().Be(HttpStatusCode.OK);
-        app.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        page.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

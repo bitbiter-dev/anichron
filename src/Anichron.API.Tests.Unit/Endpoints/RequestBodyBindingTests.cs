@@ -15,57 +15,94 @@ using static Anichron.API.Tests.Unit.Endpoints.ProblemAssertions;
 
 namespace Anichron.API.Tests.Unit.Endpoints;
 
-public sealed class RequestBodyBindingTests
+public sealed class RequestBodyBindingTests : IClassFixture<RequestBodyBindingTests.ServedApi>
 {
     private static readonly Guid CallerId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly Guid OtherId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
 
-    private readonly IAuthService auth = Substitute.For<IAuthService>();
-    private readonly IAdminUserService adminUsers = Substitute.For<IAdminUserService>();
-    private readonly IAdminStorageConfigService storageConfigs = Substitute.For<IAdminStorageConfigService>();
-    private readonly IAssetInteractionWriter interactions = Substitute.For<IAssetInteractionWriter>();
-    private readonly IWorkItemReader workItems = Substitute.For<IWorkItemReader>();
-    private readonly IWorkQueue queue = Substitute.For<IWorkQueue>();
-    private readonly ISoftDeletedAssetReader softDeleted = Substitute.For<ISoftDeletedAssetReader>();
+    public sealed class ServedApi : IAsyncLifetime
+    {
+        private AuthenticatedTestApp? app;
 
-    private Task<AuthenticatedTestApp> StartAsync()
-        => AuthenticatedTestApp.StartAsync(
-            api =>
-            {
-                api.MapAuthEndpoints();
-                api.MapUserEndpoints();
-                api.MapAdminEndpoints();
-                api.MapMediaEndpoints();
-                api.MapProxySweepEndpoints();
-                api.MapStorageConfigEndpoints();
-            },
-            services =>
-            {
-                services.AddSingleton(auth);
-                services.AddSingleton(adminUsers);
-                services.AddSingleton(storageConfigs);
-                services.AddSingleton(interactions);
-                services.AddSingleton(Substitute.For<IAssetViewReader>());
-                services.AddSingleton(softDeleted);
-                services.AddSingleton(workItems);
-                services.AddSingleton(Substitute.For<IProxyOrphanReader>());
-                services.AddSingleton(queue);
-                services.AddSingleton(Substitute.For<IStorageConfigStopper>());
-                services.AddSingleton(Substitute.For<IUserStorageConfigRepository>());
-                services.AddSingleton(Substitute.For<IUserRepository>());
-                services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
-                services.AddSingleton(Substitute.For<IAdminResponseMapper>());
-                services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
-                services.AddSingleton(Substitute.For<IClock>());
-                services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
-            });
+        internal IAuthService Auth { get; } = Substitute.For<IAuthService>();
+        internal IAdminUserService AdminUsers { get; } = Substitute.For<IAdminUserService>();
+        internal IAdminStorageConfigService StorageConfigs { get; } = Substitute.For<IAdminStorageConfigService>();
+        internal IAssetInteractionWriter Interactions { get; } = Substitute.For<IAssetInteractionWriter>();
+        internal IWorkItemReader WorkItems { get; } = Substitute.For<IWorkItemReader>();
+        internal ISoftDeletedAssetReader SoftDeleted { get; } = Substitute.For<ISoftDeletedAssetReader>();
 
-    private static async Task<HttpResponseMessage> SendAsync(AuthenticatedTestApp app, HttpMethod method, string path, string json)
+        internal HttpClient Client => app!.Client;
+
+        public async ValueTask InitializeAsync()
+            => app = await AuthenticatedTestApp.StartAsync(
+                api =>
+                {
+                    api.MapAuthEndpoints();
+                    api.MapUserEndpoints();
+                    api.MapAdminEndpoints();
+                    api.MapMediaEndpoints();
+                    api.MapProxySweepEndpoints();
+                    api.MapStorageConfigEndpoints();
+                },
+                services =>
+                {
+                    services.AddSingleton(Auth);
+                    services.AddSingleton(AdminUsers);
+                    services.AddSingleton(StorageConfigs);
+                    services.AddSingleton(Interactions);
+                    services.AddSingleton(Substitute.For<IAssetViewReader>());
+                    services.AddSingleton(SoftDeleted);
+                    services.AddSingleton(WorkItems);
+                    services.AddSingleton(Substitute.For<IProxyOrphanReader>());
+                    services.AddSingleton(Substitute.For<IWorkQueue>());
+                    services.AddSingleton(Substitute.For<IStorageConfigStopper>());
+                    services.AddSingleton(Substitute.For<IUserStorageConfigRepository>());
+                    services.AddSingleton(Substitute.For<IUserRepository>());
+                    services.AddSingleton(Substitute.For<IWorkerPresenceReader>());
+                    services.AddSingleton(Substitute.For<IAdminResponseMapper>());
+                    services.AddSingleton(new AuthCookieSettings { RefreshTokenDays = 7 });
+                    services.AddSingleton(Substitute.For<IClock>());
+                    services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
+                });
+
+        public async ValueTask DisposeAsync()
+        {
+            if (app is not null)
+                await app.DisposeAsync();
+        }
+    }
+
+    private readonly HttpClient client;
+    private readonly IAuthService auth;
+    private readonly IAdminUserService adminUsers;
+    private readonly IAdminStorageConfigService storageConfigs;
+    private readonly IAssetInteractionWriter interactions;
+    private readonly IWorkItemReader workItems;
+    private readonly ISoftDeletedAssetReader softDeleted;
+
+    public RequestBodyBindingTests(ServedApi api)
+    {
+        client = api.Client;
+        auth = api.Auth;
+        adminUsers = api.AdminUsers;
+        storageConfigs = api.StorageConfigs;
+        interactions = api.Interactions;
+        workItems = api.WorkItems;
+        softDeleted = api.SoftDeleted;
+        auth.ClearReceivedCalls();
+        adminUsers.ClearReceivedCalls();
+        storageConfigs.ClearReceivedCalls();
+        interactions.ClearReceivedCalls();
+        workItems.ClearReceivedCalls();
+        softDeleted.ClearReceivedCalls();
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string json)
     {
         using var request = new HttpRequestMessage(method, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         request.Headers.Add(AuthenticatedTestApp.UserHeader, CallerId.ToString());
         request.Headers.Add(AuthenticatedTestApp.AdminHeader, "true");
-        return await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
     public static TheoryData<string, string, string> BodiesMissingARequiredField => new()
@@ -113,9 +150,7 @@ public sealed class RequestBodyBindingTests
     [MemberData(nameof(BodiesWithAFieldTooLong))]
     public async Task Body_FieldLongerThanAnyCredential_IsAFieldProblemAndReachesNoServiceAsync(string path, string field, string json)
     {
-        await using var app = await StartAsync();
-
-        using var response = await SendAsync(app, HttpMethod.Post, path, json);
+        using var response = await SendAsync(HttpMethod.Post, path, json);
 
         await AssertFieldProblemAsync(response, 400, "credential_too_long", field, $"{field} must be no longer than 1024 characters.");
         auth.ReceivedCalls().Should().BeEmpty();
@@ -126,9 +161,7 @@ public sealed class RequestBodyBindingTests
     [InlineData("/api/v1/auth/login/mobile")]
     public async Task Login_FieldsAtTheLongestCredential_ReachTheServiceAsync(string path)
     {
-        await using var app = await StartAsync();
-
-        using var response = await SendAsync(app, HttpMethod.Post, path, $$"""{"usernameOrEmail":"{{Longest}}","password":"{{Longest}}"}""");
+        using var response = await SendAsync(HttpMethod.Post, path, $$"""{"usernameOrEmail":"{{Longest}}","password":"{{Longest}}"}""");
 
         await auth.Received(1).LoginAsync(Longest, Longest, Arg.Any<CancellationToken>());
     }
@@ -136,10 +169,8 @@ public sealed class RequestBodyBindingTests
     [Fact]
     public async Task ChangePassword_FieldsAtTheLongestCredential_ReachTheServiceAsync()
     {
-        await using var app = await StartAsync();
-
         using var response = await SendAsync(
-            app, HttpMethod.Post, "/api/v1/users/me/password", $$"""{"currentPassword":"{{Longest}}","newPassword":"{{Longest}}"}""");
+            HttpMethod.Post, "/api/v1/users/me/password", $$"""{"currentPassword":"{{Longest}}","newPassword":"{{Longest}}"}""");
 
         await auth.Received(1).ChangePasswordAsync(new AccessToken(CallerId, SignedIn.Stamp, SignedIn.ValidForever, IsAdmin: true, MustChangePassword: false), Longest, Longest, Arg.Any<CancellationToken>());
     }
@@ -148,9 +179,7 @@ public sealed class RequestBodyBindingTests
     [MemberData(nameof(BodiesMissingARequiredField))]
     public async Task Body_MissingOrNullRequiredField_IsABadRequestProblemAndReachesNoServiceAsync(string method, string path, string json)
     {
-        await using var app = await StartAsync();
-
-        using var response = await SendAsync(app, new HttpMethod(method), path, json);
+        using var response = await SendAsync(new HttpMethod(method), path, json);
 
         await AssertStatusProblemAsync(response, 400);
         auth.ReceivedCalls().Should().BeEmpty();
@@ -164,9 +193,8 @@ public sealed class RequestBodyBindingTests
     {
         interactions.ApplyAsync(CallerId, OtherId, new InteractionChange(true, null, null), Arg.Any<CancellationToken>())
             .Returns(new InteractionState(Starred: true, Liked: false, Hidden: false));
-        await using var app = await StartAsync();
 
-        using var response = await SendAsync(app, HttpMethod.Patch, $"/api/v1/assets/{OtherId}/interaction", /*lang=json,strict*/ """{"starred":true}""");
+        using var response = await SendAsync(HttpMethod.Patch, $"/api/v1/assets/{OtherId}/interaction", /*lang=json,strict*/ """{"starred":true}""");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         await interactions.Received(1).ApplyAsync(CallerId, OtherId, new InteractionChange(true, null, null), Arg.Any<CancellationToken>());
@@ -175,9 +203,7 @@ public sealed class RequestBodyBindingTests
     [Fact]
     public async Task PatchAdminUser_OnlyIsDisabled_IsAppliedAsync()
     {
-        await using var app = await StartAsync();
-
-        using var response = await SendAsync(app, HttpMethod.Patch, $"/api/v1/users/{OtherId}", /*lang=json,strict*/ """{"isDisabled":true}""");
+        using var response = await SendAsync(HttpMethod.Patch, $"/api/v1/users/{OtherId}", /*lang=json,strict*/ """{"isDisabled":true}""");
 
         response.StatusCode.Should().NotBe(HttpStatusCode.BadRequest);
         await adminUsers.Received(1).UpdateAsync(CallerId, OtherId, null, true, Arg.Any<CancellationToken>());
@@ -189,9 +215,8 @@ public sealed class RequestBodyBindingTests
     public async Task ProxyDeletions_EitherFieldAlone_IsAcceptedAsync(string json)
     {
         var sweepId = Guid.Parse("50000000-0000-0000-0000-000000000000");
-        await using var app = await StartAsync();
 
-        using var response = await SendAsync(app, HttpMethod.Post, $"/api/v1/admin/proxy-sweeps/{sweepId}/deletions", json);
+        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/admin/proxy-sweeps/{sweepId}/deletions", json);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         await workItems.Received(1).FindAsync(sweepId, Arg.Any<CancellationToken>());
