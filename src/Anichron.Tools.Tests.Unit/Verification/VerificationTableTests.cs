@@ -27,13 +27,26 @@ public sealed class VerificationTableTests
         var selection = Select("ui/a.ts");
 
         selection.Checks.Select(check => check.Name).Should().Equal("lint");
-        selection.Mentions.Should().Equal("e2e");
+        selection.Mentions.Select(check => check.Name).Should().Equal("e2e");
         selection.Unknown.Should().BeEmpty();
     }
 
     [Fact]
     public void AFileInTwoAreas_SelectsBothOnceInTheTablesOrder()
         => Select("ui/README.md", "ui/a.ts").Checks.Select(check => check.Name).Should().Equal("lint", "docs");
+
+    [Fact]
+    public void ACheckAfterAnUnknownOne_IsRefused()
+        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("\"slot\": \"light\"", "\"slot\": \"light\", \"after\": \"biuld\"", StringComparison.Ordinal)))
+            .Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: the check lint names biuld, which is no check");
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{")]
+    [InlineData(/*lang=json,strict*/ """{"checks":[]}""")]
+    [InlineData(/*lang=json,strict*/ """{"checks":[],"areas":[],"other":1}""")]
+    public void AFileThatIsNoTable_IsRefused(string text)
+        => FluentActions.Invoking(() => VerificationTable.Parse(text)).Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: ?*");
 
     [Fact]
     public void AFileKnownToNeedNoCheck_SelectsNothing()

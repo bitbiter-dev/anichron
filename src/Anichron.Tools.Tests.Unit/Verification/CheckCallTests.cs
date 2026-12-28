@@ -23,7 +23,12 @@ public sealed class CheckCallTests
         Targets = Targets.Files,
     };
 
-    private static Check Test => new("test", ["dotnet", "test"], Slot.Light, ["dotnet test"]) { All = ["--solution", "src"], Targets = Targets.Project };
+    private static Check Test => new("test", ["dotnet", "test"], Slot.Light, ["dotnet test"])
+    {
+        All = ["--solution", "src"],
+        Targets = Targets.Project,
+        Selects = ["--filter-method"],
+    };
 
     private static CheckCall Call(Check check, bool fix = false, string[]? targets = null, string[]? flags = null)
         => CheckCall.Of(check, fix, targets ?? [], flags ?? [], "/repo", "/repo/src");
@@ -53,6 +58,17 @@ public sealed class CheckCallTests
     public void FilteredTests_TakeNoSlot()
         => Call(Test, targets: ["Core.Tests.Unit"], flags: filter).Should().BeEquivalentTo(
             new CheckCall(["dotnet", "test", "--project", "src/Core.Tests.Unit", .. filter], "/repo", Slot.None));
+
+    [Theory]
+    [InlineData("src/Core.Tests.Unit")]
+    [InlineData("Core.Tests.Unit/")]
+    [InlineData("../src/Core.Tests.Unit/Core.Tests.Unit.csproj")]
+    public void ATestProject_CanBeNamedByItsPath(string target)
+        => Call(Test, targets: [target]).Command.Should().Equal("dotnet", "test", "--project", "src/Core.Tests.Unit");
+
+    [Fact]
+    public void AFilterWithItsValueAttached_TakesNoSlot()
+        => Call(Test, flags: ["--filter-method=A.B.C"]).Slot.Should().Be(Slot.None);
 
     [Fact]
     public void AFilterThatOnlyLeavesOut_KeepsTheSlot()

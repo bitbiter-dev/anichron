@@ -6,6 +6,8 @@ namespace Anichron.Tools.Verification;
 /// <param name="Slot">What it waits for.</param>
 internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory, Slot Slot)
 {
+    private const string projectFile = ".csproj";
+
     /// <summary>The run of <paramref name="check"/> on what an agent named.</summary>
     /// <param name="check">The check.</param>
     /// <param name="fix">Whether it repairs instead of judging.</param>
@@ -25,18 +27,21 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
         var scope = (targets.Count, check.Targets) switch
         {
             (0, _) => check.All,
-            (_, Targets.Project) => targets.SelectMany(project => new[] { "--project", $"src/{project}" }),
+            (_, Targets.Project) => targets.SelectMany(target => new[] { "--project", $"src/{ProjectOf(target)}" }),
             _ => check.Files.Concat(targets.Select(file => Path.GetRelativePath(directory, Path.Combine(caller, file)))),
         };
-        var scoped = flags.Any(Selects) || (targets.Count > 0 && check.Targets == Targets.Files);
+        var scoped = flags.Any(flag => check.Selects.Contains(flag.Split('=')[0])) || (targets.Count > 0 && check.Targets == Targets.Files);
         return new CheckCall(
             [.. check.Command, .. fix ? check.Fix! : check.Judge, .. scope, .. flags],
             directory,
             scoped && check.Slot == Slot.Light ? Slot.None : check.Slot);
     }
 
-    /// <summary>Whether <paramref name="flag"/> picks tests; one that only leaves some out still runs nearly all.</summary>
-    /// <param name="flag">A flag of the test command.</param>
-    private static bool Selects(string flag)
-        => flag.StartsWith("--filter-", StringComparison.Ordinal) && !flag.StartsWith("--filter-not-", StringComparison.Ordinal);
+    /// <summary>The project's folder under <c>src/</c>, of its name, its folder's path or its file's.</summary>
+    /// <param name="target">What the agent named.</param>
+    private static string ProjectOf(string target)
+    {
+        var name = Path.GetFileName(target.TrimEnd('/'));
+        return name.EndsWith(projectFile, StringComparison.Ordinal) ? name[..^projectFile.Length] : name;
+    }
 }

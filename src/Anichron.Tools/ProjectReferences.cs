@@ -25,12 +25,14 @@ internal static class ProjectReferences
         return built;
     }
 
+    /// <summary>Every unit test project's folder, in order.</summary>
+    /// <param name="src">The checkout's <c>src/</c>.</param>
+    public static IReadOnlyList<string> UnitTests(string src)
+        => [.. Directory.EnumerateDirectories(src, "*.Tests.Unit").Select(folder => Path.GetFileName(folder)).Order(StringComparer.Ordinal)];
+
     /// <summary>The unit test projects built from any of <paramref name="changed"/>, in order.</summary>
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="changed">The changed projects' folders.</param>
     public static IReadOnlyList<string> UnitTestsOf(string src, IReadOnlyCollection<string> changed)
-        => [.. Directory.EnumerateDirectories(src, "*.Tests.Unit")
-            .Select(folder => Path.GetFileName(folder))
-            .Where(tests => BuiltFrom(src, [tests]).Intersect(changed).Any())
-            .Order(StringComparer.Ordinal)];
+        => [.. UnitTests(src).Where(tests => BuiltFrom(src, [tests]).Intersect(changed).Any())];
 }

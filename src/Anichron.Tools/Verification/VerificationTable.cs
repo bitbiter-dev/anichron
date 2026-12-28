@@ -5,30 +5,39 @@ using System.Text.RegularExpressions;
 namespace Anichron.Tools.Verification;
 
 /// <summary>What a check waits for before it runs.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Slot>))]
 internal enum Slot
 {
     /// <summary>Nothing.</summary>
+    [JsonStringEnumMemberName("none")]
     None = 0,
 
     /// <summary>A turn in the light lock.</summary>
+    [JsonStringEnumMemberName("light")]
     Light = 1,
 
     /// <summary>A turn in the heavy lock.</summary>
+    [JsonStringEnumMemberName("heavy")]
     Heavy = 2,
 
     /// <summary>Nothing here: its command takes the heavy lock itself, step by step.</summary>
+    [JsonStringEnumMemberName("own")]
     Own = 3,
 }
 
 /// <summary>What an agent can name for a check to run on.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Targets>))]
 internal enum Targets
 {
+    [JsonStringEnumMemberName("none")]
     None = 0,
 
     /// <summary>Files; a light check of some takes no slot.</summary>
+    [JsonStringEnumMemberName("files")]
     Files = 1,
 
     /// <summary>Test projects, by their folder under <c>src/</c>.</summary>
+    [JsonStringEnumMemberName("project")]
     Project = 2,
 }
 
@@ -54,6 +63,12 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
     /// <summary>The arguments before named files.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
 
+    /// <summary>The command's flags that pick tests, which make a light check take no slot.</summary>
+    public IReadOnlyList<string> Selects { get; init; } = [];
+
+    /// <summary>The check that must pass first in the whole run, which selects it too.</summary>
+    public string? After { get; init; }
+
     /// <summary>What an agent can name for it.</summary>
     public Targets Targets { get; init; }
 }
@@ -62,17 +77,30 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
 /// <param name="Name">Its name.</param>
 /// <param name="Paths">Patterns of their paths, from the checkout's top level.</param>
 /// <param name="Checks">The checks a change to one selects.</param>
-/// <param name="Mentions">The checks a change to one mentions without running them.</param>
-internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyList<string> Checks, IReadOnlyList<string>? Mentions = null)
+internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyList<string> Checks)
 {
-    public bool Holds(string file) => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking));
+    /// <summary>The checks a change to one mentions without running them.</summary>
+    public IReadOnlyList<string> Mentions { get; init; } = [];
+
+    /// <summary>
+    /// The unit test projects a change to one selects: names, <see cref="UnitTests.Dependents"/> or <see cref="UnitTests.All"/>.
+    /// </summary>
+    public IReadOnlyList<string> Tests { get; init; } = [];
+
+    public bool Holds(string file)
+        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking));
 }
+
+/// <summary>A check a change selects or mentions.</summary>
+/// <param name="Name">The check.</param>
+/// <param name="Areas">The changed areas that name it.</param>
+internal sealed record Picked(string Name, IReadOnlyList<string> Areas);
 
 /// <summary>What a change selects.</summary>
 /// <param name="Checks">The checks, in the table's order.</param>
-/// <param name="Mentions">The names of the checks it only mentions, in the table's order.</param>
+/// <param name="Mentions">The checks it only mentions, in the table's order.</param>
 /// <param name="Unknown">The changed files that lie in no area.</param>
-internal sealed record Selection(IReadOnlyList<Check> Checks, IReadOnlyList<string> Mentions, IReadOnlyList<string> Unknown);
+internal sealed record Selection(IReadOnlyList<Picked> Checks, IReadOnlyList<Picked> Mentions, IReadOnlyList<string> Unknown);
 
 /// <summary>The checks and areas of <c>scripts/verification.json</c>, which the hook reads too.</summary>
 /// <param name="Checks">The checks.</param>
@@ -87,7 +115,6 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     /// <summary>Reads the table.</summary>
@@ -105,14 +132,23 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
             throw new ToolStopException($"{File}: {error.Message}");
         }
 
-        foreach (var area in table.Areas)
+        var named = table.Areas.SelectMany(area => area.Checks.Concat(area.Mentions).Select(name => ($"area {area.Name}", name)))
+            .Concat(table.Checks.Where(check => check.After is not null).Select(check => ($"check {check.Name}", name: check.After!)));
+        foreach (var (by, name) in named)
         {
-            if (area.Checks.Concat(area.Mentions ?? []).FirstOrDefault(name => table.Checks.All(check => check.Name != name)) is { } unknown)
-                throw new ToolStopException($"{File}: the area {area.Name} names {unknown}, which is no check");
+            if (table.Checks.All(check => check.Name != name))
+                throw new ToolStopException($"{File}: the {by} names {name}, which is no check");
         }
 
         return table;
     }
+
+    /// <summary>The check <paramref name="name"/>.</summary>
+    /// <param name="name">Its name.</param>
+    /// <exception cref="ToolStopException">There is none, exit code 2.</exception>
+    public Check Named(string name)
+        => Checks.FirstOrDefault(check => check.Name == name)
+            ?? throw new ToolStopException($"no check is called {name}; there are {string.Join(", ", Checks.Select(check => check.Name))}", 2);
 
     /// <summary>What a change to <paramref name="files"/> selects.</summary>
     /// <param name="files">Their paths, from the checkout's top level.</param>
@@ -120,8 +156,17 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
     {
         var touched = Areas.Where(area => files.Any(area.Holds)).ToList();
         return new Selection(
-            [.. Checks.Where(check => touched.Exists(area => area.Checks.Contains(check.Name)))],
-            [.. Checks.Select(check => check.Name).Where(name => touched.Exists(area => area.Mentions?.Contains(name) == true))],
+            Pick(check => Selects(touched, check)),
+            Pick(check => touched.Where(area => area.Mentions.Contains(check.Name))),
             [.. files.Where(file => !Areas.Any(area => area.Holds(file)))]);
     }
+
+    private IReadOnlyList<Picked> Pick(Func<Check, IEnumerable<Area>> by)
+        => [.. Checks.Select(check => new Picked(check.Name, [.. by(check).Select(area => area.Name)])).Where(picked => picked.Areas.Count > 0)];
+
+    private IEnumerable<Area> Selects(IReadOnlyList<Area> touched, Check check)
+        => touched.Where(area => Selects(area, check) || Checks.Any(later => later.After == check.Name && Selects(area, later)));
+
+    private static bool Selects(Area area, Check check)
+        => area.Checks.Contains(check.Name) || (check.Name == UnitTests.Check && area.Tests.Count > 0);
 }

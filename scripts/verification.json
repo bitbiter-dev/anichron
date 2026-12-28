@@ -1,0 +1,228 @@
+{
+  "checks": [
+    { "name": "docs", "command": ["scripts/docs-guard.sh"], "targets": "files", "slot": "none", "calls": ["scripts/docs-guard.sh"] },
+    { "name": "browser-table", "command": ["scripts/browser-support.sh", "--check"], "slot": "none", "calls": ["scripts/browser-support.sh --check"] },
+    { "name": "node-pins", "command": ["scripts/node-pins.sh"], "slot": "none", "calls": ["scripts/node-pins.sh"] },
+    { "name": "tool-versions", "command": ["scripts/tool-versions.sh"], "slot": "none", "calls": ["scripts/tool-versions.sh"] },
+    { "name": "lfs-pointers", "command": ["scripts/lfs-pointers.sh"], "slot": "none", "calls": ["scripts/lfs-pointers.sh"] },
+    { "name": "compose", "command": ["scripts/compose-guard.sh"], "slot": "none", "calls": ["scripts/compose-guard.sh"] },
+    { "name": "hands-on", "command": ["scripts/hands-on.sh", "check"], "slot": "none", "calls": ["scripts/hands-on.sh check"] },
+    { "name": "dod", "command": ["scripts/dod.sh", "check"], "slot": "none", "calls": ["scripts/dod.sh check"] },
+    { "name": "mutation-setup", "command": ["scripts/mutation-guard.sh"], "slot": "none", "calls": ["scripts/mutation-guard.sh"] },
+    { "name": "ui-mutation-setup", "command": ["scripts/ui-mutation-guard.sh"], "slot": "none", "calls": ["scripts/ui-mutation-guard.sh"] },
+    {
+      "name": "shellcheck",
+      "command": ["bash", "-c", "[ $# -gt 0 ] || set -- scripts/*.sh scripts/fixtures/fake-*/*; exec shellcheck --severity=warning \"$@\"", "shellcheck"],
+      "targets": "files",
+      "slot": "none",
+      "calls": ["shellcheck"]
+    },
+    { "name": "actionlint", "command": ["env", "SHELLCHECK_OPTS=--severity=warning", "actionlint"], "targets": "files", "slot": "none", "calls": ["actionlint"] },
+    { "name": "ui-typecheck", "command": ["pnpm", "typecheck"], "directory": "src/Anichron.UI", "slot": "none", "calls": ["pnpm typecheck", "tsc"] },
+    { "name": "ui-depcruise", "command": ["pnpm", "depcruise"], "directory": "src/Anichron.UI", "slot": "none", "calls": ["pnpm depcruise", "depcruise"] },
+    { "name": "ui-openapi", "command": ["pnpm", "openapi:check"], "directory": "src/Anichron.UI", "slot": "none", "calls": ["pnpm openapi:check"] },
+    {
+      "name": "ui-tooling-tests",
+      "command": ["pnpm", "exec", "node", "--test", "--test-force-exit"],
+      "all": ["stryker/", "lint/"],
+      "targets": "files",
+      "directory": "src/Anichron.UI",
+      "slot": "none",
+      "calls": ["node --test"]
+    },
+    { "name": "build", "command": ["dotnet", "build", "src/"], "slot": "light", "calls": ["dotnet build", "dotnet msbuild"] },
+    {
+      "name": "test",
+      "command": ["dotnet", "test"],
+      "all": ["--solution", "src"],
+      "targets": "project",
+      "selects": ["--filter-class", "--filter-method", "--filter-namespace", "--filter-trait", "--filter-query", "--filter-uid"],
+      "after": "build",
+      "slot": "light",
+      "calls": ["dotnet test"]
+    },
+    { "name": "schema", "command": ["scripts/derive.sh", "schema", "--check"], "after": "build", "slot": "none", "calls": ["scripts/derive.sh schema --check"] },
+    { "name": "openapi", "command": ["scripts/derive.sh", "openapi", "--check"], "after": "build", "slot": "none", "calls": ["scripts/derive.sh openapi --check"] },
+    {
+      "name": "format",
+      "command": ["dotnet", "format", "src/"],
+      "judge": ["--verify-no-changes"],
+      "fix": [],
+      "files": ["--include"],
+      "targets": "files",
+      "slot": "light",
+      "calls": ["dotnet format"]
+    },
+    {
+      "name": "ui-lint",
+      "command": ["pnpm", "exec", "eslint", "--no-warn-ignored"],
+      "all": ["."],
+      "fix": ["--fix"],
+      "targets": "files",
+      "directory": "src/Anichron.UI",
+      "slot": "light",
+      "calls": ["pnpm lint", "eslint"]
+    },
+    {
+      "name": "ui-format",
+      "command": ["pnpm", "exec", "prettier", "--ignore-unknown"],
+      "judge": ["--check"],
+      "fix": ["--write"],
+      "all": ["."],
+      "targets": "files",
+      "directory": "src/Anichron.UI",
+      "slot": "light",
+      "calls": ["pnpm format", "pnpm format:fix", "prettier"]
+    },
+    {
+      "name": "ui-test",
+      "command": ["pnpm", "exec", "vitest", "run"],
+      "targets": "files",
+      "directory": "src/Anichron.UI",
+      "slot": "light",
+      "calls": ["pnpm test", "vitest"]
+    },
+    {
+      "name": "ui-build",
+      "command": ["bash", "-c", "pnpm build && pnpm size"],
+      "directory": "src/Anichron.UI",
+      "slot": "light",
+      "calls": ["pnpm build", "pnpm size", "vite build", "size-limit"]
+    },
+    {
+      "name": "script-tests",
+      "command": ["bash", "-c", "[ $# -gt 0 ] || exec scripts/script-tests.sh; for test; do bash \"$test\" || exit; done", "script-tests"],
+      "targets": "files",
+      "slot": "light",
+      "calls": ["scripts/script-tests.sh", "scripts/*.test.sh"]
+    },
+    { "name": "ui-script-tests", "command": ["scripts/script-tests.sh", "--ui"], "slot": "light", "calls": ["scripts/script-tests.sh --ui"] },
+    {
+      "name": "integration",
+      "command": ["dotnet", "test", "--project", "src/Anichron.Tests.Integration", "-p:TestSuite=Integration"],
+      "slot": "heavy",
+      "calls": ["dotnet test *-p:TestSuite=*"]
+    },
+    {
+      "name": "e2e",
+      "command": ["pnpm", "e2e"],
+      "targets": "files",
+      "directory": "src/Anichron.UI",
+      "slot": "heavy",
+      "calls": ["pnpm e2e", "playwright test"]
+    },
+    {
+      "name": "mutation",
+      "command": ["scripts/mutation-changed.sh"],
+      "slot": "own",
+      "calls": ["scripts/mutation-changed.sh", "dotnet stryker", "dotnet-stryker"]
+    },
+    {
+      "name": "ui-mutation",
+      "command": ["scripts/ui-mutation-changed.sh"],
+      "slot": "own",
+      "calls": ["scripts/ui-mutation-changed.sh", "pnpm mutate", "stryker"]
+    }
+  ],
+  "areas": [
+    {
+      "name": "C#",
+      "paths": ["^src/Anichron\\.(API|Architecture|Core|Infrastructure|OpenApiGenerator|Testing|Tests|Tools|Worker)[./]"],
+      "checks": ["build", "format"],
+      "tests": ["dependents"]
+    },
+    {
+      "name": "C# the generated documents come from",
+      "paths": ["^src/Anichron\\.(API|Core|Infrastructure|OpenApiGenerator)/"],
+      "checks": ["schema", "openapi"]
+    },
+    {
+      "name": "build settings",
+      "paths": ["^src/[^/]+$", "^global\\.json$", "^\\.config/dotnet-tools\\.json$"],
+      "checks": ["build", "format", "schema", "openapi"],
+      "tests": ["*"]
+    },
+    {
+      "name": "EF Core's version",
+      "paths": ["^src/Directory\\.Packages\\.props$", "^\\.config/dotnet-tools\\.json$"],
+      "checks": ["tool-versions"]
+    },
+    { "name": "Stryker settings", "paths": ["^src/stryker-config\\.json$", "\\.csproj$", "^docs/adr/0005-"], "checks": ["mutation-setup"] },
+    { "name": "compose files", "paths": ["^src/docker-compose", "^src/\\.env\\.example$"], "checks": ["compose", "script-tests"] },
+    {
+      "name": "UI",
+      "paths": ["^src/Anichron\\.UI/"],
+      "checks": ["ui-typecheck", "ui-lint", "ui-format", "ui-depcruise", "ui-test", "ui-openapi", "ui-tooling-tests", "ui-mutation-setup"]
+    },
+    { "name": "what the scripts read of the UI", "paths": ["^src/Anichron\\.UI/(package\\.json$|stryker|upgrade/)"], "checks": ["script-tests", "ui-script-tests"] },
+    { "name": "Node pins", "paths": ["^src/Anichron\\.API/Dockerfile$", "^src/Anichron\\.UI/(\\.nvmrc|package\\.json)$"], "checks": ["node-pins"] },
+    { "name": "supported browsers", "paths": ["^src/Anichron\\.UI/(package\\.json|pnpm-lock\\.yaml)$", "^README\\.md$"], "checks": ["browser-table"] },
+    {
+      "name": "UI files the Tools tests read",
+      "paths": ["^src/Anichron\\.UI/(pnpm-lock\\.yaml$|stryker/[^/]+\\.fixture\\.)"],
+      "checks": [],
+      "tests": ["Anichron.Tools.Tests.Unit"]
+    },
+    { "name": "API contract", "paths": ["^docs/openapi/"], "checks": ["openapi", "ui-openapi", "ui-format", "ui-typecheck"] },
+    { "name": "database schema", "paths": ["^docs/schema\\.sql$"], "checks": ["schema"], "tests": ["Anichron.Core.Tests.Unit", "Anichron.Testing.Tests.Unit"] },
+    { "name": "documents", "paths": ["^(docs|\\.claude)/.*\\.md$", "^[A-Z-]+\\.md$"], "checks": ["docs", "dod"] },
+    {
+      "name": "documents code reads",
+      "paths": ["^docs/self-hosting\\.md$", "^docs/agents/triage-labels\\.md$"],
+      "checks": ["script-tests"],
+      "tests": ["Anichron.Infrastructure.Tests.Unit"]
+    },
+    { "name": "UI mutation scope", "paths": ["^docs/adr/0014-"], "checks": ["ui-mutation-setup"] },
+    { "name": "Definition of Done triggers", "paths": ["^\\.claude/docs/dod-triggers\\.json$"], "checks": ["dod"] },
+    {
+      "name": "scripts",
+      "paths": ["^scripts/"],
+      "checks": ["shellcheck", "script-tests", "ui-script-tests", "mutation-setup", "ui-mutation-setup", "dod"]
+    },
+    { "name": "scripts the API tests read", "paths": ["^scripts/migrate-passphrase\\.sh$"], "checks": [], "tests": ["Anichron.API.Tests.Unit"] },
+    {
+      "name": "scripts the Tools tests read",
+      "paths": ["^scripts/(with-lock\\.sh|verification\\.json)$"],
+      "checks": [],
+      "tests": ["Anichron.Tools.Tests.Unit"]
+    },
+    {
+      "name": "workflows",
+      "paths": ["^\\.github/(workflows|actions)/", "^\\.github/actionlint\\.yaml$"],
+      "checks": ["actionlint", "script-tests", "mutation-setup", "ui-mutation-setup"],
+      "tests": ["Anichron.Tools.Tests.Unit"]
+    },
+    { "name": "hands-on checks", "paths": ["^tools/hands-on/"], "checks": ["hands-on"] },
+    { "name": "test media", "paths": ["^tools/media/"], "checks": ["script-tests"] },
+    {
+      "name": "binaries",
+      "paths": ["^\\.gitattributes$", "^docs/images/", "^tools/media/(samples|showcase)/", "^src/Anichron\\.UI/public/", "/Fixtures/"],
+      "checks": ["lfs-pointers"]
+    },
+    { "name": "what the E2E tests run", "paths": ["^src/Anichron\\.(API|Core|Infrastructure|UI|Worker)/", "^src/docker-compose\\.e2e\\.yml$"], "checks": [], "mentions": ["e2e"] },
+    {
+      "name": "what the integration tests run",
+      "paths": [
+        "^src/Anichron\\.Tests\\.Integration/",
+        "^src/Anichron\\.Worker/Dockerfile$",
+        "^src/Anichron\\.Core/Migrations/",
+        "^src/Anichron\\.Infrastructure/Data/",
+        "^src/docker-compose\\.yml$"
+      ],
+      "checks": [],
+      "mentions": ["integration"]
+    },
+    {
+      "name": "files no check reads",
+      "paths": [
+        "^LICENSE$",
+        "^\\.gitignore$",
+        "^renovate\\.json5$",
+        "^\\.husky/",
+        "^\\.github/release-signers$",
+        "^\\.claude/settings\\.json$"
+      ],
+      "checks": []
+    }
+  ]
+}
