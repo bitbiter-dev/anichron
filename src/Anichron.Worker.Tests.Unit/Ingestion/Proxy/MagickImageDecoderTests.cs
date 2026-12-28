@@ -986,11 +986,12 @@ public sealed class MagickImageDecoderTests
     }
 
     [Fact]
-    public Task DecodeAsync_PngWhoseTextIsCut_ReservesForTheWholeFileAsync()
+    public Task DecodeAsync_PngWhoseTextIsCut_ReservesForTheFileAndItsCutCopyAsync()
     {
         var original = PngWith(false, PngParts.Text("Comment", new string('A', 5000)));
+        const int textChunk = 4 + 4 + 8 + 5000 + 4;
 
-        return ShouldReserveUntilDisposedAsync(original, original.Length + (12 * 8 * 12));
+        return ShouldReserveUntilDisposedAsync(original, original.Length + (original.Length - textChunk) + (12 * 8 * 12));
     }
 
     [Fact]

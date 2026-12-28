@@ -56,7 +56,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         if (kind.Format == MagickFormat.Jpeg && bounds.Count > 0)
             settings.SetDefines(new JpegReadDefines { Size = DecodeSize(header, bounds) });
 
-        var reservation = await memory.ReserveAsync(EstimatedBytes(original, kind, pixels), ct);
+        var reservation = await memory.ReserveAsync(EstimatedBytes(original, visible, kind, pixels), ct);
         var image = new UprightImage(new MagickImage(), reservation);
         try
         {
@@ -71,10 +71,11 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         }
     }
 
-    private static long EstimatedBytes(byte[] original, Kind kind, ulong pixels)
+    private static long EstimatedBytes(byte[] original, byte[] visible, Kind kind, ulong pixels)
     {
         var block = kind.LargestBlock?.Invoke(original) ?? default;
-        return original.Length + (long)block.Bytes + ((long)Math.Max(pixels, block.Pixels) * kind.BytesPerPixel);
+        var files = ReferenceEquals(visible, original) ? original.Length : (long)original.Length + visible.Length;
+        return files + (long)block.Bytes + ((long)Math.Max(pixels, block.Pixels) * kind.BytesPerPixel);
     }
 
     private static void Normalise(MagickImage image)
