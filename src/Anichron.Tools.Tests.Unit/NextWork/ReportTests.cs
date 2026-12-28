@@ -123,9 +123,8 @@ public sealed class ReportTests
             | #563 | Issue 563 | Parent | needs-triage, high-priority | open sub-issues #564; no milestone |
             | #564 | Issue 564 | Parent | needs-triage | open sub-issues #565; no milestone; child of #563 |
             | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | In progress | ready-for-agent, alpha, high-priority | PR #601; no milestone; blocks #544 |
 
-            6 issues.
+            5 issues.
 
             ## Ready to implement
 
@@ -250,9 +249,8 @@ public sealed class ReportTests
             | #563 | Issue 563 | Parent | needs-triage, high-priority | open sub-issues #564; no milestone |
             | #564 | Issue 564 | Parent | needs-triage | open sub-issues #565; no milestone; child of #563 |
             | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | In progress | ready-for-agent, alpha, high-priority | PR #601; no milestone; blocks #544 |
 
-            6 issues.
+            5 issues.
 
             ## Ready to implement
 
@@ -314,9 +312,8 @@ public sealed class ReportTests
             | #563 | Issue 563 | Parent | needs-triage, high-priority | open sub-issues #564; no milestone |
             | #564 | Issue 564 | Parent | needs-triage | open sub-issues #565; no milestone; child of #563 |
             | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
-            | #561 | Issue 561 | In progress | ready-for-agent, alpha, high-priority | PR #601; no milestone; blocks #544 |
 
-            6 issues.
+            5 issues.
 
             ## Ready to implement
 
@@ -340,7 +337,7 @@ public sealed class ReportTests
     {
         var report = Render(Fixture(), new Filters([], ["Epic B"], []));
 
-        Rows(Section(report, "## High priority")).Should().Equal(560, 562, 563, 564, 565, 561);
+        Rows(Section(report, "## High priority")).Should().Equal(560, 562, 563, 564, 565);
         Rows(Section(report, "## Ready to implement")).Should().Equal(510);
         Section(report, "## Needs grilling with the maintainer").Should().EndWith("\n\nNone.\n");
         Rows(Section(report, "## In progress")).Should().Equal(561, 546, 580, 555);
@@ -635,6 +632,21 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void HighPriorityInProgress_LeadsInProgress_AndLeavesHighPriority()
+    {
+        var report = Render(Of(
+            Issue(1, "ready-for-agent,alpha", assignees: ["mira"]),
+            Issue(2, "ready-for-agent,beta,high-priority", assignees: ["mira"]),
+            Issue(3, "needs-triage,high-priority", children: [4]),
+            Issue(4, "ready-for-agent", parent: 3, assignees: ["mira"]),
+            Issue(5, "ready-for-agent,alpha,high-priority", assignees: ["mira"])));
+
+        Rows(Section(report, "## High priority")).Should().Equal(3);
+        Rows(Section(report, "## In progress")).Should().Equal(5, 2, 4, 1);
+        Section(report, "## No release label").Should().EndWith("\n\nNone.\n");
+    }
+
+    [Fact]
     public void ACellEscapesEveryPipe()
     {
         Why(Render(Of(Issue(1, "ready-for-agent,alpha", "A|B", title: "x | y | z"))), 1)
@@ -706,7 +718,8 @@ public sealed class ReportTests
         var snapshot = Of(Issue(1, "needs-triage,high-priority", children: [2]), Issue(2, "ready-for-agent,alpha", parent: 1));
         var report = Render(snapshot with { WorktreeBranches = ["feat/1-x"] });
 
-        Rows(Section(report, "## High priority")).Should().Equal(1);
+        report.Should().NotContain("## High priority");
+        Rows(Section(report, "## In progress")).Should().Equal(1);
         Rows(Section(report, "## Ready to implement")).Should().Equal(2);
         Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | ready; no milestone; child of #1 |");
     }

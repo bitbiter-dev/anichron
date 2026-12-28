@@ -31,11 +31,6 @@ internal interface IGit
 
     Task<bool> PushAsync(string branch, CancellationToken ct);
 
-    /// <summary>Whether <paramref name="sha"/> merges into origin/master without a conflict.</summary>
-    /// <param name="sha">The commit.</param>
-    /// <param name="ct">A signal.</param>
-    Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct);
-
     Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct);
 
     /// <summary><see cref="GitCli.ShowAsync"/>.</summary>
