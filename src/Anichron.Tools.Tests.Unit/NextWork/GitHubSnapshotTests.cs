@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.NextWork;
 
 namespace Anichron.Tools.Tests.Unit.NextWork;
@@ -65,13 +66,16 @@ public sealed class GitHubSnapshotTests
     {
         OpenIssue[] issues = [.. Enumerable.Range(1, GitHubSnapshot.ChecksAtOnce + 1).Select(Issue)];
         gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns(issues);
+        await using var timeline = new Timeline();
         var check = new TaskCompletionSource<IReadOnlyList<string>>();
         scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns(check.Task);
 
         var read = ReadAsync();
 
         await scripts.ReceivedWithAnyArgs(GitHubSnapshot.ChecksAtOnce).MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>());
+        timeline.Watch(read);
         check.SetResult([]);
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
         (await read).PassReadiness.Should().BeEquivalentTo(issues.Select(issue => issue.Number));
     }
 
@@ -93,11 +97,29 @@ public sealed class GitHubSnapshotTests
     }
 
     [Fact]
-    public async Task AFailingCheck_StopsTheSnapshot()
+    public async Task AFailingRead_AsksNoReadiness()
     {
-        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([Issue(7), Issue(8)]);
-        scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<string>>(_ => throw new ToolStopException("it broke"));
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([Issue(7)]);
+        gitHub.OpenMilestonesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<IReadOnlyList<OpenMilestone>>(new ToolStopException("it broke")));
 
         await FluentActions.Awaiting(ReadAsync).Should().ThrowAsync<ToolStopException>().WithMessage("it broke");
+
+        await scripts.DidNotReceiveWithAnyArgs().MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AFailingCheck_StopsTheWaitingOnes()
+    {
+        gitHub.OpenIssuesAsync(Arg.Any<CancellationToken>()).Returns([.. Enumerable.Range(1, GitHubSnapshot.ChecksAtOnce + 1).Select(Issue)]);
+        var check = new TaskCompletionSource<IReadOnlyList<string>>();
+        scripts.MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>()).Returns(check.Task);
+
+        await FluentActions.Awaiting(() =>
+        {
+            var read = ReadAsync();
+            check.SetException(new ToolStopException("it broke"));
+            return read;
+        }).Should().ThrowAsync<ToolStopException>().WithMessage("it broke");
+        await scripts.ReceivedWithAnyArgs(GitHubSnapshot.ChecksAtOnce).MissingPartsAsync(Arg.Any<IssueText>(), Arg.Any<CancellationToken>());
     }
 }
