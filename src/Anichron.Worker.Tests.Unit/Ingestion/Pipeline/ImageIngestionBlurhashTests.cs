@@ -51,7 +51,7 @@ public sealed class ImageIngestionBlurhashTests
             new ImageProxyMiddleware(
                 [new ThumbnailGenerator(processor, options), new FullPreviewGenerator(processor, options)],
                 new BlurhashEncoder(processor, options),
-                new UprightImageSource(new MagickImageDecoder(), frameExtractor),
+                new UprightImageSource(PictureMemories.Decoder(), frameExtractor),
                 new TwoLevelHexShardStrategy(),
                 stagingWriter,
                 fileSystem,

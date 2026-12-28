@@ -8,7 +8,7 @@ export function keepTouchFocusHidden() {
     listen(document, 'pointerdown', () => (pointerLast = true), capturing),
     listen(document, 'keydown', () => (pointerLast = false), capturing),
     listen(
-      document,
+      document.documentElement,
       'click',
       ({ isTrusted }) => {
         if (pointerLast && !isTrusted) setInteractionModality('pointer');

@@ -25,8 +25,9 @@ export function createBack(history: RouterHistory) {
 
   return {
     leave: () => landing ?? travel(1),
-    to: (parent: string, href = parent) => {
+    to: (href: string) => {
       if (landing) return;
+      const [parent] = href.split('?');
       const { pathname, state } = history.location;
       const index = state.__TSR_index;
       let first = index;

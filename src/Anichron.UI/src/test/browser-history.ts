@@ -28,8 +28,12 @@ export async function browserForward() {
   await browserTraversal();
 }
 
-export function unloadIsHeld() {
+export function askToLeave() {
   const unload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(unload);
-  return unload.defaultPrevented;
+  return unload;
+}
+
+export function unloadIsHeld() {
+  return askToLeave().defaultPrevented;
 }

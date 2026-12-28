@@ -140,7 +140,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
     [InlineData(2, "mutation-runs: usage: scripts/mutation-runs.sh", "mutation-runs", "now")]
     [InlineData(2, "dod: usage: scripts/dod.sh context <pr> | apply <pr> | check", "dod")]
     [InlineData(2, "next-work: unknown option: --nope", "next-work", "--nope")]
-    [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check | floor]", "hands-on", "now")]
+    [InlineData(2, "hands-on: usage: scripts/hands-on.sh [check | floor |", "hands-on", "now")]
     [InlineData(2, "release-wizard: usage: scripts/release-wizard.sh", "release-wizard", "now")]
     [InlineData(2, "mark-ready: usage: scripts/mark-ready.sh <issue> [--release <label>]", "mark-ready")]
     public async Task EachTool_RunsByItsName(int code, string said, params string[] arguments)

@@ -47,6 +47,10 @@
 @utility toast-width {
   width: 100%;
   max-width: var(--container-xs);
+
+  @variant lg {
+    max-width: var(--container-md);
+  }
 }
 
 @utility slot-row {
