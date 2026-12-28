@@ -432,14 +432,14 @@ public sealed class ApiServiceRegistrationTests
     [InlineData("1e300")]
     [InlineData("0.005")]
     [InlineData("0.0166")]
-    [InlineData("35791395")]
+    [InlineData("35791.4")]
     public async Task AddAuthServices_AccessTokenLifetimeUnderASecondOrTooLong_FailsAtStart(string minutes)
         => (await StartAuthServices(new() { ["Jwt:AccessTokenMinutes"] = minutes }).Should().ThrowAsync<OptionsValidationException>())
-            .Which.Failures.Should().Equal("Jwt:AccessTokenMinutes must give a lifetime of 1 to 2147483647 seconds.");
+            .Which.Failures.Should().Equal("Jwt:AccessTokenMinutes must give a lifetime of 1 to 2147483 seconds.");
 
     [Theory]
     [InlineData("0.016666666666666666", 1)]
-    [InlineData("35791394.11666667", 2147483647)]
+    [InlineData("35791.383333333333", 2147483)]
     public async Task AddAuthServices_ShortestAndLongestAccessTokenLifetime_Start(string minutes, int seconds)
     {
         await StartAuthServices(new() { ["Jwt:AccessTokenMinutes"] = minutes }).Should().NotThrowAsync();

@@ -155,7 +155,7 @@ A gate is a check that fails a PR: a guard script, a lint, analyzer or architect
 
 ## The browser floor
 
-The UI supports the browsers its browserslist query resolves to, at full fidelity (ADR 0027). A feature newer than the floor takes one of three paths:
+The UI supports the browsers its browserslist query resolves to, and Firefox for iOS, at full fidelity (ADR 0027). A feature newer than the floor takes one of three paths:
 
 1. **The build lowers it:** syntax, and CSS through the minify pass.
 2. **A fallback** keeps the floor at full fidelity: it looks and works the same there.
@@ -201,4 +201,4 @@ Show the rule failing on a deliberate violation in the PR.
 | `/improve-codebase-architecture` | A tool for the architecture review. |
 
 The skills are never edited here. This file and CLAUDE.md adapt them. After a plugin update, check each row above still matches its skill.
-`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Release records*, *Priority* and *Ideas* sections, and `issue-tracker.md`'s comment authors.
+`/setup-matt-pocock-skills` regenerates `docs/agents/`; a re-run must keep the repo-specific parts of `triage-labels.md`: the *Repo-specific states* table and the *Release labels*, *Release records*, *Priority*, *Skipping the queue* and *Ideas* sections, and `issue-tracker.md`'s comment authors.

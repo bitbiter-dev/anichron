@@ -5,6 +5,7 @@ using Anichron.Testing.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
@@ -42,7 +43,7 @@ public sealed class StoredContentTests
         {
             var clock = Substitute.For<IClock>();
             clock.GetCurrentInstant().Returns(Now);
-            return new StoredContent(Repository, Bursts, new SeenInStorage(clock, FileSystem), Logger);
+            return new IngestionParts(Repository, FileSystem) { Clock = clock, Bursts = Bursts, StoredContentLogger = Logger }.StoredContent;
         }
     }
 
@@ -223,8 +224,7 @@ public sealed class StoredContentTests
             var repository = new EfMediaAssetRepository(db);
             var atPath = await db.MediaAssets.SingleAsync(a => a.Id == AssetId, ct);
             var moved = await db.MediaAssets.Include(a => a.Metadata).SingleAsync(a => a.Id == movedId, ct);
-            var clock = Substitute.For<IClock>();
-            await new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(clock, new MockFileSystem()), new FakeLogger<StoredContent>())
+            await new IngestionParts(repository, new MockFileSystem()).StoredContent
                 .TakeAsync(new TestFixture().Context, atPath, atPath.FilePath, AssetContent.Of(moved, []), ct);
             await db.SaveChangesAsync(ct);
         }

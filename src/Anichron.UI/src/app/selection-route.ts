@@ -1,5 +1,5 @@
 import { type HistoryState, type ParsedLocation, redirect } from '@tanstack/react-router';
-import type { selectionSearch } from '../shared/selection-entry';
+import { selectionSearch } from '../shared/selection-entry';
 import type { Back } from './back';
 
 interface Entering {
@@ -9,10 +9,18 @@ interface Entering {
   search: ReturnType<typeof selectionSearch>;
 }
 
-export function enterUnselected({ cause, context, location, search }: Entering) {
+function enterUnselected({ cause, context, location, search }: Entering) {
   if (cause !== 'enter' || !search.selecting) return undefined;
   if (location.state.overScreen) return context.back.leave();
   throw redirect({});
+}
+
+export function selectsUnder(parent: string) {
+  return {
+    validateSearch: selectionSearch,
+    beforeLoad: enterUnselected,
+    staticData: { screen: { parent, selects: true } },
+  } as const;
 }
 
 interface Place {

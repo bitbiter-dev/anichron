@@ -1,6 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount } from './accounts';
+import { createAccount, signInPage } from './accounts';
 import { expect, test } from './test';
 import { homeHeading } from '../src/test/home';
 import { text } from './locale';
@@ -15,11 +15,7 @@ test('two tabs reload together and both stay signed in, until one signs out', as
   const first = await openTab(context);
   const second = await openTab(context);
 
-  await first.goto('/login');
-  await first.getByLabel(text('login.usernameOrEmail')).fill(account.username);
-  await first.getByLabel(text('login.password')).fill(account.password);
-  await first.getByRole('button', { name: text('login.submit') }).click();
-  await expect(first.getByRole('heading', homeHeading)).toBeVisible();
+  await signInPage(first, account);
   await second.goto('/');
   await expect(second.getByRole('heading', homeHeading)).toBeVisible();
 

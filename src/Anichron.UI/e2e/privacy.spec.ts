@@ -4,42 +4,33 @@ import type {
   PlaywrightWorkerArgs,
   TestInfo,
 } from '@playwright/test';
-import type { components } from '../src/api/generated/v1';
 import {
   admin,
   apiContext,
+  assetsOfDay,
   bearer,
   createAccount,
   type Credentials,
   mediaDay,
   mediaUser,
   signIn,
+  webSignIn,
 } from './accounts';
 import { expect, test } from './test';
 
-type OnThisDay = components['schemas']['OnThisDayDto'];
-
-async function webSignIn(
+async function webContext(
   { playwright }: Pick<PlaywrightWorkerArgs, 'playwright'>,
   testInfo: TestInfo,
-  { username, password }: Credentials,
+  credentials: Credentials,
 ) {
   const context = await apiContext({ playwright }, testInfo);
-  const response = await context.post('/api/v1/auth/login', {
-    data: { usernameOrEmail: username, password },
-  });
-  expect(response.status(), await response.text()).toBe(200);
+  await webSignIn(context, credentials);
   return context;
 }
 
 async function miraProxyAndBurst(request: APIRequestContext) {
   const token = await signIn(request, mediaUser.username, mediaUser.password);
-  const response = await request.get('/api/v1/flashbacks/on-this-day', {
-    headers: bearer(token),
-    params: { date: mediaDay },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-  const assets = ((await response.json()) as OnThisDay).years.flatMap((year) => year.assets);
+  const assets = await assetsOfDay(request, token);
   const proxied = assets.find((asset) => asset.proxies.preview !== null);
   const burstId = assets.find((asset) => asset.burst !== null)?.burst?.burstId;
   if (proxied?.proxies.preview == null || burstId === undefined)
@@ -58,7 +49,7 @@ test("mira's proxy, interaction and burst are not found for another user or the 
 }, testInfo) => {
   const mira = await miraProxyAndBurst(request);
   const members = `/api/v1/bursts/${mira.burstId}/assets`;
-  const miraWeb = await webSignIn({ playwright }, testInfo, mediaUser);
+  const miraWeb = await webContext({ playwright }, testInfo, mediaUser);
   const own = await miraWeb.get(mira.proxy);
   expect(own.status()).toBe(200);
   expect(own.headers()['content-type']).toMatch(/^image\//);
@@ -66,7 +57,7 @@ test("mira's proxy, interaction and burst are not found for another user or the 
   await miraWeb.dispose();
 
   for (const viewer of [await createAccount(request, { photos: false }), admin]) {
-    const web = await webSignIn({ playwright }, testInfo, viewer);
+    const web = await webContext({ playwright }, testInfo, viewer);
     const token = await signIn(request, viewer.username, viewer.password);
 
     expectNotFound(await web.get(mira.proxy), `${viewer.username}: proxy`);

@@ -830,27 +830,30 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task SigningAndPushing_HaveTheTerminalToThemselves()
+    public async Task SigningAndWhatReachesOrigin_HaveTheTerminalToThemselves()
     {
         var lent = new List<bool>();
         repository.OnProgram = () => lent.Add(scripted.IsLent);
 
         await RunAsync(FirstVersion, Preselected, Works, Sign, NoNote, Publish);
 
-        lent.Should().Equal(true, true);
+        lent.Should().HaveCount(5, "it fetches master, the tags and the last release, signs and pushes").And.OnlyContain(isLent => isLent);
         scripted.IsLent.Should().BeFalse();
     }
 
     [Theory]
-    [InlineData("Set `X`.\n.\n\nThen restart.\n", ".\n")]
-    [InlineData("Set `X`.\n.\n\nThen restart.", "\n.\n")]
-    public async Task APastedNote_KeepsItsLines_AndEndsWithATypedFullStop(string pasted, string typed)
+    [InlineData("Set `X`.\n\nThen restart.\n", ".\n")]
+    [InlineData("Set `X`.\n\nThen restart.", "\n.\n")]
+    [InlineData("Set `X`.\n\nThen restart.\n.", "\n")]
+    [InlineData("Set `X`.\n\nThen restart.\n.\n", "\n")]
+    [InlineData("Set `X`.\n\nThen restart.\n.\nNot this.\n.\n", "\n")]
+    public async Task APastedNote_KeepsItsLines_AndEndsAtTheFirstFullStopAlone(string pasted, string typed)
     {
         Drafted();
 
         (await RunAsync("w", new ScriptedKeys.Paste(pasted), typed, Publish)).Should().Be(0);
 
-        repository.Notes.Should().Be("## Upgrade note\n\nSet `X`.\n.\n\nThen restart.\n\n## What's Changed\n");
+        repository.Notes.Should().Be("## Upgrade note\n\nSet `X`.\n\nThen restart.\n\n## What's Changed\n");
     }
 
     [Fact]

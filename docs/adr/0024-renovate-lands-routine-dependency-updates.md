@@ -40,5 +40,7 @@ Status: accepted (decided and designed on #658)
 - A merged Renovate PR that changes the UI measurement setup (`docs/mutation-testing.md`, "The UI"), such as a test-toolchain version, makes that master push re-measure every UI mutant; any other bump stays incremental.
 - Repository auto-merge is on. Only Renovate turns it on for a PR; `land.sh` merges without it.
 - The App's private key is an Actions secret.
+- Docker Hub refuses an anonymous caller its later pages of tags, and Renovate then drops the release times of all of them, so updates stay pending: `RENOVATE_DOCKER_MAX_PAGES` in `renovate.yml` stops before.
+- An image whose registry gives no release time needs the `timestamp-optional` rule in `renovate.json5`.
 - `engines` and a framework major's `TargetFramework` stay hand edits.
 - Renovate's restore runs on the newest .NET SDK, since its `dotnet` constraint takes only an exact version. A lock file entry that depends on the SDK would differ from CI's.

@@ -1,4 +1,3 @@
-using Anichron.Tools.MarkReady;
 using static Anichron.Tools.GhCli;
 
 namespace Anichron.Tools.Dod;
@@ -18,15 +17,14 @@ internal sealed class DodGitHubPort(GhCli gh) : IDodGitHub
     public async Task<Issue> IssueAsync(int number, CancellationToken ct)
     {
         var view = await gh.JsonAsync<IssueJson>(["issue", "view", Argument(number), "--json", "number,url,author,title,body,comments"], CamelCase, ct);
-        var author = view.Author?.Login ?? "";
-        var counts = author == AppLogin(ReadyMarker.Bot) || author == view.Url.Split('/')[3];
-        return new Issue(view.Number, author, counts, view.Title, view.Body, ToComments(view.Comments));
+        var author = view.Author?.Login;
+        return new Issue(view.Number, author ?? "", CountedWords.OfIssue(author, view.Url), view.Title, view.Body, ToComments(view.Comments));
     }
 
     public Task EditBodyAsync(int number, string body, CancellationToken ct) => gh.RunWithBodyAsync(["pr", "edit", Argument(number)], body, ct);
 
     private static List<Comment> ToComments(List<CommentJson> comments)
-        => [.. comments.Select(comment => new Comment(comment.Author?.Login ?? "", comment.AuthorAssociation == OwnerAssociation, comment.Body, comment.Url))];
+        => [.. comments.Select(comment => new Comment(comment.Author?.Login ?? "", CountedWords.OfComment(comment.AuthorAssociation), comment.Body, comment.Url))];
 
     private sealed record PullRequestJson(
         string HeadRefOid, string Title, string Body, List<CommentJson> Comments, List<IssueReference> ClosingIssuesReferences);

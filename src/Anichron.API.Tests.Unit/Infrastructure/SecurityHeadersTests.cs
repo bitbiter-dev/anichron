@@ -71,7 +71,7 @@ public sealed class SecurityHeadersTests
     {
         using var response = await SendAsync(HttpMethod.Get, path);
 
-        response.Headers.CacheControl?.NoStore.Should().NotBe(true);
+        (response.Headers.CacheControl?.NoStore).Should().NotBe(true);
     }
 
     [Theory]

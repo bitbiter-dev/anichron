@@ -121,6 +121,7 @@ internal sealed class StreamKeys : IKeys
 /// <summary>
 /// Keys from a terminal, one key press at a time; Ctrl-D ends the input. From its opening to its disposal the terminal
 /// marks where a paste starts and ends: a paste goes into a line and never ends it, and is no key where one is asked for.
+/// The shell a Ctrl-Z goes back to stops the marking, so the terminal is told again once the process goes on.
 /// </summary>
 internal sealed class TerminalKeys : IKeys, IAsyncDisposable
 {
@@ -131,6 +132,8 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
     private readonly TextWriter output;
     private readonly TimeProvider clock;
     private readonly KeyPresses presses;
+    private readonly IDisposable resumption;
+    private string marking = markPastes;
 
     private TerminalKeys(IConsole console, TextWriter output, TimeProvider clock)
     {
@@ -138,6 +141,7 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
         this.output = output;
         this.clock = clock;
         presses = new KeyPresses(console, clock);
+        resumption = console.OnResume(() => output.Write(marking));
     }
 
     /// <summary>Starts reading a terminal's keys.</summary>
@@ -147,11 +151,15 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
     public static async Task<TerminalKeys> OpenAsync(IConsole console, TextWriter output, TimeProvider clock)
     {
         var keys = new TerminalKeys(console, output, clock);
-        await keys.ShowAsync(markPastes);
+        await keys.SwitchMarkingAsync(markPastes);
         return keys;
     }
 
-    public async ValueTask DisposeAsync() => await ShowAsync(stopMarkingPastes);
+    public async ValueTask DisposeAsync()
+    {
+        resumption.Dispose();
+        await SwitchMarkingAsync(stopMarkingPastes);
+    }
 
     public async Task<Keystroke> ReadKeyAsync(TimeSpan? timeout, CancellationToken ct)
     {
@@ -170,14 +178,14 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
 
     public async Task<T> LendAsync<T>(Func<Task<T>> program)
     {
-        await ShowAsync(stopMarkingPastes);
+        await SwitchMarkingAsync(stopMarkingPastes);
         try
         {
             return await program();
         }
         finally
         {
-            await ShowAsync(markPastes);
+            await SwitchMarkingAsync(markPastes);
         }
     }
 
@@ -185,7 +193,7 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
     {
         while (true)
         {
-            await ShowAsync(editor.Draw(console.Width));
+            await ShowAsync(editor.Draw(console.Width, console.Height));
             var (pressed, pasted) = (await presses.NextAsync(null, ct))!.Value;
             var key = Keystroke.Of(pressed.KeyChar);
             if (pasted is not null)
@@ -199,7 +207,7 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
             else if (key.IsEnter || (key.IsEscape && canGoBack))
             {
                 editor.MoveToEnd();
-                await ShowAsync($"{editor.Draw(console.Width)}\n");
+                await ShowAsync($"{editor.Draw(console.Width, console.Height)}\n");
                 return new Line(editor.Text, key.IsEscape);
             }
             else
@@ -209,12 +217,22 @@ internal sealed class TerminalKeys : IKeys, IAsyncDisposable
         }
     }
 
+    private Task SwitchMarkingAsync(string to)
+    {
+        marking = to;
+        return ShowAsync(marking);
+    }
+
     private Task ShowAsync(string drawing) => output.WriteAsync(drawing.AsMemory(), CancellationToken.None);
 }
 
 /// <summary>The process's console.</summary>
 internal interface IConsole
 {
+    /// <summary>Calls back each time the process goes on after a stop, such as Ctrl-Z's, until what it returns is disposed.</summary>
+    /// <param name="resumed">What to call.</param>
+    IDisposable OnResume(Action resumed);
+
     bool IsInputRedirected { get; }
 
     bool IsOutputRedirected { get; }
@@ -225,6 +243,9 @@ internal interface IConsole
 
     /// <summary>Its columns.</summary>
     int Width { get; }
+
+    /// <summary>Its rows.</summary>
+    int Height { get; }
 
     ConsoleKeyInfo ReadKey();
 }

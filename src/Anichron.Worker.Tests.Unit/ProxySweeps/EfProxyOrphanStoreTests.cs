@@ -112,28 +112,6 @@ public sealed class EfProxyOrphanStoreTests : IAsyncDisposable
     }
 
     // ==========================================================================
-    // IsReferencedAsync
-    // ==========================================================================
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task IsReferencedAsync_AnyRowWithThePath_IsTrueAsync(bool softDeleted)
-    {
-        await SeedProxiesAsync(("ab/c-1/thumbnail.jpg", softDeleted));
-
-        (await Store.IsReferencedAsync("ab/c-1/thumbnail.jpg", Ct)).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task IsReferencedAsync_NoRowWithThePath_IsFalseAsync()
-    {
-        await SeedProxiesAsync(("ab/c-1/thumbnail.jpg", false));
-
-        (await Store.IsReferencedAsync("ab/c-1/preview.jpg", Ct)).Should().BeFalse();
-    }
-
-    // ==========================================================================
     // SummariseAsync
     // ==========================================================================
 

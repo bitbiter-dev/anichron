@@ -130,23 +130,8 @@ public sealed class AssetInteractionWriterTests
         new InteractionState(row.IsStarred, row.IsLiked, row.HiddenAt is not null).Should().Be(expected);
     }
 
-    private sealed class ConcurrentFirstWrite(Library library, string indexName, int losses = 1) : SaveChangesInterceptor
-    {
-        public int Saves { get; private set; }
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            Saves++;
-            if (Saves > losses)
-                return result;
-
-            await using var other = new AnichronDbContext(library.Options);
-            other.Interactions.Add(MirasRow(library, liked: true));
-            await other.SaveChangesAsync(cancellationToken);
-            throw DatabaseErrors.UniqueViolation(indexName);
-        }
-    }
+    private static ConcurrentFirstWrite LosingTo(Library library, string indexName, int losses = 1)
+        => new(library.Options, () => MirasRow(library, liked: true), indexName, losses);
 
     private static AssetInteraction MirasRow(Library library, bool starred = false, bool liked = false, bool hidden = false)
         => new()
@@ -307,7 +292,7 @@ public sealed class AssetInteractionWriterTests
     {
         await using var library = new Library();
         await library.SeedAsync();
-        var race = new ConcurrentFirstWrite(library, InteractionIndexNames.OnePerUserAndAsset);
+        var race = LosingTo(library, InteractionIndexNames.OnePerUserAndAsset);
 
         var state = await library.ApplyAsync(library.Mira, new InteractionChange(Starred: true, Liked: null, Hidden: null), race);
 
@@ -323,7 +308,7 @@ public sealed class AssetInteractionWriterTests
     {
         await using var library = new Library();
         await library.SeedAsync();
-        var race = new ConcurrentFirstWrite(library, InteractionIndexNames.OnePerUserAndAsset, losses: 2);
+        var race = LosingTo(library, InteractionIndexNames.OnePerUserAndAsset, losses: 2);
 
         var apply = () => library.ApplyAsync(library.Mira, new InteractionChange(Starred: true, Liked: null, Hidden: null), race);
 
@@ -336,7 +321,7 @@ public sealed class AssetInteractionWriterTests
     {
         await using var library = new Library();
         await library.SeedAsync();
-        var race = new ConcurrentFirstWrite(library, "ix_some_other_index");
+        var race = LosingTo(library, "ix_some_other_index");
 
         var apply = () => library.ApplyAsync(library.Mira, new InteractionChange(Starred: true, Liked: null, Hidden: null), race);
 
@@ -512,7 +497,7 @@ public sealed class AssetInteractionWriterTests
     {
         await using var library = new Library();
         await library.SeedAsync();
-        var race = new ConcurrentFirstWrite(library, InteractionIndexNames.OnePerUserAndAsset);
+        var race = LosingTo(library, InteractionIndexNames.OnePerUserAndAsset);
 
         var applied = await library.SetHiddenAsync(library.Mira, [library.Photo.Id, library.Sunset.Id], hidden: true, race);
 

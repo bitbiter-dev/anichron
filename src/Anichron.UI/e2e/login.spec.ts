@@ -1,15 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, disable, failSignInsUntil } from './accounts';
+import { createAccount, disable, failSignInsUntil, fillInSignIn } from './accounts';
 import { expect, test } from './test';
 import { homeHeading } from '../src/test/home';
 import { anyCount, text } from './locale';
 
-async function signIn(page: Page, usernameOrEmail: string, password: string) {
+async function signIn(page: Page, username: string, password: string) {
   await page.goto('/login');
-  await page.getByLabel(text('login.usernameOrEmail')).fill(usernameOrEmail);
-  await page.getByLabel(text('login.password')).fill(password);
-  await page.getByRole('button', { name: text('login.submit') }).click();
+  await fillInSignIn(page, { username, password });
 }
 
 test('a user signs in, lands on the signed-in page and stays signed in across a reload', async ({
@@ -37,9 +35,7 @@ test('a signed-out visitor signs in and returns to the requested page', async ({
 
   await page.goto('/?from=link');
   await expect(page).toHaveURL('/login?redirect=%2F%3Ffrom%3Dlink');
-  await page.getByLabel(text('login.usernameOrEmail')).fill(account.username);
-  await page.getByLabel(text('login.password')).fill(account.password);
-  await page.getByRole('button', { name: text('login.submit') }).click();
+  await fillInSignIn(page, account);
 
   await expect(page.getByRole('heading', homeHeading)).toBeVisible();
   await expect(page).toHaveURL('/?from=link');

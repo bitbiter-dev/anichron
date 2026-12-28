@@ -1,13 +1,6 @@
 import type { MotionValue } from 'motion/react';
 import type { FirstFinger } from './first-finger';
-import {
-  createTapGuard,
-  downSwipeOf,
-  lockPixels,
-  type Point,
-  sideSwipeOf,
-  type Swipe,
-} from './frames';
+import { axisOf, createTapGuard, downSwipeOf, type Point, sideSwipeOf, type Swipe } from './frames';
 import { listen } from './listen';
 
 const resistance = 0.2;
@@ -30,7 +23,7 @@ export type Sequence = Record<SequencePress, Press> & {
   keys?: Keys;
 };
 
-type Axis = 'x' | 'y';
+type Axis = NonNullable<ReturnType<typeof axisOf>>;
 
 function keyOf(sequence: Sequence, event: KeyboardEvent) {
   if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return undefined;
@@ -63,11 +56,6 @@ export function listenToInput(sequence: Sequence, finger: FirstFinger) {
   };
 }
 
-function lockOf({ x, y }: Point): Axis | null {
-  if (Math.max(Math.abs(x), Math.abs(y)) <= lockPixels) return null;
-  return Math.abs(x) > Math.abs(y) ? 'x' : 'y';
-}
-
 export function releaseOf(
   axis: Axis | null,
   offset: Point,
@@ -93,7 +81,7 @@ export function createGestures(sequence: Sequence) {
     },
     drag: (offset: Point) => {
       if (axis) return axis;
-      axis = lockOf(offset);
+      axis = axisOf(offset.x, offset.y);
       if (axis === 'x') sequence.drag();
       return axis;
     },

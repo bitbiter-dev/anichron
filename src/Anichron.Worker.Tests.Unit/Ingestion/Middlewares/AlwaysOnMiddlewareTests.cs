@@ -1,4 +1,3 @@
-using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Worker.Files;
@@ -6,6 +5,7 @@ using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Classification;
 using Anichron.Worker.Ingestion.Middlewares;
 using Anichron.Worker.Ingestion.Pipeline;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
 using System.IO.Abstractions;
@@ -26,10 +26,7 @@ public sealed class AlwaysOnMiddlewareTests
             "Classification" => new ClassificationMiddleware(
                 new IngestionClassifier(repository, Substitute.For<IOriginalFiles>()),
                 new LivePhotoPairer(null!, null!, new FakeLogger<LivePhotoPairer>()),
-                new KnownFileReconciler(
-                    new SeenInStorage(Substitute.For<IClock>(), fileSystem), repository,
-                    new StoredContent(repository, Substitute.For<IBurstRepository>(), new SeenInStorage(Substitute.For<IClock>(), fileSystem), new FakeLogger<StoredContent>()), Substitute.For<IGuidFactory>(),
-                    null!, new FakeLogger<KnownFileReconciler>()),
+                new IngestionParts(repository, fileSystem).Reconciler,
                 saver,
                 new FakeLogger<ClassificationMiddleware>()),
             "ContentHashing" => new ContentHashingMiddleware(),
