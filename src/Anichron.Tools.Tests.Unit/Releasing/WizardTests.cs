@@ -57,12 +57,15 @@ public sealed class WizardTests : IAsyncDisposable
         File.WriteAllText(Path.Combine(SshFolder, $"{name}.pub"), text + "\n");
     }
 
+    private ScriptedKeys scripted = new();
+
     private Task<int> RunAsync(params object[] keys) => RunSignalledAsync(timeline.Lifetime, keys);
 
     private async Task<int> RunSignalledAsync(CancellationToken signal, params object[] keys)
     {
         await using var writer = new StringWriter();
-        var seams = new ReleaseSeams(new ScriptedKeys(keys), writer, repository, repository, repository, timeline.Clock, ink);
+        scripted = new ScriptedKeys(keys);
+        var seams = new ReleaseSeams(scripted, writer, repository, repository, repository, timeline.Clock, ink);
         var code = await Dispatched.RunAsync(
             "release-wizard", ct => Wizard.RunAsync(home.Path, seams, ct), writer, signal);
         output = writer.ToString().ReplaceLineEndings("\n");
@@ -441,13 +444,13 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFloorReportWithAnIssueOrAGap_ShowsBoth_AndTakesAReason()
+    public async Task AFloorReportWithAFindingOrAGap_ShowsBoth_AndTakesAReason()
     {
         repository.Floor[1] = new FloorReport(Sha(2), ["home.scroll"], ["session.a", "session.b"]);
 
         await RunAsync(FirstVersion, "2\n", "seen\n");
 
-        output.Should().Contain("  hands-on checks on the floor simulator: an issue in home.scroll; no answer to session.a, session.b\n");
+        output.Should().Contain("  hands-on checks on the floor simulator: a finding in home.scroll; no answer to session.a, session.b\n");
         repository.Record.Floor!.Reason.Should().Be("seen");
     }
 
@@ -824,6 +827,30 @@ public sealed class WizardTests : IAsyncDisposable
             .And.Contain("above GitHub's list of changes:\n\n## Upgrade note\n\nSet `X`.\n\nThen restart.\n\n");
         repository.Notes.Should().Be("## Upgrade note\n\nSet `X`.\n\nThen restart.\n\n## What's Changed\n");
         repository.LastBody.Should().EndWith("- **Upgrade note:** \n\nSet `X`.\n\nThen restart.\n");
+    }
+
+    [Fact]
+    public async Task SigningAndPushing_HaveTheTerminalToThemselves()
+    {
+        var lent = new List<bool>();
+        repository.OnProgram = () => lent.Add(scripted.IsLent);
+
+        await RunAsync(FirstVersion, Preselected, Works, Sign, NoNote, Publish);
+
+        lent.Should().Equal(true, true);
+        scripted.IsLent.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Set `X`.\n.\n\nThen restart.\n", ".\n")]
+    [InlineData("Set `X`.\n.\n\nThen restart.", "\n.\n")]
+    public async Task APastedNote_KeepsItsLines_AndEndsWithATypedFullStop(string pasted, string typed)
+    {
+        Drafted();
+
+        (await RunAsync("w", new ScriptedKeys.Paste(pasted), typed, Publish)).Should().Be(0);
+
+        repository.Notes.Should().Be("## Upgrade note\n\nSet `X`.\n.\n\nThen restart.\n\n## What's Changed\n");
     }
 
     [Fact]

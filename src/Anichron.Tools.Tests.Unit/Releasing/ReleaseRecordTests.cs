@@ -79,13 +79,13 @@ public sealed class ReleaseRecordTests
 
     [Theory]
     [InlineData(0, 0, true, "")]
-    [InlineData(2, 0, false, "an issue in issue-0, issue-1")]
+    [InlineData(2, 0, false, "a finding in finding-0, finding-1")]
     [InlineData(0, 2, false, "no answer to check-0, check-1")]
-    [InlineData(1, 1, false, "an issue in issue-0; no answer to check-0")]
-    public void AFloorReport_NamesWhatKeepsItFromPassing(int issues, int unanswered, bool passed, string text)
+    [InlineData(1, 1, false, "a finding in finding-0; no answer to check-0")]
+    public void AFloorReport_NamesWhatKeepsItFromPassing(int findings, int unanswered, bool passed, string text)
     {
         var report = new FloorReport(
-            Sha(2), [.. Enumerable.Range(0, issues).Select(i => $"issue-{i}")], [.. Enumerable.Range(0, unanswered).Select(i => $"check-{i}")]);
+            Sha(2), [.. Enumerable.Range(0, findings).Select(i => $"finding-{i}")], [.. Enumerable.Range(0, unanswered).Select(i => $"check-{i}")]);
 
         report.Passed.Should().Be(passed);
         ReleaseRecord.Describe(report).Should().Be(text);

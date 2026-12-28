@@ -46,9 +46,6 @@ internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IRea
         var progress = Scope.Named(report.Scope) is { } scope
             ? new Selection(deviceId, scope, report.Areas, history) { CheckIds = report.Checks }.Progress(areas, report.AnsweredIds)
             : $"{report.Scope}: unknown scope";
-        var build = TestbedBuild.Services.Select(service => $"{service.Key} {Short(TestbedBuild.RevisionOf(report.Build, service.Key))}");
-        return $"started {report.Started}, {progress}, {string.Join(", ", build)}";
+        return $"started {report.Started}, {progress}, {TestbedBuild.Named(report.Build)}";
     }
-
-    private static string Short(string? revision) => revision is null ? "none" : string.Concat(revision.Take(7));
 }

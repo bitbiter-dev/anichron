@@ -24,20 +24,39 @@ internal sealed record Choice(char Key, string Label)
     /// <param name="seconds">From how many.</param>
     public static Choice Timer(int seconds) => new('t', "timer") { Seconds = seconds };
 
-    public bool Takes(Keystroke key) => IsEnter ? key.IsEnter : key.Key == Key;
+    /// <summary>Whether Esc chooses it too.</summary>
+    public bool TakesEscape { get; init; }
 
-    public override string ToString() => $"{(IsEnter ? "Enter" : Key.ToString())} {Label}";
+    public bool Takes(Keystroke key) => (IsEnter ? key.IsEnter : key.Key == Key) || (TakesEscape && key.IsEscape);
+
+    public string Drawn(Ink ink) => $"{ink.Strong(IsEnter ? "Enter" : Key.ToString())} {Label}";
 }
 
 /// <summary>What the wizard says and asks. A prompt that reads past the input's end quits.</summary>
 /// <param name="keys">The maintainer's keys and lines.</param>
 /// <param name="output">What the maintainer reads.</param>
 /// <param name="tick">How long a timer's second takes.</param>
-internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan tick)
+/// <param name="display">How it shows views and keys; <see cref="Display.Log"/> when <c>null</c>.</param>
+internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan tick, Display? display = null)
 {
+    private readonly Display display = display ?? Display.Log;
+
     public Task SayAsync(string text) => output.WriteAsync(text.AsMemory(), CancellationToken.None);
 
-    public async Task<string> AskAsync(string prompt, CancellationToken ct) => (await LineAsync(prompt, "", false, ct)).Text;
+    public Task ShowAsync(IEnumerable<Row> view) => SayAsync(display.Draw(view));
+
+    public Task<string> AskAsync(string prompt, CancellationToken ct) => AskAsync(prompt, "", ct);
+
+    /// <summary>Asks for a line that starts with <paramref name="preset"/>, to confirm or edit.</summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="preset">The text it starts with.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> AskAsync(string prompt, string preset, CancellationToken ct) => (await LineAsync(prompt, preset, false, ct)).Text;
+
+    /// <summary>Asks for a line, and returns the lines a paste made of it.</summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyList<string>> AskLinesAsync(string prompt, CancellationToken ct) => (await TypedAsync(prompt, "", false, ct)).Text.Split('\n');
 
     /// <summary>Asks for a line that starts with <paramref name="text"/> and that Esc leaves.</summary>
     /// <param name="prompt">The question.</param>
@@ -85,8 +104,8 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     /// <exception cref="QuitException"><see cref="Choice.Stop"/> was chosen.</exception>
     public async Task<Choice> ChooseAsync(string question, IReadOnlyList<Choice> choices, CancellationToken ct)
     {
-        var prompt = question + string.Join("  ", choices);
-        await SayAsync($"{prompt}> ");
+        var prompt = $"{display.Wrapped(question, choices.Select(choice => choice.Drawn(display.Ink)), "  ")}> ";
+        await SayAsync(prompt);
         Choice? chosen = null;
         while (chosen is null)
         {
@@ -102,7 +121,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     public Task<Choice> ChooseAsync(IReadOnlyList<Choice> choices, CancellationToken ct) => ChooseAsync("", choices, ct);
 
     /// <summary>Asks for files, line by line until an empty one. A line that names one not there or already given counts for nothing.</summary>
-    /// <remarks>A line that is itself a file's path, blanks and all, is that one file.</remarks>
+    /// <remarks>A line that is itself a file's path, blanks and all, is that one file; so is each line of a paste.</remarks>
     /// <param name="prompt">The question.</param>
     /// <param name="given">What each line starts with until one is taken.</param>
     /// <param name="home">The home folder a leading <c>~</c> stands for.</param>
@@ -113,20 +132,19 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
         var picked = new List<string>();
         while (true)
         {
-            var (answer, wentBack) = await EditAsync(prompt, given, ct);
-            var whole = answer.Trim();
-            var isFile = File.Exists(whole);
+            var (answer, wentBack) = await TypedAsync(prompt, given, true, ct);
+            var lines = answer.Split('\n');
             if (wentBack)
-                return (picked, $"{DraggedPaths.Join(picked)} {(isFile ? DraggedPaths.Join([whole]) : answer)}".Trim());
-            var paths = isFile ? [whole] : DraggedPaths.Split(answer, home);
+                return (picked, $"{DraggedPaths.Join(picked)} {string.Join(' ', lines.Select(line => File.Exists(line.Trim()) ? DraggedPaths.Join([line.Trim()]) : line))}".Trim());
+            var paths = lines.SelectMany(line => File.Exists(line.Trim()) ? [line.Trim()] : DraggedPaths.Split(line, home)).ToList();
             if (paths.Count == 0)
                 return (picked, null);
-            var line = new List<string>();
+            var taken = new List<string>();
             var bad = new List<string>();
             foreach (var path in paths)
             {
-                if (File.Exists(path) && !picked.Contains(path) && !line.Contains(path))
-                    line.Add(path);
+                if (File.Exists(path) && !picked.Contains(path) && !taken.Contains(path))
+                    taken.Add(path);
                 else
                     bad.Add(path);
             }
@@ -137,7 +155,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
             }
             else
             {
-                picked.AddRange(line);
+                picked.AddRange(taken);
                 given = "";
             }
         }
@@ -145,18 +163,33 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
 
     private async Task<Line> LineAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
     {
+        var line = await TypedAsync(prompt, text, canGoBack, ct);
+        return line.Text.Contains('\n')
+            ? line with { Text = string.Join(' ', line.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) }
+            : line;
+    }
+
+    private async Task<Line> TypedAsync(string prompt, string text, bool canGoBack, CancellationToken ct)
+    {
         await SayAsync($"{prompt} ");
         return await keys.ReadLineAsync($"{prompt[(prompt.LastIndexOf('\n') + 1)..]} ", text, canGoBack, ct) ?? throw new QuitException();
     }
 
     private static Choice? Taken(IReadOnlyList<Choice> choices, Keystroke key) => choices.FirstOrDefault(choice => choice.Takes(key));
 
+    /// <summary>Counts down on a row of its own; then rings and asks again.</summary>
+    /// <param name="prompt">The prompt it was started at.</param>
+    /// <param name="choices">The choices.</param>
+    /// <param name="timer">The one that started it, and starts it again.</param>
+    /// <param name="ct">A signal.</param>
+    /// <returns>The choice that ended it early; <c>null</c> when it ran out.</returns>
     private async Task<Choice?> CountDownAsync(string prompt, IReadOnlyList<Choice> choices, Choice timer, CancellationToken ct)
     {
+        await SayAsync($"{timer.Key}\n");
         var left = timer.Seconds;
         while (left > 0)
         {
-            await SayAsync($"\r\u001b[K{prompt}  {left}s left> ");
+            await SayAsync($"\r\u001b[K{left}s left> ");
             var key = await ReadAsync(tick, ct);
             var chosen = Taken(choices, key);
             if (key.TimedOut)
@@ -167,7 +200,7 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
                 return chosen;
         }
 
-        await SayAsync($"\r\u001b[K\a{prompt}> ");
+        await SayAsync($"\r\u001b[K\a{prompt}");
         return null;
     }
 

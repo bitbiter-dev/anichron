@@ -1,0 +1,6 @@
+One or more tests failed in the initial test run:
+	a page > shows its title
+		Error: no title
+    at page.test.tsx:4:2
+	a burst opens
+		Error: Test timed out in 20000ms.

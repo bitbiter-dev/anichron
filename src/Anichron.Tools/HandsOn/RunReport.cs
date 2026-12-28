@@ -9,11 +9,10 @@ namespace Anichron.Tools.HandsOn;
 internal static class AnswerKinds
 {
     public const string Ok = "ok";
-    public const string Issue = "issue";
-    public const string Note = "note";
+    public const string Finding = "finding";
     public const string Skip = "skip";
 
-    public static IReadOnlyList<string> All => [Ok, Issue, Note, Skip];
+    public static IReadOnlyList<string> All => [Ok, Finding, Skip];
 }
 
 /// <summary>What the maintainer answered.</summary>
@@ -26,11 +25,11 @@ internal sealed record Answer(string Kind)
     /// <summary>The reason of each check of a condition's pass that was skipped whole.</summary>
     public const string PassSkipped = "pass skipped";
 
-    public string? Seen { get; init; }
+    /// <summary>What is wrong; <c>null</c> on a finding that is the same as an earlier one.</summary>
+    public string? Finding { get; init; }
 
-    public string? Expected { get; init; }
-
-    public string? Note { get; init; }
+    /// <summary>The number of the finding this one repeats.</summary>
+    public int? SameAs { get; init; }
 
     public string? Reason { get; init; }
 }
@@ -58,17 +57,33 @@ internal sealed record Result(JsonObject Json)
 
     public string? Answer => (string?)Json["answer"];
 
-    public string? Seen => (string?)Json["seen"];
+    /// <summary>What is wrong, in a line; <c>null</c> on a finding that points to another.</summary>
+    public string? Finding => (string?)Json["finding"];
 
-    public string? Expected => (string?)Json["expected"];
+    /// <summary>The finding's number in its report; <c>null</c> on one that points to another.</summary>
+    public int? Number => (int?)Json["number"];
 
-    public string? Note => (string?)Json["note"];
+    /// <summary>What a finding is called on screen.</summary>
+    /// <param name="number">Its number.</param>
+    public static string NameOf(int number) => $"F{number}";
+
+    public bool IsNamed(string text) => Number is { } number && NameOf(number).Equals(text, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The number of the finding it repeats.</summary>
+    public int? SameAs => (int?)Json["sameAs"];
 
     public string? Reason => (string?)Json["reason"];
+
+    /// <summary>Whether it was skipped with its whole leg, and so never shown.</summary>
+    public bool IsSkippedWhole => Reason is HandsOn.Answer.AreaSkipped or HandsOn.Answer.PassSkipped;
 
     public string? Log => (string?)Json["log"];
 
     public IEnumerable<string> Images => (Json["images"]?.AsArray() ?? []).Select(image => (string)image!);
+
+    public JsonNode? Build => Json["build"];
+
+    public string? ShownAt => (string?)Json["shownAt"];
 
     public string? AnsweredAt => (string?)Json["answeredAt"];
 
@@ -81,15 +96,16 @@ internal sealed record Result(JsonObject Json)
     /// <summary>When the finding this result verifies was answered; <c>null</c> on a run's own result.</summary>
     public string? Verifies => (string?)Json["verifies"];
 
-    public bool IsFinding => Answer is AnswerKinds.Issue or AnswerKinds.Note;
+    public bool IsFinding => Answer == AnswerKinds.Finding;
 
-    public bool IsBlockingIssue => Answer == AnswerKinds.Issue && (bool)Json["blocking"]!;
+    /// <summary>Whether it is a finding on a blocking check, one that repeats another included.</summary>
+    public bool IsBlockingFinding => Answer == AnswerKinds.Finding && (bool)Json["blocking"]!;
 
-    /// <summary>A report's order: the blocking issues, the other issues, the rest.</summary>
+    /// <summary>A report's order: the blocking findings, the other findings, the rest.</summary>
     public int Order => Answer switch
     {
-        AnswerKinds.Issue when IsBlockingIssue => 0,
-        AnswerKinds.Issue => 1,
+        AnswerKinds.Finding when IsBlockingFinding => 0,
+        AnswerKinds.Finding => 1,
         _ => 2,
     };
 
@@ -112,20 +128,36 @@ internal sealed record Result(JsonObject Json)
             ["refs"] = RunReport.Listed(check.Refs),
             ["answer"] = answer.Kind,
         };
-        (string Name, string? Value)[] optional =
-        [
-            ("needs", check.Needs),
-            ("seen", answer.Seen), ("expected", answer.Expected), ("note", answer.Note), ("reason", answer.Reason),
-            ("shownAt", evidence?.ShownAt), ("log", evidence?.Log),
-        ];
-        foreach (var (name, value) in optional.Where(field => field.Value is not null))
-            json[name] = value;
-        if (evidence is { Images: { Count: > 0 } images })
-            json["images"] = RunReport.Listed(images);
+        var result = new Result(json);
+        result.Set(("needs", check.Needs));
+        result.Say(answer);
+        result.Set(("shownAt", evidence?.ShownAt), ("log", evidence?.Log));
+        result.Attach(evidence?.Images ?? []);
         json["knobs"] = status?["knobs"]?.DeepClone();
         json["build"] = status?["build"]?.DeepClone();
         json["answeredAt"] = at;
-        return new Result(json);
+        return result;
+    }
+
+    /// <summary>Puts in what an answer says beside its kind.</summary>
+    /// <param name="answer">The answer.</param>
+    public void Say(Answer answer) => Set(("finding", answer.Finding), ("sameAs", answer.SameAs), ("reason", answer.Reason));
+
+    /// <summary>Makes <paramref name="images"/> its images.</summary>
+    /// <param name="images">The images, relative to the report's folder.</param>
+    public void Attach(IReadOnlyList<string> images) => Set(("images", images.Count > 0 ? RunReport.Listed(images) : null));
+
+    /// <summary>Sets each field, or takes it out when it has no value.</summary>
+    /// <param name="fields">The fields.</param>
+    public void Set(params (string Name, JsonNode? Value)[] fields)
+    {
+        foreach (var (name, value) in fields)
+        {
+            if (value is null)
+                Json.Remove(name);
+            else
+                Json[name] = value;
+        }
     }
 }
 
@@ -167,6 +199,10 @@ internal sealed class RunReport(string path, JsonObject document)
     /// <summary>The file name of the report whose findings this one asks again; <c>null</c> for a run's own report.</summary>
     public string? Verifies => (string?)document["verifies"];
 
+    public string? Os => (string?)document["os"];
+
+    public string? Browser => (string?)document["browser"];
+
     public string? Started => (string?)document["started"];
 
     public JsonNode? Build => document["build"];
@@ -179,6 +215,9 @@ internal sealed class RunReport(string path, JsonObject document)
 
     /// <summary>How often each kind was answered, as a run's end says it.</summary>
     public string Counts => string.Join(", ", AnswerKinds.All.Select(kind => $"{Results.Count(result => result.Answer == kind)} {kind}"));
+
+    /// <summary>The findings with a line of their own, newest first.</summary>
+    public IEnumerable<Result> Findings => Results.Where(result => result.Number is not null).OrderByDescending(result => result.Number);
 
     private JsonArray ResultArray => document["results"]!.AsArray();
 
@@ -221,9 +260,27 @@ internal sealed class RunReport(string path, JsonObject document)
         Save();
     }
 
-    public void Remove(Result result)
+    /// <summary>Takes a result out, and puts <paramref name="by"/> in when it was answered anew.</summary>
+    /// <param name="old">The result.</param>
+    /// <param name="by">The new one.</param>
+    /// <returns>The images of the old one that belong to no result any more.</returns>
+    public IReadOnlyList<string> Replace(Result old, Result? by)
     {
-        ResultArray.Remove(result.Json);
+        ResultArray.Remove(old.Json);
+        var left = HandOver(old);
+        Add(by is null ? [] : [by]);
+        return left;
+    }
+
+    /// <summary>Changes what a result says and shows, and nothing else of it.</summary>
+    /// <param name="result">The result.</param>
+    /// <param name="answer">What it says, of the same kind.</param>
+    /// <param name="images">Its images.</param>
+    public void Change(Result result, Answer answer, IReadOnlyList<string> images)
+    {
+        result.Say(answer);
+        result.Attach(images);
+        Number(result);
         Save();
     }
 
@@ -247,6 +304,20 @@ internal sealed class RunReport(string path, JsonObject document)
             json["dropped"] = dropped;
         Save();
     }
+
+    /// <summary>Makes a finding one that repeats another; its images stay with whichever result keeps its line, or else with it.</summary>
+    /// <param name="result">The finding.</param>
+    /// <param name="answer">Which it repeats.</param>
+    public void Repeat(Result result, Answer answer)
+    {
+        result.Attach(HandOver(result));
+        result.Say(answer);
+        Save();
+    }
+
+    /// <summary>What a finding says, its own line or that of the one it repeats.</summary>
+    /// <param name="result">The finding.</param>
+    public string? LineOf(Result result) => result.SameAs is { } number ? Findings.ToDictionary(other => other.Number!.Value, other => other.Finding)[number] : result.Finding;
 
     /// <summary>Marks an area done, with the results of the checks it leaves unasked.</summary>
     /// <param name="areaId">The area.</param>
@@ -275,7 +346,40 @@ internal sealed class RunReport(string path, JsonObject document)
         File.Move($"{path}.part", path, overwrite: true);
     }
 
-    private void Insert(Result result) => ResultArray.Insert(Results.Count(other => other.Order <= result.Order), result.Json);
+    private void Insert(Result result)
+    {
+        Number(result);
+        ResultArray.Insert(Results.Count(other => other.Order <= result.Order), result.Json);
+    }
+
+    /// <summary>Gives a finding with a line of its own the next number, unless it has one.</summary>
+    /// <param name="result">The result.</param>
+    private void Number(Result result)
+    {
+        if (result.Finding is not null && result.Number is null)
+            result.Set(("number", (Findings.FirstOrDefault()?.Number ?? 0) + 1));
+    }
+
+    /// <summary>Moves a finding's line, number and images to the earliest that repeats it.</summary>
+    /// <param name="from">The finding.</param>
+    /// <returns>The images, when none repeats it.</returns>
+    private IReadOnlyList<string> HandOver(Result from)
+    {
+        var heir = from.Number is { } number
+            ? Results.Where(result => result.SameAs == number).MinBy(result => result.AnsweredAt, StringComparer.Ordinal)
+            : null;
+        if (heir is null)
+        {
+            from.Set(("number", null));
+            return [.. from.Images];
+        }
+
+        heir.Say(new Answer(AnswerKinds.Finding) { Finding = from.Finding });
+        heir.Set(("number", from.Number));
+        heir.Attach([.. heir.Images, .. from.Images]);
+        from.Set(("number", null));
+        return [];
+    }
 }
 
 /// <summary>The reports, a folder per device.</summary>

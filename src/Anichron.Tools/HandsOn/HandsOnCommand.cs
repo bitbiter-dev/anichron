@@ -10,7 +10,19 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="Testbed">The running testbed.</param>
 /// <param name="Git">The checkout.</param>
 /// <param name="Clock">Every timestamp and wait.</param>
-internal sealed record HandsOnSeams(IConsole Console, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock);
+/// <param name="Ink">Colours what it shows.</param>
+/// <param name="Terminal">The kind of terminal, as <c>TERM</c> names it.</param>
+internal sealed record HandsOnSeams(
+    IConsole Console, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock, Ink Ink, string? Terminal)
+{
+    /// <summary>Paints views in place where a person sits at a terminal that can, and colours only on one that can.</summary>
+    public Display Display
+        => new(Ink with { IsOn = Ink.IsOn && IsCapable }, IsCapable && !IsPiped ? () => Console.Width : null);
+
+    private bool IsCapable => Terminal is not (null or "" or "dumb");
+
+    private bool IsPiped => Console.IsInputRedirected || Console.IsOutputRedirected;
+}
 
 internal static class HandsOnCommand
 {
@@ -36,10 +48,6 @@ internal static class HandsOnCommand
             ["record", var report, var id, var answeredAt, "dropped", var reason] => RecordAsync(report, id, answeredAt, null, Reason(reason)),
             _ => throw new ToolStopException(usage, 2),
         };
-
-    private static Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, IReadOnlyList<string>? named, CancellationToken ct)
-        => Wizard.RunAsync(
-            settings, new WizardSeams(Keys(seams.Console, seams.Output, seams.Clock), seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock), named, ct);
 
     private static Task<int> RecordAsync(string report, string id, string answeredAt, int? issue, string? dropped)
     {
@@ -68,10 +76,14 @@ internal static class HandsOnCommand
         return 0;
     }
 
-    private static IKeys Keys(IConsole console, TextWriter output, TimeProvider clock)
+    private static async Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, IReadOnlyList<string>? named, CancellationToken ct)
     {
-        if (console.IsInputRedirected)
-            return new StreamKeys(console.In, clock);
-        return new TerminalKeys(console, output, clock);
+        if (seams.Console.IsInputRedirected)
+            return await RunAsync(new StreamKeys(seams.Console.In, seams.Output, seams.Clock));
+        await using var keys = await TerminalKeys.OpenAsync(seams.Console, seams.Output, seams.Clock);
+        return await RunAsync(keys);
+
+        Task<int> RunAsync(IKeys keys)
+            => Wizard.RunAsync(settings, new WizardSeams(keys, seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock, seams.Display), named, ct);
     }
 }

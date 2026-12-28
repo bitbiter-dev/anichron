@@ -10,11 +10,10 @@ internal sealed class LineEditor(string prompt, string text)
 {
     /// <summary>Moves on to the next row when the one before is full, where a terminal waits for one more character.</summary>
     private const string leaveFullRow = " \r";
-    private const char firstWide = '\u2e80';
+    private const char lineBreakSign = '⏎';
     private const char ctrlA = '\u0001';
     private const char ctrlE = '\u0005';
     private const char ctrlK = '\u000b';
-    private const char ctrlU = '\u0015';
     private const char ctrlW = '\u0017';
 
     private int cursor = text.Length;
@@ -25,6 +24,8 @@ internal sealed class LineEditor(string prompt, string text)
     private int Previous => Starts.LastOrDefault(start => start < cursor);
 
     private int Next => Starts.FirstOrDefault(start => start > cursor, Text.Length);
+
+    private string Shown => Text.Replace('\n', lineBreakSign);
 
     private int[] Starts => StringInfo.ParseCombiningCharacters(Text);
 
@@ -40,30 +41,10 @@ internal sealed class LineEditor(string prompt, string text)
     };
 
     private int WordStart
-    {
-        get
-        {
-            var at = cursor;
-            while (at > 0 && !IsInWord(Text[at - 1]))
-                at--;
-            while (at > 0 && IsInWord(Text[at - 1]))
-                at--;
-            return at;
-        }
-    }
+        => Starts.Where(start => start < cursor).Reverse().SkipWhile(start => !IsInWord(start)).TakeWhile(IsInWord).LastOrDefault();
 
     private int WordEnd
-    {
-        get
-        {
-            var at = cursor;
-            while (at < Text.Length && !IsInWord(Text[at]))
-                at++;
-            while (at < Text.Length && IsInWord(Text[at]))
-                at++;
-            return at;
-        }
-    }
+        => Starts.Where(start => start >= cursor).SkipWhile(start => !IsInWord(start)).SkipWhile(IsInWord).FirstOrDefault(Text.Length);
 
     /// <summary>Types, moves or deletes; a key that does none of them changes nothing.</summary>
     /// <param name="key">The key.</param>
@@ -75,6 +56,11 @@ internal sealed class LineEditor(string prompt, string text)
             PressCharacter(key.KeyChar, key.Modifiers.HasFlag(ConsoleModifiers.Alt));
     }
 
+    /// <summary>Puts a pasted text in, its line breaks as <c>\n</c> and its other control characters left out.</summary>
+    /// <param name="pasted">The text.</param>
+    public void Paste(string pasted)
+        => Insert(string.Concat(pasted.ReplaceLineEndings("\n").Replace('\t', ' ').Where(c => c == '\n' || !char.IsControl(c))));
+
     /// <summary>Puts the cursor after the text, to leave the line.</summary>
     public void MoveToEnd() => cursor = Text.Length;
 
@@ -82,9 +68,9 @@ internal sealed class LineEditor(string prompt, string text)
     /// <param name="width">The terminal's width, in columns.</param>
     public string Draw(int width)
     {
-        var (row, column) = After(prompt + Text[..cursor], width);
-        var lastRow = After(prompt + Text, width).Row;
-        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J").Append(prompt).Append(Text);
+        var (row, column) = After(prompt + Shown[..cursor], width);
+        var lastRow = After(prompt + Shown, width).Row;
+        var drawing = new StringBuilder(leaveFullRow).Append(Up(drawnRow ?? After(prompt, width).Row)).Append("\r\u001b[J").Append(prompt).Append(Shown);
         drawing.Append(leaveFullRow).Append(Up(lastRow - row)).Append(CultureInfo.InvariantCulture, $"\u001b[{column + 1}G");
         drawnRow = row;
         return drawing.ToString();
@@ -112,7 +98,7 @@ internal sealed class LineEditor(string prompt, string text)
             case ctrlK:
                 Delete(cursor, Text.Length);
                 break;
-            case ctrlU:
+            case Keystroke.CtrlU:
                 Delete(0, cursor);
                 break;
             case ctrlW:
@@ -123,13 +109,18 @@ internal sealed class LineEditor(string prompt, string text)
                 break;
             default:
                 if (!alt && !char.IsControl(character))
-                    Text = Text.Insert(cursor++, character.ToString());
+                    Insert(character.ToString());
                 break;
         }
     }
 
-    private static bool IsInWord(char character)
-        => char.IsLetterOrDigit(character) || char.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark;
+    private bool IsInWord(int start) => Rune.TryGetRuneAt(Text, start, out var first) && Rune.IsLetterOrDigit(first);
+
+    private void Insert(string typed)
+    {
+        Text = Text.Insert(cursor, typed);
+        cursor += typed.Length;
+    }
 
     private void Delete(int from, int to)
     {
@@ -145,10 +136,8 @@ internal sealed class LineEditor(string prompt, string text)
     private static (int Row, int Column) After(string shown, int width)
     {
         var (row, column) = (0, 0);
-        var elements = StringInfo.GetTextElementEnumerator(shown);
-        while (elements.MoveNext())
+        foreach (var cells in Columns.OfEach(shown))
         {
-            var cells = elements.GetTextElement()[0] >= firstWide ? 2 : 1;
             if (column + cells > width)
                 (row, column) = (row + 1, 0);
             column += cells;

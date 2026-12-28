@@ -32,7 +32,12 @@ beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
 });
 
-aroundEach((runTest, { task }) => asTest(task.fullTestName, runTest));
+const failures: unknown[] = [];
+
+aroundEach(async (runTest, { task }) => {
+  await asTest(task.fullTestName, runTest);
+  if (failures.length > 0) throw new AggregateError(failures.splice(0));
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -40,8 +45,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  let loop: Error | undefined;
-  let unhandled: Error | undefined;
   try {
     try {
       await settleRequests();
@@ -50,32 +53,32 @@ afterEach(async () => {
       stopApps();
     }
     await settleRequests();
-  } finally {
-    forgetQueryClients();
-    forgetPictures();
-    forgetSources();
-    forgetProxyAsks();
-    loop = forgetNoticeLoop();
-    resetIntersections();
-    document.documentElement.removeAttribute('lang');
-    document.documentElement.removeAttribute('data-theme');
-    document.documentElement.removeAttribute('style');
-    removeThemeColourTags();
-    localStorage.clear();
-    server.resetHandlers();
-    try {
-      settleMotionFrames();
-    } finally {
-      vi.useRealTimers();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      Reflect.deleteProperty(document, 'visibilityState');
-      Reflect.deleteProperty(document.documentElement, 'scrollHeight');
-      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
-      unhandled = forgetUnhandled();
-    }
+  } catch (error) {
+    failures.push(error);
   }
-  const failures = [loop, unhandled].filter((failure) => failure !== undefined);
-  if (failures.length > 0) throw new Error(failures.map((failure) => failure.message).join('\n\n'));
+  forgetQueryClients();
+  forgetPictures();
+  forgetSources();
+  forgetProxyAsks();
+  const loop = forgetNoticeLoop();
+  resetIntersections();
+  document.documentElement.removeAttribute('lang');
+  document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('style');
+  removeThemeColourTags();
+  localStorage.clear();
+  server.resetHandlers();
+  try {
+    settleMotionFrames();
+  } catch (error) {
+    failures.push(error);
+  }
+  vi.useRealTimers();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  Reflect.deleteProperty(document, 'visibilityState');
+  Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  failures.push(...[loop, forgetUnhandled()].filter((failure) => failure !== undefined));
 });
 
 afterAll(() => {
