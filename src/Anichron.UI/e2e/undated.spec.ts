@@ -48,8 +48,11 @@ test("a list's info button follows its title, its count ends the line, and its b
   const words = page.getByRole('dialog', { name: text('library.about') });
   await expect(words).toHaveText(text('undated.about'));
   const arrow = words.locator('xpath=..').locator('svg');
-  const { left, right } = await edgesOf(arrow);
-  expect((left + right) / 2).toBeCloseTo((icon.left + icon.right) / 2, 0);
+  const middle = async () => {
+    const { left, right } = await edgesOf(arrow);
+    return (left + right) / 2;
+  };
+  await expect.poll(middle).toBeCloseTo((icon.left + icon.right) / 2, 0);
   expect(await gapBetween(info.locator('svg'), arrow)).toBeGreaterThan(0);
   expect(await gapBetween(arrow, words)).toBeGreaterThan(0);
 });

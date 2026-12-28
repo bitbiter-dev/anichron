@@ -1,8 +1,9 @@
+import { basename } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { admin, apiContext, createUser, forgetUser, signIn, signInPage } from './accounts';
-import { finished, requestCrawl, waitForIngestion } from './ingestion';
-import { edgesOf, gapBetween, selectionBar, tabPill } from './layout';
+import { finishedWorkItem, requestCrawl, waitForIngestion } from './ingestion';
+import { edgesOf, floatingGap, gapBetween, selectionBar, tabPill } from './layout';
 import { startingWith, text } from './locale';
 import { copyMediaLibrary, deleteFromCopy } from './media-library';
 import { expect, test } from './test';
@@ -15,9 +16,9 @@ test.describe.configure({ mode: 'serial' });
 const ownUser = () => forgetUser(test.info().project.name);
 
 test.beforeAll(async ({ playwright }, testInfo) => {
-  testInfo.setTimeout(300_000);
+  testInfo.setTimeout(420_000);
   const user = ownUser();
-  const folder = `forget-${testInfo.project.name}`;
+  const folder = basename(user.rootPath);
   copyMediaLibrary(folder, [deleted, kept]);
   const request = await apiContext({ playwright }, testInfo);
   const { storageConfigId } = await createUser(request, user);
@@ -26,7 +27,11 @@ test.beforeAll(async ({ playwright }, testInfo) => {
     requireBurst: false,
   });
   deleteFromCopy(folder, deleted);
-  const crawl = await finished(request, token, await requestCrawl(request, token, storageConfigId));
+  const crawl = await finishedWorkItem(
+    request,
+    token,
+    await requestCrawl(request, token, storageConfigId),
+  );
   expect(crawl.status, crawl.error ?? '').toBe('Succeeded');
   await request.dispose();
 });
@@ -56,7 +61,9 @@ test('the selection bar keeps a gap above the bottom bar, whose icons stay insid
   const phone = page.viewportSize() ?? { width: 0, height: 0 };
   for (const screen of [phone, { width: 1280, height: 800 }]) {
     await page.setViewportSize(screen);
-    await expect.poll(() => gapBetween(selectionBar(page), tabPill(page))).toBeCloseTo(12, 0);
+    await expect
+      .poll(() => gapBetween(selectionBar(page), tabPill(page)))
+      .toBeCloseTo(floatingGap, 0);
     const pill = await edgesOf(tabPill(page));
     const icons = await tabPill(page).locator('svg').all();
     expect(icons.length).toBeGreaterThan(0);

@@ -1,9 +1,23 @@
 import type { Locator, Page } from '@playwright/test';
 
-export async function edgesOf(locator: Locator) {
+export const floatingGap = 12;
+
+export async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error('It has no box.');
-  const { x, y, width, height } = box;
+  return box;
+}
+
+export const textBounds = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { left, right, top, bottom } = range.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+
+export async function edgesOf(locator: Locator) {
+  const { x, y, width, height } = await boxOf(locator);
   return { left: x, right: x + width, top: y, bottom: y + height, width, height };
 }
 

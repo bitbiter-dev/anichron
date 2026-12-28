@@ -2,7 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { assetsOfDay, bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
-import { edgesOf, gapBetween, selectionBar, tabPill } from './layout';
+import { edgesOf, floatingGap, gapBetween, selectionBar, tabPill, textBounds } from './layout';
 import { hiddenName, memoryName, text } from './locale';
 import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
@@ -122,17 +122,10 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await page.reload();
   const empty = page.getByText(text('library.empty'));
   await expect(empty).toBeVisible();
-  const middle = await empty.evaluate((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const { left, right, top, bottom } = range.getBoundingClientRect();
-    return {
-      across: (left + right) / window.innerWidth,
-      down: (top + bottom) / window.innerHeight,
-    };
-  });
-  expect(middle.across).toBeCloseTo(1, 1);
-  expect(middle.down).toBeCloseTo(1, 1);
+  const { left, right, top, bottom } = await textBounds(empty);
+  const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  expect((left + right) / screen.width).toBeCloseTo(1, 1);
+  expect((top + bottom) / screen.height).toBeCloseTo(1, 1);
 
   await page.clock.setSystemTime(today);
   await openStory(page, kiteInStory);
@@ -192,8 +185,11 @@ test('a selection started by a long press and ended by going back leaves the scr
     await expect(control(text('cancel'))).toBeInViewport({ ratio: 1 });
     await expect(control(text('select.selectAll'))).toBeInViewport({ ratio: 1 });
     const topBar = page.getByRole('banner');
-    expect(await gapBetween(topBar, control(text('cancel')))).toBeGreaterThanOrEqual(0);
-    expect(await gapBetween(topBar, control(text('select.selectAll')))).toBeGreaterThanOrEqual(0);
+    for (const name of [text('cancel'), text('select.selectAll')]) {
+      const gap = await gapBetween(topBar, control(name));
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan((await edgesOf(control(name))).height);
+    }
     expect(await scrollY()).toBe(scrolled);
     await expectAccessible(page);
 
@@ -209,6 +205,7 @@ test('a toast from unhiding in the viewer sits above the bar of a selection star
   page,
   request,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await withDayHidden(request, async () => {
     await page.goto('/hidden');
     await page.locator('[data-index]').first().click();
@@ -224,7 +221,7 @@ test('a toast from unhiding in the viewer sits above the bar of a selection star
     await page.getByRole('checkbox').first().click();
 
     await expect(selectionBar(page)).toBeVisible();
-    await expect.poll(() => gapBetween(toast, selectionBar(page))).toBeGreaterThan(0);
+    await expect.poll(() => gapBetween(toast, selectionBar(page))).toBeCloseTo(floatingGap, 0);
     expect((await edgesOf(toast)).top).toBeGreaterThan(0);
   });
 });
@@ -233,6 +230,7 @@ test('two memories are unhidden together, with a toast above the bottom bar', as
   page,
   request,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await withDayHidden(request, async (count) => {
     await page.goto('/hidden');
     await page.getByRole('button', { name: text('select.select'), exact: true }).click();
@@ -253,6 +251,6 @@ test('two memories are unhidden together, with a toast above the bottom bar', as
       .filter({ hasText: text('hidden.unhiddenCount', { count: 2 }) });
     await expect(toast).toBeVisible();
     await expect(page.locator('[data-index]')).toHaveCount(count - 2);
-    await expect.poll(() => gapBetween(toast, tabPill(page))).toBeGreaterThan(0);
+    await expect.poll(() => gapBetween(toast, tabPill(page))).toBeCloseTo(floatingGap, 0);
   });
 });

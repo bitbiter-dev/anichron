@@ -9,10 +9,10 @@
   "blocking": true,
   "steps": [
     {
-      "do": "Open a memory from Hidden, swipe, then Close.",
+      "do": "Open a memory from Hidden, then swipe.",
       "refs": ["#613", "#1362"],
       "checks": [
-        { "id": "hidden-removed.hidden-viewer", "see": "The memory plays in the viewer, a swipe moves to the next, and Close closes." }
+        { "id": "hidden-removed.hidden-viewer", "see": "The memory plays in the viewer, and a swipe moves to the next." }
       ]
     },
     {

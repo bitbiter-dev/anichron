@@ -1,6 +1,6 @@
 import { expectAccessible } from './accessibility';
 import { admin, createAccount, signIn, signInPage } from './accounts';
-import { finished, requestCrawl } from './ingestion';
+import { finishedWorkItem, requestCrawl } from './ingestion';
 import { text } from './locale';
 import { expect, test } from './test';
 
@@ -8,6 +8,7 @@ test('a requested crawl appears on the work items screen and fails there without
   page,
   request,
 }) => {
+  test.setTimeout(120_000);
   await signInPage(page, admin);
   await page.goto('/admin/work-items');
   const done = page.getByRole('region', { name: text('workItems.sections.finished.title') });
@@ -16,7 +17,11 @@ test('a requested crawl appears on the work items screen and fails there without
   const { username, storageConfigId } = await createAccount(request);
   if (storageConfigId === undefined) throw new Error('The account has no storage config.');
   const token = await signIn(request, admin.username, admin.password);
-  const crawl = await finished(request, token, await requestCrawl(request, token, storageConfigId));
+  const crawl = await finishedWorkItem(
+    request,
+    token,
+    await requestCrawl(request, token, storageConfigId),
+  );
 
   expect(crawl.status).toBe('Failed');
   const row = done

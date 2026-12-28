@@ -1,6 +1,6 @@
 # E2E media
 
-`mira/` is the made-up library the E2E Worker ingests. Global setup also copies it into `run/`, once per browser project, for `../hide.spec.ts`, and `../forget.spec.ts` copies two of its photos there. Every file is synthetic: drawn shapes, ffmpeg test patterns and a sine tone. None of them is a real photo.
+`mira/` is the made-up library the E2E Worker ingests. Copies of it go into `run/` (`docs/architecture/ui-serving.md`, "Tests"). Every file is synthetic: drawn shapes, ffmpeg test patterns and a sine tone. None of them is a real photo.
 
 `make-media.py` writes it, with the testbed's drawing helpers, in the media generator image (`tools/media/README.md`, "The E2E library").
 

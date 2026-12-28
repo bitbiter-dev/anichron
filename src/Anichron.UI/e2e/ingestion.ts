@@ -102,7 +102,7 @@ export async function requestCrawl(
   return ((await response.json()) as WorkItem).id;
 }
 
-export async function finished(request: APIRequestContext, token: string, id: string) {
+export async function finishedWorkItem(request: APIRequestContext, token: string, id: string) {
   let item: WorkItem | undefined;
   await expect
     .poll(
@@ -110,6 +110,7 @@ export async function finished(request: APIRequestContext, token: string, id: st
         const response = await request.get(`/api/v1/admin/work-items/${id}`, {
           headers: bearer(token),
         });
+        if (response.status() !== 200) throw new Error(await response.text());
         item = (await response.json()) as WorkItem;
         return item.finishedAt;
       },
