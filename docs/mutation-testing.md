@@ -130,7 +130,7 @@ Every run of either script on this machine records what it did, so a change to t
 
 - `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`ReportMerge.cs`), names each undetected mutant in its summary and fails in its **last** step, so the summary and report still upload.
 - **A large run is split** into shards of whole files, a planned run each (ADR 0010). `RunShards.cs` says when, and which shard takes a file the plan missed. A `(changed tests)` run is never split: only Stryker knows its mutants.
-- The merge refuses inputs it cannot trust: a missing report, a file its own shard left out (`ShardedRuns.cs`), a file tested in two reports, a test id with two names, or differing schemas or thresholds.
+- The merge refuses inputs it cannot trust: a missing report, a file a run was asked to mutate and left out or does not list (`PlannedRuns.cs`), a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
 - Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` and `UI baseline sweep` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.

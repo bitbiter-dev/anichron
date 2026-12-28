@@ -21,17 +21,22 @@ internal sealed class RunShards(IMutationGit git, string src, MutationSetup setu
     {
         var later = Later(await MutatedAsync(project, ct));
         string[] all = ["--project", Path.GetFileName(project)];
-        return Entries(project, reason, later.Count == 0 ? all : [.. all, .. setup.Without(later.SelectMany(files => files))], later);
+        return Entries(project, reason, later.Count == 0 ? all : [.. all, .. setup.Without(later.SelectMany(files => files))], null, later);
     }
 
-    /// <summary>A scoped run. Its first shard names every file no other shard takes, those the listing left out included.</summary>
+    /// <summary>
+    /// A scoped run. Its first shard names every file no other shard takes, those the listing left out included, and has to
+    /// mutate only the listed ones.
+    /// </summary>
     /// <param name="project">The project.</param>
     /// <param name="files">The files it mutates, relative to <c>src/</c>.</param>
     /// <param name="ct">A signal.</param>
     public async Task<IReadOnlyList<PlanEntry>> ScopedAsync(string project, IReadOnlyCollection<string> files, CancellationToken ct)
     {
-        var later = Later((await MutatedAsync(project, ct)).Intersect(files));
-        return Entries(project, null, Sweep.Of(project, setup, files.Except(later.SelectMany(shard => shard))).Args, later);
+        var mutated = (await MutatedAsync(project, ct)).Intersect(files).ToList();
+        var later = Later(mutated);
+        var taken = later.SelectMany(shard => shard).ToList();
+        return Entries(project, null, Sweep.Of(project, setup, files.Except(taken)).Args, [.. mutated.Except(taken)], later);
     }
 
     private async Task<IEnumerable<string>> MutatedAsync(string project, CancellationToken ct)
@@ -47,12 +52,13 @@ internal sealed class RunShards(IMutationGit git, string src, MutationSetup setu
         return new FileEstimate(file, lines, lines);
     }
 
-    private List<PlanEntry> Entries(string project, string? reason, IReadOnlyList<string> first, IReadOnlyList<IReadOnlyList<string>> later)
+    private List<PlanEntry> Entries(
+        string project, string? reason, IReadOnlyList<string> first, IReadOnlyList<string>? mutates, IReadOnlyList<IReadOnlyList<string>> later)
     {
         var count = later.Count + 1;
         return
         [
-            PlanEntry.Of(project, later.Count == 0 ? null : $"1 of {count}", first, reason),
+            PlanEntry.Of(project, later.Count == 0 ? null : $"1 of {count}", first, reason, mutates),
             .. later.Select((files, index) => PlanEntry.Of(project, $"{index + 2} of {count}", Sweep.Of(project, setup, files).Args, reason, files)),
         ];
     }
