@@ -71,13 +71,17 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     }
 
     private static void TransformToSrgb(MagickImage image)
-        => ApplyProfile(
+    {
+        if (image.GetColorProfile() is { ColorSpace: not ColorSpace.CMYK })
+            image.RemoveProfile("icc");
+        ApplyProfile(
             () => image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB),
             () =>
             {
                 image.RemoveProfile("icc");
                 image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
             });
+    }
 
     private static void ApplyProfile(Action apply, Action? whenRefused = null)
     {

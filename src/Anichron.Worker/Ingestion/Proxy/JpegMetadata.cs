@@ -31,7 +31,7 @@ internal static class JpegMetadata
         while (JpegSegment.TryTake(ref rest, out var marker, out var length, out var body) && marker != JpegSegment.EndOfImage)
         {
             if (marker == app1 && body.StartsWith(EmbeddedOrientation.ExifHeader))
-                exif = body;
+                exif = exif.IsEmpty ? body : exif;
             else if (marker == app1 && body.StartsWith(xmpHeader))
                 xmp = body[xmpHeader.Length..];
             else if (marker == app13 && body.StartsWith(photoshopHeader))

@@ -85,8 +85,12 @@ public sealed class JpegMetadataTests
     }
 
     [Fact]
-    public void Strip_ExifAndXmp_GivesTheOrientationOfTheLastExif()
-        => JpegMetadata.Strip(Jpeg(Exif(3), Exif(6), Xmp(8), Picture)).Orientation.Should().Be(6);
+    public void Strip_ExifAndXmp_GivesTheOrientationOfTheFirstExif()
+        => JpegMetadata.Strip(Jpeg(Exif(3), Exif(6), Xmp(8), Picture)).Orientation.Should().Be(3);
+
+    [Fact]
+    public void Strip_AnEmptyExifAfterAnother_GivesTheOrientationOfTheFirst()
+        => JpegMetadata.Strip(Jpeg(Exif(3), Segment(0xE1, "Exif\0\0"u8.ToArray()), Picture)).Orientation.Should().Be(3);
 
     [Fact]
     public void Strip_OnlyXmp_GivesItsOrientation()

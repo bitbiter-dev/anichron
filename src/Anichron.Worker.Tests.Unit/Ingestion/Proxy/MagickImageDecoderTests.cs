@@ -494,6 +494,26 @@ public sealed class MagickImageDecoderTests
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), colour.R, colour.G, colour.B);
     }
 
+    [Theory]
+    [InlineData(MagickFormat.Jpeg)]
+    [InlineData(MagickFormat.Tiff)]
+    public async Task DecodeAsync_CmykPictureWithAnRgbProfile_ComesOutInSrgbAsOneWithoutAProfileAsync(MagickFormat format)
+    {
+        using var source = new MagickImage(CmykJpeg(tagged: false));
+        source.SetProfile(ColorProfiles.AdobeRGB1998);
+        source.ColorSpace.Should().Be(ColorSpace.CMYK);
+        source.Quality = 100;
+        var original = source.ToByteArray(format);
+        using var stored = new MagickImage(original);
+        stored.GetColorProfile()!.ColorSpace.Should().Be(ColorSpace.sRGB);
+
+        using var image = await DecodeAsync(original);
+
+        image.Pixels.ColorSpace.Should().Be(ColorSpace.sRGB);
+        image.Pixels.ProfileNames.Should().BeEmpty();
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xA0, 0x70, 0x50);
+    }
+
     [Fact]
     public void Upright_ImageItCannotNormalise_IsDisposed()
     {
