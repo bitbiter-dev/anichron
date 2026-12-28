@@ -109,8 +109,22 @@
       "command": ["pnpm", "e2e"],
       "targets": "files",
       "directory": "src/Anichron.UI",
+      "stack": true,
       "slot": "heavy",
-      "calls": [["pnpm", "e2e"], ["playwright", "test"]]
+      "calls": [
+        ["pnpm", "e2e"],
+        ["playwright", "test"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "up"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "create"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "start"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "restart"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "run"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "up"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "create"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "start"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "restart"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "run"]
+      ]
     },
     {
       "name": "mutation",

@@ -8,6 +8,9 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
 {
     private const string projectFile = ".csproj";
 
+    /// <summary>Whether it runs against the checkout's <see cref="E2EStack"/>.</summary>
+    public bool Stack { get; init; }
+
     /// <summary>The run of <paramref name="check"/> on what an agent named.</summary>
     /// <param name="check">The check.</param>
     /// <param name="fix">Whether it repairs instead of judging.</param>
@@ -37,7 +40,10 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
         return new CheckCall(
             [check.Command[0].Contains('/') ? Path.Combine(directory, check.Command[0]) : check.Command[0], .. check.Command.Skip(1), .. fix ? check.Fix! : check.Judge, .. scope, .. flags],
             directory,
-            scoped && check.Slot == Slot.Light ? Slot.None : check.Slot);
+            scoped && check.Slot == Slot.Light ? Slot.None : check.Slot)
+        {
+            Stack = check.Stack,
+        };
     }
 
     /// <summary>A named file or folder from where the check runs, a folder with the slash <c>dotnet format</c> knows it by.</summary>

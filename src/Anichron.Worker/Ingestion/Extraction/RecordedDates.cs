@@ -16,6 +16,9 @@ namespace Anichron.Worker.Ingestion.Extraction;
 /// <summary>Reads the recorded capture date from the sources of a media type, in ADR 0015's order; the first wins.</summary>
 internal static partial class RecordedDates
 {
+    /// <summary>The property of XMP's Photoshop namespace that holds the date.</summary>
+    internal const string XmpDateProperty = "DateCreated";
+
     private const int shortestXmpClock = 16;
     private const int iptcClock = 6;
 
@@ -67,7 +70,7 @@ internal static partial class RecordedDates
 
     private static RecordedDate? XmpDateCreated(IReadOnlyList<Directory> directories, ILogger logger)
     {
-        var raw = directories.OfType<XmpDirectory>().FirstOrDefault()?.XmpMeta?.GetPropertyString(XmpConstants.NsPhotoshop, "DateCreated");
+        var raw = directories.OfType<XmpDirectory>().FirstOrDefault()?.XmpMeta?.GetPropertyString(XmpConstants.NsPhotoshop, XmpDateProperty);
         if (raw is null)
             return null;
         if (Parsed(XmpDay, raw) is { } day)

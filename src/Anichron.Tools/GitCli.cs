@@ -38,6 +38,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<string> CommonDirectoryAsync(CancellationToken ct)
         => (await ReadAsync(["rev-parse", "--path-format=absolute", "--git-common-dir"], ct)).TrimEnd('\n');
 
+    /// <summary>The checkout's own git directory, an absolute path, which goes with a removed worktree.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> DirectoryAsync(CancellationToken ct)
+        => (await ReadAsync(["rev-parse", "--absolute-git-dir"], ct)).TrimEnd('\n');
+
     /// <summary>What the git config says for <paramref name="name"/>, or <c>null</c> when it is unset.</summary>
     /// <param name="name">The setting.</param>
     /// <param name="ct">A signal.</param>

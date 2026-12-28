@@ -6,7 +6,7 @@ type Schemas = components['schemas'];
 type WorkItemPage = Schemas['WorkItemPageDto'];
 
 const waitSeconds = 300;
-const logs = 'docker compose -f src/docker-compose.e2e.yml logs';
+const logs = "the stack's logs";
 
 async function itemsOf(
   request: APIRequestContext,
