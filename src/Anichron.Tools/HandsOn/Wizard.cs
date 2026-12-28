@@ -132,7 +132,7 @@ internal sealed partial class Wizard
         return resetFailed ? 1 : 0;
     }
 
-    private string ResumeHint(RunReport report) => $"Run scripts/hands-on.sh{planner.ArgumentsToResume(report)} again to resume {report.Path}.\n";
+    private string ResumeHint(RunReport report) => $"Run scripts/hands-on.sh{planner.ArgumentsToResume} again to resume {report.Path}.\n";
 
     private async Task WalkAsync(CancellationToken ct)
     {

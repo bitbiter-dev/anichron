@@ -8,8 +8,8 @@
 #
 # Without a check, runs every one that the change since origin/master selects,
 # uncommitted and untracked files included, and ends with the failures. With
-# one, runs that, on its targets (files from the caller's directory, or test
-# projects) and with its command's own flags. --fix repairs instead of judging.
+# one, runs that, on its targets (files or folders from the caller's directory, or
+# test projects) and with its command's own flags. --fix repairs, not judges.
 # How a run goes: Anichron.Tools.Verification (src/Anichron.Tools).
 #
 # Slots: git config anichron.lightSlots and anichron.heavySlots.

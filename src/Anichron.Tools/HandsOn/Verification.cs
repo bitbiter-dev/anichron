@@ -15,7 +15,7 @@ internal sealed class Verification(VerifyRequest request, PlanTools tools) : IRu
 
     public RunReport? Resumable { get; private set; }
 
-    public string ArgumentsToResume(RunReport report) => $" verify {Path.Combine(report.Folder, report.Verifies!)}{(request.All ? " --all" : "")}";
+    public string ArgumentsToResume => $" verify {Path.Combine(Resumable!.Folder, Resumable.Verifies!)}{(request.All ? " --all" : "")}";
 
     public async Task<RunPlan?> PlanAsync(CancellationToken ct)
     {

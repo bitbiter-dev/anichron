@@ -20,7 +20,7 @@ internal sealed class RunPlanner(IReadOnlyList<string>? named, PlanTools tools) 
 
     public RunReport? Resumable { get; private set; }
 
-    public string ArgumentsToResume(RunReport report) => "";
+    public string ArgumentsToResume => "";
 
     public async Task<RunPlan?> PlanAsync(CancellationToken ct)
     {

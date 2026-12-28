@@ -131,13 +131,13 @@ public sealed class FindingsTests
     [Fact]
     public void ASkippedVerification_ChangesAFinding_OnlyByWhatWasRecordedOnIt()
     {
-        var report = Report(Run, null, Result("a.carried", issue: 1), Result("a.recorded", issue: 1), Result("a.dropped", issue: 1), Result("a.corrected", issue: 5));
+        var report = Report(Run, null, Result("a.skipped-later", issue: 1), Result("a.recorded", issue: 1), Result("a.dropped", issue: 1), Result("a.corrected", issue: 5));
         var there = Report(
-            "2.json", Run, Result("a.carried", at: Late, issue: 9, verifies: Early), Result("a.recorded", at: Late, issue: 1, verifies: Early));
+            "2.json", Run, Result("a.skipped-later", at: Late, issue: 9, verifies: Early), Result("a.recorded", at: Late, issue: 1, verifies: Early));
         var skipped = Report(
             "3.json",
             Run,
-            Result("a.carried", "skip", Later, verifies: Early),
+            Result("a.skipped-later", "skip", Later, verifies: Early),
             Result("a.recorded", "skip", Later, issue: 9, verifies: Early),
             Result("a.dropped", "skip", Later, dropped: "no", verifies: Early),
             Result("a.corrected", "skip", Later, verifies: Early));

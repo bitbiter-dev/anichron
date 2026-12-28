@@ -14,8 +14,7 @@ internal interface IRunPlanner
     RunReport? Resumable { get; }
 
     /// <summary>What <c>scripts/hands-on.sh</c> takes to resume a report, each argument after a blank.</summary>
-    /// <param name="report">The report.</param>
-    string ArgumentsToResume(RunReport report);
+    string ArgumentsToResume { get; }
 
     /// <summary>Asks what it needs to, gets the testbed ready and plans; <c>null</c> when nothing is asked.</summary>
     /// <param name="ct">A signal.</param>

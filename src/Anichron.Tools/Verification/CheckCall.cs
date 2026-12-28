@@ -14,7 +14,7 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
     /// <summary>The run of <paramref name="check"/> on what an agent named.</summary>
     /// <param name="check">The check.</param>
     /// <param name="fix">Whether it repairs instead of judging.</param>
-    /// <param name="targets">Files, from <paramref name="caller"/>, or project folders under <c>src/</c>; none for everything.</param>
+    /// <param name="targets">Files, from <paramref name="caller"/>, or one project folder under <c>src/</c>; none for everything.</param>
     /// <param name="flags">The command's own flags, passed on unchanged.</param>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="caller">The directory the agent started from.</param>
@@ -30,13 +30,15 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
             throw new ToolStopException($"{check.Name} runs the unit tests; the integration tests are scripts/verify.sh {UnitTests.Integration}", 2);
 
         var directory = check.Directory is null ? root : Path.Combine(root, check.Directory);
+        string[] named = check.Targets == Targets.Files ? [.. targets.Select(target => Existing(target, directory, caller))] : [];
         var scope = (targets.Count, check.Targets) switch
         {
             (0, _) => check.All,
-            (_, Targets.Project) => targets.SelectMany(target => new[] { "--project", $"src/{ProjectOf(target)}" }),
-            _ => check.Files.Concat(targets.Select(target => Existing(target, directory, caller))),
+            (_, Targets.Project) => ["--project", $"src/{ProjectOf(targets[0])}"],
+            _ => check.Files.Concat(named),
         };
-        var scoped = flags.Any(flag => check.Selects.Contains(flag.Split('=')[0])) || (targets.Count > 0 && check.Targets == Targets.Files && targets.All(target => File.Exists(Path.Combine(caller, target))));
+        var namesOnlyFiles = named.Length > 0 && !named.Any(target => target.EndsWith('/'));
+        var scoped = flags.Any(flag => check.Selects.Contains(flag.Split('=')[0])) || namesOnlyFiles;
         return new CheckCall(
             [check.Command[0].Contains('/') ? Path.Combine(directory, check.Command[0]) : check.Command[0], .. check.Command.Skip(1), .. fix ? check.Fix! : check.Judge, .. scope, .. flags],
             directory,
