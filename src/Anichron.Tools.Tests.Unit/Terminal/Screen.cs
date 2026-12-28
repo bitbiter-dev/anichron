@@ -42,10 +42,7 @@ internal sealed partial class Screen(int width, int height = 24)
                 column = count - 1;
                 break;
             case "H":
-                (row, column) = (0, 0);
-                break;
-            case "J" when count == 2:
-                cells.ForEach(Array.Clear);
+                (row, column) = (top, 0);
                 break;
             case "J":
                 (row, column).Should().NotBe((top, 0), "tmux keeps a screen cleared from its first cell in its history");

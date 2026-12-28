@@ -15,7 +15,7 @@ internal sealed record Row(string Lead, string Text)
 /// <param name="Width">The terminal's width, in columns; <c>null</c> adds each view, unwrapped.</param>
 internal sealed record Display(Ink Ink, Func<int>? Width)
 {
-    private const string clear = "\u001b[H\u001b[2J";
+    private const string clear = $"\u001b[H{LineEditor.ClearFromRowStart}";
 
     /// <summary>Adds each view, without colours.</summary>
     public static Display Log => new(new Ink(false), null);
@@ -32,11 +32,11 @@ internal sealed record Display(Ink Ink, Func<int>? Width)
     public string Wrapped(string lead, IEnumerable<string> units, string gap)
     {
         var width = Width?.Invoke() ?? int.MaxValue;
-        var start = Columns.OfEach(lead).Sum();
+        var start = Columns.OfEach(lead).Sum(each => each.Columns);
         var (text, column) = (new StringBuilder(lead), start);
         foreach (var unit in units)
         {
-            var cells = Columns.OfEach(unit).Sum();
+            var cells = Columns.OfEach(unit).Sum(each => each.Columns);
             if (column > start)
             {
                 var fits = column + gap.Length + cells <= width;

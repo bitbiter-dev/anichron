@@ -28,5 +28,5 @@ public sealed class DisplayTests
 
     [Fact]
     public void ATerminal_IsClearedForEachView()
-        => new Display(new Ink(false), () => 80).Draw([new Row("Do ", "a")]).Should().Be("\u001b[H\u001b[2JDo a\n");
+        => new Display(new Ink(false), () => 80).Draw([new Row("Do ", "a")]).Should().Be("\u001b[H\r \u001b[J\rDo a\n");
 }
