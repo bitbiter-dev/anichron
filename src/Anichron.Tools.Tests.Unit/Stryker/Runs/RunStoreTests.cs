@@ -19,7 +19,7 @@ public sealed class RunStoreTests : IDisposable
             [
                 new MutationStep(
                     "App", MutationStep.Mutation, null, ["src/App/Foo.cs"], "f00d", [new Phase("build", 1.5)], 3.5,
-                    [new MachineSample(15, "heavy", 2.5, 1)], [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2)], 0),
+                    [new MachineSample(15, "heavy", 2.5, 1)], [new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2, KillerSets: new KillerSets("5ca1e", [["src/App.Tests.Unit/FooTests.cs"]]))], 0),
             ]);
 
     [Fact]
@@ -112,6 +112,18 @@ public sealed class RunStoreTests : IDisposable
         File.WriteAllText(file, record.ToJsonString());
 
         store.Read().Should().BeEquivalentTo(new RecordedRuns([Run(4)], 0));
+    }
+
+    [Fact]
+    public void AResultFromBeforeItsKillerSetsWereRecorded_IsStillRead()
+    {
+        store.Save(Run(4));
+        var file = Directory.EnumerateFiles(Folder).Single();
+        var record = JsonNode.Parse(File.ReadAllText(file))!;
+        record["steps"]![0]!["results"]![0]!.AsObject().Remove("killerSets").Should().BeTrue();
+        File.WriteAllText(file, record.ToJsonString());
+
+        store.Read().Runs.Should().ContainSingle().Which.Steps[0].Results.Should().Equal(new FileResult("src/App/Foo.cs", 1, 0, 0, 0, 0, 2));
     }
 
     [Fact]

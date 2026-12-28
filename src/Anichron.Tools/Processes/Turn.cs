@@ -1,0 +1,53 @@
+namespace Anichron.Tools.Processes;
+
+/// <summary>How long a run holds a machine lock.</summary>
+internal enum TurnKind
+{
+    /// <summary>Minutes: goes ahead of a sweep that has not waited <see cref="TurnOrder.SweepLimit"/>.</summary>
+    Short = 0,
+
+    /// <summary>A whole project's mutation run.</summary>
+    Sweep = 1,
+}
+
+/// <summary>What a run in a <see cref="LockQueue"/> says about itself.</summary>
+/// <param name="Owner">Its process, as a ticket names it.</param>
+/// <param name="Kind">How long it holds the lock.</param>
+/// <param name="Arrived">When it joined the queue.</param>
+/// <param name="Labelled">Whether its issue or PR has the label <see cref="SkipsQueueLabel.Name"/>.</param>
+internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived, bool Labelled)
+{
+    public DateTimeOffset OvertakenUntil => Arrived + TurnOrder.SweepLimit;
+}
+
+/// <summary>The order in which waiting runs are served.</summary>
+internal static class TurnOrder
+{
+    /// <summary>The longest short runs overtake a sweep.</summary>
+    public static TimeSpan SweepLimit => TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Labelled runs, then the others; within each, sweeps past <see cref="SweepLimit"/>, short runs, other sweeps,
+    /// each by arrival.
+    /// </summary>
+    /// <param name="waiting">The waiting runs.</param>
+    /// <param name="now">The time.</param>
+    public static IReadOnlyList<Turn> Sort(IEnumerable<Turn> waiting, DateTimeOffset now)
+        => [.. waiting.OrderByDescending(turn => turn.Labelled).ThenBy(turn => Rank(turn, now)).ThenBy(turn => turn.Arrived)];
+
+    /// <summary>The time until a waiting run looks again: <paramref name="poll"/>, or less when its sweep's limit comes first.</summary>
+    /// <param name="turn">The run.</param>
+    /// <param name="poll">The time between looks.</param>
+    /// <param name="now">The time.</param>
+    public static TimeSpan NextLook(Turn turn, TimeSpan poll, DateTimeOffset now)
+        => turn.Kind == TurnKind.Sweep
+            ? new[] { poll, turn.OvertakenUntil - now }.Where(wait => wait > TimeSpan.Zero).Min()
+            : poll;
+
+    private static int Rank(Turn turn, DateTimeOffset now) => turn.Kind switch
+    {
+        TurnKind.Sweep when now >= turn.OvertakenUntil => 0,
+        TurnKind.Short => 1,
+        _ => 2,
+    };
+}

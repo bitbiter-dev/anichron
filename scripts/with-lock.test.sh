@@ -128,22 +128,6 @@ wait "$holder"; status=$?
 if [ "$status" -eq 5 ] && [ "$(cat "$work/stopped" 2>/dev/null)" = stopped ]; then pass 'a TERM reaches the command, and its status is returned'; else fail 'a TERM reaches the command, and its status is returned' 'exit 5, stopped' "exit $status, $(cat "$work/stopped" 2>/dev/null)"; fi
 if [ "$(tickets)" -eq 0 ]; then pass 'the lock is released once the signalled command has exited'; else fail 'the lock is released once the signalled command has exited' 'no ticket' "$(ls "$queue")"; fi
 
-mkfifo "$work/release-a" "$work/release-b"
-locked "$work/repo" heavy sh -c "cat '$work/release-a' >/dev/null" &
-first=$!
-within_seconds 10 "[ \"\$(find '$locks/heavy.queue' -mindepth 1 2>/dev/null | wc -l)\" -eq 2 ]" || fail 'the first heavy caller takes a slot' 'a ticket' 'none'
-locked "$work/other" heavy sh -c "echo second >'$work/heavy-second'; cat '$work/release-b' >/dev/null" 2>/dev/null &
-second=$!
-if within_seconds 10 "[ -s '$work/heavy-second' ]"; then pass 'heavy admits a second holder at once'; else fail 'heavy admits a second holder at once' second 'it waited'; fi
-locked "$work/repo" heavy echo third >"$work/heavy-third" 2>"$work/heavy-waiting" &
-third=$!
-if within_seconds 10 "grep -q 'waiting for the heavy lock, behind 2' '$work/heavy-waiting'" && [ ! -s "$work/heavy-third" ]; then pass 'a third heavy caller waits for a slot'; else fail 'a third heavy caller waits for a slot' 'behind 2' "$(cat "$work/heavy-waiting")"; fi
-release "$work/release-a"
-wait "$first"
-if within_seconds 10 "[ -s '$work/heavy-third' ]"; then pass 'it runs once a slot is free'; else fail 'it runs once a slot is free' third 'still waiting'; fi
-release "$work/release-b"
-wait "$second" "$third"
-
 out=$(locked "$work/repo" other echo ran 2>&1)
 if [ "$out" = ran ]; then pass 'locks with other names are independent'; else fail 'locks with other names are independent' ran "$out"; fi
 

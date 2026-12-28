@@ -66,6 +66,24 @@ export async function signIn(
   return (await session(request, usernameOrEmail, password)).accessToken;
 }
 
+export async function webSignIn(request: APIRequestContext, { username, password }: Credentials) {
+  const response = await request.post('/api/v1/auth/login', {
+    data: { usernameOrEmail: username, password },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+export async function assetsOfDay(request: APIRequestContext, token: string) {
+  const day = await request.get('/api/v1/flashbacks/on-this-day', {
+    headers: bearer(token),
+    params: { date: mediaDay },
+  });
+  expect(day.status(), await day.text()).toBe(200);
+  return ((await day.json()) as components['schemas']['OnThisDayDto']).years.flatMap(
+    (year) => year.assets,
+  );
+}
+
 export async function fillInSignIn(page: Page, { username, password }: Credentials) {
   await page.getByLabel(text('login.usernameOrEmail')).fill(username);
   await page.getByLabel(text('login.password')).fill(password);

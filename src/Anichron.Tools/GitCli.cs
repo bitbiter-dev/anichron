@@ -38,6 +38,18 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<string> CommonDirectoryAsync(CancellationToken ct)
         => (await ReadAsync(["rev-parse", "--path-format=absolute", "--git-common-dir"], ct)).TrimEnd('\n');
 
+    /// <summary>What the git config says for <paramref name="name"/>, or <c>null</c> when it is unset.</summary>
+    /// <param name="name">The setting.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="GitException">The config cannot be read.</exception>
+    public async Task<string?> SettingAsync(string name, CancellationToken ct)
+        => await GitAsync(["config", "--get", name], ct) switch
+        {
+            { ExitCode: 0 } result => result.StandardOutput.TrimEnd('\n'),
+            { ExitCode: 1 } => null,
+            var result => throw new GitException($"git config failed: {result.StandardError.TrimEnd()}"),
+        };
+
     public async Task<string> HeadAsync(CancellationToken ct) => (await ReadAsync(["rev-parse", "HEAD"], ct)).TrimEnd();
 
     public async Task<string> HeadTreeAsync(CancellationToken ct) => (await ReadAsync(["rev-parse", "HEAD^{tree}"], ct)).TrimEnd();
