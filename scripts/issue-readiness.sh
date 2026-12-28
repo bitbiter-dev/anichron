@@ -27,30 +27,43 @@ grep -q '^epic:' <<<"$labels" && exit 0
 own=$(jq '(.author.login // "") as $author | $author != "" and ($author == "app/github-actions" or $author == ((.url // "") | split("/")[3]))' <<<"$issue")
 
 missing=$(jq -r --argjson own "$own" '
-  def marker: "^(?:[ \\t>]|(?:[-*+]|[0-9]+[.)]|\\[[ xX]\\])(?=[ \\t]|$))*";
+  def item: "(?:[-*+]|[0-9]+[.)])";
+  def marker: "^(?:[ \\t>]|(?:" + item + "|\\[[ xX]\\])(?=[ \\t]|$))*";
   def heading: marker + "(?:#{1,6}(?:[ \\t]|$)|<h[1-6]\\b)";
   def rule: "^[ \\t]*([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$";
-  def labelled: marker + "(?<e>[*]{1,3}|_{1,3})(?=\\S)(?:(?!\\k<e>).)+?(?::[ \\t*_]*\\k<e>|\\k<e>[ \\t]*:)";
+  def labelled: marker + "[^\\p{L}\\p{N}*_`]*(?<e>[*]{2,3}|_{2,3}|[*_](?=\\S))(?:(?!\\k<e>).)+?(?::[ \\t*_]*\\k<e>|\\k<e>[ \\t]*:)";
   def brief_field: marker + "(?<e>[*]{1,3}|_{1,3})(?:category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?[ \\t]*\\k<e>";
+  def code_span: "(?<code>(?<!`)(?<ticks>`+)(?!`)[^\\n]+?(?<!`)\\k<ticks>(?!`))";
 
-  # Only what shows as text of its own. A code fence and the footer leave a rule,
-  # an underlined heading an empty one; code keeps all but a whole comment.
+  def fences_and_comments_dropped:
+    gsub("(?m)(?<fence>" + marker + "(?<ticked>`{3,}(?=[^`\\n]*$)|~{3,})[^\\n]*(?:\\n[\\s\\S]*?(?:^[ \\t>]*\\k<ticked>[`~]*[ \\t]*$|\\z)|\\z))"
+      + "|" + code_span
+      + "|<!--[\\s\\S]*?(?:-->|\\z)";
+      if .fence then "***" else (.code // "" | gsub("<!--.*?-->"; "")) end);
+
+  def markup_dropped:
+    gsub("(?m)" + code_span
+      + "|</?(?:(?<bold>b|strong)|(?<italic>i|em))(?:\\s[^<>]*)?>"
+      + "|(?<heading><h[1-6]\\b)[^<>]*>"
+      + "|</?[a-z][a-z0-9-]*(?:\\s(?:\"[^\"]*\"|[^<>\"])*)?/?>|<[!?][^<>]*>"
+      + "|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);"
+      + "|!\\[[^\\]\\n]*\\]\\((?:\\([^()\\n]*\\)|[^()\\n])*\\)"
+      + "|^[ \\t>]*\\[[^\\]\\n]+\\]:[^\\n]*$";
+      .code // (if .heading then "\(.heading)>" elif .bold then "__" elif .italic then "_" else "" end); "i")
+    | gsub("\\[\\s*\\]\\([^)\\n]*\\)"; "");
+
+  def footer_dropped:
+    gsub("(?m)(?:^[ ]{0,3}-{3,}[ \\t]*\\n\\s*)?^[^\\p{L}\\p{N}\\n]*Generated with \\[?Claude Code[^\\n]*$"; "***"; "i");
+
+  # An underlined heading over nothing is text above a rule.
+  def underlined_headings_emptied:
+    gsub("(?m)^(?![ \\t]*(?:[>#*_|+-]|[0-9]+[.)]))[^\\n]*\\S[^\\n]*\\n[ ]{0,3}(?:=+|-+)[ \\t]*$(?!\\s*(?:#|\\z))"; "## ");
+
   def visible:
-    gsub("\\r\\n?"; "\n")
-    | gsub("(?m)(?<fence>^[ \\t>]*(?:(?:[-*+]|[0-9]+[.)])[ \\t]+)*(?<f>`{3,}(?=[^`\\n]*$)|~{3,})[^\\n]*(?:\\n[\\s\\S]*?(?:^[ \\t>]*\\k<f>[`~]*[ \\t]*$|\\z)|\\z))"
-        + "|(?<code>(?<!`)(?<t>`+)(?!`)[^\\n]+?(?<!`)\\k<t>(?!`))"
-        + "|<!--[\\s\\S]*?(?:-->|\\z)";
-        if .fence then "***" else (.code // "" | gsub("<!--.*?-->"; "")) end)
-    | gsub("(?m)(?<code>(?<!`)(?<t>`+)(?!`)[^\\n]+?(?<!`)\\k<t>(?!`))"
-        + "|</?(?:(?<bold>b|strong)|(?<italic>i|em))>"
-        + "|(?<h><h[1-6]\\b)[^<>]*>"
-        + "|</?[a-z][a-z0-9-]*(?:\\s[^<>]*)?/?>|<[!?][^<>]*>"
-        + "|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);"
-        + "|!\\[[^\\]\\n]*\\]\\([^)\\n]*\\)|\\[\\s*\\]\\([^)\\n]*\\)"
-        + "|^[ \\t>]*\\[[^\\]\\n]+\\]:[^\\n]*$";
-        .code // (if .h then "\(.h)>" elif .bold then "**" elif .italic then "*" else "" end); "i")
-    | gsub("(?m)^[^\\p{L}\\p{N}\\n]*Generated with \\[?Claude Code[^\\n]*$"; "***"; "i")
-    | gsub("(?m)^(?![ \\t]*(?:[>#*_|+-]|[0-9]+[.)]))[^\\n]*\\S[^\\n]*\\n[ ]{0,3}(?:=+|-+)[ \\t]*$"; "## ");
+    gsub("\\r\\n?"; "\n") | fences_and_comments_dropped | markup_dropped | footer_dropped | underlined_headings_emptied;
+
+  def ends_field: test(heading; "i") or test(rule) or test(labelled) or test(brief_field; "i");
+  def goes_on_with_list: test("^[ \\t]*" + item + "[ \\t]|^[ \\t]{2,}\\S");
 
   def take($line):
     if .in == "section" then
@@ -58,25 +71,23 @@ missing=$(jq -r --argjson own "$own" '
       elif $line | test(heading) then .
       else .lines += [$line] end
     elif .in == "field" then
-      if $line | test("^[ \\t>]*$") then .gap = .started
-      elif ($line | test(heading; "i") or test(rule) or test(labelled) or test(brief_field; "i"))
-        or (.gap and ((.list and ($line | test("^[ \\t]*(?:[-*+]|[0-9]+[.)])[ \\t]|^[ \\t]{2,}\\S"))) | not)) then .in = null
+      if $line | test("^[ \\t>]*$") then .after_blank = .started
+      elif ($line | ends_field) then .in = null
+      elif .after_blank and ((.list and ($line | goes_on_with_list)) | not) then .in = null
       else
-        (if .started then . else .started = true | .list = ($line | test("^[ \\t>]*(?:[-*+]|[0-9]+[.)])(?:[ \\t]|$)")) end)
-        | .gap = false | .lines += [$line]
+        (if .started then . else .started = true | .list = ($line | test("^[ \\t>]*" + item + "(?:[ \\t]|$)")) end)
+        | .after_blank = false | .lines += [$line]
       end
     else . end;
 
-  # The lines of every `## <name>` section and `**<name>:**` field. A section
-  # runs to the next `##` heading or brief field. A field is the text on its
-  # line, or else the paragraph or list directly below it.
+  # The lines of every `## <name>` section and `**<name>:**` field.
   def part($name):
     "^##[ \\t]+\($name):?[ \\t]*$" as $section
     | "^[ \\t]*(?:(?:[-*+]|[0-9]+[.])[ \\t]+)?[*]{2}\($name):?[*]{2}:?" as $field
     | reduce (split("\n")[]) as $line ({in: null, lines: []};
         if $line | test($section; "i") then .in = "section"
         elif $line | test($field; "i") then
-          . + {in: "field", started: false, list: false, gap: false} | take($line | sub($field; ""; "i"))
+          . + {in: "field", started: false, list: false, after_blank: false} | take($line | sub($field; ""; "i"))
         else take($line) end)
     | .lines;
 

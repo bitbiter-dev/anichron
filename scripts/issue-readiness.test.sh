@@ -192,6 +192,10 @@ _Blocked by_: #5
 **_Blocked by:_** #5
 **Blocked by** : #5
 <b>Blocked by:</b> #5
+<b class="x">Blocked by:</b> #5
+** Blocked by:** #5
+~~**Blocked by:**~~ #5
+⚠️ **Blocked by:** #5
 LINES
 while IFS= read -r nothing; do
   check "a requirement of only '$nothing' is missing" 1 'Requirement' \
@@ -208,6 +212,9 @@ done <<'NOTHING'
 `` <!-- fill in --> ``
 ![fill in](https://example.org/a.png)
 [](https://example.org)
+[![Build](https://example.org/a.png)](https://example.org)
+![fill in](https://example.org/a_(1).png)
+<img alt="a > b" src="x">
 - [x]
 1.
 🤖
@@ -219,6 +226,7 @@ refused 'an underlined heading' $'Blocked by\n---\nThe export.'
 refused 'a quoted heading' $'> ### Blocked by\n> The export.'
 refused 'an empty code fence' "$fence"$'text\n'"$fence"
 refused 'a code fence' "$fence"$'text\nThe player stops.\n'"$fence"
+refused 'a code fence in a checkbox' $'- [ ] '"$fence"$'\nThe player stops.\n'"$fence"
 refused 'a tilde fence' $'~~~\nThe player stops.\n~~~'
 refused 'a fence that holds a shorter one' "$fence"$'`\n'"$fence"$'\nThe player stops.\n'"$fence"$'`'
 refused 'an unclosed code fence' "$fence"$'\nThe player stops.'
@@ -252,6 +260,19 @@ The player stops.
 Der Spieler hält an.
 プレーヤーは止まる。
 STATED
+check 'a requirement right above a rule and the footer counts' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n'"$parts"$'\n\n**Desired behavior:**\nThe player stops.\n---\n'"$footer")"
+check 'a first caller right above a rule and the next section counts' 0 '' \
+  "$(issue 300 ready-for-agent $'## First caller\nCI job.\n---\n## Design\nDesign: not needed because it is docs only.')"
+while IFS= read -r unread; do
+  check "'$unread' opens no part" 1 'First caller' \
+    "$(issue 300 ready-for-agent "$unread"$' CI\n\n**Design:** not needed because it is docs only.')"
+done <<'UNREAD'
+1) **First caller:**
+> **First caller:**
+__First caller:__
+<b>First caller:</b>
+UNREAD
 check 'a design in a later item of its list counts' 0 '' \
   "$(issue 300 ready-for-agent $'**First caller:** CI\n\n**Design:**\n- One table.\n\n- See docs/adr/0006-design-before-implementation.md')"
 check 'a design on the second line of its paragraph counts' 0 '' \
