@@ -46,7 +46,7 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
     [Fact]
     public async Task Floor_IsReadFromTheHandsOnTool()
     {
-        answer = ScriptedRunner.Ok(/*lang=json,strict*/ """[{"commit":"abc","issues":["a"],"unanswered":[]}]""");
+        answer = ScriptedRunner.Ok(/*lang=json,strict*/ """[{"commit":"abc","findings":["a"],"unanswered":[]}]""");
 
         (await scripts.FloorAsync(Ct)).Should().BeEquivalentTo([new FloorReport("abc", ["a"], [])]);
         runner.Calls.Should().ContainSingle().Which.Line.Should().Be("/repo/scripts/hands-on.sh floor");

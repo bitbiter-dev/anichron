@@ -10,9 +10,7 @@ namespace Anichron.Worker.Ingestion.Proxy;
 /// <param name="options">The reserve.</param>
 internal sealed class ProxyDisk(IFileSystem fileSystem, IOptions<WorkerSettings> options)
 {
-    private const double bytesPerGigabyte = 1_000_000_000;
-
     public ProxyDiskSpace Measure() => new(
         fileSystem.DriveInfo.New(StoragePath.ProxiesRoot).AvailableFreeSpace,
-        (long)(options.Value.ProxyReserveGigabytes * bytesPerGigabyte));
+        options.Value.ProxyReserveBytes());
 }

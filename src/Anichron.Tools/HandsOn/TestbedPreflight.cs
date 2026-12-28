@@ -8,6 +8,11 @@ internal static class TestbedBuild
 {
     public static IReadOnlyList<(string Key, string Name)> Services => [("api", "API"), ("worker", "Worker")];
 
+    /// <summary>Each service with its short revision.</summary>
+    /// <param name="build">The build.</param>
+    public static string Named(JsonNode? build)
+        => string.Join(", ", Services.Select(service => $"{service.Key} {(RevisionOf(build, service.Key) is { } revision ? string.Concat(revision.Take(7)) : "none")}"));
+
     public static string? RevisionOf(JsonNode? build, string service) => (string?)build?[service]?["revision"];
 }
 
@@ -34,16 +39,17 @@ internal sealed class TestbedPreflight(Prompts prompts, IKeys keys, ITestbed tes
         return status["build"];
     }
 
-    /// <summary>Gets the testbed ready for a resumed run, and says when it runs another build than the report's.</summary>
+    /// <summary>Gets the testbed ready for a resumed run, says when it runs another build than the report's, and returns that build.</summary>
     /// <param name="recorded">The report's build.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">The testbed can't be made ready.</exception>
-    public async Task ResumeAsync(JsonNode? recorded, CancellationToken ct)
+    public async Task<JsonNode?> ResumeAsync(JsonNode? recorded, CancellationToken ct)
     {
         var status = await RunningAsync(ct);
         if (!JsonNode.DeepEquals(status["build"], recorded))
             await prompts.SayAsync($"The testbed runs another build than the report records: {status["build"]!.ToJsonString()}\n");
         await PrepareAsync(status, ct);
+        return status["build"];
     }
 
     private async Task<JsonObject> RunningAsync(CancellationToken ct)

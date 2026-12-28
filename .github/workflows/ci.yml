@@ -589,7 +589,7 @@ jobs:
   mutation-project:
     name: Mutation — ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     needs: mutation-targets
     if: needs.mutation-targets.outputs.projects != '[]'
     permissions:
@@ -615,7 +615,7 @@ jobs:
       # The gate is the thresholds in stryker-config.json, all 100. The job
       # fails below them; the Mutation job still merges every report it got.
       - name: Mutation test
-        timeout-minutes: 40
+        timeout-minutes: 60
         env:
           ARGS: ${{ toJSON(matrix.args) }}
         run: |

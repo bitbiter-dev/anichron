@@ -25,7 +25,7 @@ it('keeps the entry it lands on when the target is the screen it is on', async (
   history.push('/story?year=1&burst=2');
   history.flush();
 
-  back.to('/story', '/story');
+  back.to('/story');
   await browserTraversal();
 
   expect(history.location.href).toBe('/story?year=1');

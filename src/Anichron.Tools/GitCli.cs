@@ -72,12 +72,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
     public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, "HEAD", ct);
 
-    /// <summary>Whether <paramref name="descendant"/> is <paramref name="ancestor"/> or has it in its history.</summary>
-    /// <param name="ancestor">The older commit.</param>
-    /// <param name="descendant">The newer commit.</param>
+    /// <summary>Whether <paramref name="revision"/> has <paramref name="sha"/>; <c>false</c> too when git knows either not.</summary>
+    /// <param name="sha">The commit looked for.</param>
+    /// <param name="revision">The commit whose history is searched.</param>
     /// <param name="ct">A signal.</param>
-    public Task<bool> IsAncestorAsync(string ancestor, string descendant, CancellationToken ct)
-        => SucceedsAsync(["merge-base", "--is-ancestor", ancestor, descendant], ct);
+    public Task<bool> IsAncestorAsync(string sha, string revision, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, revision], ct);
 
     /// <summary>The full sha of the commit <paramref name="revision"/> names, or <c>null</c>.</summary>
     /// <param name="revision">The revision.</param>
