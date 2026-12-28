@@ -10,7 +10,7 @@ namespace Anichron.Tools.Verification;
 internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 {
     /// <summary>What a shell exits with when it cannot find a command.</summary>
-    private const int notStarted = 127;
+    public const int NotStarted = 127;
 
     private readonly List<CheckRun> checks = [];
 
@@ -62,12 +62,9 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         CheckRun ended;
         try
         {
-            exitCode = call.Slot switch
-            {
-                Slot.Light => await InTurnAsync(await LightLock.LockAsync(git, ct)),
-                Slot.Heavy => await InTurnAsync(await HeavyLock.LockAsync(git, ct)),
-                _ => await StartAsync(ct),
-            };
+            exitCode = call.Stack
+                ? await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, ct), _ => InSlotAsync())
+                : await InSlotAsync();
         }
         finally
         {
@@ -78,25 +75,36 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 
         return ended;
 
-        async Task<int> InTurnAsync(MachineLock machineLock)
-            => await (await LockQueue.OpenAsync(machineLock, seams, ct)).RunAsync(TurnKind.Short, $"verify {name}", StartAsync, ct);
+        async Task<int> InSlotAsync() => call.Slot switch
+        {
+            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, ct), StartAsync),
+            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, ct), StartAsync),
+            _ => await StartAsync(ct),
+        };
 
-        async Task<int> StartAsync(CancellationToken token)
+        Task<int> InTurnAsync(LockQueue queue, Func<CancellationToken, Task<int>> work) => queue.RunAsync(TurnKind.Short, $"verify {name}", work, ct);
+
+        Task<int> StartAsync(CancellationToken token)
         {
             started = seams.Clock.GetTimestamp();
+            return call.Stack ? new E2EStack(seams.WorkingDirectory, seams).RunAsync(RunAsync, token) : RunAsync(new Dictionary<string, string>(), token);
+        }
+
+        async Task<int> RunAsync(IReadOnlyDictionary<string, string> environment, CancellationToken token)
+        {
             string[] arguments = [.. call.Command.Skip(1)];
             try
             {
                 if (output is not null)
-                    return await seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, output, token);
+                    return await seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, environment, output, token);
                 return call.Slot == Slot.Own
-                    ? await seams.Runner.RunUntilItStopsAsync(call.Command[0], arguments, call.Directory, token)
-                    : await seams.Runner.RunAttachedAsync(call.Command[0], arguments, call.Directory, new Dictionary<string, string>(), token);
+                    ? await seams.Runner.RunUntilItStopsAsync(call.Command[0], arguments, call.Directory, environment, null, token)
+                    : await seams.Runner.RunAttachedAsync(call.Command[0], arguments, call.Directory, environment, token);
             }
             catch (Win32Exception error)
             {
                 await (output ?? seams.Say).WriteLineAsync($"cannot start {call.Command[0]}: {error.Message}".AsMemory(), CancellationToken.None);
-                return notStarted;
+                return NotStarted;
             }
         }
     }

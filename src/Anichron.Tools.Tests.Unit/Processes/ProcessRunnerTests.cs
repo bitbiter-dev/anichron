@@ -225,8 +225,29 @@ public sealed class ProcessRunnerTests : IDisposable
 
     [Fact]
     public async Task RunUntilItStopsAsync_GivesTheExitCode()
-        => (await BoundedAsync(runner.RunUntilItStopsAsync("sh", ["-c", "exit 3"], directory.Path, TestContext.Current.CancellationToken)))
+        => (await BoundedAsync(runner.RunUntilItStopsAsync("sh", ["-c", "exit 3"], directory.Path, new Dictionary<string, string>(), null, TestContext.Current.CancellationToken)))
             .Should().Be(3);
+
+    [Fact]
+    public async Task RunUntilItStopsAsync_WithAnOutput_WritesBothThere_WithTheEnvironment()
+    {
+        await using var output = new StringWriter();
+
+        (await BoundedAsync(runner.RunUntilItStopsAsync(
+            "sh", ["-c", "echo \"$GREETING\"; sleep 0.1; echo err >&2; cat; exit 4"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken)))
+            .Should().Be(4);
+
+        output.ToString().Should().Be("hello\nerr\n");
+    }
+
+    [Fact]
+    public async Task RunUntilItStopsAsync_WithoutAnOutput_HasTheEnvironmentToo()
+    {
+        await BoundedAsync(runner.RunUntilItStopsAsync(
+            "sh", ["-c", "echo \"$GREETING\" > probe"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, null, TestContext.Current.CancellationToken));
+
+        (await File.ReadAllTextAsync(Path.Combine(directory.Path, "probe"), TestContext.Current.CancellationToken)).Should().Be("hello\n");
+    }
 
     [Fact]
     public async Task RunUntilItStopsAsync_Cancelled_LetsTheProcessCleanUpAndThrows()
@@ -236,7 +257,7 @@ public sealed class ProcessRunnerTests : IDisposable
         (await ShAsync($"mkfifo '{started}'")).ExitCode.Should().Be(0);
 
         var running = runner.RunUntilItStopsAsync(
-            "sh", ["-c", "trap 'kill $!; echo done > cleaned; exit 0' TERM; sleep 1000 >/dev/null 2>&1 & echo up > started; wait"], directory.Path, stop.Token);
+            "sh", ["-c", "trap 'kill $!; echo done > cleaned; exit 0' TERM; sleep 1000 >/dev/null 2>&1 & echo up > started; wait"], directory.Path, new Dictionary<string, string>(), null, stop.Token);
         await BoundedAsync(File.ReadAllTextAsync(started, TestContext.Current.CancellationToken));
         await stop.CancelAsync();
 
