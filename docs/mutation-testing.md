@@ -12,6 +12,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
   - The JSON report and the step summary, which names each retested mutant, are authoritative; the HTML report stays the first pass's.
 - Stryker exits `2` below `break`, so CI treats any non-zero exit as failure.
 - The HTML report shows each survivor in its source context.
+- **A test that starts the built tool** as a process of its own clears Stryker's variables for it (`HeavyTurnToolTests`). Otherwise Stryker loses the test's coverage and runs it for every mutant.
 
 ### The scoped local run
 
@@ -87,7 +88,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
   - The pool builds on Vitest's experimental pool API; its tests in `stryker/` run against the real Vitest, so a bump that breaks it fails them.
 - **Each test file reports only its own coverage.** In a shared worker the runner's coverage object outlives the file, so each file would resend all earlier coverage and the dry run aborts. `src/Anichron.UI/patches/` hands each file its maps and empties the object in place (instrumented modules keep it); a runner upgrade drops this hunk once upstream does the same.
 - **The runner's patch** also puts the test filter on each test specification (a kept worker never rereads the config), calls the pool's policy, and closes the pool on dispose. Every decision about workers is the pool's.
-- Both scoped scripts run their heavy commands under the machine-wide `heavy` lock (`scripts/with-lock.sh` sets how many hold it at once), so parallel worktrees take turns in arrival order instead of competing for CPU.
+- Both scoped scripts run their heavy commands under the machine-wide `heavy` lock (`HeavyLock.LockAsync`), so parallel worktrees take turns instead of competing for CPU.
+  - **A clone can set how many hold it at once,** for its machine: `git config anichron.heavySlots <number>`.
+  - Short runs go ahead of whole sweeps until a sweep has waited its limit (`TurnOrder`), and labelled work ahead of both (`docs/agents/triage-labels.md`, "Skipping the queue"). A waiting run says why it waits.
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
 - **A static mutant that tests also cover aborts the run** after the dry run, listing its lines and those tests. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. Known causes:
