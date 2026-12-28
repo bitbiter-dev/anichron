@@ -10,9 +10,10 @@ namespace Anichron.Tools.Land;
 /// it reviewed again and lands again; a merge on the branch that changes a file only its other side changed, or neither
 /// did, stops it (<c>scripts/merge-review.sh</c>).</item>
 /// <item>Checks the PR's <c>## Done</c> (<see cref="DoneBlock"/>): every verdict DONE, at a reviewed sha that is an
-/// ancestor of HEAD followed only by merges that match git's own. Then pushes, waits until a draft's own
-/// runs on the pushed head exist, and marks the branch's one open PR into master ready, so its ready runs start once, on
-/// that head (with no such PR, or more than one open, it stops).</item>
+/// ancestor of HEAD followed only by merges that match git's own. Then pushes the branch's one open PR into
+/// master, waits until a draft's own runs on the pushed head exist, and marks the draft ready, so its ready runs start
+/// once, on that head (with no such PR, or more than one open, it stops; with nothing to push, it only marks the PR
+/// ready, a ready one after making it a draft).</item>
 /// <item>Waits for both runs, no longer than until a job fails that stops it (<see cref="StopsTheLanding"/>), and for
 /// every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
 /// nothing to merge in or push whose head already passed every required check is merged without a new run. When
@@ -274,7 +275,7 @@ internal sealed class Lander(
             },
             ct);
 
-    /// <summary>Waits until the draft's run of <paramref name="workflow"/> on the pushed head exists: marked ready earlier, the push could start a ready run too.</summary>
+    /// <summary>Waits until the draft's run of <paramref name="workflow"/> on the pushed head exists.</summary>
     /// <param name="workflow">The workflow file name.</param>
     /// <param name="ct">A signal.</param>
     private Task<bool> AwaitDraftRunAsync(string workflow, CancellationToken ct)

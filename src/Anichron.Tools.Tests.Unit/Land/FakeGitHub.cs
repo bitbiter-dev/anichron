@@ -21,8 +21,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     private int calls;
     private int bodyReads;
-    private bool undone;
-    private bool pushedAsDraft;
+    private bool draftAgain;
+    private bool draftRunsStarted;
     private readonly HashSet<string> listed = [];
     private readonly List<DateTimeOffset> readyEvents = [At("2026-11-12T09:00:00Z")];
 
@@ -220,7 +220,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         RemoteAtReady.Add(git.Remote);
         if (!NoReadyEvent)
             readyEvents.Add(ReadyAt);
-        IsDraft = undone = false;
+        IsDraft = draftAgain = false;
         if (SignalOnReady)
             await signal.CancelAsync();
     }
@@ -229,7 +229,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("pr ready", ct);
         events.Add("draft");
-        IsDraft = undone = true;
+        IsDraft = draftAgain = true;
     }
 
     public async Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
@@ -244,7 +244,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         if (RunListFailures > 0)
             FailRunList();
         events.Add($"runs {workflow} {sha}");
-        if (undone)
+        if (draftAgain)
             return ListForAStop(workflow, sha);
         if (IsDraft)
             return ListForADraft(workflow);
@@ -253,11 +253,11 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         return [.. PushedDraftRuns(workflow).Concat(runs).Select(Listed)];
     }
 
-    private List<WorkflowRunSummary> PushedDraftRuns(string workflow) => pushedAsDraft ? DraftRuns[workflow] : [];
+    private List<WorkflowRunSummary> PushedDraftRuns(string workflow) => draftRunsStarted ? DraftRuns[workflow] : [];
 
     private WorkflowRunSummary[] ListForADraft(string workflow)
     {
-        pushedAsDraft = true;
+        draftRunsStarted = true;
         OnDraftList?.Invoke();
         if (DraftRunsListedAfter.GetValueOrDefault(workflow) > 0)
         {

@@ -628,6 +628,20 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ASignalDuringADraftsPush_LeavesADraftAndCancelsTheRunsListedLater()
+    {
+        Draft();
+        git.OnPush = signal.Cancel;
+        ListLate(7, 8);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(Dispatched.SignalCode);
+
+        gitHub.IsDraft.Should().BeTrue();
+        events.Should().NotContain("ready");
+        Cancelled.Should().Equal("cancel 5", "cancel 6");
+    }
+
+    [Fact]
     public async Task ASignalWhileTheDraftsRunsAreAwaited_LeavesADraftAndCancelsThem()
     {
         Draft();
@@ -866,7 +880,7 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ADraftRunStillGoingInTheSecondThePrBecameReady_IsNotTakenForTheReadyRun()
+    public async Task ADraftRunCreatedInTheSecondThePrBecameReady_IsNotTakenForTheReadyRun()
     {
         Draft();
         foreach (var (workflow, id, rootJob) in new[] { ("ci.yml", 8, "Changes"), ("codeql.yml", 9, "Analyze (C#)") })
