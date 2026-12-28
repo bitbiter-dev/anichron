@@ -24,6 +24,8 @@ expect_blocked 'after cd &&' 'cd /repo && gh issue create --title A --body-file 
 expect_blocked 'after a pipe' 'cat body.md | gh issue create --title A --body-file -'
 expect_blocked 'an idea with a state label' 'gh issue create --title A --label idea --label needs-triage'
 expect_blocked 'inside a command substitution' 'url=$(gh issue create --title A --body x)'
+expect_blocked 'inside a quoted substitution' 'url="$(gh issue create --title A --body x)"'
+expect_blocked 'after a heredoc with an apostrophe' $'cat > body.md <<\'X\'\nIt\'s broken.\nX\ngh issue create --title A --body-file body.md'
 expect_blocked 'the new alias' 'gh issue new --title A'
 expect_blocked 'after an environment variable' 'GH_REPO=o/r gh issue create --title A'
 expect_blocked 'after -R' 'gh -R owner/repo issue create --title A'
@@ -49,6 +51,9 @@ expect_allowed 'a separator inside quotes' 'gh issue create --title "a; b | c" -
 expect_allowed 'a label after a line continuation' $'gh issue create --title A \\\n  --label needs-design'
 expect_allowed 'the command named in a search' "grep -rn 'gh issue create' docs"
 expect_allowed 'the command named in a heredoc' $'cat > body.md <<\'X\'\nRun `gh issue create` with a label.\nX'
+expect_allowed 'the command on a line of a heredoc' $'cat > body.md <<\'X\'\ngh issue create --title A\nX'
+expect_allowed 'a state label after a body from a heredoc' $'gh issue create --title A --body "$(cat <<\'X\'\nIt\'s "broken"; (see\nX\n)" --label needs-triage'
+expect_allowed 'a state label after an unquoted substitution' 'gh issue create --title $(cat title) --label needs-triage'
 expect_allowed 'another gh command' 'gh issue edit 5 --add-label bug'
 
 out=$(echo 'not json' | "$script" 2>&1); status=$?
