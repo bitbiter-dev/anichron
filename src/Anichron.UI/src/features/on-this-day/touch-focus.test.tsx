@@ -127,6 +127,20 @@ describe('a touch the browser sends no click for', () => {
   });
 });
 
+describe('a story opened without a touch', () => {
+  it('shows the ring on a button a script clicks', async () => {
+    renderApp('/day/2026-11-08');
+    await opened();
+
+    fireEvent.click(button('Next'), { detail: 0 });
+    act(() => {
+      button('Next').focus();
+    });
+
+    expect(rings()).toEqual([button('Next')]);
+  });
+});
+
 describe('two fingers on two stories', () => {
   it.each([
     ['first', [0, 1]],
