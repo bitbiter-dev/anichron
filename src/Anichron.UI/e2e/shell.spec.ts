@@ -45,7 +45,7 @@ test('a stored Dark choice paints dark from the first frame on a light device', 
   );
 });
 
-test('the bottom bar floats inside the screen, with equal 80 px items at least 44 px tall, centred', async ({
+test('the bottom bar floats inside the screen, its centred pill fitting equal 80 px items at least 44 px tall, its knob one of them wide', async ({
   page,
   request,
 }) => {
@@ -60,13 +60,20 @@ test('the bottom bar floats inside the screen, with equal 80 px items at least 4
   expect(bar?.x ?? 0).toBeGreaterThan(0);
   expect((bar?.x ?? 0) + (bar?.width ?? 0)).toBeLessThan(viewport.width);
   expect((bar?.x ?? 0) * 2 + (bar?.width ?? 0)).toBeCloseTo(viewport.width, 0);
-  for (const item of await page.getByRole('navigation').getByRole('link').all()) {
+  const items = await page.getByRole('navigation').getByRole('link').all();
+  for (const item of items) {
     expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     expect((await item.boundingBox())?.width).toBe(80);
   }
+  expect((await page.getByTestId('tab-knob').boundingBox())?.width).toBe(80);
+  const pill = await page.getByTestId('tab-pill').boundingBox();
+  expect((pill?.x ?? 0) * 2 + (pill?.width ?? 0)).toBeCloseTo(viewport.width, 0);
+  const around = (pill?.width ?? 0) - 80 * items.length;
+  expect(around).toBeGreaterThanOrEqual(0);
+  expect(around).toBeLessThanOrEqual(12);
 });
 
-test('the bottom bar centres its pill and the return button together', async ({
+test('the bottom bar keeps its pill centred, with the return button at its right end', async ({
   page,
   request,
 }) => {
@@ -81,12 +88,37 @@ test('the bottom bar centres its pill and the return button together', async ({
     .poll(async () => {
       const bar = (await page.getByRole('navigation').boundingBox()) ?? { x: 0, width: 0 };
       const button = (await back.boundingBox()) ?? { x: 0, width: 0 };
+      const pill = (await page.getByTestId('tab-pill').boundingBox()) ?? { x: 0, width: 0 };
       return {
         centred: Math.abs(bar.x * 2 + bar.width - viewport.width) < 1,
+        pillCentred: Math.abs(pill.x * 2 + pill.width - viewport.width) < 1,
+        atScreenEdge: viewport.width - (button.x + button.width) <= 16,
         buttonAtEnd: Math.abs(button.x + button.width - (bar.x + bar.width)) < 1,
       };
     })
-    .toEqual({ centred: true, buttonAtEnd: true });
+    .toEqual({ centred: true, pillCentred: true, atScreenEdge: true, buttonAtEnd: true });
+});
+
+test('the bottom bar leaves the screen when Home scrolls down, and is back after a little up', async ({
+  page,
+  request,
+}) => {
+  await signInPage(page, await createAccount(request));
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 0, height: 260 });
+  const bar = page.getByRole('navigation');
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  const scrollBy = (distance: number) =>
+    page.evaluate((y) => {
+      window.scrollBy(0, y);
+      return window.scrollY;
+    }, distance);
+
+  const down = await scrollBy(100);
+  expect(down).toBeGreaterThan(20);
+  await expect(bar).not.toBeInViewport();
+
+  expect(await scrollBy(-10)).toBe(down - 10);
+  await expect(bar).toBeInViewport({ ratio: 1 });
 });
 
 test('the top bar runs flat across the full width from the top edge, in the page colour at rest', async ({

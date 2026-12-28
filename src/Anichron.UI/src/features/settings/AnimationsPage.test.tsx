@@ -169,6 +169,40 @@ describe('the animations page', () => {
   });
 });
 
+describe('the way back to Settings', () => {
+  const summary = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const row = await screen.findByRole('link', { name: 'Animations' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    return row;
+  };
+
+  it('leads there with the Back button, its row saying what was left on', async () => {
+    server.use(yearChangeSaves(), openingSaves(), reactionsSaves());
+    const turnOff = async (name: string) => {
+      const effect = screen.getByRole('switch', { name });
+      await user().click(effect);
+      await waitFor(() => {
+        expect(effect).not.toBeChecked();
+      });
+    };
+    await openAnimations();
+
+    expect(await summary()).toHaveAccessibleDescription('On');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Animations' }));
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+    await turnOff('Year change');
+    expect(await summary()).toHaveAccessibleDescription('Some on');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Animations' }));
+    await screen.findByRole('heading', { level: 1, name: 'Animations' });
+    await turnOff('Opening');
+    await turnOff('Star, like and hide');
+    expect(await summary()).toHaveAccessibleDescription('Off');
+  });
+});
+
 describe('the year change switch', () => {
   it('settles off and back on, the thumb landing where it did before', async () => {
     server.use(yearChangeSaves(() => undefined));

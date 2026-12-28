@@ -206,8 +206,8 @@
         "^src/Anichron\\.UI/vite\\.theme-init\\.config\\.ts$"
       ]
     },
-    "ui-hands-on-checks": {
-      "area": "docs",
+    "ui-behaviour-covered": {
+      "area": "ui",
       "paths": ["^src/Anichron\\.UI/src/(features|app|shared|api)/", "^tools/hands-on/"]
     },
     "testbed-case": {
