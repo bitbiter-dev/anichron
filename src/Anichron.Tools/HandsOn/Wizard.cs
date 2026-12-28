@@ -20,8 +20,9 @@ internal sealed record HandsOnSettings(string Checks, string Reports, string Hom
 /// <param name="Testbed">The running testbed.</param>
 /// <param name="Git">The checkout, to tell how far the build is behind master.</param>
 /// <param name="Clock">Every timestamp.</param>
+/// <param name="Display">How the run's views are shown.</param>
 internal sealed record WizardSeams(
-    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock);
+    IKeys Keys, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock, Display Display);
 
 /// <summary>
 /// The hands-on wizard: walks the maintainer through the checks on one device, against the running testbed, and
@@ -30,8 +31,8 @@ internal sealed record WizardSeams(
 /// <remarks>
 /// <para>
 /// A run asks for the device, then resumes one of its unfinished reports (<see cref="UnfinishedRuns"/>) or starts a new
-/// one. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and the leg's
-/// answers to undo. A new run asks for the scope (<see cref="Scope"/>), the areas and the OS and browser versions. Either
+/// one. A resume goes on at the next unanswered check, with the report's scope, its areas, its progress and its answers.
+/// A new run asks for the scope (<see cref="Scope"/>), the areas, and the OS and browser versions, offering the device's last. Either
 /// way, <see cref="TestbedPreflight"/> gets the testbed ready first. An area the run leaves out is not shown, set up or
 /// recorded.
 /// </para>
@@ -44,11 +45,15 @@ internal sealed record WizardSeams(
 /// Each leg opens with its area's summary and the state to start in; then the wizard runs the area's setup (a failed one is
 /// tried again, or the leg skipped after the reset) and shows each step once, after the step's own setup, asking its checks
 /// in turn. An area's first leg ends with "Anything else?", which the report then lists as done. The reset of an area whose
-/// setup ran runs at the leg's end and on every exit. The report is written after every answer (<see cref="LegAnswers"/>)
-/// and undo.
+/// setup ran runs at the leg's end and on every exit. The report is written after every answer (<see cref="RunAnswers"/>).
 /// </para>
 /// <para>
-/// A run walked to its end prints the report's path, the count of each answer, the blocking checks answered with an issue,
+/// Each check is a view of its own (<see cref="Views"/>), and what the testbed prints for its step stands under it. From any
+/// view of the run, the last answer or one picked in the overview can be visited and changed; a visit runs no setup or
+/// reset, and leaving it goes back to where the run stands, the first check without an answer.
+/// </para>
+/// <para>
+/// A run walked to its end prints the report's path, the count of each answer, the blocking checks answered with a finding,
 /// and the <c>/hands-on-report</c> command for the report.
 /// </para>
 /// </remarks>
@@ -61,8 +66,9 @@ internal sealed partial class Wizard
     private readonly TestbedCommands commands;
     private readonly TestbedPreflight preflight;
     private readonly ReportFolder reports;
+    private readonly List<string> notices = [];
     private RunReport? resumable;
-    private Area? toReset;
+    private Leg? toReset;
     private bool resetFailed;
 
     private Wizard(Checklist checklist, HandsOnSettings settings, WizardSeams seams, Prompts prompts)
@@ -73,13 +79,21 @@ internal sealed partial class Wizard
         reports = new ReportFolder(settings.Reports);
     }
 
-    private static Choice Issue => new('i', AnswerKinds.Issue);
+    private static Choice Finding => new('f', AnswerKinds.Finding);
 
-    private static Choice Note => new('n', AnswerKinds.Note);
+    private static Choice SameAs => new('=', "same as");
 
     private static Choice Skip => new('s', AnswerKinds.Skip);
 
-    private static Choice Undo => new('u', "undo");
+    private static Choice Last => new('b', "last answer");
+
+    private static Choice Overview => new('a', "areas");
+
+    private static Choice Details => new('d', "details");
+
+    private static Choice Return => new('c', "continue the run") { TakesEscape = true };
+
+    private static Choice Remove => new('x', "remove");
 
     private static Choice Done => Choice.Enter("done");
 
@@ -101,7 +115,7 @@ internal sealed partial class Wizard
         try
         {
             var checklist = await Checks.ReadAsync(settings.Checks, seams.Testbed, ct);
-            var prompts = new Prompts(seams.Keys, seams.Output, Tick(settings.Tick ?? "1"));
+            var prompts = new Prompts(seams.Keys, seams.Output, Tick(settings.Tick ?? "1"), seams.Display);
             return await new Wizard(checklist, settings, seams, prompts).RunAsync(ct);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -126,10 +140,12 @@ internal sealed partial class Wizard
         }
         catch (QuitException)
         {
+            await SayNoticesAsync();
             await prompts.SayAsync(resumable is null ? "\nStopped.\n" : $"\nStopped. {ResumeHint(resumable)}");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && resumable is not null)
         {
+            await SayNoticesAsync();
             await prompts.SayAsync($"\n{ResumeHint(resumable)}");
             throw;
         }
@@ -151,12 +167,14 @@ internal sealed partial class Wizard
         var (report, selection) = unfinished is null
             ? await StartAsync(device, history, ct)
             : (unfinished, await ResumeAsync(unfinished, device, history, ct));
-        var legs = selection.Plan(checklist).Select(leg => new LegAnswers(seams.Testbed, seams.Clock, prompts, report, leg)).ToList();
-        foreach (var answers in legs.Where(answers => answers.Leg.IsOwnStart && !answers.IsOver))
-            await RunLegAsync(report, answers, ct);
+        var legs = selection.Plan(checklist);
+        var walk = new Walk(new RunAnswers(seams.Testbed, seams.Clock, notices.Add, report, legs), seams.Display.Ink);
+        foreach (var leg in legs.Where(leg => leg.IsOwnStart && !walk.Answers.IsOver(leg)))
+            await RunLegAsync(walk, leg, ct);
         foreach (var condition in checklist.Conditions)
-            await RunPassAsync(report, condition, [.. legs.Where(answers => answers.Leg.Condition == condition && !answers.IsOver)], ct);
+            await RunPassAsync(walk, condition, [.. legs.Where(leg => leg.Condition == condition && !walk.Answers.IsOver(leg))], ct);
         report.Finish(RunReport.Now(seams.Clock));
+        await SayNoticesAsync();
         await prompts.SayAsync(Ending(report));
     }
 
@@ -166,8 +184,9 @@ internal sealed partial class Wizard
         var scope = await prompts.PickAsync("Scope?", Scope.All, scope => scope.Label, ct);
         var everyArea = new Selection(device.Id, scope, null, history);
         var selection = everyArea with { AreaIds = await PickAreasAsync(everyArea, ct) };
-        var os = await prompts.AskAsync("OS and version?", ct);
-        var browser = await prompts.AskAsync("Browser and version (or the app)?", ct);
+        var last = reports.Of(device.Id) is [.., var newest] ? newest : null;
+        var os = await prompts.AskAsync("OS and version?", last?.Os ?? "", ct);
+        var browser = await prompts.AskAsync("Browser and version (or the app)?", last?.Browser ?? "", ct);
         resumable = reports.Start(new RunDetails(device, scope.Name, selection.AreaIds, os, browser, build), RunReport.Now(seams.Clock));
         return (resumable, selection);
     }
@@ -195,103 +214,67 @@ internal sealed partial class Wizard
 
     private static string Ending(RunReport report)
     {
-        var blocking = report.Results.Where(result => result.IsBlockingIssue).Select(result => result.Id).ToList();
+        var blocking = report.Results.Where(result => result.IsBlockingFinding).Select(result => result.Id).ToList();
         return $"\nReport: {report.Path}\n"
             + $"Answers: {report.Counts}\n"
-            + $"Blocking issues: {(blocking.Count > 0 ? string.Join(", ", blocking) : "none")}\n"
+            + $"Blocking findings: {(blocking.Count > 0 ? string.Join(", ", blocking) : "none")}\n"
             + $"Turn it into issues with:\n/hands-on-report {report.Path}\n";
     }
 
-    private async Task RunPassAsync(RunReport report, Condition condition, IReadOnlyList<LegAnswers> legs, CancellationToken ct)
+    private async Task RunPassAsync(Walk walk, Condition condition, IReadOnlyList<Leg> legs, CancellationToken ct)
     {
         if (legs.Count == 0)
             return;
-        await prompts.SayAsync($"\n== {condition.Name} ==\n{condition.Set}\n");
-        if (await prompts.ChooseAsync([Choice.Enter("start"), SkipPass, Choice.Stop], ct) == SkipPass)
+        if (await ChooseAsync(walk, () => walk.Views.Pass(condition), [Choice.Enter("start"), SkipPass], ct) == SkipPass)
         {
-            foreach (var answers in legs)
-                await answers.SkipRestAsync(Answer.PassSkipped, ct);
+            foreach (var leg in legs)
+                await walk.Answers.SkipRestAsync(leg, Answer.PassSkipped, ct);
             return;
         }
 
-        foreach (var answers in legs)
-            await RunLegAsync(report, answers, ct);
-        await prompts.SayAsync($"\n{condition.Unset}\n");
+        foreach (var leg in legs)
+            await RunLegAsync(walk, leg, ct);
+        notices.Add(condition.Unset);
     }
 
-    private async Task RunLegAsync(RunReport report, LegAnswers answers, CancellationToken ct)
+    private async Task RunLegAsync(Walk walk, Leg leg, CancellationToken ct)
     {
-        var walked = await OpenAsync(answers, ct) && await AskLegAsync(answers, ct);
-        if (walked && answers.Leg.IsOwnStart)
-            report.EndArea(answers.Leg.Area.Id);
+        var walked = (walk.Answers.IsAnswered(leg)
+                || await ChooseAsync(walk, () => walk.Views.Opening(leg), [Choice.Enter("start"), SkipArea], ct) != SkipArea)
+            && await AskLegAsync(walk, leg, ct);
+        if (walked && leg.IsOwnStart)
+            walk.Answers.Report.EndArea(leg.Area.Id);
         await ResetAsync(ct);
         if (!walked)
-            await answers.SkipRestAsync(Answer.AreaSkipped, ct);
-    }
-
-    private async Task<bool> OpenAsync(LegAnswers answers, CancellationToken ct)
-    {
-        var area = answers.Leg.Area;
-        if (answers.IsAnswered)
-        {
-            await prompts.SayAsync($"\n== {area.Name} ==\nTap around: {area.TapAround}\n");
-            return true;
-        }
-
-        await prompts.SayAsync($"\n== {answers.Leg.Heading} ==\n{area.Summary}\nStart in: {area.StartIn}\n");
-        return await prompts.ChooseAsync([Choice.Enter("start"), SkipArea, Choice.Stop], ct) != SkipArea;
+            await walk.Answers.SkipRestAsync(leg, Answer.AreaSkipped, ct);
     }
 
     /// <summary>Asks the leg's checks, then an area's first leg's "Anything else?"; <c>false</c> when a setup was given up.</summary>
-    /// <param name="answers">The leg.</param>
+    /// <param name="walk">The run.</param>
+    /// <param name="leg">The leg.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<bool> AskLegAsync(LegAnswers answers, CancellationToken ct)
+    private async Task<bool> AskLegAsync(Walk walk, Leg leg, CancellationToken ct)
     {
-        var leg = answers.Leg;
-        var position = answers.NextFrom(0);
-        ShownStep? shown = null;
-        while (true)
+        while (!walk.Answers.IsAnswered(leg))
         {
-            Outcome outcome;
-            if (position < leg.Checks.Count)
-            {
-                if (toReset is null && !await SetUpAsync(leg.Area, ct))
-                    return false;
-                shown = await ShowStepAsync(leg, leg.StepAt(position), shown, ct);
-                if (shown is null)
-                    return false;
-                outcome = await AskCheckAsync(answers, position, shown, ct);
-                if (outcome == Outcome.Answered)
-                {
-                    position = answers.NextFrom(position + 1);
-                    if (position == leg.Checks.Count && leg.IsOwnStart)
-                        await prompts.SayAsync($"\nTap around: {leg.Area.TapAround}\n");
-                }
-            }
-            else if (leg.IsOwnStart)
-            {
-                shown = null;
-                outcome = await AskAnythingElseAsync(answers, ct);
-            }
-            else
-            {
-                outcome = Outcome.Done;
-            }
-
-            if (outcome == Outcome.Done)
-                return true;
-            if (outcome == Outcome.Undo)
-            {
-                await answers.UndoAsync();
-                position = answers.NextFrom(0);
-            }
+            if (toReset is null && !await SetUpAsync(leg, ct))
+                return false;
+            var entry = walk.Answers.EntriesOf(leg)[walk.Answers.NextIn(leg)];
+            if (!await OpenStepAsync(walk, leg, leg.StepAt(leg.PositionOf(entry.Check.Id)), ct))
+                return false;
+            await AskCheckAsync(walk, entry, ct);
         }
+
+        var isAsking = leg.IsOwnStart;
+        while (isAsking)
+            isAsking = await AskAnythingElseAsync(walk, leg, ct);
+        return true;
     }
 
-    private Task<bool> SetUpAsync(Area area, CancellationToken ct)
+    private Task<bool> SetUpAsync(Leg leg, CancellationToken ct)
     {
-        toReset = area;
-        return RunSetupAsync(area.Setup, ct);
+        toReset = leg;
+        return RunSetupAsync(leg.Area.Setup, ct);
     }
 
     private async Task<bool> RunSetupAsync(IReadOnlyList<IReadOnlyList<string>> setup, CancellationToken ct)
@@ -309,37 +292,41 @@ internal sealed partial class Wizard
         return true;
     }
 
-    /// <summary>
-    /// Shows a step after its setup, unless it is the one on the screen; <c>null</c> when its setup was given up.
-    /// </summary>
+    /// <summary>Runs a step's setup, unless it is the one the run stands at; <c>false</c> when it was given up.</summary>
+    /// <param name="walk">The run.</param>
     /// <param name="leg">The leg.</param>
     /// <param name="step">The step.</param>
-    /// <param name="shown">The step on the screen.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<ShownStep?> ShowStepAsync(Leg leg, Step step, ShownStep? shown, CancellationToken ct)
+    private async Task<bool> OpenStepAsync(Walk walk, Leg leg, Step step, CancellationToken ct)
     {
-        if (ReferenceEquals(shown?.Step, step))
-            return shown;
+        if (walk.IsAt(leg, step))
+            return true;
         if (!await RunSetupAsync(step.Setup, ct))
-            return null;
-        await prompts.SayAsync($"\nDo: {step.Do}\n");
+            return false;
+        walk.Shown = await ReadStepAsync(leg, step, ct);
+        return true;
+    }
+
+    private async Task<ShownStep> ReadStepAsync(Leg leg, Step step, CancellationToken ct)
+    {
+        await using var links = new StringWriter();
         var cases = leg.CasesOf(step);
         if (cases.Count > 0)
-            await seams.Testbed.RunAsync(["links", .. cases], seams.Output, ct);
-        if (step.Command is { } command)
-            await prompts.SayAsync($"r runs: scripts/testbed.sh {string.Join(' ', command)}\n");
-        return new ShownStep(step) { HasRun = step.Command is null };
+            await seams.Testbed.RunAsync(["links", .. cases], links, ct);
+        return new ShownStep(leg, step, links.ToString()) { HasRun = step.Command is null };
     }
 
     private async Task ResetAsync(CancellationToken ct)
     {
-        var reset = toReset?.Reset ?? [];
+        var reset = toReset?.Area.Reset ?? [];
         toReset = null;
         foreach (var command in reset)
         {
             if (!await commands.RunAsync(command, ct))
             {
-                await seams.Error.WriteLineAsync($"the reset {Quoted(command)} failed".AsMemory(), CancellationToken.None);
+                var failure = $"the reset {Quoted(command)} failed";
+                await seams.Error.WriteLineAsync(failure.AsMemory(), CancellationToken.None);
+                notices.Add(failure);
                 resetFailed = true;
             }
         }
@@ -347,95 +334,282 @@ internal sealed partial class Wizard
 
     private static string Quoted(IReadOnlyList<string> command) => JsonSerializer.Serialize(command);
 
-    private async Task<Outcome> AskCheckAsync(LegAnswers answers, int position, ShownStep shown, CancellationToken ct)
+    private async Task AskCheckAsync(Walk walk, Entry entry, CancellationToken ct)
     {
-        var question = answers.QuestionAt(position, shown.Commands);
-        var check = question.Check;
-        await prompts.SayAsync($"\n[{answers.Leg.PlaceOf(position)}] {check.Id}{(check.Blocking ? "  (blocking)" : "")}\nSee: {check.See}\n");
-        if (check.Refs.Count > 0)
-            await prompts.SayAsync($"refs: {string.Join(' ', check.Refs)}\n");
-        var undo = UndoOf(answers);
-        Outcome? outcome = null;
-        while (outcome is null)
-        {
-            var choice = shown.HasRun ? await ChooseAnswerAsync(shown, undo, ct) : await FirstRunAsync(shown, undo, ct);
-            if (choice == Run)
-                shown.HasRun = true;
-            else
-                outcome = await AnswerAsync(choice, question, answers, ct);
-        }
-
-        return outcome.Value;
+        var shown = walk.Shown!;
+        var question = walk.Answers.QuestionOf(entry, shown.Commands);
+        await AskAsync(
+            walk,
+            new View(
+                hasDetails => walk.Views.Check(question, hasDetails, isSetUp: true),
+                () => shown.HasRun ? CheckKeys(walk, entry, shown) : [Run, Skip],
+                choice => TakeAsync(walk, choice, question, shown, ct))
+            {
+                Step = shown,
+                HasDetails = true,
+            },
+            ct);
     }
 
-    private async Task<Choice> FirstRunAsync(ShownStep shown, IReadOnlyList<Choice> undo, CancellationToken ct)
+    /// <summary>Asks "Anything else?" once; <c>false</c> when there is nothing.</summary>
+    /// <param name="walk">The run.</param>
+    /// <param name="leg">The leg.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> AskAnythingElseAsync(Walk walk, Leg leg, CancellationToken ct)
+    {
+        var entry = new Entry(leg, Checks.AnythingElse(leg.Area), null);
+        var question = walk.Answers.QuestionOf(entry, new StringBuilder());
+        Choice? taken = null;
+        await AskAsync(
+            walk,
+            new View(
+                _ => walk.Views.AnythingElse(question, hasDetails: false),
+                () => [.. FindingKeys(walk, entry), Done],
+                async choice =>
+                {
+                    taken = choice;
+                    return choice == Done || await AnswerAsync(walk, choice, question, ct);
+                }),
+            ct);
+        return taken != Done;
+    }
+
+    /// <summary>Shows answers, each until it is left or changed, from <paramref name="visited"/> on.</summary>
+    /// <param name="walk">The run.</param>
+    /// <param name="visited">The first; nothing without one.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task VisitAsync(Walk walk, Entry? visited, CancellationToken ct)
+    {
+        while (visited is not null)
+            visited = await (visited.IsAnythingElse ? VisitAnythingElseAsync(walk, visited, ct) : VisitCheckAsync(walk, visited, ct));
+    }
+
+    private async Task<Entry?> VisitCheckAsync(Walk walk, Entry entry, CancellationToken ct)
+    {
+        var (leg, step) = (entry.Leg, entry.Leg.StepAt(entry.Leg.PositionOf(entry.Check.Id)));
+        var shown = walk.IsAt(leg, step) ? walk.Shown! : await ReadStepAsync(leg, step, ct);
+        var question = walk.Answers.QuestionOf(entry, shown.Commands);
+        return await AskAsync(
+            walk,
+            new View(
+                hasDetails => walk.Views.Check(question, hasDetails, toReset == leg),
+                () => [.. CheckKeys(walk, entry, shown), Return],
+                async choice => choice == Return || await TakeAsync(walk, choice, question, shown, ct))
+            {
+                Step = shown,
+                HasDetails = true,
+                Visited = entry,
+            },
+            ct);
+    }
+
+    private Task<Entry?> VisitAnythingElseAsync(Walk walk, Entry entry, CancellationToken ct)
+    {
+        var question = walk.Answers.QuestionOf(entry, new StringBuilder());
+        return AskAsync(
+            walk,
+            new View(
+                hasDetails => walk.Views.AnythingElse(question, hasDetails),
+                () => [.. FindingKeys(walk, entry), Remove, Return],
+                async choice =>
+                {
+                    if (choice == Remove)
+                        walk.Answers.Remove(entry.Result!);
+                    return choice == Remove || choice == Return || await AnswerAsync(walk, choice, question, ct);
+                })
+            {
+                HasDetails = true,
+                Visited = entry,
+            },
+            ct);
+    }
+
+    private static IReadOnlyList<Choice> CheckKeys(Walk walk, Entry entry, ShownStep shown)
+        => [Choice.Enter(AnswerKinds.Ok), .. FindingKeys(walk, entry), Skip, .. StepKeys(shown)];
+
+    private static IReadOnlyList<Choice> FindingKeys(Walk walk, Entry entry)
+        => walk.Answers.FindingsBeside(entry).Count > 0 ? [Finding, SameAs] : [Finding];
+
+    private static IReadOnlyList<Choice> StepKeys(ShownStep shown)
+    {
+        IReadOnlyList<Choice> run = shown.Step.Command is null ? [] : [RunAgain];
+        IReadOnlyList<Choice> timer = shown.Step.Wait > 0 ? [Choice.Timer(shown.Step.Wait)] : [];
+        return [.. run, .. timer];
+    }
+
+    /// <summary>Asks for one of <paramref name="keys"/> at a view that is no question.</summary>
+    /// <param name="walk">The run.</param>
+    /// <param name="rows">The view.</param>
+    /// <param name="keys">The keys.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<Choice> ChooseAsync(Walk walk, Func<IReadOnlyList<Row>> rows, IReadOnlyList<Choice> keys, CancellationToken ct)
+    {
+        var chosen = Choice.Stop;
+        await AskAsync(
+            walk,
+            new View(
+                _ => rows(),
+                () => keys,
+                choice =>
+                {
+                    chosen = choice;
+                    return Task.FromResult(true);
+                }),
+            ct);
+        return chosen;
+    }
+
+    /// <summary>
+    /// Shows a view, and asks for its keys and those every view takes, until one leaves it. A visit from it comes back to it,
+    /// or takes the place of the one it is.
+    /// </summary>
+    /// <param name="walk">The run.</param>
+    /// <param name="view">The view.</param>
+    /// <param name="ct">A signal.</param>
+    /// <returns>The answer to visit in place of the view's own.</returns>
+    private async Task<Entry?> AskAsync(Walk walk, View view, CancellationToken ct)
+    {
+        var hasDetails = false;
+        while (true)
+        {
+            await prompts.ShowAsync([.. notices.Select(notice => new Row("", seams.Display.Ink.Warning(notice))), .. view.Rows(hasDetails)]);
+            notices.Clear();
+            await prompts.SayAsync(view.Step?.Printed ?? "");
+            Choice choice;
+            do
+            {
+                IReadOnlyList<Choice> last = walk.Answers.Before(view.Visited) is null ? [] : [Last];
+                IReadOnlyList<Choice> details = view.HasDetails ? [Details] : [];
+                choice = await prompts.ChooseAsync([.. view.Keys(), .. last, Overview, .. details, Choice.Stop], ct);
+                if (!LeavesView(choice) && await view.TakeAsync(choice))
+                    return null;
+            }
+            while (!LeavesView(choice));
+
+            if (choice == Details)
+            {
+                hasDetails = !hasDetails;
+                continue;
+            }
+
+            var next = choice == Last ? walk.Answers.Before(view.Visited) : await PickAsync(walk, ct);
+            if (view.Visited is not null)
+                return next ?? view.Visited;
+            await VisitAsync(walk, next, ct);
+        }
+    }
+
+    private static bool LeavesView(Choice choice) => choice == Last || choice == Overview || choice == Details;
+
+    /// <summary>Shows the run's areas, and lets one answer be picked; <c>null</c> without one.</summary>
+    /// <param name="walk">The run.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<Entry?> PickAsync(Walk walk, CancellationToken ct)
     {
         while (true)
         {
-            var choice = await prompts.ChooseAsync([Run, Skip, .. undo, Choice.Stop], ct);
-            if (choice != Run || await commands.RunAsync(shown.Step.Command!, shown.Commands, ct))
-                return choice;
-            await prompts.SayAsync("  the command failed; r to try again\n");
+            var sections = walk.Answers.Sections.ToList();
+            var (section, finding) = await PickAsync(
+                "Area, or finding as F1 (Enter goes back)?", walk.Views.Overview(), sections.ElementAtOrDefault, walk, ct);
+            if (section is null)
+                return finding;
+            var answered = walk.Answers.EntriesOf(section).Select(entry => entry.Result is null ? null : entry).ToList();
+            var (entry, other) = await PickAsync(
+                "Answered check, or finding as F1 (Enter goes back)?", walk.Views.Entries(section), answered.ElementAtOrDefault, walk, ct);
+            if (entry is not null)
+                return entry;
+            if (other is not null)
+                return other;
         }
     }
 
-    private async Task<Choice> ChooseAnswerAsync(ShownStep shown, IReadOnlyList<Choice> undo, CancellationToken ct)
+    /// <summary>Shows a numbered list, and reads the number of one of its rows or of a finding.</summary>
+    /// <typeparam name="T">What a row stands for.</typeparam>
+    /// <param name="prompt">The question.</param>
+    /// <param name="rows">The list.</param>
+    /// <param name="at">The row at an index.</param>
+    /// <param name="walk">The run.</param>
+    /// <param name="ct">A signal.</param>
+    /// <returns>The row or the finding; neither when the line was left.</returns>
+    private async Task<(T? Row, Entry? Finding)> PickAsync<T>(
+        string prompt, IReadOnlyList<Row> rows, Func<int, T?> at, Walk walk, CancellationToken ct)
+        where T : class
     {
-        var (command, wait) = (shown.Step.Command, shown.Step.Wait);
-        IReadOnlyList<Choice> again = command is null ? [] : [RunAgain];
-        IReadOnlyList<Choice> timer = wait > 0 ? [Choice.Timer(wait)] : [];
-        while (true)
+        await prompts.ShowAsync(rows);
+        while (await LineAsync(prompt, ct) is { } line)
         {
-            var choice = await prompts.ChooseAsync([Choice.Enter(AnswerKinds.Ok), Issue, Skip, Note, .. again, .. timer, .. undo, Choice.Stop], ct);
-            if (choice != RunAgain)
-                return choice;
-            if (!await commands.RunAsync(command!, shown.Commands, ct))
-                await prompts.SayAsync("  the command failed\n");
-        }
-    }
-
-    private async Task<Outcome> AskAnythingElseAsync(LegAnswers answers, CancellationToken ct)
-    {
-        var question = answers.AnythingElse();
-        Outcome? outcome = null;
-        while (outcome is null)
-        {
-            var choice = await prompts.ChooseAsync($"{question.Check.See} ", [Issue, Note, .. UndoOf(answers), Done, Choice.Stop], ct);
-            outcome = choice == Done ? Outcome.Done : await AnswerAsync(choice, question, answers, ct);
+            if (walk.Answers.FindingNamed(line) is { } finding)
+                return (null, finding);
+            if (NumberOf(line) is { } place && at(place - 1) is { } row)
+                return (row, null);
         }
 
-        return outcome.Value;
+        return (null, null);
     }
 
-    private static IReadOnlyList<Choice> UndoOf(LegAnswers answers) => answers.CanUndo ? [Undo] : [];
+    /// <summary>A line, or <c>null</c> when it was left empty or with Esc.</summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<string?> LineAsync(string prompt, CancellationToken ct)
+        => await prompts.EditAsync(prompt, "", ct) is { WentBack: false, Text: { Length: > 0 } text } ? text : null;
 
-    /// <summary>Records the answer <paramref name="choice"/> makes; <c>null</c> when Esc went back to the choice.</summary>
+    private static int? NumberOf(string text)
+        => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number
+            : null;
+
+    /// <summary>Does what a key of a check does; <c>false</c> when the check is still to be answered.</summary>
+    /// <param name="walk">The run.</param>
     /// <param name="choice">The key pressed.</param>
     /// <param name="question">The check.</param>
-    /// <param name="answers">Where it is recorded.</param>
+    /// <param name="shown">Its step.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<Outcome?> AnswerAsync(Choice choice, Question question, LegAnswers answers, CancellationToken ct)
+    private async Task<bool> TakeAsync(Walk walk, Choice choice, Question question, ShownStep shown, CancellationToken ct)
     {
-        if (choice == Undo)
-            return Outcome.Undo;
+        if (choice != Run && choice != RunAgain)
+            return await AnswerAsync(walk, choice, question, ct);
+        if (await commands.RunAsync(shown.Step.Command!, shown.Commands, ct))
+            shown.HasRun = true;
+        else
+            await prompts.SayAsync("  the command failed; r tries again\n");
+        return false;
+    }
+
+    /// <summary>Records the answer <paramref name="choice"/> makes; <c>false</c> when Esc went back to the choice.</summary>
+    /// <param name="walk">The run.</param>
+    /// <param name="choice">The key pressed.</param>
+    /// <param name="question">The check.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<bool> AnswerAsync(Walk walk, Choice choice, Question question, CancellationToken ct)
+    {
         var draft = question.Draft;
+        var answer = new Answer(AnswerKinds.Ok);
         IReadOnlyList<string> images = [];
         IReadOnlyList<Func<Task<bool>>> steps = choice switch
         {
-            _ when choice == Issue => [SeenAsync, ExpectedAsync, ImagesAsync],
-            _ when choice == Note => [NoteAsync, ImagesAsync],
+            _ when choice == Finding => [FindingAsync, ImagesAsync],
+            _ when choice == SameAs => [SameAsAsync],
             _ when choice == Skip => [ReasonAsync],
             _ => [],
         };
         if (!await StepThroughAsync(steps))
-            return null;
-        await answers.RecordAsync(question, AnswerOf(choice, draft), images, ct);
-        return Outcome.Answered;
+            return false;
+        await walk.Answers.RecordAsync(question, answer, images, ct);
+        return true;
 
-        async Task<bool> SeenAsync() => await EditedAsync("What did you see?", draft.Seen, text => draft.Seen = text, ct);
-        async Task<bool> ExpectedAsync() => await EditedAsync("What did you expect?", draft.Expected, text => draft.Expected = text, ct);
-        async Task<bool> NoteAsync() => await EditedAsync("Note:", draft.Seen, text => draft.Seen = text, ct);
-        async Task<bool> ReasonAsync() => await EditedAsync("Why (optional)?", draft.Reason, text => draft.Reason = text, ct);
+        async Task<bool> FindingAsync()
+        {
+            Line line;
+            do
+            {
+                line = await prompts.EditAsync("What is wrong?", draft.Finding, ct);
+                draft.Finding = line.Text;
+            }
+            while (!line.WentBack && string.IsNullOrWhiteSpace(line.Text));
+
+            answer = new Answer(AnswerKinds.Finding) { Finding = line.Text.Trim() };
+            return !line.WentBack;
+        }
 
         async Task<bool> ImagesAsync()
         {
@@ -445,6 +619,30 @@ internal sealed partial class Wizard
                 return true;
             draft.Images = left;
             return false;
+        }
+
+        async Task<bool> SameAsAsync()
+        {
+            var findings = walk.Answers.FindingsBeside(question.Entry);
+            await prompts.SayAsync(string.Concat(findings.Select(finding => $"  {Result.NameOf(finding.Number!.Value)} {finding.Finding}\n")));
+            while (await LineAsync("Same as which finding (its number)?", ct) is { } line)
+            {
+                if (findings.FirstOrDefault(finding => finding.IsNamed(line) || finding.Number == NumberOf(line)) is { } same)
+                {
+                    answer = new Answer(AnswerKinds.Finding) { SameAs = same.Number };
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        async Task<bool> ReasonAsync()
+        {
+            var line = await prompts.EditAsync("Why (optional)?", draft.Reason, ct);
+            draft.Reason = line.Text;
+            answer = new Answer(AnswerKinds.Skip) { Reason = line.Text.Length == 0 ? null : line.Text };
+            return !line.WentBack;
         }
     }
 
@@ -460,39 +658,51 @@ internal sealed partial class Wizard
         return step >= 0;
     }
 
-    private async Task<bool> EditedAsync(string prompt, string text, Action<string> keep, CancellationToken ct)
+    private Task SayNoticesAsync() => prompts.SayAsync(string.Concat(notices.Select(notice => $"\n{notice}\n")));
+
+    /// <summary>A run being walked.</summary>
+    /// <param name="answers">Its answers.</param>
+    /// <param name="ink">Colours its views.</param>
+    private sealed class Walk(RunAnswers answers, Ink ink)
     {
-        var line = await prompts.EditAsync(prompt, text, ct);
-        keep(line.Text);
-        return !line.WentBack;
+        public RunAnswers Answers => answers;
+
+        public Views Views { get; } = new(ink, answers);
+
+        /// <summary>The step the run stands at.</summary>
+        public ShownStep? Shown { get; set; }
+
+        public bool IsAt(Leg leg, Step step) => Shown?.Leg == leg && ReferenceEquals(Shown.Step, step);
     }
 
-    private static Answer AnswerOf(Choice choice, Draft draft)
+    /// <summary>A view of the run and what its own keys do.</summary>
+    /// <param name="Rows">What it shows, with its details or not.</param>
+    /// <param name="Keys">Its keys.</param>
+    /// <param name="TakeAsync">Does what a key does; whether that leaves the view.</param>
+    private sealed record View(Func<bool, IReadOnlyList<Row>> Rows, Func<IReadOnlyList<Choice>> Keys, Func<Choice, Task<bool>> TakeAsync)
     {
-        if (choice == Issue)
-            return new Answer(AnswerKinds.Issue) { Seen = draft.Seen, Expected = draft.Expected };
-        if (choice == Note)
-            return new Answer(AnswerKinds.Note) { Note = draft.Seen };
-        if (choice == Skip)
-            return new Answer(AnswerKinds.Skip) { Reason = draft.Reason.Length == 0 ? null : draft.Reason };
-        return new Answer(AnswerKinds.Ok);
+        /// <summary>The step whose output stands under it.</summary>
+        public ShownStep? Step { get; init; }
+
+        public bool HasDetails { get; init; }
+
+        /// <summary>The answer it shows again; <c>null</c> where the run stands.</summary>
+        public Entry? Visited { get; init; }
     }
 
-    /// <summary>The step on the screen.</summary>
+    /// <summary>A step as it was opened.</summary>
+    /// <param name="Leg">Its leg.</param>
     /// <param name="Step">The step.</param>
-    private sealed record ShownStep(Step Step)
+    /// <param name="Links">What the testbed says of its cases.</param>
+    private sealed record ShownStep(Leg Leg, Step Step, string Links)
     {
         /// <summary>Its command ran, or it has none.</summary>
         public bool HasRun { get; set; }
 
         /// <summary>Its command's runs, and their output.</summary>
         public StringBuilder Commands { get; } = new();
-    }
 
-    private enum Outcome
-    {
-        Answered = 0,
-        Undo = 1,
-        Done = 2,
+        /// <summary>What the testbed printed for it so far.</summary>
+        public string Printed => $"{Links}{Commands}";
     }
 }

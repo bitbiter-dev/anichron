@@ -1,6 +1,7 @@
 using Anichron.Worker.Bursts;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Settings;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using ImageMagick;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
@@ -80,7 +81,7 @@ public sealed class OrbThumbnailMatcherTests
 
     private static async Task<byte[]> ThumbnailAsync(byte[] photo)
     {
-        using var image = await new MagickImageDecoder().DecodeAsync(photo, [], Ct);
+        using var image = await PictureMemories.Decoder().DecodeAsync(photo, [], Ct);
         return await new MagickImageProcessor(Options.Create(new WorkerSettings())).EncodeThumbnailAsync(image, Ct);
     }
 

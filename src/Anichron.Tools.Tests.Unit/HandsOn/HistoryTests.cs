@@ -41,23 +41,22 @@ public sealed class HistoryTests
         => Asked(Select("blocking"), Phone("a.1"), Phone("a.2", blocking: true)).Should().Equal("a.2");
 
     [Fact]
-    public void SinceLast_AsksIssuesSkipsAndNewChecks()
+    public void SinceLast_AsksFindingsSkipsAndNewChecks()
         => Asked(
-            Select("since-last", Report(true, Result("a.ok", "ok"), Result("a.note", "note"), Result("a.issue", "issue"), Result("a.skip", "skip"))),
+            Select("since-last", Report(true, Result("a.ok", "ok"), Result("a.finding", "finding"), Result("a.skip", "skip"))),
             Phone("a.ok"),
-            Phone("a.note"),
-            Phone("a.issue"),
+            Phone("a.finding"),
             Phone("a.skip"),
             Phone("a.new"))
-            .Should().Equal("a.issue", "a.skip", "a.new");
+            .Should().Equal("a.finding", "a.skip", "a.new");
 
     [Fact]
     public void SinceLast_AsksACheckRewrittenSinceItsLatestAnswer()
         => Asked(
             Select(
                 "since-last",
-                Report(true, Result("a.1", "ok", action: "do a.1"), Result("a.2", "note", see: "Before"), Result("a.3", "ok", "Before"), /*lang=json,strict*/ """{"id":"a.4","text":"Before the split","answer":"ok"}"""),
-                Report(true, Result("a.3", "note"))),
+                Report(true, Result("a.1", "ok", action: "do a.1"), Result("a.2", "ok", see: "Before"), Result("a.3", "ok", "Before"), /*lang=json,strict*/ """{"id":"a.4","text":"Before the split","answer":"ok"}"""),
+                Report(true, Result("a.3", "ok"))),
             Phone("a.1"),
             Phone("a.2"),
             Phone("a.3"),
@@ -73,15 +72,15 @@ public sealed class HistoryTests
         => Asked(
             Select(
                 "since-last",
-                Report(true, Result("a.1", "ok", at: "2026-01-03T00:05:00Z"), Result("a.2", "issue", at: "2026-01-01T00:05:00Z")),
-                Report(true, Result("a.1", "issue", at: "2026-01-02T00:05:00Z"), Result("a.2", "ok", at: "2026-01-02T00:05:00Z"))),
+                Report(true, Result("a.1", "ok", at: "2026-01-03T00:05:00Z"), Result("a.2", "finding", at: "2026-01-01T00:05:00Z")),
+                Report(true, Result("a.1", "finding", at: "2026-01-02T00:05:00Z"), Result("a.2", "ok", at: "2026-01-02T00:05:00Z"))),
             Phone("a.1"),
             Phone("a.2"))
             .Should().BeEmpty();
 
     [Fact]
     public void OfAnswersGivenAtOneTime_TheLaterReportsCounts()
-        => Asked(Select("since-last", Report(true, Result("a.1", "issue")), Report(true, Result("a.1", "ok"))), Phone("a.1")).Should().BeEmpty();
+        => Asked(Select("since-last", Report(true, Result("a.1", "finding")), Report(true, Result("a.1", "ok"))), Phone("a.1")).Should().BeEmpty();
 
     [Theory]
     [InlineData("every")]
@@ -152,14 +151,12 @@ public sealed class HistoryTests
     }
 
     [Fact]
-    public void NextFrom_IsTheFirstCheckWithoutAnAnswer_FromThereOn()
+    public void FirstWithout_IsTheFirstCheckWithoutAnAnswer_OrPastTheLast()
     {
         var leg = Select("all").Plan(Checklist(Area("a", Phone("a.1"), Phone("a.2"), Phone("a.3"), Phone("a.4"))))[0];
-        var answered = new HashSet<string> { "a.1", "a.3" };
 
-        leg.NextFrom(0, answered).Should().Be(1);
-        leg.NextFrom(2, answered).Should().Be(3);
-        leg.NextFrom(4, answered).Should().Be(4);
+        leg.FirstWithout(new HashSet<string> { "a.1", "a.3" }).Should().Be(1);
+        leg.FirstWithout(new HashSet<string> { "a.1", "a.2", "a.3", "a.4" }).Should().Be(4);
     }
 
     [Fact]

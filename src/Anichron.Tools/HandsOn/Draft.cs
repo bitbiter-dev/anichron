@@ -5,23 +5,19 @@ namespace Anichron.Tools.HandsOn;
 /// <summary>What was typed for a check and is not recorded, each a line to edit.</summary>
 internal sealed class Draft
 {
-    /// <summary>What an issue saw, or a note.</summary>
-    public string Seen { get; set; } = "";
-
-    public string Expected { get; set; } = "";
+    public string Finding { get; set; } = "";
 
     public string Reason { get; set; } = "";
 
     public string Images { get; set; } = "";
 
-    /// <summary>The draft of an answer taken back.</summary>
+    /// <summary>The draft that changes an answer.</summary>
     /// <param name="result">The answer.</param>
-    /// <param name="images">Its images that went back where they came from.</param>
-    public static Draft Of(Result result, IEnumerable<string> images) => new()
+    /// <param name="folder">The folder its images are relative to.</param>
+    public static Draft Of(Result result, string folder) => new()
     {
-        Seen = result.Seen ?? result.Note ?? "",
-        Expected = result.Expected ?? "",
+        Finding = result.Finding ?? "",
         Reason = result.Reason ?? "",
-        Images = DraggedPaths.Join(images),
+        Images = DraggedPaths.Join(result.Images.Select(image => Path.Combine(folder, image))),
     };
 }

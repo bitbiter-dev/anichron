@@ -27,9 +27,9 @@ internal sealed record Scope(string Name, string Label, Func<Check, History, boo
         new("all", "all checks", (_, _) => true),
         new(
             "since-last",
-            "since the last report: issues, skips, new and rewritten checks",
+            "since the last report: findings, skips, new and rewritten checks",
             (check, history) => history.Latest(check.Id) is not { } last
-                || last.Answer is AnswerKinds.Issue or AnswerKinds.Skip
+                || last.Answer is AnswerKinds.Finding or AnswerKinds.Skip
                 || last.Do != check.Do
                 || last.See != check.See),
     ];
@@ -124,13 +124,15 @@ internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check>
 
     /// <summary>The testbed cases a step and its checks in this leg name.</summary>
     /// <param name="step">The step.</param>
-    public IReadOnlyList<string> CasesOf(Step step) => [.. step.Checks.Where(Checks.Contains).SelectMany(check => check.Cases).Distinct()];
+    public IReadOnlyList<string> CasesOf(Step step) => [.. ChecksOf(step).SelectMany(check => check.Cases).Distinct()];
 
-    /// <summary>The first check from <paramref name="position"/> on without an answer, or the checks' count.</summary>
-    /// <param name="position">Where to look from.</param>
+    /// <summary>The checks of a step that this leg asks.</summary>
+    /// <param name="step">The step.</param>
+    public IEnumerable<Check> ChecksOf(Step step) => step.Checks.Where(Checks.Contains);
+
+    /// <summary>The position of the first check without an answer, or the checks' count.</summary>
     /// <param name="answered">The answered ids.</param>
-    public int NextFrom(int position, IReadOnlySet<string> answered)
-        => position + Checks.Skip(position).TakeWhile(check => answered.Contains(check.Id)).Count();
+    public int FirstWithout(IReadOnlySet<string> answered) => Checks.TakeWhile(check => answered.Contains(check.Id)).Count();
 
     /// <summary>The position of a check, or the checks' count when it is not among them.</summary>
     /// <param name="checkId">The check.</param>
