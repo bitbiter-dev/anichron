@@ -1,5 +1,4 @@
 using Anichron.Tools.ArchReview;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.ArchReview;
 
@@ -14,12 +13,12 @@ public sealed class ReviewGitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new ReviewGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log));
+        git = new ReviewGitPort(new GitCli(repositories.Runner, repositories.Worktree, log));
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 

@@ -77,7 +77,8 @@ public sealed class E2EStackTests : IAsyncLifetime
     {
         const int alwaysRuns = 1;
         var git = await scene.GitAsync("rev-parse", "--absolute-git-dir");
-        var running = await new ProcessTable(new BoundedRunner()).RunningAsync([alwaysRuns], TestContext.Current.CancellationToken);
+        await using var runner = new BoundedRunner();
+        var running = await new ProcessTable(runner).RunningAsync([alwaysRuns], TestContext.Current.CancellationToken);
         Directory.CreateDirectory(LockDirectory.QueueIn(LockQueue.LocksIn(git), "e2e"));
         new LockDirectory(LockQueue.LocksIn(git), "e2e").Take(running[alwaysRuns]);
         scene.Answers["gh"] = scene.Interrupted;

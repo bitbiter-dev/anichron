@@ -1,7 +1,6 @@
 using Anichron.Testing.Files;
 using Anichron.Tools.Dod;
 using Anichron.Tools.Mutation;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit;
 
@@ -13,7 +12,6 @@ public sealed class GitCliChangeTests : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly BoundedRunner runner = new();
     private GitRepositories repositories = null!;
     private GitCli git = null!;
     private GitCli fromApp = null!;
@@ -31,15 +29,11 @@ public sealed class GitCliChangeTests : IAsyncLifetime
         repositories.Write("src/App/Moved.cs", "class Moved {}");
         repositories.Write("src/App/notes.md", "notes");
         mergeBase = await repositories.CommitAllAsync("base");
-        git = new GitCli(runner, Path.Combine(repositories.Worktree, "src"), TextWriter.Null);
-        fromApp = new GitCli(runner, Path.Combine(repositories.Worktree, "src", "App"), TextWriter.Null);
+        git = new GitCli(repositories.Runner, Path.Combine(repositories.Worktree, "src"), TextWriter.Null);
+        fromApp = new GitCli(repositories.Runner, Path.Combine(repositories.Worktree, "src", "App"), TextWriter.Null);
     }
 
-    public ValueTask DisposeAsync()
-    {
-        repositories.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => repositories.DisposeAsync();
 
     private Task<string> GitAsync(params string[] arguments) => repositories.WorktreeGitAsync(arguments);
 

@@ -17,7 +17,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     private VerifyScene(GitRepositories repositories)
     {
         this.repositories = repositories;
-        processes = new CheckProcesses(this);
+        processes = new CheckProcesses(this, repositories.Runner);
     }
 
     /// <summary>The checks' calls, each with its directory from the checkout and the locks it ran under.</summary>
@@ -73,12 +73,20 @@ internal sealed class VerifyScene : IAsyncDisposable
     public static async Task<VerifyScene> CreateAsync(string table)
     {
         var scene = new VerifyScene(await GitRepositories.CreateAsync());
-        scene.repositories.Write(VerificationTable.File, table);
-        await scene.repositories.GitAsync(scene.Checkout, "add", "-A");
-        await scene.repositories.GitAsync(scene.Checkout, "commit", "-q", "-m", "table");
-        await scene.repositories.GitAsync(scene.Checkout, "push", "-q", "origin", "HEAD:base");
-        await scene.repositories.GitAsync(scene.Checkout, "update-ref", "refs/remotes/origin/master", "HEAD");
-        return scene;
+        try
+        {
+            scene.repositories.Write(VerificationTable.File, table);
+            await scene.repositories.GitAsync(scene.Checkout, "add", "-A");
+            await scene.repositories.GitAsync(scene.Checkout, "commit", "-q", "-m", "table");
+            await scene.repositories.GitAsync(scene.Checkout, "push", "-q", "origin", "HEAD:base");
+            await scene.repositories.GitAsync(scene.Checkout, "update-ref", "refs/remotes/origin/master", "HEAD");
+            return scene;
+        }
+        catch
+        {
+            await scene.DisposeAsync();
+            throw;
+        }
     }
 
     public void Write(string path, string content = "") => repositories.Write(path, content);
@@ -98,7 +106,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     {
         stop.Dispose();
         await timeline.DisposeAsync();
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await Output.DisposeAsync();
         await Log.DisposeAsync();
     }
@@ -132,10 +140,8 @@ internal sealed class VerifyScene : IAsyncDisposable
         }
     }
 
-    private sealed class CheckProcesses(VerifyScene scene) : IProcessRunner
+    private sealed class CheckProcesses(VerifyScene scene, BoundedRunner real) : IProcessRunner
     {
-        private readonly BoundedRunner real = new();
-
         private static Dictionary<string, string> Unchanged => [];
 
         public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)

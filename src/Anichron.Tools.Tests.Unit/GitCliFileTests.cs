@@ -1,5 +1,4 @@
 using Anichron.Tools.Processes;
-using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit;
@@ -9,7 +8,6 @@ public sealed class GitCliFileTests : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly BoundedRunner runner = new();
     private GitRepositories repositories = null!;
     private GitCli git = null!;
     private string first = "";
@@ -19,14 +17,10 @@ public sealed class GitCliFileTests : IAsyncLifetime
     {
         repositories = await GitRepositories.CreateAsync();
         (first, second) = await repositories.CommitTwiceAsync();
-        git = new GitCli(runner, Path.Combine(repositories.Worktree, "src"), TextWriter.Null);
+        git = new GitCli(repositories.Runner, Path.Combine(repositories.Worktree, "src"), TextWriter.Null);
     }
 
-    public ValueTask DisposeAsync()
-    {
-        repositories.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => repositories.DisposeAsync();
 
     private string InWorktree(string path) => Path.Combine(repositories.Worktree, path);
 
@@ -126,7 +120,7 @@ public sealed class GitCliFileTests : IAsyncLifetime
     public async Task TheFingerprint_IsTheHashOfTheTreeEntriesThenTheLinesAsGitHashesThem()
     {
         var paths = new[] { "src/Tool/tool.json", "src/Tool/package.json" };
-        var script = await runner.RunAsync(
+        var script = await repositories.Runner.RunAsync(
             "sh", ["-c", "{ git ls-tree HEAD -- \"$@\"; printf 'vitest@5.1.2\\njsdom@31.1.0\\n'; } | git hash-object --stdin", "sh", .. paths],
             repositories.Worktree,
             CancellationToken.None);

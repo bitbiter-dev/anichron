@@ -58,8 +58,8 @@ internal sealed class RunShards(IMutationGit git, string src, MutationSetup setu
         var count = later.Count + 1;
         return
         [
-            PlanEntry.Of(project, later.Count == 0 ? null : $"1 of {count}", firstArgs, reason, firstMutates),
-            .. later.Select((files, index) => PlanEntry.Of(project, $"{index + 2} of {count}", Sweep.Of(project, setup, files).Args, reason, files)),
+            PlanEntry.Of(project, later.Count == 0 ? null : ShardName.Part(1, count), firstArgs, reason, firstMutates),
+            .. later.Select((files, index) => PlanEntry.Of(project, ShardName.Part(index + 2, count), Sweep.Of(project, setup, files).Args, reason, files)),
         ];
     }
 }
