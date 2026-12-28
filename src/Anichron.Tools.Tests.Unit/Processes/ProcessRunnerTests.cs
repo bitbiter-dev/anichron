@@ -18,7 +18,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
         => task.WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
 
     private Task<ProcessResult> ShAsync(string script)
-        => BoundedAsync(runner.RunAsync("sh", ["-c", script], directory.Path, TestContext.Current.CancellationToken));
+        => runner.RunAsync("sh", ["-c", script], directory.Path, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task RunAsync_GivesTheExitCodeAndBothOutputs()
@@ -35,12 +35,12 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
 
     [Fact]
     public async Task RunAsync_PassesEachArgumentAsIs()
-        => (await BoundedAsync(runner.RunAsync("printf", ["%s|", "a b", "c'd", "$HOME"], directory.Path, TestContext.Current.CancellationToken)))
+        => (await runner.RunAsync("printf", ["%s|", "a b", "c'd", "$HOME"], directory.Path, TestContext.Current.CancellationToken))
             .StandardOutput.Should().Be("a b|c'd|$HOME|");
 
     [Fact]
     public async Task RunAsync_WritesTheInputToTheProcess()
-        => (await BoundedAsync(runner.RunAsync("cat", [], directory.Path, "line one\nline two", TestContext.Current.CancellationToken)))
+        => (await runner.RunAsync("cat", [], directory.Path, "line one\nline two", TestContext.Current.CancellationToken))
             .Should().Be(new ProcessResult(0, "line one\nline two", ""));
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
     {
         await using var output = new StringWriter();
 
-        (await BoundedAsync(runner.StreamAsync("sh", ["-c", "echo out; sleep 0.1; echo err >&2; cat; exit 4"], directory.Path, output, TestContext.Current.CancellationToken)))
+        (await runner.StreamAsync("sh", ["-c", "echo out; sleep 0.1; echo err >&2; cat; exit 4"], directory.Path, output, TestContext.Current.CancellationToken))
             .Should().Be(4);
         output.ToString().Should().Be("out\nerr\n");
     }
@@ -62,8 +62,8 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
     {
         await using var output = new StringWriter();
 
-        await BoundedAsync(runner.StreamAsync(
-            "sh", ["-c", "echo \"$GREETING ${PATH:+and a path}\""], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken));
+        await runner.StreamAsync(
+            "sh", ["-c", "echo \"$GREETING ${PATH:+and a path}\""], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken);
 
         output.ToString().Should().Be("hello and a path\n");
     }
@@ -74,7 +74,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
         await using var output = new StringWriter();
         await File.WriteAllTextAsync(Path.Combine(directory.Path, "probe"), "found", TestContext.Current.CancellationToken);
 
-        await BoundedAsync(runner.StreamAsync("sh", ["-c", "cat probe; head -c 1000000 /dev/zero | tr '\\0' x"], directory.Path, output, TestContext.Current.CancellationToken));
+        await runner.StreamAsync("sh", ["-c", "cat probe; head -c 1000000 /dev/zero | tr '\\0' x"], directory.Path, output, TestContext.Current.CancellationToken);
 
         output.ToString().Should().StartWith("foundxxx").And.HaveLength(1_000_005);
     }
@@ -94,7 +94,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
         Exception? failure = null;
         try
         {
-            await BoundedAsync(running);
+            await running;
         }
         catch (OperationCanceledException e)
         {
@@ -132,7 +132,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
             Exception? failure = null;
             try
             {
-                await BoundedAsync(running);
+                await running;
             }
             catch (OperationCanceledException e)
             {
@@ -153,7 +153,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
     {
         await using var output = new StringWriter();
 
-        await BoundedAsync(runner.StreamAsync("sh", ["-c", "(sleep 0.2; echo late) & echo early"], directory.Path, output, TestContext.Current.CancellationToken));
+        await runner.StreamAsync("sh", ["-c", "(sleep 0.2; echo late) & echo early"], directory.Path, output, TestContext.Current.CancellationToken);
 
         output.ToString().Should().Be("early\nlate\n");
     }
@@ -181,7 +181,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
             Exception? failure = null;
             try
             {
-                await BoundedAsync(running);
+                await running;
             }
             catch (OperationCanceledException e)
             {
@@ -201,16 +201,16 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
 
     [Fact]
     public async Task RunAttachedAsync_GivesTheExitCode()
-        => (await BoundedAsync(AttachedAsync("exit 3", new Dictionary<string, string>(), TestContext.Current.CancellationToken)))
+        => (await AttachedAsync("exit 3", new Dictionary<string, string>(), TestContext.Current.CancellationToken))
             .Should().Be(3);
 
     [Fact]
     public async Task RunAttachedAsync_RunsInTheWorkingDirectoryWithTheEnvironmentOnTopOfItsOwn()
     {
-        await BoundedAsync(AttachedAsync(
+        await AttachedAsync(
             "printf '%s|%s|%s' \"$PWD\" \"$PROBE\" \"$HOME\" > probe",
             new Dictionary<string, string> { ["PROBE"] = "a b" },
-            TestContext.Current.CancellationToken));
+            TestContext.Current.CancellationToken);
 
         (await File.ReadAllTextAsync(Path.Combine(directory.Path, "probe"), TestContext.Current.CancellationToken))
             .Should().Be($"{(await ShAsync("pwd -P")).StandardOutput.TrimEnd()}|a b|{Environment.GetEnvironmentVariable("HOME")}");
@@ -219,9 +219,9 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
     [Fact]
     public async Task RunAttachedAsync_PassesEachArgumentAsIs()
     {
-        await BoundedAsync(runner.RunAttachedAsync(
+        await runner.RunAttachedAsync(
             "sh", ["-c", "printf '%s|' \"$@\" > probe", "sh", "a b", "c'd", "$HOME"], directory.Path,
-            new Dictionary<string, string>(), TestContext.Current.CancellationToken));
+            new Dictionary<string, string>(), TestContext.Current.CancellationToken);
 
         (await File.ReadAllTextAsync(Path.Combine(directory.Path, "probe"), TestContext.Current.CancellationToken))
             .Should().Be("a b|c'd|$HOME|");
@@ -229,7 +229,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
 
     [Fact]
     public async Task RunUntilItStopsAsync_GivesTheExitCode()
-        => (await BoundedAsync(runner.RunUntilItStopsAsync("sh", ["-c", "exit 3"], directory.Path, TestContext.Current.CancellationToken)))
+        => (await runner.RunUntilItStopsAsync("sh", ["-c", "exit 3"], directory.Path, TestContext.Current.CancellationToken))
             .Should().Be(3);
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
         Exception? failure = null;
         try
         {
-            await BoundedAsync(running);
+            await running;
         }
         catch (OperationCanceledException e)
         {
@@ -281,7 +281,7 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
             Exception? failure = null;
             try
             {
-                await BoundedAsync(running);
+                await running;
             }
             catch (OperationCanceledException e)
             {

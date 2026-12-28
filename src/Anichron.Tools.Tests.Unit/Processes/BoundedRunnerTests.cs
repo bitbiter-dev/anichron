@@ -73,7 +73,7 @@ public sealed class BoundedRunnerTests : IAsyncLifetime
     [Fact]
     public async Task AChildWhoseParentHasEnded_IsStoppedToo()
     {
-        await ShAsync("sleep 1000 >/dev/null 2>&1 & echo $! >started");
+        await ShAsync("sleep 1000 >/dev/null 2>&1 & echo $! >started").WaitAsync(Timeline.DefaultSilenceLimit, Ct);
         await StartedAsync();
         (await StillRunningAsync()).Should().ContainSingle();
 

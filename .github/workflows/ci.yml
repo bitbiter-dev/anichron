@@ -689,7 +689,6 @@ jobs:
           [ "$SCOPE" != changed ] || empty=(--allow-empty)
           scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json "${empty[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Only tells: how even a split run's shards are never decides the gate.
       - name: Publish the shards' evenness
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
         continue-on-error: true

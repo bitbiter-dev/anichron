@@ -54,12 +54,20 @@ internal sealed class VerifyScene : IAsyncDisposable
     public static async Task<VerifyScene> CreateAsync(string table)
     {
         var scene = new VerifyScene(await GitRepositories.CreateAsync());
-        scene.repositories.Write(VerificationTable.File, table);
-        await scene.repositories.GitAsync(scene.Checkout, "add", "-A");
-        await scene.repositories.GitAsync(scene.Checkout, "commit", "-q", "-m", "table");
-        await scene.repositories.GitAsync(scene.Checkout, "push", "-q", "origin", "HEAD:base");
-        await scene.repositories.GitAsync(scene.Checkout, "update-ref", "refs/remotes/origin/master", "HEAD");
-        return scene;
+        try
+        {
+            scene.repositories.Write(VerificationTable.File, table);
+            await scene.repositories.GitAsync(scene.Checkout, "add", "-A");
+            await scene.repositories.GitAsync(scene.Checkout, "commit", "-q", "-m", "table");
+            await scene.repositories.GitAsync(scene.Checkout, "push", "-q", "origin", "HEAD:base");
+            await scene.repositories.GitAsync(scene.Checkout, "update-ref", "refs/remotes/origin/master", "HEAD");
+            return scene;
+        }
+        catch
+        {
+            await scene.DisposeAsync();
+            throw;
+        }
     }
 
     public void Write(string path, string content = "") => repositories.Write(path, content);

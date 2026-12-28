@@ -1116,7 +1116,7 @@ public sealed class MutationReportCommandTests : IDisposable
         Part("Anichron.Worker", Shard(("/src/W.cs", [Tested("Killed", 900)])));
         Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", 1), Tested("Timeout", 2), Tested("Ignored", 50), Tested("CompileError", 50)])));
         Part("Core (2 of 2)", Shard(
-            ("/src/B.cs", [Tested("Killed", 3), new JsonObject { ["id"] = "2", ["status"] = "NoCoverage" }]),
+            ("/src/B.cs", [Tested("Killed", 3), new JsonObject { ["id"] = "2", ["status"] = "NoCoverage" }, new JsonObject { ["id"] = "3", ["status"] = "NoCoverage" }]),
             ("/src/C.cs", [Tested("Timeout", 2), Tested("Timeout", 2)])));
 
         (await ShardsAsync("Anichron.Worker", "Core (1 of 2)", "Core (2 of 2)")).Should().Be(0, Log);
@@ -1129,7 +1129,7 @@ public sealed class MutationReportCommandTests : IDisposable
             | Shard | Mutants | Covering tests | Timeouts |
             |---|---|---|---|
             | Core (1 of 2) | 2 | 3 | 1 |
-            | Core (2 of 2) | 4 | 7 | 2 |
+            | Core (2 of 2) | 5 | 7 | 2 |
 
             The largest shard has 1.40 times the average shard's covering tests.
 

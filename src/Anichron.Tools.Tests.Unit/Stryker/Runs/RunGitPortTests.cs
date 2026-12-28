@@ -21,7 +21,7 @@ public sealed class RunGitPortTests : IAsyncDisposable
 
     private async Task<string> GitAsync(params string[] arguments)
     {
-        var result = await runner.RunAsync("git", ["-c", "user.name=mira", "-c", "user.email=mira@example.com", .. arguments], checkout.Path, Ct);
+        var result = await runner.RunAsync("git", ["-c", "maintenance.auto=false", "-c", "user.name=mira", "-c", "user.email=mira@example.com", .. arguments], checkout.Path, Ct);
         result.ExitCode.Should().Be(0, result.StandardError);
         return result.StandardOutput.TrimEnd();
     }

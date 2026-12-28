@@ -30,8 +30,16 @@ internal sealed class GitRepositories : IAsyncDisposable
     public static async Task<GitRepositories> CreateAsync()
     {
         var repositories = new GitRepositories();
-        await repositories.SetUpAsync();
-        return repositories;
+        try
+        {
+            await repositories.SetUpAsync();
+            return repositories;
+        }
+        catch
+        {
+            await repositories.DisposeAsync();
+            throw;
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -136,6 +144,7 @@ internal sealed class GitRepositories : IAsyncDisposable
     private async Task SetUpAsync()
     {
         await GitAsync(root.Path, "init", "-q", "--bare", "-b", "master", Origin);
+        await GitAsync(Origin, "config", "receive.autogc", "false");
         await CloneAsync(Main);
         await File.WriteAllTextAsync(Path.Combine(Main, ".gitignore"), "bin/\n");
         await CommitAsync(Main, "shared.txt", "one\n", "base");
@@ -157,5 +166,6 @@ internal sealed class GitRepositories : IAsyncDisposable
         await GitAsync(directory, "config", "user.name", "mira");
         await GitAsync(directory, "config", "user.email", "mira@example.org");
         await GitAsync(directory, "config", "commit.gpgsign", "false");
+        await GitAsync(directory, "config", "maintenance.auto", "false");
     }
 }

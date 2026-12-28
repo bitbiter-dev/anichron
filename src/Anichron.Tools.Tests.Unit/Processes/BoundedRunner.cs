@@ -65,14 +65,17 @@ internal sealed class BoundedRunner(TimeProvider clock) : IProcessRunner, IAsync
         }
 
         await disposal.CancelAsync();
-        foreach (var (run, group) in started)
-        {
-            await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await group.StopAsync();
-        }
-
+        var stops = Task.WhenAll(started.Select(StoppedAsync));
+        await stops.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         disposal.Dispose();
         ids.Dispose();
+        await stops;
+    }
+
+    private static async Task StoppedAsync((Task Run, ProcessGroup Group) process)
+    {
+        await Task.WhenAny(process.Run);
+        await process.Group.StopAsync();
     }
 
     private Task<T> BoundedAsync<T>(
@@ -96,18 +99,26 @@ internal sealed class BoundedRunner(TimeProvider clock) : IProcessRunner, IAsync
         {
             return await run.WaitAsync(Timeline.DefaultSilenceLimit, clock, disposal.Token);
         }
-        catch (Exception) when (!run.IsCompleted)
+        catch (Exception outlived) when (!run.IsCompleted)
         {
-            await stop.CancelAsync();
-            using var limit = new CancellationTokenSource(Timeline.DefaultSilenceLimit);
-            while (!run.IsCompleted)
+            try
             {
-                limit.Token.ThrowIfCancellationRequested();
-                group.Kill();
-                await Task.WhenAny(run, Task.Delay(ProcessGroup.Poll, CancellationToken.None));
+                await stop.CancelAsync();
+                using var limit = new CancellationTokenSource(Timeline.DefaultSilenceLimit);
+                while (!run.IsCompleted)
+                {
+                    limit.Token.ThrowIfCancellationRequested();
+                    group.Kill();
+                    await Task.WhenAny(run, Task.Delay(ProcessGroup.Poll, CancellationToken.None));
+                }
+
+                await group.StopAsync();
+            }
+            catch (Exception unstopped)
+            {
+                throw new AggregateException(outlived, unstopped);
             }
 
-            await group.StopAsync();
             throw;
         }
         finally

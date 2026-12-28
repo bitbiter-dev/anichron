@@ -29,22 +29,22 @@ internal sealed partial class ProcessGroup(string file)
     public IReadOnlyList<string> Leading(string fileName, IReadOnlyList<string> arguments) => ["-e", leadAndRun, "--", file, fileName, .. arguments];
 
     /// <summary>Lets go of the id of a group that no process is left in, which the system may give to another.</summary>
-    public void ForgetIfEmpty() => empty = !Reaches(none);
+    public void ForgetIfEmpty() => empty = !TrySignal(none);
 
     /// <summary>Kills every process of the group, and returns once they have exited.</summary>
     public async Task StopAsync()
     {
         using var limit = new CancellationTokenSource(Timeline.DefaultSilenceLimit);
-        while (!empty && Reaches(kill) && await RunsAsync(limit.Token))
+        while (!empty && TrySignal(kill) && await RunsAsync(limit.Token))
             await Task.Delay(Poll, limit.Token);
     }
 
     /// <summary>Kills every process of the group, when its id is written already.</summary>
-    public void Kill() => Reaches(kill);
+    public void Kill() => TrySignal(kill);
 
-    /// <summary>Sends <paramref name="signal"/> to the group; whether it still holds a process, one that has exited but was not waited for included.</summary>
+    /// <summary>Sends <paramref name="signal"/> to the group, and returns whether it still holds a process, one that has exited but was not waited for included.</summary>
     /// <param name="signal">The signal, or <see cref="none"/> to only ask.</param>
-    private bool Reaches(int signal)
+    private bool TrySignal(int signal)
         => File.Exists(file)
             && int.TryParse(File.ReadAllText(file), CultureInfo.InvariantCulture, out var id)
             && (Signal(-id, signal) == 0 || Marshal.GetLastPInvokeError() != noSuchProcess);
