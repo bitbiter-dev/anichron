@@ -761,6 +761,25 @@ public sealed class MagickImageDecoderTests
         TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopLeft);
     }
 
+    private static byte[] WithPhotoshopProfile(byte[] jpeg, byte[] profile)
+    {
+        byte[] block = [.. "Photoshop 3.0\0"u8, .. PngParts.Photoshop(1039, profile)];
+        return [.. jpeg[..2], 0xFF, 0xED, (byte)((block.Length + 2) >> 8), (byte)(block.Length + 2), .. block, .. jpeg[2..]];
+    }
+
+    [Fact]
+    public async Task DecodeAsync_PhotoshopBlockWhoseProfileCannotBeApplied_DecodesWithoutAProfileAsync()
+    {
+        using var source = new MagickImage(new MagickColor("#3060C0"), 8, 8) { Quality = 100 };
+        var profile = ColorProfiles.AdobeRGB1998.ToByteArray();
+        "none"u8.CopyTo(profile.AsSpan(36));
+
+        using var image = await DecodeAsync(WithPhotoshopProfile(source.ToByteArray(MagickFormat.Jpeg), profile));
+
+        image.Pixels.ProfileNames.Should().BeEmpty();
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0x30, 0x60, 0xC0);
+    }
+
     [Theory]
     [InlineData(false, "Adobe RGB (1998)")]
     [InlineData(true, "Apple RGB")]
@@ -770,8 +789,7 @@ public sealed class MagickImageDecoderTests
         if (ownProfile)
             source.SetProfile(ColorProfiles.AppleRGB);
         var plain = source.ToByteArray(MagickFormat.Jpeg);
-        byte[] block = [.. "Photoshop 3.0\0"u8, .. PngParts.Photoshop(1039, ColorProfiles.AdobeRGB1998.ToByteArray())];
-        byte[] original = [.. plain[..2], 0xFF, 0xED, (byte)((block.Length + 2) >> 8), (byte)(block.Length + 2), .. block, .. plain[2..]];
+        var original = WithPhotoshopProfile(plain, ColorProfiles.AdobeRGB1998.ToByteArray());
 
         using var image = await DecodeAsync(original);
 

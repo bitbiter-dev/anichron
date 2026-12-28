@@ -4,13 +4,6 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
-    private const int gifFlagsOffset = 10;
-    private const int gifHeaderLength = 13;
-    private const int gifImageLength = 10;
-    private const byte gifExtension = 0x21;
-    private const byte gifImage = 0x2C;
-    private const byte gifTrailer = 0x3B;
-
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
     {
         var more = true;
@@ -50,46 +43,27 @@ internal static class ImageCompleteness
 
     public static void EnsureGif(ReadOnlySpan<byte> gif)
     {
-        var rest = AfterColourTable(gif, gifFlagsOffset, gifHeaderLength);
-        while (!rest.IsEmpty)
+        var at = GifBlock.First(gif);
+        while (at < gif.Length)
         {
-            switch (rest[0])
+            switch (gif[at])
             {
-                case gifTrailer:
+                case GifBlock.Trailer:
                     return;
-                case gifExtension:
-                    rest = AfterSubBlocks(From(rest, 2));
+                case GifBlock.Extension:
+                    at = GifBlock.AfterExtension(gif, at);
                     break;
-                case gifImage:
-                    rest = AfterSubBlocks(From(AfterColourTable(rest, gifImageLength - 1, gifImageLength), 1));
+                case GifBlock.Picture:
+                    at = GifBlock.AfterPicture(gif, at);
                     break;
                 default:
-                    rest = rest[1..];
+                    at++;
                     break;
             }
         }
 
         throw GifEndsEarly();
     }
-
-    /// <summary>What follows a GIF's header or image descriptor and the colour table its flags announce.</summary>
-    /// <param name="block">The header or descriptor and all after it.</param>
-    /// <param name="flags">Where its flags are.</param>
-    /// <param name="length">Its length without the table.</param>
-    private static ReadOnlySpan<byte> AfterColourTable(ReadOnlySpan<byte> block, int flags, int length)
-    {
-        var table = flags < block.Length && (block[flags] & 0x80) != 0 ? 3 * (2 << (block[flags] & 0x07)) : 0;
-        return From(block, length + table);
-    }
-
-    private static ReadOnlySpan<byte> AfterSubBlocks(ReadOnlySpan<byte> blocks)
-    {
-        while (blocks is [not 0, ..])
-            blocks = From(blocks, blocks[0] + 1);
-        return From(blocks, 1);
-    }
-
-    private static ReadOnlySpan<byte> From(ReadOnlySpan<byte> bytes, int offset) => bytes[Math.Min(offset, bytes.Length)..];
 
     public static void EnsureBmp(ReadOnlySpan<byte> bmp)
     {
