@@ -543,9 +543,9 @@ public sealed class ImageCompletenessTests
     }
 
     [Theory]
-    [InlineData("0009 0008", 128)]
-    [InlineData("0008 0009", 128)]
-    [InlineData("0010 0008", 128)]
+    [InlineData("0009 FFF8", 1_048_448)]
+    [InlineData("FFF8 0009", 1_048_448)]
+    [InlineData("0010 FFF8", 1_048_448)]
     public void EnsureJpeg_FrameThatEndsInsideABlock_CountsTheWholeBlock(string sides, int pixels)
     {
         var frame = $"FFC2 000B 08 {sides} 01 011100 ";
