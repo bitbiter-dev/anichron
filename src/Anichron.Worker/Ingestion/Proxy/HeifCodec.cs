@@ -9,7 +9,7 @@ internal static class HeifCodec
     /// Whether every coded picture in the file is HEVC, its tiles and alpha included; false when there is none and when any item is
     /// of a type not known here.
     /// </summary>
-    /// <param name="file">The whole file, which <see cref="HeifCanvasSize"/> could read.</param>
+    /// <param name="file">The whole file, which <see cref="HeifMetadata"/> and <see cref="HeifCanvasSize"/> could read.</param>
     public static bool IsHevcAlone(ReadOnlySpan<byte> file)
     {
         var types = new HashSet<string?>();
