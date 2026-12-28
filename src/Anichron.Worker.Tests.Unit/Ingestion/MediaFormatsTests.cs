@@ -1,7 +1,7 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion;
 using Anichron.Worker.Ingestion.Middlewares;
-using Anichron.Worker.Ingestion.Proxy;
+using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -148,7 +148,7 @@ public sealed class MediaFormatsTests
     [MemberData(nameof(PhotoFormatNames))]
     public async Task Guard_PhotoFormatsFixture_DecodesAsync(string name)
     {
-        using var image = await new MagickImageDecoder().DecodeAsync(
+        using var image = await PictureMemories.Decoder().DecodeAsync(
             EmbeddedFixtures.Read(FixtureOfEachFormat[name]), [], TestContext.Current.CancellationToken);
 
         image.Size.Width.Should().BePositive();
