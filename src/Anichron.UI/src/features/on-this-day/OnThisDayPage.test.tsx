@@ -551,13 +551,20 @@ describe("the card's turning", () => {
     expect(onScreen()).toBe(thumbnail(ids.first2025));
   });
 
-  it('stands still on the newest year under reduced motion', async () => {
+  it('stands still on the newest year under reduced motion, its shade too', async () => {
     reduceMotion();
+    server.use(
+      today([
+        yearGroup(2025, memory(ids.first2025, 2025, { blurhash: solidHash([200, 100, 50]) })),
+        yearGroup(2023, memory(ids.first2023, 2023, { blurhash: solidHash([50, 100, 200]) })),
+      ]),
+    );
     await openLanding();
 
     await advance(12_000);
 
     expect(onScreen()).toBe(thumbnail(ids.first2025));
+    expect(shadeOf(card(), '[data-shown]')).toBe('rgb(120 60 30)');
   });
 
   it('stands still while the tab is hidden, and turns 4 s after it is visible again', async () => {
