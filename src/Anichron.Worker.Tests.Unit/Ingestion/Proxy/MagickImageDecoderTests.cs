@@ -1208,6 +1208,19 @@ public sealed class MagickImageDecoderTests
         return ShouldReserveUntilDisposedAsync(original, fileBytes + pixelBytes);
     }
 
+    [Theory]
+    [InlineData("mif1", "exif-image.avif", 60 * 44 * 26)]
+    [InlineData("heic", "exif-image.avif", 60 * 44 * 26)]
+    [InlineData("mif1", "exif-image.heif", 64 * 64 * 13)]
+    [InlineData("avif", "exif-image.heif", 64 * 64 * 13)]
+    public Task DecodeAsync_HeifOfAnyBrand_ReservesForTheCodecOfItsPictureAsync(string brand, string fixture, long pixelBytes)
+    {
+        var original = EmbeddedFixtures.Read(fixture);
+        Encoding.ASCII.GetBytes(brand).CopyTo(original.AsSpan(8));
+
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + pixelBytes);
+    }
+
     [Fact]
     public async Task DecodeAsync_ScaledJpeg_ReservesForItsFullSizeAsync()
     {

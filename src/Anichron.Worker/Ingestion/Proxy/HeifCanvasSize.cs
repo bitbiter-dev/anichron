@@ -27,7 +27,7 @@ internal static class HeifCanvasSize
         try
         {
             var largest = 0ul;
-            foreach (var meta in Boxes(file, "meta"u8))
+            foreach (var meta in IsoBox.Named(file, "meta"u8))
                 largest = Math.Max(largest, LargestCanvas(IsoBox.AfterVersion(meta), file));
             return largest;
         }
@@ -35,18 +35,6 @@ internal static class HeifCanvasSize
         {
             throw Unreadable(ex);
         }
-    }
-
-    private static List<byte[]> Boxes(ReadOnlySpan<byte> boxes, ReadOnlySpan<byte> wanted)
-    {
-        var found = new List<byte[]>();
-        while (IsoBox.TryTake(ref boxes, out var type, out var content))
-        {
-            if (type.SequenceEqual(wanted))
-                found.Add(content.ToArray());
-        }
-
-        return found;
     }
 
     private static ulong LargestCanvas(ReadOnlySpan<byte> meta, ReadOnlySpan<byte> file)
@@ -58,8 +46,8 @@ internal static class HeifCanvasSize
 
         int[] kinds = [gridSizeAt, overlaySizeAt];
 
-        var itemData = Boxes(meta, "idat"u8);
-        foreach (var locations in Boxes(meta, "iloc"u8))
+        var itemData = IsoBox.Named(meta, "idat"u8);
+        foreach (var locations in IsoBox.Named(meta, "iloc"u8))
         {
             var reader = new SequentialByteArrayReader(locations);
             var layout = HeifLocationLayout.Read(reader);
@@ -99,27 +87,12 @@ internal static class HeifCanvasSize
     private static HashSet<(uint Id, int SizeAt)> ComposedItems(ReadOnlySpan<byte> meta)
     {
         var composed = new HashSet<(uint Id, int SizeAt)>();
-        var left = (long)ItemLimit;
-        foreach (var list in Boxes(meta, "iinf"u8))
+        foreach (var item in HeifItemList.Read(meta))
         {
-            var listReader = new SequentialByteArrayReader(list);
-            var countSize = listReader.GetByte() == 0 ? 2 : 4;
-            listReader.Skip(3);
-            var declared = countSize == 2 ? listReader.GetUInt16() : listReader.GetUInt32();
-            var entries = Boxes(list.AsSpan(4 + countSize), "infe"u8);
-            left -= Math.Max(declared, entries.Count);
-            if (left < 0)
-                throw TooManyItems();
-
-            foreach (var entry in entries)
-            {
-                if (HeifItemEntry.Read(new SequentialByteArrayReader(entry)) is not { } item)
-                    continue;
-                if (item.Type == "grid")
-                    composed.Add((item.Id, gridSizeAt));
-                else if (item.Type == "iovl")
-                    composed.Add((item.Id, overlaySizeAt));
-            }
+            if (item?.Type == "grid")
+                composed.Add((item.Id, gridSizeAt));
+            else if (item?.Type == "iovl")
+                composed.Add((item.Id, overlaySizeAt));
         }
 
         return composed;

@@ -25,6 +25,35 @@ internal sealed record HeifItemEntry(uint Id, string Type)
     }
 }
 
+/// <summary>The items a HEIF's <c>iinf</c> boxes list.</summary>
+internal static class HeifItemList
+{
+    /// <summary>Reads every item; null for one whose <c>infe</c> box names no type.</summary>
+    /// <param name="meta">What the <c>meta</c> box holds after its version.</param>
+    /// <exception cref="UnreadableImageException">There are more than <see cref="HeifCanvasSize.ItemLimit"/>.</exception>
+    /// <exception cref="IOException">An entry ends early.</exception>
+    public static List<HeifItemEntry?> Read(ReadOnlySpan<byte> meta)
+    {
+        var items = new List<HeifItemEntry?>();
+        var left = (long)HeifCanvasSize.ItemLimit;
+        foreach (var list in IsoBox.Named(meta, "iinf"u8))
+        {
+            var reader = new SequentialByteArrayReader(list);
+            var countSize = reader.GetByte() == 0 ? 2 : 4;
+            reader.Skip(3);
+            var declared = countSize == 2 ? reader.GetUInt16() : reader.GetUInt32();
+            var entries = IsoBox.Named(list.AsSpan(4 + countSize), "infe"u8);
+            left -= Math.Max(declared, entries.Count);
+            if (left < 0)
+                throw HeifCanvasSize.TooManyItems();
+
+            items.AddRange(entries.Select(entry => HeifItemEntry.Read(new SequentialByteArrayReader(entry))));
+        }
+
+        return items;
+    }
+}
+
 /// <summary>How an <c>iloc</c> box writes where each item's data is.</summary>
 /// <param name="Version">The box's version.</param>
 /// <param name="OffsetSize">The bytes of an extent's offset.</param>
