@@ -152,7 +152,7 @@ guard() {
     case "$word" in
       --help|-h|--version) return 0 ;;
       --fix|--write|format:fix) fix=' --fix' ;;
-      --project=*|--solution=*) word=${word#*=} ;;
+      --project=*|--solution=*|--file=*) word=${word#*=} ;;
     esac
     if [ "$i" -gt 0 ] && [ -z "$judged" ] && [ -e "$(absolute "$word")" ]; then judged=$(absolute "$word"); fi
   done

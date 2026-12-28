@@ -91,6 +91,46 @@ public sealed class ImageCompletenessTests
     public void EnsureJpeg_BytesAfterTheEndOfImage_Pass()
         => CheckJpeg([.. BurstJpeg(), .. Hex("FFD8 FFE1 0010 4D504600")]).Should().NotThrow();
 
+    private const string EmptyScan = "FFDA 0003 00 ";
+
+    private static byte[] JpegOf(string frames, int scans)
+        => [.. Hex("FFD8 " + frames), .. Enumerable.Repeat(Hex(EmptyScan), scans).SelectMany(scan => scan), .. Hex("FFD9")];
+
+    // 25000x10000, the whole pixel budget, and 16000x15000.
+    private const string LargestFrame = "FFC2 000B 08 2710 61A8 01 011100 ";
+    private const string LargeFrame = "FFC2 000B 08 3A98 3E80 01 011100 ";
+
+    [Theory]
+    [InlineData(LargestFrame, 20)]
+    [InlineData(LargeFrame, 20)]
+    [InlineData("FFC2 000B 08 0BB8 0FA0 01 011100 ", 416)]
+    [InlineData("FFC2 000B 08 0001 0001 01 011100 ", 1000)]
+    [InlineData("FFC4 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFC8 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFCC 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFDB 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFE0 000B 08 FFFF FFFF 01 011100 ", 21)]
+    [InlineData("FFD0 ", 21)]
+    [InlineData("FFC2 0006 08 FFFF FF ", 21)]
+    public void EnsureJpeg_AsManyScansAsThePictureMayHave_Passes(string frames, int scans)
+        => CheckJpeg(JpegOf(frames, scans)).Should().NotThrow();
+
+    [Theory]
+    [InlineData(LargestFrame, 21, 250_000_000)]
+    [InlineData(LargeFrame, 21, 240_000_000)]
+    [InlineData("FFC2 000B 08 0BB8 0FA0 01 011100 ", 417, 12_000_000)]
+    [InlineData("FFC0 000B 08 2710 61A8 01 011100 ", 21, 250_000_000)]
+    [InlineData("FFCF 000B 08 2710 61A8 01 011100 ", 21, 250_000_000)]
+    [InlineData(LargestFrame + "FFC2 000B 08 0001 0001 01 011100 ", 21, 250_000_000)]
+    [InlineData("FFC2 000B 08 0001 0001 01 011100 " + LargestFrame, 21, 250_000_000)]
+    public void EnsureJpeg_MoreScansThanItsPixelsAllow_IsUnreadable(string frames, int scans, long pixels)
+        => CheckJpeg(JpegOf(frames, scans)).Should().Throw<UnreadableImageException>()
+            .WithMessage($"The JPEG has {scans} scans of {pixels} pixels, more than the 5000000000 the Worker decodes.");
+
+    [Fact]
+    public void EnsureJpeg_ScansAfterTheEndOfImage_AreNotCounted()
+        => CheckJpeg([.. JpegOf(LargestFrame, 20), .. Hex(EmptyScan)]).Should().NotThrow();
+
     // An APP1 segment that holds a whole thumbnail, its own end-of-image marker included.
     private static byte[] WithThumbnail(byte[] jpeg)
     {

@@ -3,7 +3,6 @@ using Anichron.Worker.Files;
 using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Pipeline;
 using Anichron.Worker.Settings;
-using MetadataExtractor;
 using Microsoft.Extensions.Options;
 
 namespace Anichron.Worker.Ingestion.Proxy;
@@ -46,7 +45,7 @@ internal sealed class ProxyAdmission(IOptions<WorkerSettings> options)
         try
         {
             using var stream = video.OpenRead();
-            return Durations.Of(ImageMetadataReader.ReadMetadata(stream));
+            return Durations.Of(MediaMetadata.Read(stream, MediaType.Video));
         }
         catch (Exception ex) when (BrokenFile.Rejected(ex))
         // Stryker disable once Block

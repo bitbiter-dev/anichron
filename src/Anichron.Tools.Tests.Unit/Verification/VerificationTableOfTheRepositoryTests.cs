@@ -32,6 +32,10 @@ public sealed class VerificationTableOfTheRepositoryTests
         => Table.Areas.SelectMany(area => area.Checks).Select(name => Table.Named(name).Slot).Should().NotContain([Slot.Heavy, Slot.Own]);
 
     [Fact]
+    public void OnlyTheE2ETests_GetAStack_InTheHeavySlot()
+        => Table.Checks.Where(check => check.Stack).Should().ContainSingle().Which.Should().Match<Check>(check => check.Name == "e2e" && check.Slot == Slot.Heavy);
+
+    [Fact]
     public void NoCheck_RunsStrykerItself()
         => Table.Checks.SelectMany(check => check.Command).Should().NotContain(word => word.Contains("stryker", StringComparison.OrdinalIgnoreCase));
 

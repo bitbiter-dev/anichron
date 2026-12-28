@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Xml;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
@@ -8,9 +7,6 @@ namespace Anichron.Worker.Ingestion.Proxy;
 internal static class EmbeddedOrientation
 {
     private const string tiffNamespace = "http://ns.adobe.com/tiff/1.0/";
-    private const string rdfNamespace = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-    private const string noText = "";
-    private const int depthBelowRdf = 2;
 
     /// <summary>What a JPEG's EXIF starts with, and what other formats may put before theirs.</summary>
     public static ReadOnlySpan<byte> ExifHeader => "Exif\0\0"u8;
@@ -24,33 +20,8 @@ internal static class EmbeddedOrientation
 
     /// <summary>The orientation an XMP packet has as an element of its description; null when it has none.</summary>
     /// <param name="xmp">The packet. It is read as UTF-8 whatever it declares, as Magick reads it.</param>
-    public static uint? OfXmp(ReadOnlySpan<byte> xmp) => Number(Encoding.UTF8.GetBytes(TextOfXmp(xmp)));
-
-    private static string TextOfXmp(ReadOnlySpan<byte> xmp)
-    {
-        try
-        {
-            using var text = new StringReader(Encoding.UTF8.GetString(xmp[Math.Max(xmp.IndexOf((byte)'<'), 0)..]));
-            using var reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore });
-            return reader.ReadToFollowing("RDF", rdfNamespace) ? TextOfRdf(reader) : noText;
-        }
-        catch (XmlException)
-        {
-            return noText;
-        }
-    }
-
-    private static string TextOfRdf(XmlReader reader)
-    {
-        var depth = reader.Depth + depthBelowRdf;
-        while (reader.ReadToFollowing("Orientation", tiffNamespace))
-        {
-            if (reader.Depth == depth)
-                return reader.ReadElementContentAsString();
-        }
-
-        return noText;
-    }
+    public static uint? OfXmp(ReadOnlySpan<byte> xmp)
+        => XmpPacket.Element(xmp, tiffNamespace, "Orientation") is { } orientation ? Number(Encoding.UTF8.GetBytes(orientation)) : null;
 
     /// <summary>The number a text property holds; null when it is none.</summary>
     /// <param name="text">The property's text.</param>

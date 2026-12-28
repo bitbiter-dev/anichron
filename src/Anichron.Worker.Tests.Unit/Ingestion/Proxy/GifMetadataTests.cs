@@ -30,6 +30,19 @@ public sealed class GifMetadataTests
             .Should().Be(Expected(Header + Control + Profile + Gamma + Picture + "3B"));
 
     [Fact]
+    public void Strip_SeveralColourProfiles_KeepsOnlyTheLastBeforeThePicture()
+    {
+        const string last = "21FF 0B 4943435247424731303132 03 414243 00 ";
+
+        Strip(Header + Profile + Comment + Profile + Control + last + Loop + Picture + Profile + "3B")
+            .Should().Be(Expected(Header + Control + last + Picture + Profile + "3B"));
+    }
+
+    [Fact]
+    public void Strip_ManyColourProfiles_KeepsOneInTheFile()
+        => Strip(Header + string.Concat(Enumerable.Repeat(Profile, 1000)) + Picture + "3B").Should().Be(Expected(Header + Profile + Picture + "3B"));
+
+    [Fact]
     public void Strip_NoColourTable_FindsTheExtensions()
         => Strip("474946383961 0100 0100 07 00 00 " + Comment + Picture + "3B").Should().Be(Expected("474946383961 0100 0100 07 00 00 " + Picture + "3B"));
 
