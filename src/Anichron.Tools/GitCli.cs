@@ -70,7 +70,23 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return result.ExitCode == 0 ? result.StandardOutput.TrimEnd() : null;
     }
 
-    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, "HEAD"], ct);
+    public Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, "HEAD", ct);
+
+    /// <summary>Whether <paramref name="descendant"/> is <paramref name="ancestor"/> or has it in its history.</summary>
+    /// <param name="ancestor">The older commit.</param>
+    /// <param name="descendant">The newer commit.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> IsAncestorAsync(string ancestor, string descendant, CancellationToken ct)
+        => SucceedsAsync(["merge-base", "--is-ancestor", ancestor, descendant], ct);
+
+    /// <summary>The full sha of the commit <paramref name="revision"/> names, or <c>null</c>.</summary>
+    /// <param name="revision">The revision.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string?> CommitAsync(string revision, CancellationToken ct)
+    {
+        var result = await GitAsync(["rev-parse", "--verify", "--quiet", "--end-of-options", $"{revision}^{{commit}}"], ct);
+        return result.ExitCode == 0 ? result.StandardOutput.TrimEnd() : null;
+    }
 
     public async Task<int> DepthAsync(string sha, CancellationToken ct)
         => int.Parse(await ReadAsync(["rev-list", "--count", sha], ct), CultureInfo.InvariantCulture);
@@ -181,7 +197,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <summary>Whether <paramref name="sha"/> is on origin/master.</summary>
     /// <param name="sha">The commit.</param>
     /// <param name="ct">A signal.</param>
-    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, originMaster], ct);
+    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, originMaster, ct);
 
     /// <summary>origin/master's last commits, newest first.</summary>
     /// <param name="count">At most how many.</param>
@@ -203,6 +219,14 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
         return tags;
     }
+
+    /// <summary>origin's refs that match <paramref name="pattern"/>, each with its commit.</summary>
+    /// <param name="pattern">Such as <c>refs/arch-review/*</c>.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyDictionary<string, string>> RemoteRefsAsync(string pattern, CancellationToken ct)
+        => Lines(await ReadAsync(["ls-remote", "origin", pattern], ct))
+            .Select(line => line.Split('\t'))
+            .ToDictionary(line => line[1], line => line[0], StringComparer.Ordinal);
 
     /// <summary>Fetches origin's <paramref name="tag"/> over the checkout's own.</summary>
     /// <param name="tag">The tag.</param>
@@ -254,6 +278,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var result = await GitAsync(["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
         return result.ExitCode == 0 || await ShownAsync(result);
     }
+
+    /// <summary>Pushes <paramref name="commit"/> as <paramref name="reference"/>.</summary>
+    /// <param name="commit">The commit.</param>
+    /// <param name="reference">The full ref name.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> PushRefAsync(string commit, string reference, CancellationToken ct)
+        => ShownAsync(["push", "--quiet", "origin", $"{commit}:{reference}"], ct);
 
     public async Task<string> MainCheckoutAsync(CancellationToken ct)
         => (await ReadAsync(["worktree", "list", "--porcelain"], ct)).Split('\n')[0]["worktree ".Length..];

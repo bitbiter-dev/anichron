@@ -44,6 +44,11 @@ A row is gated only when all three hold: a miss is expensive to fix after the me
 - **Body:** starts `Closes #N.`, then `## Summary`, then `## Done`.
 - **No issue:** the title drops `(#N)` and the body drops the `Closes` line. `## Summary` and `## Done` stay, and the `dod-reviewer` still runs.
 
+`land.sh` doesn't read these two; the rows `batch-items` and `admitted-gap` do:
+
+- **A batch PR** closes an issue of numbered items, such as a review's low findings. Its `## Summary` has a table with one row per item: the `path:line` that does it, "answered on the issue", or "done in #N".
+- **A gap the body admits** (something left undone, unchecked or known wrong) names the issue that carries it, or has a `## Ruling`.
+
 ## `## Done`
 
 The author writes the table with Verdict and Evidence empty and no `Reviewed at` line. The reviewer returns it whole:
@@ -86,6 +91,8 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | objection-not-workaround | The diff departs from the issue's requirement or design note | How the departure is raised | `.claude/docs/design-process.md`, "Objection" | judgement |
 | adr-for-decision | Makes a decision the maintainer settled in a grilling | The decision's ADR | `.claude/docs/design-process.md`, "After grilling" | judgement |
 | browser-floor | Suppresses a `compat` lint, changes the UI's browserslist query or changes `lib` in `tsconfig.app.json` | Why the feature is needed and which alternatives were compared | `.claude/docs/design-process.md`, "The browser floor"; ADR 0027 | judgement |
+| batch-items | Closes an issue of numbered items | Each item of the issue against its row in the body, and that no item is missing | `.claude/docs/definition-of-done.md`, "PR shape" | judgement |
+| admitted-gap | The PR body admits a gap | Each admitted gap's issue or `## Ruling` | `.claude/docs/definition-of-done.md`, "PR shape" | judgement |
 
 ### Gate weakened
 
@@ -137,7 +144,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | ui-hands-on-checks | Changes UI behaviour | Its checks in `tools/hands-on/` | `tools/hands-on/README.md`, "The checks" | judgement |
 | testbed-case | Adds or changes a media feature that depends on the files | Its testbed case | `.claude/docs/design-process.md`, "What every issue carries"; `tools/media/README.md`, "The testbed" | judgement |
 | area-doc-corrected | Changes code in an area with a `docs/architecture/*.md` | That doc's now-wrong lines | CLAUDE.md, "Feature references" | judgement |
-| docs-corrected | Makes a line in CLAUDE.md, `docs/` or `.claude/docs/` wrong (config, env vars, commands, paths) | The now-wrong line | CLAUDE.md, "Docs" | judgement |
+| docs-corrected | Makes a line in CLAUDE.md, `docs/` or `.claude/docs/` wrong (config, env vars, commands, paths), or adds or changes a file pointer in one | The now-wrong line, and that each such pointer names the file that holds what the line says | CLAUDE.md, "Docs" | judgement |
 | readme-highlights | Ships, removes or renames a user-visible feature | README Highlights or Planned | `README.md`, "Highlights" and "Planned" | judgement |
 
 ## Standards
