@@ -45,7 +45,7 @@ internal enum Targets
 /// <param name="Name">What an agent calls it.</param>
 /// <param name="Command">The program and its arguments.</param>
 /// <param name="Slot">What it waits for.</param>
-/// <param name="Calls">The first words of the direct calls it replaces, <c>*</c> for any text, which <c>scripts/verify-guard.sh</c> blocks.</param>
+/// <param name="Calls">The first words of the direct calls it replaces, <c>*</c> for any text (in the first word, within that word), which <c>scripts/verify-guard.sh</c> blocks.</param>
 internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Slot, IReadOnlyList<IReadOnlyList<string>> Calls)
 {
     /// <summary>Where it runs, from the checkout's top level, or <c>null</c> for there.</summary>

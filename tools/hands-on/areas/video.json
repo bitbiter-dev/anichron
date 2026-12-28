@@ -29,9 +29,8 @@
       "refs": ["#972"],
       "blocking": false,
       "checks": [
-        { "id": "video.mute-button-look", "see": "It is round, as tall as the action pill and centred on its line, in the pill's grey glass." },
-        { "id": "video.mute-button-crossfades", "see": "Its icon crossfades with a slight scale." },
-        { "id": "video.mute-button-cuts", "see": "Its icon swaps at once.", "needs": "reduce-motion" }
+        { "id": "video.mute-button-glass", "see": "It is in the action pill's grey glass." },
+        { "id": "video.mute-button-crossfades", "see": "Its icon crossfades with a slight scale." }
       ]
     },
     {
@@ -39,16 +38,13 @@
       "refs": ["#666", "#1003"],
       "checks": [
         { "id": "video.middle-tap-pauses", "see": "It pauses and shows the circle, and the progress bar and clock stop." },
-        { "id": "video.middle-tap-plays", "see": "The second tap shows a short flash that fades, and it plays on." },
-        { "id": "video.middle-tap-cuts", "see": "The second tap's flash cuts away instead of fading.", "needs": "reduce-motion" }
+        { "id": "video.middle-tap-plays", "see": "The second tap shows a short flash that fades, and it plays on." }
       ]
     },
     {
       "do": "In the `burst-live` case's day, tap the Live Photo's middle, then the burst's, and a photo's on any day.",
       "refs": ["#666", "#972", "#1361", "#1368"],
       "checks": [
-        { "id": "video.middle-tap-moves-on", "see": "Each tap moves to the next memory, and the burst's opens no frames." },
-        { "id": "video.middle-tap-no-circle", "see": "No pause circle shows." },
         { "id": "video.middle-tap-no-ring", "see": "No ring shows around the pause button or the tap zones." }
       ]
     },

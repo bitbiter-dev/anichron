@@ -1230,6 +1230,38 @@ public sealed class MagickImageDecoderTests
         return ShouldReserveUntilDisposedAsync(original, fileBytes + pixelBytes);
     }
 
+    [Theory]
+    [InlineData("mif1", "exif-image.avif", 60 * 44 * 26)]
+    [InlineData("heic", "exif-image.avif", 60 * 44 * 26)]
+    [InlineData("mif1", "exif-image.heif", 64 * 64 * 13)]
+    [InlineData("avif", "exif-image.heif", 64 * 64 * 13)]
+    public Task DecodeAsync_HeifOfAnyBrand_ReservesForTheCodecOfItsPictureAsync(string brand, string fixture, long pixelBytes)
+    {
+        var original = EmbeddedFixtures.Read(fixture);
+        Encoding.ASCII.GetBytes(brand).CopyTo(original.AsSpan(8));
+
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + pixelBytes);
+    }
+
+    /// <summary>The picture of <c>exif-image.avif</c>, 60 by 44, in the compact box that needs no <c>meta</c> box.</summary>
+    private static byte[] MiniBox()
+    {
+        var header = "00001000 00001000 0 0111011 0101011 00 0 00 100 000000000111001".Replace(" ", "", StringComparison.Ordinal);
+        byte[] bytes = [.. header.Chunk(8).Select(bits => Convert.ToByte(new string(bits).PadRight(8, '0'), 2))];
+        return Box("mini", bytes, Hex("81000C00"), EmbeddedFixtures.Read("exif-image.avif")[484..542]);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_HeifWhoseMetaBoxIsNotTheOneDecoded_ReservesTheLargerEstimateAsync()
+    {
+        byte[] original = [.. HeifItems.File([new("hvc1", Box("mdat"))], size: (8, 8)), .. MiniBox()];
+        "mif1avif"u8.CopyTo(original.AsSpan(8));
+
+        using (var image = await DecodeAsync(original))
+            image.Size.Should().Be(new PixelSize(60, 44));
+        await ShouldReserveUntilDisposedAsync(original, original.Length + (60 * 44 * 26));
+    }
+
     [Fact]
     public async Task DecodeAsync_ScaledJpeg_ReservesForItsFullSizeAsync()
     {

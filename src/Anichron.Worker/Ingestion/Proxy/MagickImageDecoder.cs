@@ -36,13 +36,15 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     /// <param name="HiddenPixels">Pixels the header ping misses.</param>
     /// <param name="LargestBlock">What the decoder holds beside its pixels.</param>
     /// <param name="Strip">Takes out the metadata the decoder must not see.</param>
+    /// <param name="HevcBytesPerPixel">What counts instead of <paramref name="BytesPerPixel"/> for a HEIF that is all HEVC.</param>
     private readonly record struct Kind(
         MagickFormat Format,
         int BytesPerPixel,
         CompletenessCheck EnsureComplete,
         HiddenPixels? HiddenPixels = null,
         LargestBlock? LargestBlock = null,
-        Func<byte[], BarePicture>? Strip = null);
+        Func<byte[], BarePicture>? Strip = null,
+        int? HevcBytesPerPixel = null);
 
     public async Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
@@ -89,7 +91,8 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     {
         var block = kind.LargestBlock?.Invoke(bare) ?? default;
         var files = ReferenceEquals(bare, original) ? original.Length : (long)original.Length + bare.Length;
-        return files + (long)block.Bytes + ((long)Math.Max(pixels, block.Pixels) * kind.BytesPerPixel);
+        var perPixel = kind.HevcBytesPerPixel is { } hevc && HeifCodec.IsHevcAlone(original) ? hevc : kind.BytesPerPixel;
+        return files + (long)block.Bytes + ((long)Math.Max(pixels, block.Pixels) * perPixel);
     }
 
     private static void Normalise(MagickImage image)
@@ -154,10 +157,13 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
             => new(MagickFormat.WebP, 9, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
         _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels, TiffDirectory.LargestBlock, TiffMetadata.Strip),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, 9, ImageCompleteness.EnsureBmp),
-        _ when IsHeicStill(original) => new(MagickFormat.Heic, 13, ImageCompleteness.EnsureHeif, HeifPixels, Strip: HeifMetadata.Strip),
-        _ when IsAvifStill(original) => new(MagickFormat.Avif, 26, ImageCompleteness.EnsureHeif, HeifPixels, Strip: HeifMetadata.Strip),
+        _ when IsHeicStill(original) => Heif(MagickFormat.Heic),
+        _ when IsAvifStill(original) => Heif(MagickFormat.Avif),
         _ => throw new UnreadableImageException("The file is not in an image format the Worker reads."),
     };
+
+    private static Kind Heif(MagickFormat format)
+        => new(format, 26, ImageCompleteness.EnsureHeif, HeifPixels, Strip: HeifMetadata.Strip, HevcBytesPerPixel: 13);
 
     private static ulong HeifPixels(ReadOnlySpan<byte> heif)
         => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));
