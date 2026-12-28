@@ -21,13 +21,14 @@ internal static class ShardedRuns
     {
         foreach (var (index, (run, report)) in runs.Index())
         {
-            if (run.Takes is not { } takes)
-                continue;
-            var (first, firstReport) = runs.Take(index).Last(earlier => earlier.Run.Takes is null);
-            Refuse(takes.Where(file => report.FileAt(file) is not { } own || StrykerReport.IsLeftOut(own)), $"{run.Name} left out files that only it takes");
+            var takes = run.Takes ?? [];
+            var (first, firstReport) = runs.Take(index + 1).Last(shard => shard.Run.Takes is null);
+            Refuse(
+                takes.Where(file => report.FileAt(file) is null || StrykerReport.IsLeftOut(report.FileAt(file)!)),
+                $"{run.Name} left out files that only it takes");
             Refuse(
                 takes.Where(file => StrykerReport.IsTested(report.FileAt(file)!)
-                    && (firstReport.FileAt(file) is not { } marked || !StrykerReport.IsLeftOut(marked))),
+                    && (firstReport.FileAt(file) is null || !StrykerReport.IsLeftOut(firstReport.FileAt(file)!))),
                 $"{first.Name} does not mark as left out what {run.Name} tested");
         }
     }

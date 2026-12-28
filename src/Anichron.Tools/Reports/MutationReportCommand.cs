@@ -136,7 +136,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     /// Merges the report of each run <paramref name="projects"/> plans (<c>mutation-changed.sh --matrix</c>'s
     /// <c>projects</c>), where <see cref="ProjectReports"/> says it was downloaded under <paramref name="parts"/>, into
     /// <paramref name="into"/>'s <c>mutation-report.json</c>, beside the viewer, <c>mutation-report.html</c>. A run
-    /// without a report, a shard that did not test its files (<see cref="ShardedRuns"/>), or a refused merge writes
+    /// without a report, a shard that left out a file of its own (<see cref="ShardedRuns"/>), or a refused merge writes
     /// nothing.
     /// </summary>
     /// <param name="projects">The plan's projects, as JSON.</param>

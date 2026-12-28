@@ -376,8 +376,7 @@ internal sealed class MutationChanged(
             : await Shards.ScopedAsync(project, [.. FilesOf(project)], ct));
         entries.AddRange(sinceRuns
             .Where(project => !whole.ContainsKey(MutationSetup.FolderOf(project)))
-            .Select(project => new PlanEntry(
-                $"{Path.GetFileNameWithoutExtension(project)} (changed tests)", Path.GetFileName(project), SinceArgs(project), null)));
+            .Select(project => PlanEntry.Of(project, "changed tests", SinceArgs(project), null)));
         return await LinesAsync(PlanEntry.Json(whole.Count == targetCount ? "full" : "changed", entries));
     }
 

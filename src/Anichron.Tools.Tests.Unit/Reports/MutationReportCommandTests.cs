@@ -1011,6 +1011,20 @@ public sealed class MutationReportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task AFileWithNothingToTest_ComesFromTheShardThatDidNotLeaveItOut()
+    {
+        var queue = StrykerReports.File("Ignored", "CompileError");
+        queue["source"] = "class Queue;";
+
+        (await MergeShardsAsync(FirstShard, CoreFiles(StrykerReports.File("Killed"), queue, LeftOutInAFolder, LeftOutInAFolder))).Should().Be(0, Log);
+
+        var merged = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.json"), TestContext.Current.CancellationToken))!;
+        var file = merged["files"]!["/repo/src/Core/Work/Queue.cs"]!;
+        file["source"]!.ToString().Should().Be("class Queue;");
+        file["mutants"]!.AsArray().Select(mutant => mutant!["status"]!.ToString()).Should().Equal("Ignored", "CompileError");
+    }
+
+    [Fact]
     public async Task AShardWithoutAReport_IsNamed()
     {
         Part("Anichron.Worker", Worker);

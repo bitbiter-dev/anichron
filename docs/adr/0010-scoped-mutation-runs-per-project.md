@@ -4,7 +4,7 @@ Status: accepted
 
 ## Decision
 
-- Stryker runs once per mutation target project, never once over the solution. The targets are the projects where `IsMutationTarget` is `true` (`Directory.Build.props`; `scripts/mutation-targets.sh`).
+- Stryker runs over one mutation target project at a time, never over the solution. The targets are the projects where `IsMutationTarget` is `true` (`Directory.Build.props`; `scripts/mutation-targets.sh`).
 - Each run mutates `Anichron.<X>` against only its own unit test project, `Anichron.<X>.Tests.Unit`. `scripts/stryker-sweep.sh` is the only place that sets this up: it runs Stryker from the project's folder with `--test-project`.
 - CI's pull request runs, the weekly full run and the local runs (`scripts/mutation-changed.sh`, `--all` for the full sweep) all go through it.
 - CI splits a run that mutates more source lines than the limit in `RunShards.cs` into shards of whole files, one job each, every shard still one project against its own tests. A local run is never split.
@@ -26,7 +26,7 @@ Status: accepted
 
 - A change touching three projects runs Stryker at least three times.
 - Each shard repeats the build, the initial test run and the coverage capture, so a split run takes more runner time for a shorter wait.
-- No single shard's result is the project's: the gate reads the merged report, which refuses a file its shard did not test (`ShardedRuns.cs`).
+- No single shard's result is the project's: the gate reads the merged report, and the merge refuses a file its own shard left out (`ShardedRuns.cs`).
 - A project without a `<Name>.Tests.Unit` cannot be a mutation target: the sweep refuses it.
 - A test in one project no longer counts towards another project's score. The integration and architecture tests count towards none.
 - `mutation-guard.sh` allows `--test-project` and `dotnet stryker` only in `stryker-sweep.sh`.

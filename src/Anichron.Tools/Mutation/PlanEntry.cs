@@ -13,6 +13,15 @@ namespace Anichron.Tools.Mutation;
 /// <param name="Takes">The files a shard after a split run's first takes from it, relative to <c>src/</c>.</param>
 internal sealed record PlanEntry(string Name, string Project, IReadOnlyList<string> Args, string? Reason, IReadOnlyList<string>? Takes = null)
 {
+    /// <summary>The entry of a run of <paramref name="project"/>, named after it.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="part">What its name says after the project's, if anything.</param>
+    /// <param name="args">Its arguments.</param>
+    /// <param name="reason">Why the project runs whole, if it does.</param>
+    /// <param name="takes">The files it takes from a split run's first shard, if it is a later one.</param>
+    public static PlanEntry Of(string project, string? part, IReadOnlyList<string> args, string? reason, IReadOnlyList<string>? takes = null)
+        => new(Path.GetFileNameWithoutExtension(project) + (part is null ? "" : $" ({part})"), Path.GetFileName(project), args, reason, takes);
+
     /// <summary>
     /// The plan as one line of JSON: <c>{"scope", "projects": [{"name", "project", "args", "artifact", "reason", "takes"}]}</c>,
     /// <c>artifact</c> the run's report (<see cref="ProjectReports"/>). A split run's shards follow one another, and those

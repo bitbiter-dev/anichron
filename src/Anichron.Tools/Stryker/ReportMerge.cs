@@ -5,7 +5,7 @@ namespace Anichron.Tools.Stryker;
 /// <summary>
 /// Joins the reports of the per-project Stryker runs (ADR 0010) into one report of the same schema. Each mutant id is
 /// prefixed with its report's position. A file in several reports comes from the one that tested any of its mutants
-/// (<see cref="Tally.IsUntested"/>). Anything that would make the merged report claim more
+/// (<see cref="Tally.IsUntested"/>), else from one that did not leave it out. Anything that would make the merged report claim more
 /// than its parts do is refused.
 /// </summary>
 internal static class ReportMerge
@@ -39,7 +39,7 @@ internal static class ReportMerge
             ["thresholds"] = reports[0].Json["thresholds"]?.DeepClone(),
             ["projectRoot"] = CommonRoot(reports.Select(report => report.Json["projectRoot"]?.ToString() ?? "")),
             ["files"] = new JsonObject(groups.Select(group => KeyValuePair.Create(
-                group.Key, group.Select(file => file.File).MinBy(file => StrykerReport.IsTested(file) ? 0 : 1)))),
+                group.Key, (JsonNode?)group.Select(file => file.File).OrderByDescending(StrykerReport.IsTested).ThenBy(StrykerReport.IsLeftOut).First()))),
             ["testFiles"] = new JsonObject(testFiles
                 .GroupBy(file => file.Key)
                 .OrderBy(group => group.Key, StringComparer.Ordinal)

@@ -58,7 +58,7 @@ internal sealed record StrykerReport(string Path, JsonObject Json)
 
     /// <summary>
     /// Whether the mutate filter left <paramref name="file"/> out. Stryker gives such a file a source text that says so and
-    /// no mutants, but one directly in the project's folder keeps its mutants, each with the filter's reason.
+    /// no mutants, but one directly in the project's folder keeps its mutants, ignored for the filter's reason or another.
     /// </summary>
     /// <param name="file">A file's object.</param>
     public static bool IsLeftOut(JsonNode file)

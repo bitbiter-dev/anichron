@@ -49,13 +49,11 @@ internal sealed class RunShards(IMutationGit git, string src, MutationSetup setu
 
     private List<PlanEntry> Entries(string project, string? reason, IReadOnlyList<string> first, IReadOnlyList<IReadOnlyList<string>> later)
     {
-        var name = Path.GetFileNameWithoutExtension(project);
-        string Shard(int number) => later.Count == 0 ? name : $"{name} ({number} of {later.Count + 1})";
+        var count = later.Count + 1;
         return
         [
-            new PlanEntry(Shard(1), Path.GetFileName(project), first, reason),
-            .. later.Select((files, index) => new PlanEntry(
-                Shard(index + 2), Path.GetFileName(project), Sweep.Of(project, setup, files).Args, reason, files)),
+            PlanEntry.Of(project, later.Count == 0 ? null : $"1 of {count}", first, reason),
+            .. later.Select((files, index) => PlanEntry.Of(project, $"{index + 2} of {count}", Sweep.Of(project, setup, files).Args, reason, files)),
         ];
     }
 }

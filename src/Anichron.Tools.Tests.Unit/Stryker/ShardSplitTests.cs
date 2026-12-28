@@ -34,7 +34,12 @@ public sealed class ShardSplitTests
     }
 
     [Fact]
-    public void AFileNoShardHasRoomFor_OpensAnotherShard()
+    public void FilesThatDoNotFit_AreSplitAnewOverOneShardMore_SoThatNoneHoldsOnlyWhatWasLeft()
+        => ShardSplit.Of([Even("src/a.ts", 600), Even("src/b.ts", 600), Even("src/c.ts", 390), Even("src/d.ts", 390), Even("src/e.ts", 20)], 1000)
+            .Should().BeEquivalentTo(new ShardSplit([["src/b.ts"], ["src/c.ts", "src/d.ts"]], 2000, [620, 600, 780]));
+
+    [Fact]
+    public void AFileNoShardHasRoomFor_TakesAnotherShard()
         => ShardSplit.Of([Even("src/a.ts", 600), Even("src/b.ts", 600), Even("src/c.ts", 600)], 1000)
             .Should().BeEquivalentTo(new ShardSplit([["src/b.ts"], ["src/c.ts"]], 1800, [600, 600, 600]));
 
