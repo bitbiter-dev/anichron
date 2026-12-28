@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# A stand-in for `gh api markdown --input -`. Put its directory first on PATH.
+# It answers with the HTML GitHub gave for the text, read from MARKDOWN_FIXTURE,
+# a JSON object of HTML by text. With MARKDOWN_RECORDER set to the real gh, it
+# asks GitHub for a text the fixture lacks and adds the answer.
+set -euo pipefail
+
+if [ "$*" != 'api markdown --input -' ]; then
+  echo "fake gh: unexpected call: gh $*" >&2
+  exit 64
+fi
+request=$(cat)
+if jq -je --argjson request "$request" '.[$request.text] // empty' "$MARKDOWN_FIXTURE"; then exit 0; fi
+if [ -z "${MARKDOWN_RECORDER:-}" ]; then
+  echo "fake gh: a text is not in $MARKDOWN_FIXTURE; the header of its test says how to record it" >&2
+  exit 1
+fi
+html=$("$MARKDOWN_RECORDER" "$@" <<<"$request")
+jq --argjson request "$request" --arg html "$html" '.[$request.text] = $html' "$MARKDOWN_FIXTURE" >"$MARKDOWN_FIXTURE.new"
+mv "$MARKDOWN_FIXTURE.new" "$MARKDOWN_FIXTURE"
+printf '%s' "$html"
