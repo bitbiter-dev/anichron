@@ -1105,8 +1105,14 @@ public sealed class MutationReportCommandTests : IDisposable
 
     // Scoped runs
 
-    private static string ScopedSplitPlan => SplitPlan.Replace(
-        "\"Core (1 of 3)\", \"project\": \"Core.csproj\"", "\"Core (1 of 3)\", \"project\": \"Core.csproj\", \"mutates\": [\"Core/Work/Rest.cs\"]", StringComparison.Ordinal);
+    private const string ScopedSplitPlan = /*lang=json,strict*/ """
+        [
+          { "name": "Anichron.Worker", "project": "Anichron.Worker.csproj" },
+          { "name": "Core (1 of 3)", "project": "Core.csproj", "mutates": ["Core/Work/Rest.cs"] },
+          { "name": "Core (2 of 3)", "project": "Core.csproj", "mutates": ["Core/Clock.cs", "Core/Work/Queue.cs"] },
+          { "name": "Core (3 of 3)", "project": "Core.csproj", "mutates": ["Core/Work/Lease.cs"] }
+        ]
+        """;
 
     private static string ScopedPlan(params string[] files)
         => $$"""[{"name":"Anichron.Worker","project":"Anichron.Worker.csproj"},{"name":"Core","project":"Core.csproj","mutates":[{{string.Join(',', files.Select(file => $"\"{file}\""))}}]}]""";
@@ -1126,6 +1132,17 @@ public sealed class MutationReportCommandTests : IDisposable
         (await MergeScopedAsync(core, "Core/Clock.cs", "Core/Work/Lease.cs", "Core/Work/Queue.cs")).Should().Be(1);
 
         Log.Should().Be("merge refused: Core left out files it was asked to mutate: Core/Clock.cs, Core/Work/Queue.cs\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AFileTheOnlyRunLeftOut_RefusesTheMerge()
+    {
+        Write(Path.Combine("parts", "mutation-report.json"), CoreFiles(null, LeftOutInAFolder, null, null));
+
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Core","project":"Core.csproj","mutates":["Core/Work/Queue.cs"]}]""", Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core left out files it was asked to mutate: Core/Work/Queue.cs\n");
         Directory.Exists(Into).Should().BeFalse();
     }
 

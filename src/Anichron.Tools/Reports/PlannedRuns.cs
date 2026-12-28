@@ -20,6 +20,7 @@ internal static class PlannedRuns
     /// <exception cref="ToolStopException">A file is lost, or the mark is not the known one.</exception>
     public static void Check(IReadOnlyList<(PlannedRun Run, StrykerReport Report)> runs)
     {
+        var firsts = new Dictionary<string, (PlannedRun Run, StrykerReport Report)>();
         foreach (var (run, report) in runs)
         {
             var mutates = run.Mutates ?? [];
@@ -27,9 +28,9 @@ internal static class PlannedRuns
                 mutates.Where(file => report.FileAt(file) is null || StrykerReport.IsLeftOut(report.FileAt(file)!)),
                 $"{run.Name} left out files it was asked to mutate");
 
-            var (first, firstReport) = runs.First(other => other.Run.Project == run.Project);
-            if (first == run)
+            if (firsts.TryAdd(run.Project, (run, report)))
                 continue;
+            var (first, firstReport) = firsts[run.Project];
             Refuse(
                 mutates.Where(file => StrykerReport.IsTested(report.FileAt(file)!)
                     && (firstReport.FileAt(file) is null || !StrykerReport.IsLeftOut(firstReport.FileAt(file)!))),

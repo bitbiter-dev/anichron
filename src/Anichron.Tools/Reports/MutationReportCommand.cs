@@ -237,13 +237,13 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
 
         return plan is JsonArray { Count: > 0 } list
             ? [.. list.Select(project => new PlannedRun(
-                Named(project, "name"),
-                Named(project, "project"),
+                Required(project, "name"),
+                Required(project, "project"),
                 project!["mutates"] is JsonArray mutates ? [.. mutates.Select(file => file!.ToString())] : null))]
             : throw new ToolStopException("no mutation target list to merge against");
     }
 
-    private static string Named(JsonNode? project, string field)
+    private static string Required(JsonNode? project, string field)
         => project?[field]?.ToString() ?? throw new ToolStopException($"a planned run without a {field}: {project?.ToJsonString()}");
 
     private Task<int> LinesAsync(params IEnumerable<string> lines) => Lines.WriteAsync(output, lines);

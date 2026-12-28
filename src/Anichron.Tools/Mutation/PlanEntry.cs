@@ -11,8 +11,8 @@ namespace Anichron.Tools.Mutation;
 /// <param name="Args">Its arguments for <c>scripts/stryker-sweep.sh</c>.</param>
 /// <param name="Reason">Why its project runs whole, if it does.</param>
 /// <param name="Mutates">
-/// The files it has to mutate, relative to <c>src/</c>, when it names its files; <c>null</c> for a whole run, its first
-/// shard and a <c>(changed tests)</c> run.
+/// The files it has to mutate, relative to <c>src/</c>: of those <paramref name="Args"/> names, the ones git lists and the
+/// setup does not exclude. <c>null</c> for a whole run, its first shard and a <c>(changed tests)</c> run.
 /// </param>
 internal sealed record PlanEntry(string Name, string Project, IReadOnlyList<string> Args, string? Reason, IReadOnlyList<string>? Mutates = null)
 {
@@ -27,8 +27,8 @@ internal sealed record PlanEntry(string Name, string Project, IReadOnlyList<stri
 
     /// <summary>
     /// The plan as one line of JSON: <c>{"scope", "projects": [{"name", "project", "args", "artifact", "reason", "mutates"}]}</c>,
-    /// <c>artifact</c> the run's report (<see cref="ProjectReports"/>). A project's runs keep
-    /// their order: its first shard, the later ones, then its <c>(changed tests)</c> run.
+    /// <c>artifact</c> the run's report (<see cref="ProjectReports"/>). A split run's first shard
+    /// comes before its others, and a <c>(changed tests)</c> run after them.
     /// </summary>
     /// <param name="scope"><c>full</c> or <c>changed</c>.</param>
     /// <param name="entries">The runs.</param>

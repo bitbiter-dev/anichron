@@ -53,12 +53,12 @@ internal sealed class RunShards(IMutationGit git, string src, MutationSetup setu
     }
 
     private List<PlanEntry> Entries(
-        string project, string? reason, IReadOnlyList<string> first, IReadOnlyList<string>? mutates, IReadOnlyList<IReadOnlyList<string>> later)
+        string project, string? reason, IReadOnlyList<string> firstArgs, IReadOnlyList<string>? firstMutates, IReadOnlyList<IReadOnlyList<string>> later)
     {
         var count = later.Count + 1;
         return
         [
-            PlanEntry.Of(project, later.Count == 0 ? null : $"1 of {count}", first, reason, mutates),
+            PlanEntry.Of(project, later.Count == 0 ? null : $"1 of {count}", firstArgs, reason, firstMutates),
             .. later.Select((files, index) => PlanEntry.Of(project, $"{index + 2} of {count}", Sweep.Of(project, setup, files).Args, reason, files)),
         ];
     }
