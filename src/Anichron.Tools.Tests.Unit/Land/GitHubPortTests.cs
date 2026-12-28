@@ -14,6 +14,10 @@ public sealed class GitHubPortTests
 
     public GitHubPortTests() => gh = new GitHubPort(new GhCli(runner, Worktree));
 
+    private void MasterRequires(string checks)
+        => runner.RunAsync("gh", Arg.Is<IReadOnlyList<string>>(args => string.Join(' ', args) == "api repos/{owner}/{repo}/branches/master"), Worktree, Arg.Any<CancellationToken>())
+            .Returns(new ProcessResult(0, "{\"name\":\"master\",\"protection\":{\"required_status_checks\":{\"contexts\":" + checks + "}}}", ""));
+
     private void Answers(string output, int exitCode = 0, string error = "")
         => runner.RunAsync("gh", Arg.Do<IReadOnlyList<string>>(args => arguments = args), Worktree, Arg.Any<CancellationToken>())
             .Returns(new ProcessResult(exitCode, output, error));
@@ -144,6 +148,7 @@ public sealed class GitHubPortTests
     public async Task RequiredChecks_ListTheirBuckets()
     {
         Answers(/*lang=json,strict*/ """[{"name":"CI gate","bucket":"pass"}]""");
+        MasterRequires(/*lang=json,strict*/ """["CI gate"]""");
 
         (await gh.RequiredChecksAsync(7, CancellationToken.None)).Should().Equal(new RequiredCheck("CI gate", "pass"));
         arguments.Should().Equal("pr", "checks", "7", "--required", "--json", "name,bucket");
@@ -156,23 +161,36 @@ public sealed class GitHubPortTests
     public async Task RequiredChecks_LackingAField_FailWithoutBlamingTheNetwork(string answer)
     {
         Answers(answer);
+        MasterRequires(/*lang=json,strict*/ """["CI gate"]""");
 
         (await FluentActions.Awaiting(() => gh.RequiredChecksAsync(7, CancellationToken.None)).Should().ThrowAsync<GitHubException>())
-            .Which.Should().Match<GitHubException>(e => e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal) && !e.Unreachable);
+            .Which.Should().Match<GitHubException>(e => e.Command == "pr checks" && e.Error.StartsWith("an answer it cannot read: ", StringComparison.Ordinal) && !e.Unreachable);
     }
 
     [Fact]
-    public async Task RequiredChecks_NoneReportedYet_AreEmpty()
+    public async Task RequiredChecks_OneNotReportedYet_IsPending()
+    {
+        Answers(/*lang=json,strict*/ """[{"name":"CodeQL","bucket":"pass"}]""");
+        MasterRequires(/*lang=json,strict*/ """["CodeQL","CI gate"]""");
+
+        (await gh.RequiredChecksAsync(7, CancellationToken.None))
+            .Should().Equal(new RequiredCheck("CodeQL", "pass"), new RequiredCheck("CI gate", "pending"));
+    }
+
+    [Fact]
+    public async Task RequiredChecks_NoneReportedYet_AreAllPending()
     {
         Answers("", 1, "no required checks reported on the 'feature' branch\n");
+        MasterRequires(/*lang=json,strict*/ """["CI gate"]""");
 
-        (await gh.RequiredChecksAsync(7, CancellationToken.None)).Should().BeEmpty();
+        (await gh.RequiredChecksAsync(7, CancellationToken.None)).Should().Equal(new RequiredCheck("CI gate", "pending"));
     }
 
     [Fact]
     public async Task RequiredChecks_AnyOtherFailure_Throws()
     {
         Answers("", 1, "HTTP 401: Bad credentials\n");
+        MasterRequires(/*lang=json,strict*/ """["CI gate"]""");
 
         var act = () => gh.RequiredChecksAsync(7, CancellationToken.None);
 

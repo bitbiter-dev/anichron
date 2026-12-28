@@ -25,9 +25,9 @@ namespace Anichron.Tools.Land;
 /// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
 /// too), and the calls that put the PR back within <see cref="StopBudget"/>. A wait for CI or the required checks ends
 /// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
-/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head (it stays
-/// ready) or <c>## Done</c> was refused on the first round (it stays as it was). A PR put back to draft has its
-/// unfinished CI and CodeQL runs cancelled.
+/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head and
+/// no awaited run failed (it stays ready) or <c>## Done</c> was refused on the first round (it stays as it was). A PR put
+/// back to draft has its unfinished CI and CodeQL runs cancelled.
 /// </para>
 /// </remarks>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
@@ -216,7 +216,7 @@ internal sealed class Lander(
 
         await SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
         if (await AwaitRunsAsync(ct) is { } failed)
-            throw await BackToDraftAsync(failed);
+            throw await BackToDraftAsync(failed, runsFailed: true);
 
         var failing = await AwaitRequiredAsync(ct);
         if (failing is not null)
@@ -429,7 +429,10 @@ internal sealed class Lander(
     private async Task<ToolStopException> StopAsync(string reason)
         => number == 0 ? new ToolStopException(reason) : await BackToDraftAsync(reason);
 
-    private async Task<ToolStopException> BackToDraftAsync(string reason)
+    /// <summary>Puts the PR back to draft and cancels its unfinished runs, unless its head passed every required check.</summary>
+    /// <param name="reason">Why the landing stops.</param>
+    /// <param name="runsFailed">Its runs did not succeed, so a pass the checks still show is an earlier run's.</param>
+    private async Task<ToolStopException> BackToDraftAsync(string reason, bool runsFailed = false)
     {
         var stopped = clock.GetUtcNow();
         var stopBy = stopped + StopBudget;
@@ -439,7 +442,7 @@ internal sealed class Lander(
         if (view?.State == "CLOSED")
             return new ToolStopException($"PR #{number} is closed; not making it a draft. {reason}");
 
-        var checks = view is null
+        var checks = view is null || runsFailed
             ? null
             : (await TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
         if (RequiredChecks.Passed(view, checks, sha))
