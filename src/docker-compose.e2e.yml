@@ -7,7 +7,8 @@
 # library in Anichron.UI/e2e/media/mira (E2E_LIBRARY: another
 # one, scripts/readme-screenshots.sh) and the copies of it that
 # global setup writes into Anichron.UI/e2e/media/run, one per
-# browser project (e2e/hide.spec.ts). Both are mounted read-only
+# browser project (e2e/hide.spec.ts), beside those e2e/forget.spec.ts
+# adds and crawls itself. Both are mounted read-only
 # at the same path in the API and the Worker, and ingested once
 # global setup adds their storage configs. anichron-migrate
 # migrates and creates the bootstrap admin before the API

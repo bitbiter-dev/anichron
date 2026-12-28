@@ -1,34 +1,8 @@
-import type { APIRequestContext } from '@playwright/test';
-import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
-import { admin, bearer, createAccount, signIn, signInPage } from './accounts';
+import { admin, createAccount, signIn, signInPage } from './accounts';
+import { finished, requestCrawl } from './ingestion';
 import { text } from './locale';
 import { expect, test } from './test';
-
-type WorkItem = components['schemas']['WorkItemDto'];
-
-async function requestCrawl(request: APIRequestContext, token: string, storageConfigId: string) {
-  const response = await request.post('/api/v1/admin/work-items', {
-    headers: bearer(token),
-    data: { kind: 'Crawl', storageConfigId },
-  });
-  expect([200, 201], await response.text()).toContain(response.status());
-  return ((await response.json()) as WorkItem).id;
-}
-
-async function finished(request: APIRequestContext, token: string, id: string) {
-  let item: WorkItem | undefined;
-  await expect
-    .poll(async () => {
-      const response = await request.get(`/api/v1/admin/work-items/${id}`, {
-        headers: bearer(token),
-      });
-      item = (await response.json()) as WorkItem;
-      return item.finishedAt;
-    })
-    .not.toBeNull();
-  return item as WorkItem;
-}
 
 test('a requested crawl appears on the work items screen and fails there without a reload', async ({
   page,

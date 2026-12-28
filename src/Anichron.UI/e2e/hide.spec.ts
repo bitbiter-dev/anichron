@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { assetsOfDay, bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
+import { edgesOf, gapBetween, selectionBar, tabPill } from './layout';
 import { hiddenName, memoryName, text } from './locale';
 import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
@@ -70,6 +71,21 @@ async function unhide(request: APIRequestContext, assetId: string) {
   expect(response.status(), await response.text()).toBe(200);
 }
 
+const unhideLabel = (count: number) =>
+  text('hidden.unhideCount', { count }).replace(/<\/?count>/g, '');
+
+async function withDayHidden(request: APIRequestContext, check: (count: number) => Promise<void>) {
+  const { username, password } = ownUser();
+  const token = await signIn(request, username, password);
+  const ids = (await assetsOfDay(request, token)).map(({ id }) => id);
+  await setHidden(request, ids, true);
+  try {
+    await check(ids.length);
+  } finally {
+    await setHidden(request, ids, false);
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: today });
   await signInPage(page, ownUser());
@@ -94,9 +110,7 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
 
   await page.getByRole('button', { name: text('select.select'), exact: true }).click();
   await page.getByRole('checkbox', { name: hiddenName('photo', '2025-06-15') }).click();
-  const unhideOne = text('hidden.unhideCount', { count: 1 }).replace(/<\/?count>/g, '');
-  const selectionBar = page.locator('[data-floating="page"]').getByRole('button');
-  await expect.poll(() => selectionBar.innerText()).toBe(unhideOne);
+  await expect.poll(() => selectionBar(page).innerText()).toBe(unhideLabel(1));
   await page.getByRole('button', { name: text('cancel'), exact: true }).click();
 
   await kite.click();
@@ -106,7 +120,19 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
     text('hidden.unhide'),
   );
   await page.reload();
-  await expect(page.getByText(text('library.empty'))).toBeVisible();
+  const empty = page.getByText(text('library.empty'));
+  await expect(empty).toBeVisible();
+  const middle = await empty.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { left, right, top, bottom } = range.getBoundingClientRect();
+    return {
+      across: (left + right) / window.innerWidth,
+      down: (top + bottom) / window.innerHeight,
+    };
+  });
+  expect(middle.across).toBeCloseTo(1, 1);
+  expect(middle.down).toBeCloseTo(1, 1);
 
   await page.clock.setSystemTime(today);
   await openStory(page, kiteInStory);
@@ -141,11 +167,7 @@ test('a selection started by a long press and ended by going back leaves the scr
   page,
   request,
 }) => {
-  const { username, password } = ownUser();
-  const token = await signIn(request, username, password);
-  const ids = (await assetsOfDay(request, token)).map(({ id }) => id);
-  await setHidden(request, ids, true);
-  try {
+  await withDayHidden(request, async () => {
     await page.setViewportSize({ width: 320, height: 310 });
     await page.goto('/hidden');
     const control = (name: string) => page.getByRole('button', { name, exact: true });
@@ -169,6 +191,9 @@ test('a selection started by a long press and ended by going back leaves the scr
 
     await expect(control(text('cancel'))).toBeInViewport({ ratio: 1 });
     await expect(control(text('select.selectAll'))).toBeInViewport({ ratio: 1 });
+    const topBar = page.getByRole('banner');
+    expect(await gapBetween(topBar, control(text('cancel')))).toBeGreaterThanOrEqual(0);
+    expect(await gapBetween(topBar, control(text('select.selectAll')))).toBeGreaterThanOrEqual(0);
     expect(await scrollY()).toBe(scrolled);
     await expectAccessible(page);
 
@@ -177,7 +202,57 @@ test('a selection started by a long press and ended by going back leaves the scr
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     await expect(page).toHaveURL('/hidden');
     expect(await scrollY()).toBe(scrolled);
-  } finally {
-    await setHidden(request, ids, false);
-  }
+  });
+});
+
+test('a toast from unhiding in the viewer sits above the bar of a selection started under it', async ({
+  page,
+  request,
+}) => {
+  await withDayHidden(request, async () => {
+    await page.goto('/hidden');
+    await page.locator('[data-index]').first().click();
+    const viewer = page.getByRole('dialog', { name: text('hidden.title') });
+    await press(page, viewer, text('hidden.unhide'));
+    const toast = page.getByRole('alertdialog').filter({ hasText: text('hidden.unhidden') });
+    await expect(toast).toBeVisible();
+    await viewer.getByRole('button', { name: text('viewer.close'), exact: true }).click();
+    await expect(viewer).toHaveCount(0);
+    await freezeClock(page);
+
+    await page.getByRole('button', { name: text('select.select'), exact: true }).click();
+    await page.getByRole('checkbox').first().click();
+
+    await expect(selectionBar(page)).toBeVisible();
+    await expect.poll(() => gapBetween(toast, selectionBar(page))).toBeGreaterThan(0);
+    expect((await edgesOf(toast)).top).toBeGreaterThan(0);
+  });
+});
+
+test('two memories are unhidden together, with a toast above the bottom bar', async ({
+  page,
+  request,
+}) => {
+  await withDayHidden(request, async (count) => {
+    await page.goto('/hidden');
+    await page.getByRole('button', { name: text('select.select'), exact: true }).click();
+    const tiles = page.getByRole('checkbox');
+    await expect(tiles).toHaveCount(count);
+    await tiles.nth(0).click();
+    await tiles.nth(1).click();
+    await expect.poll(() => selectionBar(page).innerText()).toBe(unhideLabel(2));
+
+    await selectionBar(page).click();
+    await page
+      .getByRole('dialog', { name: text('hidden.confirm.title', { count: 2 }) })
+      .getByRole('button', { name: text('hidden.confirm.action'), exact: true })
+      .click();
+
+    const toast = page
+      .getByRole('alertdialog')
+      .filter({ hasText: text('hidden.unhiddenCount', { count: 2 }) });
+    await expect(toast).toBeVisible();
+    await expect(page.locator('[data-index]')).toHaveCount(count - 2);
+    await expect.poll(() => gapBetween(toast, tabPill(page))).toBeGreaterThan(0);
+  });
 });
