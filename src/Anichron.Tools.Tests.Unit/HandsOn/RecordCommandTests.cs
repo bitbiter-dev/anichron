@@ -27,7 +27,7 @@ public sealed class RecordCommandTests : IAsyncDisposable
     }
 
     private static string Result(string id, string at, string more = "")
-        => $$"""{"id":"{{id}}","answer":"issue","answeredAt":"{{at}}","unknown":1{{more}}}""";
+        => $$"""{"id":"{{id}}","answer":"finding","answeredAt":"{{at}}","unknown":1{{more}}}""";
 
     private void Holds(params IReadOnlyList<string> results)
         => File.WriteAllText(report, $$"""{"device":"phone","mine":true,"finished":null,"results":[{{string.Join(',', results)}}]}""");

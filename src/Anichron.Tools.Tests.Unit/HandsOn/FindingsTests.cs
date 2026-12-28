@@ -30,7 +30,7 @@ public sealed class FindingsTests
     private static string Build(string? api, string? worker)
         => new JsonObject { ["api"] = new JsonObject { ["revision"] = api }, ["worker"] = new JsonObject { ["revision"] = worker } }.ToJsonString();
 
-    private static JsonObject Result(string id, string answer = "issue", string at = Early, int? issue = null, string? dropped = null, string? verifies = null)
+    private static JsonObject Result(string id, string answer = "finding", string at = Early, int? issue = null, string? dropped = null, string? verifies = null)
     {
         var result = new JsonObject { ["id"] = id, ["answer"] = answer, ["answeredAt"] = at };
         if (issue is not null)
@@ -50,13 +50,13 @@ public sealed class FindingsTests
             .Select(sorted => $"{sorted.Finding.Result.Id}: {sorted.NotAsked ?? "asked"}")];
 
     [Fact]
-    public async Task TheFindings_AreTheIssuesAndNotes_AndASkipWithAnIssue()
+    public async Task TheFindings_AreThoseAnswered_AndASkipWithAnIssue()
     {
         issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix1"]);
 
         (await SortedAsync(Report(
-            Run, null, Result("a.issue"), Result("a.note", "note"), Result("a.ok", "ok"), Result("a.skip", "skip"), Result("a.undone", "skip", issue: 1), Result("a.anything-else", "note"))))
-            .Should().Equal("a.issue: asked", "a.note: asked", "a.undone: asked", "a.anything-else: asked");
+            Run, null, Result("a.issue"), Result("a.repeated"), Result("a.ok", "ok"), Result("a.skip", "skip"), Result("a.undone", "skip", issue: 1), Result("a.anything-else"))))
+            .Should().Equal("a.issue: asked", "a.repeated: asked", "a.undone: asked", "a.anything-else: asked");
     }
 
     [Fact]
@@ -95,10 +95,10 @@ public sealed class FindingsTests
     [InlineData(true)]
     public async Task ADroppedFixedOrAskedAgainFinding_IsNeverAsked(bool all)
         => (await SortedAsync(
-            Report(Run, null, Result("a.dropped", dropped: "as meant"), Result("a.fixed"), Result("a.again"), Result("a.anything-else", "note")),
+            Report(Run, null, Result("a.dropped", dropped: "as meant"), Result("a.fixed"), Result("a.again"), Result("a.anything-else")),
             all,
             Report("2.json", Run, Result("a.fixed", "ok", Late, verifies: Early)),
-            Report("3.json", null, Result("a.again", "ok", Late), Result("a.anything-else", "note", Late))))
+            Report("3.json", null, Result("a.again", "ok", Late), Result("a.anything-else", "finding", Late))))
             .Should().Equal("a.dropped: dropped: as meant", "a.fixed: fixed", "a.again: asked again since", "a.anything-else: asked");
 
     [Fact]
@@ -107,16 +107,16 @@ public sealed class FindingsTests
             Report(Run, null, Result("a.before", at: Late), Result("a.skipped"), Result("a.verified")),
             false,
             Report("2.json", null, Result("a.before", "ok"), Result("a.skipped", "skip", Late)),
-            Report("3.json", "other.json", Result("a.verified", "issue", Late, verifies: "2025-01-01T00:00:00Z"))))
+            Report("3.json", "other.json", Result("a.verified", "finding", Late, verifies: "2025-01-01T00:00:00Z"))))
             .Should().Equal("a.before: asked", "a.skipped: asked", "a.verified: asked");
 
     [Fact]
     public async Task AFindingsLatestVerification_Decides_WhateverTheReportsOrder()
         => (await SortedAsync(
-            Report(Run, null, Result("a.fixed"), Result("a.there"), Result("a.anything-else", "note"), Result("a.anything-else", "note", Late)),
+            Report(Run, null, Result("a.fixed"), Result("a.there"), Result("a.anything-else"), Result("a.anything-else", "finding", Late)),
             false,
-            Report("2.json", Run, Result("a.fixed", "ok", Later, verifies: Early), Result("a.there", "issue", Later, verifies: Early), Result("a.anything-else", "ok", Later, verifies: Late)),
-            Report("3.json", Run, Result("a.fixed", "issue", Late, verifies: Early), Result("a.gone", "ok", Late, verifies: Early)),
+            Report("2.json", Run, Result("a.fixed", "ok", Later, verifies: Early), Result("a.there", "finding", Later, verifies: Early), Result("a.anything-else", "ok", Later, verifies: Late)),
+            Report("3.json", Run, Result("a.fixed", "finding", Late, verifies: Early), Result("a.gone", "ok", Late, verifies: Early)),
             Report("4.json", "other.json", Result("a.there", "ok", "2026-01-04T00:00:00Z", verifies: Early))))
             .Should().Equal("a.fixed: fixed", "a.there: asked", "a.anything-else: asked", "a.anything-else: fixed");
 
