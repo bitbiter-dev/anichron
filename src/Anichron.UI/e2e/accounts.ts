@@ -25,6 +25,12 @@ export const hideUser = (project: string) => ({
   rootPath: `/data/originals/run/${project}`,
 });
 
+export const forgetUser = (project: string) => ({
+  username: `forget-${project}`,
+  password: `forget-${project} end-to-end passphrase`,
+  rootPath: `/data/originals/run/forget-${project}`,
+});
+
 export interface Account {
   id: string;
   username: string;

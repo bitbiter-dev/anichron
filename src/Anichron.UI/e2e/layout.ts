@@ -1,10 +1,34 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from './test';
+
+export const floatingGap = 12;
 
 export async function boxOf(part: Locator) {
   const box = await part.boundingBox();
   if (!box) throw new Error(`${String(part)} has no box.`);
   return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+}
+
+export const textBounds = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { left, right, top, bottom } = range.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+
+export async function edgesOf(locator: Locator) {
+  const { x, y, width, height } = await boxOf(locator);
+  return { left: x, right: x + width, top: y, bottom: y + height, width, height };
+}
+
+export const tabPill = (page: Page) => page.getByTestId('tab-pill');
+
+export const selectionBar = (page: Page) =>
+  page.locator('[data-floating="page"]').getByRole('button');
+
+export async function gapBetween(upper: Locator, lower: Locator) {
+  return (await edgesOf(lower)).top - (await edgesOf(upper)).bottom;
 }
 
 export async function expectOneCentreLine(title: Locator, buttons: Locator[]) {

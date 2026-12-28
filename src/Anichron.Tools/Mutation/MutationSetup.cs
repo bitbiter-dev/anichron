@@ -7,6 +7,7 @@ namespace Anichron.Tools.Mutation;
 
 /// <summary>What the repository's build and Stryker setup say a plan reads.</summary>
 /// <param name="Exclusions">Stryker's arguments for <c>stryker-config.json</c>'s <c>mutate</c> list.</param>
+/// <param name="Unmutated">The git pathspecs that leave out the same files.</param>
 /// <param name="Unread">The git pathspecs that leave out <c>since.ignore-changes-in</c>.</param>
 /// <param name="SolutionFolders">The folder under <c>src/</c> of every project in the solution.</param>
 /// <param name="TestInputs">
@@ -15,6 +16,7 @@ namespace Anichron.Tools.Mutation;
 /// </param>
 internal sealed partial record MutationSetup(
     IReadOnlyList<string> Exclusions,
+    IReadOnlyList<string> Unmutated,
     IReadOnlyList<string> Unread,
     IReadOnlyList<string> SolutionFolders,
     IReadOnlyDictionary<string, IReadOnlyList<string>> TestInputs)
@@ -31,6 +33,11 @@ internal sealed partial record MutationSetup(
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folders">The projects' folders.</param>
     public IReadOnlyList<string> InputsOf(string src, IEnumerable<string> folders) => [.. folders.SelectMany(folder => InputsOf(src, folder)).Distinct()];
+
+    /// <summary>Stryker's arguments to mutate everything but <paramref name="files"/> and <see cref="Exclusions"/>.</summary>
+    /// <param name="files">Relative to <c>src/</c>.</param>
+    public IReadOnlyList<string> Without(IEnumerable<string> files)
+        => [.. Exclusions, .. files.SelectMany(file => new[] { "-m", $"!**/{file}" })];
 
     /// <summary>The folders of the projects whose unit tests include <paramref name="path"/>. A <c>*</c> in an include matches a <c>/</c> too.</summary>
     /// <param name="path">Relative to <c>src/</c>.</param>
@@ -51,8 +58,10 @@ internal sealed partial record MutationSetup(
             : [];
         string[] projects = [.. XDocument.Load(Path.Combine(src, "Anichron.slnx")).Descendants("Project")
             .Select(project => (string)project.Attribute("Path")!)];
+        string[] unmutated = [.. stryker.GetProperty("mutate").EnumerateArray().Select(glob => glob.GetString()!)];
         return new MutationSetup(
-            [.. stryker.GetProperty("mutate").EnumerateArray().SelectMany(glob => new[] { "-m", glob.GetString()! })],
+            [.. unmutated.SelectMany(glob => new[] { "-m", glob })],
+            [.. unmutated.Select(glob => $":(exclude,glob)src/{glob[1..]}")],
             [.. ignored.Select(glob => $":(exclude,glob)src/{glob}")],
             [.. projects.Select(FolderOf)],
             projects.Select(project => (Path: project, Tested: TestSubjects.ProjectOf(project)))

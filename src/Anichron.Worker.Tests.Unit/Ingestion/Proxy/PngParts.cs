@@ -23,15 +23,21 @@ internal static class PngParts
     public static byte[] Text(string keyword, string text) => Chunk("tEXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0{text}")]);
 
     public static byte[] CompressedText(string keyword, string text)
+        => Chunk("zTXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0\0"), .. Deflated(text)]);
+
+    public static byte[] InternationalText(string keyword, string text)
+        => Chunk("iTXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0\0\0\0\0{text}")]);
+
+    public static byte[] CompressedInternationalText(string keyword, string text)
+        => Chunk("iTXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0\u0001\0\0\0"), .. Deflated(text)]);
+
+    private static byte[] Deflated(string text)
     {
         using var compressed = new MemoryStream();
         using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal))
             zlib.Write(Encoding.Latin1.GetBytes(text));
-        return Chunk("zTXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0\0"), .. compressed.ToArray()]);
+        return compressed.ToArray();
     }
-
-    public static byte[] InternationalText(string keyword, string text)
-        => Chunk("iTXt", [.. Encoding.Latin1.GetBytes($"{keyword}\0\0\0\0\0{text}")]);
 
     public static string Xmp(int orientation)
         => "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"

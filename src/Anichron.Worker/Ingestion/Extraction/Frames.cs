@@ -16,7 +16,7 @@ namespace Anichron.Worker.Ingestion.Extraction;
 /// <summary>Reads a file's stored size and the orientation it is shown in.</summary>
 internal static class Frames
 {
-    private const string heicPrimaryItemProperties = "HEIC Primary Item Properties";
+    internal const string HeicPrimaryItemProperties = "HEIC Primary Item Properties";
 
     /// <summary>The stored size, and the orientation that shows it upright.</summary>
     /// <param name="directories">The file's metadata directories.</param>
@@ -42,7 +42,7 @@ internal static class Frames
     }
 
     private static HeicImagePropertiesDirectory? HeicPrimaryOf(IReadOnlyList<Directory> directories)
-        => directories.OfType<HeicImagePropertiesDirectory>().FirstOrDefault(d => d.Name == heicPrimaryItemProperties);
+        => directories.OfType<HeicImagePropertiesDirectory>().FirstOrDefault(d => d.Name == HeicPrimaryItemProperties);
 
     private static bool HasSize(QuickTimeTrackHeaderDirectory track)
         => new SizeSource(track, QuickTimeTrackHeaderDirectory.TagWidth, QuickTimeTrackHeaderDirectory.TagHeight).Read() is not null;

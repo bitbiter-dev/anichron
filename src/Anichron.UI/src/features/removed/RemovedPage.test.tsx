@@ -695,6 +695,7 @@ describe('selecting', () => {
 
     await user().click(within(selectRow()).getByRole('button', { name: 'Select all' }));
     expect(checkedRows()).toEqual([name(1), name(2), name(3)]);
+    expect(selectionBar()).toHaveTextContent('Forget 3');
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await user().click(within(selectRow()).getByRole('button', { name: 'Deselect all' }));
