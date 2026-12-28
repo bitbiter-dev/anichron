@@ -24,27 +24,31 @@ const themeColour = new RegExp(
 );
 
 function reads(value: string, tokens: Tokens) {
-  return [...value.matchAll(/(?:var|theme)\(--([\w-]+)\s*(,?)/g)].map(
-    ([, name = '', fallback]) => ({
-      values: [...(tokens.get(name) ?? [])],
-      fallback: fallback !== '',
-    }),
-  );
+  return [...value.matchAll(/(?:var|theme)\(--([\w-]+)\s*(,?)/g)].map(([, name = '', fallback]) => {
+    const values = [...(tokens.get(name) ?? [])];
+    return { values, differs: values.length > (fallback ? 0 : 1) };
+  });
 }
 
 function followsTheme(value: string, tokens: Tokens): boolean {
   if (themeColour.test(value)) return true;
   return reads(value, tokens).some(
-    ({ values, fallback }) =>
-      values.length > (fallback ? 0 : 1) || values.some((one) => followsTheme(one, tokens)),
+    ({ values, differs }) => differs || values.some((one) => followsTheme(one, tokens)),
+  );
+}
+
+function holdsGradient(value: string, tokens: Tokens): boolean {
+  return (
+    value.includes('-gradient(') ||
+    reads(value, tokens).some(({ values }) => values.some((one) => holdsGradient(one, tokens)))
   );
 }
 
 // Whether a token it reads is a whole gradient that differs between the themes.
 function readsThemedGradient(value: string, tokens: Tokens): boolean {
   return reads(value, tokens).some(
-    ({ values, fallback }) =>
-      (values.length > (fallback ? 0 : 1) && values.some((one) => one.includes('-gradient('))) ||
+    ({ values, differs }) =>
+      (differs && values.some((one) => holdsGradient(one, tokens))) ||
       values.some((one) => readsThemedGradient(one, tokens)),
   );
 }
@@ -99,6 +103,10 @@ void test('finds a gradient held in a token that differs between the themes, whe
   );
   for (const name of ['sky', 'above'])
     assert.deepEqual(staleGradients(`a {\n  background: var(--${name});\n}`, tokens), [2], name);
+  const aliased = tokensOf(
+    "a { --dawn: linear-gradient(#ffffff, #eeeeee); --dusk: linear-gradient(#000000, #111111); } [data-theme='light'] { --sky: var(--dawn); } [data-theme='dark'] { --sky: var(--dusk); }",
+  );
+  assert.deepEqual(staleGradients('a {\n  background: var(--sky);\n}', aliased), [2]);
   const once = tokensOf("[data-theme='dark'] { --sky: linear-gradient(#000000, #111111); }");
   assert.deepEqual(staleGradients('a {\n  background: var(--sky, none);\n}', once), [2]);
 });
