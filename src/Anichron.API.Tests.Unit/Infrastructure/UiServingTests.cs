@@ -50,10 +50,10 @@ public sealed class UiServingTests(UiServingTests.ServedUi ui) : IClassFixture<U
         return app;
     }
 
-    private Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path, acceptEncoding: null);
+    private Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path);
 
     private async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method, string path, string? acceptEncoding, Action<HttpRequestMessage>? configure = null)
+        HttpMethod method, string path, string? acceptEncoding = null, Action<HttpRequestMessage>? configure = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (acceptEncoding is not null)
@@ -132,7 +132,7 @@ public sealed class UiServingTests(UiServingTests.ServedUi ui) : IClassFixture<U
     [Fact]
     public async Task UnknownApiPath_IsAJsonNotFoundForEveryMethodAsync()
     {
-        using var response = await SendAsync(HttpMethod.Delete, "/api/v1/nothing-here", acceptEncoding: null);
+        using var response = await SendAsync(HttpMethod.Delete, "/api/v1/nothing-here");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -161,7 +161,7 @@ public sealed class UiServingTests(UiServingTests.ServedUi ui) : IClassFixture<U
     [Fact]
     public async Task PathWithoutExtension_IsNotFoundForAMethodOtherThanGetOrHeadAsync()
     {
-        using var response = await SendAsync(HttpMethod.Post, "/login", acceptEncoding: null);
+        using var response = await SendAsync(HttpMethod.Post, "/login");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentLength.Should().Be(0);
@@ -170,7 +170,7 @@ public sealed class UiServingTests(UiServingTests.ServedUi ui) : IClassFixture<U
     [Fact]
     public async Task PathWithoutExtension_ServesIndexToHeadAsync()
     {
-        using var response = await SendAsync(HttpMethod.Head, "/login", acceptEncoding: null);
+        using var response = await SendAsync(HttpMethod.Head, "/login");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");

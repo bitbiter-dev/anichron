@@ -65,6 +65,16 @@ public sealed class RequestBodyBindingTests : IClassFixture<RequestBodyBindingTe
                     services.AddSingleton<ISessionResponseMapper, SessionResponseMapper>();
                 });
 
+        internal void ClearReceivedCalls()
+        {
+            Auth.ClearReceivedCalls();
+            AdminUsers.ClearReceivedCalls();
+            StorageConfigs.ClearReceivedCalls();
+            Interactions.ClearReceivedCalls();
+            WorkItems.ClearReceivedCalls();
+            SoftDeleted.ClearReceivedCalls();
+        }
+
         public async ValueTask DisposeAsync()
         {
             if (app is not null)
@@ -82,6 +92,7 @@ public sealed class RequestBodyBindingTests : IClassFixture<RequestBodyBindingTe
 
     public RequestBodyBindingTests(ServedApi api)
     {
+        api.ClearReceivedCalls();
         client = api.Client;
         auth = api.Auth;
         adminUsers = api.AdminUsers;
@@ -89,12 +100,6 @@ public sealed class RequestBodyBindingTests : IClassFixture<RequestBodyBindingTe
         interactions = api.Interactions;
         workItems = api.WorkItems;
         softDeleted = api.SoftDeleted;
-        auth.ClearReceivedCalls();
-        adminUsers.ClearReceivedCalls();
-        storageConfigs.ClearReceivedCalls();
-        interactions.ClearReceivedCalls();
-        workItems.ClearReceivedCalls();
-        softDeleted.ClearReceivedCalls();
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string json)
