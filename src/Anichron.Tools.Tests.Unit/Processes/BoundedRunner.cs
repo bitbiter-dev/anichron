@@ -71,17 +71,13 @@ internal sealed class BoundedRunner(TimeProvider clock) : IProcessRunner, IAsync
         }
 
         await disposal.CancelAsync();
-        var stops = Task.WhenAll(started.Select(StoppedAsync));
+        foreach (var (run, _) in started)
+            await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        var stops = Task.WhenAll(started.Select(process => process.Group.StopAsync()));
         await stops.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         disposal.Dispose();
         ids.Dispose();
         await stops;
-    }
-
-    private static async Task StoppedAsync((Task Run, ProcessGroup Group) process)
-    {
-        await Task.WhenAny(process.Run);
-        await process.Group.StopAsync();
     }
 
     private Task<T> BoundedAsync<T>(

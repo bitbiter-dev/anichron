@@ -85,7 +85,7 @@ public sealed class BoundedRunnerTests : IAsyncLifetime
     [Fact]
     public async Task AProcessThatIgnoresTerm_IsStoppedToo()
     {
-        _ = runner.RunUntilItStopsAsync("sh", ["-c", $"trap '' TERM; {parentAndChild}"], scratch.Path, Ct);
+        _ = runner.RunUntilItStopsAsync("sh", ["-c", $"trap '' TERM; {parentAndChild}"], scratch.Path, new Dictionary<string, string>(), null, Ct);
         await StartedAsync();
 
         await runner.DisposeAsync();

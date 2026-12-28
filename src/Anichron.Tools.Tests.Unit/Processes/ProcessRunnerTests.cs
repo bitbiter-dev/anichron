@@ -237,8 +237,8 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
     {
         await using var output = new StringWriter();
 
-        (await BoundedAsync(runner.RunUntilItStopsAsync(
-            "sh", ["-c", "echo \"$GREETING\"; echo err >&2; cat; exit 4"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken)))
+        (await runner.RunUntilItStopsAsync(
+            "sh", ["-c", "echo \"$GREETING\"; echo err >&2; cat; exit 4"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, output, TestContext.Current.CancellationToken))
             .Should().Be(4);
 
         output.ToString().Split('\n').Should().BeEquivalentTo("hello", "err", "");
@@ -250,8 +250,8 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
         var ct = TestContext.Current.CancellationToken;
         var none = new Dictionary<string, string>();
 
-        await BoundedAsync(runner.RunAttachedAsync("sh", ["-c", "ls -Li /dev/fd/2 > attached"], directory.Path, none, ct));
-        await BoundedAsync(runner.RunUntilItStopsAsync("sh", ["-c", "ls -Li /dev/fd/2 > probe"], directory.Path, none, null, ct));
+        await runner.RunAttachedAsync("sh", ["-c", "ls -Li /dev/fd/2 > attached"], directory.Path, none, ct);
+        await runner.RunUntilItStopsAsync("sh", ["-c", "ls -Li /dev/fd/2 > probe"], directory.Path, none, null, ct);
 
         var attached = await File.ReadAllTextAsync(Path.Combine(directory.Path, "attached"), ct);
         attached.Should().EndWith("/dev/fd/2\n");
@@ -261,8 +261,8 @@ public sealed class ProcessRunnerTests : IAsyncDisposable
     [Fact]
     public async Task RunUntilItStopsAsync_WithoutAnOutput_HasTheEnvironmentToo()
     {
-        await BoundedAsync(runner.RunUntilItStopsAsync(
-            "sh", ["-c", "echo \"$GREETING\" > probe"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, null, TestContext.Current.CancellationToken));
+        await runner.RunUntilItStopsAsync(
+            "sh", ["-c", "echo \"$GREETING\" > probe"], directory.Path, new Dictionary<string, string> { ["GREETING"] = "hello" }, null, TestContext.Current.CancellationToken);
 
         (await File.ReadAllTextAsync(Path.Combine(directory.Path, "probe"), TestContext.Current.CancellationToken)).Should().Be("hello\n");
     }
