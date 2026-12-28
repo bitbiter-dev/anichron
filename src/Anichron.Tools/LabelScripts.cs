@@ -54,7 +54,7 @@ internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelS
             ["author"] = new JsonObject { ["login"] = issue.Author },
             ["body"] = issue.Body,
             ["labels"] = new JsonArray([.. issue.Labels.Select(label => new JsonObject { ["name"] = label })]),
-            ["comments"] = new JsonArray([.. issue.OwnerComments.Select(comment => new JsonObject { ["body"] = comment, ["authorAssociation"] = GhCli.OwnerAssociation })]),
+            ["comments"] = new JsonArray([.. issue.OwnerComments.Select(comment => new JsonObject { ["body"] = comment, ["authorAssociation"] = CountedWords.OwnerAssociation })]),
         };
         var script = Path.Combine(root, "scripts", "issue-readiness.sh");
         var result = await runner.RunAsync(script, [], root, input.ToJsonString(), ct);

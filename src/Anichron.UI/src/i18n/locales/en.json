@@ -246,7 +246,8 @@
       "title_one": "Unhide {{count}} memory?",
       "title_other": "Unhide {{count}} memories?",
       "body_one": "It'll be back in your stories.",
-      "body_other": "They'll be back in your stories."
+      "body_other": "They'll be back in your stories.",
+      "action": "Unhide"
     },
     "unhiddenCount_one": "{{count}} memory unhidden",
     "unhiddenCount_other": "{{count}} memories unhidden",

@@ -21,6 +21,7 @@ public sealed class AssetPurgeTests
     private static readonly Guid ConfigId = Guid.Parse("c1000000-0000-0000-0000-000000000000");
 
     private readonly IAssetPurgeStore store = Substitute.For<IAssetPurgeStore>();
+    private readonly IProxyReferences references = Substitute.For<IProxyReferences>();
     private readonly IUserStorageConfigRepository configs = Substitute.For<IUserStorageConfigRepository>();
     private readonly IWorkProgress progress = Substitute.For<IWorkProgress>();
     private readonly FakeLogger<AssetPurgeHandler> logger = new();
@@ -46,7 +47,7 @@ public sealed class AssetPurgeTests
         => new AssetPurgeHandler(
                 new EnabledStorageConfigs(configs, new FakeLogger<EnabledStorageConfigs>()),
                 store,
-                new ProxyFileRemover(new TwoLevelHexShardStrategy(), fileSystem, new FakeLogger<ProxyFileRemover>(logger.Collector)),
+                new ProxyFileRemover(references, new TwoLevelHexShardStrategy(), fileSystem, new FakeLogger<ProxyFileRemover>(logger.Collector)),
                 logger)
             .RunAsync(new AssetPurgePayload(ConfigId, assetIds), new WorkRun(Guid.NewGuid(), progress), Ct);
 
@@ -143,7 +144,7 @@ public sealed class AssetPurgeTests
         File(fileSystem, Thumbnail);
         File(fileSystem, Preview);
         Purges(new PurgedProxy(Asset(1), Thumbnail), new PurgedProxy(Asset(1), Preview));
-        store.IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>()).Returns(true);
+        references.IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await PurgeAsync(fileSystem, Asset(1));
 
@@ -162,7 +163,7 @@ public sealed class AssetPurgeTests
         var result = await PurgeAsync(fileSystem, Asset(1), Asset(2));
 
         (result.Purged, result.ProxyFilesDeleted).Should().Be((2, 1));
-        await store.Received(1).IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>());
+        await references.Received(1).IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -175,7 +176,7 @@ public sealed class AssetPurgeTests
         Received.InOrder(() =>
         {
             _ = store.DeleteSoftDeletedAsync(ConfigId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
-            _ = store.IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>());
+            _ = references.IsReferencedAsync(Thumbnail, Arg.Any<CancellationToken>());
         });
     }
 
@@ -217,8 +218,8 @@ public sealed class AssetPurgeTests
         fileSystem.File.Exists("/data/originals/mira/a.jpg").Should().BeTrue();
         result.ProxyFilesFailed.Should().Be(1);
         logger.Collector.GetSnapshot().Should().ContainSingle(r => r.Level == LogLevel.Warning)
-            .Which.Message.Should().Be($"Did not delete proxy file {escaping} of a purged asset: it resolves outside the proxy root.");
-        await store.DidNotReceive().IsReferencedAsync(escaping, Arg.Any<CancellationToken>());
+            .Which.Message.Should().Be($"Did not delete proxy file {escaping}: it resolves outside the proxy root.");
+        await references.DidNotReceive().IsReferencedAsync(escaping, Arg.Any<CancellationToken>());
     }
 
     // ==========================================================================

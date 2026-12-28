@@ -78,7 +78,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A burst's frames are a history entry of the story's route, its `burst` search param, which the story follows (`frames-entry.ts`). They close by the rule with the story as parent. Entering the route drops the param (`dropFrames`), and so does a forward to a burst the story has moved past.
 - A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
-- **One finger at a time:** in a Viewer and on a list one can select in, no other finger counts while the first is down (`src/shared/first-finger.ts`).
+- **One finger at a time:** in a Viewer, on a list one can select in, on a swipe row and on Home's thumbnail links, no other finger counts while the first is down (`src/shared/first-finger.ts`).
 - **A long press** selects no text, lifts no link or picture to drag, and shows no preview, callout or menu, except in text fields and `pre`: `src/app/base.css`, guarded by `selection` in `eslint.config.js`. Android's touch menu is stopped outside them in `src/app/long-press.ts`; a mouse keeps its own.
 
 ## Motion and focus
@@ -157,7 +157,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - Escape and a tap outside close it, so every modal has a way out. An `alert` one (`alertdialog`) asks before an irreversible action: only Escape or its `buttons` close it, and it focuses the dismiss, the one `autoFocus` allowed. Its action can be disabled.
   - A `locked` one closes only through its `buttons` and focuses the dialog itself.
   - A `bottom` one (the account sheet) sits above the bottom bar on a lighter, blurred scrim, on the bubble's surface, with a close button beside its title.
-  - A confirmation before a destructive action is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`.
+  - A confirmation is `ConfirmDialog.tsx`, its state `src/shared/use-confirmation.ts`: the caller names a locale prefix (`ConfirmPrefix`) and whether it is an `alert`. Its button's `variant` is a prop, danger unless named.
 - Temporary password dialog (`TemporaryPasswordDialog.tsx`): a `locked` modal showing a temporary password once, in a read-only field, under its shown-once sentence and the caller's `note`, with Done and, where the browser has a clipboard, Copy (`src/shared/clipboard.ts`). Copy's outcome shows on the button and is announced inside the dialog.
 - Flashback cards (`FlashbackCard.tsx`): a portrait picture box (`data-thumbnail`) of crossfading layers, each labelled bottom right over a scrim. The labels are hidden from screen readers; `name` is screen-reader-only text, so the link is named by its content. The caller words each label, owns the link and tap, and passes `busy` and its `state` (`ThumbnailLink.tsx`).
   - Keyboard focus rings the picture box; busy, the box pulses (`--animate-skeleton`) inside an `accent` outline that fades in after `--delay-loading-ring` (`loading-outline`). Home's row scrolls sideways, the next card peeking in on a phone (`cardPlace`, `OnThisDayPage.tsx`).

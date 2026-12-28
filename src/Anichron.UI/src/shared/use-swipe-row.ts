@@ -1,7 +1,8 @@
 import { type PointerEvent, useId, useRef, useState } from 'react';
 import { useFocusWithin } from 'react-aria';
-import { type Sample, sampled, speedOf } from './frames';
-import { offsetOf, settles, startsDrag, swipeReveal } from './swipe-row';
+import { createFirstFinger } from './first-finger';
+import { axisOf, type Sample, sampled, speedOf } from './frames';
+import { offsetOf, settles, swipeReveal } from './swipe-row';
 
 interface Track {
   x: number;
@@ -30,6 +31,7 @@ export function useSwipeRow(
   const actionIds = Array.from({ length: actionCount }, (_, index) => `${id}-${String(index)}`);
   const [drag, setDrag] = useState<number>();
   const track = useRef<Track>(undefined);
+  const [finger] = useState(createFirstFinger);
   const base = open && !isDisabled ? -swipeReveal() : 0;
   const { focusWithinProps } = useFocusWithin({
     onBlurWithin: () => {
@@ -38,6 +40,7 @@ export function useSwipeRow(
   });
 
   function end(event: PointerEvent) {
+    if (finger.isOther(event)) return;
     const last = track.current;
     track.current = undefined;
     setDrag(undefined);
@@ -51,6 +54,7 @@ export function useSwipeRow(
   }
 
   return {
+    attach: finger.attach,
     actionIds,
     ariaActions: actionIds.join(' ') || undefined,
     offset: drag ?? base,
@@ -70,10 +74,12 @@ export function useSwipeRow(
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         const current = track.current;
-        if (!current) return;
+        if (!current || finger.isOther(event)) return;
         const dx = event.clientX - current.x;
         if (!current.dragging) {
-          if (!startsDrag(dx, event.clientY - current.y)) return;
+          const axis = axisOf(dx, event.clientY - current.y);
+          if (axis === 'y') track.current = undefined;
+          if (axis !== 'x') return;
           event.currentTarget.setPointerCapture(event.pointerId);
           current.dragging = true;
         }

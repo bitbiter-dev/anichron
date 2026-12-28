@@ -1,12 +1,7 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
-using Anichron.API.Settings;
-using Anichron.Core;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Testing.Domain;
-using Microsoft.Extensions.Options;
-using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
@@ -37,7 +32,7 @@ public sealed class ConcurrentSignInTests(PostgresServer server)
     private static async Task<ILoginError?> LoginAsync(string connectionString, IPasswordHasher hasher, string passphrase, CancellationToken ct)
     {
         await using var db = PostgresServer.Context(connectionString);
-        var result = await AuthService(db, hasher).LoginAsync("mira", passphrase, ct);
+        var result = await new SessionServices(db, Now, hasher).Auth.LoginAsync("mira", passphrase, ct);
         return result.Match<ILoginError?>(_ => null, error => error);
     }
 
@@ -46,22 +41,6 @@ public sealed class ConcurrentSignInTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
         db.Users.Add(TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com", passwordHash: StoredHash));
         await db.SaveChangesAsync(ct);
-    }
-
-    private static AuthService AuthService(AnichronDbContext db, IPasswordHasher hasher)
-    {
-        var clock = Substitute.For<IClock>();
-        clock.GetCurrentInstant().Returns(Now);
-        var guids = Substitute.For<IGuidFactory>();
-        guids.NewGuid().Returns(_ => Guid.NewGuid());
-        var tokens = new TokenService(
-            new EfUserRepository(db), new EfRefreshTokenRepository(db), clock, guids,
-            Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
-            Substitute.For<IJwtFactory>());
-        return new AuthService(
-            new EfUserRepository(db), new EfInviteRepository(db), db, clock, guids, hasher,
-            Substitute.For<IRegistrationValidator>(), tokens, new EfRefreshTokenRepository(db), new EfSignInFailures(db),
-            Substitute.For<ILoginResponseFloor>());
     }
 
     /// <summary>Grants every reservation at once and counts the passphrases it checks; only mira's right one verifies.</summary>

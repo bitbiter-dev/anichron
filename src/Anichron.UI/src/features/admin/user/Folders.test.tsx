@@ -31,6 +31,7 @@ import {
   workSchedulesAnswers,
 } from '../../../test/handlers/work-items';
 import { renderApp } from '../../../test/render-app';
+import { secondFinger } from '../../../test/second-finger';
 import { motions } from '../../../test/reduced-motion';
 import { server } from '../../../test/server';
 import { advance, user } from '../../../test/time';
@@ -409,6 +410,42 @@ describe("a folder's actions", () => {
     fireEvent.pointerMove(slider, at(280, 179));
     expect(slider).not.toHaveAttribute('data-dragging');
     fireEvent.pointerUp(slider, at(280, 179));
+  });
+
+  it('stay put once the finger went up or down first, however far sideways it goes after', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(300, 210));
+    fireEvent.pointerMove(slider, at(150, 210));
+    expect(slider).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerUp(slider, at(150, 210));
+
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+
+  it('follow only the first finger', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+    const second = secondFinger({ clientX: 100, clientY: 200 });
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, at(250));
+    second.down(slider);
+    fireEvent.pointerMove(slider, { ...at(20), pointerId: 2 });
+    expect(offsetOf('/')).toBe('translateX(-50px)');
+    await second.lift(slider);
+    expect(slider).toHaveAttribute('data-dragging');
+    fireEvent.pointerCancel(slider, { ...at(20), pointerId: 2 });
+    expect(slider).toHaveAttribute('data-dragging');
+
+    fireEvent.pointerMove(slider, at(290));
+    expect(offsetOf('/')).toBe('translateX(-10px)');
+    fireEvent.pointerUp(slider, at(290));
+    expect(slider).not.toHaveAttribute('data-dragging');
   });
 
   it('open on a quick flick left, however short', async () => {

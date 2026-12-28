@@ -66,7 +66,7 @@ for word in "$@"; do
 done
 echo "${url#http://127.0.0.1:8091/api/v1/}|$token|$(jq -c .)" >>"$FAKE_STATE/requests"
 [ ! -e "$FAKE_STATE/${url##*/}-fails" ] || { echo 'curl: refused' >&2; exit 22; }
-echo '{"accessToken":"a-token"}'
+printf '%s\n200' '{"accessToken":"a-token"}'
 FAKE
 cat >"$work/bin/pbcopy" <<'FAKE'
 #!/usr/bin/env bash
@@ -203,7 +203,7 @@ assert_contains 'its log is the database'"'"'s' 'log of anichron-db' "$out"
 
 fresh
 touch "$state/no-password"
-refuses 'a stack without a temporary password' 'cannot read the temporary password'
+refuses 'a stack without a temporary password' "cannot read the admin's temporary passphrase"
 
 fresh
 touch "$state/mobile-fails"
@@ -212,7 +212,7 @@ assert_contains 'its log is the API'"'"'s' 'log of anichron-api' "$out"
 
 fresh
 touch "$state/password-fails"
-refuses 'a password that cannot be changed' 'cannot change the temporary password'
+refuses 'a password that cannot be changed' "cannot change the admin's temporary passphrase"
 
 fresh
 touch "$state/port-fails"
@@ -228,7 +228,7 @@ out=$(ANICHRON_COLOR=1 run start sha-0123456 2>&1)
 assert_contains 'asked to, it colours a warning' $'\033[33mOpen the URL yourself: no browser opened.\033[0m' "$out"
 touch "$state/mobile-fails"
 out=$(ANICHRON_COLOR=1 run start sha-0123456 2>&1)
-assert_contains 'and an error' $'\033[31mrelease-stack: cannot sign in\033[0m' "$out"
+assert_contains 'and an error' $'the admin\'s first sign-in failed\033[0m' "$out"
 
 fresh
 out=$(run stop 2>&1); status=$?

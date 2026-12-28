@@ -115,7 +115,7 @@
     },
     {
       matchDatasources: ['docker'],
-      matchPackageNames: ['mcr.microsoft.com/**'],
+      matchPackageNames: ['mcr.microsoft.com/**', 'ghcr.io/renovatebot/renovate'],
       minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {

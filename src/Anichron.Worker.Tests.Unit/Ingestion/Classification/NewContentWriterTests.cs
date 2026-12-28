@@ -58,19 +58,8 @@ public sealed class NewContentWriterTests
             MovGenerator.ProxyType.Returns(ProxyType.WebVideo);
             MovGenerator.TranscodeAsync(Arg.Any<VideoInput>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => FileSystem.File.WriteAllBytesAsync(call.ArgAt<string>(1), [0x01]));
-            var stagingWriter = new ProxyStagingWriter(
-                FileSystem,
-                Clock,
-                GuidFactory,
-                new FakeLogger<ProxyStagingWriter>());
-            var seen = new SeenInStorage(Clock, FileSystem);
-            return new(Repository, seen,
-                new PairedMovResolver(
-                    Repository, new StoredContent(Repository, Substitute.For<IBurstRepository>(), seen, new FakeLogger<StoredContent>()),
-                    seen, GuidFactory, new FakeLogger<PairedMovResolver>()),
-                new PairedMovProxyWriter(
-                    [MovGenerator], new TwoLevelHexShardStrategy(), stagingWriter, Repository,
-                    ProxySpaces.Admission(), new FakeLogger<PairedMovProxyWriter>()),
+            var parts = new IngestionParts(Repository, FileSystem) { Clock = Clock, Guids = GuidFactory, MovGenerators = [MovGenerator] };
+            return new(Repository, parts.Seen, parts.MovResolver, parts.MovProxyWriter,
                 new CaptureZones(DateTimeZoneProviders.Tzdb, DateTimeZoneProviders.Tzdb["Europe/Berlin"], new FakeLogger<CaptureZones>()));
         }
 

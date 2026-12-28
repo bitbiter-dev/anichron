@@ -1,13 +1,8 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
-using Anichron.API.Settings;
-using Anichron.Core;
-using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
@@ -34,7 +29,7 @@ public sealed class SessionEndTests(PostgresServer server) : IDisposable
         await using (var db = PostgresServer.Context(connectionString))
         {
             var access = await new EfUserRepository(db).FindAccessAsync(userId, ct);
-            var result = await AuthService(db).ChangePasswordAsync(new AccessToken(userId, access!.Value.SecurityStamp, Now, IsAdmin: false, MustChangePassword: false), OldPassphrase, NewPassphrase, ct);
+            var result = await new SessionServices(db, Now, hasher).Auth.ChangePasswordAsync(new AccessToken(userId, access!.Value.SecurityStamp, Now, IsAdmin: false, MustChangePassword: false), OldPassphrase, NewPassphrase, ct);
             changed = result.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
         }
 
@@ -62,7 +57,7 @@ public sealed class SessionEndTests(PostgresServer server) : IDisposable
         var later = Now + Duration.FromSeconds(secondsLater);
 
         await using (var db = PostgresServer.Context(connectionString))
-            await AuthService(db, later).SignOutAsync(userId, rotated, ct);
+            await new SessionServices(db, later, hasher).Auth.SignOutAsync(userId, rotated, ct);
 
         var successorRefused = await RefreshAsync(connectionString, successor, ct, later);
         var otherRefused = await RefreshAsync(connectionString, other, ct, later);
@@ -77,13 +72,13 @@ public sealed class SessionEndTests(PostgresServer server) : IDisposable
     private static async Task<IRefreshError?> RefreshAsync(string connectionString, string refreshToken, CancellationToken ct, Instant? at = null)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return (await TokenService(db, at).RefreshAsync(refreshToken, ct)).Match<IRefreshError?>(_ => null, error => error);
+        return (await SessionServices.Tokens(db, at ?? Now).RefreshAsync(refreshToken, ct)).Match<IRefreshError?>(_ => null, error => error);
     }
 
     private static async Task<string> RefreshedAsync(string connectionString, string refreshToken, CancellationToken ct)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return (await TokenService(db).RefreshAsync(refreshToken, ct)).Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
+        return (await SessionServices.Tokens(db, Now).RefreshAsync(refreshToken, ct)).Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
     }
 
     private async Task<Guid> SeedUserAsync(string connectionString, CancellationToken ct)
@@ -107,36 +102,8 @@ public sealed class SessionEndTests(PostgresServer server) : IDisposable
     {
         await using var db = PostgresServer.Context(connectionString);
         var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
-        var tokens = await TokenService(db).IssueAsync(user, ct);
+        var tokens = await SessionServices.Tokens(db, Now).IssueAsync(user, ct);
         await db.SaveChangesAsync(ct);
         return tokens.RefreshToken;
-    }
-
-    private AuthService AuthService(AnichronDbContext db, Instant? at = null)
-    {
-        var validator = Substitute.For<IRegistrationValidator>();
-        validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((PasswordRejected?)null);
-        return new AuthService(
-            new EfUserRepository(db), new EfInviteRepository(db), db, Clock(at), Guids(), hasher, validator,
-            TokenService(db, at), new EfRefreshTokenRepository(db), new EfSignInFailures(db), Substitute.For<ILoginResponseFloor>());
-    }
-
-    private static TokenService TokenService(AnichronDbContext db, Instant? at = null) => new(
-        new EfUserRepository(db), new EfRefreshTokenRepository(db), Clock(at), Guids(),
-        Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
-        Substitute.For<IJwtFactory>());
-
-    private static IClock Clock(Instant? at)
-    {
-        var clock = Substitute.For<IClock>();
-        clock.GetCurrentInstant().Returns(at ?? Now);
-        return clock;
-    }
-
-    private static IGuidFactory Guids()
-    {
-        var guids = Substitute.For<IGuidFactory>();
-        guids.NewGuid().Returns(_ => Guid.NewGuid());
-        return guids;
     }
 }

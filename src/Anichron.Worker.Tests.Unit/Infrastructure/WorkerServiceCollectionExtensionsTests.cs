@@ -222,9 +222,9 @@ public sealed class WorkerServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddIngestionServices_RegistersProxyFileRemover_AsSingleton()
+    public void AddIngestionServices_RegistersProxyFileRemover_AsScoped()
         => new ServiceCollection().AddIngestionServices().Should().ContainSingle(d =>
-            d.ServiceType == typeof(ProxyFileRemover) && d.Lifetime == ServiceLifetime.Singleton);
+            d.ServiceType == typeof(ProxyFileRemover) && d.Lifetime == ServiceLifetime.Scoped);
 
     [Fact]
     public void AddIngestionServices_RegistersProxyStagingWriter_AsSingleton()
@@ -430,6 +430,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
         { typeof(IMediaAssetRepository), typeof(EfMediaAssetRepository) },
         { typeof(IBurstRepository), typeof(EfBurstRepository) },
         { typeof(IProxyOrphanStore), typeof(EfProxyOrphanStore) },
+        { typeof(IProxyReferences), typeof(EfProxyReferences) },
         { typeof(IAssetPurgeStore), typeof(EfAssetPurgeStore) },
         { typeof(EnabledStorageConfigs), typeof(EnabledStorageConfigs) },
         { typeof(IWorkQueue), typeof(EfWorkQueue) },

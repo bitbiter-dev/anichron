@@ -490,9 +490,16 @@ assert_sql 'unsee' unsee "o'brien" 'DELETE FROM "SeenDays"'
 assert_out 'and names an unknown user' "no user o'brien"
 assert_sql 'unvisit' unvisit "o'brien" 'DELETE FROM "LibraryVisits"'
 assert_sql 'default-settings' default-settings "o'brien" 'UPDATE "Users"'
-for column in '"Language" = NULL' '"Glass_Blur" = NULL' '"Glass_Opacity" = NULL' \
-  '"StoryOpeningEnabled" = TRUE' '"StoryReactionsEnabled" = TRUE' '"StoryYearChangeEnabled" = TRUE'; do
-  assert_psql "default-settings sets $column" "$column"
+settings=$(sed -n 's/^    [^/].* \([A-Za-z]*\) { get; set; }$/\1/p' "$here/../src/Anichron.Core/Domain/IUserSettings.cs")
+assert_contains 'the settings are read' 'Language' "$settings"
+for setting in $settings; do
+  case "$setting" in
+    Language) want='"Language" = NULL' ;;
+    Glass) want='"Glass_Blur" = NULL, "Glass_Opacity" = NULL' ;;
+    Story*Enabled) want="\"$setting\" = TRUE" ;;
+    *) fail "default-settings resets $setting" 'its reset in testbed.sh and its default here' 'neither'; continue ;;
+  esac
+  assert_psql "default-settings resets $setting" "$want"
 done
 
 echo '1 40 25' > "$work/psql-out"

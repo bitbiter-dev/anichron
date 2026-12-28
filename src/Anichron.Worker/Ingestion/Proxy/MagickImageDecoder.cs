@@ -27,13 +27,28 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
         var kind = KindOf(original);
         kind.EnsureComplete(original);
         var picture = kind.Strip?.Invoke(original) ?? new BarePicture(original);
-        var image = Read(picture.File, kind, bounds);
-        if (picture.Orientation is { } orientation)
-            image.Orientation = (Orientation)orientation;
-        if (picture.ColourProfile is { } profile && image.GetColorProfile() is null)
-            image.SetProfile(new ColorProfile(profile));
-        Normalise(image);
-        return Task.FromResult(new UprightImage(image));
+        return Task.FromResult(Upright(Read(picture.File, kind, bounds), picture));
+    }
+
+    /// <summary>The picture made ready for its proxies; disposed when that fails.</summary>
+    /// <param name="image">The picture as it was decoded.</param>
+    /// <param name="picture">What its metadata said of its look.</param>
+    internal static UprightImage Upright(MagickImage image, BarePicture picture = default)
+    {
+        try
+        {
+            if (picture.Orientation is { } orientation)
+                image.Orientation = (Orientation)orientation;
+            if (picture.ColourProfile is { } profile && image.GetColorProfile() is null)
+                ApplyProfile(() => image.SetProfile(new ColorProfile(profile)));
+            Normalise(image);
+            return new UprightImage(image);
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     private static void Normalise(MagickImage image)
@@ -43,17 +58,42 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
         var profile = image.GetColorProfile();
         if (image.ColorSpace == ColorSpace.CMYK)
         {
-            image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
+            TransformToSrgb(image);
             profile = null;
         }
 
         image.Strip();
         if (profile is not null)
-            image.SetProfile(profile);
+            ApplyProfile(() => image.SetProfile(profile));
 
         image.BackgroundColor = MagickColors.White;
         image.Alpha(AlphaAction.Remove);
     }
+
+    private static void TransformToSrgb(MagickImage image)
+        => ApplyProfile(
+            () => image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB),
+            () =>
+            {
+                image.RemoveProfile("icc");
+                image.TransformColorSpace(ColorProfiles.USWebCoatedSWOP, ColorProfiles.SRGB);
+            });
+
+    private static void ApplyProfile(Action apply, Action? whenRefused = null)
+    {
+        try
+        {
+            apply();
+        }
+        catch (MagickErrorException ex) when (BlamesTheProfile(ex))
+        {
+            whenRefused?.Invoke();
+        }
+    }
+
+    internal static bool BlamesTheProfile(MagickErrorException error)
+        => error.Message.StartsWith("ColorspaceColorProfileMismatch", StringComparison.Ordinal)
+            || error.Message.StartsWith("UnableToCreateColorTransform", StringComparison.Ordinal);
 
     private static Kind KindOf(byte[] original) => original switch
     {
@@ -106,9 +146,10 @@ internal sealed partial class MagickImageDecoder : IUprightImageDecoder
     /// <param name="error">What Magick threw.</param>
     internal static bool BlamesTheFile(MagickErrorException error)
         => error is MagickCorruptImageErrorException
-            || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message));
+            || (error is MagickCoderErrorException && !OutOfMemory().IsMatch(error.Message))
+            || (error is MagickImageErrorException && error.Message.StartsWith("NegativeOrZeroImageSize", StringComparison.Ordinal));
 
-    [GeneratedRegex("^(?!.*greater than filesize).*(memory|alloc|no space)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("^(?!.*(greater than filesize|out of memory reading of|frame requires too much memory)).*(memory|alloc|no space)", RegexOptions.IgnoreCase)]
     private static partial Regex OutOfMemory();
 
     private static void EnsureWithinBudget(ulong pixels)

@@ -83,6 +83,14 @@
       ]
     },
     {
+      "do": "On scratch's screen, hold a folder half open and swipe it with a second finger.",
+      "setup": [["scratch-folder"]],
+      "devices": ["iphone-safari", "android-chrome"],
+      "checks": [
+        { "id": "admin.swipe-second-finger", "see": "The folder stays with the first finger." }
+      ]
+    },
+    {
       "do": "Swipe scratch's folder left, tap Disable and confirm, then swipe again and Enable.",
       "setup": [["scratch-folder"]],
       "checks": [

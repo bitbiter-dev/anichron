@@ -144,7 +144,7 @@ internal static class TiffDirectory
     {
         var count = UInt32(entry[4..], bigEndian);
         var size = SizeOf(entry, bigEndian);
-        if (size is not (sizeof(ushort) or sizeof(uint)) || count == 0 || count > valueLimit)
+        if (size is not (sizeof(byte) or sizeof(ushort) or sizeof(uint)) || count == 0 || count > valueLimit)
             return uint.MaxValue;
 
         var values = Values(tiff, entry, size, bigEndian);
@@ -203,6 +203,7 @@ internal static class TiffDirectory
     private static uint SizeOf(ReadOnlySpan<byte> entry, bool bigEndian)
         => UInt16(From(entry, 2), bigEndian) switch
         {
+            1 => sizeof(byte),
             3 => sizeof(ushort),
             4 => sizeof(uint),
             16 => sizeof(ulong),
@@ -223,6 +224,7 @@ internal static class TiffDirectory
     private static ulong Number(ReadOnlySpan<byte> bytes, uint size, bool bigEndian)
         => size switch
         {
+            sizeof(byte) => bytes.IsEmpty ? 0u : bytes[0],
             sizeof(ushort) => UInt16(bytes, bigEndian),
             sizeof(uint) => UInt32(bytes, bigEndian),
             _ => UInt64(bytes, bigEndian),
