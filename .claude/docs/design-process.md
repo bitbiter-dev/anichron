@@ -63,7 +63,7 @@ A `ready-for-agent` issue has three parts:
 
 In an issue body the last two are `## First caller` and `## Design`; in a `/triage` brief they are `**First caller:**` and `**Design:**`, and the requirement is `**Desired behavior:**`, the skill's own field, with its `**Acceptance criteria:**`.
 
-A field is the visible text on its line, or in the paragraph or list directly below it (`scripts/issue-readiness.sh`).
+A field is the text GitHub shows on its line, or in the paragraph or list directly below it (`scripts/issue-readiness.sh`). Of several briefs, only the newest counts.
 
 - Label an issue `ready-for-agent` only when no design trigger applies, its note is approved, or the maintainer's `## Decision` settles the design; otherwise `needs-design`. This overrides any skill's own labelling.
 - Move an issue to `ready-for-agent` only with `scripts/mark-ready.sh <n>`, and report it ready only once that exits 0.
