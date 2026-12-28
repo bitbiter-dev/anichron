@@ -4,14 +4,19 @@
 # Reads `gh issue view <n> --json number,url,author,labels,body,comments` on stdin and
 # checks that a `ready-for-agent` issue carries the parts that
 # .claude/docs/design-process.md ("What every issue carries") requires: a first
-# caller and a design part, in the issue body or in an `## Agent Brief` comment
-# the repository owner's account wrote. The body counts only when that account
-# or GitHub Actions opened the issue ("Whose comments count"); on any other
-# issue the brief must state the requirement too. Only visible text fills a part.
+# caller and a design part, in the issue body or in the newest `## Agent Brief`
+# comment the repository owner's account wrote. The body counts only when that
+# account or GitHub Actions opened the issue ("Whose comments count"); on any
+# other issue that one brief must carry every part, the requirement too.
 # A design part that names the Decision needs a non-empty `## Decision` there too.
 #
+# Only visible text fills a part: GitHub renders the text (`gh api markdown`),
+# and the parts are read from its HTML. Known to stay open: whatever GitHub
+# shows counts, placeholder words and the name of an attached video included.
+#
 # Exit 0: ready, or not subject to the check (not ready-for-agent, or an epic).
-# Exit 1: parts missing, one per line on stdout. Exit 2: unreadable input.
+# Exit 1: parts missing, one per line on stdout. Exit 2: unreadable input, or
+# GitHub rendered nothing.
 set -euo pipefail
 
 if ! issue=$(jq -e 'select(type == "object" and has("number"))' 2>/dev/null); then
@@ -26,90 +31,132 @@ grep -q '^epic:' <<<"$labels" && exit 0
 
 own=$(jq '(.author.login // "") as $author | $author != "" and ($author == "app/github-actions" or $author == ((.url // "") | split("/")[3]))' <<<"$issue")
 
-missing=$(jq -r --argjson own "$own" '
-  def item: "(?:[-*+]|[0-9]+[.)])";
-  def marker: "^(?:[ \\t>]|(?:" + item + "|\\[[ xX]\\])(?=[ \\t]|$))*";
-  def heading: marker + "(?:#{1,6}(?:[ \\t]|$)|<h[1-6]\\b)";
-  def rule: "^[ \\t]*([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$";
-  def labelled: marker + "[^\\p{L}\\p{N}*_`]*(?<e>[*]{2,3}|_{2,3}|[*_](?=\\S))(?:(?!\\k<e>).)+?(?::[ \\t*_]*\\k<e>|\\k<e>[ \\t]*:)";
-  def brief_field: marker + "(?<e>[*]{1,3}|_{1,3})(?:category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?[ \\t]*\\k<e>";
-  def code_span: "(?<code>(?<!`)(?<ticks>`+)(?!`)[^\\n]+?(?<!`)\\k<ticks>(?!`))";
+# render: the text in the JSON string on stdin, as the JSON string of its HTML.
+# The blank lines let GitHub read a link definition right below a field as one,
+# and a rule right above the footer as a rule, not as a heading's underline.
+render() {
+  local request html
+  request=$(jq '
+    gsub("\\r\\n?"; "\n")
+    | gsub("(?m)^(?=[ \\t>]*\\[[^\\]\\n]+\\]:)"; "\n")
+    | gsub("(?m)^(?=[ ]{0,3}-{3,}[ \\t]*\\n\\s*[^\\p{L}\\p{N}\\n]*Generated with \\[?Claude Code)"; "\n")
+    | {text: ., mode: "gfm"}')
+  if ! html=$(gh api markdown --input - <<<"$request"); then
+    echo 'GitHub did not render the text' >&2
+    exit 2
+  fi
+  jq -Rs . <<<"$html"
+}
 
-  def fences_and_comments_dropped:
-    gsub("(?m)(?<fence>" + marker + "(?<ticked>`{3,}(?=[^`\\n]*$)|~{3,})[^\\n]*(?:\\n[\\s\\S]*?(?:^[ \\t>]*\\k<ticked>[`~]*[ \\t]*$|\\z)|\\z))"
-      + "|" + code_span
-      + "|<!--[\\s\\S]*?(?:-->|\\z)";
-      if .fence then "***" else (.code // "" | gsub("<!--.*?-->"; "")) end);
+# lines: the HTML as its visible lines. Each has its text, the level of its
+# heading, whether it ends a field as a rule or a code block does, whether it is
+# quoted or nested, and its block: a paragraph, or a whole list or table.
+# In a text, \u0001 opens bold and \u0003 italics, \u0002 closes either, and a
+# link's address stands between \u0004 and \u0005.
+reader='
+  def lines:
+    def close: .open = false | if .nested == 0 then .block += 1 else . end;
+    def line($more):
+      .lines += [{text: "", level: 0, rule: false, quoted: (.quotes > 0), nested: (.nested > 0), block: .block} + $more] | .open = true;
+    def put($text): (if .open then . else line({}) end) | .lines[-1].text += $text;
+    def shown:
+      gsub("[\\x01-\\x08]"; "") | gsub("\\s+"; " ")
+      | gsub("&lt;!--.*?--&gt;"; "") | gsub("!\\[[^\\]]*\\](?:\\[[^\\]]*\\])?"; "")
+      | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&quot;"; "\"") | gsub("&#39;"; "\u0027") | gsub("&nbsp;"; " ") | gsub("&amp;"; "&");
+    reduce scan("<(?:\"[^\"]*\"|[^>\"])*>|[^<]+") as $token
+      ({lines: [], open: false, block: 0, quotes: 0, nested: 0, skip: null, href: null, linked: false};
+        ($token | if startswith("<") then ascii_downcase | capture("^<(?<end>/?)(?<name>[a-z0-9-]*)") | .end + .name else null end) as $tag
+        | if .skip then (if $tag == .skip then .skip = null else . end)
+          elif $tag == null then
+            ($token | shown) as $text
+            | if .open or ($text | test("\\S")) then put($text) | .linked = (.linked or ($text | test("[\\p{L}\\p{N}]"))) else . end
+          elif $tag == "pre" then close | line({rule: true}) | close | .skip = "/pre"
+          elif $tag == "p" and ($token | contains("markdown-alert-title")) then close | .skip = "/p"
+          elif $tag == "hr" then close | line({rule: true}) | close
+          elif $tag == "br" then line({})
+          elif $tag | test("^h[1-6]$") then close | line({level: ($tag[1:] | tonumber)})
+          elif $tag == "p" or $tag == "li" then close | line({})
+          elif $tag == "blockquote" then close | .quotes += 1
+          elif $tag == "/blockquote" then .quotes -= 1 | close
+          elif $tag | IN("ul", "ol", "table") then close | .nested += 1
+          elif $tag | IN("/ul", "/ol", "/table") then .nested -= 1 | close
+          elif $tag | test("^/?(?:h[1-6]|p|li|div|section|details|summary|t[rdh]|d[ltd])$") then close
+          elif $tag | IN("strong", "b") then put("\u0001")
+          elif $tag | IN("em", "i") then put("\u0003")
+          elif $tag | IN("/strong", "/b", "/em", "/i") then put("\u0002")
+          elif $tag == "a" then .linked = false | .href = ([$token | capture("\\shref=\"(?<to>[^\"]*)\"").to] | first)
+          elif $tag == "/a" then (if .linked and .href then put("\u0004\(.href)\u0005") else . end) | .href = null
+          else . end)
+    | .lines
+    # The footer, and a fence GitHub shows as text.
+    | map(if .text | test("^[^\\p{L}\\p{N}]*Generated with[^\\p{L}\\p{N}]*Claude Code|^\\s*(?:```|~~~)") then .rule = true | .text = "" else . end);
 
-  def markup_dropped:
-    gsub("(?m)" + code_span
-      + "|</?(?:(?<bold>b|strong)|(?<italic>i|em))(?:\\s[^<>]*)?>"
-      + "|(?<heading><h[1-6]\\b)[^<>]*>"
-      + "|</?[a-z][a-z0-9-]*(?:\\s(?:\"[^\"]*\"|[^<>\"])*)?/?>|<[!?][^<>]*>"
-      + "|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);"
-      + "|!\\[[^\\]\\n]*\\]\\((?:\\([^()\\n]*\\)|[^()\\n])*\\)"
-      + "|^[ \\t>]*\\[[^\\]\\n]+\\]:[^\\n]*$";
-      .code // (if .heading then "\(.heading)>" elif .bold then "__" elif .italic then "_" else "" end); "i")
-    | gsub("\\[\\s*\\]\\([^)\\n]*\\)"; "");
+  def is_brief: any(.[]; .level == 2 and (.quoted or .nested | not) and (.text | startswith("Agent Brief")));
+'
 
-  def footer_dropped:
-    gsub("(?m)(?:^[ ]{0,3}-{3,}[ \\t]*\\n\\s*)?^[^\\p{L}\\p{N}\\n]*Generated with \\[?Claude Code[^\\n]*$"; "***"; "i");
+# The rendered texts that count, as one JSON string a line.
+texts=''
+if [ "$own" = true ] && jq -e '.body // "" | test("\\S")' <<<"$issue" >/dev/null; then
+  texts=$(jq '.body' <<<"$issue" | render)
+fi
+while IFS= read -r comment; do
+  [ -n "$comment" ] || continue
+  html=$(render <<<"$comment")
+  if jq -e "$reader"'lines | is_brief' <<<"$html" >/dev/null; then
+    texts+=$'\n'"$html"
+    break
+  fi
+done <<<"$(jq -c '[.comments[]? | select(.authorAssociation == "OWNER") | .body // "" | select(contains("Agent Brief"))] | reverse[]' <<<"$issue")"
 
-  # An underlined heading over nothing is text above a rule.
-  def underlined_headings_emptied:
-    gsub("(?m)^(?![ \\t]*(?:[>#*_|+-]|[0-9]+[.)]))[^\\n]*\\S[^\\n]*\\n[ ]{0,3}(?:=+|-+)[ \\t]*$(?!\\s*(?:#|\\z))"; "## ");
-
-  def visible:
-    gsub("\\r\\n?"; "\n") | fences_and_comments_dropped | markup_dropped | footer_dropped | underlined_headings_emptied;
-
-  def ends_field: test(heading; "i") or test(rule) or test(labelled) or test(brief_field; "i");
-  def goes_on_with_list: test("^[ \\t]*" + item + "[ \\t]|^[ \\t]{2,}\\S");
+missing=$(jq -rn --argjson own "$own" "$reader"'
+  def brief_field: test("^[^\\p{L}\\p{N}]*\u0001(?:category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?\\s*\u0002"; "i");
+  # A label in bold or italics, or in asterisks GitHub shows as such.
+  def labelled:
+    test("^[^\\p{L}\\p{N}]*[\u0001\u0003](?:[^\u0001-\u0003]|[\u0001\u0003][^\u0001-\u0003]*\u0002)*(?::\\s*\u0002|\u0002\\s*:)")
+    or test("^[^\\p{L}\\p{N}]*(?<e>[*_]{1,3})[^*_]*:\\s*\\k<e>");
+  def ends_field: .level > 0 or .rule or (.text | labelled or brief_field);
 
   def take($line):
     if .in == "section" then
-      if $line | test("^ {0,3}##?(?:[ \\t]|$)") or test(brief_field; "i") then .in = null
-      elif $line | test(heading) then .
-      else .lines += [$line] end
+      if ($line.level | . == 1 or . == 2) or ($line.text | brief_field) then .in = null
+      elif $line.level > 0 then .
+      else .found += [$line.text] end
     elif .in == "field" then
-      if $line | test("^[ \\t>]*$") then .after_blank = .started
-      elif ($line | ends_field) then .in = null
-      elif .after_blank and ((.list and ($line | goes_on_with_list)) | not) then .in = null
-      else
-        (if .started then . else .started = true | .list = ($line | test("^[ \\t>]*" + item + "(?:[ \\t]|$)")) end)
-        | .after_blank = false | .lines += [$line]
-      end
+      if ($line | ends_field) or (.block != null and .block != $line.block) then .in = null
+      else .block = $line.block | .found += [$line.text] end
     else . end;
 
-  # The lines of every `## <name>` section and `**<name>:**` field.
+  # The lines of every `## <name>` section and `**<name>:**` field of a text.
   def part($name):
-    "^##[ \\t]+\($name):?[ \\t]*$" as $section
-    | "^[ \\t]*(?:(?:[-*+]|[0-9]+[.])[ \\t]+)?[*]{2}\($name):?[*]{2}:?" as $field
-    | reduce (split("\n")[]) as $line ({in: null, lines: []};
-        if $line | test($section; "i") then .in = "section"
-        elif $line | test($field; "i") then
-          . + {in: "field", started: false, list: false, after_blank: false} | take($line | sub($field; ""; "i"))
+    "^\\s*\($name):?\\s*$" as $section
+    | "^\\s*\u0001\($name):?\\s*\u0002:?" as $field
+    | reduce .[] as $line ({in: null, found: []};
+        if $line.level == 2 and ($line.quoted or $line.nested | not) and ($line.text | test($section; "i")) then .in = "section"
+        elif $line.level == 0 and ($line.quoted | not) and ($line.text | test($field; "i")) then
+          ($line | .text |= sub($field; ""; "i")) as $rest
+          | .in = "field" | .block = null
+          | if $rest.text | test("\\S") then take($rest) else . end
         else take($line) end)
-    | .lines;
+    | .found;
 
-  def filled: any(.[]; sub(marker; "") | test("[\\p{L}\\p{N}]"));
+  def filled: any(.[]; gsub("\u0004[^\u0005]*\u0005"; "") | sub("^\\s*(?:\\[[ xX]\\]|[0-9]+[.)])(?=\\s|$)"; "") | test("[\\p{L}\\p{N}]"));
 
   def form($name):
     "a \"**\($name):**\" field with text on its line or in the paragraph or list directly below it, before any labelled line, or a \"## \($name)\" section with text";
 
-  ([if $own then .body // "" | visible else empty end]
-    + [.comments[]? | select(.authorAssociation == "OWNER") | .body // "" | visible | select(test("(?m)^## Agent Brief"))]
-    | join("\n\n## \n\n")) as $texts
-  | ($texts | part("Design")) as $design
+  [inputs | lines] as $texts
+  | def all($name): [$texts[] | part($name)[]];
+  all("Design") as $design
   | [
-      (if $own or ($texts | part("Desired behavior") | filled) then empty else "Requirement: " + form("Desired behavior") end),
-      (if $texts | part("First caller") | filled then empty else "First caller: " + form("First caller") end),
+      (if $own or (all("Desired behavior") | filled) then empty else "Requirement: " + form("Desired behavior") end),
+      (if all("First caller") | filled then empty else "First caller: " + form("First caller") end),
       (if any($design[]; test("(?:^|[^\\p{L}\\p{N}])not needed because\\s+\\S+\\s+\\S|#issuecomment-[0-9]+|docs/adr/[0-9]{4}-"; "i"))
-        or (any($design[]; test("(?:^|[^\\p{L}\\p{N}])decision(?:[^\\p{L}\\p{N}]|$)"; "i")) and ($texts | part("Decision") | filled))
+        or (any($design[]; gsub("\u0004[^\u0005]*\u0005"; "") | test("(?:^|[^\\p{L}\\p{N}])decision(?:[^\\p{L}\\p{N}]|$)"; "i")) and (all("Decision") | filled))
       then empty
       else "Design: " + form("Design") + ": a link to the approved design note (an #issuecomment link) or an ADR, the name of the \"Decision\" field or section, itself with text, that settles it, or \"not needed because <reason>\"" end)
     ]
-  | .[] + (if $own then "" else ", in an \"## Agent Brief\" comment by the repository owner\u0027s account, as another account opened the issue" end)
-' <<<"$issue")
+  | .[] + (if $own then "" else ", in the newest \"## Agent Brief\" comment by the repository owner\u0027s account, as another account opened the issue" end)
+' <<<"$texts")
 
 if [ -n "$missing" ]; then
   printf '%s\n' "$missing"
