@@ -29,7 +29,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **What it cannot see:** a change that weakens the tests of an untouched file, a deleted test's kills in files it did not name included, or a change to a shared base class. The weekly full run catches those; run the full sweep for a shared base class.
 - **What a narrowed run cannot see** besides, until CI's whole run:
   - use of a support file without its name: reflection, a collection fixture named by a string, or static state it leaves for another file's tests;
-  - a kill that moved since the recorded run because a test changed and the source did not, or that a test on another branch made.
+  - a kill that moved since the recorded run though the mutated source did not change: another source file, a package or a test changed, or a test on another branch made it.
 - **On a pull request** CI runs the same scope (`--matrix`), without the narrowing of a changed test support file. A changed `*Tests.cs` it cannot map adds a run with `--since` instead ("Changed tests in CI").
 - **A change a scoped run cannot see** runs whole only the projects it reaches, locally as in CI, each named with its `reason`; the others keep their scoped runs. `MutationChanged` (`src/Anichron.Tools/Mutation`) lists which change reaches which projects.
 - **Paths a plan leaves out:** `since.ignore-changes-in` in `stryker-config.json`, the one list the scoped plan and `--since` both read. Most cannot alter a mutation result. A file a unit-test project includes can, so a change to one still runs the project those tests cover whole (`MutationSetup.TestInputs`).
@@ -130,6 +130,7 @@ Every run of either script on this machine records what it did, so a change to t
 
 - `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`ReportMerge.cs`), names each undetected mutant in its summary and fails in its **last** step, so the summary and report still upload.
 - **A large run is split** into shards of whole files, a planned run each (ADR 0010). `RunShards.cs` says when, and which shard takes a file the plan missed. A `(changed tests)` run is never split: only Stryker knows its mutants.
+- **How even the shards are:** `Mutation` lists each split run's shards in its summary and warns when one has far more covering tests than the average (`ShardEvenness.cs` has the limit). It never fails the job.
 - The merge refuses inputs it cannot trust: a missing report, a file a run had to mutate that its report marks as left out or does not list (`PlannedRuns.cs`), a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
 - Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` and `UI baseline sweep` ("The UI"); the weekly full run sweeps instead.

@@ -1,8 +1,9 @@
 namespace Anichron.Worker.Ingestion.Proxy;
 
-/// <summary>The metadata taken out of a picture's file. EXIF wins over XMP, and what the format holds itself over a Photoshop block.</summary>
+/// <summary>The metadata a picture's file holds. EXIF wins over XMP, and what the format holds itself over a Photoshop block.</summary>
 internal readonly ref struct EmbeddedMetadata
 {
+    /// <summary>An EXIF block, or a whole TIFF, whose own directory holds the same tags.</summary>
     public ReadOnlySpan<byte> Exif { get; init; }
 
     public ReadOnlySpan<byte> Xmp { get; init; }

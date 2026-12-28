@@ -50,6 +50,8 @@ expect_hint 'grep after |& on a new line' IProxyStore "$(hook Bash command $'git
 expect_hint 'grep after ; and a newline' IProxyStore "$(hook Bash command $'cd /x; ls\ngrep -rn IProxyStore src')"
 expect_hint 'a separator inside quotes does not split the search' IProxyStore \
   "$(hook Bash command 'echo "a && b; c | d" && grep -rn IProxyStore src')"
+expect_hint 'grep after an apostrophe in a comment' IProxyStore "$(hook Bash command $'ls # don\'t\ngrep -rn IProxyStore src')"
+expect_hint 'grep in a quoted substitution' IProxyStore "$(hook Bash command 'n="$(grep -rn IProxyStore src)"')"
 expect_hint 'Grep tool' IProxyStore "$(hook Grep pattern 'IProxyStore')"
 
 expect_silent 'not a search' "$(hook Bash command 'dotnet build src/')"
@@ -59,6 +61,8 @@ expect_silent 'grep counting in a pipe' "$(hook Bash command 'git ls-files | gre
 expect_silent 'rg filtering a pipe across a line break' "$(hook Bash command $'git ls-files |\n  rg IProxyStore')"
 expect_silent 'grep filtering the pipe of a subshell' "$(hook Bash command '(cd src && git ls-files) | grep IProxyStore')"
 expect_silent 'grep filtering |&' "$(hook Bash command 'dotnet test |& grep IProxyStore')"
+expect_silent 'grep filtering a pipe inside a subshell' "$(hook Bash command 'git ls-files | (grep IProxyStore)')"
+expect_silent 'grep in a comment' "$(hook Bash command 'ls # grep -rn IProxyStore src')"
 expect_silent 'all-caps text' "$(hook Bash command 'grep -rn TODO src')"
 expect_silent 'lowercase text' "$(hook Bash command 'grep -rn proxies src')"
 expect_silent 'regex, not a symbol' "$(hook Bash command 'grep -rnE "Proxy(Store|File)" src')"

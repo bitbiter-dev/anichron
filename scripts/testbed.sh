@@ -69,9 +69,9 @@
 #
 # Known states, on a running testbed, keeping every device signed in:
 #   baseline                 ends an outage, returns to normal mode, undoes every
-#                            scenario, unhides mira's and alice's memories, runs
-#                            unlock, unsee, unvisit and default-settings, and sets
-#                            does passphrases.
+#                            scenario, unhides mira's and alice's memories, and
+#                            runs unlock, unsee, unvisit, default-settings and
+#                            passphrases.
 #   scratch                  deletes the user scratch, once no work runs on it, and
 #                            leaves testbed/scratch and testbed/scratch-2 empty.
 #   scratch-user             does scratch, then makes the user scratch, with a

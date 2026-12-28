@@ -16,13 +16,13 @@ public sealed class ReleaseGitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new ReleaseGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log), new Ink(false));
+        git = new ReleaseGitPort(new GitCli(repositories.Runner, repositories.Worktree, log), new Ink(false));
         (await git.FetchMasterAsync(Ct)).Should().BeTrue();
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 
