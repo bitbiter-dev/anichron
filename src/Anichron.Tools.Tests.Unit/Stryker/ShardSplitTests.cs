@@ -49,6 +49,11 @@ public sealed class ShardSplitTests
             .Should().BeEquivalentTo(new ShardSplit([["src/b.ts"]], 1800, [1500, 300]));
 
     [Fact]
+    public void WhatAFileIsOverTheCap_AddsNoShard()
+        => ShardSplit.Of([Even("src/a.ts", 2500), Even("src/b.ts", 300), Even("src/c.ts", 300)], 1000)
+            .Should().BeEquivalentTo(new ShardSplit([["src/b.ts", "src/c.ts"]], 3100, [2500, 600]));
+
+    [Fact]
     public void ALoneFileOverTheCap_IsOneShard()
         => ShardSplit.Of([Even("src/a.ts", 1500)], 1000).Should().BeEquivalentTo(new ShardSplit([], 1500, [1500]));
 

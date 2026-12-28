@@ -39,7 +39,7 @@ internal static class ReportMerge
             ["thresholds"] = reports[0].Json["thresholds"]?.DeepClone(),
             ["projectRoot"] = CommonRoot(reports.Select(report => report.Json["projectRoot"]?.ToString() ?? "")),
             ["files"] = new JsonObject(groups.Select(group => KeyValuePair.Create(
-                group.Key, (JsonNode?)group.Select(file => file.File).OrderByDescending(StrykerReport.IsTested).ThenBy(StrykerReport.IsLeftOut).First()))),
+                group.Key, group.Select(file => file.File).MinBy(file => (!StrykerReport.IsTested(file), StrykerReport.IsLeftOut(file)))))),
             ["testFiles"] = new JsonObject(testFiles
                 .GroupBy(file => file.Key)
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
