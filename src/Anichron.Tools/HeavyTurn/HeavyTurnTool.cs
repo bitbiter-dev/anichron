@@ -18,9 +18,9 @@ internal static class HeavyTurnTool
         string[] command = [.. arguments.Skip(1)];
         if (HeavyLock.Kinds.Where(known => arguments.Take(1).Contains(known.Argument)).ToList() is not [var turn] || command.Length == 0)
             throw new ToolStopException($"usage: {HeavyLock.Tool} {string.Join('|', HeavyLock.Kinds.Select(known => known.Argument))} <command> [<argument>...]", 2);
-        var caller = ParentProcess.Id();
+        var callerGone = ParentProcess.WatchGone();
         var heavy = await HeavyLock.LockAsync(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
-        var queue = await LockQueue.OpenAsync(heavy, seams, () => ParentProcess.Id() != caller, ct);
+        var queue = await LockQueue.OpenAsync(heavy, seams, callerGone, ct);
         return await queue.RunAsync(
             turn.Kind,
             string.Join(' ', command),

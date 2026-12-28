@@ -66,18 +66,13 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
     public static async Task<LockQueue> OpenAsync(MachineLock machineLock, ToolSeams seams, Func<bool> callerGone, CancellationToken ct)
         => new(machineLock, await GitOf(seams).CommonDirectoryAsync(ct), SeamsOf(seams, callerGone));
 
-    /// <summary>The queue of <paramref name="machineLock"/> for a run whose caller nobody watches.</summary>
-    /// <param name="machineLock">The lock.</param>
-    /// <param name="seams">What the tool runs against.</param>
-    /// <param name="ct">A signal.</param>
-    public static Task<LockQueue> OpenAsync(MachineLock machineLock, ToolSeams seams, CancellationToken ct) => OpenAsync(machineLock, seams, () => false, ct);
-
     /// <summary>The queue of the runs of one checkout, kept in its own git directory, which no other worktree shares.</summary>
     /// <param name="name">What the runs take turns at.</param>
     /// <param name="seams">What the tool runs against.</param>
+    /// <param name="callerGone">Whether whoever wanted the run has gone.</param>
     /// <param name="ct">A signal.</param>
-    public static async Task<LockQueue> OpenInCheckoutAsync(string name, ToolSeams seams, CancellationToken ct)
-        => new(new MachineLock(name, 1), await GitOf(seams).DirectoryAsync(ct), SeamsOf(seams, () => false));
+    public static async Task<LockQueue> OpenInCheckoutAsync(string name, ToolSeams seams, Func<bool> callerGone, CancellationToken ct)
+        => new(new MachineLock(name, 1), await GitOf(seams).DirectoryAsync(ct), SeamsOf(seams, callerGone));
 
     private static GitCli GitOf(ToolSeams seams) => new(seams.Runner, seams.WorkingDirectory, seams.Log);
 
