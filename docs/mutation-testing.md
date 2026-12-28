@@ -66,7 +66,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **What a run measured** travels with a PR's artifacts: the commit and the setup fingerprint (`ui-mutation fingerprint`). A run seeded under another setup records the seed's.
 - **A pull request's run** seeds first from that PR's newest run, passed or failed (its `run` artifact, `--pr`), unless it started before the newest weekly baseline or its fingerprint is not `HEAD`'s. Every run that writes a file keeps it there; a passing one also keeps it under its tree for promotion.
 - **A split run** is `.github/workflows/ui-mutation-split.yml`: a pull request's (`UI mutation`) or a full sweep. Its plan (`scripts/tools.sh ui-mutation plan`, by the caller's `pr`) seeds once and takes a shard per `Planner.ShardCap` estimated re-tests, or source lines without a baseline (`ShardSplit.cs`).
-  - Shards take whole files, balanced by the test runs the baseline recorded plus a fixed cost per mutant run (`Estimates.MutantRunCost`); a file no shard has room for opens another.
+  - Shards take whole files, balanced by the test runs the baseline recorded plus a fixed cost per mutant run (`Estimates.MutantRunCost`); files that do not fit are split anew over one shard more.
   - Each shard after the first takes its files, shard 1 the `mutate` list without every other shard's (`PlanFile.MutateOf`, checked by `ShardPlan.cs`), so a file the plan missed still lands in shard 1.
   - The estimate (`Estimates`) applies StrykerJS's reuse rules to the baseline, running no test. Each shard records what StrykerJS logged re-testing (`StrykerLog.cs`, its line pinned by `stryker/reused-count.test.ts`), and the merge warns when the estimate lands beyond `Estimates.Tolerance` of their sum, or a shard logged none.
 - **The gate is the merged report.** A seeded shard's report carries the baseline's results for other shards' files untested, so its own score never decides. The merge job (`ShardMerge.cs`, whose tests pin its refusals) keeps a PR's merged file as its run and requires 100% of its tally (`Tally.cs`, refusing errored mutants by name), wall-clock timeouts not detected.
@@ -128,8 +128,9 @@ Every run of either script on this machine records what it did, so a change to t
 
 ## CI
 
-- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`ReportMerge.cs`) and fails in its **last** step, so the summary and report still upload.
-- The merge refuses inputs it cannot trust: a missing project report, a file tested in two reports, a test id with two names, or differing schemas or thresholds.
+- `Mutation targets` plans the runs (`scripts/mutation-changed.sh --matrix`): the changed files, plus the projects run whole (an empty full list fails). Nothing to mutate passes. `Mutation — <project>` runs one matrix job per planned run. `Mutation` merges the reports (`ReportMerge.cs`), names each undetected mutant in its summary and fails in its **last** step, so the summary and report still upload.
+- **A large run is split** into shards of whole files, a planned run each (ADR 0010). `RunShards.cs` says when, and which shard takes a file the plan missed. A `(changed tests)` run is never split: only Stryker knows its mutants.
+- The merge refuses inputs it cannot trust: a missing report, a file its own shard left out (`ShardedRuns.cs`), a file tested in two reports, a test id with two names, or differing schemas or thresholds.
 - `Mutation` is not a required check itself. It blocks merges through `CI gate`.
 - Only a pull request runs these jobs and the UI mutation jobs, which run beside `UI`'s checks. A master push mutates only in `UI baseline` and `UI baseline sweep` ("The UI"); the weekly full run sweeps instead.
 - A job-level `if:` does not relax `needs:`; only `always()` or `!cancelled()` does. That is why the weekly run's `publish` and `deploy-pages` use `!cancelled()` with explicit result checks.
@@ -158,7 +159,7 @@ Every run of either script on this machine records what it did, so a change to t
 
 `.github/workflows/mutation-divergence.yml` runs weekly on master and on demand, and never gates a merge.
 
-- **Backend:** one job per mutation target (ADR 0010). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
+- **Backend:** one job per mutation target, or per shard of a large one ("CI"). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
 - **UI:** a full sweep, `.github/workflows/ui-mutation-split.yml`.
 - **Publishing:** coverage, the Pages site and the badges, from the merged report.
 - **Failures:** `scripts/full-run-report.sh` opens "Full run failed: Weekly full run", assigned to the maintainer, or comments on the open one. A passing run closes it.
@@ -166,7 +167,7 @@ Every run of either script on this machine records what it did, so a change to t
 
 ### The divergence check
 
-- Each project's job also sweeps it at `--concurrency 1` on the same runner, and fails when the **detected counts** differ. Counted are the mutants valid in both runs; one valid in only one is named and left out (`scripts/tools.sh mutation-report compare`). Each sweep retests its errored mutants; one still errored fails the check.
+- Each job also sweeps its files at `--concurrency 1` on the same runner, and fails when the **detected counts** differ. Counted are the mutants valid in both runs; one valid in only one is named and left out (`scripts/tools.sh mutation-report compare`). Each sweep retests its errored mutants; one still errored fails the check.
 - **Why counts:** the MTP defect (ADR 0001) keeps killed plus survived constant and moves the split between them, so a single run looks consistent. A score comparison would also fire on ordinary quality changes.
 - This is the only place a measurement-affecting flag is passed.
 

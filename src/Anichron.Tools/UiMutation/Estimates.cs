@@ -1,21 +1,7 @@
+using Anichron.Tools.Stryker;
 using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.UiMutation;
-
-/// <summary>A file, the mutants a run is estimated to re-test in it, and what they weigh.</summary>
-/// <param name="Path">The file, relative to the UI.</param>
-/// <param name="Estimate">The re-tests.</param>
-/// <param name="Weight">What they take to run, in tests (<see cref="Estimates.MutantRunCost"/>).</param>
-internal sealed record FileEstimate(string Path, int Estimate, int Weight)
-{
-    /// <summary>A file of re-tests with no test runs recorded, each weighing a mutant run's fixed cost.</summary>
-    /// <param name="path">The file, relative to the UI.</param>
-    /// <param name="estimate">The re-tests.</param>
-    public FileEstimate(string path, int estimate)
-        : this(path, estimate, estimate * Estimates.MutantRunCost)
-    {
-    }
-}
 
 /// <summary>
 /// Estimates a run's re-tests from the baseline it starts from, by the rules of StrykerJS's incremental differ
@@ -78,7 +64,7 @@ internal static class Estimates
         var mutants = measured.Sum(file => Mutants(file).Count());
         var sourceLines = measured.Sum(file => Lines(Source(file)!));
         return lines
-            .Select(file => new FileEstimate(file.Key, sourceLines == 0 ? file.Value : file.Value * mutants / sourceLines))
+            .Select(file => Unrecorded(file.Key, sourceLines == 0 ? file.Value : file.Value * mutants / sourceLines))
             .Where(file => file.Estimate > 0);
     }
 
@@ -90,6 +76,11 @@ internal static class Estimates
     /// <summary>The lines of <paramref name="text"/>: its line feeds.</summary>
     /// <param name="text">The text.</param>
     public static int Lines(string text) => text.Count(c => c == '\n');
+
+    /// <summary>A file of re-tests with no test runs recorded, each weighing a mutant run's fixed cost.</summary>
+    /// <param name="path">The file, relative to the UI.</param>
+    /// <param name="reTests">The re-tests.</param>
+    private static FileEstimate Unrecorded(string path, int reTests) => new(path, reTests, reTests * MutantRunCost);
 
     private static bool ReTested(JsonNode mutant, IReadOnlyList<LineRange> lines, Dictionary<string, bool> changed)
         => mutant["status"]?.GetValue<string>() switch

@@ -52,6 +52,23 @@ internal sealed record StrykerReport(string Path, JsonObject Json)
     /// <summary>Each file's path and its object.</summary>
     public IEnumerable<KeyValuePair<string, JsonNode?>> Files => Json["files"]!.AsObject();
 
+    /// <summary>The object of the file at <paramref name="path"/>, or <c>null</c> when the report does not list it.</summary>
+    /// <param name="path">Relative to <c>src/</c>.</param>
+    public JsonNode? FileAt(string path) => Files.FirstOrDefault(file => file.Key.EndsWith($"/{path}", StringComparison.Ordinal)).Value;
+
+    /// <summary>
+    /// Whether the mutate filter left <paramref name="file"/> out. Stryker gives such a file a source text that says so and
+    /// no mutants, but one directly in the project's folder keeps its mutants, ignored for the filter's reason or another.
+    /// </summary>
+    /// <param name="file">A file's object.</param>
+    public static bool IsLeftOut(JsonNode file)
+        => file["source"]?.ToString() == "File ignored by mutate filter"
+            || Mutants(file).Any(mutant => mutant["statusReason"]?.ToString() == "Removed by mutate filter");
+
+    /// <summary>Whether the run tested any mutant of <paramref name="file"/>.</summary>
+    /// <param name="file">A file's object.</param>
+    public static bool IsTested(JsonNode file) => Mutants(file).Any(mutant => !Tally.IsUntested(Status(mutant)));
+
     /// <summary>Every file's mutants.</summary>
     public IEnumerable<ReportedMutant> AllMutants
         => Files.SelectMany(file => Mutants(file.Value).Select(mutant => new ReportedMutant(file.Key, mutant)));
