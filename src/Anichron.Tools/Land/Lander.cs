@@ -10,9 +10,9 @@ namespace Anichron.Tools.Land;
 /// it reviewed again and lands again; a merge on the branch that changes a file only its other side changed, or neither
 /// did, stops it (<c>scripts/merge-review.sh</c>).</item>
 /// <item>Checks the PR's <c>## Done</c> (<see cref="DoneBlock"/>): every verdict DONE, at a reviewed sha that is an
-/// ancestor of HEAD followed only by merges that match git's own. Then marks the branch's one open PR into master ready, waits for the
-/// runs that starts on the old head, and pushes (with no such PR, or more than one open, it stops; with nothing to push, or an old head that
-/// conflicts with master, it pushes first and then marks the PR ready).</item>
+/// ancestor of HEAD followed only by merges that match git's own. Then pushes, waits until a draft's own
+/// runs on the pushed head exist, and marks the branch's one open PR into master ready, so its ready runs start once, on
+/// that head (with no such PR, or more than one open, it stops).</item>
 /// <item>Waits for both runs, no longer than until a job fails that stops it (<see cref="StopsTheLanding"/>), and for
 /// every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
 /// nothing to merge in or push whose head already passed every required check is merged without a new run. When
@@ -66,6 +66,9 @@ internal sealed class Lander(
 
     /// <summary>Whether a run this landing started may not be listed by GitHub yet.</summary>
     private bool runsMayBeUnlisted;
+
+    /// <summary>The runs the pushed head had as a draft: one can share its second with the ready event.</summary>
+    private readonly HashSet<long> draftRuns = [];
 
     private DateTimeOffset? since;
     private Deadline deadline = null!;
@@ -194,15 +197,6 @@ internal sealed class Lander(
         }
         else
         {
-            if (draft && remote is not null && await git.MergesCleanlyAsync(remote, ct))
-            {
-                await MakeReadyAsync(ct);
-                if (!await AwaitStartedAsync(Ci.Workflow, remote, ct) || !await AwaitStartedAsync(CodeQl.Workflow, remote, ct))
-                    throw await BackToDraftAsync("Its ready runs on the old head never started.");
-                since = null;
-                draft = false;
-            }
-
             runsMayBeUnlisted = true;
             if (!await git.PushAsync(branch, ct))
             {
@@ -212,7 +206,11 @@ internal sealed class Lander(
 
             await SayAsync($"pushed {branch}");
             if (draft)
+            {
+                if (!await AwaitDraftRunAsync(Ci.Workflow, ct) || !await AwaitDraftRunAsync(CodeQl.Workflow, ct))
+                    throw await BackToDraftAsync("Its draft runs on the pushed head never started.");
                 await MakeReadyAsync(ct);
+            }
         }
 
         await SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
@@ -276,16 +274,20 @@ internal sealed class Lander(
             },
             ct);
 
-    private Task<bool> AwaitStartedAsync(string workflow, string head, CancellationToken ct)
+    /// <summary>Waits until the draft's run of <paramref name="workflow"/> on the pushed head exists: marked ready earlier, the push could start a ready run too.</summary>
+    /// <param name="workflow">The workflow file name.</param>
+    /// <param name="ct">A signal.</param>
+    private Task<bool> AwaitDraftRunAsync(string workflow, CancellationToken ct)
         => deadline.PollAsync(
             async () =>
             {
-                var runs = await AskAsync(token => gitHub.RunsAsync(workflow, head, token), ct);
-                return runs.Any(run => Since(run.CreatedAt)) ? Polled.Ended(true) : Polled.Pending<bool>();
+                var runs = await AskAsync(token => ListAsync(workflow, token), ct);
+                draftRuns.UnionWith(runs.Select(run => run.DatabaseId));
+                return runs.Count > 0 ? Polled.Ended(true) : Polled.Pending<bool>();
             },
             async () =>
             {
-                await SayAsync($"{workflow} never started on {head}");
+                await SayAsync($"{workflow} never started on {sha}");
                 return false;
             },
             ct);
@@ -449,8 +451,6 @@ internal sealed class Lander(
         await CancelRunsAsync(new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runsMayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
         return new ToolStopException($"not merged, PR #{number} is a draft again. {reason}");
     }
-
-    private bool Since(DateTimeOffset created) => since is null || created >= since;
 
     /// <summary>
     /// Cancels the unfinished CI and CodeQL runs of <paramref name="heads"/>, each once, without waiting for them to end.
@@ -653,7 +653,7 @@ internal sealed class Lander(
                 .Where(run => from is null || run.CreatedAt >= from)
                 .OrderByDescending(run => run.CreatedAt)
                 .Select(run => run.DatabaseId)
-                .Where(listed => !skip.Contains(listed));
+                .Where(listed => !skip.Contains(listed) && !lander.draftRuns.Contains(listed));
             foreach (var candidate in candidates)
             {
                 var run = await lander.RunAsync(candidate, ct);

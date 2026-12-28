@@ -41,7 +41,6 @@ public sealed class GitPortTests : IAsyncLifetime
     public async Task ItMergesMasterInAndPushes()
     {
         (await git.FetchMasterAsync(Ct)).Should().BeTrue();
-        (await git.MergesCleanlyAsync(repositories.Head0, Ct)).Should().BeTrue();
         (await git.MergeMasterAsync(Ct)).Should().BeTrue();
         await repositories.MergeReviewAsync(0);
         (await git.MergesReviewedAsync(Ct)).Should().BeTrue();

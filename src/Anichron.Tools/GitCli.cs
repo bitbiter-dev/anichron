@@ -176,9 +176,6 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return await ShownAsync(await runner.RunAsync(Path.Combine(top, "scripts", "merge-review.sh"), ["--check", originMaster], top, ct));
     }
 
-    public Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct)
-        => SucceedsAsync(["merge-tree", "--write-tree", originMaster, sha], ct);
-
     public async Task<string?> RemoteHeadAsync(string branch, CancellationToken ct)
     {
         var line = await ReadAsync(["ls-remote", "origin", $"refs/heads/{branch}"], ct);
