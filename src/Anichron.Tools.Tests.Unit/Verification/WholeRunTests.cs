@@ -208,9 +208,10 @@ public sealed class WholeRunTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TheRun_IsRecordedAsWhole()
+    public async Task TheRun_IsRecordedAsWhole_WithWhatItLeftOut()
     {
         scene.Write("src/Tools/A.cs");
+        scene.Write("strange.bin");
         scene.Answers["dotnet build src"] = () => Printed("", 1);
 
         await scene.VerifyAsync();
@@ -218,5 +219,8 @@ public sealed class WholeRunTests : IAsyncLifetime
         var record = JsonNode.Parse(await File.ReadAllTextAsync(Directory.EnumerateFiles(scene.Records).Single(), TestContext.Current.CancellationToken))!;
         record["whole"]!.GetValue<bool>().Should().BeTrue();
         record["checks"]!.AsArray().Select(check => check!["name"]!.GetValue<string>()).Should().Equal("build");
+        record["skipped"]!.ToJsonString().Should().Be("""["test Tools.Tests.Unit","schema"]""");
+        record["unknown"]!.ToJsonString().Should().Be("""["strange.bin"]""");
+        record["exitCode"]!.GetValue<int>().Should().Be(1);
     }
 }

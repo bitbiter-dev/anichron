@@ -55,6 +55,19 @@ public sealed class CheckCallTests
             new CheckCall(["dotnet", "test", "--project", "src/Core.Tests.Unit"], "/repo", Slot.Light));
 
     [Fact]
+    public void TheIntegrationTests_AreRefusedAsUnitTests()
+    {
+        var call = () => Call(Test, flags: ["-p:TestSuite=Integration"]);
+
+        call.Should().Throw<ToolStopException>()
+            .WithMessage("test runs the unit tests; the integration tests are scripts/verify.sh integration").Which.ExitCode.Should().Be(2);
+    }
+
+    [Fact]
+    public void AScript_IsTheOneOfTheCheckout()
+        => Call(new Check("docs", ["scripts/docs-guard.sh", "all"], Slot.None, [])).Command.Should().Equal("/repo/scripts/docs-guard.sh", "all");
+
+    [Fact]
     public void FilteredTests_TakeNoSlot()
         => Call(Test, targets: ["Core.Tests.Unit"], flags: filter).Should().BeEquivalentTo(
             new CheckCall(["dotnet", "test", "--project", "src/Core.Tests.Unit", .. filter], "/repo", Slot.None));

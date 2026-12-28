@@ -35,6 +35,15 @@ internal sealed class VerifyScene : IAsyncDisposable
 
     public TimeProvider Clock => timeline.Clock;
 
+    private readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+    /// <summary>What a check does when a signal ends the run.</summary>
+    public Func<ProcessResult> Interrupted => () =>
+    {
+        stop.Cancel();
+        throw new OperationCanceledException(stop.Token);
+    };
+
     /// <summary>Moves the clock on, as a check that takes time does.</summary>
     /// <param name="seconds">How long.</param>
     public void Takes(double seconds) => timeline.Clock.Advance(TimeSpan.FromSeconds(seconds));
@@ -61,10 +70,11 @@ internal sealed class VerifyScene : IAsyncDisposable
             ["verify", Checkout, .. arguments],
             new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, Log),
             () => Dispatched.SignalCode,
-            TestContext.Current.CancellationToken);
+            stop.Token);
 
     public async ValueTask DisposeAsync()
     {
+        stop.Dispose();
         await timeline.DisposeAsync();
         repositories.Dispose();
         await Output.DisposeAsync();
@@ -78,7 +88,7 @@ internal sealed class VerifyScene : IAsyncDisposable
             ? Directory.EnumerateDirectories(locks, "*.queue").Where(queue => Directory.EnumerateFileSystemEntries(queue).Any()).Select(Path.GetFileNameWithoutExtension)
             : [];
         var line = string.Join(' ', [fileName, .. arguments]);
-        Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line}");
+        Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line.Replace(Checkout, "<checkout>", StringComparison.Ordinal)}");
         return Answers.TryGetValue(line, out var answer) || Answers.TryGetValue(fileName, out answer) ? answer() : ScriptedRunner.Ok("");
     }
 
@@ -119,5 +129,8 @@ internal sealed class VerifyScene : IAsyncDisposable
             IReadOnlyDictionary<string, string> environment,
             CancellationToken ct)
             => Task.FromResult(scene.Check(fileName, arguments, workingDirectory).ExitCode);
+
+        public Task<int> RunUntilItStopsAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, CancellationToken ct)
+            => Task.FromResult(scene.Check($"until it stops: {fileName}", arguments, workingDirectory).ExitCode);
     }
 }

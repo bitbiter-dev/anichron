@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Anichron.Tools.Tests.Unit.Verification;
 
 /// <summary><c>scripts/verify.sh &lt;check&gt;</c>.</summary>
-public sealed class NamedCheckTests : IAsyncLifetime
+public sealed class CheckRunnerTests : IAsyncLifetime
 {
     private const string table = /*lang=json,strict*/ """
         {
@@ -30,7 +30,7 @@ public sealed class NamedCheckTests : IAsyncLifetime
     [InlineData("lint", "[light] ui: eslint .")]
     [InlineData("types", "[] .: tsc")]
     [InlineData("e2e", "[heavy] .: playwright")]
-    [InlineData("mutation", "[] .: scripts/mutation-changed.sh")]
+    [InlineData("mutation", "[] .: until it stops: <checkout>/scripts/mutation-changed.sh")]
     public async Task ACheck_RunsUnderItsOwnLockOnly(string check, string ran)
     {
         (await scene.VerifyAsync(check)).Should().Be(0);
@@ -98,7 +98,19 @@ public sealed class NamedCheckTests : IAsyncLifetime
         record["started"]!.GetValue<DateTimeOffset>().Should().Be(started);
         record.Remove("started");
         record.ToJsonString().Should().Be(
-            $$"""{"branch":"feature","commit":"{{commit}}","uncommitted":false,"whole":false,"checks":[{"name":"lint","slot":"light","waited":0,"seconds":2.5,"exitCode":1}]}""");
+            $$"""{"branch":"feature","commit":"{{commit}}","uncommitted":false,"whole":false,"checks":[{"name":"lint","slot":"light","waited":0,"seconds":2.5,"exitCode":1}],"skipped":[],"unknown":[],"exitCode":1}""");
+    }
+
+    [Fact]
+    public async Task ARunASignalEnds_IsRecordedWithoutAnExitCode()
+    {
+        scene.Answers["eslint"] = scene.Interrupted;
+
+        (await scene.VerifyAsync("lint")).Should().Be(Dispatched.SignalCode);
+
+        var record = Record().AsObject();
+        record["exitCode"].Should().BeNull();
+        record["checks"]!.ToJsonString().Should().Be(/*lang=json,strict*/ """[{"name":"lint","slot":"light","waited":0,"seconds":0,"exitCode":null}]""");
     }
 
     [Fact]

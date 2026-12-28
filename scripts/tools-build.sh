@@ -6,7 +6,7 @@
 # incremental against the worktree's obj/, and the tool runs on while the
 # worktree's own build output changes or goes. The OS reclaims the directory.
 # Builds take turns under the `tools-build` lock (scripts/with-lock.sh), looking
-# every second, since a build takes a few.
+# every second.
 #
 # Exit 0: built. Exit 1: it did not build; the build's output on stderr.
 set -euo pipefail

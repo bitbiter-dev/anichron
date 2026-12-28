@@ -1,7 +1,7 @@
 namespace Anichron.Tools.Verification;
 
 /// <summary>One run of a check.</summary>
-/// <param name="Command">The program and its arguments.</param>
+/// <param name="Command">The program and its arguments; a script by its full path.</param>
 /// <param name="Directory">Where it runs.</param>
 /// <param name="Slot">What it waits for.</param>
 internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory, Slot Slot)
@@ -15,13 +15,16 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
     /// <param name="flags">The command's own flags, passed on unchanged.</param>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="caller">The directory the agent started from.</param>
-    /// <exception cref="ToolStopException">The check takes no target or has no fix, exit code 2.</exception>
+    /// <exception cref="ToolStopException">The check takes no target, has no fix or runs no such tests, exit code 2.</exception>
     public static CheckCall Of(Check check, bool fix, IReadOnlyList<string> targets, IReadOnlyList<string> flags, string root, string caller)
     {
         if (fix && check.Fix is null)
             throw new ToolStopException($"{check.Name} has no --fix", 2);
         if (targets.Count > 0 && check.Targets == Targets.None)
             throw new ToolStopException($"{check.Name} takes no target", 2);
+
+        if (check.Name == UnitTests.Check && flags.Any(flag => flag.Contains("TestSuite=", StringComparison.Ordinal)))
+            throw new ToolStopException($"{check.Name} runs the unit tests; the integration tests are scripts/verify.sh {UnitTests.Integration}", 2);
 
         var directory = check.Directory is null ? root : Path.Combine(root, check.Directory);
         var scope = (targets.Count, check.Targets) switch
@@ -32,7 +35,7 @@ internal sealed record CheckCall(IReadOnlyList<string> Command, string Directory
         };
         var scoped = flags.Any(flag => check.Selects.Contains(flag.Split('=')[0])) || (targets.Count > 0 && check.Targets == Targets.Files);
         return new CheckCall(
-            [.. check.Command, .. fix ? check.Fix! : check.Judge, .. scope, .. flags],
+            [check.Command[0].Contains('/') ? Path.Combine(directory, check.Command[0]) : check.Command[0], .. check.Command.Skip(1), .. fix ? check.Fix! : check.Judge, .. scope, .. flags],
             directory,
             scoped && check.Slot == Slot.Light ? Slot.None : check.Slot);
     }

@@ -14,24 +14,33 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 
     private readonly List<CheckRun> checks = [];
 
+    /// <summary>The checks the run left out.</summary>
+    public List<string> Skipped { get; } = [];
+
+    /// <summary>The changed files the run found no area for.</summary>
+    public List<string> Unknown { get; } = [];
+
     /// <summary>Runs <paramref name="run"/>, whose checks go through <see cref="CheckAsync"/>, records them, and returns its exit code.</summary>
     /// <param name="whole">Whether it is the whole run.</param>
     /// <param name="run">The run.</param>
-    /// <param name="ct">A signal; the checks that ended before it are recorded.</param>
+    /// <param name="ct">A signal; the run is recorded as far as it came.</param>
     public async Task<int> RecordAsync(bool whole, Func<Task<int>> run, CancellationToken ct)
     {
         var opened = new VerificationRun(
-            seams.Clock.GetUtcNow(), await git.BranchAsync(ct), await git.HeadAsync(ct), await git.IsDirtyAsync(["."], ct), whole, checks);
+            seams.Clock.GetUtcNow(), await git.BranchAsync(ct), await git.HeadAsync(ct), await git.IsDirtyAsync(["."], ct), whole, checks, Skipped, Unknown, null);
         var folder = new RecordFolder<VerificationRun>(Path.Combine(await git.CommonDirectoryAsync(ct), "anichron-verification-runs"));
+        int? exitCode = null;
         try
         {
-            return await run();
+            var ended = await run();
+            exitCode = ended;
+            return ended;
         }
         finally
         {
             try
             {
-                folder.Save(string.Create(CultureInfo.InvariantCulture, $"{opened.Started:yyyyMMdd'T'HHmmss}-{Environment.ProcessId}"), opened);
+                folder.Save(string.Create(CultureInfo.InvariantCulture, $"{opened.Started:yyyyMMdd'T'HHmmss}-{Environment.ProcessId}"), opened with { ExitCode = exitCode });
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -48,16 +57,25 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
     public async Task<CheckRun> CheckAsync(string name, CheckCall call, TextWriter? output, CancellationToken ct)
     {
         var asked = seams.Clock.GetTimestamp();
-        var started = asked;
-        var exitCode = call.Slot switch
+        long? started = null;
+        int? exitCode = null;
+        CheckRun ended;
+        try
         {
-            Slot.Light => await InTurnAsync(await LightLock.LockAsync(git, ct)),
-            Slot.Heavy => await InTurnAsync(await HeavyLock.LockAsync(git, ct)),
-            _ => await StartAsync(ct),
-        };
-        var ended = new CheckRun(
-            name, call.Slot, Seconds(seams.Clock.GetElapsedTime(asked, started)), Seconds(seams.Clock.GetElapsedTime(started)), exitCode);
-        checks.Add(ended);
+            exitCode = call.Slot switch
+            {
+                Slot.Light => await InTurnAsync(await LightLock.LockAsync(git, ct)),
+                Slot.Heavy => await InTurnAsync(await HeavyLock.LockAsync(git, ct)),
+                _ => await StartAsync(ct),
+            };
+        }
+        finally
+        {
+            var now = seams.Clock.GetTimestamp();
+            ended = new CheckRun(name, call.Slot, Seconds(asked, started ?? now), Seconds(started ?? now, now), exitCode);
+            checks.Add(ended);
+        }
+
         return ended;
 
         async Task<int> InTurnAsync(MachineLock machineLock)
@@ -69,9 +87,11 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
             string[] arguments = [.. call.Command.Skip(1)];
             try
             {
-                return output is null
-                    ? await seams.Runner.RunAttachedAsync(call.Command[0], arguments, call.Directory, new Dictionary<string, string>(), token)
-                    : await seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, output, token);
+                if (output is not null)
+                    return await seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, output, token);
+                return call.Slot == Slot.Own
+                    ? await seams.Runner.RunUntilItStopsAsync(call.Command[0], arguments, call.Directory, token)
+                    : await seams.Runner.RunAttachedAsync(call.Command[0], arguments, call.Directory, new Dictionary<string, string>(), token);
             }
             catch (Win32Exception error)
             {
@@ -81,5 +101,5 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         }
     }
 
-    private static double Seconds(TimeSpan time) => Math.Round(time.TotalSeconds, 1);
+    private double Seconds(long from, long to) => Math.Round(seams.Clock.GetElapsedTime(from, to).TotalSeconds, 1);
 }

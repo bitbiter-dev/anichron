@@ -32,6 +32,6 @@ internal static class VerificationTool
         if (targets.FirstOrDefault(target => target.StartsWith('-')) is { } unknown)
             throw new ToolStopException($"unknown option {unknown}; a flag of the check's own command goes after --", 2);
         var call = CheckCall.Of(check, own.Contains("--fix"), targets, flags, root, seams.WorkingDirectory);
-        return await runner.RecordAsync(false, async () => (await runner.CheckAsync(check.Name, call, null, ct)).ExitCode, ct);
+        return await runner.RecordAsync(false, async () => (await runner.CheckAsync(check.Name, call, null, ct)).ExitCode!.Value, ct);
     }
 }

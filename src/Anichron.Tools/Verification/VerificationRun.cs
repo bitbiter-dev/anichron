@@ -7,8 +7,8 @@ namespace Anichron.Tools.Verification;
 /// <param name="Slot">What it waited for.</param>
 /// <param name="Waited">How long, in seconds.</param>
 /// <param name="Seconds">How long it ran after that.</param>
-/// <param name="ExitCode">Its command's exit code.</param>
-internal sealed record CheckRun(string Name, Slot Slot, double Waited, double Seconds, int ExitCode)
+/// <param name="ExitCode">Its command's exit code, or <c>null</c> when a signal ended it.</param>
+internal sealed record CheckRun(string Name, Slot Slot, double Waited, double Seconds, int? ExitCode)
 {
     [JsonIgnore]
     public bool Passed => ExitCode == 0;
@@ -20,6 +20,10 @@ internal sealed record CheckRun(string Name, Slot Slot, double Waited, double Se
 /// <param name="Commit">The commit.</param>
 /// <param name="Uncommitted">Whether files were not committed.</param>
 /// <param name="Whole">Whether it was the whole run and not a named check.</param>
-/// <param name="Checks">The checks that ended, in the order they ran.</param>
+/// <param name="Checks">The checks that began to wait or run, in order.</param>
+/// <param name="Skipped">The checks left out because the one they follow failed.</param>
+/// <param name="Unknown">The changed files that lie in no area.</param>
+/// <param name="ExitCode">The run's exit code, or <c>null</c> when a signal ended it.</param>
 internal sealed record VerificationRun(
-    DateTimeOffset Started, string? Branch, string Commit, bool Uncommitted, bool Whole, IReadOnlyList<CheckRun> Checks);
+    DateTimeOffset Started, string? Branch, string Commit, bool Uncommitted, bool Whole, IReadOnlyList<CheckRun> Checks,
+    IReadOnlyList<string> Skipped, IReadOnlyList<string> Unknown, int? ExitCode);

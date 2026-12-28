@@ -20,7 +20,7 @@ pnpm --dir src/Anichron.UI install
 ## Build & Run
 
 ```bash
-dotnet build
+scripts/verify.sh build
 docker-compose -f src/docker-compose.yml up      # PostgreSQL, the one-shot migrate, API + Worker
 dotnet run --project src/Anichron.API -- migrate # migrate and seed, before the hosts
 dotnet run --project src/Anichron.API            # http://localhost:5207
@@ -44,7 +44,7 @@ scripts/verify.sh integration                            # needs Docker
 
 - `scripts/verification.json` holds the checks, their slots, and the files that select them. A new kind of file needs an area there.
 - Without a check it judges the change since `origin/master`, uncommitted files included. It names integration and E2E tests a change may need, and never runs them.
-- A light check waits for one of `anichron.lightSlots`, a heavy one for one of `anichron.heavySlots` (git config). Filtered tests and named files wait for nothing.
+- A light check waits for one of `anichron.lightSlots`, a heavy one for one of `anichron.heavySlots` (git config). A light check on named files or filtered tests waits for nothing.
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
 - The integration tests run only with `-p:TestSuite=Integration`, which `verify.sh integration` sets.
 - A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with a named project.

@@ -78,6 +78,7 @@
       "name": "ui-test",
       "command": ["pnpm", "exec", "vitest", "run"],
       "targets": "files",
+      "selects": ["-t", "--testNamePattern"],
       "directory": "src/Anichron.UI",
       "slot": "light",
       "calls": [["pnpm", "test"], ["vitest"]]
@@ -101,7 +102,7 @@
       "name": "integration",
       "command": ["dotnet", "test", "--solution", "src", "-p:TestSuite=Integration"],
       "slot": "heavy",
-      "calls": [["dotnet", "test", "*-p:TestSuite=*"]]
+      "calls": [["dotnet", "test", "*:TestSuite=Integration"], ["dotnet", "test", "*:TestSuite=All"]]
     },
     {
       "name": "e2e",
@@ -128,9 +129,12 @@
     {
       "name": "C#",
       "paths": ["^src/Anichron\\.(API|Architecture|Core|Infrastructure|OpenApiGenerator|Testing|Tests|Tools|Worker)[./]"],
-      "checks": ["build", "format"],
+      "checks": ["build", "format", "mutation-setup"],
       "tests": ["dependents"]
     },
+    { "name": "how the Tools run StrykerJS", "paths": ["^src/Anichron\\.Tools/UiMutation/"], "checks": ["ui-mutation-setup"] },
+    { "name": "C# the script tests read", "paths": ["^src/Anichron\\.Core/Domain/IUserSettings\\.cs$"], "checks": ["script-tests"] },
+    { "name": "git hooks", "paths": ["^\\.husky/"], "checks": ["mutation-setup", "ui-mutation-setup"] },
     {
       "name": "C# the generated documents come from",
       "paths": ["^src/Anichron\\.(API|Core|Infrastructure|OpenApiGenerator)/"],
@@ -218,7 +222,6 @@
         "^LICENSE$",
         "^\\.gitignore$",
         "^renovate\\.json5$",
-        "^\\.husky/",
         "^\\.github/release-signers$",
         "^\\.claude/settings\\.json$"
       ],

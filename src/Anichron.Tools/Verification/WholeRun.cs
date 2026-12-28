@@ -19,13 +19,13 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
         await SayPickedAsync(selection, tests);
 
         var failed = new List<string>();
-        var skipped = new List<string>();
+        runner.Unknown.AddRange(selection.Unknown);
         var planned = Plan(selection, tests);
         foreach (var (name, check, call) in planned)
         {
             if (check.After is { } first && failed.Contains(first))
             {
-                skipped.Add(name);
+                runner.Skipped.Add(name);
                 await SayAsync($"skipped {name}: {first} failed");
                 continue;
             }
@@ -39,11 +39,11 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
         }
 
         if (planned.Count > 0)
-            await SayAsync($"{planned.Count - failed.Count - skipped.Count} of {planned.Count} passed");
+            await SayAsync($"{planned.Count - failed.Count - runner.Skipped.Count} of {planned.Count} passed");
         if (failed.Count > 0)
             await SayAsync($"failed: {string.Join(", ", failed)}");
-        if (skipped.Count > 0)
-            await SayAsync($"skipped: {string.Join(", ", skipped)}");
+        if (runner.Skipped.Count > 0)
+            await SayAsync($"skipped: {string.Join(", ", runner.Skipped)}");
         foreach (var file in selection.Unknown)
             await SayAsync($"failed: {file} is in no area of {VerificationTable.File}");
         return failed.Count + selection.Unknown.Count > 0 ? 1 : 0;

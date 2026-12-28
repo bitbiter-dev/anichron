@@ -8,12 +8,13 @@
 # scripts/verify.sh.
 #
 # Reads the command as the shell does (scripts/command-words.sh), without
-# heredoc bodies: through `NAME=value`, env, time, timeout, nohup, exec, shell
-# keywords and `bash -c`, and through pnpm, npx and node_modules/.bin. A search,
+# heredoc bodies: through `NAME=value`, env, time, timeout, nice, nohup, exec,
+# xargs, shell keywords and `bash -c`, and through pnpm, npx and node_modules/.bin. A search,
 # a quoted text, --help and --version pass.
 #
-# It cannot see into a script an agent writes and runs. That is a limit, not a
-# way around it: such a script calls scripts/verify.sh too.
+# It cannot see into a script an agent writes and runs, nor into backticks, and
+# reads a comment as commands. That is a limit, not a way around it: such a
+# script calls scripts/verify.sh too.
 #
 # Exit 0: allowed, or input it cannot read. Exit 2: blocked, the reason on stderr.
 set -uo pipefail
@@ -77,11 +78,11 @@ guard() {
   while [ "${#words[@]}" -gt 0 ]; do
     case "${words[0]}" in
       [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|time|nohup|exec|command|-p) words=("${words[@]:1}") ;;
-      env|timeout)
+      env|timeout|nice|xargs)
         first=${words[0]}
         words=("${words[@]:1}")
         while [[ "${words[0]:-}" == -* ]]; do
-          case "${words[0]}" in -u|-C|-k|-s|--unset|--kill-after|--signal) words=("${words[@]:1}") ;; esac
+          case "${words[0]}" in -u|-C|-k|-s|-n|-P|-I|-L|-d|-a|-E|--unset|--kill-after|--signal) words=("${words[@]:1}") ;; esac
           words=("${words[@]:1}")
         done
         [ "$first" = timeout ] && words=("${words[@]:1}") ;;
@@ -119,16 +120,24 @@ guard() {
         words=("${words[@]:1}")
       done
       case "${words[0]:-}" in
-        exec) words=("${words[@]:1}") ;;
-        run) words=("${words[@]:1}"); lines+=("pnpm ${words[*]}") ;;
+        exec)
+          words=("${words[@]:1}")
+          while [[ "${words[0]:-}" == -* ]]; do words=("${words[@]:1}"); done ;;
+        run)
+          words=("${words[@]:1}")
+          while [[ "${words[0]:-}" == -* ]]; do words=("${words[@]:1}"); done
+          lines+=("pnpm ${words[*]}") ;;
         *) lines+=("pnpm ${words[*]}") ;;
       esac ;;
+    dotnet)
+      if [ "${words[*]:1:2}" = 'tool run' ]; then words=("${words[@]:3}"); fi ;;
     npx)
       words=("${words[@]:1}")
       while [[ "${words[0]:-}" == -* ]]; do words=("${words[@]:1}"); done ;;
     */node_modules/.bin/*|node_modules/.bin/*) words[0]=${words[0]##*/} ;;
     *.sh)
       word=$(absolute "${words[0]}")
+      word=$(cd "$(dirname "$word")" 2>/dev/null && pwd)/${word##*/}
       root=$(checkout_of "$word") || return 0
       judged=$root
       words[0]="$(basename "$(dirname "$word")")/${word##*/}" ;;

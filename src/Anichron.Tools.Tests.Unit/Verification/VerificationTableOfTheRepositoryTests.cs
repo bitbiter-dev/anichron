@@ -5,7 +5,7 @@ using Anichron.Tools.Verification;
 namespace Anichron.Tools.Tests.Unit.Verification;
 
 /// <summary><c>scripts/verification.json</c> against the repository it describes.</summary>
-public sealed class RepositoryTableTests
+public sealed class VerificationTableOfTheRepositoryTests
 {
     private static string TableFile => RepositoryFile.Find(VerificationTable.File);
 
@@ -43,8 +43,8 @@ public sealed class RepositoryTableTests
     }
 
     [Theory]
-    [InlineData("src/Anichron.Core/Domain/User.cs", "build", "test", "schema", "openapi", "format")]
-    [InlineData("src/Anichron.Tools/Lines.cs", "build", "test", "format")]
+    [InlineData("src/Anichron.Core/Domain/User.cs", "mutation-setup", "build", "test", "schema", "openapi", "format")]
+    [InlineData("src/Anichron.Tools/Lines.cs", "mutation-setup", "build", "test", "format")]
     [InlineData("LICENSE")]
     [InlineData("docs/architecture/ingestion.md", "docs", "dod")]
     public void AFile_SelectsWhatJudgesIt(string file, params string[] checks)
