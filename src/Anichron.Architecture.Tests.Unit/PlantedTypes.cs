@@ -3,15 +3,21 @@ using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.FileProviders;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Formats.Tar;
 using System.IO.Abstractions;
+using System.IO.Compression;
 using System.IO.MemoryMappedFiles;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Xml;
 using System.Xml.Linq;
+using System.Xml.XPath;
 using IFileInfo = System.IO.Abstractions.IFileInfo;
 
 namespace Anichron.Architecture.Tests.Unit;
@@ -96,6 +102,63 @@ internal static class PlantedTypes
     internal static class ReadsXmlByPath
     {
         public static XmlReader Open(string path) => XmlReader.Create(path);
+    }
+
+    internal static class ReadsXmlTextByPath
+    {
+        public static XmlTextReader Open(string path) => new(path);
+    }
+
+    internal static class ReadsAnXPathDocument
+    {
+#pragma warning disable CA5372 // The rule must catch the overload that takes a path.
+        public static XPathDocument Open(string path) => new(path);
+#pragma warning restore CA5372
+    }
+
+    internal static class OpensAZipFile
+    {
+        public static ZipArchive Open(string path) => ZipFile.OpenRead(path);
+    }
+
+    internal static class ZipsAFile
+    {
+        public static ZipArchiveEntry Add(ZipArchive archive, string path) => archive.CreateEntryFromFile(path, "a");
+    }
+
+    internal static class UnpacksATarFile
+    {
+        public static void Unpack(string path, string folder) => TarFile.ExtractToDirectory(path, folder, overwriteFiles: false);
+    }
+
+    internal static class ReturnsAPhysicalFileResult
+    {
+        public static ActionResult Serve(string path) => new PhysicalFileResult(path, "image/webp");
+    }
+
+    internal static class ReturnsAVirtualFileResult
+    {
+        public static ActionResult Serve(string path) => new VirtualFileResult(path, "image/webp");
+    }
+
+    internal static class LoadsAnAssemblyFile
+    {
+        public static Assembly Load(string path) => Assembly.LoadFile(path);
+    }
+
+    internal static class LoadsAnAssemblyFromAPath
+    {
+        public static Assembly Load(string path) => Assembly.LoadFrom(path);
+    }
+
+    internal static class LoadsAnAssemblyIntoAContext
+    {
+        public static Assembly Load(string path) => AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
+    }
+
+    internal static class ZipsAStream
+    {
+        public static ZipArchive Open(Stream stream) => new(stream);
     }
 
     internal static class AsksWhetherAPathExists

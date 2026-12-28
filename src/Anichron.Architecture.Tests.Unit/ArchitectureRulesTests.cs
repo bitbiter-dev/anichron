@@ -82,6 +82,16 @@ public sealed class ArchitectureRulesTests
     [InlineData(typeof(PlantedTypes.LoadsAnXmlDocument))]
     [InlineData(typeof(PlantedTypes.ReadsXmlByPath))]
     [InlineData(typeof(PlantedTypes.AsksWhetherAPathExists))]
+    [InlineData(typeof(PlantedTypes.ReadsXmlTextByPath))]
+    [InlineData(typeof(PlantedTypes.ReadsAnXPathDocument))]
+    [InlineData(typeof(PlantedTypes.OpensAZipFile))]
+    [InlineData(typeof(PlantedTypes.ZipsAFile))]
+    [InlineData(typeof(PlantedTypes.UnpacksATarFile))]
+    [InlineData(typeof(PlantedTypes.ReturnsAPhysicalFileResult))]
+    [InlineData(typeof(PlantedTypes.ReturnsAVirtualFileResult))]
+    [InlineData(typeof(PlantedTypes.LoadsAnAssemblyFile))]
+    [InlineData(typeof(PlantedTypes.LoadsAnAssemblyFromAPath))]
+    [InlineData(typeof(PlantedTypes.LoadsAnAssemblyIntoAContext))]
     public void ATypeThatReachesFilesItself_BreaksApiReadsNoFileSystem(Type planted)
         => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().Equal(planted.FullName);
 
@@ -89,6 +99,7 @@ public sealed class ArchitectureRulesTests
     [InlineData(typeof(PlantedTypes.ReadsAStream))]
     [InlineData(typeof(PlantedTypes.ServesAStream))]
     [InlineData(typeof(PlantedTypes.LoadsXmlFromAStream))]
+    [InlineData(typeof(PlantedTypes.ZipsAStream))]
     public void ATypeThatReadsAStreamItIsGiven_KeepsApiReadsNoFileSystem(Type planted)
         => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().BeEmpty();
 
