@@ -680,6 +680,8 @@ jobs:
           scripts/tools.sh mutation-report merge-parts "$PROJECTS" parts mutation/reports
 
       - name: Publish merged score
+        id: score
+        continue-on-error: true
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
         env:
           SCOPE: ${{ needs.mutation-targets.outputs.scope }}
@@ -687,7 +689,7 @@ jobs:
           set -o pipefail
           empty=()
           [ "$SCOPE" != changed ] || empty=(--allow-empty)
-          scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json "${empty[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json --enforce "${empty[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload mutation report
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
@@ -704,12 +706,14 @@ jobs:
           PLANNED: ${{ needs.mutation-targets.outputs.projects }}
           PROJECTS: ${{ needs.mutation-project.result }}
           MERGE: ${{ steps.merge.outcome }}
+          SCORE: ${{ steps.score.outcome }}
         run: |
           if [ "$PROJECTS" = skipped ] && [ "$PLANNED" = '[]' ]; then
             PROJECTS=success
+            SCORE=success
           fi
-          if [ "$TARGETS" != success ] || [ "$PROJECTS" != success ] || [ "$MERGE" != success ]; then
-            echo "::error::Mutation testing failed (targets: $TARGETS, projects: $PROJECTS, merge: $MERGE). See each project job's summary for its score, and the mutation-report artifact for surviving mutants."
+          if [ "$TARGETS" != success ] || [ "$PROJECTS" != success ] || [ "$MERGE" != success ] || [ "$SCORE" != success ]; then
+            echo "::error::Mutation testing failed (targets: $TARGETS, projects: $PROJECTS, merge: $MERGE, score: $SCORE). See each project job's summary for its score, and the mutation-report artifact for surviving mutants."
             exit 1
           fi
 

@@ -126,7 +126,7 @@ internal static partial class Report
             ? list.IndexOf(issue.Number) + 1
             : (int?)null;
         int? rank = release is { } key ? releases.IndexOf(key) + 1 : null;
-        return new Classified(issue, status, reason, blocking, rank, order, state);
+        return new Classified(issue, status, reason, blocking, rank, order);
     }
 
     private static (Status Status, string Reason) Verdict(OpenIssue issue, Snapshot snapshot, List<string> state)
@@ -276,7 +276,19 @@ internal static partial class Report
 
     private static string Numbers(IEnumerable<int> issues) => string.Join(", ", issues.Order().Select(number => $"#{number}"));
 
-    private static string ShownLabels(Classified item) => string.Join(", ", item.Issue.Labels.Except(item.State));
+    /// <summary>The issue's labels but the state label its status already says.</summary>
+    /// <param name="item">The issue.</param>
+    private static string ShownLabels(Classified item) => string.Join(", ", item.Issue.Labels.Where(label => label != SaidBy(item.Status)));
+
+    private static string? SaidBy(Status status) => status switch
+    {
+        Status.Ready => LabelScripts.Ready,
+        Status.Design => "needs-design",
+        Status.Grilling => "needs-triage",
+        Status.Human => "ready-for-human",
+        Status.Info => "needs-info",
+        _ => null,
+    };
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal);
 
@@ -299,5 +311,5 @@ internal static partial class Report
     private sealed record Section(string? Name, Shown Shown, Func<Pools, List<Classified>> Items, Func<List<Classified>, string> Print);
 
     private sealed record Classified(
-        OpenIssue Issue, Status Status, string Reason, IReadOnlyList<int> Blocking, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
+        OpenIssue Issue, Status Status, string Reason, IReadOnlyList<int> Blocking, int? ReleaseRank, int? Order);
 }

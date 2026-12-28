@@ -154,7 +154,7 @@ public sealed class MutationReportCommandTests : IDisposable
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        Log.Should().StartWith("usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts");
+        Log.Should().StartWith("usage: mutation-report tally <report> | summary <report> [--allow-empty] [--enforce] | badge <report> | compare <a> <b> | merge <report>... | merge-parts");
         Output.Should().BeEmpty();
     }
 
@@ -336,6 +336,27 @@ public sealed class MutationReportCommandTests : IDisposable
         (await RunAsync("summary", Write("r.json", StrykerReports.Of("Killed", "Ignored")), "--allow-empty")).Should().Be(0);
 
         Output.Should().Be("### Mutation score, all projects: 100% (1 of 1 detected)\n");
+    }
+
+    [Theory]
+    [InlineData("--enforce")]
+    [InlineData("--allow-empty", "--enforce")]
+    public async Task AnEnforcedSummary_FailsOnAMutantNoTestDetected_OnceItIsPrinted(params string[] options)
+    {
+        (await RunAsync(["summary", Write("r.json", StrykerReports.Of("Killed", "Survived", "NoCoverage")), .. options])).Should().Be(1);
+
+        Output.Should().StartWith("### Mutation score, all projects: 33.33% (1 of 3 detected)\n\n| Undetected mutant |");
+        Log.Should().Be("2 mutant(s) no test detected; the gate is 100%\n");
+    }
+
+    [Theory]
+    [InlineData("Killed", "Timeout")]
+    [InlineData("Ignored", "CompileError")]
+    public async Task AnEnforcedSummary_PassesWithNothingUndetected(params string[] statuses)
+    {
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of(statuses)), "--allow-empty", "--enforce")).Should().Be(0);
+
+        Log.Should().BeEmpty();
     }
 
     [Fact]
@@ -943,13 +964,14 @@ public sealed class MutationReportCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task AReportInThePartsFolderItself_CountsForNoProjectOfALargerPlan()
+    public async Task TheOnlyReportOfSeveral_IsSaidToHaveArrivedWithoutItsName()
     {
         Write(Path.Combine("parts", "mutation-report.json"), Core);
 
         (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(1);
 
-        Log.Should().Be("no mutation report from: Anichron.Core Anichron.Worker\n");
+        Log.Should().Be("one mutation report arrived, without its name, of: Anichron.Core Anichron.Worker\n");
+        Directory.Exists(Into).Should().BeFalse();
     }
 
     // Shards
