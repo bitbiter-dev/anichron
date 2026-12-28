@@ -1,4 +1,4 @@
-using Anichron.Core;
+using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Worker.Ingestion.Proxy;
 using Anichron.Worker.Work;
@@ -42,23 +42,13 @@ internal sealed partial class AssetPurgeHandler(
 
     private async Task RemoveAsync(string proxyPath, Tally tally, CancellationToken ct)
     {
-        if (StoragePath.ResolveProxy(proxyPath) is not { } file)
-        {
-            Log.OutsideRoot(logger, proxyPath);
-            tally.Failed++;
-        }
-        else if (await store.IsReferencedAsync(proxyPath, ct))
-        {
-            tally.Kept++;
-        }
-        else if (remover.Delete(proxyPath, file))
-        {
+        var outcome = await remover.RemoveAsync(proxyPath, expected: null, ct);
+        if (outcome is ProxyDeletionOutcome.Deleted or ProxyDeletionOutcome.Missing)
             tally.Deleted++;
-        }
+        else if (outcome is ProxyDeletionOutcome.SkippedReferenced)
+            tally.Kept++;
         else
-        {
             tally.Failed++;
-        }
     }
 
     private sealed class Tally
@@ -78,8 +68,5 @@ internal sealed partial class AssetPurgeHandler(
                 + "{AlreadyGone} already gone; proxy files: {Deleted} deleted, {Kept} kept, {Failed} failed.")]
         public static partial void Finished(
             ILogger logger, Guid storageConfigId, int purged, int restored, int alreadyGone, int deleted, int kept, int failed);
-
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Did not delete proxy file {ProxyPath} of a purged asset: it resolves outside the proxy root.")]
-        public static partial void OutsideRoot(ILogger logger, string proxyPath);
     }
 }

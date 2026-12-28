@@ -1,16 +1,9 @@
-import type { PointerEvent, PointerEventHandler } from 'react';
+import { useState } from 'react';
 import { usePress } from 'react-aria/usePress';
+import { createFirstFinger } from './first-finger';
 
 export function useFirstFingerPress() {
+  const [finger] = useState(createFirstFinger);
   const { pressProps, isPressed } = usePress({});
-  const press = pressProps.onPointerDown as PointerEventHandler;
-  return {
-    isPressed,
-    pressProps: {
-      ...pressProps,
-      onPointerDown: (event: PointerEvent) => {
-        if (event.isPrimary) press(event);
-      },
-    },
-  };
+  return { isPressed, pressProps: { ...pressProps, ref: finger.attach } };
 }

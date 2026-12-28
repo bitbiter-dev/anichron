@@ -1,0 +1,112 @@
+{
+  "id": "bursts",
+  "name": "Bursts",
+  "summary": "A burst shown as its cover, its frames, and the way back to the story.",
+  "startIn": "Signed in as mira",
+  "tapAround": "Open the burst cases' days; go in and out of the frames.",
+  "reset": [["outage-end"]],
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Open the `burst` case's day.",
+      "refs": ["#756", "#964", "#972", "#1370"],
+      "checks": [
+        { "id": "bursts.burst-cover", "see": "The burst shows as its cover, with no round button at the bottom right." },
+        { "id": "bursts.burst-pill", "see": "A pill under the title, looking like the Live pill, reads its layers icon, Burst, the frame count in brackets and a chevron." }
+      ]
+    },
+    {
+      "do": "In the `burst` case's day, tap the burst's pill, swipe through the frames and tap Return to story.",
+      "checks": [
+        { "id": "bursts.frames-dots-mark", "see": "The dots mark the current frame, a clear gap above star, like and hide.", "refs": ["#756", "#964", "#972", "#1370"] },
+        { "id": "bursts.frames-actions-stay", "see": "Star, like and hide stay where the story showed them.", "refs": ["#756", "#964", "#972", "#1370"] },
+        { "id": "bursts.frames-return-button", "see": "A round Return to story button sits at the right edge.", "refs": ["#756", "#964", "#972", "#1370"] },
+        { "id": "bursts.frames-width", "see": "The frame leaves about a tenth of the screen at each side.", "refs": ["#756", "#964", "#972", "#1370"] },
+        { "id": "bursts.frames-edges", "see": "The next and the previous frame's edges show there for as long as the frames are open.", "refs": ["#756", "#964", "#972", "#1370"] },
+        { "id": "bursts.frames-edges-ends", "see": "Nothing shows on the left of the first frame or on the right of the last.", "refs": ["#756", "#964", "#972", "#1370"] },
+        { "id": "bursts.frames-dots-stay", "see": "The dots stay put while the picture moves, the lit one changing as a swipe is let go.", "refs": ["#756", "#964"] },
+        { "id": "bursts.frames-return", "see": "The story is back on the burst, where it left off.", "refs": ["#756", "#964"] }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's frames, turn the phone on its side and swipe through them.",
+      "refs": ["#756", "#964", "#972", "#1370"],
+      "checks": [
+        { "id": "bursts.frames-edges-sideways", "see": "The next and the previous frame's edges show at the sides there too." }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's frames, then press Android's back button.",
+      "devices": ["android-chrome", "android-app"],
+      "refs": ["#1050"],
+      "checks": [
+        { "id": "bursts.back-closes-frames", "see": "The frames close and the story plays on from the burst." }
+      ]
+    },
+    {
+      "do": "Open and close the `burst` case's frames twice with Return to story, then press Android's back button once.",
+      "devices": ["android-chrome", "android-app"],
+      "refs": ["#1050"],
+      "checks": [
+        { "id": "bursts.back-closes-story", "see": "The story closes." }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's frames and reload.",
+      "devices": ["iphone-safari", "android-chrome", "android-app"],
+      "refs": ["#1050"],
+      "checks": [
+        { "id": "bursts.frames-reload", "see": "The story starts again with the frames closed." }
+      ]
+    },
+    {
+      "do": "Open the `burst-long` case's frames and step to the last.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#964", "#1369"],
+      "checks": [
+        { "id": "bursts.dots-short-row", "see": "The dots stay one short row, the far end's last two drawn smaller." },
+        { "id": "bursts.dots-slide", "see": "From the fifth frame the row slides with each step while the lit dot stays in the middle." },
+        { "id": "bursts.dots-last-frame", "see": "Near the last frame the row stands still, the lit dot moves to the end and that end's dots are full size." }
+      ]
+    },
+    {
+      "do": "Open the `burst-long` case's frames, press r at once and, when the command is done, go on to the frames that didn't load.",
+      "setup": [["outage-end"]],
+      "command": ["outage", "60"],
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1427"],
+      "blocking": false,
+      "checks": [
+        { "id": "bursts.failed-frame-edges", "see": "At the sides, a frame that didn't load shows its blurred stand-in, never an empty edge.", "needs": "slow-link" },
+        { "id": "bursts.failed-frame-message", "see": "Couldn't load this memory stands within the frame's own width, off the edges beside it.", "needs": "slow-link" }
+      ]
+    },
+    {
+      "do": "Drag a burst's frames down and let go.",
+      "refs": ["#756"],
+      "checks": [
+        { "id": "bursts.pull-down-shows-story", "see": "The story shows behind the frames, never black." },
+        { "id": "bursts.pull-down-closes", "see": "Letting go closes the frames." }
+      ]
+    },
+    {
+      "do": "With a burst's frames open, cut the link, press t, switch to another tab and back, and restore the link when the timer ends.",
+      "wait": 15,
+      "devices": ["laptop"],
+      "refs": ["#1075"],
+      "blocking": false,
+      "checks": [
+        { "id": "bursts.frames-kept", "see": "The frames stay, with no Try again.", "needs": "link-off" }
+      ]
+    },
+    {
+      "do": "Go to a burst's pill in a story, then through its frames.",
+      "devices": ["iphone-safari"],
+      "checks": [
+        { "id": "bursts.screen-reader-pill", "see": "The pill reads as opening the burst, with its frame count.", "needs": "screen-reader", "refs": ["#737", "#972", "#973", "#974"] },
+        { "id": "accessibility.voiceover-bursts", "see": "In the frames the five points hold.", "needs": "screen-reader" }
+      ]
+    }
+  ]
+}

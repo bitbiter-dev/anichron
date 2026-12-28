@@ -2,7 +2,6 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Anichron.Testing.Data;
-using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
@@ -16,24 +15,12 @@ public sealed class SoftDeletedAssetReaderTests
 
     private sealed class Library
     {
-        private readonly List<UserStorageConfig> configs = [];
-        private readonly List<MediaAsset> assets = [];
-        private readonly List<ProxyFile> proxies = [];
-        private readonly List<Metadata> metadata = [];
-        private readonly List<AssetInteraction> interactions = [];
+        private readonly AssetLibrary assets = new();
 
-        public Library()
-        {
-            MiraConfig = Config(Mira, "/data/originals/mira");
-            AliceConfig = Config(Alice, "/data/originals/alice");
-            MiraArchive = Config(Mira, "/data/originals/mira-archive", isDisabled: true);
-        }
-
-        public User Mira { get; } = TestUsers.New(id: Guid.NewGuid(), username: "mira", email: "mira@example.com");
-        public User Alice { get; } = TestUsers.New(id: Guid.NewGuid(), username: "alice", email: "alice@example.com");
-        public UserStorageConfig MiraConfig { get; }
-        public UserStorageConfig AliceConfig { get; }
-        public UserStorageConfig MiraArchive { get; }
+        public User Mira => assets.Mira;
+        public UserStorageConfig MiraConfig => assets.MiraConfig;
+        public UserStorageConfig AliceConfig => assets.AliceConfig;
+        public UserStorageConfig MiraArchive => assets.MiraArchive;
 
         public MediaAsset Asset(
             UserStorageConfig? config = null,
@@ -42,27 +29,9 @@ public sealed class SoftDeletedAssetReaderTests
             Instant? lastSeen = null,
             ProxyType[]? proxyTypes = null)
         {
-            var asset = new MediaAsset
-            {
-                Id = Guid.NewGuid(),
-                StorageConfigId = (config ?? MiraConfig).Id,
-                FilePath = $"2024/{Guid.NewGuid():N}.jpg",
-                FileName = "x.jpg",
-                ContentHash = Guid.NewGuid().ToString("N"),
-                Captured = Recorded.At(new LocalDateTime(2019, 7, 14, 9, 30)),
-                MediaType = type,
-                IsSoftDeleted = reason is not null,
-                SoftDeleteReason = reason,
-                LastSeenInStorage = lastSeen ?? Monday,
-            };
-            assets.Add(asset);
-            proxies.AddRange((proxyTypes ?? []).Select(t => new ProxyFile
-            {
-                Id = Guid.NewGuid(),
-                AssetId = asset.Id,
-                ProxyType = t,
-                ProxyPath = $"{asset.ContentHash}/{t}",
-            }));
+            var asset = assets.Asset(config ?? MiraConfig, type: type, softDeleted: reason is not null, proxyTypes: proxyTypes ?? []);
+            asset.SoftDeleteReason = reason;
+            asset.LastSeenInStorage = lastSeen ?? Monday;
             return asset;
         }
 
@@ -73,32 +42,9 @@ public sealed class SoftDeletedAssetReaderTests
             return photo;
         }
 
-        public void Describe(MediaAsset asset, MediaDescription description, string blurhash)
-            => metadata.Add(new Metadata { AssetId = asset.Id, Description = description, Blurhash = blurhash });
+        public void Hide(MediaAsset asset) => assets.Interaction(Mira, asset, hidden: true);
 
-        public void Hide(MediaAsset asset)
-            => interactions.Add(new AssetInteraction { Id = Guid.NewGuid(), UserId = Mira.Id, AssetId = asset.Id, HiddenAt = Monday });
-
-        public async Task<DbContextOptions<AnichronDbContext>> SeedAsync()
-        {
-            var options = AnichronDbContexts.InMemoryOptions();
-            await using var db = new AnichronDbContext(options);
-            db.Users.AddRange(Mira, Alice);
-            db.StorageConfigs.AddRange(configs);
-            db.MediaAssets.AddRange(assets);
-            db.ProxyFiles.AddRange(proxies);
-            db.Metadata.AddRange(metadata);
-            db.Interactions.AddRange(interactions);
-            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-            return options;
-        }
-
-        private UserStorageConfig Config(User owner, string rootPath, bool isDisabled = false)
-        {
-            var config = new UserStorageConfig { Id = Guid.NewGuid(), UserId = owner.Id, RootPath = rootPath, IsDisabled = isDisabled };
-            configs.Add(config);
-            return config;
-        }
+        public Task<DbContextOptions<AnichronDbContext>> SeedAsync() => assets.SeedAsync();
     }
 
     private static async Task<SoftDeletedPage> ReadPageAsync(Library library, KeysetCursor? after = null, int size = 10)
@@ -143,7 +89,12 @@ public sealed class SoftDeletedAssetReaderTests
     {
         var library = new Library();
         var gone = library.Asset(type: MediaType.Video, proxyTypes: [ProxyType.Thumbnail, ProxyType.CompactPreview, ProxyType.WebVideo]);
-        library.Describe(gone, MediaDescription.Unknown with { Width = 1920, Height = 1080, Orientation = 6, DurationInSeconds = 12 }, "LKO2?U");
+        gone.Metadata = new Metadata
+        {
+            AssetId = gone.Id,
+            Description = MediaDescription.Unknown with { Width = 1920, Height = 1080, Orientation = 6, DurationInSeconds = 12 },
+            Blurhash = "LKO2?U",
+        };
 
         var page = await ReadPageAsync(library);
 

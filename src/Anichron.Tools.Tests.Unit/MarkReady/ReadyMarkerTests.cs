@@ -16,6 +16,7 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
     private readonly ILabelScripts scripts = Substitute.For<ILabelScripts>();
     private readonly StringWriter output = new();
     private readonly StringWriter log = new();
+    private int exitCode;
 
     public ReadyMarkerTests()
     {
@@ -40,8 +41,17 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
 
     private static ReadinessRun Run(string status, string? conclusion, string title = Title) => new(title, status, conclusion);
 
-    private Task<int> MarkAsync(IReadOnlyList<string>? arguments = null, int timeoutSeconds = 600)
-        => Dispatched.RunAsync(
+    private Task<int> MarkAsync(IReadOnlyList<string>? arguments = null)
+    {
+        StartMarking(arguments);
+        return EndedAsync();
+    }
+
+    private void StartMarking(IReadOnlyList<string>? arguments = null, int timeoutSeconds = 600)
+    {
+        timeline.Watch(RunAsync());
+
+        async Task RunAsync() => exitCode = await Dispatched.RunAsync(
             "mark-ready",
             (seams, ct) => MarkReadyTool.RunAsync(
                 arguments ?? ["5"],
@@ -49,6 +59,14 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
                 ct),
             log,
             timeline.Lifetime);
+    }
+
+    /// <summary>The exit code of the marking, which must end next: one that polls on fails here at once.</summary>
+    private async Task<int> EndedAsync()
+    {
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
+        return exitCode;
+    }
 
     private async Task PollOnceAsync()
     {
@@ -69,12 +87,12 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
             [Run("completed", "success"), Run("completed", "success"), Run("queued", null, "Another issue")],
         ]);
 
-        var marking = MarkAsync(["5", "--release", "alpha"]);
+        StartMarking(["5", "--release", "alpha"]);
         await PollOnceAsync();
         await PollOnceAsync();
         await PollOnceAsync();
 
-        (await marking).Should().Be(0);
+        (await EndedAsync()).Should().Be(0);
         output.ToString().Should().Be($"#5 is ready-for-agent{Environment.NewLine}");
         log.ToString().Should().Be($"mark-ready: #5 labelled ready-for-agent; waiting for the Issue readiness run{Environment.NewLine}");
         issues.Calls.Should().Equal(
@@ -99,10 +117,10 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         issues.Runs.Clear();
         issues.Runs.AddRange([[Run("completed", conclusion)], [Run("completed", conclusion), Run("completed", "success")]]);
 
-        var marking = MarkAsync();
+        StartMarking();
         await PollOnceAsync();
 
-        (await marking).Should().Be(0);
+        (await EndedAsync()).Should().Be(0);
         issues.Calls.Count(call => call.StartsWith("runs", StringComparison.Ordinal)).Should().Be(2);
     }
 
@@ -264,11 +282,11 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         issues.Views.Add(Issue(["needs-triage"]));
         issues.Labelled.RemoveAt(1);
 
-        var marking = MarkAsync(timeoutSeconds: 10);
+        StartMarking(timeoutSeconds: 10);
         await PollOnceAsync();
         await PollOnceAsync();
 
-        (await marking).Should().Be(1);
+        (await EndedAsync()).Should().Be(1);
         log.ToString().Should().EndWith($"mark-ready: #5's ready-for-agent label event never appeared; check the issue before reporting it ready{Environment.NewLine}");
         issues.Calls.Should().NotContain(call => call.StartsWith("runs", StringComparison.Ordinal));
     }
@@ -284,11 +302,11 @@ public sealed class ReadyMarkerTests : IAsyncDisposable
         issues.Runs.Clear();
         issues.Runs.Add([Run(status, conclusion, title)]);
 
-        var marking = MarkAsync(timeoutSeconds: 10);
+        StartMarking(timeoutSeconds: 10);
         await PollOnceAsync();
         await PollOnceAsync();
 
-        (await marking).Should().Be(1);
+        (await EndedAsync()).Should().Be(1);
         log.ToString().Should().EndWith($"mark-ready: no Issue readiness run on #5 finished; check the issue before reporting it ready{Environment.NewLine}");
         issues.Calls.Should().HaveCount(7).And.ContainSingle(call => call == "view 5");
     }

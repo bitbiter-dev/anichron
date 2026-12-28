@@ -8,6 +8,7 @@ namespace Anichron.Worker.ProxySweeps;
 
 internal sealed partial class ProxySweepHandler(
     IProxyOrphanStore store,
+    IProxyReferences references,
     IProxyDirectoryStrategy directories,
     IFileSystem fileSystem,
     IClock clock,
@@ -43,7 +44,7 @@ internal sealed partial class ProxySweepHandler(
         foreach (var file in fileSystem.Directory.EnumerateFiles(StoragePath.ProxiesRoot))
         {
             var path = RelativePath(file);
-            if (Unreferenced(file, path, writtenBefore) is { } orphan && !await store.IsReferencedAsync(path, ct))
+            if (Unreferenced(file, path, writtenBefore) is { } orphan && !await references.IsReferencedAsync(path, ct))
                 found.Add(orphan);
         }
 

@@ -17,7 +17,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225072315_WorkerPresenceShortOfSpace";
+    public override string LastMigrationId => "20261227184416_WorkItemsCommentNamesTheStop";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -765,7 +765,7 @@ partial class AnichronDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("WorkItems", t =>
                     {
-                        t.HasComment("Durable work for the Worker, scheduled by Workers or requested by an admin. Only IWorkQueue inserts rows; the API's only other write is an admin's cancel, and every other state change belongs to the Worker's executor. Delivery is at least once, so handlers start from scratch and converge.");
+                        t.HasComment("Durable work for the Worker, scheduled by Workers or requested by an admin. Only IWorkQueue inserts rows; the API's only other writes are an admin's cancel and a storage config's stop, and every other state change belongs to the Worker's executor. Delivery is at least once, so handlers start from scratch and converge.");
                     });
             });
 

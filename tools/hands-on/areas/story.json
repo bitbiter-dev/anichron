@@ -1,0 +1,288 @@
+{
+  "id": "story",
+  "name": "Story viewer",
+  "summary": "Opening, moving through and leaving stories.",
+  "startIn": "Signed in as mira, on Home",
+  "tapAround": "Open stories from Today's card and the recent days; tap, hold, swipe and pull through them.",
+  "setup": [["default-settings", "mira"]],
+  "reset": [["default-settings", "mira"]],
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Hold a photo in a story, then release it.",
+      "refs": ["#535", "#626"],
+      "checks": [
+        { "id": "story.hold-pauses", "see": "While held it pauses and the controls hide." },
+        { "id": "story.hold-no-menu", "see": "No callout, text selection or system menu shows." },
+        { "id": "story.hold-release", "see": "On release it plays on." }
+      ]
+    },
+    {
+      "do": "Tap the story's right edge, then its left.",
+      "refs": ["#523"],
+      "checks": [
+        { "id": "story.taps", "see": "The story moves one memory forward, then back, and the progress bar follows." }
+      ]
+    },
+    {
+      "do": "Swipe a story sideways within a year and across a year group, and drag it diagonally.",
+      "refs": ["#554"],
+      "checks": [
+        { "id": "story.swipe-follows", "see": "The memories follow the finger one at a time, across a year group too." },
+        { "id": "story.swipe-one-axis", "see": "A diagonal drag moves only one way." }
+      ]
+    },
+    {
+      "do": "Drag a story a little sideways, let go, and drag it again as it springs back.",
+      "checks": [
+        { "id": "story.swipe-caught", "see": "It follows the finger, and goes on from there on release." }
+      ]
+    },
+    {
+      "do": "Pull a story down.",
+      "refs": ["#554"],
+      "checks": [
+        { "id": "story.swipe-down-closes", "see": "The story closes." }
+      ]
+    },
+    {
+      "do": "Drag a memory a little sideways and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
+      "refs": ["#1362"],
+      "checks": [
+        { "id": "story.second-finger-sideways", "see": "The second finger does nothing, and the tap after the first is lifted works." }
+      ]
+    },
+    {
+      "do": "Pull a memory down a little and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
+      "refs": ["#1362"],
+      "checks": [
+        { "id": "story.second-finger-down", "see": "The second finger does nothing, and the tap after the first is lifted works." }
+      ]
+    },
+    {
+      "do": "In a burst's frames, drag one a little and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
+      "refs": ["#1362"],
+      "checks": [
+        { "id": "story.second-finger-frames", "see": "The second finger does nothing, and the tap after the first is lifted works." }
+      ]
+    },
+    {
+      "do": "Open the `burst-live` case's story and look at its edges.",
+      "checks": [
+        { "id": "story.layout-title", "see": "The title clears the status bar and notch.", "refs": ["#523", "#539", "#553"] },
+        { "id": "story.layout-controls", "see": "The progress bar, action pill and sound button sit inside the screen's safe areas.", "refs": ["#523", "#539", "#553"] },
+        { "id": "story.layout-gap", "see": "There is a clear gap under the progress bar.", "refs": ["#972", "#1368"], "blocking": false },
+        { "id": "story.layout-centre-line", "see": "The two-line title and the pause and close buttons share one centre line.", "refs": ["#972", "#1368"], "blocking": false },
+        { "id": "story.layout-pill", "see": "A Live Photo's or a burst's pill sits under the title.", "refs": ["#972", "#1368"], "blocking": false }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's frames, then a memory from Hidden, one from Undated and one from Removed.",
+      "setup": [["hide", "mira", "1"], ["delete"]],
+      "refs": ["#972", "#1368"],
+      "blocking": false,
+      "checks": [
+        { "id": "story.viewers-centre-line", "see": "The title and the buttons share one centre line, in Removed the first of the title's three lines." }
+      ]
+    },
+    {
+      "do": "Let a story play to its end, then hold still.",
+      "refs": ["#553", "#583"],
+      "checks": [
+        { "id": "story.rests-on-last-memory", "see": "It rests on its last memory, every progress segment full." },
+        { "id": "story.rests-shows-progress", "see": "Holding still shows the progress bar." }
+      ]
+    },
+    {
+      "do": "Star and like a memory, then close the story and reopen it.",
+      "refs": ["#539", "#656"],
+      "checks": [
+        { "id": "story.interactions-kept", "see": "The star and the like are both kept." }
+      ]
+    },
+    {
+      "do": "Open the `video-sound` case's day, star its first video, tap Play, like it, then move to the next memory.",
+      "refs": ["#1368"],
+      "checks": [
+        { "id": "story.star-pauses", "see": "The star pauses the story, and Play goes on." },
+        { "id": "story.like-pauses", "see": "The like pauses it again, and the next memory plays." }
+      ]
+    },
+    {
+      "do": "Star a memory, tap Play, then take the star back while the story plays.",
+      "refs": ["#1368"],
+      "checks": [
+        { "id": "story.unstar-plays-on", "see": "The story plays on." }
+      ]
+    },
+    {
+      "do": "Star a memory, tap the star again while it spins, then un-star it.",
+      "refs": ["#974", "#1364", "#1365"],
+      "checks": [
+        { "id": "story.star-spins", "see": "The star spins in yellow, throwing small stars, and shimmers now and then." },
+        { "id": "story.star-ignores-tap", "see": "The tap while it spins does nothing." },
+        { "id": "story.star-bursts", "see": "Un-starred, it bursts with a flash into fragments." }
+      ]
+    },
+    {
+      "do": "Like a memory, then un-like it.",
+      "refs": ["#974", "#1364", "#1365"],
+      "checks": [
+        { "id": "story.heart-grows", "see": "The outline shrinks to a dot and grows back as a red heart, a little past its size." },
+        { "id": "story.heart-breaks", "see": "Un-liked, the heart twists and breaks in two halves that fade." }
+      ]
+    },
+    {
+      "do": "In stories, hide a portrait, a landscape and a square picture and a video, tapping Undo each time.",
+      "checks": [
+        { "id": "story.hide-funnels", "see": "Each funnels right into the eye, wherever it ends, with rounded corners from start to end.", "refs": ["#974", "#1364", "#1365"] },
+        { "id": "story.hide-blinks", "see": "The eye blinks, and only then the memory leaves.", "refs": ["#974", "#1364", "#1365"] },
+        { "id": "story.hide-stops-time", "see": "The story's time stands still until the Undo toast appears.", "refs": ["#974", "#1364", "#1365"] },
+        { "id": "story.hide-toast-clears", "see": "The toast clears the action pill.", "refs": ["#539", "#656"] },
+        { "id": "story.hide-undo", "see": "Undo brings the memory back without an animation.", "refs": ["#539", "#656", "#974", "#1364", "#1365"] }
+      ]
+    },
+    {
+      "do": "Hide several memories in a story one after the other, then tap Undo.",
+      "refs": ["#974", "#1364", "#1365"],
+      "checks": [
+        { "id": "story.hide-one-toast", "see": "Only one toast with Undo shows, each new one replacing the last." },
+        { "id": "story.hide-undo-last", "see": "Undo brings back only the last memory." }
+      ]
+    },
+    {
+      "do": "Star, like and hide a burst's frames.",
+      "refs": ["#974", "#1364", "#1365"],
+      "checks": [
+        { "id": "story.reactions-on-frames", "see": "The same flourishes play as on a photo." }
+      ]
+    },
+    {
+      "do": "Open the `years` case's day, tap into the next year and then Previous.",
+      "refs": ["#971", "#972"],
+      "checks": [
+        { "id": "story.year-pushes", "see": "The next year pushes in from the right, the earlier one from the left." },
+        { "id": "story.year-bar-fades", "see": "The bottom bar stays where it is as it fades out and in." }
+      ]
+    },
+    {
+      "do": "In the `years` case's day, swipe within a year, then into another.",
+      "refs": ["#971", "#972"],
+      "checks": [
+        { "id": "story.year-swipe-across", "see": "Into another year, the bottom bar fades and the title bar is carried along with the picture." },
+        { "id": "story.year-swipe-within", "see": "Within a year, both bars stay as they are." }
+      ]
+    },
+    {
+      "do": "In the `years` case's day, tap again while a year slides in, then Close during another slide.",
+      "refs": ["#971", "#972"],
+      "checks": [
+        { "id": "story.year-ignores-taps", "see": "Taps do nothing until the year lands." },
+        { "id": "story.year-close-mid-slide", "see": "Close during the slide closes the story." }
+      ]
+    },
+    {
+      "do": "Press and hold Today's card, release it, and close the story, then do the same with a recent day's circle and a pull down.",
+      "refs": ["#973", "#1365"],
+      "checks": [
+        { "id": "story.press-only-picture", "see": "While held, only the picture presses in." },
+        { "id": "story.pop-opens", "see": "The story pops out of it, growing from its crop to the whole photo, with no swap as it lands." },
+        { "id": "story.pop-closes", "see": "Closed, the story shrinks back into it, which stays hidden until the frame lands and then springs back." }
+      ]
+    },
+    {
+      "do": "Turn Opening off in Settings, Animations, then open a story from Today's card, pull it down and let go.",
+      "refs": ["#973", "#1365"],
+      "checks": [
+        { "id": "story.off-pull-down", "see": "It vanishes from where it was, never showing at full size again." }
+      ]
+    },
+    {
+      "do": "Open a story from Today's card, pull it down and let go.",
+      "refs": ["#973", "#1365"],
+      "checks": [
+        { "id": "story.pull-down-no-flicker", "see": "It closes without a flicker.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Turn the three switches off in Settings, Animations, then open the `years` case's day from Home, change the year, star, like and hide a memory, and close the story.",
+      "checks": [
+        { "id": "story.off-year-cuts", "see": "The year changes at once.", "refs": ["#971", "#972", "#973", "#974"] },
+        { "id": "story.off-opening-fades", "see": "The story fades in and out, and Home's picture never hides.", "refs": ["#972", "#973", "#974", "#1365"] },
+        { "id": "story.off-reactions-plain", "see": "Star and like only change colour, and Hide acts at once.", "refs": ["#972", "#973", "#974", "#1364", "#1365"] }
+      ]
+    },
+    {
+      "do": "Open a story and click its right and left edge, then press the arrow keys, with Shift too.",
+      "devices": ["laptop"],
+      "refs": ["#523", "#756"],
+      "checks": [
+        { "id": "story.laptop-steps", "see": "A click or an arrow key moves one memory." },
+        { "id": "story.laptop-years", "see": "Shift with an arrow moves a year." }
+      ]
+    },
+    {
+      "do": "In the `video-sound` case's day, press Space twice, M twice and Escape.",
+      "devices": ["laptop"],
+      "refs": ["#523", "#756"],
+      "checks": [
+        { "id": "story.laptop-space", "see": "Space pauses, then plays on." },
+        { "id": "story.laptop-m", "see": "M turns the sound on and off." },
+        { "id": "story.laptop-video-muted", "see": "A video plays on its own, muted." },
+        { "id": "story.laptop-escape", "see": "Escape closes the story." }
+      ]
+    },
+    {
+      "do": "Open the `burst` case's day, click its pill and press the arrow keys.",
+      "devices": ["laptop"],
+      "refs": ["#523", "#756"],
+      "checks": [
+        { "id": "story.laptop-burst", "see": "The pill opens the burst's frames, and the arrow keys step through them." }
+      ]
+    },
+    {
+      "do": "Open a story and step through its pictures.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "blocking": false,
+      "checks": [
+        { "id": "bad-network.stand-ins", "see": "Each picture shows its blurred stand-in first, then sharpens, and none stays blank.", "needs": "slow-link", "refs": ["#554"] },
+        { "id": "bad-network.slow-picture", "see": "A picture that is slow to arrive shows once it does, never \"Couldn't load this memory\".", "needs": "slow-link", "refs": ["#593"] }
+      ]
+    },
+    {
+      "do": "In a story, cut the link and star a memory, then restore the link and star it again.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "blocking": false,
+      "checks": [
+        { "id": "story.offline-star-refused", "see": "It says Anichron is temporarily unavailable, and the star doesn't stay.", "needs": "link-off" },
+        { "id": "story.offline-star-after", "see": "With the link back, starring works.", "needs": "link-off" }
+      ]
+    },
+    {
+      "do": "Cut the link mid-story and step on, then restore it and try again.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "blocking": false,
+      "checks": [
+        { "id": "story.lost-says-so", "see": "A memory that can't load says so.", "needs": "link-off" },
+        { "id": "story.lost-plays-on", "see": "After trying again the story plays on.", "needs": "link-off" }
+      ]
+    },
+    {
+      "do": "Go through a story, into another year too.",
+      "refs": ["#535"],
+      "checks": [
+        { "id": "story.screen-reader-points", "see": "The five points hold.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"] },
+        { "id": "story.screen-reader-memory", "see": "Each memory's kind, year and place are read.", "needs": "screen-reader", "devices": ["iphone-safari"] },
+        { "id": "story.screen-reader-year", "see": "Moving into another year is announced.", "needs": "screen-reader", "devices": ["iphone-safari"] }
+      ]
+    },
+    {
+      "do": "Open a story and look at its labels.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "checks": [
+        { "id": "story.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
+      ]
+    }
+  ]
+}

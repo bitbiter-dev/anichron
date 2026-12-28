@@ -1,15 +1,9 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
-using Anichron.API.Services.Admin;
-using Anichron.API.Settings;
-using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Work;
 using Anichron.Testing.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
@@ -67,7 +61,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         await using (var db = PostgresServer.Context(connectionString))
         {
             var user = await db.Users.SingleAsync(u => u.Id == userId, Ct);
-            refreshToken = (await TokenService(db).IssueAsync(user, Ct)).RefreshToken;
+            refreshToken = (await SessionServices.Tokens(db, Now).IssueAsync(user, Ct)).RefreshToken;
             await db.SaveChangesAsync(Ct);
         }
 
@@ -75,7 +69,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
             await ApplyAsync(db, change, userId, issued);
 
         await using var check = PostgresServer.Context(connectionString);
-        var refused = (await TokenService(check).RefreshAsync(refreshToken, Ct)).Match<IRefreshError?>(_ => null, error => error);
+        var refused = (await SessionServices.Tokens(check, Now).RefreshAsync(refreshToken, Ct)).Match<IRefreshError?>(_ => null, error => error);
         refused.Should().Be(new RefreshTokenInvalid());
     }
 
@@ -88,7 +82,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         Guid renewed;
         await using (var db = PostgresServer.Context(connectionString))
         {
-            var result = await AuthService(db).ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct);
+            var result = await Services(db).Auth.ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct);
             renewed = result.Match(tokens => tokens.User.SecurityStamp, error => throw new InvalidOperationException($"{error}"));
         }
 
@@ -103,7 +97,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         var (userId, issued) = await SeedUserAsync(connectionString, isAdmin: true);
         Guid? adminStamp = null;
-        var validator = Validator(async () =>
+        var validator = SessionServices.Accepting(async () =>
         {
             await using var admin = PostgresServer.Context(connectionString);
             await ApplyAsync(admin, change, userId, issued);
@@ -113,7 +107,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         IChangePasswordError? refused;
         await using (var db = PostgresServer.Context(connectionString))
         {
-            var result = await AuthService(db, validator).ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct);
+            var result = await Services(db, validator).Auth.ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct);
             refused = result.Match<IChangePasswordError?>(_ => null, error => error);
         }
 
@@ -138,7 +132,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         var connectionString = await server.CreateMigratedDatabaseAsync(Ct);
         var (userId, issued) = await SeedUserAsync(connectionString);
         Guid? resetStamp = null;
-        var validator = Validator(async () =>
+        var validator = SessionServices.Accepting(async () =>
         {
             await using var admin = PostgresServer.Context(connectionString);
             await ApplyAsync(admin, Change.Reset, userId, issued);
@@ -148,7 +142,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         IChangePasswordError? refused;
         await using (var db = PostgresServer.Context(connectionString))
         {
-            var result = await AuthService(db, validator).ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct);
+            var result = await Services(db, validator).Auth.ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct);
             refused = result.Match<IChangePasswordError?>(_ => null, error => error);
         }
 
@@ -170,7 +164,7 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
             case Change.Enable:
             case Change.Demote:
             case Change.Promote:
-                var result = await AdminUserService(db, Guids()).UpdateAsync(
+                var result = await Services(db).AdminUsers.UpdateAsync(
                     Guid.NewGuid(),
                     userId,
                     isAdmin: change is Change.Demote or Change.Promote ? change == Change.Promote : null,
@@ -179,13 +173,13 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
                 result.IsSuccess.Should().BeTrue();
                 break;
             case Change.Reset:
-                (await PasswordResetService(db).ResetAsync(userId, Ct)).Should().NotBeNull();
+                (await Services(db).PasswordReset.ResetAsync(userId, Ct)).Should().NotBeNull();
                 break;
             case Change.ChangePassword:
-                (await AuthService(db).ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct)).IsSuccess.Should().BeTrue();
+                (await Services(db).Auth.ChangePasswordAsync(Token(userId, issued), OldPassphrase, NewPassphrase, Ct)).IsSuccess.Should().BeTrue();
                 break;
             case Change.SignOut:
-                await AuthService(db).SignOutAsync(userId, null, Ct);
+                await Services(db).Auth.SignOutAsync(userId, null, Ct);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change));
@@ -220,47 +214,6 @@ public sealed class AccessTokenRevocationTests(PostgresServer server) : IDisposa
         return (user.Id, user.SecurityStamp);
     }
 
-    private static IRegistrationValidator Validator(Func<Task>? whileValidating = null)
-    {
-        var validator = Substitute.For<IRegistrationValidator>();
-        validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(async _ =>
-        {
-            if (whileValidating is not null)
-                await whileValidating();
-            return null;
-        });
-        return validator;
-    }
-
-    private AuthService AuthService(AnichronDbContext db, IRegistrationValidator? validator = null)
-        => new(
-            new EfUserRepository(db), new EfInviteRepository(db), db, Clock(), Guids(), hasher, validator ?? Validator(),
-            TokenService(db), new EfRefreshTokenRepository(db), new EfSignInFailures(db), Substitute.For<ILoginResponseFloor>());
-
-    private static AdminUserService AdminUserService(AnichronDbContext db, IGuidFactory guids)
-        => new(
-            new EfUserRepository(db), Clock(), guids, new EfRefreshTokenRepository(db),
-            Substitute.For<IPasswordResetService>(), Substitute.For<IUserStopper>());
-
-    private PasswordResetService PasswordResetService(AnichronDbContext db)
-        => new(new EfUserRepository(db), Clock(), Guids(), hasher, new EfRefreshTokenRepository(db), new EfSignInFailures(db));
-
-    private static TokenService TokenService(AnichronDbContext db) => new(
-        new EfUserRepository(db), new EfRefreshTokenRepository(db), Clock(), Guids(),
-        Options.Create(new JwtSettings { AccessTokenMinutes = 15, RefreshTokenDays = 30 }),
-        Substitute.For<IJwtFactory>());
-
-    private static IClock Clock()
-    {
-        var clock = Substitute.For<IClock>();
-        clock.GetCurrentInstant().Returns(Now);
-        return clock;
-    }
-
-    private static IGuidFactory Guids()
-    {
-        var guids = Substitute.For<IGuidFactory>();
-        guids.NewGuid().Returns(_ => Guid.NewGuid());
-        return guids;
-    }
+    private SessionServices Services(AnichronDbContext db, IRegistrationValidator? validator = null)
+        => new(db, Now, hasher) { Validator = validator ?? SessionServices.Accepting() };
 }

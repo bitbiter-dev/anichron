@@ -71,7 +71,9 @@ export function useBrowsing(
     url && shownSource({ sourceOf: arrived.sourceOf, failed: downloads.failed }, url);
   const stillAt = (at: number) => {
     const neighbour = memories[at];
-    return neighbour ? stillOf(neighbour, sourceOf(neighbour.proxies.preview)) : null;
+    if (!neighbour) return null;
+    const { preview } = neighbour.proxies;
+    return { ...stillOf(neighbour, arrived.sourceOf(preview)), src: sourceOf(preview) };
   };
   const { blurhash, failed, liveButton } = loadView(kind, memory, state.load);
   const { pauses } = kind;

@@ -313,8 +313,11 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
             .Should().HaveCount(3).And.OnlyContain(r => r.Tags.SequenceEqual(new[] { "Proxy sweeps" }));
 
     [Fact]
-    public void Healthz_IsAnonymous()
-        => Find("GET", "/api/v1/healthz").Anonymous.Should().BeTrue();
+    public void OnlySigningInRegisteringAndHealthz_AreOpenToASignedOutCaller()
+        => Routes.Where(r => r.Anonymous).Select(r => $"{r.Method} {r.Pattern}")
+            .Should().BeEquivalentTo(
+                "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login/mobile",
+                "POST /api/v1/auth/refresh", "GET /api/v1/healthz");
 
     [Fact]
     public void EveryRouteButHealthz_DeclaresASuccess()

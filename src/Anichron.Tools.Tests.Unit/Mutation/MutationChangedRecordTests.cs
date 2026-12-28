@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
 using Anichron.Tools.Tests.Unit.Stryker;
 using System.Text.Json.Nodes;
@@ -20,13 +21,35 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
 
     private Task EditAsync(string path, string content) => ws.ChangeAsync($"src/{path}", content);
 
-    private Task ReportAsync(string run, params (string File, string[] Statuses)[] files)
+    /// <summary>Writes the report of the sweep that runs.</summary>
+    /// <param name="files">What it holds.</param>
+    private Task ReportAsync(params (string File, string[] Statuses)[] files) => ReportInAsync(ws.Runs[^1].Reports!, files);
+
+    private Task ReportInAsync(string folder, params (string File, string[] Statuses)[] files)
         => ws.WriteAsync(
-            $"src/App/StrykerOutput/{run}/reports/mutation-report.json",
+            $"{folder}/reports/mutation-report.json",
             new JsonObject
             {
-                ["files"] = new JsonObject(files.Select(file => KeyValuePair.Create<string, JsonNode?>(file.File, StrykerReports.File(file.Statuses)))),
+                ["files"] = new JsonObject(files.Select(file => KeyValuePair.Create<string, JsonNode?>(file.File, Reported(file.Statuses)))),
+                ["testFiles"] = new JsonObject
+                {
+                    [$"{ws.Root}/src/App.Tests.Unit/FooTests.cs"] = new JsonObject { ["tests"] = new JsonArray(new JsonObject { ["id"] = "t" }) },
+                },
             }.ToJsonString());
+
+    /// <summary>A file with the text <c>abc</c>, its mutants covered and killed by the one test.</summary>
+    /// <param name="statuses">Each mutant's status.</param>
+    private static JsonObject Reported(string[] statuses)
+    {
+        var file = StrykerReports.File(statuses);
+        file["source"] = "abc";
+        foreach (var mutant in file["mutants"]!.AsArray())
+            mutant!["killedBy"] = new JsonArray("t");
+        return file;
+    }
+
+    private static KillerSets KillerSets
+        => new("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", [["src/App.Tests.Unit/FooTests.cs"]]);
 
     private async Task SaysAsync(TextWriter output, params (double Seconds, string Line)[] lines)
     {
@@ -45,7 +68,6 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
     public async Task AScopedRun_IsRecordedWithItsFilesPhasesAndTheReportItWrote()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        await ReportAsync("earlier", ("Old.cs", ["Survived"]));
         ws.StrykerExitCodes["App.csproj"] = 1;
         ws.Prints = async (project, output) =>
         {
@@ -63,7 +85,7 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
                 (8, "[INF] Capture mutant coverage using 'CoverageBasedTest' mode."),
                 (16, "[INF] 3     total mutants will be tested"),
                 (32, "[INF] Time Elapsed"));
-            await ReportAsync("now", ($"{ws.Root}/src/App/Foo.cs", ["Killed", "Survived", "Ignored"]), ("/elsewhere/Generated.cs", ["Killed"]));
+            await ReportAsync(($"{ws.Root}/src/App/Foo.cs", ["Killed", "Survived", "Ignored"]), ("/elsewhere/Generated.cs", ["Killed"]));
         };
 
         (await ws.RunAsync("--base", "base")).ExitCode.Should().Be(1);
@@ -88,29 +110,67 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
             Kind = "mutation",
             Whole = (string?)null,
             Phases = new Phase[] { new("analysis", 3), new("build", 4), new("initial test run", 8), new("coverage", 16), new("mutants", 32) },
-            Results = new FileResult[] { new("src/App/Foo.cs", 1, 1, 0, 0, 0, 0), new("Generated.cs", 1, 0, 0, 0, 0, 0) },
+            Results = new FileResult[] { new("src/App/Foo.cs", 1, 1, 0, 0, 0, 0, KillerSets: KillerSets), new("Generated.cs", 1, 0, 0, 0, 0, 0, KillerSets: KillerSets) },
             ExitCode = 1,
         });
         run.Steps[1].Files.Should().Equal("src/App/Foo.cs");
+        ws.Runs.Select(script => script.Turn).Should().Equal(null, TurnKind.Short);
         ws.Recorded.Said.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EachSweep_HasAReportFolderOfItsOwn_InItsProject()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("Other/Gadget.cs", "class Gadget { int g; }");
+
+        await ws.RunAsync("--base", "base");
+        await ws.RunAsync("--base", "base");
+
+        var folders = ws.Runs.Select(run => run.Reports).OfType<string>().ToList();
+        folders.Select(Path.GetDirectoryName).Should().Equal(
+            $"{ws.Src}/App/StrykerOutput", $"{ws.Src}/Other/StrykerOutput", $"{ws.Src}/App/StrykerOutput", $"{ws.Src}/Other/StrykerOutput");
+        folders.Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task AReportAnotherRunWritesMeanwhile_IsNotTheSweeps()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        ws.Prints = async (project, _) =>
+        {
+            if (project is null)
+                return;
+            await ReportInAsync("src/App/StrykerOutput/another", ("Another.cs", ["Survived"]));
+            await ReportAsync(("Own.cs", ["Killed"]));
+        };
+
+        await ws.RunAsync("--base", "base");
+
+        ws.Recorded.Run.Steps[1].Results.Should().ContainSingle().Which.File.Should().Be("Own.cs");
     }
 
     [Fact]
     public async Task ARunThatWritesNoReport_HasNoResults()
     {
         await EditAsync("App/Foo.cs", "class Foo { int x; }");
-        await ReportAsync("earlier", ("Old.cs", ["Survived"]));
-        ws.Prints = async (project, _) =>
-        {
-            if (project is null)
-                return;
-            await ws.WriteAsync("src/App/StrykerOutput/now/reports/mutation-report.html", "<html>");
-            await ws.WriteAsync("src/App/bin/mutation-report.json", "{}");
-        };
+        ws.Prints = (project, _) => project is null ? Task.CompletedTask : ReportInAsync("src/App/StrykerOutput/another", ("Another.cs", ["Survived"]));
 
         await ws.RunAsync("--base", "base");
 
         ws.Recorded.Run.Steps[1].Results.Should().BeEmpty();
+        ws.Recorded.Said.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AProjectsFirstRun_HasTheResultsOfItsReport()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        ws.Prints = (project, _) => project is null ? Task.CompletedTask : ReportAsync(("Foo.cs", ["Survived"]));
+
+        await ws.RunAsync("--base", "base");
+
+        ws.Recorded.Run.Steps[1].Results.Should().ContainSingle();
         ws.Recorded.Said.Should().BeEmpty();
     }
 
@@ -123,8 +183,9 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         await ws.RunAsync("--base", "base");
 
         var step = ws.Recorded.Run.Steps[1];
-        step.Whole.Should().Be("changed beyond what a scoped run sees: App.Tests.Unit/Helper.cs");
+        step.Whole.Should().Be("changed beyond what a scoped run sees: App.Tests.Unit/Helper.cs (no test names App.Tests.Unit/Helper.cs)");
         step.Files.Should().BeEmpty();
+        ws.Runs.Select(script => script.Turn).Should().Equal(null, TurnKind.Sweep);
     }
 
     [Fact]
@@ -172,6 +233,19 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
 
         ws.Recorded.Run.MergeBase.Should().Be(FakeMutationGit.MergeBase);
         ws.Recorded.Run.Retest.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ARunThatStopsAtItsFirstSweep_IsRecordedWithEveryProjectItWasToMutate()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("Other/Gadget.cs", "class Gadget { int g; }");
+        ws.StrykerFailure = new ToolStopException("no lock");
+
+        await ws.RunAsync("--base", "base");
+
+        ws.Recorded.Run.Steps.Select(step => step.Kind).Should().Equal("unit tests", "unit tests", "mutation");
+        ws.Recorded.Run.Planned.Should().Equal("App", "Other");
     }
 
     [Fact]

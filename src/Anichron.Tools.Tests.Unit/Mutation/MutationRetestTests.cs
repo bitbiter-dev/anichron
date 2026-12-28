@@ -27,7 +27,9 @@ public sealed class MutationRetestTests : IAsyncLifetime
     private static MutationStep UnitTests(int exitCode) => new("App", MutationStep.UnitTests, null, [], "f00d", [], 0, [], [], exitCode, []);
 
     private static MutationRun Run(params MutationStep[] steps)
-        => new(MutationRun.Backend, started, "feature", commit, null, 60, 1, [UnitTests(0), .. steps], FakeMutationGit.MergeBase);
+        => new(
+            MutationRun.Backend, started, "feature", commit, null, 60, 1, [UnitTests(0), .. steps], FakeMutationGit.MergeBase,
+            Planned: [.. steps.Select(step => step.Project)]);
 
     /// <summary>A scoped run in which Foo.cs held a survivor and Bar.cs none.</summary>
     private static MutationRun WithSurvivor => Run(Sweep("App", 1, Survived("src/App/Foo.cs"), Killed("src/App/Sub/Bar.cs")));
@@ -74,12 +76,13 @@ public sealed class MutationRetestTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(1, 0, 0)]
-    [InlineData(0, 1, 0)]
-    [InlineData(0, 0, 1)]
-    public async Task EveryKindOfUndetectedMutant_HasItsFileRetested(int survived, int uncovered, int errored)
+    [InlineData(1, 0, 0, 0)]
+    [InlineData(0, 1, 0, 0)]
+    [InlineData(0, 0, 1, 0)]
+    [InlineData(0, 0, 0, 1)]
+    public async Task EveryKindOfUndetectedMutant_HasItsFileRetested(int survived, int uncovered, int errored, int pending)
     {
-        Record(Run(Sweep("App", 1, new FileResult("src/App/Foo.cs", 1, survived, uncovered, 0, errored, 1))));
+        Record(Run(Sweep("App", 1, new FileResult("src/App/Foo.cs", 1, survived, uncovered, 0, errored, 1, Pending: pending))));
 
         await RetestAsync();
 
@@ -211,6 +214,128 @@ public sealed class MutationRetestTests : IAsyncLifetime
             $"left out, changed test support: {path}; run scripts/mutation-changed.sh before landing");
     }
 
+    private async Task UsedByTheirTestsAsync()
+    {
+        await ws.WriteAsync("src/App.Tests.Unit/Helper.cs", "class Helper {}");
+        await ws.WriteAsync("src/App.Tests.Unit/Older.cs", "class Older {}");
+        await ws.WriteAsync("src/App.Tests.Unit/FooTests.cs", "class FooTests { Helper h; }");
+        await ws.WriteAsync("src/App.Tests.Unit/BarTests.cs", "class BarTests { Older o; }");
+        await ws.WriteAsync("src/App.Tests.Unit/StoreTests.cs", "class StoreTests {}");
+    }
+
+    [Fact]
+    public async Task ATestSupportFileChangedSince_IsNarrowed_AndNotLeftOut()
+    {
+        ws.Recorded.Environment.Remove("CI");
+        await UsedByTheirTestsAsync();
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["StoreTests"]), ws.Killed("Store.cs", ["FooTests"]), ws.Killed("Sub/Bar.cs", ["BarTests"]))));
+        Change("src/App.Tests.Unit/Helper.cs");
+
+        var outcome = await RetestAsync();
+
+        Tested.Should().Equal("App");
+        Mutated.Should().Equal("**/App/Store.cs");
+        outcome.Lines.TakeLast(5).Should().Equal(
+            $"== a retest, not the scoped run: it rests on the scoped run started 1999-12-31 10:00:05 UTC at {commit}",
+            "retested whole: src/App/Store.cs",
+            "narrowed App.Tests.Unit/Helper.cs to the tests that use it: App.Tests.Unit/FooTests.cs",
+            "App, only tests the changes reach kill a mutant of: App/Store.cs",
+            "nothing else of that run was measured again");
+        ws.Recorded.Runs[^1].Retest!.Support.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASupportFileChangedBefore_CountsWithOneChangedSince_ButNotAlone()
+    {
+        await UsedByTheirTestsAsync();
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["BarTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]), ws.Killed("Sub/Bar.cs", ["StoreTests"]))));
+        await ws.ChangeAsync("src/App.Tests.Unit/Older.cs", "class Older { int o; }");
+        ws.Delete("src/App.Tests.Unit/GoneTests.cs");
+        await ws.ChangeAsync("src/Lib.Tests.Unit/Kit.cs", "class Kit {}");
+        Change("src/App.Tests.Unit/Helper.cs");
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().Equal("**/App/Store.cs");
+        outcome.Output.Should().NotContain("Older.cs");
+    }
+
+    [Fact]
+    public async Task ATestChangedSince_CountsWithASupportFileChangedSince()
+    {
+        await UsedByTheirTestsAsync();
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["StoreTests"]), ws.Killed("Sub/Bar.cs", ["BarTests", "FooTests"]))));
+        Change("src/App.Tests.Unit/Helper.cs", "src/App.Tests.Unit/BarTests.cs");
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().Equal("**/App/Store.cs", "**/App/Sub/Bar.cs");
+        outcome.Lines.Should().Contain("App, without a usable earlier result: App/Store.cs");
+        outcome.Output.Should().NotContain("left out", "the changed test's subject is retested");
+    }
+
+    [Fact]
+    public async Task ATestChangedSince_CountsWithASupportFileChangedBefore()
+    {
+        await UsedByTheirTestsAsync();
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["BarTests"]), ws.Killed("Store.cs", ["BarTests", "FooTests"]))));
+        await ws.ChangeAsync("src/App.Tests.Unit/Older.cs", "class Older { int o; }");
+        Change("src/App.Tests.Unit/FooTests.cs");
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().Equal(["**/App/Store.cs"], "the earlier run measured what the support file alone can weaken");
+        outcome.Lines.Should().Contain("App, only tests the changes reach kill a mutant of: App/Store.cs");
+        outcome.Output.Should().NotContain("without a usable earlier result");
+        outcome.Lines[^1].Should().Be("left out, changed tests whose subject was not retested: src/App.Tests.Unit/FooTests.cs");
+    }
+
+    [Theory]
+    [InlineData("class Older { int o; }")]
+    [InlineData("global using static Older;")]
+    public async Task ATestChangedSince_ThatWeakensNothingWithASupportFileChangedBefore_IsOnlyLeftOut(string older)
+    {
+        await UsedByTheirTestsAsync();
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["FooTests"]), ws.Killed("Store.cs", ["BarTests"]))));
+        await ws.ChangeAsync("src/App.Tests.Unit/Older.cs", older);
+        Change("src/App.Tests.Unit/FooTests.cs");
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().BeEmpty();
+        outcome.Output.Should().NotContain("App, only").And.NotContain("narrowed").And.NotContain("changed test support");
+    }
+
+    [Fact]
+    public async Task ASupportFileThatCannotBeNarrowed_IsLeftOutWithTheReason_AndSoIsOneThatIsNoSource()
+    {
+        await UsedByTheirTestsAsync();
+        await ws.WriteAsync("src/App.Tests.Unit/Fixtures/a.json", "{}");
+        Record(Passed);
+        Change("src/App.Tests.Unit/Fixtures/a.json", "src/App.Tests.Unit/Helper.cs");
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().BeEmpty();
+        outcome.Lines.TakeLast(4).Should().Equal(
+            "retested no file",
+            "test support of App not narrowed: no usable result of an earlier run is recorded for App",
+            "nothing else of that run was measured again",
+            "left out, changed test support: src/App.Tests.Unit/Fixtures/a.json src/App.Tests.Unit/Helper.cs; run scripts/mutation-changed.sh before landing");
+    }
+
+    [Fact]
+    public async Task ASupportFileOtherTestsIncludeToo_IsLeftOut()
+    {
+        await UsedByTheirTestsAsync();
+        await ws.WriteAsync("src/Other.Tests.Unit/Other.Tests.Unit.csproj", "<Project><ItemGroup><None Include=\"../App.Tests.Unit/Helper.cs\" /></ItemGroup></Project>");
+        await ws.WriteAsync("src/Anichron.slnx", "<Solution><Project Path=\"App.Tests.Unit/App.Tests.Unit.csproj\" /><Project Path=\"Other.Tests.Unit/Other.Tests.Unit.csproj\" /></Solution>");
+        Record(Run(Sweep("App", 0, ws.Killed("Foo.cs", ["FooTests"]))));
+        Change("src/App.Tests.Unit/Helper.cs");
+
+        (await RetestAsync()).Lines[^1].Should().StartWith("left out, changed test support: src/App.Tests.Unit/Helper.cs;");
+    }
+
     [Fact]
     public async Task AFileWhoseNameDiffersInCaseFromAnInclude_IsNoTestSupport()
     {
@@ -291,7 +416,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
     [Fact]
     public Task WithoutARecordedRun_ItRefuses() => RefusesAsync(none);
 
-    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "only tests", "failed", "failed with kills", "failed beside", "old record", "old unit tests", "gone"];
+    public static TheoryData<string> Unusable => ["ui", "branch", "base", "no base", "stopped", "tests", "only tests", "failed", "failed with kills", "failed beside", "not all planned", "only tests planned", "old plan", "old record", "old unit tests", "gone"];
 
     [Theory]
     [MemberData(nameof(Unusable))]
@@ -309,6 +434,9 @@ public sealed class MutationRetestTests : IAsyncLifetime
             "failed" => Run(Sweep("App", 1)),
             "failed with kills" => Run(Sweep("App", 1, Killed("src/App/Foo.cs"))),
             "failed beside" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")), Sweep("Other", 1)),
+            "not all planned" => WithSurvivor with { Planned = ["App", "Other"] },
+            "only tests planned" => WithSurvivor with { Steps = [UnitTests(0)], Planned = [] },
+            "old plan" => WithSurvivor with { Planned = null },
             "old record" => Run(Sweep("App", 1, Survived("src/App/Foo.cs")) with { Uncommitted = null }),
             "old unit tests" => WithSurvivor with { Steps = [UnitTests(0) with { Uncommitted = null }, .. WithSurvivor.Steps.Skip(1)] },
             _ => WithSurvivor with { Commit = "90ne" },

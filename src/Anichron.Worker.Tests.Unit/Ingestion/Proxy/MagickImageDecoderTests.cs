@@ -155,6 +155,29 @@ public sealed class MagickImageDecoderTests
         image.Size.Should().Be(new PixelSize(44, 28));
     }
 
+    [Fact]
+    public async Task DecodeAsync_GifWithAByteAfterItsTrailer_DecodesAsync()
+    {
+        using var image = await DecodeAsync([.. EmbeddedFixtures.Read("exif-image.gif"), 0x00]);
+
+        image.Size.Should().Be(new PixelSize(44, 28));
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TiffWhoseSizeAndSamplesAreStoredAsBytes_DecodesAsync()
+    {
+        var tiff = Patched(RgbTiff(8), b =>
+        {
+            foreach (var tag in (ushort[])[256, 257, 277])
+                b[TiffEntry(b, tag) + 2] = 1;
+        });
+
+        using var image = await DecodeAsync(tiff);
+
+        image.Size.Should().Be(new PixelSize(8, 8));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xA0, 0x70, 0x50);
+    }
+
     [Theory]
     [InlineData("iphone-4732.heic", typeof(IncompleteImageException))]
     [InlineData("burst-4386.jpg", typeof(IncompleteImageException))]
@@ -267,6 +290,8 @@ public sealed class MagickImageDecoderTests
     [Theory]
     [InlineData("Read error on strip 5; got 5868 bytes, expected 7800. `TIFFFillStrip' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Requested memory size for StripArray of 80000 is greater than filesize 5868. Memory not allocated. `allocChoppedUpStripArrays' @ error/tiff.c/TIFFErrors/571", true)]
+    [InlineData("Out of memory reading of \"Compression\". `TIFFReadDirEntryOutputErr' @ error/tiff.c/TIFFErrors/571", true)]
+    [InlineData("Error in ZSTD_decompressStream(): Frame requires too much memory for decoding. `ZSTDDecode' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Failed to allocate space for list of custom values. `TIFFReadDirectory' @ error/tiff.c/TIFFErrors/571", false)]
     [InlineData("Out of memory (TIFF structure). `TIFFClientOpen' @ error/tiff.c/TIFFErrors/571", false)]
     [InlineData("No space for LogLuv state block. `LogLuvInitState' @ error/tiff.c/TIFFErrors/571", false)]
@@ -278,10 +303,50 @@ public sealed class MagickImageDecoderTests
         => MagickImageDecoder.BlamesTheFile(new MagickResourceLimitErrorException("cache resources exhausted")).Should().BeFalse();
 
     [Theory]
+    [InlineData("NegativeOrZeroImageSize `AVIF:/tmp/magick-a' @ error/constitute.c/ReadImageInternal/792", true)]
+    [InlineData("UnableToCreateColorTransform `icc' @ error/profile.c/ProfileImage/1457", false)]
+    public void BlamesTheFile_ImageError_OnlyForASizeOfNothing(string message, bool blamed)
+        => MagickImageDecoder.BlamesTheFile(new MagickImageErrorException(message)).Should().Be(blamed);
+
+    [Theory]
+    [InlineData("ColorspaceColorProfileMismatch `icc' @ error/profile.c/ProfileImage/1102", true)]
+    [InlineData("UnableToCreateColorTransform `icc' @ error/profile.c/ProfileImage/1457", true)]
+    [InlineData("NegativeOrZeroImageSize `' @ error/image.c/SetImageExtent/2690", false)]
+    public void BlamesTheProfile_OnlyForAProfileThatCannotBeApplied(string message, bool blamed)
+        => MagickImageDecoder.BlamesTheProfile(new MagickImageErrorException(message)).Should().Be(blamed);
+
+    [Fact]
+    public Task DecodeAsync_TiffTagWithADamagedCount_ThrowsUnreadableAsync()
+        => ShouldBeBlamedAsync(
+            Patched(RgbTiff(8), tiff => BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(TiffEntry(tiff, 259) + 4), 0x20000000)),
+            "Out of memory reading of \"Compression\"*");
+
+    [Fact]
+    public async Task DecodeAsync_ZstdTiffWithADamagedWindowSize_ThrowsUnreadableAsync()
+    {
+        using var source = new MagickImage(new MagickColor("#A07050"), 8, 8);
+        source.Settings.Compression = CompressionMethod.Zstd;
+        var tiff = Patched(source.ToByteArray(MagickFormat.Tiff), b => b[b.AsSpan().IndexOf(Convert.FromHexString("28B52FFD")) + 5] = 0xFF);
+
+        await ShouldBeBlamedAsync(tiff, "*Frame requires too much memory for decoding*");
+    }
+
+    [Fact]
+    public Task DecodeAsync_AvifWhosePictureHasNoSize_ThrowsUnreadableAsync()
+        => ShouldBeBlamedAsync(Patched(EmbeddedFixtures.Read("exif-image.avif"), b => b[328] = 0), "NegativeOrZeroImageSize*");
+
+    private static async Task ShouldBeBlamedAsync(byte[] original, string message)
+    {
+        var act = () => DecodeAsync(original);
+
+        (await act.Should().ThrowAsync<UnreadableImageException>().WithMessage(message)).Which.InnerException.Should().NotBeNull();
+    }
+
+    [Theory]
     [InlineData("FFD8FFD9")]
     [InlineData("FFD800FFD9")]
     [InlineData("89504E470D0A1A0A0000000049454E44AE426082")]
-    [InlineData("474946383961003B")]
+    [InlineData("474946383961010001000000003B")]
     [InlineData("424D0600000000")]
     [InlineData("49492A0000000000")]
     [InlineData("524946460400000057454250")]
@@ -379,6 +444,67 @@ public sealed class MagickImageDecoderTests
         image.Pixels.ColorSpace.Should().Be(ColorSpace.sRGB);
         image.Pixels.ProfileNames.Should().BeEmpty();
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xA0, 0x70, 0x50);
+    }
+
+    // ==========================================================================
+    // A colour profile that cannot be applied
+    // ==========================================================================
+
+    private static byte[] RgbJpeg()
+    {
+        using var source = new MagickImage(new MagickColor("#3060C0"), 8, 8);
+        source.SetProfile(ColorProfiles.AdobeRGB1998);
+        source.Quality = 100;
+        return source.ToByteArray(MagickFormat.Jpeg);
+    }
+
+    private static byte[] WithProfilePart(byte[] jpeg, int offset, ReadOnlySpan<byte> part)
+    {
+        var profile = jpeg.AsSpan().IndexOf("ICC_PROFILE\0"u8) + 14;
+        part.CopyTo(jpeg.AsSpan(profile + offset));
+        return jpeg;
+    }
+
+    [Theory]
+    [InlineData(36, "none")]
+    [InlineData(12, "link")]
+    public async Task DecodeAsync_RgbJpegWhoseProfileCannotBeApplied_DecodesWithoutAProfileAsync(int offset, string part)
+    {
+        var jpeg = WithProfilePart(RgbJpeg(), offset, Encoding.ASCII.GetBytes(part));
+
+        using var image = await DecodeAsync(jpeg);
+
+        image.Pixels.ProfileNames.Should().BeEmpty();
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0x30, 0x60, 0xC0);
+    }
+
+    [Theory]
+    [InlineData(36, "none")]
+    [InlineData(128, "\0\0\0\0")]
+    public async Task DecodeAsync_CmykJpegWhoseProfileCannotBeApplied_ComesOutInSrgbAsOneWithoutAProfileAsync(int offset, string part)
+    {
+        var jpeg = WithProfilePart(CmykJpeg(tagged: true), offset, Encoding.ASCII.GetBytes(part));
+        using var untagged = new MagickImage(CmykJpeg(tagged: true));
+        untagged.RemoveProfile("icc");
+
+        using var image = await DecodeAsync(jpeg);
+        using var expected = await DecodeAsync(untagged.ToByteArray(MagickFormat.Jpeg));
+
+        image.Pixels.ColorSpace.Should().Be(ColorSpace.sRGB);
+        image.Pixels.ProfileNames.Should().BeEmpty();
+        var colour = TestImages.ColourAt(expected.Pixels, 4, 4);
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), colour.R, colour.G, colour.B);
+    }
+
+    [Fact]
+    public void Upright_FileItCannotRead_DisposesTheImage()
+    {
+        var empty = new MagickImage();
+
+        var act = () => MagickImageDecoder.Upright(new UprightImage(empty), new BarePicture([1, 2]), new MagickReadSettings());
+
+        act.Should().Throw<MagickException>();
+        FluentActions.Invoking(() => empty.Width).Should().Throw<ObjectDisposedException>();
     }
 
     [Fact]
@@ -586,6 +712,111 @@ public sealed class MagickImageDecoderTests
     }
 
     // ==========================================================================
+    // Metadata
+    // ==========================================================================
+
+    private static byte[] WithMetadata(MagickFormat format, uint width, uint height, ushort orientation = 6)
+    {
+        using var image = TestImages.Marked(width, height);
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, orientation);
+        exif.SetValue(ExifTag.Make, "camera");
+        image.SetProfile(exif);
+        image.SetProfile(new XmpProfile(Encoding.ASCII.GetBytes(PngParts.Xmp(orientation))));
+        image.SetProfile(ColorProfiles.AppleRGB);
+        image.SetArtifact("tiff:artist", "alice");
+        image.Orientation = (Orientation)orientation;
+        return image.ToByteArray(format);
+    }
+
+    private static string[] MetadataOf(IMagickImage<byte> image)
+        => [.. image.AttributeNames.Where(name => name.StartsWith("exif:", StringComparison.Ordinal) || name.StartsWith("xmp:", StringComparison.Ordinal) || name is "tiff:Orientation" or "tiff:artist")];
+
+    [Theory]
+    [InlineData(MagickFormat.Jpeg)]
+    [InlineData(MagickFormat.Png)]
+    [InlineData(MagickFormat.WebP)]
+    [InlineData(MagickFormat.Tiff)]
+    [InlineData(MagickFormat.Avif)]
+    public async Task DecodeAsync_PictureWithMetadata_HandsMagickOnlyItsProfileAndTurnsItOnceAsync(MagickFormat format)
+    {
+        var original = WithMetadata(format, 64, 32);
+        using var untouched = new MagickImage(original, format);
+        MetadataOf(untouched).Should().NotBeEmpty();
+
+        using var image = await DecodeAsync(original);
+
+        MetadataOf(image.Pixels).Should().BeEmpty();
+        image.Pixels.ProfileNames.Should().BeEquivalentTo("icc");
+        image.Size.Should().Be(new PixelSize(32, 64));
+        TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopRight);
+    }
+
+    [Theory]
+    [InlineData(MagickFormat.Jpeg)]
+    [InlineData(MagickFormat.WebP)]
+    public async Task DecodeAsync_OrientationOfNoMeaning_LeavesThePictureAsItIsAsync(MagickFormat format)
+    {
+        using var image = await DecodeAsync(WithMetadata(format, 64, 32, orientation: 9));
+
+        image.Size.Should().Be(new PixelSize(64, 32));
+        TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopLeft);
+    }
+
+    private static byte[] WithPhotoshopProfile(byte[] jpeg, byte[] profile)
+    {
+        byte[] block = [.. "Photoshop 3.0\0"u8, .. PngParts.Photoshop(1039, profile)];
+        return [.. jpeg[..2], 0xFF, 0xED, (byte)((block.Length + 2) >> 8), (byte)(block.Length + 2), .. block, .. jpeg[2..]];
+    }
+
+    [Fact]
+    public async Task DecodeAsync_PhotoshopBlockWhoseProfileCannotBeApplied_DecodesWithoutAProfileAsync()
+    {
+        using var source = new MagickImage(new MagickColor("#3060C0"), 8, 8) { Quality = 100 };
+        var profile = ColorProfiles.AdobeRGB1998.ToByteArray();
+        "none"u8.CopyTo(profile.AsSpan(36));
+
+        using var image = await DecodeAsync(WithPhotoshopProfile(source.ToByteArray(MagickFormat.Jpeg), profile));
+
+        image.Pixels.ProfileNames.Should().BeEmpty();
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0x30, 0x60, 0xC0);
+    }
+
+    [Theory]
+    [InlineData(false, "Adobe RGB (1998)")]
+    [InlineData(true, "Apple RGB")]
+    public async Task DecodeAsync_ColourProfileInAPhotoshopBlock_IsCarriedUnlessThePictureHasItsOwnAsync(bool ownProfile, string expected)
+    {
+        using var source = TestImages.Marked(16, 8);
+        if (ownProfile)
+            source.SetProfile(ColorProfiles.AppleRGB);
+        var plain = source.ToByteArray(MagickFormat.Jpeg);
+        var original = WithPhotoshopProfile(plain, ColorProfiles.AdobeRGB1998.ToByteArray());
+
+        using var image = await DecodeAsync(original);
+
+        image.Pixels.GetColorProfile()!.Description.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_GifWithXmp_HandsMagickNoneOfItAsync()
+    {
+        using var source = TestImages.Marked(16, 8);
+        var plain = source.ToByteArray(MagickFormat.Gif);
+        var firstBlock = 13 + (3 * (2 << (plain[10] & 0x07)));
+        byte[] resource = [.. PngParts.Photoshop(1060, Encoding.ASCII.GetBytes(PngParts.Xmp(6).PadRight(400)))];
+        byte[] extension = [0x21, 0xFF, 11, .. "MGK8BIM0000"u8, .. resource.Chunk(255).SelectMany(block => (byte[])[(byte)block.Length, .. block]), 0];
+        byte[] original = [.. plain[..firstBlock], .. extension, .. plain[firstBlock..]];
+        using var untouched = new MagickImage(original, MagickFormat.Gif);
+        untouched.ProfileNames.Should().NotBeEmpty();
+
+        using var image = await DecodeAsync(original);
+
+        MetadataOf(image.Pixels).Should().BeEmpty();
+        TestImages.MarkedCorner(image.Pixels).Should().Be(Corner.TopLeft);
+    }
+
+    // ==========================================================================
     // A PNG's text
     // ==========================================================================
 
@@ -627,7 +858,7 @@ public sealed class MagickImageDecoderTests
 
         using var image = await DecodeAsync(PngWith(afterPixels, PngParts.Text("Software", "a"), exif, PngParts.Text("Comment", "b")), Preview);
 
-        TextChunksMagickSaw(image).Should().StartWith("1 ");
+        TextChunksMagickSaw(image).Should().BeNull();
         image.Size.Should().Be(new PixelSize(8, 12));
         ShouldBeClose(TestImages.ColourAt(image.Pixels, 4, 4), 0xCF, 0xB7, 0xA7);
     }
@@ -963,30 +1194,31 @@ public sealed class MagickImageDecoderTests
     }
 
     [Theory]
-    [InlineData("burst-4386.jpg", 400 * 300 * 9)]
-    [InlineData("exif-image.png", 40 * 24 * 12)]
-    [InlineData("exif-image.bmp", 36 * 20 * 9)]
-    [InlineData("exif-image.gif", 44 * 28 * 6)]
-    [InlineData("exif-image.webp", 52 * 30 * 9)]
-    [InlineData("iphone-4732.heic", 4032 * 3024 * 13)]
-    [InlineData("exif-image.avif", 60 * 44 * 26)]
-    public Task DecodeAsync_PictureOfEachFormat_ReservesItsFileAndItsPixelsAsync(string fixture, long pixelBytes)
+    [InlineData("burst-4386.jpg", 57_882, 400 * 300 * 9)]
+    [InlineData("exif-image.png", 119, 40 * 24 * 12)]
+    [InlineData("exif-image.bmp", 2_214, 36 * 20 * 9)]
+    [InlineData("exif-image.gif", 946 + 927, 44 * 28 * 6)]
+    [InlineData("exif-image.webp", 84, 52 * 30 * 9)]
+    [InlineData("iphone-4732.heic", 2_516_054 * 2, 4032 * 3024 * 13)]
+    [InlineData("exif-image.avif", 542 * 2, 60 * 44 * 26)]
+    public Task DecodeAsync_PictureOfEachFormat_ReservesItsFileAnyBareCopyAndItsPixelsAsync(string fixture, long fileBytes, long pixelBytes)
     {
         var original = EmbeddedFixtures.Read(fixture);
 
-        return ShouldReserveUntilDisposedAsync(original, original.Length + pixelBytes);
+        return ShouldReserveUntilDisposedAsync(original, fileBytes + pixelBytes);
     }
 
     [Fact]
-    public Task DecodeAsync_ScaledJpeg_ReservesForItsFullSizeAsync()
+    public async Task DecodeAsync_ScaledJpeg_ReservesForItsFullSizeAsync()
     {
-        var original = TestImages.MarkedJpegWithOrientation(1, 960, 640);
+        using var source = new MagickImage(MagickColors.CornflowerBlue, 960, 640);
+        var original = source.ToByteArray(MagickFormat.Jpeg);
 
-        return ShouldReserveUntilDisposedAsync(original, original.Length + (960 * 640 * 9), Thumbnail);
+        await ShouldReserveUntilDisposedAsync(original, original.Length + (960 * 640 * 9), Thumbnail);
     }
 
     [Fact]
-    public Task DecodeAsync_PngWhoseTextIsCut_ReservesForTheFileAndItsCutCopyAsync()
+    public Task DecodeAsync_PngWhoseTextIsCut_ReservesForTheFileAndItsBareCopyAsync()
     {
         var original = PngWith(false, PngParts.Text("Comment", new string('A', 5000)));
         const int textChunk = 4 + 4 + 8 + 5000 + 4;
@@ -1010,7 +1242,7 @@ public sealed class MagickImageDecoderTests
     {
         var original = RgbTiff((uint)bits, rowsPerStrip: rowsPerStrip);
 
-        return ShouldReserveUntilDisposedAsync(original, original.Length + stripBytes + (8 * 8 * 10));
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + stripBytes + (8 * 8 * 10));
     }
 
     [Fact]
@@ -1021,7 +1253,7 @@ public sealed class MagickImageDecoderTests
         source.Settings.SetDefine(MagickFormat.Tiff, "tile-geometry", "64x512");
         var original = source.ToByteArray(MagickFormat.Tiff);
 
-        await ShouldReserveUntilDisposedAsync(original, original.Length + (200 * 512 * 3) + (200 * 512 * 10));
+        await ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (200 * 512 * 3) + (200 * 512 * 10));
     }
 
     private static async Task<Task<UprightImage>> DecodeAfterTheMemoryIsReturnedAsync(PictureMemory memory, byte[] original, CancellationTokenSource? giveUp = null)

@@ -4,10 +4,6 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
-    private const byte markerPrefix = 0xFF;
-    private const byte endOfImage = 0xD9;
-    private const byte gifTrailer = 0x3B;
-
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
     {
         var more = true;
@@ -17,36 +13,19 @@ internal static class ImageCompleteness
 
     public static void EnsureJpeg(ReadOnlySpan<byte> jpeg)
     {
-        var rest = jpeg[2..];
-        while (true)
+        var rest = jpeg[JpegSegment.SignatureLength..];
+        while (JpegSegment.TryTake(ref rest, out var marker, out _, out _))
         {
-            var prefix = rest.IndexOf(markerPrefix);
-            if (prefix < 0)
-                throw JpegEndsEarly();
-
-            rest = rest[(prefix + 1)..];
-            var code = rest.IndexOfAnyExcept(markerPrefix);
-            if (code < 0)
-                throw JpegEndsEarly();
-
-            var marker = rest[code];
-            rest = rest[(code + 1)..];
-            if (marker == endOfImage)
+            if (marker == JpegSegment.EndOfImage)
                 return;
-            if (marker is 0x00 or 0x01 or (>= 0xD0 and <= 0xD7))
-                continue;
-
-            rest = rest[Math.Min(SegmentLength(rest), rest.Length)..];
         }
-    }
 
-    private static ushort SegmentLength(ReadOnlySpan<byte> segment)
-        => BinaryPrimitives.TryReadUInt16BigEndian(segment, out var length) ? length : (ushort)0;
+        throw JpegEndsEarly();
+    }
 
     public static void EnsureWebp(ReadOnlySpan<byte> webp)
     {
-        var size = BinaryPrimitives.ReadUInt32LittleEndian(webp[4..]);
-        if ((ulong)size + 8 > (ulong)webp.Length)
+        if (WebpChunk.DeclaredLength(webp) > (ulong)webp.Length)
             throw WebpEndsEarly();
     }
 
@@ -64,8 +43,26 @@ internal static class ImageCompleteness
 
     public static void EnsureGif(ReadOnlySpan<byte> gif)
     {
-        if (gif[^1] != gifTrailer)
-            throw GifEndsEarly();
+        var at = GifBlock.First(gif);
+        while (at < gif.Length)
+        {
+            switch (gif[at])
+            {
+                case GifBlock.Trailer:
+                    return;
+                case GifBlock.Extension:
+                    at = GifBlock.AfterExtension(gif, at);
+                    break;
+                case GifBlock.Picture:
+                    at = GifBlock.AfterPicture(gif, at);
+                    break;
+                default:
+                    at++;
+                    break;
+            }
+        }
+
+        throw GifEndsEarly();
     }
 
     public static void EnsureBmp(ReadOnlySpan<byte> bmp)

@@ -4,7 +4,6 @@ using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Anichron.API.Services;
 
@@ -49,7 +48,7 @@ public sealed partial class BootstrapSeeder(
             await unitOfWork.SaveChangesAsync(ct);
             TemporaryPasswordLog.Issued(logger, user.Username, temporaryPassword);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             Log.BootstrapAdminAlreadyExists(logger, ex);
         }

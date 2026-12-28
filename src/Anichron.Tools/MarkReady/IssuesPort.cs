@@ -18,7 +18,7 @@ internal sealed class IssuesPort(GhCli gh) : IIssues
             issue.Title,
             issue.Body,
             [.. issue.Labels.Select(label => label.Name)],
-            [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, comment.AuthorAssociation == OwnerAssociation, comment.Body))]);
+            [.. issue.Comments.Select(comment => new IssueViewComment(comment.Author?.Login, CountedWords.OfComment(comment.AuthorAssociation), comment.Body))]);
     }
 
     public async Task<bool> LabelExistsAsync(string label, CancellationToken ct)

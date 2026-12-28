@@ -1,16 +1,10 @@
 using Anichron.API.Security;
 using Anichron.API.Services;
-using Anichron.API.Services.Admin;
-using Anichron.API.Settings;
-using Anichron.Core;
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
-using Anichron.Core.Work;
 using Anichron.Testing.Domain;
 using Anichron.Testing.Time;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using NSubstitute;
 
 namespace Anichron.Tests.Integration.Identity;
 
@@ -190,13 +184,13 @@ public sealed class SessionLockTests(PostgresServer server)
     private static async Task<ServiceResult<AuthTokens, IRefreshError>> RefreshAsync(string connectionString, string refreshToken, Instant? at = null)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return await TokenService(db, at).RefreshAsync(refreshToken, Ct);
+        return await SessionServices.Tokens(db, at ?? Now).RefreshAsync(refreshToken, Ct);
     }
 
     private static async Task<ServiceResult<AuthTokens, ILoginError>> LoginAsync(string connectionString, string name)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return await AuthService(db).LoginAsync(name, OldPassphrase, Ct);
+        return await Services(db).Auth.LoginAsync(name, OldPassphrase, Ct);
     }
 
     private static async Task<string> SignInAsync(string connectionString, string name)
@@ -207,25 +201,20 @@ public sealed class SessionLockTests(PostgresServer server)
         await using var db = PostgresServer.Context(connectionString);
         var (stamp, _, _) = (await new EfUserRepository(db).FindAccessAsync(userId, Ct))!.Value;
         var token = new AccessToken(userId, stamp, Now, IsAdmin: false, MustChangePassword: false);
-        var changed = await AuthService(db).ChangePasswordAsync(token, OldPassphrase, NewPassphrase, Ct);
+        var changed = await Services(db).Auth.ChangePasswordAsync(token, OldPassphrase, NewPassphrase, Ct);
         return changed.Match(tokens => tokens.RefreshToken, error => throw new InvalidOperationException($"{error}"));
     }
 
     private static async Task<string?> ResetAsync(string connectionString, Guid userId)
     {
         await using var db = PostgresServer.Context(connectionString);
-        return await new PasswordResetService(
-            new EfUserRepository(db), Clock(Now), Guids(), new PlainHasher(), new EfRefreshTokenRepository(db), new EfSignInFailures(db))
-            .ResetAsync(userId, Ct);
+        return await Services(db).PasswordReset.ResetAsync(userId, Ct);
     }
 
     private static async Task SetDisabledAsync(string connectionString, Guid userId, bool isDisabled)
     {
         await using var db = PostgresServer.Context(connectionString);
-        var updated = await new AdminUserService(
-            new EfUserRepository(db), Clock(Now), Guids(), new EfRefreshTokenRepository(db),
-            Substitute.For<IPasswordResetService>(), Substitute.For<IUserStopper>())
-            .UpdateAsync(Guid.NewGuid(), userId, isAdmin: null, isDisabled, Ct);
+        var updated = await Services(db).AdminUsers.UpdateAsync(Guid.NewGuid(), userId, isAdmin: null, isDisabled, Ct);
         updated.IsSuccess.Should().BeTrue();
     }
 
@@ -238,33 +227,7 @@ public sealed class SessionLockTests(PostgresServer server)
         return user.Id;
     }
 
-    private static AuthService AuthService(AnichronDbContext db)
-    {
-        var validator = Substitute.For<IRegistrationValidator>();
-        validator.ValidatePasswordAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((PasswordRejected?)null);
-        return new AuthService(
-            new EfUserRepository(db), new EfInviteRepository(db), db, Clock(Now), Guids(), new PlainHasher(), validator,
-            TokenService(db), new EfRefreshTokenRepository(db), new EfSignInFailures(db), Substitute.For<ILoginResponseFloor>());
-    }
-
-    private static TokenService TokenService(AnichronDbContext db, Instant? at = null) => new(
-        new EfUserRepository(db), new EfRefreshTokenRepository(db), Clock(at ?? Now), Guids(),
-        Options.Create(new JwtSettings { AccessTokenMinutes = 1, RefreshTokenDays = 30 }),
-        Substitute.For<IJwtFactory>());
-
-    private static IClock Clock(Instant at)
-    {
-        var clock = Substitute.For<IClock>();
-        clock.GetCurrentInstant().Returns(at);
-        return clock;
-    }
-
-    private static IGuidFactory Guids()
-    {
-        var guids = Substitute.For<IGuidFactory>();
-        guids.NewGuid().Returns(_ => Guid.NewGuid());
-        return guids;
-    }
+    private static SessionServices Services(AnichronDbContext db) => new(db, Now, new PlainHasher());
 
     /// <summary>Grants every reservation at once; a hash is its passphrase behind a prefix.</summary>
     private sealed class PlainHasher : IPasswordHasher, IPasswordHashing

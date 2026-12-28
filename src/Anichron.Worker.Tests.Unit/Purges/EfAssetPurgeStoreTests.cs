@@ -18,7 +18,7 @@ public sealed class EfAssetPurgeStoreTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await db.DisposeAsync();
 
-    private async Task<MediaAsset> AssetAsync(Guid configId, bool softDeleted, string? proxyPath = null)
+    private async Task<MediaAsset> AssetAsync(Guid configId, bool softDeleted)
     {
         var asset = new MediaAsset
         {
@@ -30,8 +30,6 @@ public sealed class EfAssetPurgeStoreTests : IAsyncDisposable
             IsSoftDeleted = softDeleted,
         };
         db.MediaAssets.Add(asset);
-        if (proxyPath is not null)
-            db.ProxyFiles.Add(new ProxyFile { Id = Guid.NewGuid(), AssetId = asset.Id, ProxyPath = proxyPath });
         await db.SaveChangesAsync(Ct);
         return asset;
     }
@@ -47,14 +45,5 @@ public sealed class EfAssetPurgeStoreTests : IAsyncDisposable
         var present = await Store.CountPresentAsync(ConfigId, [active.Id, softDeleted.Id, otherConfigs.Id, Guid.NewGuid()], Ct);
 
         present.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task IsReferencedAsync_PathOfASoftDeletedRow_IsReferencedAsync()
-    {
-        await AssetAsync(ConfigId, softDeleted: true, proxyPath: "ab/x/thumbnail.jpg");
-
-        (await Store.IsReferencedAsync("ab/x/thumbnail.jpg", Ct), await Store.IsReferencedAsync("ab/y/thumbnail.jpg", Ct))
-            .Should().Be((true, false));
     }
 }

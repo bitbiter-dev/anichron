@@ -18,11 +18,6 @@ internal interface IProxyOrphanStore
     /// <param name="ct">Cancels the read.</param>
     Task<IReadOnlySet<string>> ReferencedUnderAsync(string shard, CancellationToken ct);
 
-    /// <summary>Whether any <see cref="ProxyFile"/> row, a soft-deleted asset's included, references the path.</summary>
-    /// <param name="proxyPath">A path relative to the proxy root.</param>
-    /// <param name="ct">Cancels the read.</param>
-    Task<bool> IsReferencedAsync(string proxyPath, CancellationToken ct);
-
     /// <summary>Adds the orphans to the sweep's report, skipping paths it already holds.</summary>
     /// <param name="sweepId">The sweep's work item.</param>
     /// <param name="orphans">The orphans found.</param>
@@ -51,9 +46,6 @@ internal sealed class EfProxyOrphanStore(AnichronDbContext db, IGuidFactory guid
 {
     public async Task<IReadOnlySet<string>> ReferencedUnderAsync(string shard, CancellationToken ct)
         => (await ReferencedUnderQuery(db, shard).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
-
-    public Task<bool> IsReferencedAsync(string proxyPath, CancellationToken ct)
-        => db.ProxyFiles.IgnoreQueryFilters().AnyAsync(p => p.ProxyPath == proxyPath, ct);
 
     // Stryker disable all
     public async Task RecordAsync(Guid sweepId, IReadOnlyList<FoundOrphan> orphans, CancellationToken ct)

@@ -5,9 +5,9 @@ namespace Anichron.Core.Data;
 
 public static class UniqueViolations
 {
+    public static bool IsUniqueViolation(this DbUpdateException ex)
+        => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
     public static bool IsUniqueViolation(this DbUpdateException ex, string indexName)
-    {
-        var postgres = ex.InnerException as PostgresException;
-        return postgres?.SqlState == PostgresErrorCodes.UniqueViolation && postgres.ConstraintName == indexName;
-    }
+        => ex.IsUniqueViolation() && ((PostgresException)ex.InnerException!).ConstraintName == indexName;
 }

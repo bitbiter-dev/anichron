@@ -14,13 +14,22 @@ runner="$work/a runner"
 printf '#!/usr/bin/env bash\nprintf "runner"; printf " <%%s>" "$@"; echo; exit 4\n' >"$runner"
 chmod +x "$runner"
 
+back="$work/back"
+cat >"$back" <<'EOF'
+#!/usr/bin/env bash
+[ ! -e "$0.called" ] || { echo 'called again'; exit 9; }
+: >"$0.called"
+exec "scripts/$script" "$@"
+EOF
+chmod +x "$back"
+
 run_in() { (cd "$1" && shift && "scripts/$script" "$@"); }
 run() { run_in "$repo" "$@"; }
 run_in_place() { (export ANICHRON_MUTATION_HERE=1; run "$@"); }
 
 # hands_over <script> <its key> <the other script's key> <how the tool gets its name>
 hands_over() {
-  script="$1"
+  export script="$1"
   local key="$2" other="$3" tool="$4"
   repo="$work/$script-repo"
   git init -q "$repo"
@@ -40,7 +49,11 @@ hands_over() {
   assert_output '--print stays here' 3 "tool $tool <--all> <--print>" run --all --print
   assert_output '--matrix stays here' 3 "tool $tool <--matrix>" run --matrix
   assert_exit '--help stays here' 0 "Usage: scripts/$script" run --help
-  assert_output 'a runner can have the run done here' 3 "tool $tool <--all>" run_in_place --all
+  assert_output 'a run kept here does not go to the runner' 3 "tool $tool <--all>" run_in_place --all
+  git -C "$repo" config "$key" "$back"
+  assert_output 'a runner can have the run done here' 3 "tool $tool <--all>" run --all
+  rm -f "$back.called"
+  git -C "$repo" config "$key" "$runner"
 
   git -C "$repo" -c user.name=mira -c user.email=mira@example.com commit -q --allow-empty -m base
   git -C "$repo" worktree add -q "$work/$script-other"

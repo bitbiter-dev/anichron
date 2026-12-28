@@ -1,0 +1,135 @@
+{
+  "id": "browser-floor",
+  "name": "Browser floor",
+  "summary": "Every screen in the oldest iOS Safari the app supports. Run scripts/floor-simulator.sh first: it opens the testbed in the simulator. On each step's screen, Web Inspector (the simulator's entry in the Mac Safari's Develop menu) shows no page error. When the menu lists no page, wait a few minutes after the start, then close Safari in the simulator and reopen it.",
+  "startIn": "Signed out, on the testbed in the anichron-floor simulator's Safari",
+  "tapAround": "Go through the app as mira: open stories, videos and bursts, scroll the lists, change settings.",
+  "setup": [["scratch"], ["hide", "mira", "25"], ["delete"]],
+  "devices": ["ios-floor-simulator"],
+  "refs": ["#1246"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Signed out, open /login and sign in as mira.",
+      "checks": [
+        { "id": "browser-floor.login", "see": "The title, the form and its button show, and the sign-in works." },
+        { "id": "browser-floor.login-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, scroll Home.",
+      "checks": [
+        { "id": "browser-floor.home", "see": "Today's card shows with its picture, and the recent days' circles, and it scrolls." },
+        { "id": "browser-floor.home-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open /day/ with the date of the `photo-formats` case from the address bar.",
+      "checks": [
+        { "id": "browser-floor.day", "see": "Its story plays, every photo showing." },
+        { "id": "browser-floor.day-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open the `burst` case's day, tap the burst's pill, swipe and tap Return to story.",
+      "checks": [
+        { "id": "browser-floor.burst", "see": "Its frames open and swipe, and Return to story closes them." },
+        { "id": "browser-floor.burst-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open the `video-sound` case's day and tap the speaker button.",
+      "checks": [
+        { "id": "browser-floor.video", "see": "The video plays, and the button turns its sound on." },
+        { "id": "browser-floor.video-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open Settings.",
+      "checks": [
+        { "id": "browser-floor.settings", "see": "The greeting, the three library stacks with their pictures, and each setting on its glassy band show." },
+        { "id": "browser-floor.settings-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, choose Light, then Dark, then Light in Settings, and System at the end.",
+      "refs": ["#1378"],
+      "checks": [
+        { "id": "browser-floor.theme-changes", "see": "At each choice the whole page changes at once, its coloured backdrop and any badge on the stacks included." },
+        { "id": "browser-floor.theme-readable", "see": "Every text stays readable." }
+      ]
+    },
+    {
+      "do": "As mira, open Settings, Animations, and tap each replay button.",
+      "checks": [
+        { "id": "browser-floor.animations", "see": "The three switches show, and each preview plays." },
+        { "id": "browser-floor.animations-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open Settings, Account, Change password, and leave it without saving.",
+      "checks": [
+        { "id": "browser-floor.password", "see": "The form shows." },
+        { "id": "browser-floor.password-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open Hidden and one of its memories.",
+      "checks": [
+        { "id": "browser-floor.hidden", "see": "The memories show in a grid, and the one opens in the viewer." },
+        { "id": "browser-floor.hidden-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open Removed and one of its memories.",
+      "checks": [
+        { "id": "browser-floor.removed", "see": "Each memory shows with its picture and reason, and the one opens in the viewer." },
+        { "id": "browser-floor.removed-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As mira, open Undated and one of its memories.",
+      "checks": [
+        { "id": "browser-floor.undated", "see": "The memories show in a grid, and the one opens in the viewer." },
+        { "id": "browser-floor.undated-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "Sign out and sign in as admin.",
+      "checks": [
+        { "id": "browser-floor.admin", "see": "Admin shows the library's size, the Workers' counts and People." },
+        { "id": "browser-floor.admin-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As admin, tap Add a person and create scratch.",
+      "setup": [["scratch"]],
+      "checks": [
+        { "id": "browser-floor.new-user", "see": "The form shows, then scratch's temporary password." },
+        { "id": "browser-floor.new-user-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As admin, open mira's screen from People.",
+      "checks": [
+        { "id": "browser-floor.user", "see": "The account and its Storage show, with nothing cut off." },
+        { "id": "browser-floor.user-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As admin, open Work queue and one of its items.",
+      "checks": [
+        { "id": "browser-floor.work-items", "see": "Workers, the running and finished items and Schedules show, and the item opens with its result." },
+        { "id": "browser-floor.work-items-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "As admin, reset scratch's password, sign out, sign in as scratch with the temporary one and save a new one.",
+      "setup": [["scratch-user"]],
+      "checks": [
+        { "id": "browser-floor.change-password", "see": "Choose a new password shows, and saving shows Home." },
+        { "id": "browser-floor.change-password-dark", "see": "It looks right in dark too.", "needs": "dark" }
+      ]
+    }
+  ]
+}

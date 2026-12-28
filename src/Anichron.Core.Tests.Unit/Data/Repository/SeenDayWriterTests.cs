@@ -108,23 +108,11 @@ public sealed class SeenDayWriterTests
             .Should().BeEquivalentTo([July14.PlusYears(-1), July14]);
     }
 
-    private sealed class ConcurrentFirstWrite(Library library, string constraintName) : SaveChangesInterceptor
-    {
-        private bool lost;
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (lost)
-                return result;
-
-            lost = true;
-            await using var other = new AnichronDbContext(library.Options);
-            other.SeenDays.Add(new SeenDay { UserId = library.Mira.Id, Date = July14, SeenAt = Instant.FromUtc(2026, 7, 14, 6, 0) });
-            await other.SaveChangesAsync(cancellationToken);
-            throw DatabaseErrors.UniqueViolation(constraintName);
-        }
-    }
+    private static ConcurrentFirstWrite LosingTo(Library library, string constraintName)
+        => new(
+            library.Options,
+            () => new SeenDay { UserId = library.Mira.Id, Date = July14, SeenAt = Instant.FromUtc(2026, 7, 14, 6, 0) },
+            constraintName);
 
     [Fact]
     public async Task MarkSeenAsync_LosingTheFirstWriteRace_KeepsTheWinnersRow()
@@ -132,7 +120,7 @@ public sealed class SeenDayWriterTests
         await using var library = new Library();
         await library.SeedAsync();
 
-        await library.MarkSeenAsync(library.Mira, July14, new ConcurrentFirstWrite(library, SeenDayKeyNames.OnePerUserAndDate));
+        await library.MarkSeenAsync(library.Mira, July14, LosingTo(library, SeenDayKeyNames.OnePerUserAndDate));
 
         (await library.StoredAsync()).Should().ContainSingle()
             .Which.SeenAt.Should().Be(Instant.FromUtc(2026, 7, 14, 6, 0));
@@ -143,7 +131,7 @@ public sealed class SeenDayWriterTests
     {
         await using var library = new Library();
         await library.SeedAsync();
-        var race = new ConcurrentFirstWrite(library, SeenDayKeyNames.OnePerUserAndDate);
+        var race = LosingTo(library, SeenDayKeyNames.OnePerUserAndDate);
 
         await library.MarkSeenAsync(library.Mira, [July14, July14.PlusDays(1)], race);
 
@@ -156,7 +144,7 @@ public sealed class SeenDayWriterTests
         await using var library = new Library();
         await library.SeedAsync();
 
-        var mark = () => library.MarkSeenAsync(library.Mira, July14, new ConcurrentFirstWrite(library, "ix_some_other_index"));
+        var mark = () => library.MarkSeenAsync(library.Mira, July14, LosingTo(library, "ix_some_other_index"));
 
         await mark.Should().ThrowAsync<DbUpdateException>();
     }

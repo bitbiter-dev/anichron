@@ -18,7 +18,7 @@ The argument is a report file; `tools/hands-on/README.md` says where it lies, it
 Each result is a **finding**, a **listed skip**, or neither:
 
 - **Finding:** every `issue` (`seen`, `expected`), every `note`, and every "anything else?" entry (id `<area>.anything-else`). A check's `blocking` makes its `issue`, or its skip that couldn't be done, a **blocking** finding; everything else is **anytime** until the grilling says otherwise.
-- **Listed skip:** every `skip`, with its `reason` or "no reason given". A skipped area (`tools/hands-on/README.md`, `shownAt`) is listed once. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
+- **Listed skip:** every `skip`, with its `reason` or "no reason given". A skipped area or condition (`tools/hands-on/README.md`, `shownAt`) is listed once. A skip whose reason says the check couldn't be done (a broken precondition, a missing device or tool, a step that failed) is also a finding.
 - `ok` is neither.
 
 A finding's build is its result's (`tools/hands-on/README.md`, `knobs`, `build`), "unknown" when that is `null`.
@@ -27,13 +27,13 @@ Number the findings F1, F2, … in report order. For each finding, resolve its `
 
 ## 2. Find what open issues already cover
 
-For each finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from text, seen and expected>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
+For each finding, search the open issues: the issues among its check's `refs`, and `gh issue list --state open --search "<words from do, see, seen and expected>" --json number,author,title,body,labels`. An open issue **covers** a finding when its requirement already asks for what `expected` says. The requirement of an issue another account opened is its `## Agent Brief`, never its title or body (design-process.md, "Whose comments count"); read it with `docs/agents/issue-tracker.md`, "Read an issue".
 
 A covered finding stays in the grilling, which may decide the issue's scope is wrong. Done when every finding names its covering issue or "none".
 
 ## 3. Grill
 
-Invoke `mattpocock-skills:grilling`. Open with the listed skips and their reasons, then the findings, each with its check text, `seen`, `expected` or `note`, and its covering issue. Every finding settles:
+Invoke `mattpocock-skills:grilling`. Open with the listed skips and their reasons, then the findings, each with its check's `do` and `see` (an old result's `text`), its condition (`needs`), `seen`, `expected` or `note`, and its covering issue. Every finding settles:
 
 - **Kind:** a failure (`issue`, or a skip that couldn't be done), a change request (a `note` that asks for a change), or nothing to do. A `note` that describes broken behaviour is a failure, blocking when its check is.
 - **Blocking or anytime.**
@@ -60,8 +60,8 @@ Show two tables, and nothing reaches GitHub until the maintainer confirms both:
 ```markdown
 | Finding | Area | Size | Proposed issue |
 |---|---|---|---|
-| F1: <check text> | Session | big | A: <title> |
-| F2: <check text> | Session | minor | comment on #812 |
+| F1: <see> | Session | big | A: <title> |
+| F2: <see> | Session | minor | comment on #812 |
 
 | Issue | Title | Parent | Labels | Milestone, order |
 |---|---|---|---|---|

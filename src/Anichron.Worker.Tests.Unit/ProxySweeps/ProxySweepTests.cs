@@ -18,6 +18,7 @@ public sealed class ProxySweepTests
 
     private readonly MockFileSystem fileSystem = new();
     private readonly IProxyOrphanStore store = Substitute.For<IProxyOrphanStore>();
+    private readonly IProxyReferences references = Substitute.For<IProxyReferences>();
     private readonly IClock clock = Substitute.For<IClock>();
     private readonly IWorkProgress progress = Substitute.For<IWorkProgress>();
     private readonly FakeLogger<ProxySweepHandler> logger = new();
@@ -46,7 +47,7 @@ public sealed class ProxySweepTests
 
     private async Task<ProxySweepResult> RunAsync()
     {
-        var result = await new ProxySweepHandler(store, new TwoLevelHexShardStrategy(), fileSystem, clock, logger)
+        var result = await new ProxySweepHandler(store, references, new TwoLevelHexShardStrategy(), fileSystem, clock, logger)
             .RunAsync(new ProxySweepPayload(), new WorkRun(SweepId, progress), Ct);
         return result.Should().BeOfType<ProxySweepResult>().Subject;
     }
@@ -137,7 +138,7 @@ public sealed class ProxySweepTests
     public async Task RunAsync_ReferencedFileAtTheRoot_IsNotRecordedAsync()
     {
         File("stray.txt", TwoHoursAgo);
-        store.IsReferencedAsync("stray.txt", Arg.Any<CancellationToken>()).Returns(true);
+        references.IsReferencedAsync("stray.txt", Arg.Any<CancellationToken>()).Returns(true);
 
         await RunAsync();
 
