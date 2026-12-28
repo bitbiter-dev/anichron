@@ -12,6 +12,15 @@ internal static class AnswerKinds
     public const string Finding = "finding";
     public const string Skip = "skip";
 
+    /// <summary>What a kind is called in a report that asks findings again.</summary>
+    /// <param name="kind">The kind.</param>
+    public static string Verifying(string kind) => kind switch
+    {
+        Ok => "fixed",
+        Finding => "still there",
+        _ => kind,
+    };
+
     public static IReadOnlyList<string> All => [Ok, Finding, Skip];
 }
 
@@ -52,6 +61,13 @@ internal sealed record Result(JsonObject Json)
 
     public string? See => (string?)Json["see"];
 
+    /// <summary>What to do and what to see in one, on a result from before checks had steps.</summary>
+    public string? Text => (string?)Json["text"];
+
+    public bool IsBlocking => (bool?)Json["blocking"] == true;
+
+    public IEnumerable<string> Refs => (Json["refs"]?.AsArray() ?? []).Select(reference => (string)reference!);
+
     /// <summary>The id of the condition it was answered under; <c>null</c> without one.</summary>
     public string? Needs => (string?)Json["needs"];
 
@@ -87,8 +103,27 @@ internal sealed record Result(JsonObject Json)
 
     public string? AnsweredAt => (string?)Json["answeredAt"];
 
+    /// <summary>The issue <c>/hands-on-report</c> made of the finding, or joined it to; <c>null</c> without one.</summary>
+    public int? Issue => (int?)Json["issue"];
+
+    /// <summary>Why nothing is to be done about the finding; <c>null</c> when that was not decided.</summary>
+    public string? Dropped => (string?)Json["dropped"];
+
+    /// <summary>When the finding this result verifies was answered; <c>null</c> on a run's own result.</summary>
+    public string? Verifies => (string?)Json["verifies"];
+
+    /// <summary>What tells it from its report's other results: its id, and on one that verifies a finding, which.</summary>
+    public string Key => KeyOf(Id, Verifies);
+
+    /// <summary>The key of an answer.</summary>
+    /// <param name="id">Its check's id.</param>
+    /// <param name="verifies">When the finding it verifies was answered; <c>null</c> without one.</param>
+    public static string KeyOf(string id, string? verifies) => verifies is null ? id : $"{id} {verifies}";
+
+    public bool IsFinding => Answer == AnswerKinds.Finding;
+
     /// <summary>Whether it is a finding on a blocking check, one that repeats another included.</summary>
-    public bool IsBlockingFinding => Answer == AnswerKinds.Finding && (bool)Json["blocking"]!;
+    public bool IsBlockingFinding => IsFinding && IsBlocking;
 
     /// <summary>A report's order: the blocking findings, the other findings, the rest.</summary>
     public int Order => Answer switch
@@ -118,7 +153,7 @@ internal sealed record Result(JsonObject Json)
             ["answer"] = answer.Kind,
         };
         var result = new Result(json);
-        result.Set(("needs", check.Needs));
+        result.Set(("needs", check.Needs), ("verifies", check.Verifies?.Finding.Result.AnsweredAt), ("issue", check.Verifies?.Finding.Issue));
         result.Say(answer);
         result.Set(("shownAt", evidence?.ShownAt), ("log", evidence?.Log));
         result.Attach(evidence?.Images ?? []);
@@ -152,12 +187,19 @@ internal sealed record Result(JsonObject Json)
 
 /// <summary>What a new report says of its run.</summary>
 /// <param name="Device">The device.</param>
-/// <param name="Scope">The scope's name.</param>
-/// <param name="Areas">The ids of the picked areas; <c>null</c> for every area.</param>
-/// <param name="Os">The device's OS and version.</param>
-/// <param name="Browser">Its browser and version.</param>
+/// <param name="Scope">The scope's name; <c>null</c> on one that asks findings again.</param>
 /// <param name="Build">The testbed's build.</param>
-internal sealed record RunDetails(Device Device, string Scope, IEnumerable<string>? Areas, string Os, string Browser, JsonNode? Build);
+internal sealed record RunDetails(Device Device, string? Scope, JsonNode? Build)
+{
+    /// <summary>The ids of the picked areas; <c>null</c> for every area.</summary>
+    public IEnumerable<string>? Areas { get; init; }
+
+    /// <summary>The ids of the checks it was started for; <c>null</c> when none were named.</summary>
+    public IEnumerable<string>? Checks { get; init; }
+
+    /// <summary>The file name of the report whose findings it asks again; <c>null</c> on a run.</summary>
+    public string? Verifies { get; init; }
+}
 
 /// <summary>
 /// A run's report, over its JSON (its fields: <c>tools/hands-on/README.md</c>). Every change is written at once, and a
@@ -176,10 +218,19 @@ internal sealed class RunReport(string path, JsonObject document)
     /// <summary>The report's name, and its attachments' folder beside it.</summary>
     public string Stem => System.IO.Path.GetFileNameWithoutExtension(path);
 
+    /// <summary>The id of its device.</summary>
+    public string? Device => (string?)document["device"];
+
     public string? Scope => (string?)document["scope"];
 
     /// <summary>The ids of the picked areas; <c>null</c> when the run covers every area.</summary>
     public IEnumerable<string>? Areas => document["areas"]?.AsArray().Select(area => (string)area!);
+
+    /// <summary>The ids of the checks the run was started for; <c>null</c> when none were named.</summary>
+    public IEnumerable<string>? Checks => document["checks"]?.AsArray().Select(check => (string)check!);
+
+    /// <summary>The file name of the report whose findings this one asks again; <c>null</c> for a run's own report.</summary>
+    public string? Verifies => (string?)document["verifies"];
 
     public string? Os => (string?)document["os"];
 
@@ -193,10 +244,12 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public IEnumerable<Result> Results => ResultArray.Select(result => new Result(result!.AsObject()));
 
-    public IReadOnlySet<string> AnsweredIds => Results.Select(result => result.Id).ToHashSet();
+    /// <summary>The <see cref="Result.Key"/> of each result.</summary>
+    public IReadOnlySet<string> AnsweredKeys => Results.Select(result => result.Key).ToHashSet();
 
     /// <summary>How often each kind was answered, as a run's end says it.</summary>
-    public string Counts => string.Join(", ", AnswerKinds.All.Select(kind => $"{Results.Count(result => result.Answer == kind)} {kind}"));
+    public string Counts => string.Join(
+        ", ", AnswerKinds.All.Select(kind => $"{Results.Count(result => result.Answer == kind)} {(Verifies is null ? kind : AnswerKinds.Verifying(kind))}"));
 
     /// <summary>The findings with a line of their own, newest first.</summary>
     public IEnumerable<Result> Findings => Results.Where(result => result.Number is not null).OrderByDescending(result => result.Number);
@@ -210,6 +263,24 @@ internal sealed class RunReport(string path, JsonObject document)
     public static JsonArray Listed(IEnumerable<string> words) => [.. words.Select(word => JsonValue.Create(word))];
 
     public static RunReport Load(string path) => new(path, JsonNode.Parse(File.ReadAllText(path))!.AsObject());
+
+    /// <summary>The report the maintainer or a skill named.</summary>
+    /// <param name="path">Its file.</param>
+    /// <exception cref="ToolStopException">There is no report.</exception>
+    public static RunReport LoadNamed(string path)
+    {
+        var refusal = new ToolStopException($"{path} is not a report");
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path)) is JsonObject document && document["results"] is JsonArray
+                ? new RunReport(path, document)
+                : throw refusal;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            throw refusal;
+        }
+    }
 
     /// <summary>Whether <paramref name="areaId"/>'s "Anything else?" ended, or its first leg was skipped.</summary>
     /// <param name="areaId">The area.</param>
@@ -243,6 +314,27 @@ internal sealed class RunReport(string path, JsonObject document)
         result.Say(answer);
         result.Attach(images);
         Number(result);
+        Save();
+    }
+
+    /// <summary>Records what became of a finding, in place of what was recorded before.</summary>
+    /// <param name="id">Its result's id.</param>
+    /// <param name="answeredAt">When it was answered.</param>
+    /// <param name="issue">Its issue; <c>null</c> when it was dropped.</param>
+    /// <param name="dropped">Why it was dropped; <c>null</c> when it has an issue.</param>
+    /// <exception cref="ToolStopException">Not one result has that id and time.</exception>
+    public void Record(string id, string answeredAt, int? issue, string? dropped)
+    {
+        var named = Results.Where(result => result.Id == id && result.AnsweredAt == answeredAt).ToList();
+        if (named.Count != 1)
+            throw new ToolStopException($"{path} has {(named.Count == 0 ? "no result" : $"{named.Count} results")} {id} answered at {answeredAt}");
+        var json = named[0].Json;
+        json.Remove("issue");
+        json.Remove("dropped");
+        if (issue is not null)
+            json["issue"] = issue;
+        else
+            json["dropped"] = dropped;
         Save();
     }
 
@@ -339,8 +431,10 @@ internal sealed class ReportFolder(string root)
 
     /// <summary>Writes the report of a run that starts now, named for its start.</summary>
     /// <param name="run">What it says of its run.</param>
+    /// <param name="os">The device's OS and version.</param>
+    /// <param name="browser">Its browser and version.</param>
     /// <param name="started">When the run started.</param>
-    public RunReport Start(RunDetails run, string started)
+    public RunReport Start(RunDetails run, string os, string browser, string started)
     {
         var folder = Path.Combine(root, run.Device.Id);
         Directory.CreateDirectory(folder);
@@ -349,8 +443,8 @@ internal sealed class ReportFolder(string root)
             ["device"] = run.Device.Id,
             ["deviceName"] = run.Device.Name,
             ["scope"] = run.Scope,
-            ["os"] = run.Os,
-            ["browser"] = run.Browser,
+            ["os"] = os,
+            ["browser"] = browser,
             ["build"] = run.Build?.DeepClone(),
             ["started"] = started,
             ["finished"] = null,
@@ -358,6 +452,10 @@ internal sealed class ReportFolder(string root)
         };
         if (run.Areas is not null)
             document["areas"] = RunReport.Listed(run.Areas);
+        if (run.Checks is not null)
+            document["checks"] = RunReport.Listed(run.Checks);
+        if (run.Verifies is not null)
+            document["verifies"] = run.Verifies;
         var name = started.Replace(":", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
         var report = new RunReport(Path.Combine(folder, $"{name}.json"), document);
         report.Save();

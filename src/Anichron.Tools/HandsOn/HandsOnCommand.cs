@@ -1,4 +1,5 @@
 using Anichron.Tools.Terminal;
+using System.Globalization;
 
 namespace Anichron.Tools.HandsOn;
 
@@ -8,11 +9,12 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="Error">Where failures go, each after the tool's name.</param>
 /// <param name="Testbed">The running testbed.</param>
 /// <param name="Git">The checkout.</param>
+/// <param name="GitHub">The checkout's repository.</param>
 /// <param name="Clock">Every timestamp and wait.</param>
 /// <param name="Ink">Colours what it shows.</param>
 /// <param name="Terminal">The kind of terminal, as <c>TERM</c> names it.</param>
 internal sealed record HandsOnSeams(
-    IConsole Console, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, TimeProvider Clock, Ink Ink, string? Terminal)
+    IConsole Console, TextWriter Output, TextWriter Error, ITestbed Testbed, IHandsOnGit Git, IHandsOnGitHub GitHub, TimeProvider Clock, Ink Ink, string? Terminal)
 {
     /// <summary>Paints views in place where a person sits at a terminal that can, and colours only on one that can.</summary>
     public Display Display
@@ -25,9 +27,12 @@ internal sealed record HandsOnSeams(
 
 internal static class HandsOnCommand
 {
+    private const string usage = "usage: scripts/hands-on.sh [check | floor | ask <check id>... | verify [<report>] [--all] | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]";
+
     /// <summary>
-    /// Runs the wizard, or validates the checks with <c>check</c>, or prints <see cref="Floor.Read"/> with
-    /// <c>floor</c>; returns the exit code.
+    /// Runs the wizard, over the named checks alone with <c>ask</c> or a report's findings with <c>verify</c>; or validates
+    /// the checks with <c>check</c>, prints <see cref="Floor.Read"/> with <c>floor</c>, or writes a finding's issue on its
+    /// result with <c>record</c>. Returns the exit code.
     /// </summary>
     /// <param name="arguments">What <c>scripts/hands-on.sh</c> was given.</param>
     /// <param name="settings">Where it reads and writes.</param>
@@ -37,11 +42,34 @@ internal static class HandsOnCommand
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
         => arguments switch
         {
-            [] => WalkAsync(settings, seams, ct),
+            [] => WalkAsync(settings, seams, new WizardRequest(), ct),
+            ["ask", _, ..] => WalkAsync(settings, seams, new WizardRequest { Named = [.. arguments.Skip(1)] }, ct),
+            ["verify"] => WalkAsync(settings, seams, Verify(null, all: false), ct),
+            ["verify", "--all"] => WalkAsync(settings, seams, Verify(null, all: true), ct),
+            ["verify", var report] => WalkAsync(settings, seams, Verify(report, all: false), ct),
+            ["verify", var report, "--all"] => WalkAsync(settings, seams, Verify(report, all: true), ct),
             ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
             ["floor"] => FloorAsync(settings, seams, ct),
-            _ => throw new ToolStopException("usage: scripts/hands-on.sh [check | floor]", 2),
+            ["record", var report, var id, var answeredAt, var issue] => RecordAsync(report, id, answeredAt, IssueNumber(issue), null),
+            ["record", var report, var id, var answeredAt, "dropped", var reason] => RecordAsync(report, id, answeredAt, null, Reason(reason)),
+            _ => throw new ToolStopException(usage, 2),
         };
+
+    private static WizardRequest Verify(string? report, bool all) => new() { Verify = new VerifyRequest(report, all) };
+
+    private static Task<int> RecordAsync(string report, string id, string answeredAt, int? issue, string? dropped)
+    {
+        RunReport.LoadNamed(report).Record(id, answeredAt, issue, dropped);
+        return Task.FromResult(0);
+    }
+
+    private static int IssueNumber(string issue)
+        => int.TryParse(issue, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
+            ? number
+            : throw new ToolStopException($"not an issue number: {issue}", 2);
+
+    private static string Reason(string reason)
+        => string.IsNullOrWhiteSpace(reason) ? throw new ToolStopException("a dropped finding needs its reason", 2) : reason;
 
     private static async Task<int> CheckAsync(string checks, ITestbed testbed, CancellationToken ct)
     {
@@ -56,7 +84,7 @@ internal static class HandsOnCommand
         return 0;
     }
 
-    private static async Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
+    private static async Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, WizardRequest request, CancellationToken ct)
     {
         if (seams.Console.IsInputRedirected)
             return await RunAsync(new StreamKeys(seams.Console.In, seams.Output, seams.Clock));
@@ -64,6 +92,6 @@ internal static class HandsOnCommand
         return await RunAsync(keys);
 
         Task<int> RunAsync(IKeys keys)
-            => Wizard.RunAsync(settings, new WizardSeams(keys, seams.Output, seams.Error, seams.Testbed, seams.Git, seams.Clock, seams.Display), ct);
+            => Wizard.RunAsync(settings, new WizardSeams(keys, seams.Output, seams.Error, seams.Testbed, seams.Git, seams.GitHub, seams.Clock, seams.Display), request, ct);
     }
 }

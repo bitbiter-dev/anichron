@@ -9,8 +9,8 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="Result">Its answer; <c>null</c> before it has one.</param>
 internal sealed record Entry(Leg Leg, Check Check, Result? Result)
 {
-    /// <summary>Whether it is an answer to "Anything else?", which is no check.</summary>
-    public bool IsAnythingElse => Check.Id == Checks.AnythingElse(Leg.Area).Id;
+    /// <summary>Whether it was added at the area's "Anything else?", and is no check the leg asks.</summary>
+    public bool IsAddition => Check.Key == Checks.AnythingElse(Leg.Area).Id;
 }
 
 /// <summary>An entry as it was shown, until its answer is recorded.</summary>
@@ -49,11 +49,11 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
     /// <param name="leg">The leg.</param>
     public IReadOnlyList<Entry> EntriesOf(Leg leg)
     {
-        var results = report.Results.ToLookup(result => result.Id);
+        var results = report.Results.ToLookup(result => result.Key);
         var anythingElse = Checks.AnythingElse(leg.Area);
         return
         [
-            .. leg.Checks.Select(check => new Entry(leg, check, results[check.Id].FirstOrDefault())),
+            .. leg.Checks.Select(check => new Entry(leg, check, results[check.Key].FirstOrDefault())),
             .. leg.IsOwnStart ? results[anythingElse.Id].Select(result => new Entry(leg, anythingElse, result)) : [],
         ];
     }
@@ -82,7 +82,7 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
 
     /// <summary>The position of a leg's first check without an answer.</summary>
     /// <param name="leg">The leg.</param>
-    public int NextIn(Leg leg) => leg.FirstWithout(report.AnsweredIds);
+    public int NextIn(Leg leg) => leg.FirstWithout(report.AnsweredKeys);
 
     /// <summary>An entry, shown now.</summary>
     /// <param name="entry">The entry.</param>
@@ -92,7 +92,7 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
     public async Task RecordAsync(Question question, Answer answer, IReadOnlyList<string> images, CancellationToken ct)
     {
         var (leg, check, old) = question.Entry;
-        drafts.Remove(check.Id);
+        drafts.Remove(check.Key);
         if (old?.Answer == answer.Kind)
         {
             Change(old, answer, images);
@@ -127,12 +127,12 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
     /// <param name="ct">A signal.</param>
     public async Task SkipRestAsync(Leg leg, string reason, CancellationToken ct)
     {
-        var answered = report.AnsweredIds;
+        var answered = report.AnsweredKeys;
         var status = await StatusAsync(ct);
         var at = RunReport.Now(clock);
         var skip = new Answer(AnswerKinds.Skip) { Reason = reason };
         IReadOnlyList<Result> skipped =
-            [.. leg.Checks.Where(check => !answered.Contains(check.Id)).Select(check => Result.Of(leg.Area.Id, check, skip, null, status, at))];
+            [.. leg.Checks.Where(check => !answered.Contains(check.Key)).Select(check => Result.Of(leg.Area.Id, check, skip, null, status, at))];
         if (leg.IsOwnStart)
             report.EndArea(leg.Area.Id, skipped);
         else
@@ -145,8 +145,8 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
     {
         if (entry.Result is { } given)
             return Draft.Of(given, report.Folder);
-        if (!drafts.TryGetValue(entry.Check.Id, out var draft))
-            drafts[entry.Check.Id] = draft = new Draft();
+        if (!drafts.TryGetValue(entry.Check.Key, out var draft))
+            drafts[entry.Check.Key] = draft = new Draft();
         return draft;
     }
 
@@ -215,7 +215,7 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
 
     private string LogOf(Entry entry)
     {
-        if (!entry.IsAnythingElse)
+        if (!Checks.IsAnythingElse(entry.Check.Id))
             return $"{report.Stem}/{entry.Check.Id}.log";
         var number = 1;
         while (File.Exists(Path.Combine(report.Folder, Name())))

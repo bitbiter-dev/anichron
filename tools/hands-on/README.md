@@ -53,7 +53,7 @@ The device `ios-floor-simulator` is a simulator on this Mac: `scripts/floor-simu
 
 `scripts/hands-on.sh floor` prints which commits the `ios-floor-simulator`'s blocking checks passed on; `scripts/release-wizard.sh` marks those. `Floor` beside the wizard says which answers count.
 
-A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). `areasDone` lists the areas whose "Anything else?" ended or that were skipped before their conditions; a resume opens them again only for their checks under a condition. `areas` lists the ids of the areas picked for the run; it is absent when the run covers every area. `abandoned` is `true` on a run ended early from the wizard's menu, its `finished` set then; its unanswered checks have no result. A result holds its check's `do` and `see` and its `answer` (`AnswerKinds`), and may hold these fields, which a reader takes as optional:
+A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anichron.Tools/HandsOn/` writes its fields. Its attachments lie in the folder beside it named for it (`<started>/`). `areasDone` lists the areas whose "Anything else?" ended or that were skipped before their conditions; a resume opens them again only for their checks under a condition. `areas` lists the ids of the areas picked for the run; it is absent when the run covers every area. `checks` lists the ids a run of named checks (`scripts/hands-on.sh ask <check id>...`) was started for. `abandoned` is `true` on a run ended early from the wizard's menu, its `finished` set then; its unanswered checks have no result. A result holds its check's `do` and `see` and its `answer` (`AnswerKinds`), and may hold these fields, which a reader takes as optional:
 
 - `text`: in place of `do` and `see`, on a result from before checks had steps.
 - `needs`: the id of the condition it was answered under.
@@ -63,7 +63,15 @@ A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anich
 - `sameAs`: in place of both, the `number` of the finding it repeats.
 - `reason`: why it was skipped.
 - `images`: the images attached to a finding.
+- `verifies`: the `answeredAt` of the finding it asks again, in a report that verifies another.
+- `issue`: the number of the issue the finding became or joined, carried over to a result that verifies it; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other.
 - `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
+
+A report with `verifies`, the file name of another in its folder, asks that one's findings again (`scripts/hands-on.sh verify`):
+
+- It has no `scope`. An `ok` says the finding is fixed, a `finding` that it is still there.
+- `Finding` in `src/Anichron.Tools/HandsOn/` says what counts as a finding and as its latest state; `FindingSorter` says which are asked.
+- A finding whose check is gone is asked as it was recorded.
 
 `log` and `images` are paths relative to the folder holding the report (`<started>/<file>`). A reader uses them as given and never builds a file name.
 
