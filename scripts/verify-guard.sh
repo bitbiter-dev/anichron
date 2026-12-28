@@ -30,7 +30,7 @@ dir=${dir:-$PWD}
 
 # calls_of <table>: `<check><TAB><call>` per listed call, the longest call first.
 calls_of() {
-  jq -r '.checks[] | .name as $name | .calls[] | [length, $name, .] | @tsv' "$1" 2>/dev/null | sort -rn | cut -f2-
+  jq -r '.checks[] | .name as $name | .calls[] | join(" ") | [length, $name, .] | @tsv' "$1" 2>/dev/null | sort -rn | cut -f2-
 }
 
 # check_for <calls> <line>...: the check whose call starts one of the lines.

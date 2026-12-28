@@ -7,7 +7,7 @@ public sealed class CheckCallTests
 {
     private static readonly string[] filter = ["--filter-method", "A.B.C"];
 
-    private static Check Lint => new("lint", ["pnpm", "exec", "eslint"], Slot.Light, ["eslint"])
+    private static Check Lint => new("lint", ["pnpm", "exec", "eslint"], Slot.Light, [["eslint"]])
     {
         Directory = "src/Ui",
         All = ["."],
@@ -15,7 +15,7 @@ public sealed class CheckCallTests
         Targets = Targets.Files,
     };
 
-    private static Check Format => new("format", ["dotnet", "format", "src"], Slot.Light, ["dotnet format"])
+    private static Check Format => new("format", ["dotnet", "format", "src"], Slot.Light, [["dotnet", "format"]])
     {
         Judge = ["--verify-no-changes"],
         Fix = [],
@@ -23,7 +23,7 @@ public sealed class CheckCallTests
         Targets = Targets.Files,
     };
 
-    private static Check Test => new("test", ["dotnet", "test"], Slot.Light, ["dotnet test"])
+    private static Check Test => new("test", ["dotnet", "test"], Slot.Light, [["dotnet", "test"]])
     {
         All = ["--solution", "src"],
         Targets = Targets.Project,

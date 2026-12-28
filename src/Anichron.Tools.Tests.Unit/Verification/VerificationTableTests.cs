@@ -7,9 +7,9 @@ public sealed class VerificationTableTests
     private const string table = /*lang=json,strict*/ """
         {
           "checks": [
-            { "name": "lint", "command": ["pnpm", "lint"], "slot": "light", "calls": ["eslint"] },
+            { "name": "lint", "command": ["pnpm", "lint"], "slot": "light", "calls": [["eslint"]] },
             { "name": "docs", "command": ["scripts/docs-guard.sh"], "slot": "none", "calls": [] },
-            { "name": "e2e", "command": ["pnpm", "e2e"], "slot": "heavy", "calls": ["playwright"] }
+            { "name": "e2e", "command": ["pnpm", "e2e"], "slot": "heavy", "calls": [["playwright"]] }
           ],
           "areas": [
             { "name": "ui", "paths": ["^ui/"], "checks": ["lint"], "mentions": ["e2e"] },

@@ -39,7 +39,7 @@ public sealed class RepositoryTableTests
     public void EveryCheck_ReplacesADirectCall_AndNoCallHasTwo()
     {
         Table.Checks.Should().OnlyContain(check => check.Calls.Count > 0);
-        Table.Checks.SelectMany(check => check.Calls).Should().OnlyHaveUniqueItems();
+        Table.Checks.SelectMany(check => check.Calls).Select(call => string.Join(' ', call)).Should().OnlyHaveUniqueItems();
     }
 
     [Theory]
