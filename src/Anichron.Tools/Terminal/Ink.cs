@@ -13,5 +13,11 @@ internal sealed record Ink(bool IsOn)
 
     public string Warning(string text) => Coloured(text, 33);
 
+    public string Good(string text) => Coloured(text, 32);
+
+    public string Strong(string text) => Coloured(text, 1);
+
+    public string Dim(string text) => Coloured(text, 2);
+
     private string Coloured(string text, int colour) => IsOn ? $"\u001b[{colour}m{text}\u001b[0m" : text;
 }

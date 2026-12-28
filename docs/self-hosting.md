@@ -57,6 +57,12 @@ Both need a running Worker, which measures the disk against its own reserve, and
 
 When the proxy disk fills, the fix is a bigger disk. Removing a folder or a user does not free the space of its proxies by itself: they stay on disk until an admin deletes them through a proxy sweep, which only the admin API offers (`docs/architecture/work-queue.md`, "Proxy sweeps").
 
+## Memory
+
+Each Worker decodes several photos at once, as many as fit in its picture memory: `WORKER__PICTUREMEMORYGIGABYTES`, in gigabytes of 10⁹ bytes; its default is in `src/docker-compose.yml`. A photo that needs more than all of it is decoded alone, never refused.
+
+Lower it on a host with little memory, or with several Workers: each has its own, so they add up. It counts an estimate of what decoding takes, not the Worker's whole memory, so leave room beside it.
+
 ## Logs
 
 Each container keeps its own logs, up to the size the compose file's `x-logging` sets, so each per-user Worker adds a share of its own. `docker compose -f src/docker-compose.yml logs` reads them.

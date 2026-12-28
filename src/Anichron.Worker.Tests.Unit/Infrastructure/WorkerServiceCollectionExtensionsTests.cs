@@ -356,6 +356,7 @@ public sealed class WorkerServiceCollectionExtensionsTests
         { typeof(IVideoProcessor), typeof(FfmpegVideoProcessor), ServiceLifetime.Singleton },
         { typeof(IVideoFrameExtractor), typeof(FfmpegFrameExtractor), ServiceLifetime.Singleton },
         { typeof(IImageProcessor), typeof(MagickImageProcessor), ServiceLifetime.Singleton },
+        { typeof(PictureMemory), typeof(PictureMemory), ServiceLifetime.Singleton },
         { typeof(IUprightImageDecoder), typeof(MagickImageDecoder), ServiceLifetime.Singleton },
         { typeof(IUprightImageSource), typeof(UprightImageSource), ServiceLifetime.Singleton },
     };

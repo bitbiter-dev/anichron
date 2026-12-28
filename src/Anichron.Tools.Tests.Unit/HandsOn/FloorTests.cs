@@ -45,38 +45,49 @@ public sealed class FloorTests : IDisposable
     private string Read() => Floor.Read(Areas, new ReportFolder(folder.Path));
 
     [Fact]
-    public void ACommitWithEveryBlockingCheckAnswered_HasNeitherIssueNorGap()
+    public void ACommitWithEveryBlockingCheckAnswered_HasNeitherFindingNorGap()
     {
-        Report("1", $"{Answered("a", "ok", On("abc"))},{Answered("b", "note", On("abc"))}");
+        Report("1", $"{Answered("a", "ok", On("abc"))},{Answered("b", "ok", On("abc"))}");
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":[]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":[],"unanswered":[]}]""");
     }
 
     [Fact]
-    public void AnIssueAndAMissingAnswer_AreNamed_InTheChecksOrder()
+    public void AFindingAndAMissingAnswer_AreNamed_InTheChecksOrder()
     {
-        Report("1", Answered("b", "issue", On("abc")));
-        Report("2", $"{Answered("b", "issue", On("def"))},{Answered("a", "issue", On("def"))}");
+        Report("1", Answered("b", "finding", On("abc")));
+        Report("2", $"{Answered("b", "finding", On("def"))},{Answered("a", "finding", On("def"))}");
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":["b"],"unanswered":["a"]},{"commit":"def","issues":["a","b"],"unanswered":[]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":["b"],"unanswered":["a"]},{"commit":"def","findings":["a","b"],"unanswered":[]}]""");
     }
 
     [Fact]
     public void TheLatestAnswerOnTheCommitCounts_AcrossReports()
     {
         Report("1", $"{Answered("a", "ok", On("abc"), "2026-01-03T00:00:00Z")},{Answered("b", "ok", On("abc"))}");
-        Report("2", $"{Answered("a", "issue", On("abc"), "2026-01-02T00:00:00Z")},{Answered("b", "issue", On("abc"), "2026-01-02T00:00:00Z")}");
+        Report("2", $"{Answered("a", "finding", On("abc"), "2026-01-02T00:00:00Z")},{Answered("b", "finding", On("abc"), "2026-01-02T00:00:00Z")}");
         Report("3", Answered("b", "ok", On("def"), "2026-01-04T00:00:00Z"));
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":["b"],"unanswered":[]},{"commit":"def","issues":[],"unanswered":["a"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":["b"],"unanswered":[]},{"commit":"def","findings":[],"unanswered":["a"]}]""");
     }
 
     [Fact]
     public void ASkip_IsNoAnswer_AndHidesNone()
     {
-        Report("1", $"{Answered("a", "skip", On("abc"))},{Answered("b", "issue", On("abc"))},{Answered("b", "skip", On("abc"), "2026-01-02T00:00:00Z")}");
+        Report("1", $"{Answered("a", "skip", On("abc"))},{Answered("b", "finding", On("abc"))},{Answered("b", "skip", On("abc"), "2026-01-02T00:00:00Z")}");
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":["b"],"unanswered":["a"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":["b"],"unanswered":["a"]}]""");
+    }
+
+    [Fact]
+    public void AFindingAskedAgain_CountsByItsNewAnswer_OnTheBuildItWasAskedOn()
+    {
+        const string later = "2026-01-02T00:00:00Z";
+        var verifies = $"\"verifies\":\"2026-01-01T00:00:00Z\",{On("abc")}";
+        Report("1", $"{Answered("a", "finding", On("abc"))},{Answered("b", "ok", On("abc"))}");
+        Report("2", $"{Answered("a", "ok", verifies, later)},{Answered("b", "finding", verifies, later)}");
+
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":["b"],"unanswered":[]}]""");
     }
 
     [Theory]
@@ -96,7 +107,7 @@ public sealed class FloorTests : IDisposable
     {
         Report("1", $"{Answered("a", "ok", "\"knobs\":null")},{Answered("b", "ok")}", Build("abc", "abc"));
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":["b"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":[],"unanswered":["b"]}]""");
     }
 
     [Fact]
@@ -106,7 +117,7 @@ public sealed class FloorTests : IDisposable
         Report("2", Answered("a", "ok", On("abc")), device: "laptop");
         Report("3", $"{Answered("optional", "ok", On("abc"))},{Answered("elsewhere", "ok", On("abc"))},{Answered("never-asked", "ok", On("abc"))}");
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":["a","b"]}]""", "the third report is finished");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":[],"unanswered":["a","b"]}]""", "the third report is finished");
     }
 
     [Fact]
@@ -115,7 +126,7 @@ public sealed class FloorTests : IDisposable
         Report("1", "", Build("abc", "abc"));
         Report("2", Answered("a", "skip", On("def")));
 
-        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","issues":[],"unanswered":["a","b"]},{"commit":"def","issues":[],"unanswered":["a","b"]}]""");
+        Read().Should().Be(/*lang=json,strict*/ """[{"commit":"abc","findings":[],"unanswered":["a","b"]},{"commit":"def","findings":[],"unanswered":["a","b"]}]""");
     }
 
     [Fact]

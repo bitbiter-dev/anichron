@@ -18,6 +18,12 @@ internal sealed partial class ImageProxyMiddleware(
 
     public async Task InvokeAsync(IngestionContext context, IngestionDelegate next, CancellationToken ct)
     {
+        await WriteProxiesAsync(context, ct);
+        await next(context, ct);
+    }
+
+    private async Task WriteProxiesAsync(IngestionContext context, CancellationToken ct)
+    {
         // Ordering guarantees ContentHashingMiddleware ran first; suppression is safe.
         var proxyDirectoryName = proxyDirectoryStrategy.GetDirectory(context.Config.Id, context.ContentHash!);
         ProxyBound[] bounds = [.. generators.Select(g => g.Bound), blurhashEncoder.Bound];
@@ -39,7 +45,6 @@ internal sealed partial class ImageProxyMiddleware(
         }
 
         Log.ProxiesGenerated(logger, proxySteps.Length, context.Item.RelativePath);
-        await next(context, ct);
 
         Task WriteProxyAsync(IImageProxyGenerator generator)
         {

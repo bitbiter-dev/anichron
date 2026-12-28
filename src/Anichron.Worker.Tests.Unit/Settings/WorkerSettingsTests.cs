@@ -91,6 +91,26 @@ public sealed class WorkerSettingsTests
         => IsValid(ValidSettings with { IngestionRetryMaxDays = days }).Should().Be(valid);
 
     // ==========================================================================
+    // PictureMemoryGigabytes
+    // ==========================================================================
+
+    [Fact]
+    public void Defaults_PictureMemoryGigabytes_IsTwo()
+        => new WorkerSettings().PictureMemoryGigabytes.Should().Be(2);
+
+    [Theory]
+    [InlineData(-1.0, false)]
+    [InlineData(0.0, false)]
+    [InlineData(0.1, true)]
+    [InlineData(64.0, true)]
+    public void Validate_PictureMemoryGigabytes_MustBeAboveZero(double gigabytes, bool valid)
+        => IsValid(ValidSettings with { PictureMemoryGigabytes = gigabytes }).Should().Be(valid);
+
+    [Fact]
+    public void PictureMemoryBytes_CountsGigabytesOfTenToTheNinth()
+        => new WorkerSettings { PictureMemoryGigabytes = 1.5 }.PictureMemoryBytes().Should().Be(1_500_000_000);
+
+    // ==========================================================================
     // Burst detection
     // ==========================================================================
 

@@ -25,5 +25,6 @@ internal static class WorkerIniDefaults
         new IniEntry("Worker", "VideoShortEdge", () => "720"),
         new IniEntry("Worker", "VideoBitrateKbps", () => "2000"),
         new IniEntry("Worker", "ProxyReserveGigabytes", () => "5"),
+        new IniEntry("Worker", "PictureMemoryGigabytes", () => "2"),
     ];
 }
