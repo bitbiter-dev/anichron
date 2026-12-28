@@ -137,7 +137,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     /// Merges the report of each run <paramref name="projects"/> plans (<c>mutation-changed.sh --matrix</c>'s
     /// <c>projects</c>), where <see cref="ProjectReports"/> says it was downloaded under <paramref name="parts"/>, into
     /// <paramref name="into"/>'s <c>mutation-report.json</c>, beside the viewer, <c>mutation-report.html</c>. A run
-    /// without a report, a shard that left out a file of its own (<see cref="ShardedRuns"/>), or a refused merge writes
+    /// without a report, one that left out a file it has to mutate (<see cref="PlannedRuns"/>), or a refused merge writes
     /// nothing.
     /// </summary>
     /// <param name="projects">The plan's projects, as JSON.</param>
@@ -154,7 +154,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
             throw new ToolStopException($"no mutation report from: {string.Join(' ', missing)}");
 
         var reports = located.ConvertAll(run => StrykerReport.Read(run.Report));
-        ShardedRuns.Check([.. runs.Zip(reports)]);
+        PlannedRuns.Check([.. runs.Zip(reports)]);
         var merged = ReportMerge.Merge(reports);
         var root = await checkout.TopLevelAsync(ct);
         Directory.CreateDirectory(into);
@@ -255,10 +255,14 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
 
         return plan is JsonArray { Count: > 0 } list
             ? [.. list.Select(project => new PlannedRun(
-                project?["name"]?.ToString() ?? throw new ToolStopException($"a planned run without a name: {project?.ToJsonString()}"),
-                project["takes"] is JsonArray takes ? [.. takes.Select(file => file!.ToString())] : null))]
+                Required(project, "name"),
+                Required(project, "project"),
+                project!["mutates"] is JsonArray mutates ? [.. mutates.Select(file => file!.ToString())] : null))]
             : throw new ToolStopException("no mutation target list to merge against");
     }
+
+    private static string Required(JsonNode? project, string field)
+        => project?[field]?.ToString() ?? throw new ToolStopException($"a planned run without a {field}: {project?.ToJsonString()}");
 
     private Task<int> LinesAsync(params IEnumerable<string> lines) => Lines.WriteAsync(output, lines);
 }

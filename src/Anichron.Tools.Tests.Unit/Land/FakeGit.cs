@@ -39,8 +39,6 @@ internal sealed class FakeGit(List<string> events) : IGit
 
     public bool HeadFails { get; set; }
 
-    public bool OldHeadMergesCleanly { get; set; } = true;
-
     public HashSet<string> History { get; } = [Shas.Head0];
 
     public List<string> CommitsAfter { get; } = [];
@@ -148,12 +146,6 @@ internal sealed class FakeGit(List<string> events) : IGit
         Remote = Head;
         events.Add($"push {Head}");
         return true;
-    }
-
-    public async Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct)
-    {
-        await CalledAsync();
-        return OldHeadMergesCleanly;
     }
 
     public async Task<bool> IsAncestorOfHeadAsync(string sha, CancellationToken ct)

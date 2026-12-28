@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { assetsOfDay, mediaUser, signIn, webSignIn } from './accounts';
+import { edgesOf, textBounds } from './layout';
 import { germanText } from './locale';
 import { today } from './story';
 import { type Capture, expect, test } from './test';
@@ -19,14 +20,6 @@ async function stubHiddenInSeptember(page: Page, request: APIRequestContext) {
   const hidden: HiddenAssetsPage = { items, next: null, total: items.length };
   await page.route('**/api/v1/assets/hidden*', (route) => route.fulfill({ json: hidden }));
 }
-
-const textBounds = (locator: Locator) =>
-  locator.evaluate((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const { left, right, top, bottom } = range.getBoundingClientRect();
-    return { left, right, top, bottom };
-  });
 
 async function textsOverlap(one: Locator, other: Locator) {
   const [a, b] = [await textBounds(one), await textBounds(other)];
@@ -67,19 +60,28 @@ test("a section's heading never prints over the selection controls on a narrow p
   await expect(select).toBeVisible();
   expect(await isPainted(page, capture, heading)).toBe(true);
   expect(await textsOverlap(heading, select)).toBe(false);
-  const place = await heading.boundingBox();
+  const place = await edgesOf(heading);
+  const tiles = page.locator('[data-index]');
+  const tilePlaces = () => Promise.all([0, 1, 2].map((index) => edgesOf(tiles.nth(index))));
+  const tilesAtRest = await tilePlaces();
+  const { right: rowEnd } = await edgesOf(select);
 
   await select.click();
   for (const label of ['select.selectAll', 'select.deselectAll'] as const) {
     const name = germanText(label);
     await expect(control(name)).toBeVisible();
     expect(await printsOver(name), name).toBe(false);
-    expect(await heading.boundingBox()).toEqual(place);
+    expect(await edgesOf(heading)).toEqual(place);
+    const { top, bottom } = await edgesOf(control(name));
+    expect(Math.abs((top + bottom - place.top - place.bottom) / 2)).toBeLessThan(1);
+    expect((await edgesOf(control(germanText('cancel')))).right).toBeCloseTo(rowEnd, 0);
+    expect(await tilePlaces()).toEqual(tilesAtRest);
     await control(name).click();
   }
 
   await control(germanText('cancel')).click();
   await expect(select).toBeVisible();
-  expect(await heading.boundingBox()).toEqual(place);
+  expect(await edgesOf(heading)).toEqual(place);
+  expect(await tilePlaces()).toEqual(tilesAtRest);
   expect(await isPainted(page, capture, heading)).toBe(true);
 });

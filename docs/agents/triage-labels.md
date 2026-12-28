@@ -42,7 +42,7 @@ A release label names the phase an issue is worked in. Its issues must all be cl
 
 ## Priority
 
-`high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables, with their status. It doesn't affect the machine's locks ("Skipping the queue").
+`high-priority` marks work picked before everything else, whatever its release or milestone. `/next-work` lists these issues above its tables, with their status, until they are in progress. It doesn't affect the machine's locks ("Skipping the queue").
 
 ## Skipping the queue
 

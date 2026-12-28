@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { request, type FullConfig } from '@playwright/test';
 import { admin, changePassword, createUser, hideUser, mediaUser, signIn } from './accounts';
 import { waitForIngestion, type Expectations, type Library } from './ingestion';
+import { copyMediaLibrary } from './media-library';
 
 export default function globalSetup(config: FullConfig) {
   return setUp(
@@ -42,12 +42,6 @@ export async function setUp(
   const adminToken = await signIn(context, admin.username, admin.password);
   await waitForIngestion(context, adminToken, libraries, expectations);
   await context.dispose();
-}
-
-function copyMediaLibrary(project: string) {
-  const copy = fileURLToPath(new URL(`media/run/${project}`, import.meta.url));
-  rmSync(copy, { recursive: true, force: true });
-  cpSync(fileURLToPath(new URL('media/mira', import.meta.url)), copy, { recursive: true });
 }
 
 function migrateTemporaryPassword() {

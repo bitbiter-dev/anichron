@@ -21,6 +21,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     private int calls;
     private int bodyReads;
+    private bool draftAgain;
+    private bool draftRunsStarted;
     private readonly HashSet<string> listed = [];
     private readonly List<DateTimeOffset> readyEvents = [At("2026-11-12T09:00:00Z")];
 
@@ -58,7 +60,18 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public Dictionary<string, List<WorkflowRunSummary>> RunsLater { get; } = [];
 
-    public HashSet<string> NoRunsOn { get; } = [];
+    /// <summary>The runs a push to the draft PR starts on the pushed head, listed beside the ready ones.</summary>
+    public Dictionary<string, List<WorkflowRunSummary>> DraftRuns { get; } = new()
+    {
+        ["ci.yml"] = [Summary(8, "2026-11-13T09:59:50Z")],
+        ["codeql.yml"] = [Summary(9, "2026-11-13T09:59:51Z")],
+    };
+
+    /// <summary>How many lists of each workflow's draft runs are empty before GitHub shows them.</summary>
+    public Dictionary<string, int> DraftRunsListedAfter { get; } = [];
+
+    /// <summary>Called when the draft's runs are listed, before the PR is ready.</summary>
+    public Action? OnDraftList { get; set; }
 
     public Dictionary<long, WorkflowRun> RunViews { get; } = new()
     {
@@ -66,6 +79,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         [2] = Run(2, "failure", "Changes", "skipped", "2026-11-13T10:00:05Z"),
         [3] = Run(3, "success", "Changes", "success", "2026-11-13T10:00:03Z"),
         [4] = Run(4, "success", "Analyze (C#)", "success", "2026-11-13T10:00:04Z"),
+        [8] = Run(8, "success", "Changes", "skipped", "2026-11-13T09:59:50Z"),
+        [9] = Run(9, "skipped", "Analyze (C#)", "skipped", "2026-11-13T09:59:51Z"),
     };
 
     public Dictionary<long, int> Pending { get; } = [];
@@ -205,7 +220,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         RemoteAtReady.Add(git.Remote);
         if (!NoReadyEvent)
             readyEvents.Add(ReadyAt);
-        IsDraft = false;
+        IsDraft = draftAgain = false;
         if (SignalOnReady)
             await signal.CancelAsync();
     }
@@ -214,7 +229,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("pr ready", ct);
         events.Add("draft");
-        IsDraft = true;
+        IsDraft = draftAgain = true;
     }
 
     public async Task<IReadOnlyList<DateTimeOffset>> ReadyEventsAsync(int number, CancellationToken ct)
@@ -229,13 +244,28 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         if (RunListFailures > 0)
             FailRunList();
         events.Add($"runs {workflow} {sha}");
-        if (IsDraft)
+        if (draftAgain)
             return ListForAStop(workflow, sha);
-        if (NoRunsOn.Contains(sha))
-            return [];
+        if (IsDraft)
+            return ListForADraft(workflow);
         var first = listed.Add(workflow);
         var runs = !first && RunsLater.TryGetValue(workflow, out var later) ? later : Runs[workflow];
-        return [.. runs.Select(Listed)];
+        return [.. PushedDraftRuns(workflow).Concat(runs).Select(Listed)];
+    }
+
+    private List<WorkflowRunSummary> PushedDraftRuns(string workflow) => draftRunsStarted ? DraftRuns[workflow] : [];
+
+    private WorkflowRunSummary[] ListForADraft(string workflow)
+    {
+        draftRunsStarted = true;
+        OnDraftList?.Invoke();
+        if (DraftRunsListedAfter.GetValueOrDefault(workflow) > 0)
+        {
+            DraftRunsListedAfter[workflow]--;
+            return [];
+        }
+
+        return [.. DraftRuns[workflow].Select(Listed)];
     }
 
     private WorkflowRunSummary[] ListForAStop(string workflow, string sha)
@@ -244,7 +274,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         timeline.Clock.Advance(TimeSpan.FromSeconds(10));
         if (StopLists.Count == RefusedStopList)
             throw new GitHubException("run list", "HTTP 403: Forbidden", false);
-        return [.. Runs[workflow]
+        return [.. PushedDraftRuns(workflow)
+            .Concat(Runs[workflow])
             .Concat(ListedLate.Where(late => late.Workflow == workflow && StopLists.Count >= late.From).Select(late => late.Run))
             .Select(Listed)];
     }
@@ -257,7 +288,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         await CallAsync("run view", ct);
         events.Add($"run {id}");
         var run = ViewRun(id);
-        lastViewed[Runs.Concat(RunsLater).First(runs => runs.Value.Exists(summary => summary.DatabaseId == id)).Key] = run;
+        lastViewed[Runs.Concat(RunsLater).Concat(DraftRuns).First(runs => runs.Value.Exists(summary => summary.DatabaseId == id)).Key] = run;
         return run;
     }
 
