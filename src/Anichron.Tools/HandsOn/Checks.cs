@@ -30,6 +30,18 @@ internal static partial class Checks
 
     private static (string Name, string Type)[] SharedFields => [("devices", arrayType), ("refs", arrayType), ("blocking", booleanType)];
 
+    private static string[] IndexNames() => ["devices", "groups", "conditions", "areas"];
+
+    private static string[] ConditionNames() => Names(ConditionFields);
+
+    private static string[] AreaNames() => [.. Names(AreaFields), .. Names(SharedFields), "setup", "reset"];
+
+    private static string[] StepNames() => [.. Names(StepFields), .. Names(SharedFields), "setup", "command", "wait"];
+
+    private static string[] CheckNames() => [.. Names(CheckFields), .. Names(SharedFields), "needs", "notCovered"];
+
+    private static string[] Names((string Name, string Type)[] fields) => [.. fields.Select(field => field.Name)];
+
     /// <summary>What an area ends with, recorded as if it were a check.</summary>
     /// <param name="area">The area.</param>
     public static Check AnythingElse(Area area) => new(area.Id + anythingElse, area.TapAround, "Anything else?", Blocking: false);
@@ -63,11 +75,11 @@ internal static partial class Checks
     {
         try
         {
-            return JsonNode.Parse(await File.ReadAllTextAsync(path, ct));
+            return JsonNode.Parse(await File.ReadAllTextAsync(path, ct), documentOptions: new() { AllowDuplicateProperties = false });
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
-            throw new ToolStopException($"{path} is not valid JSON");
+            throw new ToolStopException($"{path} cannot be read: {e.Message}");
         }
     }
 
@@ -142,6 +154,8 @@ internal static partial class Checks
 
     private static IEnumerable<string> IndexErrors(JsonNode? index)
     {
+        foreach (var error in Unlisted("index", index, IndexNames()))
+            yield return error;
         var devices = Field(index, "devices") as JsonObject;
         if (devices is not { Count: > 0 } || devices.Any(device => Type(device.Value) != stringType))
             yield return "devices: an object of device id to name";
@@ -149,6 +163,8 @@ internal static partial class Checks
         {
             if (devices?.ContainsKey(name) == true)
                 yield return $"group {name}: a device has that id";
+            if (members is not JsonArray { Count: > 0 })
+                yield return $"group {name}: a list of at least one device";
             foreach (var member in UnknownDevices(members, id => devices?.ContainsKey(id) == true))
                 yield return $"group {name}: unknown device {member}";
         }
@@ -157,7 +173,8 @@ internal static partial class Checks
             yield return "conditions: a list";
         foreach (var condition in Items(Field(index, "conditions")))
         {
-            foreach (var error in Missing($"condition {Text(Field(condition, "id")) ?? "?"}", condition, ConditionFields))
+            var where = $"condition {Text(Field(condition, "id")) ?? "?"}";
+            foreach (var error in Missing(where, condition, ConditionFields).Concat(Unlisted(where, condition, ConditionNames())))
                 yield return error;
         }
 
@@ -175,6 +192,8 @@ internal static partial class Checks
         return
         [
             .. Missing(where, area, AreaFields),
+            .. Unlisted(where, area, AreaNames()),
+            .. Empty(where, area, "steps"),
             .. fileId is null || fileId == id ? Enumerable.Empty<string>() : [$"{where}: its file's id is {fileId}"],
             .. SharedErrors(where, area, Shared.None, known),
             .. CommandListErrors(where, "setup", area, known),
@@ -189,6 +208,8 @@ internal static partial class Checks
         return
         [
             .. Missing(where, step, StepFields),
+            .. Unlisted(where, step, StepNames()),
+            .. Empty(where, step, "checks"),
             .. FormErrors(where, "do", step, doWords, known),
             .. SharedErrors(where, step, inherited, known),
             .. CommandListErrors(where, "setup", step, known),
@@ -204,17 +225,32 @@ internal static partial class Checks
     {
         var id = Text(Field(check, "id"));
         var where = $"check {id ?? "?"}";
-        foreach (var error in Missing(where, check, CheckFields).Concat(FormErrors(where, "see", check, seeWords, known)).Concat(SharedErrors(where, check, inherited, known)))
+        string[] errors =
+        [
+            .. Missing(where, check, CheckFields),
+            .. Unlisted(where, check, CheckNames()),
+            .. FormErrors(where, "see", check, seeWords, known),
+            .. SharedErrors(where, check, inherited, known),
+            .. ReasonErrors(where, check),
+        ];
+        foreach (var error in errors)
             yield return error;
         var shared = inherited.Under(check);
         if (shared.Devices is null or JsonArray { Count: 0 })
             yield return $"{where}: no devices on it, its step or its area";
         if (shared.Blocking is null)
             yield return $"{where}: no blocking on it, its step or its area";
-        if (Field(check, "needs") is { } needs && known.Conditions.All(condition => condition.Id != Text(needs)))
-            yield return $"{where}: unknown condition {Text(needs)}";
+        if (check is JsonObject fields && fields.TryGetPropertyValue("needs", out var needs) && (needs is null || known.Conditions.All(condition => condition.Id != Text(needs))))
+            yield return $"{where}: unknown condition {Text(needs) ?? "null"}";
         if (id is not null && IsAnythingElse(id))
             yield return $"{where}: ids ending in {anythingElse} are reserved for anything-else entries";
+    }
+
+    private static IEnumerable<string> ReasonErrors(string where, JsonNode? check)
+    {
+        if (check is not JsonObject fields || !fields.TryGetPropertyValue("notCovered", out var reason))
+            return [];
+        return Type(reason) == stringType && !string.IsNullOrWhiteSpace((string)reason!) ? [] : [$"{where}: notCovered is not a reason"];
     }
 
     /// <summary>The breaks of the one form an action and an expectation have.</summary>
@@ -307,6 +343,12 @@ internal static partial class Checks
 
     private static IEnumerable<string> Missing(string where, JsonNode? item, (string Name, string Type)[] fields)
         => fields.Where(field => Type(Field(item, field.Name)) != field.Type).Select(field => $"{where}: {field.Name} is missing or not {field.Type}");
+
+    private static IEnumerable<string> Unlisted(string where, JsonNode? item, string[] names)
+        => (item as JsonObject ?? []).Select(field => field.Key).Except(names).Select(name => $"{where}: unknown field {name}");
+
+    private static IEnumerable<string> Empty(string where, JsonNode? item, string field)
+        => Field(item, field) is JsonArray { Count: 0 } ? [$"{where}: {field} is empty"] : [];
 
     private static IEnumerable<string> Duplicates(string kind, IEnumerable<string?> ids)
         => ids.GroupBy(id => id ?? "null").Where(group => group.Count() > 1)

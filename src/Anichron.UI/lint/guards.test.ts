@@ -134,8 +134,28 @@ const snippets = {
     "import type { Client } from 'openapi-fetch';\nimport type { AdminPaths } from './paths';\nexport const f = (client: Client<AdminPaths>, path: string) => client.GET(path as '/api/v1/users');",
     'the client it is handed',
   ],
+  castPath: [
+    "export function f(media: string) { const path = media as '/api/v1/users'; return path; }",
+    'the client it is handed',
+  ],
+  castPathAlias: [
+    "type Users = '/api/v1/users';\nexport const f = (media: string) => media as Users;",
+    'the client it is handed',
+  ],
+  castPathAngle: [
+    "export const f = (media: string) => <'/api/v1/users'>media;",
+    'the client it is handed',
+  ],
+  castPathKey: [
+    "import type { AdminPaths } from './paths';\nexport const f = (media: string) => media as keyof AdminPaths;",
+    'the client it is handed',
+  ],
+  castPathList: [
+    "import type { AdminPaths } from './paths';\nexport const f = (media: string[]) => media as (keyof AdminPaths)[];",
+    'the client it is handed',
+  ],
   castData: [
-    "import type { AdminPaths } from './paths';\nexport function f(data: string) { return [JSON.parse(data) as AdminPaths, ['users'] as const, 'users' as const]; }",
+    "import type { WorkItem, WorkItemGroup } from './work-items';\nexport function f(data: string) { return [JSON.parse(data) as WorkItem, Object.keys(data) as WorkItemGroup[], data as string, ['users'] as const, 'users' as const]; }",
     'the client it is handed',
   ],
   templateClient: [
@@ -684,6 +704,11 @@ const adminCast: readonly Snippet[] = [
   'castLiteral',
   'castTemplate',
   'castArgument',
+  'castPath',
+  'castPathAlias',
+  'castPathAngle',
+  'castPathKey',
+  'castPathList',
 ];
 
 const everyPath: readonly Snippet[] = [

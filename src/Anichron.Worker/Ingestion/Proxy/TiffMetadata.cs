@@ -38,7 +38,7 @@ internal static class TiffMetadata
         WriteUInt16(file.AsSpan(directory), (ushort)kept, bigEndian);
         var keptEnd = directory + 2 + (kept * TiffDirectory.EntryLength);
         file.AsSpan(keptEnd..Math.Min(end + sizeof(uint), file.Length)).Clear();
-        return new EmbeddedMetadata { Xmp = packet, Photoshop = resources }.Of(file);
+        return new EmbeddedMetadata { Exif = tiff, Xmp = packet, Photoshop = resources }.Of(file);
     }
 
     private static ReadOnlySpan<byte> Bytes(ReadOnlySpan<byte> tiff, ReadOnlySpan<byte> entry, bool bigEndian)

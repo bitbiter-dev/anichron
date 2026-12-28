@@ -36,8 +36,11 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
 
     /// <summary>Whether the run starts now; otherwise says its place, when it changed.</summary>
     /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">Nobody waits for the run any more.</exception>
     private async Task<bool> StartsAsync(CancellationToken ct)
     {
+        if (seams.CallerGone())
+            throw new ToolStopException("the process that started this run has gone, so it leaves the queue");
         if (await LookAsync(ct) is not { } line)
             return true;
         if (line != place)
@@ -72,14 +75,18 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         Trade([.. live.Skip(machineLock.Slots)]);
 
         var ahead = directory.Tickets().TakeWhile(ticket => !IsOwn(ticket)).ToList();
-        return ahead.Count < machineLock.Slots
-            ? null
-            : WaitingLine.Of(
-                machineLock,
-                own,
-                [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.TurnOf(ticket.Owner)))],
-                directory.CommandOf(ahead[0].Owner),
-                seams.Clock.LocalTimeZone);
+        if (ahead.Count < machineLock.Slots)
+        {
+            directory.Write(own with { Started = true }, command);
+            return null;
+        }
+
+        return WaitingLine.Of(
+            machineLock,
+            own,
+            [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.TurnOf(ticket.Owner)))],
+            directory.CommandOf(ahead[0].Owner),
+            seams.Clock.LocalTimeZone);
     }
 
     /// <summary>Removes the tickets of processes that have gone and the run's own second one, and returns the rest.</summary>
@@ -113,11 +120,11 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         return SayAsync($"skipped process {ticket.Owner.Split('@')[0]} in the {machineLock.Name} queue, which has exited");
     }
 
-    /// <summary>Gives the tickets of those of <paramref name="waiting"/> that say what they are to the same runs, in their order.</summary>
-    /// <param name="waiting">The tickets of the runs that hold no slot.</param>
+    /// <summary>Gives the tickets of those of <paramref name="waiting"/> that say they wait to the same runs, in their order.</summary>
+    /// <param name="waiting">The live tickets after the first ones, as many as there are slots.</param>
     private void Trade(IReadOnlyList<Ticket> waiting)
     {
-        var traded = waiting.Select(ticket => (Ticket: ticket, Turn: directory.TurnOf(ticket.Owner))).Where(run => run.Turn is not null).ToList();
+        var traded = waiting.Select(ticket => (Ticket: ticket, Turn: directory.TurnOf(ticket.Owner))).Where(run => run.Turn is { Started: false }).ToList();
         var order = TurnOrder.Sort(traded.Select(run => run.Turn!), seams.Clock.GetUtcNow());
         foreach (var ((ticket, _), turn) in traded.Zip(order).Where(pair => pair.First.Ticket.Owner != pair.Second.Owner))
             directory.Give(ticket, turn.Owner);

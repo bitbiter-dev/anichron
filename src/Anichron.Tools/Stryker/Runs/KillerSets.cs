@@ -7,9 +7,8 @@ namespace Anichron.Tools.Stryker.Runs;
 /// <summary>Which tests one file's detected mutants depend on.</summary>
 /// <param name="Source">The <see cref="Hash"/> of the text that was mutated.</param>
 /// <param name="Sets">
-/// Each set holds the test files, relative to the checkout, that killed one mutant. A set that contains another is left
-/// out. Of a timed-out mutant, which names no killer, each covering file is a set; an empty set stands for a mutant that
-/// names no test at all.
+/// Each distinct set holds the test files, relative to the checkout, that killed one mutant. Of a timed-out mutant, which
+/// names no killer, each covering file is a set; an empty set stands for a mutant that names no test at all.
 /// </param>
 internal sealed record KillerSets(string Source, IReadOnlyList<IReadOnlyList<string>> Sets)
 {
@@ -30,14 +29,12 @@ internal sealed record KillerSets(string Source, IReadOnlyList<IReadOnlyList<str
     /// <param name="testFiles">The file of each test, by its id.</param>
     public static KillerSets Of(JsonNode file, IReadOnlyDictionary<string, string> testFiles)
     {
-        var sets = StrykerReport.Mutants(file)
-            .Where(mutant => Tally.IsDetected(StrykerReport.Status(mutant)))
-            .SelectMany(SetsOf)
-            .DistinctBy(set => string.Join('\n', set))
-            .ToList();
         return new KillerSets(
             Hash(file["source"]!.ToString()),
-            [.. sets.Where(set => !sets.Exists(other => other.Length < set.Length && !other.Except(set).Any()))]);
+            [.. StrykerReport.Mutants(file)
+                .Where(mutant => Tally.IsDetected(StrykerReport.Status(mutant)))
+                .SelectMany(SetsOf)
+                .DistinctBy(set => string.Join('\n', set))]);
 
         IEnumerable<string[]> SetsOf(JsonNode mutant)
         {

@@ -86,7 +86,8 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
 
     private static async Task<List<Job>> JobsAsync(string workflow)
     {
-        var read = await new BoundedRunner().RunAsync(
+        await using var runner = new BoundedRunner();
+        var read = await runner.RunAsync(
             "yq", ["-o=json", jobsQuery, workflow], Path.GetDirectoryName(workflow)!, TestContext.Current.CancellationToken);
         read.ExitCode.Should().Be(0, read.StandardError);
 

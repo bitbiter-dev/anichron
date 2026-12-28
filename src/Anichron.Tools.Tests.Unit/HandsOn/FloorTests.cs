@@ -130,5 +130,15 @@ public sealed class FloorTests : IDisposable
     }
 
     [Fact]
+    public void WithoutABlockingCheckOnTheSimulator_ItStops()
+    {
+        Report("1", Answered("a", "ok", On("abc")));
+        IReadOnlyList<Area> areas = [new("session", "Session", "", "", "") { Steps = [new("") { Checks = [Blocking("a") with { Devices = ["laptop"] }] }] }];
+
+        FluentActions.Invoking(() => Floor.Read(areas, new ReportFolder(folder.Path)))
+            .Should().Throw<ToolStopException>().WithMessage("no blocking check is asked on the device ios-floor-simulator");
+    }
+
+    [Fact]
     public void WithoutReports_ThereIsNoCommit() => Read().Should().Be("[]");
 }
