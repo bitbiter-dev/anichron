@@ -539,18 +539,6 @@ called 'exec -T --user 0 anichron-api sh -c cd /app/wwwroot && rm -f sw.js.br sw
   && pass 'new-version changes the served service worker and drops its compressed copies' \
   || fail 'new-version changes the served service worker and drops its compressed copies' 'exec ... sw.js' "$(cat "$work/calls")"
 
-echo '25 25' > "$work/psql-out"
-run age-hides mira 40
-assert_eq 'age-hides succeeds' 0 "$status"
-called "$psql_call name=mira -v value=40" && pass 'age-hides binds the user and the days' \
-  || fail 'age-hides binds the user and the days' 'name=mira -v value=40' "$(cat "$work/calls")"
-assert_psql 'age-hides moves HiddenAt back' "make_interval(days => :'value'::int)"
-echo '0 0' > "$work/psql-out"
-run age-hides mira 40
-assert_eq 'age-hides with nothing hidden fails' 1 "$status"
-run age-hides mira soon
-assert_eq 'age-hides of no number of days is a usage error' 2 "$status"
-
 # due_run <poll answers...>: runs due with the database's clock, a backdate of 3 items, then the polls.
 due_run() {
   local queue="$work/queue"
@@ -1145,7 +1133,7 @@ echo "arities"
 
 run arities
 assert_eq 'arities lists every command a step may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"scratch-user":0,"scratch-folder":0,"scratch-folders":0,"passphrases":0,"hide":2,"unhide":1,"age-hides":2,"unsee":1,"unvisit":1,"default-settings":1,"failed-run":0,"new-version":0,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
+  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"scratch-user":0,"scratch-folder":0,"scratch-folders":0,"passphrases":0,"hide":2,"unhide":1,"unsee":1,"unvisit":1,"default-settings":1,"failed-run":0,"new-version":0,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
 run arities due unlock restore
 assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
 for command in logs baseline nas; do
