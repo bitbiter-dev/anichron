@@ -19,7 +19,7 @@ it('stops waiting for a picture to load once nobody listens', async () => {
   expect(story.state().load).toBe('loading');
 });
 
-function liveStory() {
+function liveStory(listener = () => undefined) {
   const story = createStory(
     [[{ kind: 'live', durationSeconds: null }]],
     0,
@@ -28,7 +28,7 @@ function liveStory() {
     () => undefined,
     () => false,
   );
-  return { story, stop: story.subscribe(() => undefined) };
+  return { story, stop: story.subscribe(listener) };
 }
 
 it('takes no hold while the track is dragged', () => {
@@ -74,14 +74,12 @@ it('stops a Live Photo its button is still loading once the story ends on it', a
 });
 
 it('tells its listener nothing while a memory plays', async () => {
-  const { story, stop } = liveStory();
-  stop();
   const listener = vi.fn();
-  const stopListening = story.subscribe(listener);
+  const { story, stop } = liveStory(listener);
 
   await advance(4000);
 
-  stopListening();
+  stop();
   expect(story.state().running).toBe(true);
   expect(listener).not.toHaveBeenCalled();
 });
