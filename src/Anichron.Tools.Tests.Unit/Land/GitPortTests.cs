@@ -1,5 +1,4 @@
 using Anichron.Tools.Land;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Land;
 
@@ -15,12 +14,12 @@ public sealed class GitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new GitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log));
+        git = new GitPort(new GitCli(repositories.Runner, repositories.Worktree, log));
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 

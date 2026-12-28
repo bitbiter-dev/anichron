@@ -1,5 +1,4 @@
 using Anichron.Tools.Mutation;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
@@ -15,12 +14,12 @@ public sealed class MutationGitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new MutationGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log));
+        git = new MutationGitPort(new GitCli(repositories.Runner, repositories.Worktree, log));
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 

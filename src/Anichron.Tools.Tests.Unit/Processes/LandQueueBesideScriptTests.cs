@@ -19,6 +19,7 @@ public sealed class LandQueueBesideScriptTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        await runner.DisposeAsync();
         await said.DisposeAsync();
         scratch.Dispose();
     }
