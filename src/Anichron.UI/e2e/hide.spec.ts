@@ -2,8 +2,17 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { assetsOfDay, bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
-import { hiddenName, memoryName, text } from './locale';
-import { button, freezeClock, memory, story, today } from './story';
+import { anyTodayCard, hiddenName, memoryName, text } from './locale';
+import {
+  actionPill,
+  boxOf,
+  button,
+  expectOneCentreLine,
+  freezeClock,
+  memory,
+  story,
+  today,
+} from './story';
 import { expect, test } from './test';
 
 type Asset = components['schemas']['AssetDto'];
@@ -82,6 +91,10 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await openStory(page, kiteInStory);
 
   await press(page, story(page), text('story.hide'));
+  const toast = page.getByRole('alertdialog');
+  await expect
+    .poll(async () => (await boxOf(actionPill(story(page)))).top - (await boxOf(toast)).bottom)
+    .toBeGreaterThan(0);
 
   await openStory(page, memoryName('burst', 2025, 1, 1));
   await expect(memory(page, kiteInStory)).toHaveCount(0);
@@ -100,16 +113,39 @@ test('a memory hidden from the story leaves it, is listed in Hidden memories, an
   await page.getByRole('button', { name: text('cancel'), exact: true }).click();
 
   await kite.click();
-  await press(
-    page,
-    page.getByRole('dialog', { name: text('hidden.title') }),
-    text('hidden.unhide'),
-  );
+  const viewer = page.getByRole('dialog', { name: text('hidden.title') });
+  await expectOneCentreLine(viewer.locator('p').first(), [
+    viewer.getByRole('button', { name: text('viewer.close'), exact: true }),
+  ]);
+  await press(page, viewer, text('hidden.unhide'));
   await page.reload();
   await expect(page.getByText(text('library.empty'))).toBeVisible();
 
   await page.clock.setSystemTime(today);
   await openStory(page, kiteInStory);
+});
+
+test('a star and a like are still there when the story is opened again', async ({ page }) => {
+  await openStory(page, kiteInStory);
+  const reactions = ['story.star', 'story.like'] as const;
+  const expectPressed = async (pressed: boolean) => {
+    for (const reaction of reactions)
+      await expect(button(page, text(reaction))).toHaveAttribute('aria-pressed', String(pressed));
+  };
+  await expectPressed(false);
+
+  for (const reaction of reactions) await press(page, story(page), text(reaction));
+  await button(page, text('viewer.close')).click();
+  await expect(story(page)).toBeHidden();
+  await page.getByRole('link', { name: anyTodayCard('15 Jun') }).click();
+  await expect(memory(page, kiteInStory)).toBeVisible();
+  await expectPressed(true);
+
+  await openStory(page, kiteInStory);
+  await expectPressed(true);
+
+  for (const reaction of reactions) await press(page, story(page), text(reaction));
+  await expectPressed(false);
 });
 
 test("hiding a burst's cover makes its earliest unhidden frame the cover", async ({

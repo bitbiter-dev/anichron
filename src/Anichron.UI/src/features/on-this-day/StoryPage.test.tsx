@@ -750,6 +750,8 @@ describe('a memory loading', () => {
 
     expect(within(story()).queryByText(failure)).toBeNull();
     expect(await shown()).toBe(preview(ids.b2025));
+    await advance(5000);
+    expect(await shown()).toBe(preview(ids.a2023));
   });
 
   it('fails a picture that breaks, without renewing the session, and moves on 5 s later', async () => {
@@ -1492,6 +1494,19 @@ describe('a video', () => {
       await fire('playing');
 
       await advance(32);
+      expect(circle()).toBeNull();
+    });
+
+    it('cuts its play flash away under reduced motion', async () => {
+      reduceMotion();
+      await openVideo();
+      await fire('playing');
+      await advance(32);
+      await user().click(middle());
+      await user().click(middle());
+      expect(circleOf()).toBe('resumed');
+
+      await advance(250 + 32);
       expect(circle()).toBeNull();
     });
 
@@ -3207,11 +3222,14 @@ describe('moving through a story', () => {
   it('goes to the next memory and back with the Next and Previous buttons', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
     await shown();
+    const progress = () => [0, 1].map((index) => segment(index).getAttribute('data-state'));
 
     await user().click(button('Next'));
     expect(showing()).toBe(preview(ids.b2025));
+    expect(progress()).toEqual(['seen', 'playing']);
     await user().click(button('Previous'));
     expect(showing()).toBe(preview(ids.a2025));
+    expect(progress()).toEqual(['playing', 'next']);
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -4487,6 +4505,26 @@ describe('starring, liking and hiding', () => {
     expect(within(toast()).getByRole('status')).toHaveTextContent("Couldn't save");
   });
 
+  it('refuses a star while the server cannot be reached, and keeps one once it can', async () => {
+    answer = () => HttpResponse.error();
+    await openStory('/day/2026-11-11?year=2025');
+
+    fireEvent.click(button('Star'));
+    await advance(0);
+
+    expect(button('Star')).toHaveAttribute('aria-pressed', 'false');
+    expect(within(toast()).getByRole('status')).toHaveTextContent(
+      'Anichron is temporarily unavailable. Try again shortly.',
+    );
+
+    answer = () => undefined;
+    fireEvent.click(button('Star'));
+    await advance(0);
+
+    expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
+    expect(saved.get(ids.a2025)).toEqual({ starred: true });
+  });
+
   it('rolls back only the change that failed', async () => {
     await openStory('/day/2026-11-11?year=2025');
     const respond = later();
@@ -4997,6 +5035,23 @@ describe('starring, liking and hiding', () => {
       expect(await axeResults(container)).toHaveNoViolations();
     });
 
+    it('brings the memory back with Undo at once, at its full size', async () => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      fireEvent.click(button('Hide'));
+      await advance(hideMilliseconds + finishedFrame);
+      expect(showing()).toBe(preview(ids.b2025));
+
+      fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
+
+      expect(showing()).toBe(preview(ids.a2025));
+      const pulled = story().querySelector('[data-hides]') as HTMLElement;
+      expect(pulled.style.transform).toBe('translateY(0px) scale(1)');
+      expect(story().querySelector('[inert][data-direction]')).toBeNull();
+      await advance(hideMilliseconds / 2);
+      expect(pulled.style.transform).toBe('translateY(0px) scale(1)');
+    });
+
     it('runs the clock of the next memory from its start once the hidden one left', async () => {
       previewsNotPrefetched();
       await openStory('/day/2026-11-11?year=2025');
@@ -5165,16 +5220,21 @@ describe('starring, liking and hiding', () => {
           server.use(refreshSucceeds(sessionWith({ storyReactionsEnabled: false })));
         },
       ],
-    ])('only changes the colour of Star under %s', async (_, set) => {
+    ])('only changes the colour of Star and Like under %s', async (_, set) => {
       set();
       await openStory('/day/2026-11-11?year=2025');
 
-      fireEvent.click(button('Star'));
-      await advance(0);
+      for (const [name, reaction] of [
+        ['Star', 'starred'],
+        ['Like', 'liked'],
+      ] as const) {
+        fireEvent.click(button(name));
+        await advance(0);
 
-      expect(button('Star')).toHaveAttribute('aria-pressed', 'true');
-      expect(button('Star')).not.toHaveAttribute('data-reacts');
-      expect(particles('starred')).toHaveLength(0);
+        expect(button(name)).toHaveAttribute('aria-pressed', 'true');
+        expect(button(name)).not.toHaveAttribute('data-reacts');
+        expect(particles(reaction)).toHaveLength(0);
+      }
     });
   });
 });
@@ -6975,8 +7035,10 @@ describe('a day seen', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     await advance(0);
 
-    expect(screen.getByRole('link', { name: 'Yesterday, seen' })).toBeVisible();
-    expect(screen.getByRole('link', { name: '9 Nov, not seen yet' })).toBeVisible();
+    const badgeOf = (name: string) =>
+      within(screen.getByRole('link', { name })).queryByTestId('unseen-badge');
+    expect(badgeOf('Yesterday, seen')).toBeNull();
+    expect(badgeOf('9 Nov, not seen yet')).not.toBeNull();
     expect(screen.getByRole('link', { name: landingName })).toBeVisible();
     held.release();
   });
