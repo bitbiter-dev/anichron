@@ -9,7 +9,7 @@ import { everyoneHasMemories } from '../test/handlers/flashbacks';
 import { renderApp } from '../test/render-app';
 import { server } from '../test/server';
 import { becomes } from '../test/visibility';
-import { user } from '../test/time';
+import { advance, user } from '../test/time';
 import { homeHeading } from '../test/home';
 
 const notice = 'A new version is available';
@@ -86,6 +86,7 @@ describe('the new-version notice', () => {
   ])('closes on %s without reloading', async (_, close) => {
     const { updates } = await waiting();
     expect(noticeDialog()).toBeVisible();
+    await advance(500);
 
     await close();
 

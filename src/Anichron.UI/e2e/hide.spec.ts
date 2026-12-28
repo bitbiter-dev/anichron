@@ -2,7 +2,15 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
 import { assetsOfDay, bearer, hideUser, mediaDay, signIn, signInPage } from './accounts';
-import { edgesOf, floatingGap, gapBetween, selectionBar, tabPill, textBounds } from './layout';
+import {
+  boxOf,
+  edgesOf,
+  floatingGap,
+  gapBetween,
+  selectionBar,
+  tabPill,
+  textBounds,
+} from './layout';
 import { hiddenName, memoryName, text } from './locale';
 import { button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
@@ -226,7 +234,7 @@ test('a toast from unhiding in the viewer sits above the bar of a selection star
   });
 });
 
-test('two memories are unhidden together, with a toast above the bottom bar', async ({
+test('two memories are unhidden together, a second tap on Unhide changing nothing, with a toast above the bottom bar', async ({
   page,
   request,
 }) => {
@@ -240,9 +248,12 @@ test('two memories are unhidden together, with a toast above the bottom bar', as
     await tiles.nth(1).click();
     await expect.poll(() => selectionBar(page).innerText()).toBe(unhideLabel(2));
 
-    await selectionBar(page).click();
-    await page
-      .getByRole('dialog', { name: text('hidden.confirm.title', { count: 2 }) })
+    const { x, y, width, height } = await boxOf(selectionBar(page));
+    await page.mouse.dblclick(x + width / 2, y + height / 2);
+    const question = page.getByRole('dialog', {
+      name: text('hidden.confirm.title', { count: 2 }),
+    });
+    await question
       .getByRole('button', { name: text('hidden.confirm.action'), exact: true })
       .click();
 

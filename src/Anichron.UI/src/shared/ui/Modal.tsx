@@ -5,6 +5,7 @@ import { CloseButton } from './CloseButton';
 import { riseMotion, scrimMotion, sheetMotion } from './motion-classes';
 import { tv } from './tv';
 import { whileOpen } from '../use-dialog';
+import { useSecondTap } from '../use-second-tap';
 
 const modalStyles =
   'w-full max-w-sm rounded-card bg-surface-raised p-6 text-fg shadow-(--shadow-glass)';
@@ -82,15 +83,17 @@ export function Modal({
   children,
 }: ModalProps) {
   const layout = modalLayout({ placement, motion });
+  const [opened, isOver] = useSecondTap();
   return (
     <ModalOverlay
       isOpen={isOpen}
       isDismissable={!(alert || locked)}
       isKeyboardDismissDisabled={locked}
+      shouldCloseOnInteractOutside={isOver}
       onOpenChange={onClose}
       className={layout.overlay()}
     >
-      <AriaModal className={layout.panel()}>
+      <AriaModal ref={opened} className={layout.panel()}>
         <Dialog role={alert ? 'alertdialog' : 'dialog'} className={layout.body()}>
           {({ close }) => (
             <>

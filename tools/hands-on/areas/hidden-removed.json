@@ -76,14 +76,13 @@
       ]
     },
     {
-      "do": "Select two in Hidden and tap Unhide twice quickly, then Cancel.",
+      "do": "Select two in Hidden and tap Unhide, then Cancel.",
       "devices": ["iphone-safari", "android-chrome", "laptop"],
       "refs": ["#1000"],
       "blocking": false,
       "checks": [
         { "id": "hidden-removed.dialog-scales-in", "see": "The dialog scales in over a fading scrim." },
         { "id": "hidden-removed.dialog-scales-out", "see": "Cancel scales it out with its count unchanged." },
-        { "id": "hidden-removed.dialog-second-tap", "see": "The second tap does nothing." },
         { "id": "hidden-removed.dialog-cuts", "see": "The dialog appears and goes in a cut.", "needs": "reduce-motion" }
       ]
     },
