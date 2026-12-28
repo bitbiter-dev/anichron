@@ -4,23 +4,30 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.NextWork;
 
-internal enum Kind
+/// <summary>An issue's one status, in the order the report prints them.</summary>
+internal enum Status
 {
-    Idea = 0,
-    Parent = 1,
+    Ready = 0,
+    Design = 1,
     Grilling = 2,
-    Noted = 3,
-    Design = 4,
-    Ready = 5,
-    Human = 6,
+    Human = 3,
+    InProgress = 4,
+    Blocked = 5,
+    Info = 6,
+    Relabel = 7,
+    Parent = 8,
+    Idea = 9,
 }
 
-/// <summary>The /next-work report: the open issues classified, ranked and rendered as markdown tables.</summary>
+/// <summary>The /next-work report: the open issues, each with one status, ranked and rendered as markdown tables.</summary>
 internal static partial class Report
 {
     private const int lastRank = int.MaxValue;
     private const string whyHeader = "| # | Title | Labels | Why |";
-    private static string[] Skipped => ["needs-info", "wontfix", "release-record"];
+    private const string statusHeader = "| # | Title | Status | Labels | Why |";
+    private const string idea = "idea";
+
+    private static string[] Skipped => ["wontfix", "release-record"];
 
     public static string Render(Snapshot snapshot, Filters filters)
     {
@@ -32,65 +39,62 @@ internal static partial class Report
         var orders = snapshot.Milestones.ToDictionary(
             milestone => milestone.Title,
             milestone => OrderedIssues(milestone.Description).Where(open.Contains).Distinct().ToList());
-        var byNumber = issues.ToDictionary(
-            issue => issue.Number,
-            issue => Classify(issue, snapshot, inProgress.Contains(issue.Number), releases, orders));
+        var blocking = issues.SelectMany(issue => issue.BlockedBy.Select(blocker => (Blocker: blocker, issue.Number)))
+            .ToLookup(link => link.Blocker, link => link.Number);
+        var byNumber = issues
+            .Select(issue => Classify(issue, snapshot, [.. inProgress[issue.Number]], [.. blocking[issue.Number]], releases, orders))
+            .OfType<Classified>()
+            .ToDictionary(item => item.Issue.Number);
 
-        var urgent = issues.Where(issue => issue.Labels.Contains(LabelScripts.HighPriority))
-            .SelectMany(issue => Leaves(byNumber[issue.Number], byNumber))
+        var urgent = byNumber.Values.Where(item => item.Issue.Labels.Contains(LabelScripts.HighPriority))
+            .SelectMany(item => WithDescendants(item, byNumber))
             .DistinctBy(item => item.Issue.Number)
             .Ranked(noneFirst: true);
         var taken = urgent.Select(item => item.Issue.Number).ToHashSet();
-        var rest = issues
-            .Select(issue => byNumber[issue.Number])
-            .OfType<Classified>()
-            .Where(item => !taken.Contains(item.Issue.Number) && Kept(item.Issue, filters))
-            .ToList();
+        var rest = byNumber.Values.Where(item => !taken.Contains(item.Issue.Number) && InMilestones(item.Issue, filters)).ToList();
         var pools = new Pools(
             urgent,
-            [.. rest.Where(item => item.ReleaseRank is not null)],
-            [.. rest.Where(item => item.ReleaseRank is null)],
-            rest);
+            Of(byNumber.Values, Status.InProgress),
+            [.. rest.Where(item => !LacksRelease(item) && InReleases(item.Issue, filters))],
+            [.. rest.Where(LacksRelease)]);
         return string.Join('\n', Sections
             .Select(section => (Section: section, Items: section.Items(pools)))
             .Where(shown => Shows(shown.Section, shown.Items.Count, filters))
-            .Select(shown => shown.Section.Print(shown.Items))) + "\n";
+            .Select(shown => shown.Section.Print(shown.Items)));
     }
 
     /// <summary>The report's sections in print order; a named one is what <c>--table</c> takes.</summary>
     public static IEnumerable<string> Names => Sections.Select(section => section.Name).OfType<string>();
 
     private static Section[] Sections => [
-        new(null, Shown.WhenAny, pools => pools.Urgent, Table("## High priority", whyHeader, UrgentRow, int.MaxValue)),
-        new("ready", Shown.WhenWanted, pools => Of(pools.Released, Kind.Ready), Table("## Ready to implement", whyHeader, Row, 10)),
-        new("design", Shown.WhenWanted, pools => Of(pools.Released, Kind.Design), Table("## Needs a design (`/design-issue <n>`)", whyHeader, Row, 10)),
-        new("grilling", Shown.WhenWanted, pools => Of(pools.Released, Kind.Grilling), Table("## Needs grilling with the maintainer", whyHeader, Row, 10)),
-        new("human", Shown.WhenWanted, pools => Of(pools.Released, Kind.Human), Table("## Ready for the maintainer", whyHeader, Row, 10)),
-        new(
-            "no-release",
-            Shown.WhenWantedAndAny,
-            pools => [.. Of(pools.Unreleased, Kind.Ready), .. Of(pools.Unreleased, Kind.Design), .. Of(pools.Unreleased, Kind.Grilling), .. Of(pools.Unreleased, Kind.Human)],
-            Table("## No release label", "| # | Title | State | Labels | Why |", StateRow, int.MaxValue)),
+        new(null, Shown.WhenAny, pools => pools.Urgent, Table("## High priority", statusHeader, StatusRow)),
+        new("ready", Shown.WhenWanted, pools => Of(pools.Listed, Status.Ready), Table("## Ready to implement", whyHeader, Row)),
+        new("design", Shown.WhenWanted, pools => Of(pools.Listed, Status.Design), Table("## Needs a design (`/design-issue <n>`)", whyHeader, Row)),
+        new("grilling", Shown.WhenWanted, pools => Of(pools.Listed, Status.Grilling), Table("## Needs grilling with the maintainer", whyHeader, Row)),
+        new("human", Shown.WhenWanted, pools => Of(pools.Listed, Status.Human), Table("## Ready for the maintainer", whyHeader, Row)),
+        new("in-progress", Shown.WhenWanted, pools => pools.InProgress, Table("## In progress", whyHeader, Row)),
+        new("blocked", Shown.WhenWanted, pools => Of(pools.Listed, Status.Blocked), Table("## Blocked", "| # | Title | Blocked by | Labels | Why |", BlockedRow)),
+        new("needs-info", Shown.WhenWantedAndAny, pools => Of(pools.Listed, Status.Info), Table("## Needs info", whyHeader, Row)),
+        new("relabel", Shown.WhenWantedAndAny, pools => Of(pools.Listed, Status.Relabel), Table("## Needs relabelling", whyHeader, Row)),
+        new("parents", Shown.WhenWantedAndAny, pools => Of(pools.Listed, Status.Parent), Table("## Parents", whyHeader, Row)),
         new(
             "ideas",
             Shown.WhenWantedAndAny,
-            pools => [.. pools.Rest.Where(item => item.Kind == Kind.Idea).OrderBy(item => item.Issue.Number)],
+            pools => [.. pools.Listed.Where(item => item.Status == Status.Idea).OrderBy(item => item.Issue.Number)],
             Table("## Ideas", "| # | Title | Labels |", IdeaRow, 5)),
-        new("noted", Shown.Always, pools => Of(pools.Rest, Kind.Noted), Noted),
+        new(
+            "no-release",
+            Shown.WhenWanted,
+            pools => [.. Enum.GetValues<Status>().SelectMany(status => Of(pools.Unreleased, status))],
+            Table("## No release label", statusHeader, StatusRow)),
     ];
 
     private static bool Shows(Section section, int count, Filters filters) => section.Shown switch
     {
         Shown.WhenAny => count > 0,
         Shown.WhenWanted => Wanted(filters, section.Name!),
-        Shown.WhenWantedAndAny => Wanted(filters, section.Name!) && (filters.Tables.Count > 0 || count > 0),
-        _ => true,
+        _ => Wanted(filters, section.Name!) && (filters.Tables.Count > 0 || count > 0),
     };
-
-    private static string Noted(List<Classified> noted)
-        => noted.Count == 0
-            ? "**Also noted:** none."
-            : "**Also noted:**\n\n" + string.Join('\n', noted.Select(item => $"- #{item.Issue.Number} {item.Issue.Title}: {item.Reason}"));
 
     private static bool IsRenovateDashboard(OpenIssue issue)
         => issue.Title == "Dependency Dashboard" && issue.Author?.Contains("renovate", StringComparison.OrdinalIgnoreCase) == true;
@@ -106,67 +110,65 @@ internal static partial class Report
     private static Classified? Classify(
         OpenIssue issue,
         Snapshot snapshot,
-        bool inProgress,
+        IReadOnlyList<string> inProgress,
+        IReadOnlyList<int> blocking,
         List<(int, int, int)> releases,
         Dictionary<string, List<int>> orders)
     {
-        var state = issue.Labels.Where(snapshot.StateLabels.Contains).ToList();
-        var verdict = Verdict(issue, snapshot, inProgress, state);
-        if (verdict is not { } found)
+        if (issue.Labels.Any(label => Skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
             return null;
-        var (kind, reason) = found;
+        var state = issue.Labels.Where(snapshot.StateLabels.Contains).ToList();
+        var (status, reason) = inProgress.Count > 0
+            ? (Status.InProgress, string.Join(", ", inProgress))
+            : Verdict(issue, snapshot, state);
         var release = issue.Labels.Min(ReleaseKey.Of);
         var order = issue.Milestone is { } milestone && orders.TryGetValue(milestone, out var list) && list.Contains(issue.Number)
             ? list.IndexOf(issue.Number) + 1
             : (int?)null;
         int? rank = release is { } key ? releases.IndexOf(key) + 1 : null;
-        return new Classified(issue, kind, reason, rank, order, state);
+        return new Classified(issue, status, reason, blocking, rank, order, state);
     }
 
-    private static (Kind Kind, string? Reason)? Verdict(
-        OpenIssue issue, Snapshot snapshot, bool inProgress, List<string> state)
+    private static (Status Status, string Reason) Verdict(OpenIssue issue, Snapshot snapshot, List<string> state)
     {
         var labels = issue.Labels;
         var human = labels.Contains("ready-for-human");
         var ready = human || labels.Contains(LabelScripts.Ready);
-        if (inProgress || labels.Any(label => Skipped.Contains(label) || label.StartsWith("wayfinder:", StringComparison.Ordinal)))
-            return null;
-        if (labels.Contains("idea"))
-            return (Kind.Idea, "idea");
+        if (labels.Contains(idea))
+            return (Status.Idea, idea);
         if (issue.OpenChildren.Count > 0)
-            return (Kind.Parent, null);
-        if (!ready && IssueThread.OpenQuestions(issue.Comments))
-            return (Kind.Grilling, "open questions unanswered");
-        if (!ready && IssueThread.OpenObjection(issue.Comments))
-            return (Kind.Grilling, "open objection");
-        if (state.Contains("needs-triage"))
-            return (Kind.Grilling, "needs-triage");
-        if (state.Count == 0)
-            return (Kind.Noted, "no state label");
+            return (Status.Parent, $"open sub-issues {Numbers(issue.OpenChildren)}");
         if (state.Count > 1)
-            return (Kind.Noted, $"state labels {string.Join(", ", state)}");
+            return (Status.Relabel, $"state labels {string.Join(", ", state)}");
+        if (labels.Contains("needs-info"))
+            return (Status.Info, "needs-info");
+        if (!ready && IssueThread.OpenQuestions(issue.Comments))
+            return (Status.Grilling, "open questions unanswered");
+        if (!ready && IssueThread.OpenObjection(issue.Comments))
+            return (Status.Grilling, "open objection");
+        if (state.Contains("needs-triage"))
+            return (Status.Grilling, "needs-triage");
+        if (state.Count == 0)
+            return (Status.Relabel, "no state label");
         if (labels.Contains("needs-design"))
             return Design(issue);
-        if (ready)
-        {
-            if (!snapshot.PassReadiness.Contains(issue.Number))
-                return (Kind.Noted, "fails readiness");
-            if (issue.BlockedBy > 0)
-                return (Kind.Noted, $"blocked by {issue.BlockedBy}");
-            return (human ? Kind.Human : Kind.Ready, "ready");
-        }
-
-        return null;
+        if (!ready)
+            return (Status.Relabel, $"unknown state label {state[0]}");
+        if (!snapshot.PassReadiness.Contains(issue.Number))
+            return (Status.Relabel, "fails readiness");
+        if (issue.BlockedBy.Count > 0)
+            return (Status.Blocked, "otherwise ready");
+        return (human ? Status.Human : Status.Ready, "ready");
     }
 
-    private static (Kind Kind, string? Reason) Design(OpenIssue issue)
+    private static (Status Status, string Reason) Design(OpenIssue issue)
     {
         var note = IssueThread.Note(issue.Comments);
         if (note is { ApprovedAfter: true })
-            return (Kind.Noted, "note approved, still needs-design");
-        if (issue.BlockedBy > 0)
-            return (Kind.Noted, $"blocked by {issue.BlockedBy}, needs a design");
-        return (Kind.Design, note switch
+            return (Status.Relabel, "note approved, still needs-design");
+        if (issue.BlockedBy.Count > 0)
+            return (Status.Blocked, "needs a design");
+        return (Status.Design, note switch
         {
             null => "needs-design, no note",
             { DecidedAfter: true } => "note awaits revision to its decision",
@@ -174,32 +176,36 @@ internal static partial class Report
         });
     }
 
-    private static IEnumerable<Classified> Leaves(Classified? item, Dictionary<int, Classified?> byNumber)
-        => item switch
-        {
-            null => [],
-            { Kind: Kind.Parent } => item.Issue.OpenChildren
-                .SelectMany(child => byNumber.TryGetValue(child, out var found) ? Leaves(found, byNumber) : []),
-            _ => [item],
-        };
+    /// <summary>The issue and, when its status is parent, the same for each of its sub-issues.</summary>
+    /// <param name="item">The issue.</param>
+    /// <param name="byNumber">The issues the report covers.</param>
+    private static IEnumerable<Classified> WithDescendants(Classified item, Dictionary<int, Classified> byNumber)
+        => item.Status == Status.Parent
+            ? [item, .. item.Issue.OpenChildren.SelectMany(child => byNumber.TryGetValue(child, out var found) ? WithDescendants(found, byNumber) : [])]
+            : [item];
 
-    private static bool Kept(OpenIssue issue, Filters filters)
-        => (filters.Releases.Count == 0 || issue.Labels.Any(filters.Releases.Contains))
-            && (filters.Milestones.Count == 0 || (issue.Milestone is { } milestone && filters.Milestones.Contains(milestone)));
+    private static bool LacksRelease(Classified item) => item.ReleaseRank is null && !item.Issue.Labels.Contains(idea);
+
+    private static bool InReleases(OpenIssue issue, Filters filters)
+        => filters.Releases.Count == 0 || issue.Labels.Any(filters.Releases.Contains);
+
+    private static bool InMilestones(OpenIssue issue, Filters filters)
+        => filters.Milestones.Count == 0 || (issue.Milestone is { } milestone && filters.Milestones.Contains(milestone));
 
     private static bool Wanted(Filters filters, string table) => filters.Tables.Count == 0 || filters.Tables.Contains(table);
 
-    private static List<Classified> Of(List<Classified> items, Kind kind)
-        => items.Where(item => item.Kind == kind).Ranked(noneFirst: false);
+    private static List<Classified> Of(IEnumerable<Classified> items, Status status)
+        => items.Where(item => item.Status == status).Ranked(noneFirst: false);
 
     private static List<Classified> Ranked(this IEnumerable<Classified> items, bool noneFirst)
         => [.. items
             .OrderBy(item => item.ReleaseRank ?? (noneFirst ? 0 : lastRank))
             .ThenBy(item => item.Order ?? lastRank)
-            .ThenByDescending(item => item.Issue.Blocking)
+            .ThenByDescending(item => item.Blocking.Count)
             .ThenBy(item => item.Issue.Number)];
 
-    private static Func<List<Classified>, string> Table(string heading, string header, Func<Classified, string> row, int limit)
+    private static Func<List<Classified>, string> Table(
+        string heading, string header, Func<Classified, string> row, int limit = int.MaxValue)
         => items => Table(heading, header, items, row, limit);
 
     private static string Table(string heading, string header, List<Classified> items, Func<Classified, string> row, int limit)
@@ -215,23 +221,43 @@ internal static partial class Report
         return table.Append(CultureInfo.InvariantCulture, $"{items.Count} issue{(items.Count == 1 ? "" : "s")}.\n").ToString();
     }
 
-    private static string Row(Classified item)
-        => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell(Evidence(item))} |";
+    private static string Row(Classified item) => Cells(item, ShownLabels(item), Why(item));
 
-    private static string StateRow(Classified item)
-        => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {item.Kind} | {Cell(ShownLabels(item))} | {Cell(Evidence(item))} |";
+    private static string StatusRow(Classified item) => Cells(item, StatusName(item.Status), ShownLabels(item), Why(item));
 
-    private static string IdeaRow(Classified item) => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} |";
+    private static string BlockedRow(Classified item)
+        => Cells(item, Numbers(item.Issue.BlockedBy), ShownLabels(item), string.Join("; ", Evidence(item)));
 
-    private static string UrgentRow(Classified item) => item.Kind switch
+    private static string IdeaRow(Classified item) => Cells(item, ShownLabels(item));
+
+    private static string Cells(Classified item, params string[] rest)
+        => $"| #{item.Issue.Number} | {string.Join(" | ", rest.Prepend(item.Issue.Title).Select(Cell))} |";
+
+    private static string StatusName(Status status) => status switch
     {
-        Kind.Noted => $"| #{item.Issue.Number} | {Cell(item.Issue.Title)} | {Cell(ShownLabels(item))} | {Cell("also noted: " + item.Reason)} |",
-        _ => Row(item),
+        Status.Ready => "Ready",
+        Status.Design => "Needs design",
+        Status.Grilling => "Needs grilling",
+        Status.Human => "Ready for maintainer",
+        Status.InProgress => "In progress",
+        Status.Blocked => "Blocked",
+        Status.Info => "Needs info",
+        Status.Relabel => "Needs relabelling",
+        Status.Parent => "Parent",
+        _ => "Idea",
     };
 
-    private static string Evidence(Classified item)
+    private static string Why(Classified item)
     {
-        var parts = new List<string?>
+        var evidence = Evidence(item);
+        if (item.Issue.BlockedBy.Count > 0)
+            evidence.Add($"blocked by {Numbers(item.Issue.BlockedBy)}");
+        return string.Join("; ", evidence);
+    }
+
+    private static List<string> Evidence(Classified item)
+    {
+        var parts = new List<string>
         {
             item.Reason,
             (item.Issue.Milestone, item.Order) switch
@@ -241,12 +267,14 @@ internal static partial class Report
                 var (milestone, order) => $"{milestone}, order {order}",
             },
         };
-        if (item.Issue.Blocking > 0)
-            parts.Add($"blocks {item.Issue.Blocking}");
+        if (item.Blocking.Count > 0)
+            parts.Add($"blocks {Numbers(item.Blocking)}");
         if (item.Issue.Parent is { } parent)
             parts.Add($"child of #{parent}");
-        return string.Join("; ", parts);
+        return parts;
     }
+
+    private static string Numbers(IEnumerable<int> issues) => string.Join(", ", issues.Order().Select(number => $"#{number}"));
 
     private static string ShownLabels(Classified item) => string.Join(", ", item.Issue.Labels.Except(item.State));
 
@@ -260,16 +288,16 @@ internal static partial class Report
 
     private enum Shown
     {
-        Always = 0,
-        WhenAny = 1,
-        WhenWanted = 2,
-        WhenWantedAndAny = 3,
+        WhenAny = 0,
+        WhenWanted = 1,
+        WhenWantedAndAny = 2,
     }
 
-    private sealed record Pools(List<Classified> Urgent, List<Classified> Released, List<Classified> Unreleased, List<Classified> Rest);
+    private sealed record Pools(
+        List<Classified> Urgent, List<Classified> InProgress, List<Classified> Listed, List<Classified> Unreleased);
 
     private sealed record Section(string? Name, Shown Shown, Func<Pools, List<Classified>> Items, Func<List<Classified>, string> Print);
 
     private sealed record Classified(
-        OpenIssue Issue, Kind Kind, string? Reason, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
+        OpenIssue Issue, Status Status, string Reason, IReadOnlyList<int> Blocking, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
 }

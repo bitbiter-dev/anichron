@@ -102,7 +102,7 @@ public sealed class DoneBlockTests
 
     [Theory]
     [InlineData("| adr-0005-row | MISSING | — | src/A.cs:4 |", "adr-0005-row", "MISSING")]
-    [InlineData("| ui-hands-on-checks | WAIVER REJECTED | n/a because it is a refactor | x |", "ui-hands-on-checks", "WAIVER REJECTED")]
+    [InlineData("| ui-behaviour-covered | WAIVER REJECTED | n/a because it is a refactor | x |", "ui-behaviour-covered", "WAIVER REJECTED")]
     [InlineData("| pr-shape |  | done | shown |", "pr-shape", "")]
     [InlineData("| pr-shape", "pr-shape", "")]
     [InlineData("|", "", "")]
@@ -129,7 +129,7 @@ public sealed class DoneBlockTests
     [Fact]
     public void ACleanTableWithCrlfLineEndsAndAMissingOrPipeInItsText_IsDone()
         => Gate(
-                DoneBody(Reviewed, "| ui-hands-on-checks | DONE | n/a because MISSING from the diff | no file under src/Anichron.UI/ (a \\| b) |")
+                DoneBody(Reviewed, "| ui-behaviour-covered | DONE | n/a because MISSING from the diff | no file under src/Anichron.UI/ (a \\| b) |")
                     .Replace("\n", "\r\n", StringComparison.Ordinal))
             .Sha.Should().Be(Reviewed);
 
@@ -137,7 +137,7 @@ public sealed class DoneBlockTests
     public void ARowARulingTurnedIntoDone_IsDone()
         => Gate(DoneBody(
                 Reviewed,
-                "| pr-shape | DONE | done | shown |\n| ui-hands-on-checks | DONE | n/a because it only moves a style | ## Ruling https://github.com/o/r/pull/7#issuecomment-1 |"))
+                "| pr-shape | DONE | done | shown |\n| ui-behaviour-covered | DONE | n/a because it only moves a style | ## Ruling https://github.com/o/r/pull/7#issuecomment-1 |"))
             .Sha.Should().Be(Reviewed);
 
     [Theory]

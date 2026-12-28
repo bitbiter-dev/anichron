@@ -1,14 +1,39 @@
 # Hands-on checks
 
-What the automated suites cannot check, looked at by hand on a real device against the testbed (`tools/media/README.md`). `scripts/hands-on.sh` walks through them and writes a report; `Wizard` in `src/Anichron.Tools/HandsOn/` says how a run goes.
+What no automated test can read ("A test or a check"), looked at by hand on a real device against the testbed (`tools/media/README.md`). `scripts/hands-on.sh` walks through them and writes a report; `Wizard` in `src/Anichron.Tools/HandsOn/` says how a run goes.
 
 To resume a run on another day, run `scripts/testbed.sh` first (a branch run with its `DEVICE_API_IMAGE`), then `scripts/hands-on.sh`. Starting the testbed pulls, so the run may go on with a newer build; the wizard says so, and each result records its own.
 
 The device `ios-floor-simulator` is a simulator on this Mac: `scripts/floor-simulator.sh` opens the running testbed in it, before `scripts/hands-on.sh`.
 
+## A test or a check
+
+This is the rule for how UI behaviour is covered; every other doc points here. It says nothing of the API or the Worker.
+
+**Covered** means both:
+
+- Every changed UI behaviour has a test at any level, or a hands-on check when no test can read it.
+- Every feature's main path (opening its screen and doing what it is for) also runs against the real API, in an E2E test or a hands-on check.
+
+**A test, never a check,** when it can read the expectation from the page and the device plays no part: a text, a count, a route, what survives a reload. A position, a size or an order counts, once a test measures it.
+
+- An existing test at any level is enough.
+- A new one is an E2E test only where the unit tests use a stand-in: the lock and the channel between tabs, real layout, sessions in two browsers. Otherwise it is seam 2 (CLAUDE.md, "The UI", "Tests").
+
+**A check by hand** for what only a device or a person can judge:
+
+- Motion and feel, and finger gestures; a plain tap is none.
+- Colour, depth, whether it looks right, and the safe areas around the notch.
+- The system's own UI, sound and video playback, and screen readers.
+- The installed app, and closing and reopening it.
+- How a language reads.
+- What depends on the browser's own history or cache. It is asked only on iPhone Safari and Android Chrome: Playwright's WebKit is not Safari (ADR 0027), and a test's back is not Android's.
+
+**A check a test has replaced is deleted,** never kept as non-blocking, and its PR names the test. When that test doesn't assert what the check's `see` says, add the assertion first.
+
 ## The checks
 
-`checks.json` is the index and `areas/<id>.json` holds an area; together they are the one home of the checks. A change to a feature adds, updates or deletes that feature's checks.
+`checks.json` is the index and `areas/<id>.json` holds an area; together they are the one home of the checks. A change to a feature adds, updates or deletes that feature's checks, by the rule above.
 
 **The index:**
 

@@ -9,7 +9,7 @@ public sealed class IssueTrackerPortTests
 {
     private const string Root = "/repo";
 
-    private static readonly string[] SubIssueNumbers = ["91", "92"];
+    private static readonly string[] LinkedNumbers = ["91", "92"];
 
     private static readonly string[] Ones = ["x1", "x2"];
 
@@ -19,7 +19,7 @@ public sealed class IssueTrackerPortTests
            "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ready-for-agent"},{"name":"alpha"}]},
            "milestone":{"title":"Epic 6"},
            "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[{"login":"alice"}]},
-           "issueDependenciesSummary":{"blockedBy":1,"blocking":2},
+           "blockedBy":{"pageInfo":{"hasNextPage":false},"nodes":[{"number":5,"state":"CLOSED"},{"number":6,"state":"OPEN"}]},
            "parent":{"number":3},
            "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[{"number":8,"state":"OPEN"},{"number":9,"state":"CLOSED"}]},
            "comments":{"pageInfo":{"hasNextPage":false},"nodes":[
@@ -35,7 +35,7 @@ public sealed class IssueTrackerPortTests
            "labels":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"ready-for-agent"}]},
            "milestone":null,
            "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[]},
-           "issueDependenciesSummary":{"blockedBy":0,"blocking":0},
+           "blockedBy":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "parent":null,
            "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "comments":{"pageInfo":{"hasNextPage":false},"nodes":[]}},
@@ -43,7 +43,7 @@ public sealed class IssueTrackerPortTests
            "labels":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "milestone":null,
            "assignees":{"pageInfo":{"hasNextPage":false},"nodes":[]},
-           "issueDependenciesSummary":{"blockedBy":0,"blocking":0},
+           "blockedBy":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "parent":null,
            "subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]},
            "comments":{"pageInfo":{"hasNextPage":false},"nodes":[]}}
@@ -88,10 +88,10 @@ public sealed class IssueTrackerPortTests
         snapshot.Issues.Should().BeEquivalentTo(
             [
                 new OpenIssue(
-                    7, "https://github.com/o/r/issues/7", "Seven", "## First caller\n\nThe screen.", "mira", ["ready-for-agent", "alpha"], "Epic 6", ["alice"], 1, 2, 3, [8],
+                    7, "https://github.com/o/r/issues/7", "Seven", "## First caller\n\nThe screen.", "mira", ["ready-for-agent", "alpha"], "Epic 6", ["alice"], [6], 3, [8],
                     [new IssueComment("## Decision", new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero))]),
-                new OpenIssue(8, "https://github.com/o/r/issues/8", "Eight", "Wanted.", null, ["ready-for-agent"], null, [], 0, 0, null, [], []),
-                new OpenIssue(10, "https://github.com/o/r/issues/10", "Ten", "", "app/github-actions", [], null, [], 0, 0, null, [], []),
+                new OpenIssue(8, "https://github.com/o/r/issues/8", "Eight", "Wanted.", null, ["ready-for-agent"], null, [], [], null, [], []),
+                new OpenIssue(10, "https://github.com/o/r/issues/10", "Ten", "", "app/github-actions", [], null, [], [], null, [], []),
             ],
             options => options.WithStrictOrdering());
     }
@@ -114,6 +114,7 @@ public sealed class IssueTrackerPortTests
     [Theory]
     [InlineData("labels", "name", /*lang=json,strict*/ """{"name":"x1"}""", /*lang=json,strict*/ """{"name":"x2"}""")]
     [InlineData("assignees", "login", /*lang=json,strict*/ """{"login":"x1"}""", /*lang=json,strict*/ """{"login":"x2"}""")]
+    [InlineData("blockedBy", "number state", /*lang=json,strict*/ """{"number":91,"state":"OPEN"}""", /*lang=json,strict*/ """{"number":92,"state":"OPEN"}""")]
     [InlineData("subIssues", "number state", /*lang=json,strict*/ """{"number":91,"state":"OPEN"}""", /*lang=json,strict*/ """{"number":92,"state":"OPEN"}""")]
     [InlineData(
         "comments",
@@ -140,9 +141,12 @@ public sealed class IssueTrackerPortTests
         {
             "labels" => issue.Labels,
             "assignees" => issue.Assignees,
-            "subIssues" => issue.OpenChildren.Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
+            "blockedBy" => Text(issue.BlockedBy),
+            "subIssues" => Text(issue.OpenChildren),
             _ => issue.Comments.Select(c => c.Body).ToList(),
-        }).Should().Equal(connection == "subIssues" ? SubIssueNumbers : Ones);
+        }).Should().Equal(connection is "blockedBy" or "subIssues" ? LinkedNumbers : Ones);
+
+        static List<string> Text(IReadOnlyList<int> numbers) => [.. numbers.Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture))];
 
         ProcessResult Full(string q)
         {
