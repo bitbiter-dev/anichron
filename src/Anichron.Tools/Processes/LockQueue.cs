@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Anichron.Tools.Processes;
 
-/// <summary>A lock every worktree of the repository on this machine shares.</summary>
+/// <summary>A lock the runs on this machine share, across every worktree or within one checkout.</summary>
 /// <param name="Name">Its name, as <c>scripts/with-lock.sh</c> takes it.</param>
 /// <param name="Slots">How many runs hold it at once.</param>
 internal sealed record MachineLock(string Name, int Slots)
@@ -44,28 +44,39 @@ internal sealed record LockSeams(IProcessTable Processes, Func<CancellationToken
 /// callers from older worktrees, which say nothing about themselves.
 /// </remarks>
 /// <param name="machineLock">The lock.</param>
-/// <param name="commonDirectory">The git directory every worktree shares.</param>
+/// <param name="gitDirectory">The git directory of those who share the lock: the common one, or a checkout's own.</param>
 /// <param name="seams">What it runs against.</param>
-internal sealed class LockQueue(MachineLock machineLock, string commonDirectory, LockSeams seams)
+internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, LockSeams seams)
 {
-    private readonly LockDirectory directory = new(LocksIn(commonDirectory), machineLock.Name);
+    private readonly LockDirectory directory = new(LocksIn(gitDirectory), machineLock.Name);
 
     /// <summary>The time between a waiting run's looks.</summary>
     public TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(10);
 
-    public static string LocksIn(string commonDirectory) => Path.Combine(commonDirectory, "anichron-locks");
+    public static string LocksIn(string gitDirectory) => Path.Combine(gitDirectory, "anichron-locks");
 
     /// <summary>The queue of <paramref name="machineLock"/> for the checkout the tool was started in.</summary>
     /// <param name="machineLock">The lock.</param>
     /// <param name="seams">What the tool runs against.</param>
     /// <param name="ct">A signal.</param>
     public static async Task<LockQueue> OpenAsync(MachineLock machineLock, ToolSeams seams, CancellationToken ct)
-    {
-        var git = new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log);
-        var label = new SkipsQueueLabel(git, new GhCli(seams.Runner, seams.WorkingDirectory), seams.Clock);
-        return new LockQueue(
-            machineLock, await git.CommonDirectoryAsync(ct), new LockSeams(new ProcessTable(seams.Runner), label.ReadAsync, seams.Clock, seams.Say));
-    }
+        => new(machineLock, await GitOf(seams).CommonDirectoryAsync(ct), SeamsOf(seams));
+
+    /// <summary>The queue of the runs of one checkout, kept in its own git directory, which no other worktree shares.</summary>
+    /// <param name="name">What the runs take turns at.</param>
+    /// <param name="seams">What the tool runs against.</param>
+    /// <param name="ct">A signal.</param>
+    public static async Task<LockQueue> OpenInCheckoutAsync(string name, ToolSeams seams, CancellationToken ct)
+        => new(new MachineLock(name, 1), await GitOf(seams).DirectoryAsync(ct), SeamsOf(seams));
+
+    private static GitCli GitOf(ToolSeams seams) => new(seams.Runner, seams.WorkingDirectory, seams.Log);
+
+    private static LockSeams SeamsOf(ToolSeams seams)
+        => new(
+            new ProcessTable(seams.Runner),
+            new SkipsQueueLabel(GitOf(seams), new GhCli(seams.Runner, seams.WorkingDirectory), seams.Clock).ReadAsync,
+            seams.Clock,
+            seams.Say);
 
     /// <summary>Waits for a turn, runs <paramref name="work"/>, and leaves the queue once it has ended.</summary>
     /// <param name="kind">How long the work takes.</param>
