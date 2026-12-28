@@ -46,7 +46,7 @@ internal static partial class Report
             .OfType<Classified>()
             .ToDictionary(item => item.Issue.Number);
 
-        var urgent = byNumber.Values.Where(item => item.Issue.Labels.Contains("high-priority"))
+        var urgent = byNumber.Values.Where(item => item.Issue.Labels.Contains(LabelScripts.HighPriority))
             .SelectMany(item => WithDescendants(item, byNumber))
             .DistinctBy(item => item.Issue.Number)
             .Ranked(noneFirst: true);

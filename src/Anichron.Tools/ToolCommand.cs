@@ -1,3 +1,4 @@
+using Anichron.Tools.ArchReview;
 using Anichron.Tools.Dod;
 using Anichron.Tools.HandsOn;
 using Anichron.Tools.HeavyTurn;
@@ -53,6 +54,7 @@ internal static class ToolCommand
             ("hands-on", HandsOnTool.RunAsync),
             ("release-wizard", ReleaseWizardTool.RunAsync),
             ("mark-ready", MarkReadyTool.RunAsync),
+            ("arch-review", ArchReviewTool.RunAsync),
             ("verify", VerificationTool.RunAsync),
             (HeavyLock.Tool, HeavyTurnTool.RunAsync),
         ];

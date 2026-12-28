@@ -101,4 +101,9 @@ if [ "$status" -eq 2 ]; then pass 'refuses a call with no command'; else fail 'r
 err=$(printf 'not json' | "$script" 2>&1 >/dev/null); status=$?
 if [ "$status" -eq 2 ]; then pass 'refuses input it cannot read'; else fail 'refuses input it cannot read' 'exit 2' "exit $status: $err"; fi
 
+mkdir "$repos/tools"
+printf '#!/bin/sh\nexit 1\n' >"$repos/tools/awk"
+chmod +x "$repos/tools/awk"
+PATH="$repos/tools:$PATH" refused 'a command it cannot split' 'git grep -n x'
+
 finish_tests

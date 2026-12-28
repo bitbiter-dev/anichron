@@ -84,6 +84,12 @@ git -C "$work/repo" -c user.name=mira -c user.email=mira@example.org commit -q -
 out=$(run); status=$?
 expect 'counting starts at the newest ref' 0 '1 PRs since arch-review/2026-10-16' '' "$out" "$status"
 
+repo 1 0 arch-review/2026-10-16.9
+git -C "$work/repo" update-ref refs/arch-review/2026-10-16 HEAD^
+git -C "$work/repo" update-ref refs/arch-review/2026-10-16.10 HEAD
+out=$(run); status=$?
+expect "a day's tenth review is newer than its ninth" 0 '0 PRs since arch-review/2026-10-16.10' '' "$out" "$status"
+
 repo 1 0
 git -C "$work/repo" tag arch-review/2026-10-16
 out=$(run); status=$?
