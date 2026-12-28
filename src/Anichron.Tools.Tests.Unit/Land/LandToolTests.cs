@@ -1,5 +1,7 @@
 using Anichron.Testing.Time;
 using Anichron.Tools.Land;
+using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Land;
 
@@ -17,9 +19,11 @@ public sealed class LandToolTests : IAsyncDisposable
         await log.DisposeAsync();
     }
 
-    private Task<int> RunAsync(params string[] arguments)
+    private Task<int> RunAsync(params string[] arguments) => RunAsync(arguments, gitHub, (work, token) => work(token), CancellationToken.None);
+
+    private Task<int> RunAsync(string[] arguments, IGitHub on, InLandTurn inTurn, CancellationToken signal)
         => Dispatched.RunAsync(
-            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(gitHub, git, timeline.Clock, environment, _ => { }, seams.Say, log), ct), log, CancellationToken.None);
+            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(on, git, timeline.Clock, environment, _ => { }, inTurn, seams.Say, log), ct), log, signal);
 
     [Theory]
     [InlineData("now")]
@@ -168,5 +172,119 @@ public sealed class LandToolTests : IAsyncDisposable
         code.Should().Be(2);
         log.ToString().Should().Be($"land: LAND_POLL_SECONDS must be a whole number, not 'soon'{Environment.NewLine}");
         gitHub.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APreflight_TakesNoTurn()
+    {
+        gitHub.OpenPullRequestsAsync("feature", Arg.Any<CancellationToken>()).Returns([]);
+
+        (await RunAsync(["--preflight"], gitHub, (_, _) => throw new InvalidOperationException("took a turn"), CancellationToken.None)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ALanding_ReadsTheBranchAgainOnceItHasItsTurn()
+    {
+        var code = await RunAsync(
+            [],
+            gitHub,
+            (work, token) =>
+            {
+                git.Branch = "master";
+                return work(token);
+            },
+            CancellationToken.None);
+
+        code.Should().Be(2);
+        log.ToString().Should().Be($"land: refusing to land master{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task ASignalWhileWaiting_LeavesTheQueue_AndTouchesNoPr()
+    {
+        await using var scene = new QueueScene(MachineLock.Land);
+        var holder = await scene.JoinAsync("holder");
+        using var signal = new CancellationTokenSource();
+        var landing = Task.FromResult(0);
+        await QueueScene.StepAsync(() => landing = RunAsync([], gitHub, scene.Turn(), signal.Token));
+        scene.Owners.Should().HaveCount(2);
+
+        await QueueScene.StepAsync(signal.Cancel);
+
+        (await landing).Should().Be(Dispatched.SignalCode);
+        scene.Owners.Should().Equal(holder.Owner);
+        gitHub.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASignalWhileLanding_MakesThePrADraftAgain_BeforeItLeavesTheQueue()
+    {
+        await using var scene = new QueueScene(MachineLock.Land);
+        using var signal = new CancellationTokenSource(TimeSpan.FromMinutes(1), timeline.Clock);
+        List<string> events = [];
+        var worktree = new FakeGit(events);
+        var pullRequest = new FakeGitHub(worktree, timeline, events, signal) { Pending = { [3] = 5 }, PendingStep = TimeSpan.FromMinutes(1) };
+        var ownersAtTheEnd = 0;
+        var turn = scene.Turn();
+
+        var code = await Dispatched.RunAsync(
+            "land",
+            (seams, ct) => LandTool.RunAsync(
+                [],
+                new LandSeams(
+                    pullRequest,
+                    worktree,
+                    timeline.Clock,
+                    name => name == "LAND_POLL_SECONDS" ? "0" : null,
+                    _ => { },
+                    (work, token) => turn(
+                        async inner =>
+                        {
+                            try
+                            {
+                                return await work(inner);
+                            }
+                            finally
+                            {
+                                ownersAtTheEnd = scene.Owners.Count;
+                            }
+                        },
+                        token),
+                    seams.Say,
+                    log),
+                ct),
+            log,
+            signal.Token);
+
+        code.Should().Be(Dispatched.SignalCode);
+        events[^1].Should().Be("draft");
+        ownersAtTheEnd.Should().Be(1);
+        scene.Owners.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ALanding_QueuesUnderTheLandLock_NamingItsWorktree()
+    {
+        using var common = new ScratchDirectory(Path.GetTempPath(), "land-tool-");
+        var command = Path.Combine(common.Path, "anichron-locks", "land.queue", $"{Environment.ProcessId}.command");
+        string? queuedAs = null;
+        var runner = new ScriptedRunner(call =>
+        {
+            if (call.FileName == "ps")
+                return ScriptedRunner.Ok($"{Environment.ProcessId} Sun Dec 27 18:54:20 2026\n");
+            if (call.Arguments.Contains("--git-common-dir"))
+                return ScriptedRunner.Ok($"{common.Path}\n");
+            if (!call.Arguments.Contains("symbolic-ref"))
+                return ScriptedRunner.Ok("/repo\n");
+            queuedAs = File.ReadAllText(command);
+            return new ProcessResult(1, "", "");
+        });
+
+        var code = await ToolCommand.RunAsync(
+            ["land"], new ToolSeams(runner, "/repo", timeline.Clock, _ => null, log, log), () => Dispatched.SignalCode, CancellationToken.None);
+
+        code.Should().Be(2);
+        queuedAs.Should().Be("scripts/land.sh in /repo\n");
+        File.Exists(command).Should().BeFalse();
     }
 }

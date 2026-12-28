@@ -1,0 +1,283 @@
+{
+  "id": "settings",
+  "name": "Settings",
+  "summary": "The greeting, the library stacks, each setting kept across reopens and devices, the account dialog and the install hint.",
+  "startIn": "Signed in as mira, on Settings",
+  "tapAround": "Open each stack and come back, change each setting, open and close the account, reopen the app.",
+  "setup": [["default-settings", "mira"]],
+  "reset": [["default-settings", "mira"]],
+  "devices": ["phones"],
+  "blocking": true,
+  "steps": [
+    {
+      "do": "Open Settings.",
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "settings.greeting", "see": "It greets mira by the time of day in large type, with no top bar above it." }
+      ]
+    },
+    {
+      "do": "Open each of the library stacks and come back.",
+      "setup": [["hide", "mira", "3"]],
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "settings.stacks-look", "see": "Hidden, Removed and Undated lead as three photo stacks in a row, each with its name and count below." },
+        { "id": "settings.stacks-blurred", "see": "Hidden's photos are blurred." },
+        { "id": "settings.stacks-open", "see": "Each stack opens its list." }
+      ]
+    },
+    {
+      "do": "Look over Settings, Hidden's empty shelf included.",
+      "setup": [["unhide", "mira"]],
+      "checks": [
+        { "id": "settings.backdrop", "see": "In light, it sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.band", "see": "In light, Appearance sits on one glassy band, full width, with no lines inside and no scroll bar.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.empty-shelf", "see": "The empty shelf looks pressed into the page.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
+        { "id": "settings.raised-knob", "see": "Theme's chosen word sits on a raised knob in a sunken track.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
+        { "id": "settings.backdrop-dark", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.band-dark", "see": "The bands are lighter than the page.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007", "#1282"] },
+        { "id": "settings.depth-dark", "see": "The empty shelf looks pressed in, and Theme's knob raised in a sunken track.", "needs": "dark", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false }
+      ]
+    },
+    {
+      "do": "Drag Glass's Opacity to its least and its most, reading the bands each time.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1282"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.band-words-dark", "see": "Every word on the bands reads easily.", "needs": "dark" }
+      ]
+    },
+    {
+      "do": "Choose Light, then Dark, then System.",
+      "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "settings.theme-knob-slides", "see": "The theme switch's neutral knob slides to each." },
+        { "id": "settings.theme-label-bold", "see": "The chosen label turns bold in the text colour." },
+        { "id": "settings.theme-knob-jumps", "see": "The knob jumps to each.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Choose Deutsch under Language, on the laptop with the app open in another tab too, then reopen the app.",
+      "checks": [
+        { "id": "settings.language-picker", "see": "The device's own picker opens, the wheel on iPhone and a list on Android, and choosing closes it.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.language-turns", "see": "The row shows Deutsch, and the app turns German at once.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.language-other-tab", "see": "The other tab turns German at once.", "devices": ["laptop"] },
+        { "id": "settings.language-stays", "see": "The app stays German after reopening.", "devices": ["iphone-safari", "android-chrome", "laptop"] }
+      ]
+    },
+    {
+      "do": "Choose Deutsch, then System again under Language.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "checks": [
+        { "id": "settings.language-system", "see": "The app follows the device's language." }
+      ]
+    },
+    {
+      "do": "In Deutsch, walk every screen.",
+      "devices": ["laptop"],
+      "refs": ["#774"],
+      "checks": [
+        { "id": "settings.german", "see": "The German reads naturally, always with du, and nothing is left in English." }
+      ]
+    },
+    {
+      "do": "Choose Deutsch (Schweiz) under Language and walk a few screens.",
+      "devices": ["laptop"],
+      "refs": ["#774"],
+      "checks": [
+        { "id": "settings.swiss-german-reads", "see": "It reads as Deutsch, with ss wherever Deutsch has ß." }
+      ]
+    },
+    {
+      "do": "Choose System under Language, set the browser's language to German (Switzerland), then set it back.",
+      "devices": ["laptop"],
+      "refs": ["#774"],
+      "checks": [
+        { "id": "settings.swiss-german-system", "see": "The app is in Deutsch (Schweiz)." }
+      ]
+    },
+    {
+      "do": "Tap the round person button beside the bottom bar, then outside what it opens.",
+      "refs": ["#1007"],
+      "checks": [
+        { "id": "settings.account-button", "see": "The button is raised and sits within thumb reach." },
+        { "id": "settings.account-dialog", "see": "Account opens at the bottom, with a close button and Change password and Sign out, in red, as pills of one shape." },
+        { "id": "settings.account-closes", "see": "The tap outside closes it." }
+      ]
+    },
+    {
+      "do": "In Animations, flip Year change twice, then twice again quickly.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#999"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.switch-overshoots", "see": "The thumb lands with a slight overshoot." },
+        { "id": "settings.switch-reverses", "see": "The quick double flip reverses smoothly." },
+        { "id": "settings.switch-cuts", "see": "The thumb cuts.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Open Animations, then go back with the Back button.",
+      "refs": ["#972", "#973", "#974"],
+      "checks": [
+        { "id": "settings.animations-on", "see": "Settings shows Animations with On." },
+        { "id": "settings.animations-quiet", "see": "Nothing plays on open." },
+        { "id": "settings.animations-back", "see": "The Back button returns to Settings." }
+      ]
+    },
+    {
+      "do": "In Animations, turn Year change off, look at Settings, and turn it on again.",
+      "refs": ["#972", "#973", "#974"],
+      "checks": [
+        { "id": "settings.animations-year-off", "see": "Turned off, the preview cuts, and Settings says Some on." },
+        { "id": "settings.animations-year-on", "see": "Turned on, the preview pushes the next picture in." }
+      ]
+    },
+    {
+      "do": "In Animations, turn Opening off and on again.",
+      "refs": ["#972", "#973", "#974"],
+      "checks": [
+        { "id": "settings.animations-opening-off", "see": "Turned off, the preview fades the picture in." },
+        { "id": "settings.animations-opening-on", "see": "Turned on, a small circle presses in and pops open into the preview." }
+      ]
+    },
+    {
+      "do": "In Animations, turn all three off, look at Settings, then turn them on again and tap each replay button.",
+      "refs": ["#972", "#973", "#974"],
+      "checks": [
+        { "id": "settings.animations-reactions-off", "see": "Turned off, a sample pill turns its star and heart on with no particles." },
+        { "id": "settings.animations-all-off", "see": "With all three off Settings says Off." },
+        { "id": "settings.animations-reactions-on", "see": "Turned on, the sample stars, likes and hides with its flourishes." },
+        { "id": "settings.animations-replay", "see": "Each replay button plays its current effect again." }
+      ]
+    },
+    {
+      "do": "Open Settings, Animations, and tap each replay button.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#972", "#973", "#974"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.animations-greyed", "see": "The three switches are greyed out, with a note saying why.", "needs": "reduce-motion" },
+        { "id": "settings.animations-plain", "see": "The year change's replay cuts, the opening's fades, and the flourishes' sample only changes colour.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Drag Glass's Blur and Opacity, reopen the app, then tap Reset to default.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#970", "#1007"],
+      "checks": [
+        { "id": "settings.glass-follows", "see": "The preview, the bottom bar and Settings' bands follow while dragging." },
+        { "id": "settings.glass-stays", "see": "The values stay after reopening." },
+        { "id": "settings.glass-reset", "see": "Reset to default brings back the default." }
+      ]
+    },
+    {
+      "do": "Open Settings at Glass.",
+      "devices": ["iphone-safari"],
+      "refs": ["#970"],
+      "checks": [
+        { "id": "settings.glass-reduced-transparency", "see": "Glass's sliders and Reset are disabled, with a note saying why.", "needs": "reduce-transparency" }
+      ]
+    },
+    {
+      "do": "Pull Settings past its top, then past its bottom.",
+      "devices": ["iphone-safari", "iphone-app"],
+      "refs": ["#587", "#1007"],
+      "checks": [
+        { "id": "settings.overscroll", "see": "The faint backdrop stays behind the page, never a gap of plain colour." }
+      ]
+    },
+    {
+      "do": "Choose Deutsch, turn Year change off and change Glass here, then open Settings as mira on the other device.",
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#972"],
+      "checks": [
+        { "id": "settings.settings-elsewhere", "see": "All three show there.", "needs": "second-device" }
+      ]
+    },
+    {
+      "do": "In Safari, open the hint Add Anichron to your Home Screen and follow its steps.",
+      "devices": ["iphone-safari"],
+      "refs": ["#583", "#587"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.install-ios-steps", "see": "The steps match Safari's menus." },
+        { "id": "settings.install-ios-works", "see": "Following them puts the app on the Home Screen." }
+      ]
+    },
+    {
+      "do": "In Chrome, open the hint Add Anichron to your Home Screen and install.",
+      "devices": ["android-chrome"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.install-android-prompt", "see": "The hint opens Chrome's install prompt." },
+        { "id": "settings.install-android-works", "see": "Installing puts the app on the Home screen." }
+      ]
+    },
+    {
+      "do": "Open Settings in the installed app.",
+      "devices": ["iphone-app", "android-app"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.install-installed", "see": "No Add Anichron to your Home Screen hint shows." }
+      ]
+    },
+    {
+      "do": "Look at the installed app's icon, then open the app.",
+      "refs": ["#587"],
+      "blocking": false,
+      "checks": [
+        { "id": "settings.install-icon", "see": "The icon is Anichron's, whole and uncropped in the launcher's shape, named Anichron.", "devices": ["iphone-app", "android-app"] },
+        { "id": "settings.install-no-bars", "see": "The app opens without the browser's bars.", "devices": ["iphone-app", "android-app"] },
+        { "id": "settings.install-splash", "see": "The splash is the dark surface with the icon.", "devices": ["android-app"] }
+      ]
+    },
+    {
+      "do": "Go through Settings, then open Account.",
+      "setup": [["unvisit", "mira"], ["delete"]],
+      "refs": ["#500", "#1007"],
+      "checks": [
+        { "id": "settings.screen-reader-points", "see": "The five points hold.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"] },
+        { "id": "settings.screen-reader-heading", "see": "Settings is a heading read before the content.", "needs": "screen-reader", "devices": ["iphone-safari"] },
+        { "id": "settings.screen-reader-stacks", "see": "Each stack reads its name and count, and Removed also new.", "needs": "screen-reader", "devices": ["iphone-safari"] },
+        { "id": "settings.screen-reader-account", "see": "The Account button opens a dialog whose Sign out is a button.", "needs": "screen-reader", "devices": ["iphone-safari"] }
+      ]
+    },
+    {
+      "do": "Go to Theme and Language on Settings.",
+      "devices": ["iphone-safari"],
+      "refs": ["#500", "#1007"],
+      "checks": [
+        { "id": "settings.screen-reader-theme", "see": "Theme's label is read, and each option as a radio button, selected or not.", "needs": "screen-reader" },
+        { "id": "settings.screen-reader-language", "see": "Language reads as a pop-up button with its chosen language.", "needs": "screen-reader" }
+      ]
+    },
+    {
+      "do": "Go to Glass's Blur and Opacity, and swipe up and down on each.",
+      "devices": ["iphone-safari"],
+      "refs": ["#970"],
+      "checks": [
+        { "id": "settings.screen-reader-slider", "see": "Each reads as a slider with its label and value.", "needs": "screen-reader" },
+        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" }
+      ]
+    },
+    {
+      "do": "In Animations, go to each switch and replay button.",
+      "devices": ["iphone-safari"],
+      "refs": ["#737", "#972", "#973", "#974"],
+      "checks": [
+        { "id": "settings.screen-reader-switches", "see": "Each switch reads as one, with its label and on or off.", "needs": "screen-reader" },
+        { "id": "settings.screen-reader-replays", "see": "Each replay button reads by its effect.", "needs": "screen-reader" }
+      ]
+    },
+    {
+      "do": "Look at Settings' labels.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "checks": [
+        { "id": "settings.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
+      ]
+    }
+  ]
+}

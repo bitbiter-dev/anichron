@@ -11,6 +11,7 @@ public sealed class ImageCompletenessTests
     private const string PngEndsEarly = "The image data is incomplete: the file ends before the PNG's IEND chunk.";
     private const string GifEndsEarly = "The image data is incomplete: the file ends before the GIF's trailer.";
     private const string BmpEndsEarly = "The image data is incomplete: the file ends before the size its BMP header gives.";
+    private const string TiffEndsEarly = "The image data is incomplete: the file ends before a tile of the TIFF does.";
 
     // ==========================================================================
     // HEIF
@@ -303,4 +304,22 @@ public sealed class ImageCompletenessTests
     [Fact]
     public void EnsureBmp_SizeAtTheTopOfItsRange_Throws()
         => CheckBmp([.. Hex("424D FFFFFFFF"), .. ExifBmp()[6..]]).Should().Throw<IncompleteImageException>();
+
+    // ==========================================================================
+    // TIFF
+    // ==========================================================================
+
+    private static Action CheckTiff(byte[] tiff) => () => ImageCompleteness.EnsureTiff(tiff);
+
+    [Fact]
+    public void EnsureTiff_WholeTiles_Pass()
+        => CheckTiff(TiffFiles.Tiled()).Should().NotThrow();
+
+    [Fact]
+    public void EnsureTiff_BytesAfterTheTiles_Pass()
+        => CheckTiff([.. TiffFiles.Tiled(), 0x00]).Should().NotThrow();
+
+    [Fact]
+    public void EnsureTiff_TileWithoutItsLastByte_Throws()
+        => CheckTiff(TiffFiles.Tiled()[..^1]).Should().Throw<IncompleteImageException>().WithMessage(TiffEndsEarly);
 }

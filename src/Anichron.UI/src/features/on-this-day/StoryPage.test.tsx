@@ -5636,65 +5636,66 @@ describe('a burst', () => {
     });
   });
 
-  describe('of 30 frames', () => {
-    const longIds = [
-      ids.a2025,
-      ...Array.from(
-        { length: 29 },
-        (_, index) => `0199a1b2-c3d4-7e5f-8a9b-${String(index + 1).padStart(12, '0')}`,
-      ),
-    ];
-    const longFrame = (id: string, index: number) =>
-      memory(id, 2025, { burst: { burstId, isCover: index === 0, count: longIds.length } });
-
-    beforeEach(() => {
+  describe('of more frames than its dots show', () => {
+    async function openLongBurst(count: number) {
+      const longIds = [
+        ids.a2025,
+        ...Array.from(
+          { length: count - 1 },
+          (_, index) => `0199a1b2-c3d4-7e5f-8a9b-${String(index + 1).padStart(12, '0')}`,
+        ),
+      ];
+      const longFrame = (id: string, index: number) =>
+        memory(id, 2025, { burst: { burstId, isCover: index === 0, count } });
       years = [yearGroup(2025, longFrame(ids.a2025, 0)), yearGroup(2023, memory(ids.a2023, 2023))];
       server.use(burstAnswers(() => longIds.map(longFrame)));
-    });
-
-    async function step(move: 'Next' | 'Previous', times: number, place: number) {
-      for (let done = 0; done < times; done++) await user().click(detailsButton(move));
-      expect(counter()).toHaveTextContent(`${String(place)} / 30`);
-    }
-
-    async function openLongBurst() {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
-      await user().click(badge(30));
-      await screen.findByText('1 / 30');
+      await user().click(badge(count));
+      await screen.findByText(`1 / ${String(count)}`);
     }
 
-    it('shows a window of nine dots that keeps the lit one in the middle until either end', async () => {
-      await openLongBurst();
+    async function step(move: 'Next' | 'Previous', times: number, place: string) {
+      for (let done = 0; done < times; done++) await user().click(detailsButton(move));
+      expect(counter()).toHaveTextContent(place);
+    }
+
+    it('shows a window of nine dots that keeps the lit one in the middle, back to the first frame', async () => {
+      await openLongBurst(30);
 
       expect(dotsShown()).toBe('0* 1 2 3 4 5 6 7¾ 8½');
       expect(dotsNumber('--shown')).toBe(9);
-      await step('Next', 1, 2);
+      await step('Next', 1, '2 / 30');
       expect(dotsShown()).toBe('0 1* 2 3 4 5 6 7¾ 8½');
-      await step('Next', 3, 5);
+      await step('Next', 3, '5 / 30');
       expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
-      await step('Next', 1, 6);
+      await step('Next', 1, '6 / 30');
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
-      await step('Next', 1, 7);
+      await step('Next', 1, '7 / 30');
       expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9¾ 10½');
-      await step('Previous', 1, 6);
+      await step('Previous', 1, '6 / 30');
       expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
-      await step('Previous', 1, 5);
+      await step('Previous', 1, '5 / 30');
       expect(dotsShown()).toBe('0 1 2 3 4* 5 6 7¾ 8½');
-      await step('Previous', 1, 4);
+      await step('Previous', 1, '4 / 30');
       expect(dotsShown()).toBe('0 1 2 3* 4 5 6 7¾ 8½');
-      await step('Next', 21, 25);
-      expect(dotsShown()).toBe('20½ 21¾ 22 23 24* 25 26 27¾ 28½');
-      await step('Next', 1, 26);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25* 26 27 28 29');
-      await step('Next', 1, 27);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26* 27 28 29');
-      await step('Next', 3, 30);
-      expect(dotsShown()).toBe('21½ 22¾ 23 24 25 26 27 28 29*');
+    });
+
+    it('stops its window at the last nine frames, the lit dot moving on to the last', async () => {
+      await openLongBurst(11);
+
+      await step('Next', 5, '6 / 11');
+      expect(dotsShown()).toBe('1½ 2¾ 3 4 5* 6 7 8¾ 9½');
+      await step('Next', 1, '7 / 11');
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6* 7 8 9 10');
+      await step('Next', 1, '8 / 11');
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7* 8 9 10');
+      await step('Next', 3, '11 / 11');
+      expect(dotsShown()).toBe('2½ 3¾ 4 5 6 7 8 9 10*');
     });
 
     it('moves the lit dot, the row under it and the size of its dots in one timing', async () => {
-      await openLongBurst();
+      await openLongBurst(30);
 
       const lit = within(dots()).getByTestId('burst-lit-dot');
       const row = dots().querySelector('[data-frame]')?.parentElement;

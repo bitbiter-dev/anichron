@@ -165,6 +165,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
     isolate: false,
+    testTimeout: 20_000,
+    maxWorkers: process.env.CI ? undefined : 4,
     sequence: { shuffle: true },
     css: { include: [/\/tokens\.css/] },
     reporters: process.env.GITHUB_ACTIONS

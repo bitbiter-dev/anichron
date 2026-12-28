@@ -1,0 +1,205 @@
+{
+  "id": "session",
+  "name": "Session",
+  "summary": "Signing in and out, staying signed in across reopens, and losing the session; the wizard switches the testbed to fast mode.",
+  "startIn": "Signed out",
+  "tapAround": "Sign in and out as mira, close and reopen, leave it in the background a while.",
+  "setup": [["fast"]],
+  "reset": [["normal"], ["unlock"], ["passphrases"]],
+  "devices": ["phones", "firefox-android", "laptop"],
+  "blocking": false,
+  "steps": [
+    {
+      "do": "Sign in as mira.",
+      "blocking": true,
+      "checks": [
+        { "id": "session.sign-in", "see": "Home shows mira's memories." }
+      ]
+    },
+    {
+      "do": "Go through the sign-in screen signed out, then sign in with a wrong passphrase.",
+      "devices": ["iphone-safari"],
+      "blocking": true,
+      "checks": [
+        { "id": "accessibility.voiceover-sign-in", "see": "The five points hold, and the error is read.", "needs": "screen-reader" }
+      ]
+    },
+    {
+      "do": "Signed out, type in Username or email, then long-press it.",
+      "devices": ["phones"],
+      "refs": ["#990"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.long-press-fields", "see": "Select, copy and paste still work." }
+      ]
+    },
+    {
+      "do": "Signed in as mira, close the app, press t, and reopen it when the timer ends.",
+      "wait": 20,
+      "blocking": true,
+      "checks": [
+        { "id": "session.reopen-after-access-token", "see": "Home shows, still signed in." }
+      ]
+    },
+    {
+      "do": "Signed in as mira, press r, then reload the page or reopen the installed app.",
+      "command": ["expire-session", "mira"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.reopen-after-session", "see": "The sign-in screen shows." }
+      ]
+    },
+    {
+      "do": "Signed in as mira here and there, change her passphrase on the other device, press t and return here.",
+      "wait": 20,
+      "refs": ["#899"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.password-change-ends-session", "see": "Before the timer ends the sign-in screen shows here.", "needs": "second-device" },
+        { "id": "session.password-change-keeps-session", "see": "The other device is still signed in, also after a reload.", "needs": "second-device" }
+      ]
+    },
+    {
+      "do": "As admin, reset alice's passphrase, then sign in as alice with the temporary one and choose the same one as the new one.",
+      "setup": [["passphrases"]],
+      "refs": ["#1302"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.forced-change-first", "see": "A new passphrase is asked for before anything else." },
+        { "id": "session.forced-change-same-refused", "see": "The temporary passphrase is refused as the new one, with the reason on its field." }
+      ]
+    },
+    {
+      "do": "Signed in as mira, sign out, press Back, then reopen the app.",
+      "setup": [["passphrases"]],
+      "blocking": true,
+      "checks": [
+        { "id": "session.sign-out-forgets", "see": "The sign-in screen shows each time, and never mira's memories." }
+      ]
+    },
+    {
+      "do": "As mira, open a story, sign out and sign in as alice, then open Home, Hidden and the story's address, and reopen the app.",
+      "setup": [["passphrases"]],
+      "devices": ["phones", "firefox-android"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.other-user", "see": "Only alice's memories show, never one of mira's." }
+      ]
+    },
+    {
+      "do": "Signed in as scratch here, disable scratch as admin on the other device, press t, return here and sign in as scratch.",
+      "setup": [["scratch-user"]],
+      "wait": 20,
+      "refs": ["#1185"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.disabled-ends-session", "see": "Before the timer ends the sign-in screen shows.", "needs": "second-device" },
+        { "id": "session.disabled-says-so", "see": "Signing in says the account is disabled.", "needs": "second-device" }
+      ]
+    },
+    {
+      "do": "Make scratch an admin on the other device, open Work queue as scratch here, make scratch a user again there, press t and return here.",
+      "setup": [["scratch-user"]],
+      "wait": 20,
+      "devices": ["iphone-safari", "android-chrome", "laptop"],
+      "refs": ["#1185"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.demoted-tab-gone", "see": "Before the timer ends Admin's tab is gone.", "needs": "second-device" },
+        { "id": "session.demoted-screens-refused", "see": "Admin's screens no longer load for scratch.", "needs": "second-device" }
+      ]
+    },
+    {
+      "do": "Signed in as mira, close the app, cut the link and reopen it, then restore the link and retry.",
+      "refs": ["#901"],
+      "checks": [
+        { "id": "session.unreachable-glow", "see": "The theme's glow background shows from the start, never a black screen.", "needs": "link-off" },
+        { "id": "session.unreachable-says-so", "see": "The app says the server can't be reached.", "needs": "link-off" },
+        { "id": "session.unreachable-retry", "see": "After the retry Home shows.", "needs": "link-off" }
+      ]
+    },
+    {
+      "do": "Sign in as mira with a wrong passphrase until it says to wait, try the right one, then press r and sign in at once.",
+      "setup": [["passphrases"], ["unlock"]],
+      "command": ["unlock"],
+      "refs": ["#900"],
+      "checks": [
+        { "id": "session.lockout-wrong", "see": "The first tries say only that the sign-in is wrong." },
+        { "id": "session.lockout-count", "see": "The last tries say how many are left, one fewer each time." },
+        { "id": "session.lockout-wait", "see": "Then it says to wait and counts down, with the button off, and refuses the right passphrase." },
+        { "id": "session.lockout-cleared", "see": "Right after r, mira signs in and Home shows." }
+      ]
+    },
+    {
+      "do": "Sign in with a made-up name and any passphrase until it says to wait.",
+      "setup": [["unlock"]],
+      "refs": ["#900"],
+      "checks": [
+        { "id": "session.lockout-unknown-name", "see": "The answers are those a real name gets." }
+      ]
+    },
+    {
+      "do": "Change mira's passphrase with a wrong current one until it says to wait, sign out and in with the right one, press r and sign in.",
+      "setup": [["passphrases"], ["unlock"]],
+      "command": ["unlock"],
+      "devices": ["iphone-safari", "laptop"],
+      "refs": ["#1186"],
+      "checks": [
+        { "id": "session.change-tries-count", "see": "The current passphrase's field says it is wrong, then how many tries are left." },
+        { "id": "session.change-tries-wait", "see": "Then it says to wait and counts down, with the button off." },
+        { "id": "session.change-tries-sign-in-waits", "see": "Signing in with the right passphrase says to wait too." },
+        { "id": "session.change-tries-cleared", "see": "After r, mira signs in and Home shows." }
+      ]
+    },
+    {
+      "do": "Signed out, sign in with an empty form, then with a wrong passphrase until it says to wait, then press r.",
+      "setup": [["unlock"]],
+      "command": ["unlock"],
+      "devices": ["iphone-safari", "laptop"],
+      "refs": ["#999"],
+      "checks": [
+        { "id": "session.form-fields-rise", "see": "Each empty field's error rises in." },
+        { "id": "session.form-alert-rises", "see": "The wrong passphrase's alert rises in." },
+        { "id": "session.form-wait-rises", "see": "The message to wait rises in, its countdown once and not every second." },
+        { "id": "session.form-cuts", "see": "Each message appears in a cut.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Sign in as mira from the device's password manager, then change her passphrase, filling the current one from it.",
+      "setup": [["passphrases"], ["unlock"]],
+      "devices": ["phones", "laptop"],
+      "refs": ["#1373"],
+      "checks": [
+        { "id": "session.password-manager-signs-in", "see": "The manager offers mira's name and passphrase, and filling them signs in." },
+        { "id": "session.password-manager-new-empty", "see": "Both fields for the new passphrase stay empty." },
+        { "id": "session.password-manager-updates", "see": "The manager offers to update the saved passphrase." }
+      ]
+    },
+    {
+      "do": "On Change password, enter two new passphrases that differ, as mira.",
+      "setup": [["passphrases"]],
+      "devices": ["iphone-safari"],
+      "blocking": true,
+      "checks": [
+        { "id": "accessibility.voiceover-password", "see": "The five points hold, and the error is read.", "needs": "screen-reader" }
+      ]
+    },
+    {
+      "do": "Reopen the installed app after the OS evicted it.",
+      "devices": ["iphone-app", "android-app"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.reopen-after-eviction", "see": "Home shows, still signed in.", "notCovered": "The OS evicts an app on its own schedule, over hours." }
+      ]
+    },
+    {
+      "do": "As alice here, reset her passphrase as admin on the other device, sign out here within ten minutes, press Back and reopen, starting over if the app noticed first.",
+      "setup": [["passphrases"], ["normal"]],
+      "refs": ["#1185", "#1211"],
+      "blocking": true,
+      "checks": [
+        { "id": "session.reset-elsewhere", "see": "Signed out, the sign-in screen shows each time, and never alice's memories.", "needs": "second-device" }
+      ]
+    }
+  ]
+}

@@ -5,12 +5,16 @@ namespace Anichron.Tools.Tests.Unit.HandsOn;
 
 public sealed class HistoryTests
 {
-    private static Check Phone(string id, bool blocking = false) => new(id, $"Text of {id}", blocking) { Devices = ["phone"] };
+    private static Check Phone(string id, bool blocking = false) => new(id, $"Do {id}", $"See {id}", blocking) { Devices = ["phone"] };
 
-    private static Area Area(string id, params IReadOnlyList<Check> checks) => new(id, $"Area {id}", "", "", "") { Checks = checks };
+    private static Area Area(string id, params IReadOnlyList<Check> checks) => new(id, $"Area {id}", "", "", "") { Steps = [.. checks.Select(check => new Step(check.Do) { Checks = [check] })] };
 
-    private static string Result(string id, string answer, string? text = null, string? at = null)
-        => new JsonObject { ["id"] = id, ["text"] = text ?? $"Text of {id}", ["answer"] = answer, ["answeredAt"] = at }.ToJsonString();
+    private static Condition Condition(string id) => new(id, $"Condition {id}", "", "");
+
+    private static Checklist Checklist(params IReadOnlyList<Area> areas) => new([], [Condition("x"), Condition("y")], areas);
+
+    private static string Result(string id, string answer, string? action = null, string? see = null, string? at = null)
+        => new JsonObject { ["id"] = id, ["do"] = action ?? $"Do {id}", ["see"] = see ?? $"See {id}", ["answer"] = answer, ["answeredAt"] = at }.ToJsonString();
 
     private static RunReport Report(bool finished, params IReadOnlyList<string> results)
         => new("report.json", JsonNode.Parse($$"""{"finished":{{(finished ? "\"2026-01-01T00:00:00Z\"" : "null")}},"results":[{{string.Join(',', results)}}]}""")!.AsObject());
@@ -52,12 +56,13 @@ public sealed class HistoryTests
         => Asked(
             Select(
                 "since-last",
-                Report(true, Result("a.1", "ok", "text of a.1"), Result("a.2", "note", "Before"), Result("a.3", "ok", "Before")),
+                Report(true, Result("a.1", "ok", action: "do a.1"), Result("a.2", "note", see: "Before"), Result("a.3", "ok", "Before"), /*lang=json,strict*/ """{"id":"a.4","text":"Before the split","answer":"ok"}"""),
                 Report(true, Result("a.3", "note"))),
             Phone("a.1"),
             Phone("a.2"),
-            Phone("a.3"))
-            .Should().Equal(["a.1", "a.2"], "a check is compared with the text of its latest answer, whatever that answer is");
+            Phone("a.3"),
+            Phone("a.4"))
+            .Should().Equal(["a.1", "a.2", "a.4"], "a check is compared with what its latest answer was given to, whatever that answer is");
 
     [Fact]
     public void SinceLast_CountsOnlyFinishedReports()
@@ -102,40 +107,67 @@ public sealed class HistoryTests
     }
 
     [Fact]
-    public void Plan_PlacesEachAreaInTheRun_NumberingOnlyThoseWithChecks()
+    public void Plan_PlacesEachAreasLegInTheRun_NumberingOnlyThoseWithChecks()
     {
-        var plan = Select("blocking").Plan(
-        [
+        var legs = Select("blocking").Plan(Checklist(
             Area("a", Phone("a.1", blocking: true), Phone("a.2", blocking: true)),
             Area("b", Phone("b.1")),
-            Area("c", Phone("c.1", blocking: true), Phone("c.2"), Phone("c.3", blocking: true)),
-        ]);
+            Area("c", Phone("c.1", blocking: true), Phone("c.2"), Phone("c.3", blocking: true))));
 
-        plan.Select(area => area.Area.Id).Should().Equal("a", "b", "c");
-        plan.Select(area => area.Checks.Count).Should().Equal(2, 0, 2);
-        plan[0].Heading.Should().Be("Area a (area 1 of 2)");
-        plan[2].Heading.Should().Be("Area c (area 2 of 2)");
-        plan[0].PlaceOf(1).Should().Be("Area a 2/2 · run 2/4");
-        plan[2].PlaceOf(1).Should().Be("Area c 2/2 · run 4/4");
+        legs.Select(leg => leg.Area.Id).Should().Equal("a", "b", "c");
+        legs.Select(leg => leg.Checks.Count).Should().Equal(2, 0, 2);
+        legs[0].Heading.Should().Be("Area a (area 1 of 2)");
+        legs[2].Heading.Should().Be("Area c (area 2 of 2)");
+        legs[0].PlaceOf(1).Should().Be("Area a 2/2 · run 2/4");
+        legs[2].PlaceOf(1).Should().Be("Area c 2/2 · run 4/4");
+    }
+
+    [Fact]
+    public void Plan_PutsChecksThatNeedACondition_InALegPerConditionAndArea_AfterTheAreas()
+    {
+        var legs = Select("all").Plan(Checklist(
+            Area("a", Phone("a.1"), Phone("a.y") with { Needs = "y" }, Phone("a.x") with { Needs = "x" }),
+            Area("b", Phone("b.1")),
+            Area("c", Phone("c.x") with { Needs = "x" })));
+
+        legs.Select(leg => $"{leg.Condition?.Id}/{leg.Area.Id}: {string.Join(' ', leg.Checks.Select(check => check.Id))}")
+            .Should().Equal("/a: a.1", "/b: b.1", "/c: ", "x/a: a.x", "x/c: c.x", "y/a: a.y");
+        legs.Select(leg => $"{leg.Number} of {leg.AreaCount}, {leg.Before} of {leg.Total}")
+            .Should().Equal("1 of 2, 0 of 5", "2 of 2, 1 of 5", "2 of 2, 2 of 5", "1 of 2, 2 of 5", "2 of 2, 3 of 5", "1 of 1, 4 of 5");
+        legs[4].Heading.Should().Be("Condition x, Area c (area 2 of 2)");
+    }
+
+    [Fact]
+    public void CasesOf_AStep_AreThoseOfItsChecksInTheLeg()
+    {
+        var step = new Step("Do")
+        {
+            Checks = [Phone("a.1") with { Cases = ["one", "two"] }, Phone("a.2") with { Cases = ["two", "three"] }, Phone("a.x") with { Cases = ["four"], Needs = "x" }],
+        };
+
+        var legs = Select("all").Plan(Checklist(new Area("a", "", "", "", "") { Steps = [step] }));
+
+        legs[0].CasesOf(legs[0].StepAt(1)).Should().Equal("one", "two", "three");
+        legs[1].CasesOf(step).Should().Equal("four");
     }
 
     [Fact]
     public void NextFrom_IsTheFirstCheckWithoutAnAnswer_FromThereOn()
     {
-        var area = Select("all").Plan([Area("a", Phone("a.1"), Phone("a.2"), Phone("a.3"), Phone("a.4"))])[0];
+        var leg = Select("all").Plan(Checklist(Area("a", Phone("a.1"), Phone("a.2"), Phone("a.3"), Phone("a.4"))))[0];
         var answered = new HashSet<string> { "a.1", "a.3" };
 
-        area.NextFrom(0, answered).Should().Be(1);
-        area.NextFrom(2, answered).Should().Be(3);
-        area.NextFrom(4, answered).Should().Be(4);
+        leg.NextFrom(0, answered).Should().Be(1);
+        leg.NextFrom(2, answered).Should().Be(3);
+        leg.NextFrom(4, answered).Should().Be(4);
     }
 
     [Fact]
-    public void PositionOf_ACheckTheRunDoesNotAsk_IsPastTheLast()
+    public void PositionOf_ACheckTheLegDoesNotAsk_IsPastTheLast()
     {
-        var area = Select("all").Plan([Area("a", Phone("a.1"), Phone("a.2"))])[0];
+        var leg = Select("all").Plan(Checklist(Area("a", Phone("a.1"), Phone("a.2"))))[0];
 
-        area.PositionOf("a.2").Should().Be(1);
-        area.PositionOf("a.anything-else").Should().Be(2);
+        leg.PositionOf("a.2").Should().Be(1);
+        leg.PositionOf("a.anything-else").Should().Be(2);
     }
 }

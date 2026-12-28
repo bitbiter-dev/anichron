@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
 using Anichron.Tools.Tests.Unit.Stryker;
 using Anichron.Tools.Tests.Unit.Stryker.Runs;
@@ -272,10 +273,12 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
     [Fact]
     public async Task All_RunsEveryMutantWithNoChanges()
     {
+        scripts.Logs = "Found 10 mutants\n";
+
         (await RunAsync("changed", "--all")).Should().Be(0);
 
         Ran.Should().Equal("--force");
-        scripts.Streamed.Should().Equal(false);
+        Output.Should().Be(scripts.Logs);
         repository.Calls.Should().BeEmpty();
     }
 
@@ -638,7 +641,9 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
             "src/Anichron.UI/src/shared/a.ts src/Anichron.UI/src/shared/a.test.ts", "src/Anichron.UI/src/shared/a.ts:4:2-4:8 src/Anichron.UI/src/shared/a.ts:12:2-12:8");
         run.Steps[0].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 1, 0, Uncovered: 1, TimedOut: 2, Errored: 1, 0, Seconds: 0.023));
         run.Steps[1].Results.Should().Equal(new FileResult("src/Anichron.UI/src/shared/a.ts", Killed: 2, 0, 0, 0, 0, 0, Seconds: 0.014));
+        scripts.Turns.Should().Equal(TurnKind.Short, TurnKind.Short);
         run.Steps[0].Phases.Select(phase => phase.Name).Should().Equal("start", "initial test run", "mutants");
+        run.Steps.Should().OnlyContain(step => step.InitialRunFailure == null);
         recorded.Fingerprinted.Should().AllSatisfy(paths => paths.Should().Equal("src/Anichron.UI"));
         recorded.Said.Should().BeEmpty();
     }
@@ -656,8 +661,61 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
 
         var step = recorded.Run.Steps.Should().ContainSingle().Subject;
         step.Whole.Should().Be("asked for with --all");
+        scripts.Turns.Should().Equal(TurnKind.Sweep);
         step.Files.Should().BeEmpty();
         step.Results.Should().BeEmpty();
+    }
+
+    private const string failedTests =
+        "ERROR DryRunExecutor One or more tests failed in the initial test run:\n\ta page shows\n\t\tno title\n\ta burst opens\n\t\tno frames\n";
+
+    [Fact]
+    public async Task AFailedInitialRun_IsSaidAndRecordedWithItsKindTestsAndSeed()
+    {
+        recorded.Environment.Remove("CI");
+        scripts.Status = 1;
+        scripts.Logs = failedTests;
+
+        (await RunAsync("changed", "--all")).Should().Be(1);
+
+        var seed = scripts.Seeds.Should().ContainSingle().Subject;
+        recorded.Run.Steps.Should().ContainSingle().Which.InitialRunFailure
+            .Should().BeEquivalentTo(new InitialRunFailure("failed tests", ["a page shows", "a burst opens"], seed));
+        Log.Should().Be($"the initial test run failed: failed tests; a page shows; a burst opens; shuffle seed: {seed}\n");
+    }
+
+    [Fact]
+    public async Task AShardsInitialRunOverItsTimeLimit_IsSaidWithItsSeed()
+    {
+        scripts.Status = 1;
+        scripts.Logs = "ERROR DryRunExecutor Initial test run timed out!\n";
+
+        (await RunAsync("shard", "1", WritePlan(1))).Should().Be(1);
+
+        Log.Should().Be($"the initial test run failed: time limit; shuffle seed: {scripts.Seeds.Should().ContainSingle().Subject}\n");
+    }
+
+    [Fact]
+    public async Task EachRun_ShufflesItsTestsAnew()
+    {
+        await RunAsync("changed", "--all");
+        await RunAsync("changed", "--all");
+
+        scripts.Seeds.Should().HaveCount(2).And.OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task ARunWithoutABaseline_IsRecordedAsWhole_AndTakesASweepsTurn()
+    {
+        recorded.Environment.Remove("CI");
+        repository.ChangedInUi("base", "src/shared/a.ts");
+
+        (await RunAsync("changed", "--base", "base")).Should().Be(0);
+
+        var step = recorded.Run.Steps.Should().ContainSingle().Subject;
+        step.Whole.Should().Be("no baseline to start from");
+        step.Files.Should().BeEmpty();
+        scripts.Turns.Should().Equal(TurnKind.Sweep);
     }
 
     [Fact]
@@ -949,9 +1007,26 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
 
         (await RunAsync("shard", "1", WritePlan(1))).Should().Be(0);
 
-        scripts.Streamed.Should().Equal(true);
         Output.Should().Be(scripts.Logs);
         checkout.Reports.ReTests.Should().Be(7);
+    }
+
+    [Theory]
+    [InlineData("Found 1 mutant\n", 7)]
+    [InlineData("9 of 10 mutant result(s) are reused.\n", 1)]
+    public async Task AShardsRerun_RecordsTheLastCountAPassLogged(string rerun, int reTests)
+    {
+        var timeout = WallClock("src/shared/a.ts", 4);
+        scripts.Measures = () =>
+        {
+            Wrote(UiReports.Of("src/**/*.ts", timeout).ToJsonString());
+            scripts.Logs = scripts.Runs.Count == 1 ? "3 of 10 mutant result(s) are reused.\n" : rerun;
+        };
+
+        await RunAsync("shard", "1", WritePlan(1));
+
+        scripts.Runs.Should().HaveCount(2);
+        checkout.Reports.ReTests.Should().Be(reTests);
     }
 
     [Fact]

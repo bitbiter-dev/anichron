@@ -1,10 +1,11 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.UiMutation;
 
 namespace Anichron.Tools.Tests.Unit.UiMutation;
 
 /// <summary>
 /// The scope check over a fixed set of files the mutate list leaves out, and a StrykerJS run that does
-/// <see cref="Measures"/>, writes <see cref="Logs"/> to the output it is given, and exits <see cref="Status"/>.
+/// <see cref="Measures"/>, writes <see cref="Logs"/> to its output, and exits <see cref="Status"/>.
 /// </summary>
 internal sealed class FakeScripts : IUiScripts
 {
@@ -24,23 +25,26 @@ internal sealed class FakeScripts : IUiScripts
 
     public List<IReadOnlyList<string>> Runs { get; } = [];
 
+    /// <summary>How long each run said it takes, in order.</summary>
+    public List<TurnKind> Turns { get; } = [];
+
     public int Status { get; set; }
 
     public Action Measures { get; set; } = () => { };
 
     public string Logs { get; set; } = "";
 
-    /// <summary>Whether each run was given an output, in order.</summary>
-    public List<bool> Streamed { get; } = [];
+    /// <summary>The shuffle seed of each run, in order.</summary>
+    public List<int> Seeds { get; } = [];
 
-    public async Task<int> StrykerAsync(UiPaths paths, IReadOnlyList<string> arguments, TextWriter? output, CancellationToken ct)
+    public async Task<int> StrykerAsync(UiPaths paths, TurnKind turn, IReadOnlyList<string> arguments, TextWriter output, int seed, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Runs.Add(arguments);
-        Streamed.Add(output is not null);
+        Turns.Add(turn);
+        Seeds.Add(seed);
         Measures();
-        if (output is not null)
-            await output.WriteAsync(Logs.AsMemory(), ct);
+        await output.WriteAsync(Logs.AsMemory(), ct);
         return Status;
     }
 }

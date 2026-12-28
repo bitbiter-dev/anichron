@@ -287,6 +287,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
 6. Once merged, delete the issue's entry from its milestone's order; never mark it done or closed (`.claude/docs/design-process.md`, "Milestone orders").
 
+- Work that must not wait for the locks: ask the maintainer for `skips-queue` (`docs/agents/triage-labels.md`, "Skipping the queue").
 - Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).
 - On a CI failure, read the failed job's summary and `gh run view <id> --log-failed`, not the whole log.
 
