@@ -13,6 +13,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
     private readonly StringWriter log = new();
     private readonly StringWriter output = new();
     private readonly IConsole console = Substitute.For<IConsole>();
+    private readonly FakeHandsOnGitHub gitHub = new();
     private IProcessRunner runner = new ScriptedRunner(call => throw new InvalidOperationException($"unexpected call: {call.Line}"));
 
     public async ValueTask DisposeAsync()
@@ -28,7 +29,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         => Dispatched.RunAsync(
             "hands-on",
             (seams, ct) => HandsOnTool.RunAsync(
-                arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, new FakeHandsOnGit(), Substitute.For<IHandsOnGitHub>(), ct),
+                arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, new FakeHandsOnGit(), gitHub, ct),
             log,
             new CancellationToken(signalled));
 
@@ -271,6 +272,32 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task HandsOnVerify_AsksAReportsFindings_OrTheLatestRuns(bool named, bool all)
+    {
+        using var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
+        var checks = HandsOnFixture.Files().WriteTo(folder.Path);
+        var report = Path.Combine(folder.Path, "phone", "20260101T000000Z.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(report)!);
+        const string finding = /*lang=json,strict*/ """{"id":"home.a","answer":"finding","finding":"late","issue":4,"answeredAt":"2026-01-01T00:01:00Z"}""";
+        await File.WriteAllTextAsync(report, HandsOnFixture.Unfinished(results: finding), TestContext.Current.CancellationToken);
+        gitHub.Issues[4] = new FindingIssue(4, "Home", FindingIssueState.Open, []);
+        Testbed(FakeTestbed.Commands.ToJsonString());
+        console.IsInputRedirected.Returns(true);
+        console.In.Returns(new StringReader($"{(named ? "" : StartKeys.Phone + "\n")}{StartKeys.NoBaseline}q"));
+
+        (await RunInAsync(
+            "/repo", HandsOnEnvironment(checks, folder.Path).GetValueOrDefault, false, ["verify", .. named ? [report] : Array.Empty<string>(), .. all ? ["--all"] : Array.Empty<string>()]))
+            .Should().Be(0);
+
+        output.ToString().Should().Contain($"Asked again: {(all ? 1 : 0)} of 1 findings of {report}\n");
+        output.ToString().Contains("Device? ", StringComparison.Ordinal).Should().Be(!named);
+    }
+
     [Fact]
     public async Task HandsOnAsk_StartsARunOfTheNamedChecks()
     {
@@ -305,7 +332,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         console.IsOutputRedirected.Returns(outputRedirected);
         console.Width.Returns(70);
 
-        var display = new HandsOnSeams(console, output, log, new FakeTestbed(), new FakeHandsOnGit(), Substitute.For<IHandsOnGitHub>(), timeline.Clock, new Ink(true), terminal).Display;
+        var display = new HandsOnSeams(console, output, log, new FakeTestbed(), new FakeHandsOnGit(), gitHub, timeline.Clock, new Ink(true), terminal).Display;
 
         display.Ink.Should().Be(new Ink(coloured));
         (display.Width?.Invoke()).Should().Be(painted ? 70 : null);
@@ -329,7 +356,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
             await Dispatched.RunAsync(
                 "hands-on",
                 (seams, ct) => HandsOnTool.RunAsync(
-                    [], new ToolSeams(runner, "/repo", timeline.Clock, environment.GetValueOrDefault, output, log) { Say = seams.Say, Ink = new Ink(true) }, console, new FakeHandsOnGit(), Substitute.For<IHandsOnGitHub>(), ct),
+                    [], new ToolSeams(runner, "/repo", timeline.Clock, environment.GetValueOrDefault, output, log) { Say = seams.Say, Ink = new Ink(true) }, console, new FakeHandsOnGit(), gitHub, ct),
                 log,
                 TestContext.Current.CancellationToken);
 

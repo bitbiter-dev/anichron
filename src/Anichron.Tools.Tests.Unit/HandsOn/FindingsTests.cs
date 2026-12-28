@@ -117,14 +117,15 @@ public sealed class FindingsTests
     [Fact]
     public void AStillThereFinding_HasTheIssueAndDropRecordedOnItLast()
     {
-        var report = Report(Run, null, Result("a.new", issue: 1), Result("a.own", issue: 2), Result("a.dropped", issue: 3));
+        var report = Report(Run, null, Result("a.new", issue: 1), Result("a.own", issue: 2), Result("a.dropped", issue: 3), Result("a.redropped", dropped: "meant"));
         var verify = Report(
-            "2.json", Run, Result("a.new", at: Late, issue: 9, verifies: Early), Result("a.own", at: Late, verifies: Early), Result("a.dropped", at: Late, dropped: "no", verifies: Early));
+            "2.json", Run, Result("a.new", at: Late, issue: 9, verifies: Early), Result("a.own", at: Late, verifies: Early), Result("a.dropped", at: Late, dropped: "no", verifies: Early),
+            Result("a.redropped", at: Late, dropped: "rare", verifies: Early));
 
         var findings = Finding.Of(report, [report, verify]);
 
-        findings.Select(finding => finding.Issue).Should().Equal(9, 2, 3);
-        findings.Select(finding => finding.Dropped).Should().Equal(null, null, "no");
+        findings.Select(finding => finding.Issue).Should().Equal(9, 2, 3, null);
+        findings.Select(finding => finding.Dropped).Should().Equal(null, null, "no", "rare");
     }
 
     [Fact]

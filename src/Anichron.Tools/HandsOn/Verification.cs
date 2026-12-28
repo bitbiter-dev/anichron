@@ -90,11 +90,12 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
     private List<Leg> LegsOf(List<SortedFinding> asked)
     {
         var known = checklist.Areas.SelectMany(area => area.Checks).Select(check => check.Id).ToHashSet();
-        var gone = asked.Where(finding => !known.Contains(finding.Finding.Result.Id)).ToLookup(finding => finding.Finding.Result.Area ?? "");
+        var gone = asked.Where(finding => !known.Contains(finding.Finding.Result.Id)).ToLookup(finding => finding.Finding.Result.Area!);
+        const string noArea = "The checks no longer have this area.";
         var areas = checklist.Areas
-            .Select(area => area with { Steps = [.. area.Steps.Select(step => Asking(step, asked)).Where(step => step.Checks.Count > 0), .. gone[area.Id].Select(Recorded)] })
+            .Select(area => area with { Steps = [.. area.Steps.Select(step => Asking(step, asked)), .. gone[area.Id].Select(Recorded)] })
             .Concat(gone.Where(area => checklist.Areas.All(other => other.Id != area.Key))
-                .Select(area => new Area(area.Key, area.Key, "The checks no longer have this area.", "Where the finding was", "") { Steps = [.. area.Select(Recorded)] }))
+                .Select(area => new Area(area.Key, area.Key, noArea, "Where the finding was", noArea) { Steps = [.. area.Select(Recorded)] }))
             .ToList();
         return [.. Leg.Plan(checklist with { Areas = areas }, area => [.. area.Checks]).Where(leg => leg.Checks.Count > 0)];
     }
@@ -105,7 +106,7 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
     private Step Recorded(SortedFinding finding)
     {
         var result = finding.Finding.Result;
-        var check = new Check(result.Id, result.Do ?? result.Text ?? "", result.See ?? "What was found no longer shows.", result.IsBlocking)
+        var check = new Check(result.Id, result.Do ?? result.Text!, result.See ?? "What was found no longer shows.", result.IsBlocking)
         {
             Refs = [.. result.Refs],
             Needs = checklist.Conditions.FirstOrDefault(condition => condition.Id == result.Needs)?.Id,

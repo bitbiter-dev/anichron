@@ -99,9 +99,9 @@ public sealed class VerifyTests : IAsyncDisposable
         there["issue"].Should().BeNull();
         ((int)ResultOf(report, "session.a")["issue"]!).Should().Be(1);
         ((string)ResultOf(report, "session.a")["build"]!["api"]!["revision"]!).Should().Be("abc");
-        output.Should().NotContain("Anything else?").And.NotContain("Scope?")
+        output.Should().Contain("  2 Laptop\nDevice? ").And.NotContain("Anything else?").And.NotContain("Scope?")
             .And.Contain($"Asked again: 2 of 2 findings of {Path.Combine(phone, Run)}.json\nEnter start  q stop> \n")
-            .And.Contain("\nFound  it flickers\nOn     api old1234, worker old7654\nIssue  #1, closed: A flickers\n")
+            .And.Contain("\n\nFound  it flickers\nOn     api old1234, worker old7654\nIssue  #1, closed: A flickers\n")
             .And.Contain("\nFound  cards jump\nOn     api old1234, worker old7654\nIssue  none recorded\n")
             .And.Contain("Enter fixed  f still there  s skip  r run again  a areas  d details  q stop> \n")
             .And.Contain("1 fixed, 0 still there, 0 skip")
@@ -191,6 +191,16 @@ public sealed class VerifyTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARecordedFindingWithoutRefs_IsAskedWithNone()
+    {
+        var path = Write(Run, Finding("home.old", "torn").Replace("\"refs\":[],", "", StringComparison.Ordinal));
+
+        await RunAsync(path, false, $"{NoBaseline}\n{Details}\n\n");
+
+        ResultOf(Written(), "home.old")["refs"]!.ToJsonString().Should().Be("[]");
+    }
+
+    [Fact]
     public async Task AFindingUnderACondition_IsAskedInItsPass()
     {
         var path = Write(Run, $"{Finding("home.dark", "pale")},{Finding("home.old", "dim", ",\"needs\":\"dark\"")}");
@@ -228,7 +238,8 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task AnUnfinishedVerification_IsContinued_WithWhatItAnswered()
     {
-        var path = Write(Run, $"{Finding("home.a", "late")},{Finding("home.b", "torn")}");
+        gitHub.Issues[1] = new FindingIssue(1, "t", FindingIssueState.Closed, ["fix"]);
+        var path = Write(Run, $"{Finding("home.a", "late")},{Finding("home.b", "torn", ",\"issue\":1")}");
         await RunAsync(path, false, $"{NoBaseline}\n{Details}\n\nq");
         output.Should().EndWith($"\nStopped. Run scripts/hands-on.sh verify {path} again to resume {Directory.GetFiles(phone, "202603*.json").Single()}.\n");
 
@@ -247,13 +258,13 @@ public sealed class VerifyTests : IAsyncDisposable
     [Fact]
     public async Task AContinuedVerification_LeavesOutAFindingARunAnsweredSince()
     {
-        var path = Write(Run, $"{Finding("home.a", "late")},{Finding("home.b", "torn")}");
+        var path = Write(Run, $"{Finding("session.a", "late")},{Finding("home.b", "torn")}");
         await RunAsync(path, false, $"{NoBaseline}\n{Details}\nsno time\nq");
-        Write("20260401T000000Z", Finding("home.a", "worse").Replace("2026-01-01", "2026-04-01", StringComparison.Ordinal));
+        Write("20260401T000000Z", Finding("session.a", "worse").Replace("2026-01-01", "2026-04-01", StringComparison.Ordinal));
 
-        await RunAsync(path, false, "\n\nq");
+        (await RunAsync(path, false, "\n\n\n")).Should().Be(0);
 
-        output.Should().Contain("Asked again: 1 of 2 findings").And.Contain("  not home.a, asked again since: late\n").And.Contain("\nHome 1/1 · run 1/1\n");
+        output.Should().NotContain("Anything else?").And.Contain("Asked again: 1 of 2 findings").And.Contain("  not session.a, asked again since: late\n").And.Contain("\nHome 1/1 · run 1/1\n");
     }
 
     [Fact]

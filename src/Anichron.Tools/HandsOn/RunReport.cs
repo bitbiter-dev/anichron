@@ -268,19 +268,17 @@ internal sealed class RunReport(string path, JsonObject document)
     /// <param name="path">Its file.</param>
     /// <exception cref="ToolStopException">There is no report.</exception>
     public static RunReport LoadNamed(string path)
-        => Parsed(path) is { } document && document["results"] is JsonArray
-            ? new RunReport(path, document)
-            : throw new ToolStopException($"{path} is not a report");
-
-    private static JsonObject? Parsed(string path)
     {
+        var refusal = new ToolStopException($"{path} is not a report");
         try
         {
-            return JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+            return JsonNode.Parse(File.ReadAllText(path)) is JsonObject document && document["results"] is JsonArray
+                ? new RunReport(path, document)
+                : throw refusal;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            return null;
+            throw refusal;
         }
     }
 

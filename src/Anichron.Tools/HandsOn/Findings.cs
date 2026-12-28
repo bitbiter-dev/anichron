@@ -11,7 +11,7 @@ namespace Anichron.Tools.HandsOn;
 internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgainSince)
 {
     /// <summary>What was found, in a line.</summary>
-    public string Line { get; init; } = "";
+    public required string Line { get; init; }
 
     /// <summary>The build it was found on.</summary>
     public JsonNode? Build { get; init; }
