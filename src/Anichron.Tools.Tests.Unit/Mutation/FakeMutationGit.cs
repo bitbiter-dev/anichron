@@ -6,7 +6,7 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// <summary>
 /// A repository at <paramref name="root"/> whose merge-base with <c>base</c> is <see cref="MergeBase"/>. Its changes
 /// are set by hand. It reads the first pathspec, <c>src</c> or <c>src/*.cs</c>, else only <c>:(literal)</c> and <c>:(glob)</c> ones, and the
-/// <c>:(exclude,glob)</c> ones, and records them all.
+/// <c>:(exclude,glob)</c> ones, and records them all. Every file on disk outside <c>bin</c> and <c>obj</c> is tracked.
 /// </summary>
 /// <param name="root">Its top level.</param>
 internal sealed class FakeMutationGit(string root) : IMutationGit
@@ -30,6 +30,9 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
     public IReadOnlyList<string> SincePathspecs { get; private set; } = [];
 
     public List<IReadOnlyList<string>> Pathspecs { get; } = [];
+
+    /// <summary>The files on disk that git does not track.</summary>
+    public HashSet<string> Untracked { get; } = [];
 
     public Task<string> TopLevelAsync(CancellationToken ct) => Task.FromResult(root);
 
@@ -62,15 +65,36 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
             throw new InvalidOperationException($"unexpected pathspecs {string.Join(' ', pathspecs)}");
         }
 
-        var excluded = pathspecs
-            .Where(pathspec => pathspec.StartsWith(excludeGlob, StringComparison.Ordinal))
-            .Select(pathspec => Glob(pathspec[excludeGlob.Length..]))
-            .ToList();
+        var excluded = Excluded(pathspecs);
         IReadOnlyList<string> changed = [.. Changes
-            .Where(change => matches(change.Key) && !excluded.Exists(glob => glob.IsMatch(change.Key)) && (deleted || !change.Value))
+            .Where(change => matches(change.Key) && !excluded(change.Key) && (deleted || !change.Value))
             .Select(change => change.Key)
             .Order(StringComparer.Ordinal)];
         return Task.FromResult(changed);
+    }
+
+    public Task<IReadOnlyList<string>> TrackedAsync(IReadOnlyList<string> pathspecs, CancellationToken ct)
+    {
+        var folder = pathspecs[0];
+        folder.Should().NotContainAny(":", "*").And.NotEndWith("/");
+        pathspecs.Skip(1).Should().AllSatisfy(pathspec => pathspec.Should().StartWith(excludeGlob));
+        var excluded = Excluded(pathspecs);
+        IReadOnlyList<string> tracked = [.. Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(root, file))
+            .Where(file => !file.Split('/').Intersect(["bin", "obj"]).Any())
+            .Union(Changes.Where(change => change.Value && change.Key.StartsWith($"{folder}/", StringComparison.Ordinal)).Select(change => change.Key))
+            .Where(file => !Untracked.Contains(file) && !excluded(file))
+            .Order(StringComparer.Ordinal)];
+        return Task.FromResult(tracked);
+    }
+
+    private static Func<string, bool> Excluded(IReadOnlyList<string> pathspecs)
+    {
+        var globs = pathspecs
+            .Where(pathspec => pathspec.StartsWith(excludeGlob, StringComparison.Ordinal))
+            .Select(pathspec => Glob(pathspec[excludeGlob.Length..]))
+            .ToList();
+        return path => globs.Exists(glob => glob.IsMatch(path));
     }
 
     public Task<bool> HasCommitAsync(string sha, CancellationToken ct) => Task.FromResult(Since.ContainsKey(sha));

@@ -26,10 +26,10 @@ namespace Anichron.Tools.Mutation;
 /// target project whole, after the whole unit suite.
 /// </para>
 /// <para>
-/// CI's plan (<see cref="PlanEntry"/>) has one entry per run. A changed <c>*Tests.cs</c> that names no single source
-/// file adds a run <c>&lt;Project&gt; (changed tests)</c> with <c>--since:&lt;merge-base&gt;</c>, minus that project's
-/// changed sources. A change a scoped run cannot see runs whole, locally as in the plan (<see cref="UnseenAsync"/>,
-/// <see cref="NarrowAsync"/>):
+/// CI's plan (<see cref="PlanEntry"/>) has one entry per run, or one per shard of a large run (<see cref="RunShards"/>).
+/// A changed <c>*Tests.cs</c> that names no single source file adds a run <c>&lt;Project&gt; (changed tests)</c> with
+/// <c>--since:&lt;merge-base&gt;</c>, minus that project's changed sources; that run is never split. A change a scoped
+/// run cannot see runs whole, locally as in the plan (<see cref="UnseenAsync"/>, <see cref="NarrowAsync"/>):
 /// </para>
 /// <list type="bullet">
 /// <item>
@@ -71,6 +71,8 @@ internal sealed class MutationChanged(
     private readonly SortedSet<string> files = [with(StringComparer.Ordinal)];
 
     private string Src => Path.Combine(root, "src");
+
+    private RunShards Shards => new(git, Src, setup);
 
     private TextWriter Notes => options.Mode == MutationMode.Matrix ? error : output;
 
@@ -173,7 +175,7 @@ internal sealed class MutationChanged(
         return options.Mode switch
         {
             MutationMode.Print => await PrintAsync(runs.Select(project => SweepOf(project).Args)),
-            MutationMode.Matrix => await MatrixAsync(runs, sinceRuns, projects.Count),
+            MutationMode.Matrix => await MatrixAsync(runs, sinceRuns, projects.Count, ct),
             _ => await RunProjectsAsync([.. runs.Select(SweepOf)], ct),
         };
     }
@@ -352,7 +354,7 @@ internal sealed class MutationChanged(
         return options.Mode switch
         {
             MutationMode.Print => await PrintAsync(projects.Select(project => Sweep.OfAll(project, setup, reason).Args)),
-            MutationMode.Matrix => await LinesAsync(PlanEntry.Json("full", projects.Select(project => WholeEntry(project, reason)))),
+            MutationMode.Matrix => await LinesAsync(PlanEntry.Json("full", await EntriesAsync(projects, project => Shards.WholeAsync(project, reason, ct)))),
             _ => await RunProjectsAsync([.. projects.Select(project => Sweep.OfAll(project, setup, reason))], ct),
         };
     }
@@ -367,25 +369,24 @@ internal sealed class MutationChanged(
 
     private Task<int> LinesAsync(params IEnumerable<string> lines) => Lines.WriteAsync(output, lines);
 
-    private Task<int> MatrixAsync(List<string> runs, List<string> sinceRuns, int targetCount)
+    private async Task<int> MatrixAsync(List<string> runs, List<string> sinceRuns, int targetCount, CancellationToken ct)
     {
-        var entries = runs
-            .Select(project => WholeReason(project) is { } reason
-                ? WholeEntry(project, reason)
-                : Entry(project, "", Sweep.Of(project, setup, FilesOf(project)).Args))
-            .Concat(sinceRuns
-                .Where(project => !whole.ContainsKey(MutationSetup.FolderOf(project)))
-                .Select(project => Entry(project, " (changed tests)", SinceArgs(project))))
-            .ToList();
-        var scope = entries.Count == targetCount && entries.TrueForAll(entry => entry.Reason is not null) ? "full" : "changed";
-        return LinesAsync(PlanEntry.Json(scope, entries));
+        var entries = await EntriesAsync(runs, async project => WholeReason(project) is { } reason
+            ? await Shards.WholeAsync(project, reason, ct)
+            : await Shards.ScopedAsync(project, [.. FilesOf(project)], ct));
+        entries.AddRange(sinceRuns
+            .Where(project => !whole.ContainsKey(MutationSetup.FolderOf(project)))
+            .Select(project => PlanEntry.Of(project, "changed tests", SinceArgs(project), null)));
+        return await LinesAsync(PlanEntry.Json(whole.Count == targetCount ? "full" : "changed", entries));
     }
 
-    private static PlanEntry WholeEntry(string project, string reason)
-        => new(Path.GetFileNameWithoutExtension(project), Path.GetFileName(project), ["--project", Path.GetFileName(project)], reason);
-
-    private static PlanEntry Entry(string project, string suffix, IReadOnlyList<string> args)
-        => new(Path.GetFileNameWithoutExtension(project) + suffix, Path.GetFileName(project), args, null);
+    private static async Task<List<PlanEntry>> EntriesAsync(IEnumerable<string> projects, Func<string, Task<IReadOnlyList<PlanEntry>>> run)
+    {
+        var entries = new List<PlanEntry>();
+        foreach (var project in projects)
+            entries.AddRange(await run(project));
+        return entries;
+    }
 
     private IEnumerable<string> FilesOf(string project) => files.Where(file => In(MutationSetup.FolderOf(project), file));
 
@@ -395,8 +396,7 @@ internal sealed class MutationChanged(
             : null;
 
     private List<string> SinceArgs(string project)
-        => ["--project", Path.GetFileName(project), $"--since:{mergeBase}", .. setup.Exclusions,
-            .. FilesOf(project).SelectMany(file => new[] { "-m", $"!**/{file}" })];
+        => ["--project", Path.GetFileName(project), $"--since:{mergeBase}", .. setup.Without(FilesOf(project))];
 
     private Sweep SweepOf(string project)
         => WholeReason(project) is { } reason ? Sweep.OfAll(project, setup, reason) : Sweep.Of(project, setup, FilesOf(project));
