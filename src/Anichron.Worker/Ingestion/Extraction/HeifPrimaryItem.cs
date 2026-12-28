@@ -40,22 +40,26 @@ internal sealed record HeifPrimaryItem(IReadOnlyList<IHeifTransform> Transforms)
     public static HeifPrimaryItem Read(Stream stream)
     {
         uint? primary = null;
-        var properties = new List<object?>();
-        var associations = new Dictionary<uint, List<int>>();
+        var properties = new List<IHeifProperty?>();
+        var start = stream.Position;
         HeifAtoms.ProcessMeta(stream, meta =>
         {
             if (meta.TypeString == "pitm")
                 primary = ItemId(meta.Reader, HeifAtoms.FullBoxHeader(meta.Reader).Version);
-            Into(meta, "iprp", iprp =>
-            {
-                Into(iprp, "ipco", property => properties.Add(Property(property)));
-                if (iprp.TypeString == "ipma")
-                    ReadAssociations(iprp.Reader, associations);
-            });
+            Into(meta, "iprp", iprp => Into(iprp, "ipco", property => properties.Add(Property(property))));
         });
-
-        if (primary is not { } item || !associations.TryGetValue(item, out var indexes))
+        if (primary is not { } item)
             return None;
+
+        List<int> indexes = [];
+        stream.Position = start;
+        HeifAtoms.ProcessMeta(stream, meta => Into(meta, "iprp", iprp =>
+        {
+            if (iprp.TypeString != "ipma")
+                return;
+            foreach (var (_, itsIndexes) in Associations(iprp.Reader).Where(association => association.Item == item))
+                indexes = itsIndexes;
+        }));
         var its = indexes.Where(index => index >= 1 && index <= properties.Count).Select(index => properties[index - 1]).ToList();
         return new([.. its.OfType<IHeifTransform>()]) { CodedSize = its.OfType<HeifSize>().LastOrDefault() };
     }
@@ -66,7 +70,7 @@ internal sealed record HeifPrimaryItem(IReadOnlyList<IHeifTransform> Transforms)
             QuickTimeReader.ProcessAtoms(atom.Stream, children, atom.BytesLeft);
     }
 
-    private static object? Property(AtomCallbackArgs property) => property.TypeString switch
+    private static IHeifProperty? Property(AtomCallbackArgs property) => property.TypeString switch
     {
         "irot" => new HeifOrientation(ExifOrientation.OfDisplayRotation((property.Reader.GetByte() & 3) * 90)),
         "imir" => new HeifOrientation((property.Reader.GetByte() & 1) == 0 ? ExifOrientation.FlipTopBottom : ExifOrientation.FlipLeftRight),
@@ -90,7 +94,7 @@ internal sealed record HeifPrimaryItem(IReadOnlyList<IHeifTransform> Transforms)
         return width is { } w && height is { } h && horizontalOffset is { } x && verticalOffset is { } y ? new(w, h, x, y) : null;
     }
 
-    private static void ReadAssociations(SequentialReader reader, Dictionary<uint, List<int>> associations)
+    private static IEnumerable<(uint Item, List<int> Indexes)> Associations(SequentialReader reader)
     {
         var (version, flags) = HeifAtoms.FullBoxHeader(reader);
         var entries = reader.GetUInt32();
@@ -101,7 +105,7 @@ internal sealed record HeifPrimaryItem(IReadOnlyList<IHeifTransform> Transforms)
             var indexes = new List<int>();
             for (var association = 0; association < count; association++)
                 indexes.Add((flags & 1) == 0 ? reader.GetByte() & 0x7F : reader.GetUInt16() & 0x7FFF);
-            associations[item] = indexes;
+            yield return (item, indexes);
         }
     }
 

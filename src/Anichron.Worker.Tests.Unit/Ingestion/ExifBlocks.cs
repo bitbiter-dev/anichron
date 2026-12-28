@@ -63,12 +63,6 @@ internal static class ExifBlocks
         return [.. note, 0, 0, 0, 0, .. values];
     }
 
-    public static byte[] Jpeg(params byte[][] segments) => [0xFF, 0xD8, .. segments.SelectMany(segment => segment), 0xFF, 0xD9];
-
-    public static byte[] Segment(byte marker, params byte[] body) => [0xFF, marker, .. IsoBoxes.UInt16(body.Length + 2), .. body];
-
-    public static byte[] ExifSegment(byte[] block) => Segment(0xE1, [.. "Exif\0\0"u8, .. block]);
-
     private static void Write(List<byte> block, Field[] fields)
     {
         block.AddRange(BitConverter.GetBytes((ushort)fields.Length));

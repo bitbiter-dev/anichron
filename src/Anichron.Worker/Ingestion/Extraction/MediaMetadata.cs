@@ -88,11 +88,14 @@ internal static class MediaMetadata
 
     private static void ReadPng(Stream stream, PictureDirectories picture)
     {
-        const string xmp = "XML:com.adobe.xmp";
-        const string xmpProfile = PngMetadata.RawProfile + "xmp";
-        const string iptcProfile = PngMetadata.RawProfile + "iptc";
-        string[] keywords = [xmp, xmpProfile, iptcProfile, PngMetadata.RawProfile + "exif", PngMetadata.RawProfile + "APP1"];
-        var read = new HashSet<string>();
+        var texts = new Dictionary<string, Action<byte[]>>
+        {
+            ["XML:com.adobe.xmp"] = text => picture.AddXmp(text),
+            [PngMetadata.RawProfile + "xmp"] = text => picture.AddXmp(PngMetadata.FromHex(text)),
+            [PngMetadata.RawProfile + "iptc"] = text => AddIptcProfile(PngMetadata.FromHex(text)),
+            [PngMetadata.RawProfile + "exif"] = AddExifProfile,
+            [PngMetadata.RawProfile + "APP1"] = AddExifProfile,
+        };
         var types = new[] { PngChunkType.IHDR, PngChunkType.eXIf, PngChunkType.iTXt, PngChunkType.zTXt };
         foreach (var chunk in new PngChunkReader().Extract(new SequentialStreamReader(stream), types))
         {
@@ -100,29 +103,16 @@ internal static class MediaMetadata
                 picture.Add([PngSize(new PngHeader(chunk.Bytes))]);
             else if (chunk.ChunkType == PngChunkType.eXIf)
                 picture.AddExif(chunk.Bytes);
-            else if (PngMetadata.KeywordOf(chunk.Bytes, keywords) is { } keyword && read.Add(keyword))
-                AddText(keyword, PngMetadata.TextOf(chunk.ChunkType == PngChunkType.iTXt ? "iTXt"u8 : "zTXt"u8, chunk.Bytes));
+            else if (PngMetadata.KeywordOf(chunk.Bytes, [.. texts.Keys]) is { } keyword && texts.Remove(keyword, out var add))
+                add(PngMetadata.TextOf(chunk.ChunkType == PngChunkType.iTXt ? "iTXt"u8 : "zTXt"u8, chunk.Bytes));
         }
 
-        void AddText(string keyword, byte[] text)
+        void AddExifProfile(byte[] text) => picture.AddExif(PngMetadata.FromHex(text));
+
+        void AddIptcProfile(byte[] iptc)
         {
-            switch (keyword)
-            {
-                case xmp:
-                    picture.AddXmp(text);
-                    break;
-                case xmpProfile:
-                    picture.AddXmp(PngMetadata.FromHex(text));
-                    break;
-                case iptcProfile:
-                    var iptc = PngMetadata.FromHex(text);
-                    picture.AddIptc(iptc);
-                    picture.AddPhotoshop(iptc);
-                    break;
-                default:
-                    picture.AddExif(PngMetadata.FromHex(text));
-                    break;
-            }
+            picture.AddIptc(iptc);
+            picture.AddPhotoshop(iptc);
         }
     }
 

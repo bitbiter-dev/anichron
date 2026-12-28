@@ -1,23 +1,25 @@
+using Anichron.Worker.Ingestion.Proxy;
 using MetadataExtractor.Formats.QuickTime;
 using MetadataExtractor.IO;
 using System.Buffers.Binary;
-using System.Text;
 
 namespace Anichron.Worker.Ingestion.Extraction;
 
 /// <summary>Where a HEIF keeps its EXIF (<c>Exif</c>) and XMP (<c>mime</c>) items.</summary>
 internal sealed class HeifMetadataItems
 {
-    private const int typeLength = 4;
     private const int exifOffsetLength = 4;
 
     private readonly record struct Extent(ulong Offset, ulong Length);
 
     private readonly Dictionary<uint, string> types = [];
     private readonly Dictionary<uint, Extent> extents = [];
+    private ulong listed;
+    private ulong located;
 
     /// <summary>Reads the lists of items (<c>iinf</c>) and of where they are (<c>iloc</c>).</summary>
     /// <param name="stream">The file, positioned at its start.</param>
+    /// <exception cref="UnreadableImageException">The file lists more items than <see cref="HeifCanvasSize.ItemLimit"/>.</exception>
     public static HeifMetadataItems Read(Stream stream)
     {
         var items = new HeifMetadataItems();
@@ -36,11 +38,11 @@ internal sealed class HeifMetadataItems
     /// <param name="stream">The file.</param>
     public byte[]? First(string type, Stream stream)
     {
-        var located = types.Where(item => item.Value == type && extents.ContainsKey(item.Key)).Select(item => extents[item.Key]).ToList();
-        if (located.Count == 0)
+        var places = types.Where(item => item.Value == type && extents.ContainsKey(item.Key)).Select(item => extents[item.Key]).ToList();
+        if (places.Count == 0)
             return null;
 
-        var (offset, length) = located.MinBy(extent => extent.Offset);
+        var (offset, length) = places.MinBy(extent => extent.Offset);
         var fileLength = (ulong)stream.Length;
         if (offset > fileLength || length > fileLength - offset)
             return null;
@@ -67,45 +69,41 @@ internal sealed class HeifMetadataItems
         list.Reader.Skip(HeifAtoms.FullBoxHeader(list.Reader).Version == 0 ? sizeof(ushort) : sizeof(uint));
         QuickTimeReader.ProcessAtoms(list.Stream, entry =>
         {
-            var version = HeifAtoms.FullBoxHeader(entry.Reader).Version;
-            if (version < 2)
-                return;
-            var item = version == 2 ? entry.Reader.GetUInt16() : entry.Reader.GetUInt32();
-            entry.Reader.Skip(sizeof(ushort));
-            types.TryAdd(item, entry.Reader.GetString(typeLength, Encoding.ASCII));
+            Count(ref listed, 1);
+            if (HeifItemEntry.Read(entry.Reader) is { } item)
+                types.TryAdd(item.Id, item.Type);
         }, list.BytesLeft);
     }
 
     private void ReadLocations(SequentialReader reader)
     {
-        var version = HeifAtoms.FullBoxHeader(reader).Version;
-        var sizes = reader.GetUInt16();
-        var (offsetSize, lengthSize, baseSize, indexSize) = (sizes >> 12, (sizes >> 8) & 0xF, (sizes >> 4) & 0xF, version == 0 ? 0 : sizes & 0xF);
-        var count = version < 2 ? reader.GetUInt16() : reader.GetUInt32();
-        for (var entry = 0u; entry < count; entry++)
+        var layout = HeifLocationLayout.Read(reader);
+        var count = layout.ReadItemNumber(reader);
+        Count(ref located, count);
+        for (; count > 0; count--)
         {
-            var item = version < 2 ? reader.GetUInt16() : reader.GetUInt32();
-            var isInFile = version == 0 || (reader.GetUInt16() & 0xF) == 0;
+            var item = layout.ReadItemNumber(reader);
+            var isInFile = layout.ReadConstructionMethod(reader) == 0;
             reader.Skip(sizeof(ushort));
-            var start = Number(reader, baseSize);
+            var start = HeifLocationLayout.ReadSized(reader, layout.BaseSize);
             var pieces = reader.GetUInt16();
             if (pieces == 1 && isInFile)
             {
-                reader.Skip(indexSize);
-                extents.TryAdd(item, new(start + Number(reader, offsetSize), Number(reader, lengthSize)));
+                reader.Skip(layout.IndexSize);
+                var offset = start + HeifLocationLayout.ReadSized(reader, layout.OffsetSize);
+                extents.TryAdd(item, new(offset, HeifLocationLayout.ReadSized(reader, layout.LengthSize)));
             }
             else
             {
-                reader.Skip((long)pieces * (indexSize + offsetSize + lengthSize));
+                reader.Skip((long)pieces * layout.ExtentLength);
             }
         }
     }
 
-    private static ulong Number(SequentialReader reader, int size) => size switch
+    private static void Count(ref ulong items, uint more)
     {
-        0 => 0,
-        4 => reader.GetUInt32(),
-        8 => reader.GetUInt64(),
-        _ => throw new IOException("A HEIF gives its items' places in numbers of neither 4 nor 8 bytes."),
-    };
+        items += more;
+        if (items > HeifCanvasSize.ItemLimit)
+            throw HeifCanvasSize.TooManyItems();
+    }
 }

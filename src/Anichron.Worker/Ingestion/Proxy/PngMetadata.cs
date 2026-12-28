@@ -122,29 +122,35 @@ internal static class PngMetadata
         return null;
     }
 
-    /// <summary>What a text says; nothing when it is over <see cref="TextLimit"/>, broken or compressed in a way Magick does not read.</summary>
+    /// <summary>What a text says; nothing when it is over <see cref="TextLimit"/>, or broken.</summary>
     /// <param name="type">The type of the text's chunk.</param>
     /// <param name="body">What the chunk holds.</param>
     internal static byte[] TextOf(ReadOnlySpan<byte> type, ReadOnlySpan<byte> body)
     {
-        var text = body[(body.IndexOf((byte)0) + 1)..];
+        var text = AfterNul(body);
         if (type.SequenceEqual("tEXt"u8))
             return text.Length > TextLimit ? [] : text.ToArray();
-        if (text is not [0, ..])
-            return [];
         if (type.SequenceEqual("zTXt"u8))
-            return Inflate(text[1..]);
+            return text is [0, ..] ? Inflate(text[1..]) : [];
 
         var international = AfterNul(AfterNul(text[Math.Min(2, text.Length)..]));
-        return international.Length > TextLimit ? [] : international.ToArray();
+        return text switch
+        {
+            [0, ..] when international.Length <= TextLimit => international.ToArray(),
+            [1, 0, ..] => Inflate(international),
+            _ => [],
+        };
     }
 
     private static byte[] TextOf(byte[] png, Range range)
     {
         ReadOnlySpan<byte> chunk = png.AsSpan(range);
         PngChunk.TryTake(ref chunk, out var type, out var body);
-        return TextOf(type, body);
+        return IsSkippedByMagick(type, body) ? [] : TextOf(type, body);
     }
+
+    private static bool IsSkippedByMagick(ReadOnlySpan<byte> type, ReadOnlySpan<byte> body)
+        => type.SequenceEqual("iTXt"u8) && AfterNul(body) is [not 0, ..];
 
     private static ReadOnlySpan<byte> AfterNul(ReadOnlySpan<byte> text) => text[(text.IndexOf((byte)0) + 1)..];
 

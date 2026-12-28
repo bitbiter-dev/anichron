@@ -28,9 +28,12 @@ internal static class HeifItems
     /// <param name="size">The size of the primary item, when it has one.</param>
     /// <param name="sizes">The sizes the <c>iloc</c> box declares, when they are not the ones it uses.</param>
     /// <param name="place">Gives every item's offset and length from the file's length, when they are not the right ones.</param>
+    /// <param name="listings">How often each item is listed.</param>
+    /// <param name="locations">How often each item's place is listed.</param>
     public static byte[] File(
         Item[] items, byte version = 0, int baseSize = 0, int indexSize = 0, byte entryVersion = 2, bool listedBackwards = false,
-        (uint Width, uint Height)? size = null, int? sizes = null, Func<uint, (uint Offset, uint Length)>? place = null)
+        (uint Width, uint Height)? size = null, int? sizes = null, Func<uint, (uint Offset, uint Length)>? place = null,
+        int listings = 1, int locations = 1)
     {
         var head = Head(0);
         return [.. Head((uint)head.Length), .. items.SelectMany(item => item.Data)];
@@ -54,6 +57,8 @@ internal static class HeifItems
                 at += (uint)item.Data.Length;
             }
 
+            types = [.. Enumerable.Repeat(types, listings).SelectMany(list => list)];
+            places = [.. Enumerable.Repeat(places, locations).SelectMany(list => list)];
             if (listedBackwards)
                 places.Reverse();
             return

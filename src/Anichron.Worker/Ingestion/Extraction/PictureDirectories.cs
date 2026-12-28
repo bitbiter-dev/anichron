@@ -73,7 +73,7 @@ internal sealed class PictureDirectories
         Add([directory]);
     }
 
-    /// <summary>Adds the first date and time an IPTC block has, up to a value too long for a plain length; nothing when the bytes are none.</summary>
+    /// <summary>Adds the first date an IPTC block has, with its first time, up to a value too long for a plain length.</summary>
     /// <param name="iptc">The block.</param>
     public void AddIptc(ReadOnlySpan<byte> iptc)
     {
@@ -84,7 +84,7 @@ internal sealed class PictureDirectories
                 directory.Set(tag, Encoding.UTF8.GetString(value));
         }
 
-        if (directory.TagCount > 0)
+        if (directory.ContainsTag(IptcDirectory.TagDateCreated))
             Add([directory]);
     }
 

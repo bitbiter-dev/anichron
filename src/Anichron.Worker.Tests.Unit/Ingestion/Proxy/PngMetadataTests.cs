@@ -125,6 +125,10 @@ public sealed class PngMetadataTests
         => OrientationOf(Chunk(type, Encoding.Latin1.GetBytes(body))).Should().BeNull();
 
     [Fact]
+    public void Strip_OrientationInACompressedInternationalText_IsNotGiven()
+        => OrientationOf(CompressedInternationalText(Property, "6")).Should().BeNull();
+
+    [Fact]
     public void Strip_TextCompressedWithAPresetDictionary_IsNotRead()
         => OrientationOf(Chunk("zTXt", [.. "exif:Orientation\0\0"u8, .. Convert.FromHexString("78BB1C1304ADCB473015CC0025E30503")])).Should().BeNull();
 

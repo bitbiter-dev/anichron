@@ -49,7 +49,7 @@ public sealed class OriginalPhotoReaderTests
         var block = ExifBlocks.Block([.. others, ExifBlocks.Nested(ExifBlocks.ExifPointer, ExifBlocks.Bytes(ExifBlocks.MakerNote, note))]);
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
         {
-            ["/data/originals/mira/a.jpg"] = new(ExifBlocks.Jpeg(ExifBlocks.ExifSegment(block))),
+            ["/data/originals/mira/a.jpg"] = new(JpegParts.WholeJpeg(JpegParts.ExifSegment(block))),
         });
 
         Read(fileSystem).CameraBurstId.Should().Contain("3F2504E0-4F89-11D3-9A0C-0305E82C3301");

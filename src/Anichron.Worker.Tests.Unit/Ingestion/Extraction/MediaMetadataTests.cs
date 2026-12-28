@@ -19,6 +19,7 @@ using System.Text;
 using XmpCore;
 using static Anichron.Worker.Tests.Unit.Ingestion.ExifBlocks;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
+using static Anichron.Worker.Tests.Unit.Ingestion.JpegParts;
 using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Extraction;
@@ -31,7 +32,7 @@ public sealed class MediaMetadataTests
     private static IReadOnlyList<Directory> Read(byte[] file, MediaType mediaType = MediaType.Image)
         => MediaMetadata.Read(new MemoryStream(file), mediaType);
 
-    private static IReadOnlyList<Directory> ReadExif(params Field[] fields) => Read(Jpeg(ExifSegment(Block(fields))));
+    private static IReadOnlyList<Directory> ReadExif(params Field[] fields) => Read(WholeJpeg(ExifSegment(Block(fields))));
 
     private static T? Only<T>(IReadOnlyList<Directory> directories) where T : Directory => directories.OfType<T>().SingleOrDefault();
 
@@ -115,7 +116,7 @@ public sealed class MediaMetadataTests
         var block = Block(Text(Make, "One"));
         BitConverter.GetBytes(8 + 2 + 12 + 4 + 4).CopyTo(block, 8 + 2 + 12);
 
-        Read(Jpeg(ExifSegment([.. block, .. Block(Text(Make, "Two"))[8..]]))).Should().ContainSingle().Which.Should().BeOfType<ExifIfd0Directory>();
+        Read(WholeJpeg(ExifSegment([.. block, .. Block(Text(Make, "Two"))[8..]]))).Should().ContainSingle().Which.Should().BeOfType<ExifIfd0Directory>();
     }
 
     [Fact]
@@ -163,7 +164,7 @@ public sealed class MediaMetadataTests
         var innermost = PngParts.Photoshop(1060, Even(XmpDated(Day)));
         var inner = Block(Text(Make, "Inner"), Bytes(Photoshop, innermost));
 
-        var directories = Read(Jpeg(PhotoshopSegment(PngParts.Photoshop(1058, Even(inner)))));
+        var directories = Read(WholeJpeg(PhotoshopSegment(PngParts.Photoshop(1058, Even(inner)))));
 
         directories.Should().ContainSingle();
         MakeOf(directories).Should().Be("Inner");
@@ -176,7 +177,7 @@ public sealed class MediaMetadataTests
     [Theory]
     [MemberData(nameof(BrokenExif))]
     public void Read_BrokenExif_LeavesTheRest(byte[] exif)
-        => ValueOf<JpegDirectory>(Read(Jpeg(ExifSegment(exif), Frame(0xC0, 40, 30))), JpegDirectory.TagImageWidth).Should().Be("40");
+        => ValueOf<JpegDirectory>(Read(WholeJpeg(ExifSegment(exif), Frame(0xC0, 40, 30))), JpegDirectory.TagImageWidth).Should().Be("40");
 
     [Fact]
     public void Read_ExifThatBreaksOff_KeepsWhatIsBefore()
@@ -185,7 +186,7 @@ public sealed class MediaMetadataTests
     [Fact]
     public void Read_SeveralExifBlocks_KeepsTheFirstOfEachDirectory()
     {
-        var directories = Read(Jpeg(
+        var directories = Read(WholeJpeg(
             ExifSegment(Block(Text(Make, "First"))),
             ExifSegment(Block(Text(Make, "Later"), Text(Model, "Later"), Nested(ExifPointer, Text(LensModel, "50mm"))))));
 
@@ -210,13 +211,13 @@ public sealed class MediaMetadataTests
 
     private static byte[] Carrying(string carrier, byte[] xmp) => carrier switch
     {
-        "JPEG" => Jpeg(XmpSegment(xmp)),
+        "JPEG" => WholeJpeg(XmpSegment(xmp)),
         "PNG" => PngWith(PngParts.InternationalText("XML:com.adobe.xmp", Encoding.UTF8.GetString(xmp))),
         "WebP" => WebpParts.Riff(WebpParts.Chunk("XMP ", xmp)),
         "GIF" => GifWith(xmp),
         "TIFF" => Block(Bytes(Xmp, xmp)),
         "HEIF" => HeifItems.File([new("mime", xmp)]),
-        _ => Jpeg(PhotoshopSegment(PngParts.Photoshop(1060, Even(xmp)))),
+        _ => WholeJpeg(PhotoshopSegment(PngParts.Photoshop(1060, Even(xmp)))),
     };
 
     [Theory]
@@ -236,17 +237,17 @@ public sealed class MediaMetadataTests
 
     [Fact]
     public void Read_SeveralDatedXmpPackets_KeepsTheFirst()
-        => XmpDay(Read(Jpeg(XmpSegment(XmpDated(Day)), XmpSegment(XmpDated("2020-01-01"))))).Should().Be(Day);
+        => XmpDay(Read(WholeJpeg(XmpSegment(XmpDated(Day)), XmpSegment(XmpDated("2020-01-01"))))).Should().Be(Day);
 
     [Fact]
     public void Read_App1ThatIsNeitherExifNorXmp_IsLeftOut()
-        => Read(Jpeg(Segment(0xE1, [.. "http://ns.adobe.com/xap/2.0/\0"u8, .. XmpDated(Day)]))).Should().BeEmpty();
+        => Read(WholeJpeg(Segment(0xE1, [.. "http://ns.adobe.com/xap/2.0/\0"u8, .. XmpDated(Day)]))).Should().BeEmpty();
 
     // ==========================================================================
     // IPTC and Photoshop
     // ==========================================================================
 
-    private static IReadOnlyList<Directory> ReadIptc(params byte[][] records) => Read(Jpeg(Segment(0xED, [.. records.SelectMany(record => record)])));
+    private static IReadOnlyList<Directory> ReadIptc(params byte[][] records) => Read(WholeJpeg(Segment(0xED, [.. records.SelectMany(record => record)])));
 
     [Fact]
     public void Read_Iptc_KeepsOnlyTheFirstDateAndTime()
@@ -258,6 +259,10 @@ public sealed class MediaMetadataTests
         (IptcDay(directories), ValueOf<IptcDirectory>(directories, IptcDirectory.TagTimeCreated)).Should().Be(("20261030", "190951+1300"));
     }
 
+    [Fact]
+    public void Read_IptcBlockWithATimeAlone_LeavesTheDateToTheNext()
+        => IptcDay(Read(WholeJpeg(Segment(0xED, IptcRecord(2, 60, "190951")), Segment(0xED, IptcDated("20261030"))))).Should().Be("20261030");
+
     [Theory]
     [InlineData("1C 02 05 0001 41")]
     [InlineData("1C 02 37 0002 41")]
@@ -265,7 +270,7 @@ public sealed class MediaMetadataTests
     [InlineData("1C 02 05 8004 00000000 1C 02 37 0001 41")]
     [InlineData("00 1C 02 37 0001 41")]
     public void Read_IptcWithoutADateItCanReach_HandsNothingOn(string iptc)
-        => Read(Jpeg(Segment(0xED, Hex(iptc)))).Should().BeEmpty();
+        => Read(WholeJpeg(Segment(0xED, Hex(iptc)))).Should().BeEmpty();
 
     [Fact]
     public void Read_IptcRecordOfNoLength_IsPassed()
@@ -278,7 +283,7 @@ public sealed class MediaMetadataTests
     [Fact]
     public void Read_PhotoshopBlocks_AreReadByTheirKind()
     {
-        var directories = Read(Jpeg(PhotoshopSegment(
+        var directories = Read(WholeJpeg(PhotoshopSegment(
             PngParts.Photoshop(1000, IptcDated("20200101")[..^1]), PngParts.Photoshop(1028, Even(IptcDated("20261030"))),
             PngParts.Photoshop(1058, Even(Block(Text(Make, "One")))), PngParts.Photoshop(1060, Even(XmpDated(Day))))));
 
@@ -287,7 +292,7 @@ public sealed class MediaMetadataTests
 
     [Fact]
     public void Read_App13OfAnotherKind_IsLeftOut()
-        => Read(Jpeg(Segment(0xED, [.. "Photoshop 2.5\0"u8, .. PngParts.Photoshop(1060, Even(XmpDated(Day)))]))).Should().BeEmpty();
+        => Read(WholeJpeg(Segment(0xED, [.. "Photoshop 2.5\0"u8, .. PngParts.Photoshop(1060, Even(XmpDated(Day)))]))).Should().BeEmpty();
 
     // ==========================================================================
     // The formats
@@ -304,7 +309,7 @@ public sealed class MediaMetadataTests
     [InlineData(0xC2)]
     [InlineData(0xCF)]
     public void Read_Jpeg_KeepsItsFirstFramesSize(byte marker)
-        => Size(Jpeg(Frame(marker, 40, 30), Frame(marker, 4, 3)), JpegDirectory.TagImageWidth, JpegDirectory.TagImageHeight)
+        => Size(WholeJpeg(Frame(marker, 40, 30), Frame(marker, 4, 3)), JpegDirectory.TagImageWidth, JpegDirectory.TagImageHeight)
             .Should().Be((typeof(JpegDirectory), 40, 30));
 
     [Fact]
@@ -338,6 +343,17 @@ public sealed class MediaMetadataTests
         IptcDay(Read(With(IptcDated("20261030")))).Should().Be("20261030");
         IptcDay(Read(With(PngParts.Photoshop(1028, Even(IptcDated("20261030")))))).Should().Be("20261030");
     }
+
+    [Fact]
+    public void Read_PngXmpInACompressedInternationalText_IsRead()
+        => XmpDay(Read(PngWith(PngParts.CompressedInternationalText("XML:com.adobe.xmp", Encoding.UTF8.GetString(XmpDated(Day)))))).Should().Be(Day);
+
+    [Theory]
+    [InlineData("\u0001")]
+    [InlineData("\u0001\u0001\0\0")]
+    [InlineData("\u0002\0\0\0")]
+    public void Read_PngTextCompressedInNoKnownWay_IsLeftOut(string header)
+        => XmpDay(Read(PngWith(PngParts.Chunk("iTXt", [.. Encoding.Latin1.GetBytes("XML:com.adobe.xmp\0" + header), .. XmpDated(Day)])))).Should().BeNull();
 
     [Fact]
     public void Read_PngTextGivenAgain_IsReadOnce()
@@ -438,7 +454,7 @@ public sealed class MediaMetadataTests
 
     [Fact]
     public void Read_PictureNamedAsAVideo_IsReadAsAPicture()
-        => MakeOf(Read(Jpeg(ExifSegment(Block(Text(Make, "One")))), MediaType.Video)).Should().Be("One");
+        => MakeOf(Read(WholeJpeg(ExifSegment(Block(Text(Make, "One")))), MediaType.Video)).Should().Be("One");
 
     // ==========================================================================
     // HEIF
@@ -531,4 +547,17 @@ public sealed class MediaMetadataTests
     public void Read_HeifNumbersOfAnUnknownSize_LeaveTheItemsOut()
         => Read(HeifItems.File([new("mime", XmpDated(Day))], size: (40, 30), sizes: 0x2400)).Should().ContainSingle()
             .Which.Should().BeOfType<HeicImagePropertiesDirectory>();
+
+    [Theory]
+    [InlineData(HeifCanvasSize.ItemLimit, 1)]
+    [InlineData(1, HeifCanvasSize.ItemLimit)]
+    public void Read_HeifWithAsManyItemsAsItsDecoderReads_IsRead(int listings, int locations)
+        => XmpDay(Read(HeifItems.File([new("mime", XmpDated(Day))], listings: listings, locations: locations))).Should().Be(Day);
+
+    [Theory]
+    [InlineData(HeifCanvasSize.ItemLimit + 1, 1)]
+    [InlineData(1, HeifCanvasSize.ItemLimit + 1)]
+    public void Read_HeifWithMoreItemsThanItsDecoderReads_IsRefused(int listings, int locations)
+        => FluentActions.Invoking(() => Read(HeifItems.File([new("mime", XmpDated(Day))], listings: listings, locations: locations)))
+            .Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
 }
