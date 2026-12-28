@@ -3,6 +3,7 @@ using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.Verification;
 using System.ComponentModel;
+using System.Text;
 
 namespace Anichron.Tools.Tests.Unit.Verification;
 
@@ -34,6 +35,9 @@ internal sealed class VerifyScene : IAsyncDisposable
     public StringWriter Output { get; } = new() { NewLine = "\n" };
 
     public StringWriter Log { get; } = new() { NewLine = "\n" };
+
+    /// <summary>Whether every write to <see cref="Log"/> fails from now on, as once the terminal is closed.</summary>
+    public bool TerminalGone { get; set; }
 
     public string Checkout => repositories.Worktree;
 
@@ -86,7 +90,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     public Task<int> VerifyInAsync(string directory, params string[] arguments)
         => ToolCommand.RunAsync(
             ["verify", Checkout, .. arguments],
-            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, Log),
+            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, new Terminal(this)),
             () => Dispatched.SignalCode,
             stop.Token);
 
@@ -115,6 +119,18 @@ internal sealed class VerifyScene : IAsyncDisposable
     }
 
     public static Func<ProcessResult> Missing => () => throw new Win32Exception(2);
+
+    private sealed class Terminal(VerifyScene scene) : TextWriter
+    {
+        public override Encoding Encoding => scene.Log.Encoding;
+
+        public override void Write(char value)
+        {
+            if (scene.TerminalGone)
+                throw new IOException("Input/output error");
+            scene.Log.Write(value);
+        }
+    }
 
     private sealed class CheckProcesses(VerifyScene scene) : IProcessRunner
     {
