@@ -140,7 +140,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A new toast with an action replaces the one showing in its queue; one without an action replaces nothing and is never replaced (`show`).
   - The story renders its own region in its Viewer's children. A browsing Viewer renders none and leaves its caller's: the shell's, or the story's for a burst's frames.
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
-  - Each toast has a width of its own (`toast-width`, `bars.css`), and its action is in the text colour, underlined; without one, its text is centred. The Viewer's region takes the dark scheme, because the player is black in both themes.
+  - Each toast has a width of its own (`toast-width`, `bars.css`), wider on a desktop screen. Its text is on the left, and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, its track `ViewerTrack.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
   - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold hides the controls.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.

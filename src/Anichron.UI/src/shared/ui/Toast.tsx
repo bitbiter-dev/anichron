@@ -18,7 +18,7 @@ export const toastStyles = tv({
   },
 });
 
-export const toastMessageStyles = 'min-w-0 flex-1 py-2 only:pr-3 only:text-center';
+export const toastMessageStyles = 'min-w-0 flex-1 py-2 only:pr-3';
 
 const toastActionStyles = tv({
   base: 'min-h-11 shrink-0 press rounded-full px-4 font-semibold text-fg underline',

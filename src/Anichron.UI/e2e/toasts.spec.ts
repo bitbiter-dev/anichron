@@ -1,13 +1,11 @@
+import type { APIRequestContext, Page } from '@playwright/test';
 import { createAccount, webSignIn } from './accounts';
 import { germanText } from './locale';
 import { expect, test } from './test';
 
 test.use({ locale: 'de-DE' });
 
-test('a long toast wraps, wider than the tab pill and nearly as wide as a phone', async ({
-  page,
-  request,
-}) => {
+async function failToSave(page: Page, request: APIRequestContext) {
   await webSignIn(page.request, await createAccount(request));
   await page.route('**/api/v1/users/me/reactions', (route) =>
     route.fulfill({
@@ -17,8 +15,23 @@ test('a long toast wraps, wider than the tab pill and nearly as wide as a phone'
     }),
   );
   await page.goto('/settings/animations');
-
   await page.locator('label', { hasText: germanText('settings.animations.reactions') }).click();
+}
+
+test('a toast is wider on a desktop screen', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await failToSave(page, request);
+
+  const toast = page.getByRole('alertdialog');
+  await expect.poll(async () => (await toast.boundingBox())?.width).toBeCloseTo(448, 0);
+});
+
+test('a long toast wraps, wider than the tab pill and nearly as wide as a phone', async ({
+  page,
+  request,
+}) => {
+  await failToSave(page, request);
 
   const message = page.getByText(germanText('settings.animations.reactionsNotSaved'));
   await expect(message).toBeVisible();
