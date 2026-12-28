@@ -572,14 +572,14 @@ public sealed class MediaMetadataTests
             .Which.Should().BeOfType<HeicImagePropertiesDirectory>();
 
     [Theory]
-    [InlineData(HeifCanvasSize.ItemLimit, 1)]
-    [InlineData(1, HeifCanvasSize.ItemLimit)]
+    [InlineData(HeifItemList.ItemLimit, 1)]
+    [InlineData(1, HeifItemList.ItemLimit)]
     public void Read_HeifWithAsManyItemsAsItsDecoderReads_IsRead(int listings, int locations)
         => XmpDay(Read(HeifItems.File([new("mime", XmpDated(Day))], listings: listings, locations: locations))).Should().Be(Day);
 
     [Theory]
-    [InlineData(HeifCanvasSize.ItemLimit + 1, 1)]
-    [InlineData(1, HeifCanvasSize.ItemLimit + 1)]
+    [InlineData(HeifItemList.ItemLimit + 1, 1)]
+    [InlineData(1, HeifItemList.ItemLimit + 1)]
     public void Read_HeifWithMoreItemsThanItsDecoderReads_IsRefused(int listings, int locations)
         => FluentActions.Invoking(() => Read(HeifItems.File([new("mime", XmpDated(Day))], listings: listings, locations: locations)))
             .Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");

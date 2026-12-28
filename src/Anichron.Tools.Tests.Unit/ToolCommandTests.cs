@@ -170,7 +170,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         {
             await File.WriteAllTextAsync(Path.Combine(parts.Path, "mutation-report.json"), StrykerReports.Of("Killed").ToJsonString(), TestContext.Current.CancellationToken);
             var run = arguments is [_, "merge-parts"]
-                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App"}]""", parts.Path, Path.Combine(parts.Path, "out")]
+                ? [.. arguments, /*lang=json,strict*/ """[{"name":"App","project":"App.csproj"}]""", parts.Path, Path.Combine(parts.Path, "out")]
                 : arguments;
 
             (await ToolCommand.RunAsync(run, Seams, () => Signal, new CancellationToken(canceled: true))).Should().Be(Signal);
