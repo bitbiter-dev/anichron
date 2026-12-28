@@ -124,7 +124,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
 - Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
-  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch. It listens on `<html>`, so it runs after React Aria's listener on `document`, which moves to the end after a `beforeunload`.
+  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch. It listens on `<html>`, so it runs after React Aria's `document` listener even when React Aria has added that one again after a `beforeunload`.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 - Interaction state reaches a look only through the style function (ADR 0029).
 
