@@ -42,7 +42,7 @@ internal static partial class SlotsBoard
             new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state)),
             .. state.Runs.Select(run => new Row(
                 run.Holds ? $"  {ink.Good("●")} " : $"  {ink.Dim("○")} ",
-                string.Join("  ", [StepOrCommand(run).PadRight(command), Worktree(run).PadRight(worktree), .. Notes(run, now)]).TrimEnd())),
+                string.Join("  ", [StepOrCommand(run).PadRight(command), Worktree(run).PadRight(worktree), Since(run, now), Label(run)]).TrimEnd())),
         ]);
     }
 
@@ -73,8 +73,7 @@ internal static partial class SlotsBoard
         _ => "",
     };
 
-    private static IEnumerable<string> Notes(QueuedRun run, DateTimeOffset now)
-        => new[] { Since(run, now), run.Turn is { Labelled: true } ? SkipsQueueLabel.Name : "" }.Where(note => note.Length > 0);
+    private static string Label(QueuedRun run) => run.Turn is { Labelled: true } ? SkipsQueueLabel.Name : "";
 
     private static string Time(TimeSpan time)
         => time < TimeSpan.FromHours(1) ? $"{time.Minutes}m {time.Seconds:00}s" : $"{(int)time.TotalHours}h {time.Minutes:00}m";
