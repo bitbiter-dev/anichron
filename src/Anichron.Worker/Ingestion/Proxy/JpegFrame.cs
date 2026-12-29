@@ -48,5 +48,14 @@ internal readonly record struct JpegFrame(ulong Pixels, ulong ScanPixels, ulong 
             marker % 4 == 2);
     }
 
+    /// <summary>The larger of each value, for a JPEG that declares more than one frame.</summary>
+    /// <param name="other">Another frame of the JPEG.</param>
+    public JpegFrame MostOf(JpegFrame other) => new(
+        Math.Max(Pixels, other.Pixels),
+        Math.Max(ScanPixels, other.ScanPixels),
+        Math.Max(CoefficientBytes, other.CoefficientBytes),
+        Math.Max(Components, other.Components),
+        IsProgressive || other.IsProgressive);
+
     private static ulong Units(ushort side, ulong sampling) => (side + (sampling * blockSide) - 1) / (sampling * blockSide);
 }

@@ -1270,7 +1270,7 @@ public sealed class MagickImageDecoderTests
     private static byte[] GreyJpegStrips(ushort width, ushort height, ushort rowsPerStrip, byte[] jpeg)
         => JpegStrips(width, height, rowsPerStrip, 1, 1, jpeg);
 
-    private static byte[] JpegStrips(ushort width, ushort height, ushort rowsPerStrip, ushort photometric, ushort samples, byte[] jpeg)
+    private static byte[] JpegStrips(ushort width, ushort height, ushort rowsPerStrip, ushort photometric, ushort samples, byte[] jpeg, uint[]? lengths = null)
     {
         var strips = (height + rowsPerStrip - 1) / rowsPerStrip;
         return TiffFiles.WithData(false, jpeg, start =>
@@ -1280,7 +1280,7 @@ public sealed class MagickImageDecoderTests
             new(TiffFiles.Compression, TiffFiles.Short, 7), new(TiffFiles.Photometric, TiffFiles.Short, photometric),
             new(TiffFiles.StripOffsets, TiffFiles.Long, [.. Enumerable.Repeat(start, strips)]), new(TiffFiles.Samples, TiffFiles.Short, samples),
             new(TiffFiles.RowsPerStrip, TiffFiles.Short, rowsPerStrip),
-            new(TiffFiles.StripByteCounts, TiffFiles.Long, [.. Enumerable.Repeat((uint)jpeg.Length, strips)]),
+            new(TiffFiles.StripByteCounts, TiffFiles.Long, lengths ?? [.. Enumerable.Repeat((uint)jpeg.Length, strips)]),
         ]);
     }
 
@@ -1297,6 +1297,16 @@ public sealed class MagickImageDecoderTests
     public Task DecodeAsync_TiffWhoseJpegStripsHaveTooManyScans_ThrowsUnreadableWithoutDecodingAsync()
         => ShouldBeRefusedAsync(GreyJpegStrips(16000, 15000, 1000, GreyJpeg(16000, 1000, 95)),
             "Decoding the TIFF goes through 22800000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseOverlappingJpegsHaveNoEnd_ThrowsUnreadableWithoutDecodingAsync()
+    {
+        byte[] endless = [.. GreyJpeg(64, 8, 1)[..^2], .. new byte[4000]];
+        var length = (uint)endless.Length;
+
+        return ShouldBeRefusedAsync(JpegStrips(64, 16, 8, 1, 1, endless, [length, length - 1]),
+            "The JPEGs in the TIFF overlap: together they are longer than the file.");
+    }
 
     [Fact]
     public Task DecodeAsync_TiffWhoseLastStripHoldsAJpegOverThePixelBudget_ThrowsUnreadableWithoutDecodingAsync()
@@ -1427,6 +1437,21 @@ public sealed class MagickImageDecoderTests
         var original = EmptyJpeg(0xC0, 64, 48, "11 11 11 11", [1], [2], [3], [4]);
 
         return ShouldReserveUntilDisposedAsync(original, original.Length + (64 * 48 * 13));
+    }
+
+    [Fact]
+    public async Task DecodeAsync_JpegWithASecondLargerFrame_StillReservesForTheFirstOnesCoefficientsAsync()
+    {
+        var first = EmptyJpeg(0xC2, 64, 48, "11 11 11 11 11 11 11 11 11 11", [1, 2, 3, 4], [5, 6, 7], [8, 9, 10]);
+        byte[] original = [.. first[..^2], .. Segment(0xC2, [8, .. UInt16(1000), .. UInt16(1000), 1, 1, 0x11, 0]), 0xFF, 0xD9];
+        var memory = PictureMemories.Of(Allowance);
+        using var other = await memory.ReserveAsync(Allowance - (original.Length + (64 * 48 * 25)) + 1, CancellationToken.None);
+        using var giveUp = new CancellationTokenSource();
+
+        var decoding = new MagickImageDecoder(memory).DecodeAsync(original, [], giveUp.Token);
+
+        decoding.IsCompleted.Should().BeFalse("one byte less is free than it needs");
+        await giveUp.CancelAsync();
     }
 
     // 2x1 units of 16x16 pixels, each of 4 + 1 + 1 blocks of 128 bytes.

@@ -15,9 +15,13 @@ internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 /// <param name="original">The whole file.</param>
 internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
 
-/// <summary>The part of a picture a format's decoder holds whole beside its pixels: at the file's own sample size, or as coefficients.</summary>
+/// <summary>The part of a picture a format's decoder holds whole at the file's own sample size.</summary>
 /// <param name="original">The whole file.</param>
 internal delegate HeldBlock LargestBlock(ReadOnlySpan<byte> original);
+
+/// <summary>The bytes of JPEG coefficients a format's decoder holds beside its pixels.</summary>
+/// <param name="original">The whole file.</param>
+internal delegate ulong HeldCoefficients(ReadOnlySpan<byte> original);
 
 internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprightImageDecoder
 {
@@ -25,10 +29,6 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     internal const ulong PixelBudget = 250_000_000;
 
     private const int colourSpaceOffset = 16;
-    private const int jpegBytesPerPixel = 9;
-
-    /// <summary>The part of <see cref="jpegBytesPerPixel"/> a decode takes while libjpeg still holds the coefficients, measured the same way.</summary>
-    private const int jpegBytesPerPixelBesideCoefficients = 5;
 
     /// <summary>How the Worker reads a format.</summary>
     /// <param name="Format">The coder.</param>
@@ -41,6 +41,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     /// <param name="LargestBlock">What the decoder holds beside its pixels.</param>
     /// <param name="Strip">Takes out the metadata the decoder must not see.</param>
     /// <param name="HevcBytesPerPixel">What counts instead of <paramref name="BytesPerPixel"/> for a HEIF that is all HEVC.</param>
+    /// <param name="Coefficients">The JPEG coefficients it holds, and the most memory per pixel a decode took beside them, measured the same way.</param>
     private readonly record struct Kind(
         MagickFormat Format,
         int BytesPerPixel,
@@ -48,7 +49,8 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         HiddenPixels? HiddenPixels = null,
         LargestBlock? LargestBlock = null,
         Func<byte[], BarePicture>? Strip = null,
-        int? HevcBytesPerPixel = null);
+        int? HevcBytesPerPixel = null,
+        (HeldCoefficients Of, int BytesPerPixel)? Coefficients = null);
 
     public async Task<UprightImage> DecodeAsync(byte[] original, IReadOnlyCollection<ProxyBound> bounds, CancellationToken ct)
     {
@@ -96,7 +98,9 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         var block = kind.LargestBlock?.Invoke(bare) ?? default;
         var files = ReferenceEquals(bare, original) ? original.Length : (long)original.Length + bare.Length;
         var perPixel = kind.HevcBytesPerPixel is { } hevc && HeifCodec.IsHevcAlone(original) ? hevc : kind.BytesPerPixel;
-        return files + (long)block.Bytes + ((long)Math.Max(pixels, block.Pixels) * perPixel);
+        var held = (long)Math.Max(pixels, block.Pixels);
+        var withCoefficients = kind.Coefficients is { } coefficients ? (held * coefficients.BytesPerPixel) + (long)coefficients.Of(bare) : 0;
+        return files + (long)block.Bytes + Math.Max(held * perPixel, withCoefficients);
     }
 
     private static void Normalise(MagickImage image)
@@ -154,12 +158,14 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static Kind KindOf(byte[] original) => original switch
     {
-        _ when JpegSegment.IsJpeg(original) => new(MagickFormat.Jpeg, jpegBytesPerPixel, ImageCompleteness.EnsureJpeg, LargestBlock: JpegCoefficients, Strip: JpegMetadata.Strip),
+        _ when JpegSegment.IsJpeg(original) => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip, Coefficients: (jpeg => JpegScans.Of(jpeg).CoefficientBytes, 5)),
         [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, 12, ImageCompleteness.EnsurePng, Strip: PngMetadata.Strip),
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, 6, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, 9, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
-        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 13, ImageCompleteness.EnsureTiff, TiffPixels, TiffBlock, TiffMetadata.Strip),
+        _ when TiffDirectory.IsTiff(original) => new(
+            MagickFormat.Tiff, 13, ImageCompleteness.EnsureTiff, TiffPixels, TiffDirectory.LargestBlock, TiffMetadata.Strip,
+            Coefficients: (tiff => TiffWork.Of(tiff).CoefficientBytes, 13)),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, 9, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => Heif(MagickFormat.Heic),
         _ when IsAvifStill(original) => Heif(MagickFormat.Avif),
@@ -171,21 +177,6 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static ulong TiffPixels(ReadOnlySpan<byte> tiff)
         => Math.Max(TiffDirectory.TilePixels(tiff), TiffWork.Of(tiff).LargestFrame);
-
-    private static HeldBlock TiffBlock(ReadOnlySpan<byte> tiff)
-    {
-        var block = TiffDirectory.LargestBlock(tiff);
-        return block with { Bytes = block.Bytes + TiffWork.Of(tiff).CoefficientBytes };
-    }
-
-    /// <summary>What a JPEG's coefficients take over the memory the picture needs for itself once they are gone.</summary>
-    /// <param name="jpeg">The whole file.</param>
-    private static HeldBlock JpegCoefficients(ReadOnlySpan<byte> jpeg)
-    {
-        var scans = JpegScans.Of(jpeg);
-        var covered = scans.FramePixels * (jpegBytesPerPixel - jpegBytesPerPixelBesideCoefficients);
-        return new(0, Math.Max(scans.CoefficientBytes, covered) - covered);
-    }
 
     private static ulong HeifPixels(ReadOnlySpan<byte> heif)
         => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));

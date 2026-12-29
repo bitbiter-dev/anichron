@@ -18,23 +18,17 @@ internal readonly record struct JpegScans(ulong Count, ulong ScanPixels, ulong F
     public static JpegScans Of(ReadOnlySpan<byte> jpeg)
     {
         var rest = jpeg[JpegSegment.SignatureLength..];
-        var largest = default(JpegFrame);
+        var most = default(JpegFrame);
         var scans = 0ul;
         var holdsCoefficients = false;
         var isWhole = false;
         while (!isWhole && JpegSegment.TryTake(ref rest, out var marker, out _, out var body))
         {
-            var frame = JpegFrame.Of(marker, body);
-            largest = new(
-                Math.Max(largest.Pixels, frame.Pixels),
-                Math.Max(largest.ScanPixels, frame.ScanPixels),
-                Math.Max(largest.CoefficientBytes, frame.CoefficientBytes),
-                Math.Max(largest.Components, frame.Components),
-                largest.IsProgressive || frame.IsProgressive);
+            most = most.MostOf(JpegFrame.Of(marker, body));
             if (marker == JpegSegment.StartOfScan)
             {
                 scans++;
-                holdsCoefficients |= (body is [var components, ..] ? components : 0) < largest.Components;
+                holdsCoefficients |= (body is [var components, ..] ? components : 0) < most.Components;
             }
 
             isWhole = marker == JpegSegment.EndOfImage;
@@ -42,9 +36,9 @@ internal readonly record struct JpegScans(ulong Count, ulong ScanPixels, ulong F
 
         return new(
             scans,
-            largest.ScanPixels,
-            largest.Pixels,
-            holdsCoefficients || largest.IsProgressive ? largest.CoefficientBytes : 0,
+            most.ScanPixels,
+            most.Pixels,
+            holdsCoefficients || most.IsProgressive ? most.CoefficientBytes : 0,
             isWhole ? jpeg.Length - rest.Length : jpeg.Length,
             isWhole);
     }

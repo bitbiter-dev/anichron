@@ -40,7 +40,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - Reservations are granted strictly in arrival order, so no picture waits forever. One estimated above the allowance takes all of it and decodes alone; none is refused.
   - The estimates (`MagickImageDecoder.Kind`) are measured in the Worker's image, because Magick's own memory limit does not cover what libheif, libjpeg and libtiff hold. Measure them again when a Magick.NET update changes a decoder.
   - A HEIF's estimate follows its codec (`HeifCodec`), never its brand.
-  - A JPEG that is progressive or splits its components over scans, in a file or a TIFF, counts its coefficients too (`JpegScans.CoefficientBytes`): libjpeg holds them all beside the pixels, so they grow with the samples.
+  - A JPEG that is progressive or splits its components over scans, in a file or a TIFF, takes at least its coefficients (`JpegScans.CoefficientBytes`) and the pixels held beside them: libjpeg holds all coefficients at once, so they grow with the samples.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
   - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
   - A HEIF with a `mini` box is `UnreadableImageException` before the ping (`HeifMetadata`): libheif reads its picture and metadata from that box, and the Worker's readers only from `meta`.
