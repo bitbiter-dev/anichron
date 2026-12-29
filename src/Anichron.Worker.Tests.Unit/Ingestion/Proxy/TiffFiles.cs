@@ -16,6 +16,8 @@ internal static class TiffFiles
     public const ushort TileLength = 323;
     public const ushort TileOffsets = 324;
     public const ushort TileByteCounts = 325;
+    public const ushort JpegStream = 513;
+    public const ushort JpegStreamLength = 514;
 
     public const ushort OneByte = 1;
     public const ushort Ascii = 2;
