@@ -35,7 +35,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Wells** are sunken: the segmented track (`track-well`), text fields (`field-well`, outline kept) and an empty shelf (`shelf-well`).
 - A primary button is a slight dome with a close neutral shadow (`dome`), never a glow.
 - A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier (`EarlierButton`, `features/on-this-day/EarlierButton.tsx`). The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
-- The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
+- The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own. Safari doesn't support that query, so on an iPhone only Glass's sliders make the glass solid.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
 - `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`); accent text on it is `accent-on-backdrop`.
@@ -63,6 +63,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
 - On the narrowest phones the tabs narrow, so three tabs still clear the slot (`--tab-width`, `bars.css`).
+- **At a page zoom of 200%** a phone is narrower than the `zoomed` breakpoint (`tokens.css`): the bar's tabs share what the slot leaves, and a row whose labels no longer fit stacks (`max-zoomed:`).
 - **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
 - **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings and the admin hub are hub pages (`HubPage.tsx`): a screen-reader-only `h1` over the backdrop, under a `Headline`, the greeting or the library's size.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.

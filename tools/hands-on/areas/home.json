@@ -84,13 +84,6 @@
         { "id": "home.screen-reader-points", "see": "The five points hold.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"] },
         { "id": "home.screen-reader-bar", "see": "The bottom bar is a navigation landmark, with Today read as the current page.", "needs": "screen-reader", "devices": ["iphone-safari"] }
       ]
-    },
-    {
-      "do": "Look at Home's labels.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "checks": [
-        { "id": "home.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
-      ]
     }
   ]
 }

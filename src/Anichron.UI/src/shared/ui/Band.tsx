@@ -6,7 +6,12 @@ import { tv } from './tv';
 const bodyStyles = tv({
   base: '-mx-4 flex flex-col glass-band',
   variants: {
-    layout: { rows: 'py-1', flush: '', inset: 'px-4 py-1', form: 'gap-3 px-8 py-4' },
+    layout: {
+      rows: 'py-1',
+      flush: '',
+      inset: 'px-4 py-1 max-zoomed:px-0',
+      form: 'gap-3 px-8 py-4',
+    },
     striped: { true: '*:even:band-stripe' },
   },
   defaultVariants: { layout: 'rows' },

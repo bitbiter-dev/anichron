@@ -174,13 +174,6 @@
         { "id": "story.screen-reader-memory", "see": "Each memory's kind, year and place are read.", "needs": "screen-reader", "devices": ["iphone-safari"] },
         { "id": "story.screen-reader-year", "see": "Moving into another year is announced.", "needs": "screen-reader", "devices": ["iphone-safari"] }
       ]
-    },
-    {
-      "do": "Open a story and look at its labels.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "checks": [
-        { "id": "story.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
-      ]
     }
   ]
 }

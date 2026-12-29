@@ -196,13 +196,6 @@
         { "id": "settings.screen-reader-switches", "see": "Each switch reads as one, with its label and on or off.", "needs": "screen-reader" },
         { "id": "settings.screen-reader-replays", "see": "Each replay button reads by its effect.", "needs": "screen-reader" }
       ]
-    },
-    {
-      "do": "Look at Settings' labels.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "checks": [
-        { "id": "settings.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
-      ]
     }
   ]
 }

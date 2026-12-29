@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { admin, createAccount, mediaUser, signInPage } from './accounts';
+import { tabPill } from './layout';
 import { today } from './story';
 import { surface } from './surfaces';
 import { homeHeadline } from '../src/test/home';
@@ -48,6 +49,53 @@ test('the login screen follows the system colour scheme at once', async ({ page 
   await expect.poll(() => style(body, 'background-color')).toBe(surface.light);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(() => style(body, 'background-color')).toBe(surface.dark);
+});
+
+test('the glass is solid when the user asks for less transparency', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium emulates prefers-reduced-transparency.');
+  await page.clock.install({ time: today });
+  await signInPage(page, mediaUser);
+  const seesThrough = (glass: Locator) =>
+    glass.evaluate((element) => {
+      const { backgroundColor, backdropFilter } = getComputedStyle(element);
+      const context = new OffscreenCanvas(1, 1).getContext('2d');
+      if (!context) throw new Error('It has no canvas.');
+      context.fillStyle = backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[3] !== 255 || backdropFilter !== 'none';
+    });
+  const devtools = await page.context().newCDPSession(page);
+  const reduce = (value: 'reduce' | '') =>
+    devtools.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value }],
+    });
+  const expectSolidOnlyWhenAsked = async (glass: Locator[]) => {
+    for (const [value, through] of [
+      ['', true],
+      ['reduce', false],
+    ] as const) {
+      await reduce(value);
+      for (const one of glass) await expect.poll(() => seesThrough(one)).toBe(through);
+    }
+    await reduce('');
+  };
+
+  await expectSolidOnlyWhenAsked([
+    tabPill(page),
+    page.getByTestId('tab-knob'),
+    page.getByRole('list', { name: text('onThisDay.recentDays') }),
+  ]);
+
+  await page.goto('/settings/animations');
+  const card = page.getByRole('main').locator('section').first();
+  await expect(card).toBeVisible();
+  await expectSolidOnlyWhenAsked([
+    card,
+    page.getByRole('navigation').getByRole('button', { name: text('shell.back') }),
+  ]);
 });
 
 test('the login screen stops its motion when the user asks for less', async ({ page }) => {
