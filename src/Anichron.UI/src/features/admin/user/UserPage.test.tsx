@@ -842,8 +842,10 @@ describe("resetting a user's password", () => {
     server.use(only(cleo));
     await opened(cleo);
     await user().click(resetButton());
+    await advance(500);
 
     await user().click(document.body);
+    await advance(500);
 
     expect(screen.getByRole('alertdialog', { name: "Reset cleo's password?" })).toBeVisible();
   });
