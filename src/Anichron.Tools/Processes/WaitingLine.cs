@@ -4,8 +4,13 @@ namespace Anichron.Tools.Processes;
 
 /// <summary>A run ahead of a waiting one.</summary>
 /// <param name="ProcessId">Its process.</param>
+/// <param name="Command">Its command.</param>
 /// <param name="Turn">What it said about itself, or <c>null</c> for a caller from an older worktree.</param>
-internal sealed record RunAhead(int ProcessId, Turn? Turn);
+internal sealed record RunAhead(int ProcessId, string Command, Turn? Turn)
+{
+    /// <summary>Whether it surely waits: only a run that says its work's time says so for certain.</summary>
+    public bool Waits => Turn is { Started: false, Since: not null };
+}
 
 /// <summary>What a waiting run says about its place.</summary>
 internal static class WaitingLine
@@ -23,9 +28,8 @@ internal static class WaitingLine
     /// <param name="own">The waiting run.</param>
     /// <param name="ahead">Those before it, holders first.</param>
     /// <param name="kept">The runs between two steps that keep a slot before it.</param>
-    /// <param name="holding">The command of the first of <paramref name="ahead"/>.</param>
     /// <param name="zone">Where the reader is.</param>
-    public static string Of(MachineLock machineLock, Turn own, IReadOnlyList<RunAhead> ahead, IReadOnlyList<Turn> kept, string holding, TimeZoneInfo zone)
+    public static string Of(MachineLock machineLock, Turn own, IReadOnlyList<RunAhead> ahead, IReadOnlyList<Turn> kept, TimeZoneInfo zone)
     {
         var turns = ahead.Select(run => run.Turn).OfType<Turn>().ToList();
         var labelled = turns.Concat(kept).Count(turn => turn.Labelled);
@@ -33,9 +37,9 @@ internal static class WaitingLine
         var later = turns.Where(turn => turn.Arrived > own.Arrived).ToList();
         var overtook = later.Union(waiting).Count(turn => turn.Labelled == own.Labelled && turn.WorkSince == own.WorkSince && turn.Kind != own.Kind);
         var earlierWork = later.Exists(turn => turn.Labelled == own.Labelled && turn.WorkSince < own.WorkSince);
-        var by = ahead.Count < machineLock.Slots
+        var by = kept.Count > 0 && ahead.Count(run => !run.Waits) < machineLock.Slots
             ? $"kept between two steps of process {Number(Ticket.IdOf(kept[0].Owner))} in {kept[0].Directory}"
-            : $"held by process {Number(ahead[0].ProcessId)}: {holding}";
+            : $"held by process {Number(ahead[0].ProcessId)}: {ahead[0].Command}";
         var place = $"{Start(machineLock.Name)}, behind {Number(ahead.Count + kept.Count)}, {by}";
         return string.Join(
             "; ", ((string?[])[place, Labelled(labelled), earlierWork ? "work that started earlier goes first" : null, Overtaken(own, overtook, zone)]).OfType<string>());

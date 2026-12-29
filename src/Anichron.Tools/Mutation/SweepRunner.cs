@@ -67,31 +67,30 @@ internal sealed class SweepRunner(
     public async Task<SweepOutcome> RunAsync(SweepPlan plan, CancellationToken ct)
     {
         var mutated = false;
-        var exitCode = await expect(token => RecordedAsync(plan, () => mutated = true, token), ct);
+        var exitCode = await expect(
+            token => recorder.RunAsync(
+                plan.MergeBase,
+                plan.Retest,
+                [.. plan.Sweeps.Select(sweep => sweep.Folder)],
+                async () =>
+                {
+                    if (!await UnitTestsPassAsync(plan, token))
+                    {
+                        await Lines.WriteAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
+                        return 1;
+                    }
+
+                    mutated = true;
+                    using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
+                    var worst = 0;
+                    foreach (var sweep in plan.Sweeps)
+                        worst = Math.Max(worst, await SweepAsync(plan, sweep, temporary, token));
+                    return worst;
+                },
+                token),
+            ct);
         return new SweepOutcome(exitCode, mutated);
     }
-
-    private Task<int> RecordedAsync(SweepPlan plan, Action mutates, CancellationToken ct)
-        => recorder.RunAsync(
-            plan.MergeBase,
-            plan.Retest,
-            [.. plan.Sweeps.Select(sweep => sweep.Folder)],
-            async () =>
-            {
-                if (!await UnitTestsPassAsync(plan, ct))
-                {
-                    await Lines.WriteAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
-                    return 1;
-                }
-
-                mutates();
-                using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
-                var worst = 0;
-                foreach (var sweep in plan.Sweeps)
-                    worst = Math.Max(worst, await SweepAsync(plan, sweep, temporary, ct));
-                return worst;
-            },
-            ct);
 
     private async Task<int> SweepAsync(SweepPlan plan, Sweep sweep, ScratchDirectory temporary, CancellationToken ct)
     {

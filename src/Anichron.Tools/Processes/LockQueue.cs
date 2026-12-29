@@ -175,16 +175,17 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
         }
     }
 
-    /// <summary>Reads the label of an expecting run every <see cref="SkipsQueueLabel.Interval"/>, and says when it changed.</summary>
+    /// <summary>Reads the label of an expecting run again and again, as a waiting run does, and says when it changed.</summary>
     /// <param name="run">The run.</param>
     /// <param name="ct">Ends it.</param>
     private async Task FollowLabelAsync(Turn run, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
-            run = run with { Labelled = (await seams.ReadLabel(ct)).Labelled };
+            var reading = await seams.ReadLabel(ct);
+            run = run with { Labelled = reading.Labelled };
             await SayExpectingAsync(run, ct);
-            await Task.Delay(SkipsQueueLabel.Interval, seams.Clock, ct);
+            await Task.Delay(reading.NextAfter(Poll), seams.Clock, ct);
         }
     }
 

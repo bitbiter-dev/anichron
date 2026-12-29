@@ -164,6 +164,42 @@ public sealed class WorkOrderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheNextStepOfALabelledRun_IsLabelledAsItJoins_SoAWaitingRunCannotStartBeforeIt()
+    {
+        var run = await one.ExpectAsync(Later, LabelReading.By("issue #5"));
+        var earlier = await one.JoinOfAsync("earlier sweep", Earlier, TurnKind.Sweep);
+
+        var step = await one.JoinOfAsync("step", Later, stepOf: run);
+
+        step.Works.Should().BeTrue();
+        step.LabelReads.Should().Be(0);
+        one.Owners.Should().Equal(step.Owner, earlier.Owner);
+    }
+
+    [Fact]
+    public async Task ALabelThatCannotBeRead_IsAskedForAgainAfterTenSeconds()
+    {
+        var run = await one.ExpectAsync(Earlier, LabelReading.Unread("offline"));
+        await one.AdvanceAsync(9);
+        run.LabelReads.Should().Be(1);
+
+        await one.AdvanceAsync(1);
+
+        run.LabelReads.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ARunBehindOneThatStaysOut_NamesTheRunBetweenSteps()
+    {
+        var run = await one.ExpectAsync(Earlier);
+        await one.JoinOfAsync("first", Later);
+
+        var second = await one.JoinOfAsync("second", Later);
+
+        second.Lines.Should().Equal($"waiting for the heavy lock, behind 2, kept between two steps of process {run.Own} in {QueueScene.DirectoryOf(run.Owner)}");
+    }
+
+    [Fact]
     public async Task ASignal_EndsTheRunBetweenSteps_AndItsFileGoes()
     {
         var run = await one.ExpectAsync(Earlier);

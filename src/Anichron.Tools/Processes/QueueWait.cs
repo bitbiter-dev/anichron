@@ -56,7 +56,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         if (seams.Clock.GetUtcNow() < nextReading)
             return;
         var reading = await seams.ReadLabel(ct);
-        nextReading = seams.Clock.GetUtcNow() + (reading.Answered ? SkipsQueueLabel.Interval : poll);
+        nextReading = seams.Clock.GetUtcNow() + reading.NextAfter(poll);
         if (reading.Says != label)
             await SayAsync(reading.Says + reading.Reason);
         label = reading.Says;
@@ -68,6 +68,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
     private async Task<string?> LookAsync(CancellationToken ct)
     {
         using var alone = await directory.EnterAsync(seams.Clock, ct);
+        own = own with { Labelled = own.Labelled || directory.Expecting().Any(run => run.Labelled && Ticket.IdOf(run.Owner) == own.StepOf) };
         directory.Write(own, command);
         if (!directory.Tickets().Any(IsOwn))
             directory.Take(own.Owner);
@@ -86,9 +87,8 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         return WaitingLine.Of(
             machineLock,
             own,
-            [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.TurnOf(ticket.Owner)))],
+            [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.CommandOf(ticket.Owner), directory.TurnOf(ticket.Owner)))],
             kept,
-            ahead.Select(ticket => directory.CommandOf(ticket.Owner)).FirstOrDefault(""),
             seams.Clock.LocalTimeZone);
     }
 
@@ -145,10 +145,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         return SayAsync($"skipped process {ticket.Owner.Split('@')[0]} in the {machineLock.Name} queue, which has exited");
     }
 
-    /// <summary>
-    /// Gives the tickets of those of <paramref name="live"/> that say they wait to the same runs, in their order. Among
-    /// the first ones, as many as there are slots, only a run that says its work's time is known to wait when it says so.
-    /// </summary>
+    /// <summary>Trades the tickets of those of <paramref name="live"/> that wait, as <see cref="LockQueue"/>'s remarks say, into their order.</summary>
     /// <param name="live">The live tickets.</param>
     private void Trade(IReadOnlyList<Ticket> live)
     {

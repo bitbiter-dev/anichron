@@ -16,9 +16,8 @@ public sealed class WaitingLineTests
         => WaitingLine.Of(
             HeavyLock.Of(2),
             own,
-            [.. ahead.Select((turn, index) => new RunAhead(7 + index, turn))],
+            [.. ahead.Select((turn, index) => new RunAhead(7 + index, index == 0 ? "dotnet test" : "another", turn))],
             kept,
-            "dotnet test",
             TimeZoneInfo.CreateCustomTimeZone("reader", TimeSpan.FromHours(2), null, null));
 
     [Fact]
