@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for full-run-report.sh. Run: scripts/full-run-report.test.sh
+# Tests for full-run-report.sh. Run: scripts/verify.sh script-tests scripts/full-run-report.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

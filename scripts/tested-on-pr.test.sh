@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for tested-on-pr.sh. Run: scripts/tested-on-pr.test.sh
+# Tests for tested-on-pr.sh. Run: scripts/verify.sh script-tests scripts/tested-on-pr.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

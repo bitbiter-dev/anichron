@@ -10,7 +10,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=command-words.sh
-source "$here/command-words.sh"
+source "$here/command-words.sh" 2>/dev/null || exit 0
 
 # search_pattern <word>...: adds the pattern of a grep, rg or git grep that
 # reads no pipe to candidates.

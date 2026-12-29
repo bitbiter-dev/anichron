@@ -10,6 +10,10 @@
 # other issue that one brief must carry every part, the requirement too.
 # A design part that names the Decision needs a non-empty `## Decision` there too.
 #
+# A brief's heading may differ in case and emphasis. The issue is refused when a
+# comment of the owner newer than its brief names an agent brief in any other
+# heading (`### Agent Brief`), since it may be meant as the newest one.
+#
 # Only visible text fills a part: GitHub renders the text (`gh api markdown`),
 # and the parts are read from its HTML. Code blocks, the footer, and an image,
 # comment or fence GitHub shows as typed fill nothing. Known to stay open: any
@@ -96,7 +100,9 @@ reader='
     | map(if .text | test("^[^\\p{L}\\p{N}]*Generated with[^\\p{L}\\p{N}]*Claude Code|^\\s*(?:```|~~~)") then .ends = true | .text = "" else . end);
 
   def opens_section: .level == 2 and (.quoted or .nested | not);
-  def is_brief: any(.[]; opens_section and (.text | startswith("Agent Brief")));
+  def heading: .text | gsub("[\u0001-\u0003]"; "") | gsub("^\\s+|\\s+$"; "");
+  def is_brief: any(.[]; opens_section and (heading | test("^agent brief\\b"; "i")));
+  def other_brief: [.[] | select(.level > 0 and (.quoted or .nested | not)) | heading | select(test("\\bagent brief\\b"; "i"))][0] // empty;
 '
 
 # The rendered texts that count, as one JSON string a line.
@@ -111,7 +117,11 @@ while IFS= read -r comment; do
     texts+=$'\n'"$html"
     break
   fi
-done <<<"$(jq -c '[.comments[]? | select(.authorAssociation == "OWNER") | .body // "" | select(contains("Agent Brief"))] | reverse[]' <<<"$issue")"
+  if other=$(jq -er "$reader"'lines | other_brief' <<<"$html"); then
+    printf 'Agent brief: a newer comment names one in the heading "%s"; a brief starts with "## Agent Brief"\n' "$other"
+    exit 1
+  fi
+done <<<"$(jq -c '[.comments[]? | select(.authorAssociation == "OWNER") | .body // "" | select(test("agent[\\W_]+brief"; "i"))] | reverse[]' <<<"$issue")"
 
 missing=$(jq -rn --argjson own "$own" "$reader"'
   def brief_field: test("^[^\\p{L}\\p{N}]*\u0001(?:category|summary|current behavior|desired behavior|key interfaces|acceptance criteria|out of scope|first caller|design|decision):?\\s*\u0002"; "i");

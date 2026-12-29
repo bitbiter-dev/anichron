@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for compose-guard.sh. Run: scripts/compose-guard.test.sh
+# Tests for compose-guard.sh. Run: scripts/verify.sh script-tests scripts/compose-guard.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

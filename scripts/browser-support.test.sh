@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for browser-support.sh. Run: scripts/browser-support.test.sh
+# Tests for browser-support.sh. Run: scripts/verify.sh script-tests scripts/browser-support.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

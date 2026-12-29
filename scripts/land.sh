@@ -13,8 +13,8 @@
 # did not build. A PR stopped before its ## Done was accepted stays as it was.
 # After that, one still open is made a draft and its unfinished CI and CodeQL
 # runs are cancelled; the last line says if it could not be made one. It stays
-# ready if its head passed every required check and no new run is awaited: run
-# land.sh again to merge it.
+# ready if its head passed every required check and its CI and CodeQL runs, and
+# no new run is awaited: run land.sh again to merge it.
 # 2 usage, or refused before queueing
 # (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
 # failed or stopped by a signal; before the merge, a signal's code

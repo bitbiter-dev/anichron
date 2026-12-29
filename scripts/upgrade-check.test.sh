@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for upgrade-check.sh. Run: scripts/upgrade-check.test.sh
+# Tests for upgrade-check.sh. Run: scripts/verify.sh script-tests scripts/upgrade-check.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
