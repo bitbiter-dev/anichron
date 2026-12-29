@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker;
 using Anichron.Tools.Stryker.Runs;
 using System.Globalization;
@@ -10,7 +11,8 @@ namespace Anichron.Tools.UiMutation;
 /// <param name="Actions">GitHub Actions.</param>
 /// <param name="Scripts">The repository's scripts.</param>
 /// <param name="Recorder">Records a <c>changed</c> run.</param>
-internal sealed record UiMutationSeams(IRepository Repository, IActions Actions, IUiScripts Scripts, RunRecorder Recorder);
+/// <param name="Expect">Keeps the turns of a <c>changed</c> run's passes together.</param>
+internal sealed record UiMutationSeams(IRepository Repository, IActions Actions, IUiScripts Scripts, RunRecorder Recorder, ExpectTurns Expect);
 
 /// <summary>
 /// The <c>ui-mutation</c> tool, the one door to the UI mutation runs (<c>scripts/tools.sh ui-mutation</c>; a local run
@@ -44,7 +46,7 @@ internal static class UiMutationCommand
             ["artifacts", ..] => await ArtifactsAsync(Options.Parse(rest, []), seams.Repository, output, ct),
             ["setup"] => await Lines.WriteAsync(output, MeasurementSetup.Describe()),
             ["fingerprint"] => await Lines.WriteAsync(output, await setup.FingerprintAsync("HEAD")),
-            ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, seams.Recorder, output, log, ct),
+            ["changed", ..] => await ChangedAsync(Options.Parse(rest, Options.Changed), stryker, seams, output, log, ct),
             ["shard", var shard, var plan] => await ShardAsync(shard, Path.GetFullPath(plan), stryker, log, ct),
             ["plan", ..] => await PlanAsync(
                 Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths, ct), output),
@@ -58,7 +60,7 @@ internal static class UiMutationCommand
     private static async Task<int> ArtifactsAsync(Options options, IRepository repository, TextWriter output, CancellationToken ct)
         => await Lines.WriteAsync(output, ArtifactNames.Lines(await repository.HeadTreeAsync(ct), options.PullRequest));
 
-    private static async Task<int> ChangedAsync(Options options, Run stryker, RunRecorder recorder, TextWriter output, TextWriter log, CancellationToken ct)
+    private static async Task<int> ChangedAsync(Options options, Run stryker, UiMutationSeams seams, TextWriter output, TextWriter log, CancellationToken ct)
     {
         var measurement = stryker.Measurement;
         var pass = stryker.Pass with { Whole = MutationStep.AskedForAll };
@@ -76,7 +78,7 @@ internal static class UiMutationCommand
         var arguments = StrykerArguments.Changed(options.All);
         if (options.Print)
             return await Lines.WriteAsync(output, arguments);
-        return await recorder.RunAsync(() => MeasureChangedAsync(options, stryker, arguments, pass, log), ct);
+        return await seams.Expect(token => seams.Recorder.RunAsync(() => MeasureChangedAsync(options, stryker, arguments, pass, log), token), ct);
     }
 
     private static async Task<int> MeasureChangedAsync(

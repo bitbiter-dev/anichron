@@ -1,5 +1,10 @@
 namespace Anichron.Tools.Processes;
 
+/// <summary>Runs work that asks for the heavy lock step by step, keeping its turns together (<see cref="LockQueue.ExpectAsync"/>).</summary>
+/// <param name="work">The work.</param>
+/// <param name="ct">A signal, for the work to take.</param>
+internal delegate Task<int> ExpectTurns(Func<CancellationToken, Task<int>> work, CancellationToken ct);
+
 /// <summary>A command run under the machine's one heavy lock, by the <c>heavy-turn</c> tool.</summary>
 internal static class HeavyLock
 {
@@ -54,6 +59,15 @@ internal static class HeavyLock
             ? runner.RunAttachedAsync(dotnet, arguments, workingDirectory, environment, ct)
             : runner.StreamAsync(dotnet, arguments, workingDirectory, environment, output, ct);
     }
+
+    /// <summary>Keeps the turns together of the commands this process runs through <see cref="RunAsync"/>, one after another.</summary>
+    /// <param name="seams">What the tool runs against.</param>
+    public static ExpectTurns Expecting(ToolSeams seams)
+        => async (work, ct) =>
+        {
+            var heavy = await LockAsync(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
+            return await (await LockQueue.OpenAsync(heavy, seams, ParentProcess.WatchGone(), ct)).ExpectAsync(work, ct);
+        };
 
     /// <summary>The directory that holds a ticket, a symlink with a number for a name, of each command that has the lock or waits for it.</summary>
     /// <param name="commonDirectory">The common git directory.</param>

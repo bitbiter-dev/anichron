@@ -95,7 +95,9 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **The runner's patch** also puts the test filter on each test specification (a kept worker never rereads the config), calls the pool's policy, and closes the pool on dispose. Every decision about workers is the pool's.
 - Both scoped scripts run their heavy commands under the machine-wide `heavy` lock (`HeavyLock.LockAsync`), so parallel worktrees take turns instead of competing for CPU.
   - **A clone can set how many hold it at once,** for its machine: `git config anichron.heavySlots <number>`.
-  - Short runs go ahead of whole sweeps until a sweep has waited its limit (`TurnOrder`), and labelled work ahead of both (`docs/agents/triage-labels.md`, "Skipping the queue"). A waiting run says why it waits.
+  - The work that started earlier goes first: a branch's work starts when it first asks for a lock (`WorkPlace`). Labelled work goes ahead of it (`docs/agents/triage-labels.md`, "Skipping the queue").
+  - Within one work, short runs go ahead of whole sweeps until a sweep has waited its limit (`TurnOrder`). A waiting run says why it waits.
+  - A scoped run keeps one slot from later work between two of its steps (`LockQueue.ExpectAsync`).
 - **`concurrency` follows the backend's rule** (the settings table below), so the runs that share the `heavy` lock fit the machine: an overloaded run times out, and each timeout costs a re-run.
 - **Keep code out of import time.** Code run outside a test (module scope, a test file's top level, a request still in flight when a test ends) makes its mutants static: each one runs the whole suite. Build values in a function; ESLint rejects module-scope functions and literals in the scope.
 - **A static mutant that tests also cover aborts the run** after the dry run, listing its lines and those tests. The reporter is `src/Anichron.UI/stryker/static-leaks.ts`. Known causes:

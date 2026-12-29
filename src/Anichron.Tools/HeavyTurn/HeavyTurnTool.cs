@@ -20,7 +20,7 @@ internal static class HeavyTurnTool
             throw new ToolStopException($"usage: {HeavyLock.Tool} {string.Join('|', HeavyLock.Kinds.Select(known => known.Argument))} <command> [<argument>...]", 2);
         var callerGone = ParentProcess.WatchGone();
         var heavy = await HeavyLock.LockAsync(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
-        var queue = await LockQueue.OpenAsync(heavy, seams, callerGone, ct);
+        var queue = await LockQueue.OpenAsync(heavy, seams, callerGone, ParentProcess.Id(), ct);
         return await queue.RunAsync(
             turn.Kind,
             string.Join(' ', command),

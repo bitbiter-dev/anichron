@@ -19,7 +19,8 @@ internal static class UiMutationTool
                 new RepositoryPort(git),
                 new ActionsPort(new GhCli(seams.Runner, seams.WorkingDirectory)),
                 new UiScripts(seams.Runner),
-                new RunRecorder(MutationRun.Ui, new RunGitPort(git), seams, ChildProcesses.ProcessorTime)),
+                new RunRecorder(MutationRun.Ui, new RunGitPort(git), seams, ChildProcesses.ProcessorTime),
+                HeavyLock.Expecting(seams)),
             seams.Output,
             seams.Log,
             ct);

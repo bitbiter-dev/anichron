@@ -55,6 +55,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
             var result => throw new GitException($"git config failed: {result.StandardError.TrimEnd()}"),
         };
 
+    /// <summary>Sets <paramref name="name"/> in the git config, which every worktree shares, and returns what git said against it.</summary>
+    /// <param name="name">The setting.</param>
+    /// <param name="value">Its value.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> SetAsync(string name, string value, CancellationToken ct)
+        => (await GitAsync(["config", name, value], ct)).StandardError.TrimEnd();
+
     public async Task<string> HeadAsync(CancellationToken ct) => (await ReadAsync(["rev-parse", "HEAD"], ct)).TrimEnd();
 
     public async Task<string> HeadTreeAsync(CancellationToken ct) => (await ReadAsync(["rev-parse", "HEAD^{tree}"], ct)).TrimEnd();

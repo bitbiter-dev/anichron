@@ -10,7 +10,7 @@ internal static class SlotsTool
     private static TimeSpan Refresh => TimeSpan.FromSeconds(2);
 
     /// <summary>Shows the board on this process's terminal.</summary>
-    /// <param name="arguments">Its arguments: none, <c>--watch</c>, or <c>--skips-queue</c>.</param>
+    /// <param name="arguments">Its arguments: none, <c>--watch</c>, <c>--skips-queue</c> or <c>--since</c>.</param>
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal; it ends the watch.</param>
     public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
@@ -19,7 +19,8 @@ internal static class SlotsTool
     /// <summary>
     /// Shows the board once, or with <c>--watch</c> again and again, on a terminal over the one before. With
     /// <c>--skips-queue</c> it says instead whether the checkout's work goes first (<see cref="SkipsQueueLabel"/>), and
-    /// returns 0 when it does, otherwise 1.
+    /// returns 0 when it does, otherwise 1. With <c>--since</c> it prints when that work began (<see cref="WorkPlace"/>),
+    /// or nothing when it has no place.
     /// </summary>
     /// <param name="arguments">Its arguments.</param>
     /// <param name="seams">What it runs against.</param>
@@ -36,7 +37,8 @@ internal static class SlotsTool
             [] => await ShowAsync(false, git, seams, console, processes, ct),
             ["--watch"] => await ShowAsync(true, git, seams, console, processes, ct),
             ["--skips-queue"] => await SayLabelAsync(git, seams, ct),
-            _ => throw new ToolStopException("usage: scripts/slots.sh [--watch | --skips-queue]", 2),
+            ["--since"] => await SaySinceAsync(git, seams, ct),
+            _ => throw new ToolStopException("usage: scripts/slots.sh [--watch | --skips-queue | --since]", 2),
         };
     }
 
@@ -45,6 +47,13 @@ internal static class SlotsTool
         var reading = await new SkipsQueueLabel(git, new GhCli(seams.Runner, seams.WorkingDirectory), seams.Clock).ReadAsync(ct);
         await seams.Output.WriteLineAsync((reading.Says + reading.Reason).AsMemory(), ct);
         return reading.Labelled ? 0 : 1;
+    }
+
+    private static async Task<int> SaySinceAsync(GitCli git, ToolSeams seams, CancellationToken ct)
+    {
+        if (await new WorkPlace(git, seams.Clock, seams.Say).SinceAsync(ct) is { } since)
+            await seams.Output.WriteLineAsync(WorkPlace.Text(since).AsMemory(), ct);
+        return 0;
     }
 
     private static async Task<int> ShowAsync(
