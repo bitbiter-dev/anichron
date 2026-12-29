@@ -39,7 +39,7 @@
       "selects": ["--filter-class", "--filter-method", "--filter-namespace", "--filter-trait", "--filter-query", "--filter-uid"],
       "after": "build",
       "slot": "light",
-      "calls": [["dotnet", "test"]]
+      "calls": [["dotnet", "test"], ["dotnet", "run", "*.Tests.Unit*"]]
     },
     { "name": "schema", "command": ["scripts/derive.sh", "schema", "--check"], "after": "build", "slot": "none", "calls": [["scripts/derive.sh", "schema", "--check"]] },
     { "name": "openapi", "command": ["scripts/derive.sh", "openapi", "--check"], "after": "build", "slot": "none", "calls": [["scripts/derive.sh", "openapi", "--check"]] },
@@ -102,21 +102,35 @@
       "name": "integration",
       "command": ["dotnet", "test", "--solution", "src", "-p:TestSuite=Integration"],
       "slot": "heavy",
-      "calls": [["dotnet", "test", "*:TestSuite=Integration"], ["dotnet", "test", "*:TestSuite=All"]]
+      "calls": [["dotnet", "test", "*:TestSuite=Integration"], ["dotnet", "test", "*:TestSuite=All"], ["dotnet", "run", "*.Tests.Integration*"]]
     },
     {
       "name": "e2e",
       "command": ["pnpm", "e2e"],
       "targets": "files",
       "directory": "src/Anichron.UI",
+      "stack": true,
       "slot": "heavy",
-      "calls": [["pnpm", "e2e"], ["playwright", "test"]]
+      "calls": [
+        ["pnpm", "e2e"],
+        ["playwright", "test"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "up"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "create"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "start"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "restart"],
+        ["docker", "compose", "*docker-compose.e2e.yml*", "run"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "up"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "create"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "start"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "restart"],
+        ["docker-compose", "*docker-compose.e2e.yml*", "run"]
+      ]
     },
     {
       "name": "mutation",
       "command": ["scripts/mutation-changed.sh"],
       "slot": "own",
-      "calls": [["scripts/mutation-changed.sh"], ["dotnet", "stryker"], ["dotnet-stryker"]]
+      "calls": [["scripts/mutation-changed.sh"], ["scripts/stryker-sweep.sh"], ["dotnet", "stryker"], ["dotnet-stryker"]]
     },
     {
       "name": "ui-mutation",

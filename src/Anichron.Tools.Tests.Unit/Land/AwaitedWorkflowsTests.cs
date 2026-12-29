@@ -8,7 +8,7 @@ namespace Anichron.Tools.Tests.Unit.Land;
 
 public sealed partial class AwaitedWorkflowsTests : IDisposable
 {
-    private const string jobsQuery = """[.jobs | to_entries[] | {"name": (.value.name // .key), "include": [.value.strategy.matrix.include[]?]}]""";
+    private const string jobsQuery = """[.jobs | to_entries[] | {"id": .key, "name": (.value.name // .key), "continueOnError": (.value["continue-on-error"] == true), "include": [.value.strategy.matrix.include[]?]}]""";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -67,20 +67,35 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
         (await JobNamesAsync(workflow)).Should().Equal("Analyze (C# on linux)", "Analyze (TypeScript on mac)", "Plain", "unnamed");
     }
 
-    private static async Task<List<string>> JobNamesAsync(string workflow)
+    [Fact]
+    public async Task TheJobsWhoseFailureDoesNotStopALanding_AreTheseOfCi()
     {
-        var read = await new BoundedRunner().RunAsync(
-            "yq", ["-o=json", jobsQuery, workflow], Path.GetDirectoryName(workflow)!, TestContext.Current.CancellationToken);
-        read.ExitCode.Should().Be(0, read.StandardError);
+        var jobs = await JobsAsync(RepositoryFile.Find($".github/workflows/{Lander.Ci.Workflow}"));
 
-        return [.. JsonSerializer.Deserialize<List<Job>>(read.StandardOutput, Json)!
+        jobs.Where(job => job.ContinueOnError).Select(job => job.Name).Should().BeEquivalentTo(Lander.NotGatingJobs);
+        jobs.Where(job => Lander.MutationJobs.Any(name => job.Name.StartsWith(name, StringComparison.Ordinal))).Select(job => job.Id)
+            .Should().BeEquivalentTo("mutation-targets", "mutation-project", "mutation", "ui-mutation");
+        jobs.Should().ContainSingle(job => job.Id == "gate").Which.Name.Should().Contain($"|| '{Lander.GateJob}'");
+    }
+
+    private static async Task<List<string>> JobNamesAsync(string workflow)
+        => [.. (await JobsAsync(workflow))
             .SelectMany(job => job.Include.Count == 0
                 ? [job.Name]
                 : job.Include.Select(entry => MatrixValue().Replace(job.Name, value => entry[value.Groups[1].Value].ToString())))];
+
+    private static async Task<List<Job>> JobsAsync(string workflow)
+    {
+        await using var runner = new BoundedRunner();
+        var read = await runner.RunAsync(
+            "yq", ["-o=json", jobsQuery, workflow], Path.GetDirectoryName(workflow)!, TestContext.Current.CancellationToken);
+        read.ExitCode.Should().Be(0, read.StandardError);
+
+        return JsonSerializer.Deserialize<List<Job>>(read.StandardOutput, Json)!;
     }
 
     [GeneratedRegex(@"\$\{\{ matrix\.([\w-]+) \}\}")]
     private static partial Regex MatrixValue();
 
-    private sealed record Job(string Name, List<Dictionary<string, JsonElement>> Include);
+    private sealed record Job(string Id, string Name, bool ContinueOnError, List<Dictionary<string, JsonElement>> Include);
 }

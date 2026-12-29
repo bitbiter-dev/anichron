@@ -135,6 +135,7 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
         await GitAsync("config", "user.name", "mira");
         await GitAsync("config", "user.email", "mira@example.org");
         await GitAsync("config", "commit.gpgsign", "false");
+        await GitAsync("config", "maintenance.auto", "false");
         Write("stryker.config.json", "{}\n");
         Write("vite.config.ts", "export {};\n");
         Write("patches/a.patch", "patch\n");
@@ -145,10 +146,10 @@ public sealed class MeasurementSetupTests : IAsyncLifetime
         setup = new MeasurementSetup(new RepositoryPort(new GitCli(runner, Repo, TextWriter.Null)), CancellationToken.None);
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
+        await runner.DisposeAsync();
         root.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     [Fact]

@@ -45,7 +45,7 @@ internal enum Targets
 /// <param name="Name">What an agent calls it.</param>
 /// <param name="Command">The program and its arguments.</param>
 /// <param name="Slot">What it waits for.</param>
-/// <param name="Calls">The first words of the direct calls it replaces, <c>*</c> for any text, which <c>scripts/verify-guard.sh</c> blocks.</param>
+/// <param name="Calls">The first words of the direct calls it replaces, <c>*</c> for any text (in the first word, within that word), which <c>scripts/verify-guard.sh</c> blocks.</param>
 internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Slot, IReadOnlyList<IReadOnlyList<string>> Calls)
 {
     /// <summary>Where it runs, from the checkout's top level, or <c>null</c> for there.</summary>
@@ -69,6 +69,9 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
     /// <summary>The check that must pass first in the whole run, which selects it too.</summary>
     public string? After { get; init; }
 
+    /// <summary>Whether it runs against the E2E stack, built from the checkout for this one run (<see cref="E2EStack"/>).</summary>
+    public bool Stack { get; init; }
+
     /// <summary>What an agent can name for it.</summary>
     public Targets Targets { get; init; }
 }
@@ -79,6 +82,8 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
 /// <param name="Checks">The checks a change to one selects.</param>
 internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyList<string> Checks)
 {
+    private readonly IReadOnlyList<Regex> patterns = [.. Paths.Select(path => new Regex(path, RegexOptions.NonBacktracking))];
+
     /// <summary>The checks a change to one mentions without running them.</summary>
     public IReadOnlyList<string> Mentions { get; init; } = [];
 
@@ -88,7 +93,7 @@ internal sealed record Area(string Name, IReadOnlyList<string> Paths, IReadOnlyL
     public IReadOnlyList<string> Tests { get; init; } = [];
 
     public bool Holds(string file)
-        => Paths.Any(pattern => Regex.IsMatch(file, pattern, RegexOptions.NonBacktracking));
+        => patterns.Any(pattern => pattern.IsMatch(file));
 }
 
 /// <summary>A check a change selects or mentions.</summary>
@@ -119,7 +124,7 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
 
     /// <summary>Reads the table.</summary>
     /// <param name="json">Its text.</param>
-    /// <exception cref="ToolStopException">It is no table, or an area names a check it does not list.</exception>
+    /// <exception cref="ToolStopException">It is no table, a path is no pattern, or an area names a check it does not list.</exception>
     public static VerificationTable Parse(string json)
     {
         VerificationTable table;
@@ -129,7 +134,11 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
         }
         catch (JsonException error)
         {
-            throw new ToolStopException($"{File}: {error.Message}");
+            throw Refused(error);
+        }
+        catch (RegexParseException error)
+        {
+            throw Refused(error);
         }
 
         var named = table.Areas.SelectMany(area => area.Checks.Concat(area.Mentions).Select(name => ($"area {area.Name}", name)))
@@ -142,6 +151,8 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
 
         return table;
     }
+
+    private static ToolStopException Refused(Exception error) => new($"{File}: {error.Message}");
 
     /// <summary>The check <paramref name="name"/>.</summary>
     /// <param name="name">Its name.</param>

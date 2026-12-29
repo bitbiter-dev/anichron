@@ -301,6 +301,7 @@ describe('the grid', () => {
     const main = await screen.findByRole('main');
     await advance(1000);
     expect(main).toHaveAttribute('aria-busy', 'true');
+    expect(main.querySelector('[class*=" -mb-["]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: tileName(1) })).toBeNull();
     answer.release();
     expect(await screen.findByRole('button', { name: tileName(1) })).toBeVisible();
@@ -1351,6 +1352,32 @@ describe('selecting hidden memories', () => {
     expect(tile(tileName(1))).toBeVisible();
   });
 
+  it('lays its row over the first heading, and over nothing once the list it emptied has none', async () => {
+    const answer = hold();
+    server.use(
+      hiddenAnswers((after) =>
+        after === null ? { items: [hidden(1, at(11, 18))], next: 'page1' } : fails(),
+      ),
+      setHiddenAnswers([], async ({ ids }) => {
+        await answer.until;
+        return ids;
+      }),
+    );
+    intoView();
+    await openHidden();
+    await advance(10_000);
+    await startSelecting();
+    expect(selectRow().className).toContain(' -mb-[');
+
+    await user().click(box(1));
+    await unhideSelected();
+
+    expect(screen.getByText("Couldn't load more hidden memories.")).toBeVisible();
+    expect(selectRow().className).not.toContain('-mb-[');
+    answer.release();
+    expect(await toast('1 memory unhidden')).toBeVisible();
+  });
+
   it('offers no Select while nothing is hidden', async () => {
     server.use(onePage());
     renderApp('/hidden');
@@ -1813,6 +1840,26 @@ describe('unhiding several', () => {
     expect(confirmation()).toHaveTextContent("It'll be back in your stories.");
     expect(await axeResults(container.ownerDocument.body)).toHaveNoViolations();
     await user().click(within(confirmation()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(checkedTiles()).toEqual([tileName(2)]);
+    expect(changed).toEqual([]);
+  });
+
+  it('stays open on a second tap within half a second of the first, and closes on a tap outside after it', async () => {
+    server.use(onePage(...firstFive()), setHiddenAnswers(changed));
+    await openHidden();
+    await startSelecting();
+    await user().click(box(2));
+    await user().click(selectionBar() as HTMLElement);
+
+    await advance(499);
+    await user().click(document.body);
+
+    expect(confirmation()).toHaveAccessibleName('Unhide 1 memory?');
+
+    await advance(1);
+    await user().click(document.body);
+
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(checkedTiles()).toEqual([tileName(2)]);
     expect(changed).toEqual([]);

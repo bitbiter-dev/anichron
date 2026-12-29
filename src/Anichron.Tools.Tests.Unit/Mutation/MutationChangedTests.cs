@@ -15,7 +15,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj"],"artifact":"mutation-part-{{project}}","reason":"{{reason}}"}""";
 
     private static string Scoped(string project, params string[] files)
-        => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj",{{string.Concat(files.Select(file => $"\"-m\",\"**/{file}\","))}}{{exclusions}}],"artifact":"mutation-part-{{project}}"}""";
+        => $$"""{"name":"{{project}}","project":"{{project}}.csproj","args":["--project","{{project}}.csproj",{{string.Concat(files.Select(file => $"\"-m\",\"**/{file}\","))}}{{exclusions}}],"artifact":"mutation-part-{{project}}","mutates":[{{string.Join(',', files.Select(file => $"\"{file}\""))}}]}""";
 
     private static string Full(string reason)
         => $$"""{"scope":"full","projects":[{{Whole("App", reason)}},{{Whole("Other", reason)}},{{Whole("Third", reason)}}]}""";
@@ -511,6 +511,25 @@ public sealed class MutationChangedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AScopedRun_DoesNotHaveToMutateAChangedFileTheConfigExcludes()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("App/Program.cs", "class Program { int x; }");
+
+        (await PlannedAsync()).Should().Be(Changed(
+            $$"""{"name":"App","project":"App.csproj","args":["--project","App.csproj","-m","**/App/Foo.cs","-m","**/App/Program.cs",{{exclusions}}],"artifact":"mutation-part-App","mutates":["App/Foo.cs"]}"""));
+    }
+
+    [Fact]
+    public async Task AScopedRunOfExcludedFilesOnly_HasNothingItMustMutate()
+    {
+        await EditAsync("App/Program.cs", "class Program { int x; }");
+
+        (await PlannedAsync()).Should().Be(Changed(
+            $$"""{"name":"App","project":"App.csproj","args":["--project","App.csproj","-m","**/App/Program.cs",{{exclusions}}],"artifact":"mutation-part-App","mutates":[]}"""));
+    }
+
+    [Fact]
     public async Task AMappedTest_PlansItsSource()
     {
         await EditAsync("App.Tests.Unit/FooTests.cs", "class FooTests { int t; }");
@@ -933,6 +952,148 @@ public sealed class MutationChangedTests : IAsyncLifetime
         await EditAsync("App/Ünïcode+'s.cs", "class X {}");
 
         (await PlannedAsync()).Should().Contain("\"**/App/Ünïcode+'s.cs\"");
+    }
+
+    // Shards
+
+    private static string Lines(int count) => string.Concat(Enumerable.Repeat("// line\n", count));
+
+    private Task WriteLinesAsync(string path, int count) => ws.WriteAsync($"src/{path}", Lines(count));
+
+    private static string[] SplitApp(string reason)
+        => [
+            $$"""{"name":"App (1 of 2)","project":"App.csproj","args":["--project","App.csproj",{{exclusions}},"-m","!**/App/Foo.cs","-m","!**/App/Large.cs","-m","!**/App/Store.cs","-m","!**/App/Sub/Bar.cs"],"artifact":"mutation-part-App (1 of 2)","reason":"{{reason}}"}""",
+            $$"""{"name":"App (2 of 2)","project":"App.csproj","args":["--project","App.csproj","-m","**/App/Foo.cs","-m","**/App/Large.cs","-m","**/App/Store.cs","-m","**/App/Sub/Bar.cs",{{exclusions}}],"artifact":"mutation-part-App (2 of 2)","reason":"{{reason}}","mutates":["App/Foo.cs","App/Large.cs","App/Store.cs","App/Sub/Bar.cs"]}""",
+        ];
+
+    [Fact]
+    public async Task AWholeRunOverTheLimit_IsSplitIntoShardsOfWholeFiles_TheFirstTakingWhatNoOtherDoes()
+    {
+        await WriteLinesAsync("App/Big.cs", 3000);
+        await WriteLinesAsync("App/Large.cs", 2000);
+        await EditAsync("App/App.props", "<Project />");
+
+        (await PlannedAsync()).Should().Be(Changed(SplitApp($"{unseen}: App/App.props")));
+    }
+
+    [Fact]
+    public async Task AWholeRunAtTheLimit_StaysOneJob()
+    {
+        await WriteLinesAsync("App/Big.cs", 3000);
+        await WriteLinesAsync("App/Large.cs", 996);
+        await EditAsync("App/App.props", "<Project />");
+
+        (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/App.props")));
+    }
+
+    [Fact]
+    public async Task WhatStrykerDoesNotMutate_DoesNotCountTowardsTheLimit()
+    {
+        await WriteLinesAsync("App/Migrations/Baseline.cs", 5000);
+        await WriteLinesAsync("App/Program.cs", 5000);
+        await WriteLinesAsync("App/strings.json", 5000);
+        await EditAsync("App/App.props", "<Project />");
+
+        (await PlannedAsync()).Should().Be(Changed(Whole("App", $"{unseen}: App/App.props")));
+    }
+
+    [Fact]
+    public async Task AFileThePlanDoesNotList_IsLeftToAWholeRunsFirstShard()
+    {
+        await WriteLinesAsync("Other/Big.cs", 3000);
+        await WriteLinesAsync("Other/Large.cs", 2000);
+        await WriteLinesAsync("Other/New.cs", 1000);
+        ws.Git.Untracked.Add("src/Other/New.cs");
+        await EditAsync("Other/Other.props", "<Project />");
+        const string reason = $"{unseen}: Other/Other.props";
+
+        (await PlannedAsync()).Should().Be(Changed(
+            $$"""{"name":"Other (1 of 2)","project":"Other.csproj","args":["--project","Other.csproj",{{exclusions}},"-m","!**/Other/Gadget.cs","-m","!**/Other/Large.cs"],"artifact":"mutation-part-Other (1 of 2)","reason":"{{reason}}"}""",
+            $$"""{"name":"Other (2 of 2)","project":"Other.csproj","args":["--project","Other.csproj","-m","**/Other/Gadget.cs","-m","**/Other/Large.cs",{{exclusions}}],"artifact":"mutation-part-Other (2 of 2)","reason":"{{reason}}","mutates":["Other/Gadget.cs","Other/Large.cs"]}"""));
+    }
+
+    [Fact]
+    public async Task AScopedRunOverTheLimit_IsSplit_EachShardNamingItsFiles()
+    {
+        await WriteLinesAsync("App/Unchanged.cs", 3000);
+        await EditAsync("App/Big.cs", Lines(3000));
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("App/Large.cs", Lines(2000));
+        await EditAsync("App/New.cs", Lines(4000));
+        await EditAsync("App/Program.cs", Lines(4000));
+        ws.Git.Untracked.Add("src/App/New.cs");
+        await EditAsync("App.Tests.Unit/OrphanTests.cs", "class OrphanTests { int t; }");
+        const string mergeBase = FakeMutationGit.MergeBase;
+
+        (await PlannedAsync()).Should().Be(Changed(
+            $$"""{"name":"App (1 of 2)","project":"App.csproj","args":["--project","App.csproj","-m","**/App/Big.cs","-m","**/App/New.cs","-m","**/App/Program.cs",{{exclusions}}],"artifact":"mutation-part-App (1 of 2)","mutates":["App/Big.cs"]}""",
+            $$"""{"name":"App (2 of 2)","project":"App.csproj","args":["--project","App.csproj","-m","**/App/Foo.cs","-m","**/App/Large.cs",{{exclusions}}],"artifact":"mutation-part-App (2 of 2)","mutates":["App/Foo.cs","App/Large.cs"]}""",
+            $$"""{"name":"App (changed tests)","project":"App.csproj","args":["--project","App.csproj","--since:{{mergeBase}}",{{exclusions}},"-m","!**/App/Big.cs","-m","!**/App/Foo.cs","-m","!**/App/Large.cs","-m","!**/App/New.cs","-m","!**/App/Program.cs"],"artifact":"mutation-part-App (changed tests)"}"""));
+    }
+
+    [Fact]
+    public async Task AScopedRunAtTheLimit_StaysOneJob_HoweverLargeItsProject()
+    {
+        await WriteLinesAsync("App/Unchanged.cs", 5000);
+        await EditAsync("App/Big.cs", Lines(4000));
+
+        (await PlannedAsync()).Should().Be(Changed(Scoped("App", "App/Big.cs")));
+    }
+
+    [Fact]
+    public async Task ASplitFullPlan_IsStillTheFullScope()
+    {
+        await WriteLinesAsync("App/Big.cs", 3000);
+        await WriteLinesAsync("App/Large.cs", 2000);
+        await EditAsync("App/packages.lock.json", "{}");
+        await EditAsync("Other/packages.lock.json", "{}");
+        await EditAsync("Third/packages.lock.json", "{}");
+
+        string[] entries =
+        [
+            .. SplitApp($"{unseen}: App/packages.lock.json"),
+            Whole("Other", $"{unseen}: Other/packages.lock.json"),
+            Whole("Third", $"{unseen}: Third/packages.lock.json"),
+        ];
+        (await PlannedAsync()).Should().Be($$"""{"scope":"full","projects":[{{string.Join(',', entries)}}]}""");
+    }
+
+    [Fact]
+    public async Task ASplitRunOfSomeTargets_IsNotTheFullScope()
+    {
+        await WriteLinesAsync("App/Big.cs", 3000);
+        await WriteLinesAsync("App/Large.cs", 2000);
+        await EditAsync("App/packages.lock.json", "{}");
+        await EditAsync("Other/packages.lock.json", "{}");
+
+        (await PlannedAsync()).Should().Be(Changed(
+            [.. SplitApp($"{unseen}: App/packages.lock.json"), Whole("Other", $"{unseen}: Other/packages.lock.json")]));
+    }
+
+    [Fact]
+    public async Task All_SplitsALargeTarget()
+    {
+        await WriteLinesAsync("Third/Big.cs", 3000);
+        await WriteLinesAsync("Third/Large.cs", 2000);
+        const string reason = "asked for with --all";
+
+        (await ws.PlanAsync("--all")).Output.TrimEnd('\n').Should().Be(
+            $$"""{"scope":"full","projects":[{{Whole("App", reason)}},{{Whole("Other", reason)}},"""
+            + $$"""{"name":"Third (1 of 2)","project":"Third.csproj","args":["--project","Third.csproj",{{exclusions}},"-m","!**/Third/Large.cs"],"artifact":"mutation-part-Third (1 of 2)","reason":"{{reason}}"},"""
+            + $$"""{"name":"Third (2 of 2)","project":"Third.csproj","args":["--project","Third.csproj","-m","**/Third/Large.cs",{{exclusions}}],"artifact":"mutation-part-Third (2 of 2)","reason":"{{reason}}","mutates":["Third/Large.cs"]}]}""");
+    }
+
+    [Fact]
+    public async Task ALocalRun_IsNeverSplit()
+    {
+        await EditAsync("App/Big.cs", Lines(3000));
+        await EditAsync("App/Large.cs", Lines(2000));
+        string[] unsplit = ["--project", "App.csproj", "-m", "**/App/Big.cs", "-m", "**/App/Large.cs", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs"];
+
+        (await ws.PrintAsync()).Lines.Should().Equal(unsplit);
+        (await ws.RunAsync("--base", "base")).ExitCode.Should().Be(0);
+
+        StrykerRuns.Should().ContainSingle().Which.Arguments.Should().Equal(unsplit);
     }
 
     // Runs

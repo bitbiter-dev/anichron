@@ -1,6 +1,7 @@
 using Anichron.Worker.Ingestion.Proxy;
 using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
+using static Anichron.Worker.Tests.Unit.Ingestion.JpegParts;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -10,13 +11,9 @@ public sealed class JpegMetadataTests
     private const string Scan = "FFDA 0003 01 A1FF00A2FFD0A3 ";
     private const string End = "FFD9 ";
 
-    private static byte[] Segment(byte marker, params byte[] body) => [0xFF, marker, (byte)((body.Length + 2) >> 8), (byte)(body.Length + 2), .. body];
-
     private static byte[] Exif(byte orientation) => Segment(0xE1, PngParts.ExifOrientation(orientation));
 
     private static byte[] Xmp(int orientation) => Segment(0xE1, [.. "http://ns.adobe.com/xap/1.0/\0"u8, .. Encoding.ASCII.GetBytes(PngParts.Xmp(orientation))]);
-
-    private static byte[] Jpeg(params byte[][] parts) => [0xFF, 0xD8, .. parts.SelectMany(part => part)];
 
     private static byte[] Picture => Hex(Table + Scan + End);
 
@@ -85,8 +82,19 @@ public sealed class JpegMetadataTests
     }
 
     [Fact]
-    public void Strip_ExifAndXmp_GivesTheOrientationOfTheLastExif()
-        => JpegMetadata.Strip(Jpeg(Exif(3), Exif(6), Xmp(8), Picture)).Orientation.Should().Be(6);
+    public void Strip_ExifAndXmp_GivesTheOrientationOfTheFirstExif()
+        => JpegMetadata.Strip(Jpeg(Exif(3), Exif(6), Xmp(8), Picture)).Orientation.Should().Be(3);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("junk")]
+    public void Strip_AnExifWithoutATiffBesideAnother_GivesTheOrientationOfTheOther(string held)
+    {
+        var empty = Segment(0xE1, [.. "Exif\0\0"u8, .. Encoding.ASCII.GetBytes(held)]);
+
+        JpegMetadata.Strip(Jpeg(Exif(3), empty, Picture)).Orientation.Should().Be(3);
+        JpegMetadata.Strip(Jpeg(empty, Exif(3), Xmp(8), Picture)).Orientation.Should().Be(3);
+    }
 
     [Fact]
     public void Strip_OnlyXmp_GivesItsOrientation()

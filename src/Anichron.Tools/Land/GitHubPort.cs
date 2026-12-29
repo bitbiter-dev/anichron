@@ -33,12 +33,23 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
 
     public async Task<IReadOnlyList<WorkflowRunSummary>> RunsAsync(string workflow, string sha, CancellationToken ct)
         => await gh.JsonAsync<List<WorkflowRunSummary>>(
-            ["run", "list", "--workflow", workflow, "--commit", sha, "--event", "pull_request", "--json", "databaseId,createdAt"], CamelCase, ct);
+            ["run", "list", "--workflow", workflow, "--commit", sha, "--event", "pull_request", "--json", "databaseId,status,createdAt"], CamelCase, ct);
 
     public Task<WorkflowRun> RunAsync(long id, CancellationToken ct)
         => gh.JsonAsync<WorkflowRun>(["run", "view", Argument(id), "--json", "status,conclusion,url,jobs,createdAt"], CamelCase, ct);
 
+    public Task CancelRunAsync(long id, CancellationToken ct) => gh.RunAsync(["run", "cancel", Argument(id)], ct);
+
     public async Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct)
+    {
+        var master = await gh.JsonAsync<Branch>(["api", "repos/{owner}/{repo}/branches/master"], SnakeCase, ct);
+        return RequiredChecks.Of(master.Protection.RequiredStatusChecks.Contexts, await ReportedChecksAsync(number, ct));
+    }
+
+    /// <summary>The required checks that have reported, the only ones <c>gh pr checks --required</c> lists.</summary>
+    /// <param name="number">The PR.</param>
+    /// <param name="ct">Stops the call.</param>
+    private async Task<IReadOnlyList<RequiredCheck>> ReportedChecksAsync(int number, CancellationToken ct)
     {
         try
         {
@@ -52,6 +63,12 @@ internal sealed class GitHubPort(GhCli gh) : IGitHub
 
     public Task MergeAsync(int number, string sha, CancellationToken ct)
         => gh.RunAsync(["pr", "merge", Argument(number), "--squash", "--match-head-commit", sha], ct);
+
+    private sealed record Branch(BranchProtection Protection);
+
+    private sealed record BranchProtection(RequiredStatusChecks RequiredStatusChecks);
+
+    private sealed record RequiredStatusChecks(IReadOnlyList<string> Contexts);
 
     private sealed record PullRequestBody(string Body);
 

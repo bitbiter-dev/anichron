@@ -26,7 +26,7 @@ export function HiddenPage() {
       <SelectControls
         selecting={screen}
         loading={screen.loading}
-        className="-mb-[calc(var(--select-row-height)+--spacing(6))]"
+        className={screen.headed ? '-mb-[calc(var(--select-row-height)+--spacing(6))]' : ''}
       />
       {screen.loading && <SectionSkeleton />}
       <Sections screen={screen} />

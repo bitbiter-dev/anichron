@@ -1,5 +1,4 @@
 using Anichron.Tools.Mutation;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
 
@@ -15,12 +14,12 @@ public sealed class MutationGitPortTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new MutationGitPort(new GitCli(new BoundedRunner(), repositories.Worktree, log));
+        git = new MutationGitPort(new GitCli(repositories.Runner, repositories.Worktree, log));
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 
@@ -38,5 +37,18 @@ public sealed class MutationGitPortTests : IAsyncLifetime
         (await git.ShowAsync(mergeBase, "shared.txt", Ct)).Should().Be("one\n");
         (await git.HasCommitAsync(mergeBase, Ct)).Should().BeTrue();
         (await git.HasCommitAsync(new string('a', 40), Ct)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ItListsAFoldersTrackedFiles_LeavingOutTheExclusions()
+    {
+        string[] files = ["src/App/Foo.cs", "src/App/Migrations/Baseline.cs", "src/App/Program.cs", "src/App/Sub/Program.cs", "src/App/Ünïcode.cs", "src/Apple/Foo.cs"];
+        foreach (var file in files)
+            repositories.Write(file, "class X {}");
+        await GitAsync(["add", "--", .. files]);
+        repositories.Write("src/App/New.cs", "class New {}");
+
+        (await git.TrackedAsync(["src/App", ":(exclude,glob)src/**/Migrations/**", ":(exclude,glob)src/**/App/Program.cs"], Ct))
+            .Should().Equal("src/App/Foo.cs", "src/App/Sub/Program.cs", "src/App/Ünïcode.cs");
     }
 }

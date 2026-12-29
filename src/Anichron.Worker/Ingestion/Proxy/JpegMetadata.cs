@@ -16,6 +16,12 @@ internal static class JpegMetadata
     private const byte lastApp = 0xEF;
     private const byte comment = 0xFE;
 
+    /// <summary>What an APP1 segment that holds XMP starts with.</summary>
+    internal static ReadOnlySpan<byte> XmpHeader => "http://ns.adobe.com/xap/1.0/\0"u8;
+
+    /// <summary>What an APP13 segment that holds Photoshop resource blocks starts with.</summary>
+    internal static ReadOnlySpan<byte> PhotoshopHeader => "Photoshop 3.0\0"u8;
+
     /// <summary>The file as Magick gets it, and the orientation its metadata gave.</summary>
     /// <param name="jpeg">The whole file, up to its end marker at least.</param>
     public static BarePicture Strip(byte[] jpeg)
@@ -24,18 +30,16 @@ internal static class JpegMetadata
         ReadOnlySpan<byte> exif = default;
         ReadOnlySpan<byte> xmp = default;
         List<byte> photoshop = [];
-        var photoshopHeader = "Photoshop 3.0\0"u8;
-        var xmpHeader = "http://ns.adobe.com/xap/1.0/\0"u8;
         var profileSegments = 0;
         ReadOnlySpan<byte> rest = jpeg.AsSpan(JpegSegment.SignatureLength);
         while (JpegSegment.TryTake(ref rest, out var marker, out var length, out var body) && marker != JpegSegment.EndOfImage)
         {
-            if (marker == app1 && body.StartsWith(EmbeddedOrientation.ExifHeader))
+            if (marker == app1 && exif.IsEmpty && EmbeddedOrientation.IsExif(body))
                 exif = body;
-            else if (marker == app1 && body.StartsWith(xmpHeader))
-                xmp = body[xmpHeader.Length..];
-            else if (marker == app13 && body.StartsWith(photoshopHeader))
-                photoshop.AddRange(body[photoshopHeader.Length..]);
+            else if (marker == app1 && body.StartsWith(XmpHeader))
+                xmp = body[XmpHeader.Length..];
+            else if (marker == app13 && body.StartsWith(PhotoshopHeader))
+                photoshop.AddRange(body[PhotoshopHeader.Length..]);
 
             var isProfile = marker == app2 && body.StartsWith("ICC_PROFILE\0"u8) && ++profileSegments <= profileSegmentLimit;
             if (IsMetadata(marker) && !isProfile)

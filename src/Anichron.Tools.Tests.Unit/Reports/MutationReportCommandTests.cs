@@ -304,15 +304,38 @@ public sealed class MutationReportCommandTests : IDisposable
     {
         (await RunAsync("summary", Write("r.json", StrykerReports.Of("Killed", "Survived", "Timeout")))).Should().Be(0);
 
-        Output.Should().Be("### Mutation score, all projects: 66.67% (2 of 3 detected)\n");
+        Output.Should().StartWith("### Mutation score, all projects: 66.67% (2 of 3 detected)\n");
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--allow-empty")]
+    public async Task Summary_ListsWhatNoTestDetected(params string[] options)
+    {
+        var report = Write("r.json", WithMutants(
+            Mutant("1", "Killed", 3, "Boolean mutation"),
+            Mutant("2", "Survived", 7, "Negate expression", "No test failed"),
+            Mutant("3", "Timeout", 8, "Boolean mutation"),
+            Mutant("4", "NoCoverage", 9, "String mutation"),
+            Mutant("5", "Ignored", 10, "Boolean mutation"),
+            Mutant("6", "CompileError", 11, "Boolean mutation")));
+
+        (await RunAsync(["summary", report, .. options])).Should().Be(0);
+
+        Output.Should().Be(
+            "### Mutation score, all projects: 50% (2 of 4 detected)\n\n"
+            + "| Undetected mutant | Mutator | Status |\n"
+            + "|---|---|---|\n"
+            + "| src/a.ts:7 | Negate expression | Survived |\n"
+            + "| src/a.ts:9 | String mutation | NoCoverage |\n");
     }
 
     [Fact]
-    public async Task SummaryAllowingEmpty_SaysTheScoreOfAReportWithMutants()
+    public async Task Summary_ListsNothingWhenEveryMutantIsDetected()
     {
-        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Survived", "Ignored")), "--allow-empty")).Should().Be(0);
+        (await RunAsync("summary", Write("r.json", StrykerReports.Of("Killed", "Ignored")), "--allow-empty")).Should().Be(0);
 
-        Output.Should().Be("### Mutation score, all projects: 0% (0 of 1 detected)\n");
+        Output.Should().Be("### Mutation score, all projects: 100% (1 of 1 detected)\n");
     }
 
     [Fact]
@@ -803,7 +826,7 @@ public sealed class MutationReportCommandTests : IDisposable
 
     // Merge parts
 
-    private const string Plan = /*lang=json,strict*/ """[{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]""";
+    private const string Plan = /*lang=json,strict*/ """[{"name":"Anichron.Core","project":"Anichron.Core.csproj"},{"name":"Anichron.Worker","project":"Anichron.Worker.csproj"}]""";
 
     private string Parts => Path.Combine(root.Path, "parts");
 
@@ -834,11 +857,19 @@ public sealed class MutationReportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task ARunWithoutAProject_Fails()
+    {
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core"}]""", Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("a planned run without a project: {\"name\":\"Anichron.Core\"}\n");
+    }
+
+    [Fact]
     public async Task EveryProjectWithoutAReport_IsNamed_AndNothingIsWritten()
     {
         Part("Anichron.Core", Core);
 
-        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Api"},{"name":"Anichron.Core"},{"name":"Anichron.Worker"}]""", Parts, Into)).Should().Be(1);
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Api","project":"Anichron.Api.csproj"},{"name":"Anichron.Core","project":"Anichron.Core.csproj"},{"name":"Anichron.Worker","project":"Anichron.Worker.csproj"}]""", Parts, Into)).Should().Be(1);
 
         Log.Should().Be("no mutation report from: Anichron.Api Anichron.Worker\n");
         Directory.Exists(Into).Should().BeFalse();
@@ -903,7 +934,7 @@ public sealed class MutationReportCommandTests : IDisposable
         Write(Path.Combine("parts", "mutation-report.json"), Core);
         var merged = await MergedAsync(Core);
 
-        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core (changed tests)"}]""", Parts, Into)).Should().Be(0);
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core (changed tests)","project":"Anichron.Core.csproj"}]""", Parts, Into)).Should().Be(0);
 
         (await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.json"), TestContext.Current.CancellationToken))
             .Should().Be($"{merged.ToJsonString(new() { WriteIndented = true })}\n");
@@ -914,7 +945,7 @@ public sealed class MutationReportCommandTests : IDisposable
     {
         Part("Anichron.Core", Core);
 
-        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core"}]""", Parts, Into)).Should().Be(1);
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Anichron.Core","project":"Anichron.Core.csproj"}]""", Parts, Into)).Should().Be(1);
 
         Log.Should().Be("no mutation report from: Anichron.Core\n");
     }
@@ -927,6 +958,329 @@ public sealed class MutationReportCommandTests : IDisposable
         (await RunAsync("merge-parts", Plan, Parts, Into)).Should().Be(1);
 
         Log.Should().Be("no mutation report from: Anichron.Core Anichron.Worker\n");
+    }
+
+    // Shards
+
+    private const string SplitPlan = /*lang=json,strict*/ """
+        [
+          { "name": "Anichron.Worker", "project": "Anichron.Worker.csproj" },
+          { "name": "Core (1 of 3)", "project": "Core.csproj" },
+          { "name": "Core (2 of 3)", "project": "Core.csproj", "mutates": ["Core/Clock.cs", "Core/Work/Queue.cs"] },
+          { "name": "Core (3 of 3)", "project": "Core.csproj", "mutates": ["Core/Work/Lease.cs"] }
+        ]
+        """;
+
+    private static JsonObject LeftOutInAFolder => new() { ["language"] = "none", ["source"] = "File ignored by mutate filter", ["mutants"] = new JsonArray() };
+
+    private static JsonObject LeftOutInTheProjectsFolder => new()
+    {
+        ["language"] = "cs",
+        ["source"] = "class Clock;",
+        ["mutants"] = new JsonArray(
+            Mutant("1", "Ignored", 1, "Boolean mutation", "Suppressed by a comment"), Mutant("2", "Ignored", 2, "Boolean mutation", "Removed by mutate filter")),
+    };
+
+    private static JsonObject CoreFiles(JsonObject? clock, JsonObject? queue, JsonObject? lease, JsonObject? rest)
+    {
+        var report = Core;
+        report["testFiles"] = new JsonObject();
+        report["files"] = new JsonObject(new (string Path, JsonObject? File)[] { ("Clock.cs", clock), ("Work/Queue.cs", queue), ("Work/Lease.cs", lease), ("Work/Rest.cs", rest) }
+            .Where(file => file.File is not null)
+            .Select(file => KeyValuePair.Create($"/repo/src/Core/{file.Path}", (JsonNode?)file.File)));
+        return report;
+    }
+
+    private Task<int> MergeShardsAsync(JsonObject first, JsonObject second, string plan = SplitPlan)
+    {
+        Part("Anichron.Worker", Worker);
+        Part("Core (1 of 3)", first);
+        Part("Core (2 of 3)", second);
+        Part("Core (3 of 3)", CoreFiles(LeftOutInTheProjectsFolder, LeftOutInAFolder, StrykerReports.File("Timeout"), LeftOutInAFolder));
+        return RunAsync("merge-parts", plan, Parts, Into);
+    }
+
+    private static JsonObject FirstShard => CoreFiles(LeftOutInTheProjectsFolder, LeftOutInAFolder, LeftOutInAFolder, StrykerReports.File("Survived"));
+
+    private static JsonObject SecondShard => CoreFiles(StrykerReports.File("Killed"), StrykerReports.File("Killed", "NoCoverage"), LeftOutInAFolder, LeftOutInAFolder);
+
+    [Fact]
+    public async Task ASplitRunsShards_MergeIntoTheReportOfEveryFile()
+    {
+        (await MergeShardsAsync(FirstShard, SecondShard)).Should().Be(0, Log);
+
+        var merged = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.json"), TestContext.Current.CancellationToken))!;
+        merged["files"]!.AsObject().Select(file => (file.Key, string.Join(' ', file.Value!["mutants"]!.AsArray().Select(mutant => mutant!["status"])))).Should().Equal(
+            ("/repo/src/Core/Clock.cs", "Killed"),
+            ("/repo/src/Core/Work/Lease.cs", "Timeout"),
+            ("/repo/src/Core/Work/Queue.cs", "Killed NoCoverage"),
+            ("/repo/src/Core/Work/Rest.cs", "Survived"),
+            ("/repo/src/Worker/Executor.cs", "Timeout"));
+    }
+
+    [Fact]
+    public async Task AFileWithNothingToTest_ComesFromTheShardThatDidNotLeaveItOut()
+    {
+        var queue = StrykerReports.File("Ignored", "CompileError");
+        queue["source"] = "class Queue;";
+
+        (await MergeShardsAsync(FirstShard, CoreFiles(StrykerReports.File("Killed"), queue, LeftOutInAFolder, LeftOutInAFolder))).Should().Be(0, Log);
+
+        var merged = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(Into, "mutation-report.json"), TestContext.Current.CancellationToken))!;
+        var file = merged["files"]!["/repo/src/Core/Work/Queue.cs"]!;
+        file["source"]!.ToString().Should().Be("class Queue;");
+        file["mutants"]!.AsArray().Select(mutant => mutant!["status"]!.ToString()).Should().Equal("Ignored", "CompileError");
+    }
+
+    [Fact]
+    public async Task AShardWithoutAReport_IsNamed()
+    {
+        Part("Anichron.Worker", Worker);
+        Part("Core (1 of 3)", FirstShard);
+        Part("Core (3 of 3)", SecondShard);
+
+        (await RunAsync("merge-parts", SplitPlan, Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("no mutation report from: Core (2 of 3)\n");
+    }
+
+    [Fact]
+    public async Task AFileItsOwnShardLeftOut_RefusesTheMerge()
+    {
+        (await MergeShardsAsync(FirstShard, CoreFiles(LeftOutInTheProjectsFolder, LeftOutInAFolder, LeftOutInAFolder, LeftOutInAFolder))).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (2 of 3) left out files it was asked to mutate: Core/Clock.cs, Core/Work/Queue.cs\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AFileItsOwnShardDoesNotList_RefusesTheMerge()
+    {
+        (await MergeShardsAsync(FirstShard, CoreFiles(StrykerReports.File("Killed"), null, LeftOutInAFolder, LeftOutInAFolder))).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (2 of 3) left out files it was asked to mutate: Core/Work/Queue.cs\n");
+    }
+
+    private static JsonObject Reworded(JsonObject file)
+        => JsonNode.Parse(file.ToJsonString()
+            .Replace("File ignored by mutate filter", "Skipped", StringComparison.Ordinal)
+            .Replace("Removed by mutate filter", "Skipped", StringComparison.Ordinal))!.AsObject();
+
+    [Fact]
+    public async Task ATestedFileTheFirstShardDoesNotMarkAsLeftOut_RefusesTheMerge_SoThatARewordedMarkIsNoticed()
+    {
+        var reworded = CoreFiles(Reworded(LeftOutInTheProjectsFolder), Reworded(LeftOutInAFolder), LeftOutInAFolder, StrykerReports.File("Survived"));
+
+        (await MergeShardsAsync(reworded, SecondShard)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (1 of 3) does not mark as left out what Core (2 of 3) tested: Core/Clock.cs, Core/Work/Queue.cs\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ATestedFileTheFirstShardDoesNotList_RefusesTheMerge()
+    {
+        (await MergeShardsAsync(CoreFiles(LeftOutInTheProjectsFolder, null, LeftOutInAFolder, StrykerReports.File("Survived")), SecondShard)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (1 of 3) does not mark as left out what Core (2 of 3) tested: Core/Work/Queue.cs\n");
+    }
+
+    [Fact]
+    public async Task ALaterShardsFiles_AreHeldAgainstTheFirstShardToo()
+    {
+        (await MergeShardsAsync(CoreFiles(LeftOutInTheProjectsFolder, LeftOutInAFolder, StrykerReports.File("Killed"), StrykerReports.File("Survived")), SecondShard)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (1 of 3) does not mark as left out what Core (3 of 3) tested: Core/Work/Lease.cs\n");
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("Ignored", "CompileError")]
+    public async Task AFileWithNothingToTest_NeedsNoMark(params string[] statuses)
+    {
+        var first = CoreFiles(StrykerReports.File(statuses), LeftOutInAFolder, LeftOutInAFolder, StrykerReports.File("Survived"));
+
+        (await MergeShardsAsync(first, CoreFiles(StrykerReports.File(statuses), StrykerReports.File("Killed"), LeftOutInAFolder, LeftOutInAFolder))).Should().Be(0, Log);
+    }
+
+    // The shards' evenness
+
+    private static JsonObject Tested(string status, int coveringTests)
+        => new() { ["id"] = "1", ["status"] = status, ["coveredBy"] = new JsonArray([.. Enumerable.Range(0, coveringTests).Select(test => JsonValue.Create($"t{test}"))]) };
+
+    private static JsonObject Shard(params (string File, JsonObject[] Mutants)[] files)
+        => new() { ["files"] = new JsonObject(files.Select(file => KeyValuePair.Create(file.File, (JsonNode?)new JsonObject { ["mutants"] = new JsonArray([.. file.Mutants]) }))) };
+
+    private static string Named(params string[] names) => new JsonArray([.. names.Select(name => new JsonObject { ["name"] = name, ["project"] = "Any.csproj" })]).ToJsonString();
+
+    private string JobSummary => Path.Combine(root.Path, "summary.md");
+
+    private Task<int> ShardsAsync(params string[] names) => RunAsync("shards", Named(names), Parts, JobSummary);
+
+    [Fact]
+    public async Task ASplitRun_ListsItsShardsInTheSummary_AndWarnsOfAnUnevenOne()
+    {
+        await File.WriteAllTextAsync(JobSummary, "before\n", TestContext.Current.CancellationToken);
+        Part("Anichron.Worker", Shard(("/src/W.cs", [Tested("Killed", 900)])));
+        Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", 1), Tested("Timeout", 2), Tested("Ignored", 50), Tested("CompileError", 50)])));
+        Part("Core (2 of 2)", Shard(
+            ("/src/B.cs", [Tested("Killed", 3), new JsonObject { ["id"] = "2", ["status"] = "NoCoverage" }, new JsonObject { ["id"] = "3", ["status"] = "NoCoverage" }]),
+            ("/src/C.cs", [Tested("Timeout", 2), Tested("Timeout", 2)])));
+
+        (await ShardsAsync("Anichron.Worker", "Core (1 of 2)", "Core (2 of 2)")).Should().Be(0, Log);
+
+        (await File.ReadAllTextAsync(JobSummary, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n").Should().Be(
+            """
+            before
+            ### Mutation shards of Core
+
+            | Shard | Mutants | Covering tests | Timeouts |
+            |---|---|---|---|
+            | Core (1 of 2) | 2 | 3 | 1 |
+            | Core (2 of 2) | 5 | 7 | 2 |
+
+            The largest shard has 1.40 times the average shard's covering tests.
+
+
+            """);
+        Output.Should().Be("::warning::the shards of Core are uneven: Core (2 of 2) has 1.40 times the average shard's covering tests, most of them in /src/C.cs\n");
+    }
+
+    [Theory]
+    [InlineData(13, 7, "1.30")]
+    [InlineData(5, 5, "1.00")]
+    [InlineData(0, 0, "1.00")]
+    public async Task ShardsUpToTheLimit_AreListedWithoutAWarning(int first, int second, string ratio)
+    {
+        Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", first)])));
+        Part("Core (2 of 2)", Shard(("/src/B.cs", [Tested("Killed", second)])));
+
+        (await ShardsAsync("Core (1 of 2)", "Core (2 of 2)")).Should().Be(0, Log);
+
+        (await File.ReadAllTextAsync(JobSummary, TestContext.Current.CancellationToken)).Should().Contain($"has {ratio} times");
+        Output.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EachSplitRun_IsMeasuredByItself()
+    {
+        Part("Core (1 of 2)", Shard(("/src/A.cs", [Tested("Killed", 5)])));
+        Part("Core (2 of 2)", Shard(("/src/B.cs", [Tested("Killed", 5)])));
+        Part("Worker (1 of 2)", Shard());
+        Part("Worker (2 of 2)", Shard(("/src/D.cs", [Tested("Killed", 4)])));
+
+        (await ShardsAsync("Core (1 of 2)", "Core (2 of 2)", "Worker (1 of 2)", "Worker (2 of 2)")).Should().Be(0, Log);
+
+        (await File.ReadAllLinesAsync(JobSummary, TestContext.Current.CancellationToken)).Where(line => line.StartsWith("###", StringComparison.Ordinal))
+            .Should().Equal("### Mutation shards of Core", "### Mutation shards of Worker");
+        Output.Should().Be("::warning::the shards of Worker are uneven: Worker (2 of 2) has 2.00 times the average shard's covering tests, most of them in /src/D.cs\n");
+    }
+
+    [Fact]
+    public async Task ARunThatIsNotSplit_SaysNothingOfShards()
+    {
+        Part("Core", Shard(("/src/A.cs", [Tested("Killed", 5)])));
+        Part("Core (changed tests)", Shard(("/src/B.cs", [Tested("Killed", 1)])));
+
+        (await ShardsAsync("Core", "Core (changed tests)")).Should().Be(0, Log);
+
+        (await File.ReadAllTextAsync(JobSummary, TestContext.Current.CancellationToken)).Should().BeEmpty();
+        Output.Should().BeEmpty();
+    }
+
+    // Scoped runs
+
+    private const string ScopedSplitPlan = /*lang=json,strict*/ """
+        [
+          { "name": "Anichron.Worker", "project": "Anichron.Worker.csproj" },
+          { "name": "Core (1 of 3)", "project": "Core.csproj", "mutates": ["Core/Work/Rest.cs"] },
+          { "name": "Core (2 of 3)", "project": "Core.csproj", "mutates": ["Core/Clock.cs", "Core/Work/Queue.cs"] },
+          { "name": "Core (3 of 3)", "project": "Core.csproj", "mutates": ["Core/Work/Lease.cs"] }
+        ]
+        """;
+
+    private static string ScopedPlan(params string[] files)
+        => $$"""[{"name":"Anichron.Worker","project":"Anichron.Worker.csproj"},{"name":"Core","project":"Core.csproj","mutates":[{{string.Join(',', files.Select(file => $"\"{file}\""))}}]}]""";
+
+    private Task<int> MergeScopedAsync(JsonObject core, params string[] files)
+    {
+        Part("Anichron.Worker", Worker);
+        Part("Core", core);
+        return RunAsync("merge-parts", ScopedPlan(files), Parts, Into);
+    }
+
+    [Fact]
+    public async Task AFileAScopedRunLeftOut_RefusesTheMerge_ByEitherMark_ThoughAnotherRunHasMutants()
+    {
+        var core = CoreFiles(LeftOutInTheProjectsFolder, LeftOutInAFolder, StrykerReports.File("Killed"), null);
+
+        (await MergeScopedAsync(core, "Core/Clock.cs", "Core/Work/Lease.cs", "Core/Work/Queue.cs")).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core left out files it was asked to mutate: Core/Clock.cs, Core/Work/Queue.cs\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AFileTheOnlyRunLeftOut_RefusesTheMerge()
+    {
+        Write(Path.Combine("parts", "mutation-report.json"), CoreFiles(null, LeftOutInAFolder, null, null));
+
+        (await RunAsync("merge-parts", /*lang=json,strict*/ """[{"name":"Core","project":"Core.csproj","mutates":["Core/Work/Queue.cs"]}]""", Parts, Into)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core left out files it was asked to mutate: Core/Work/Queue.cs\n");
+        Directory.Exists(Into).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AFileAScopedRunDoesNotList_RefusesTheMerge()
+    {
+        (await MergeScopedAsync(CoreFiles(StrykerReports.File("Killed"), null, null, null), "Core/Clock.cs", "Core/Work/Queue.cs")).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core left out files it was asked to mutate: Core/Work/Queue.cs\n");
+    }
+
+    [Fact]
+    public async Task AFileAScopedRunsFirstShardLeftOut_RefusesTheMerge()
+    {
+        (await MergeShardsAsync(CoreFiles(LeftOutInTheProjectsFolder, LeftOutInAFolder, LeftOutInAFolder, LeftOutInAFolder), SecondShard, ScopedSplitPlan)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (1 of 3) left out files it was asked to mutate: Core/Work/Rest.cs\n");
+    }
+
+    [Fact]
+    public async Task AScopedRunsShards_AreHeldAgainstTheFirstOne()
+    {
+        (await MergeShardsAsync(FirstShard, SecondShard, ScopedSplitPlan)).Should().Be(0, Log);
+        var reworded = CoreFiles(Reworded(LeftOutInTheProjectsFolder), LeftOutInAFolder, LeftOutInAFolder, StrykerReports.File("Survived"));
+
+        (await MergeShardsAsync(reworded, SecondShard, ScopedSplitPlan)).Should().Be(1);
+
+        Log.Should().Be("merge refused: Core (1 of 3) does not mark as left out what Core (2 of 3) tested: Core/Clock.cs\n");
+    }
+
+    [Fact]
+    public async Task AScopedRunOfExcludedFilesOnly_HasNothingToRefuse()
+    {
+        (await MergeScopedAsync(CoreFiles(LeftOutInTheProjectsFolder, null, null, null))).Should().Be(0, Log);
+    }
+
+    [Fact]
+    public async Task AFileWithoutMutants_WasNotLeftOut()
+    {
+        (await MergeScopedAsync(CoreFiles(StrykerReports.File(), null, null, null), "Core/Clock.cs")).Should().Be(0, Log);
+    }
+
+    [Fact]
+    public async Task AChangedTestsRun_IsNotHeldAgainstItsProjectsScopedRun()
+    {
+        Part("Core", CoreFiles(StrykerReports.File("Killed"), LeftOutInAFolder, null, null));
+        Part("Core (changed tests)", CoreFiles(LeftOutInTheProjectsFolder, StrykerReports.File("Killed"), null, null));
+
+        (await RunAsync(
+            "merge-parts",
+            /*lang=json,strict*/ """[{"name":"Core","project":"Core.csproj","mutates":["Core/Clock.cs"]},{"name":"Core (changed tests)","project":"Core.csproj"}]""",
+            Parts,
+            Into)).Should().Be(0, Log);
     }
 
     // Artifacts

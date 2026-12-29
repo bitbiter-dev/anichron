@@ -257,7 +257,7 @@ public sealed class LandToolTests : IAsyncDisposable
             signal.Token);
 
         code.Should().Be(Dispatched.SignalCode);
-        events[^1].Should().Be("draft");
+        events.Should().ContainInOrder("draft", "cancel 3");
         ownersAtTheEnd.Should().Be(1);
         scene.Owners.Should().BeEmpty();
     }
@@ -270,7 +270,7 @@ public sealed class LandToolTests : IAsyncDisposable
         string? queuedAs = null;
         var runner = new ScriptedRunner(call =>
         {
-            if (call.FileName == "ps")
+            if (call.Arguments.Contains("ps"))
                 return ScriptedRunner.Ok($"{Environment.ProcessId} Sun Dec 27 18:54:20 2026\n");
             if (call.Arguments.Contains("--git-common-dir"))
                 return ScriptedRunner.Ok($"{common.Path}\n");

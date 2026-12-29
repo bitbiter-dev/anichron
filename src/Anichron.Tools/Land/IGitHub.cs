@@ -31,7 +31,12 @@ internal interface IGitHub
 
     Task<WorkflowRun> RunAsync(long id, CancellationToken ct);
 
-    /// <summary>The PR's required checks; empty while none is reported.</summary>
+    /// <summary>Asks GitHub to cancel a run, which ends some time later. A run that has ended is refused.</summary>
+    /// <param name="id">The run.</param>
+    /// <param name="ct">Stops the call.</param>
+    Task CancelRunAsync(long id, CancellationToken ct);
+
+    /// <summary>Every check master requires of the PR; one that has not reported yet is pending.</summary>
     /// <param name="number">The PR.</param>
     /// <param name="ct">Stops the call.</param>
     Task<IReadOnlyList<RequiredCheck>> RequiredChecksAsync(int number, CancellationToken ct);
@@ -43,7 +48,7 @@ internal sealed record OpenPullRequest(int Number, bool IsDraft, string BaseRefN
 
 internal sealed record PullRequestView(string State, bool IsDraft, string HeadRefOid, string MergeStateStatus);
 
-internal sealed record WorkflowRunSummary(long DatabaseId, DateTimeOffset CreatedAt);
+internal sealed record WorkflowRunSummary(long DatabaseId, string Status, DateTimeOffset CreatedAt);
 
 internal sealed record WorkflowRun(
     string Status, string? Conclusion, string Url, DateTimeOffset CreatedAt, IReadOnlyList<WorkflowJob> Jobs);

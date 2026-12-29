@@ -22,12 +22,15 @@ internal static class Floor
     /// </summary>
     /// <param name="areas">Every area.</param>
     /// <param name="reports">The reports.</param>
+    /// <exception cref="ToolStopException">No blocking check is asked on the simulator, so no report could say anything.</exception>
     public static string Read(IReadOnlyList<Area> areas, ReportFolder reports)
     {
         var blocking = areas.SelectMany(area => area.Checks)
             .Where(check => check.Blocking && !check.NotCovered && check.Devices.Contains(device))
             .Select(check => check.Id)
             .ToList();
+        if (blocking.Count == 0)
+            throw new ToolStopException($"no blocking check is asked on the device {device}");
         var finished = reports.Of(device).Where(report => report.IsFinished).ToList();
         var answers = finished.SelectMany(report => report.Results.Select(result => (Commit: CommitOf(result, report), Result: result)))
             .Where(answer => answer.Commit is not null)

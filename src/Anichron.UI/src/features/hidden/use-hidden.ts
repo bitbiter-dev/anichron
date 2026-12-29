@@ -41,9 +41,12 @@ export function useHidden() {
     saved: refresh,
   });
 
+  const sections = sectionsOf(items, new Date());
+
   return {
     ...list,
-    sections: sectionsOf(items, new Date()),
+    sections,
+    headed: list.loading || sections.length > 0,
     unhide: ({ memory }: HiddenMemory) => {
       unhide(memory.id);
     },

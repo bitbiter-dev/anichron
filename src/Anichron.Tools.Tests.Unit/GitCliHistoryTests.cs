@@ -1,5 +1,3 @@
-using Anichron.Tools.Tests.Unit.Processes;
-
 namespace Anichron.Tools.Tests.Unit;
 
 /// <summary><see cref="GitCli"/>'s calls on commits: HEAD, branches, merge-bases, ancestry and depth.</summary>
@@ -13,14 +11,10 @@ public sealed class GitCliHistoryTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new GitCli(new BoundedRunner(), repositories.Worktree, TextWriter.Null);
+        git = new GitCli(repositories.Runner, repositories.Worktree, TextWriter.Null);
     }
 
-    public ValueTask DisposeAsync()
-    {
-        repositories.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => repositories.DisposeAsync();
 
     private Task<string> GitAsync(params string[] arguments) => repositories.WorktreeGitAsync(arguments);
 

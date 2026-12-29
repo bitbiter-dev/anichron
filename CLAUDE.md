@@ -53,7 +53,7 @@ scripts/verify.sh integration                            # needs Docker
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
-- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds; the full format check runs in `scripts/verify.sh` and CI.
+- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds and CI's mutation runs; the full format check runs in `scripts/verify.sh` and CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
 - While working, run the tests you touch by name; before the PR, the whole `scripts/verify.sh`. No hook runs integration or mutation tests; run those yourself when your change needs them.
 
@@ -117,7 +117,7 @@ Mutants that flip between runs:
 - **Commands:** the checks are the `ui-` ones of `scripts/verify.sh`; the rest are the `package.json` scripts, run from `src/Anichron.UI`. `pnpm dev` proxies `/api` to `http://localhost:5207`.
 - **API contract change** (an `ErrorCodes` constant included): run `scripts/derive.sh openapi`, then `pnpm openapi`; CI fails on a stale `src/api/generated/`. A server limit the UI obeys comes from the document through `generated/limits.ts` (`openapi/limits.ts`). A screen's error messages are keyed by the server's `ErrorCode` and the client's `ValidationCode` (`src/api/problem.ts`).
 - **Hooks:** a commit with a UI file runs prettier and ESLint on the staged files, and `typecheck` (incremental) and `depcruise` on the whole project.
-- **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's images, one job per browser engine. Locally, build `anichron-api:e2e` and start `src/docker-compose.e2e.yml` (its header has the commands).
+- **CI:** `UI` runs all of them, plus the bundle budget (`.size-limit.js`, over what `index.html` loads; a raised limit needs a `Bundle limit raised: <why>` body line). `UI mutation` runs the scoped mutation run beside it. `E2E` runs `pnpm e2e` against the PR's images, one job per browser engine. Locally, `scripts/verify.sh e2e` does it all (`ui-serving.md`, "Tests").
 
 **Session:** before any route renders, the app refreshes once and holds the session and user in memory. `src/api/session.ts` renews it with one single-flight refresh on a schedule and when visible again. A `401` from refresh signs out; a `401` from logout refreshes and retries once. Other failed starts show `src/app/StartFailed.tsx`. Data calls live apart, one module per area (`docs/architecture/ui-api.md`).
 
@@ -211,6 +211,7 @@ Read the file before changing its area, and fix what your change makes wrong in 
 - Docs are outlines: what holds, and where it lives in the code.
 - No history, issue narratives, dates or measurements. Those go in the commit and the PR.
 - Never copy a value, list or rule that lives in code, config or another doc; point to it.
+- A file pointer names the file that holds what the line says, not one that only uses it.
 - When code changes, correct the line that became wrong. Don't add a paragraph about the change.
 - An ADR is Decision / Why / Rejected / Consequences, and states only what still holds.
 

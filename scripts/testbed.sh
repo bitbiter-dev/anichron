@@ -65,9 +65,9 @@
 #
 # Known states, on a running testbed, keeping every device signed in:
 #   baseline                 ends an outage, returns to normal mode, undoes every
-#                            scenario, unhides mira's and alice's memories, runs
-#                            unlock, unsee, unvisit and default-settings, and sets
-#                            does passphrases.
+#                            scenario, unhides mira's and alice's memories, and
+#                            runs unlock, unsee, unvisit, default-settings and
+#                            passphrases.
 #   scratch                  deletes the user scratch, once no work runs on it, and
 #                            leaves testbed/scratch and testbed/scratch-2 empty.
 #   scratch-user             does scratch, then makes the user scratch, with a
@@ -78,7 +78,6 @@
 #   hide <user> <count>      hides that many of the user's shown memories, now, from
 #                            outside features/.
 #   unhide <user>            shows all the user's hidden memories again.
-#   age-hides <user> <days>  moves the user's hides that many days back.
 #   unsee <user>             marks every day unseen.
 #   unvisit <user>           forgets the visits of the library's lists.
 #   default-settings <user>  puts the user's settings back to a new user's.
@@ -156,7 +155,6 @@ commands=(
   'check passphrases'
   'check hide <user> <count>'
   'check unhide <user>'
-  'check age-hides <user> <days>'
   'check unsee <user>'
   'check unvisit <user>'
   'check default-settings <user>'
@@ -733,21 +731,6 @@ SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM shown);
 SQL
   )"
   say "$shown of $1's hidden memories are shown again"
-}
-
-age_hides() {
-  above_0 "$2"
-  local aged
-  aged="$(change "$1" "$1 has hidden no memories" "$2" <<'SQL'
-WITH aged AS (
-  UPDATE "Interactions" i SET "HiddenAt" = i."HiddenAt" - make_interval(days => :'value'::int)
-  FROM "Users" u
-  WHERE u."Username" = lower(trim(:'name')) AND i."UserId" = u."Id" AND i."HiddenAt" IS NOT NULL
-  RETURNING 1)
-SELECT count(*), count(*) FROM aged;
-SQL
-  )"
-  say "moved $aged of $1's hides $2 days back"
 }
 
 # before_state <prepare's JSON>: hides and stars mira's memories at the paths, and nothing else about them.

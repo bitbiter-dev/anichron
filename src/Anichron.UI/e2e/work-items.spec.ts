@@ -1,59 +1,43 @@
-import type { APIRequestContext } from '@playwright/test';
-import type { components } from '../src/api/generated/v1';
 import { expectAccessible } from './accessibility';
+import { admin, createAccount, signIn, signInPage } from './accounts';
 import { boxOf } from './boxes';
-import { admin, bearer, createAccount, signIn, signInPage } from './accounts';
+import { finishedWorkItem, listFinishedWorkItems, requestCrawl } from './ingestion';
 import { text } from './locale';
 import { expect, test } from './test';
-
-type WorkItem = components['schemas']['WorkItemDto'];
-
-async function requestCrawl(request: APIRequestContext, token: string, storageConfigId: string) {
-  const response = await request.post('/api/v1/admin/work-items', {
-    headers: bearer(token),
-    data: { kind: 'Crawl', storageConfigId },
-  });
-  expect([200, 201], await response.text()).toContain(response.status());
-  return ((await response.json()) as WorkItem).id;
-}
-
-async function finished(request: APIRequestContext, token: string, id: string) {
-  let item: WorkItem | undefined;
-  await expect
-    .poll(async () => {
-      const response = await request.get(`/api/v1/admin/work-items/${id}`, {
-        headers: bearer(token),
-      });
-      item = (await response.json()) as WorkItem;
-      return item.finishedAt;
-    })
-    .not.toBeNull();
-  return item as WorkItem;
-}
 
 test('a requested crawl appears on the work items screen and fails there without a reload', async ({
   page,
   request,
 }) => {
+  test.setTimeout(120_000);
+  const token = await signIn(request, admin.username, admin.password);
+  const [earlier] = await listFinishedWorkItems(request, token);
+  if (!earlier) throw new Error('Global setup left no finished work item.');
   await signInPage(page, admin);
-  await page.goto('/admin/work-items');
+  const listed = page.waitForResponse((response) => {
+    const { pathname, searchParams } = new URL(response.url());
+    return pathname === '/api/v1/admin/work-items' && searchParams.get('group') === 'Finished';
+  });
+  await page.goto(`/admin/work-items?item=${earlier.id}`);
+  await (await listed).finished();
   const done = page.getByRole('region', { name: text('workItems.sections.finished.title') });
+  await expect(
+    done.getByRole('button', { name: text(`workItems.kinds.${earlier.kind}`), expanded: true }),
+  ).toBeVisible();
   await page.evaluate(() => Object.assign(window, { notReloaded: true }));
 
   const { username, storageConfigId } = await createAccount(request);
   if (storageConfigId === undefined) throw new Error('The account has no storage config.');
-  const token = await signIn(request, admin.username, admin.password);
-  const crawl = await finished(request, token, await requestCrawl(request, token, storageConfigId));
+  const crawl = await finishedWorkItem(
+    request,
+    token,
+    await requestCrawl(request, token, storageConfigId),
+  );
 
   expect(crawl.status).toBe('Failed');
   const row = done
     .getByRole('listitem')
     .filter({ has: page.locator(`time[datetime="${crawl.finishedAt ?? ''}"]`) });
-  const showAll = done.getByRole('button', { name: text('folded.showAll') });
-  await expect(async () => {
-    if (await showAll.isVisible()) await showAll.click();
-    await expect(row).toBeVisible({ timeout: 1000 });
-  }).toPass();
   await expect(row.getByRole('img', { name: text('workItems.statuses.Failed') })).toBeVisible();
   await row.getByRole('button', { name: text('workItems.kinds.Crawl'), exact: true }).click();
   await expect(row.getByText(text('workItems.owner', { name: username }))).toBeVisible();

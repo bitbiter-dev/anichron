@@ -36,6 +36,10 @@ public sealed class WaitingLineTests
         => Of(Run(TurnKind.Short, 5), Run(TurnKind.Short, 1), null, Run(TurnKind.Sweep, 1)).Should().Be($"{Place}; a sweep that has waited 15 minutes goes first");
 
     [Fact]
+    public void AShortRunBehindASweepThatHoldsAnotherSlot_WasNotOvertaken()
+        => Of(Run(TurnKind.Short, 5), null, null, Run(TurnKind.Sweep, 1) with { Started = true }).Should().Be(Place);
+
+    [Fact]
     public void ASweepBehindAnotherSweepOrALabelledOne_WasNotOvertaken()
     {
         Of(Run(TurnKind.Sweep, 5), null, null, Run(TurnKind.Sweep, 1)).Should().Be(Place);

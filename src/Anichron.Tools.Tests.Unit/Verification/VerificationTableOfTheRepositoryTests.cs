@@ -16,7 +16,8 @@ public sealed class VerificationTableOfTheRepositoryTests
     [Fact]
     public async Task EveryTrackedFile_IsInAnArea()
     {
-        var files = await new GitCli(new BoundedRunner(), Root, TextWriter.Null).TrackedAsync(".", TestContext.Current.CancellationToken);
+        await using var runner = new BoundedRunner();
+        var files = await new GitCli(runner, Root, TextWriter.Null).TrackedAsync(".", TestContext.Current.CancellationToken);
 
         files.Should().Contain(VerificationTable.File);
         Table.Select(files).Unknown.Should().BeEmpty("a new kind of file needs an area in {0}, or a place in its last one", VerificationTable.File);
@@ -30,6 +31,10 @@ public sealed class VerificationTableOfTheRepositoryTests
     [Fact]
     public void TheWholeRun_HoldsNoHeavyCheck()
         => Table.Areas.SelectMany(area => area.Checks).Select(name => Table.Named(name).Slot).Should().NotContain([Slot.Heavy, Slot.Own]);
+
+    [Fact]
+    public void OnlyTheE2ETests_GetAStack_InTheHeavySlot()
+        => Table.Checks.Where(check => check.Stack).Should().ContainSingle().Which.Should().Match<Check>(check => check.Name == "e2e" && check.Slot == Slot.Heavy);
 
     [Fact]
     public void NoCheck_RunsStrykerItself()

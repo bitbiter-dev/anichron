@@ -38,6 +38,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<string> CommonDirectoryAsync(CancellationToken ct)
         => (await ReadAsync(["rev-parse", "--path-format=absolute", "--git-common-dir"], ct)).TrimEnd('\n');
 
+    /// <summary>The checkout's own git directory, an absolute path, which goes with a removed worktree.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> DirectoryAsync(CancellationToken ct)
+        => (await ReadAsync(["rev-parse", "--absolute-git-dir"], ct)).TrimEnd('\n');
+
     /// <summary>What the git config says for <paramref name="name"/>, or <c>null</c> when it is unset.</summary>
     /// <param name="name">The setting.</param>
     /// <param name="ct">A signal.</param>
@@ -78,6 +83,15 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="ct">A signal.</param>
     public Task<bool> IsAncestorAsync(string sha, string revision, CancellationToken ct) => SucceedsAsync(["merge-base", "--is-ancestor", sha, revision], ct);
 
+    /// <summary>The full sha of the commit <paramref name="revision"/> names, or <c>null</c>.</summary>
+    /// <param name="revision">The revision.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string?> ResolveAsync(string revision, CancellationToken ct)
+    {
+        var result = await GitAsync(["rev-parse", "--verify", "--quiet", "--end-of-options", $"{revision}^{{commit}}"], ct);
+        return result.ExitCode == 0 ? result.StandardOutput.TrimEnd() : null;
+    }
+
     public async Task<int> DepthAsync(string sha, CancellationToken ct)
         => int.Parse(await ReadAsync(["rev-list", "--count", sha], ct), CultureInfo.InvariantCulture);
 
@@ -104,7 +118,10 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<IReadOnlyList<string>> ListAsync(string revision, string directory, CancellationToken ct)
         => Lines(await ReadAsync(["ls-tree", "-r", "--name-only", revision, "--", directory], ct));
 
-    public async Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => Lines(await ReadAsync(["ls-files", "--", path], ct));
+    public Task<IReadOnlyList<string>> TrackedAsync(string path, CancellationToken ct) => TrackedAsync([path], ct);
+
+    public async Task<IReadOnlyList<string>> TrackedAsync(IReadOnlyList<string> pathspecs, CancellationToken ct)
+        => Lines(await ReadAsync(["ls-files", "--", .. pathspecs], ct));
 
     public async Task<IReadOnlyList<string>> ChangedAsync(
         string mergeBase, IReadOnlyList<string> pathspecs, bool deleted, CancellationToken ct)
@@ -173,9 +190,6 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return await ShownAsync(await runner.RunAsync(Path.Combine(top, "scripts", "merge-review.sh"), ["--check", originMaster], top, ct));
     }
 
-    public Task<bool> MergesCleanlyAsync(string sha, CancellationToken ct)
-        => SucceedsAsync(["merge-tree", "--write-tree", originMaster, sha], ct);
-
     public async Task<string?> RemoteHeadAsync(string branch, CancellationToken ct)
     {
         var line = await ReadAsync(["ls-remote", "origin", $"refs/heads/{branch}"], ct);
@@ -201,14 +215,19 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<IReadOnlyDictionary<string, string>> RemoteTagsAsync(string pattern, CancellationToken ct)
     {
         var tags = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var line in Lines(await ReadAsync(["ls-remote", "--tags", "origin", $"refs/tags/{pattern}"], ct)))
-        {
-            var (sha, name) = (line.Split('\t')[0], line.Split('\t')[1]["refs/tags/".Length..]);
-            tags[name.Replace("^{}", "", StringComparison.Ordinal)] = sha;
-        }
+        foreach (var (name, sha) in await RemoteRefsAsync($"refs/tags/{pattern}", ct))
+            tags[name["refs/tags/".Length..].Replace("^{}", "", StringComparison.Ordinal)] = sha;
 
         return tags;
     }
+
+    /// <summary>origin's refs that match <paramref name="pattern"/>, each with its commit.</summary>
+    /// <param name="pattern">Such as <c>refs/arch-review/*</c>.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<IReadOnlyDictionary<string, string>> RemoteRefsAsync(string pattern, CancellationToken ct)
+        => Lines(await ReadAsync(["ls-remote", "origin", pattern], ct))
+            .Select(line => line.Split('\t'))
+            .ToDictionary(line => line[1], line => line[0], StringComparer.Ordinal);
 
     /// <summary>Fetches origin's <paramref name="tag"/> over the checkout's own.</summary>
     /// <param name="tag">The tag.</param>
@@ -260,6 +279,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var result = await GitAsync(["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
         return result.ExitCode == 0 || await ShownAsync(result);
     }
+
+    /// <summary>Pushes <paramref name="commit"/> as <paramref name="reference"/>.</summary>
+    /// <param name="commit">The commit.</param>
+    /// <param name="reference">The full ref name.</param>
+    /// <param name="ct">A signal.</param>
+    public Task<bool> PushRefAsync(string commit, string reference, CancellationToken ct)
+        => ShownAsync(["push", "--quiet", "origin", $"{commit}:{reference}"], ct);
 
     public async Task<string> MainCheckoutAsync(CancellationToken ct)
         => (await ReadAsync(["worktree", "list", "--porcelain"], ct)).Split('\n')[0]["worktree ".Length..];

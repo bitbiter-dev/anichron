@@ -1,12 +1,23 @@
-import type { APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/generated/v1';
 import { bearer, pause } from './accounts';
 
 type Schemas = components['schemas'];
+type WorkItem = Schemas['WorkItemDto'];
 type WorkItemPage = Schemas['WorkItemPageDto'];
 
 const waitSeconds = 300;
-const logs = 'docker compose -f src/docker-compose.e2e.yml logs';
+const crawlMilliseconds = 60_000;
+const logs = "the stack's logs";
+
+export async function listFinishedWorkItems(request: APIRequestContext, token: string) {
+  const response = await request.get('/api/v1/admin/work-items', {
+    headers: bearer(token),
+    params: { group: 'Finished', pageSize: 200 },
+  });
+  if (response.status() !== 200) throw new Error(await response.text());
+  return ((await response.json()) as WorkItemPage).items;
+}
 
 async function itemsOf(
   request: APIRequestContext,
@@ -14,13 +25,7 @@ async function itemsOf(
   kind: Schemas['WorkKind'],
   { name, storageConfigId }: Library,
 ) {
-  const response = await request.get('/api/v1/admin/work-items', {
-    headers: bearer(token),
-    params: { group: 'Finished', pageSize: 200 },
-  });
-  if (response.status() !== 200) throw new Error(await response.text());
-  const { items } = (await response.json()) as WorkItemPage;
-  const ours = items.filter(
+  const ours = (await listFinishedWorkItems(request, token)).filter(
     (item) => item.kind === kind && item.storageConfigId === storageConfigId,
   );
   const failed = ours.find((item) => item.status === 'Failed' || item.status === 'Cancelled');
@@ -85,4 +90,35 @@ export async function waitForIngestion(
     failed = true;
     throw error;
   }
+}
+
+export async function requestCrawl(
+  request: APIRequestContext,
+  token: string,
+  storageConfigId: string,
+) {
+  const response = await request.post('/api/v1/admin/work-items', {
+    headers: bearer(token),
+    data: { kind: 'Crawl', storageConfigId },
+  });
+  expect([200, 201], await response.text()).toContain(response.status());
+  return ((await response.json()) as WorkItem).id;
+}
+
+export async function finishedWorkItem(request: APIRequestContext, token: string, id: string) {
+  let item: WorkItem | undefined;
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(`/api/v1/admin/work-items/${id}`, {
+          headers: bearer(token),
+        });
+        if (response.status() !== 200) throw new Error(await response.text());
+        item = (await response.json()) as WorkItem;
+        return item.finishedAt;
+      },
+      { timeout: crawlMilliseconds },
+    )
+    .not.toBeNull();
+  return item as WorkItem;
 }

@@ -1,5 +1,3 @@
-using Anichron.Tools.Tests.Unit.Processes;
-
 namespace Anichron.Tools.Tests.Unit;
 
 /// <summary><see cref="GitCli"/>'s calls on origin: fetching and merging master, the remote branch and pushing.</summary>
@@ -14,12 +12,12 @@ public sealed class GitCliMasterTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new GitCli(new BoundedRunner(), repositories.Worktree, log);
+        git = new GitCli(repositories.Runner, repositories.Worktree, log);
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 
@@ -71,18 +69,6 @@ public sealed class GitCliMasterTests : IAsyncLifetime
 
         log.ToString().Should().Contain("missing.git");
     }
-
-    [Fact]
-    public async Task MergesCleanly_AHeadWithoutConflict_IsTrue()
-    {
-        (await git.FetchMasterAsync(Ct)).Should().BeTrue();
-
-        (await git.MergesCleanlyAsync(repositories.Head0, Ct)).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task MergesCleanly_AHeadThatConflicts_IsFalse()
-        => (await git.MergesCleanlyAsync(await ConflictingMasterAsync(), Ct)).Should().BeFalse();
 
     [Fact]
     public async Task RemoteHead_IsThePushedSha() => (await git.RemoteHeadAsync("feature", Ct)).Should().Be(repositories.Head0);

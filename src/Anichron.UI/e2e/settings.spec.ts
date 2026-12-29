@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { createAccount, fillInSignIn, inAnotherBrowser, mediaUser, signInPage } from './accounts';
-import { boxOf } from './boxes';
 import { germanText, startingWith, text } from './locale';
+import { boxOf } from './layout';
 import { expect, test } from './test';
 
 async function save(page: Page, setting: string, change: () => Promise<unknown>) {
