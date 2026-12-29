@@ -8,6 +8,7 @@ Status: accepted (decided on #536 and #537)
   - The one exception: Renovate's routine PR merges itself, and the maintainer merges its others (ADR 0024).
 - **A failed job ends the landing:** `land.sh` stops at the first one, except a mutation job or one that does not gate (`Lander.StopsTheLanding`). Every stop that makes the PR a draft again also cancels its unfinished CI and CodeQL runs.
 - **Resuming:** a landing stopped after its head passed leaves the PR ready. Run again with nothing to merge in or push, it merges on that pass, since marking the PR ready again would start a new run.
+  - A head passed only when its newest ready CI run and its newest ready CodeQL run both ended in success, besides the required checks.
 - **Drafts:** a draft PR runs no CI or CodeQL job. Its gate job passes under the name `Draft, no CI`, so a commit has no `CI gate` until its ready run reports one.
 - **Master:** a push whose tree passed `CI gate` on its PR only publishes images and the UI mutation baseline.
 - **Full runs:** the full backend and UI sweeps, the quality reports and the badges run weekly. A failed weekly run or master push opens an issue assigned to the maintainer.
@@ -17,6 +18,7 @@ Status: accepted (decided on #536 and #537)
 
 - **Up-to-date branches make parallel CI waste a run:** two PRs in CI at once means one of them reruns after merging master. Serializing removes that run.
 - **A skipped required check counts as passed:** a draft whose gate were skipped would satisfy branch protection on the commit it is later marked ready on.
+- **The `CodeQL` check can settle as `neutral` before its run ends,** and a neutral check counts as passed: only the run says whether every language was analysed.
 - **Branch protection counts every check of a required name on the commit:** a failed `CI gate` from a draft's run would block the merge after the ready run passed.
 - **The squash merge of an up-to-date head is the tree its CI tested,** so a second full run on master only repeats it.
 - **A push before the PR is ready starts full CI once, on the commit it lands:** marked ready first, it starts on the old head too, and the push's runs wait until that one has ended. GitHub may read a push's draft state late, so the landing waits for the draft's runs before it marks the PR ready.
