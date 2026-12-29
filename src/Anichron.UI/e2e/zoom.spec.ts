@@ -79,14 +79,24 @@ for (const { locale, t } of [
   });
 }
 
-test("at half a phone's width the three tabs of an admin fit beside the return button", async ({
-  page,
-}) => {
-  await webSignIn(page.request, admin);
-  await page.goto('/admin/users/new');
-  const bar = page.getByRole('navigation');
-  await expect(bar.getByRole('link')).toHaveCount(3);
-  await expect(bar.getByRole('button', { name: text('shell.back') })).toBeVisible();
+for (const { zoom, share } of [
+  { zoom: '200%', share: 2 },
+  { zoom: '150%', share: 1.5 },
+]) {
+  test(`at a page zoom of ${zoom} the three tabs of an admin fit beside the return button`, async ({
+    page,
+  }, { project }) => {
+    const { width, height } = project.use.viewport ?? { width: 0, height: 0 };
+    await page.setViewportSize({
+      width: Math.floor(width / share),
+      height: Math.floor(height / share),
+    });
+    await webSignIn(page.request, admin);
+    await page.goto('/admin/users/new');
+    const bar = page.getByRole('navigation');
+    await expect(bar.getByRole('link')).toHaveCount(3);
+    await expect(bar.getByRole('button', { name: text('shell.back') })).toBeVisible();
 
-  await expectWholeLabels(page, bar);
-});
+    await expectWholeLabels(page, bar);
+  });
+}

@@ -10,6 +10,7 @@ export const brokenLabels = (screen: Locator, width: number) =>
     }
     interface Label {
       name: string;
+      icon: boolean;
       owner: Element;
       fixed: Element | null;
       box: Box;
@@ -25,9 +26,12 @@ export const brokenLabels = (screen: Locator, width: number) =>
       for (let at: Element | null = element; at; at = at.parentElement) found.push(at);
       return found;
     };
-    const readOnly = (element: Element) =>
-      ancestors(element).some((one) => one.clientWidth <= 1 && one.clientHeight <= 1);
-    const beside = (element: Element) => element.closest('[data-neighbour]') !== null;
+    const isForScreenReaders = (element: Element) =>
+      ancestors(element).some((one) => {
+        const { width: across, height: down } = one.getBoundingClientRect();
+        return across <= 1 && down <= 1;
+      });
+    const inNeighbour = (element: Element) => element.closest('[data-neighbour]') !== null;
     const shows = (element: Element) =>
       element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const scrolls = (overflow: string) => overflow === 'auto' || overflow === 'scroll';
@@ -68,6 +72,7 @@ export const brokenLabels = (screen: Locator, width: number) =>
       if (cut) broken.push(`${name}: ${cut}`);
       found.push({
         name,
+        icon: element instanceof SVGElement,
         owner: element.closest('a, button, label, [role="slider"]') ?? element,
         fixed:
           ancestors(element).find((one) =>
@@ -82,7 +87,14 @@ export const brokenLabels = (screen: Locator, width: number) =>
       const node = texts.currentNode;
       const parent = node.parentElement;
       const name = (node.textContent ?? '').trim();
-      if (!parent || name === '' || !shows(parent) || readOnly(parent) || beside(parent)) continue;
+      if (
+        !parent ||
+        name === '' ||
+        !shows(parent) ||
+        isForScreenReaders(parent) ||
+        inNeighbour(parent)
+      )
+        continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const line of range.getClientRects())
@@ -90,7 +102,7 @@ export const brokenLabels = (screen: Locator, width: number) =>
     }
     for (const icon of root.querySelectorAll('a svg, button svg')) {
       const control = icon.closest('a, button');
-      if (control && shows(icon) && !beside(icon))
+      if (control && shows(icon) && !inNeighbour(icon))
         add(
           control.getAttribute('aria-label') ?? control.textContent,
           icon,
@@ -100,7 +112,8 @@ export const brokenLabels = (screen: Locator, width: number) =>
 
     found.forEach((one, index) => {
       for (const other of found.slice(index + 1)) {
-        if (one.owner === other.owner || Boolean(one.fixed) !== Boolean(other.fixed)) continue;
+        if (one.owner === other.owner && (one.icon || other.icon)) continue;
+        if (Boolean(one.fixed) !== Boolean(other.fixed)) continue;
         const across =
           Math.min(one.box.right, other.box.right) - Math.max(one.box.left, other.box.left);
         const down =
@@ -108,6 +121,7 @@ export const brokenLabels = (screen: Locator, width: number) =>
         if (across > slack && down > slack) broken.push(`${one.name} over ${other.name}`);
       }
     });
+    if (found.length === 0) broken.push('no label found');
     const { scrollWidth } = document.documentElement;
     if (scrollWidth > screenWidth) broken.push(`the page is ${String(scrollWidth)} px wide`);
     return [...new Set(broken)];

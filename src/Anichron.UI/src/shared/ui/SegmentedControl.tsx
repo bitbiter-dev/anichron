@@ -67,7 +67,7 @@ export function SegmentedControl<T extends string>({
 function Segment<T extends string>({ option }: { option: Option<T> }) {
   const pin = usePinned('segment', option.value);
   return (
-    <RadioField value={option.value} className="flex min-w-0 flex-1">
+    <RadioField value={option.value} className="flex flex-1 max-zoomed:min-w-0">
       <RadioButton className={(state) => segmentStyles(pin(state))}>{option.label}</RadioButton>
     </RadioField>
   );

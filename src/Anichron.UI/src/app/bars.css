@@ -20,17 +20,19 @@
 
   @media (width < 330px) {
     :root {
-      --tab-width: 4.5rem;
+      --tab-width: min(
+        4.5rem,
+        calc(
+          (100vw - 2 * (var(--slot-row-inset) + var(--pill-padding)) - var(--slot-room)) /
+            var(--most-tabs)
+        )
+      );
     }
   }
 
   :root {
     @variant max-zoomed {
       --slot-row-inset: 0.5rem;
-      --tab-width: calc(
-        (100vw - 2 * (var(--slot-row-inset) + var(--pill-padding)) - var(--slot-room)) /
-          var(--most-tabs)
-      );
     }
   }
 }
