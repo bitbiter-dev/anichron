@@ -69,8 +69,8 @@ internal static class JpegSegment
         var down = 1;
         for (var sampling = firstSampling; sampling < body.Length; sampling += componentLength)
         {
-            across = Math.Max(across, body[sampling] >> 4);
-            down = Math.Max(down, body[sampling] & 0x0F);
+            across = Math.Max(across, body[sampling] / 16);
+            down = Math.Max(down, body[sampling] % 16);
         }
 
         return FilledUp(Height(body), down) * FilledUp(Width(body), across);

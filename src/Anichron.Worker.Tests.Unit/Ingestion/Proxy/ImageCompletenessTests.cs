@@ -556,6 +556,11 @@ public sealed class ImageCompletenessTests
     }
 
     [Fact]
+    public void EnsureJpeg_FrameHeaderCutInsideAComponent_CountsItsPixels()
+        => CheckJpeg(JpegOf("FFC2 0009 08 2710 61A8 01 01 ", 21)).Should().Throw<UnreadableImageException>()
+            .WithMessage("The JPEG has 21 scans of 250000000 pixels, more than the 5000000000 the Worker decodes.");
+
+    [Fact]
     public void EnsureTiff_SharedJpegLongerThanItsScansArePixels_CountsItsBytes()
     {
         var jpeg = JpegOf(string.Concat(Enumerable.Repeat("FFFE 0002 ", 250_000)) + "FFC2 000B 08 0008 0008 01 011100 ", 1);
