@@ -61,12 +61,22 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
     public Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct)
     {
         string[] scope = project is null ? ["--solution", "Anichron.slnx"] : ["--project", TestSubjects.TestsOf(project)];
-        return HeavyLock.RunAsync(runner, TurnKind.Short, ["dotnet", "test", .. scope], Src(root), new Dictionary<string, string>(), output, ct);
+        return HeavyLock.RunAsync(runner, TurnKind.Short, ["dotnet", "test", .. scope], Src(root), OwnOutput(root), output, ct);
     }
 
     public Task<int> SweepAsync(string root, TurnKind turn, IReadOnlyList<string> arguments, string temporary, string reports, TextWriter? output, CancellationToken ct)
         => HeavyLock.RunAsync(
-            runner, turn, [Script(root, "stryker-sweep.sh"), .. arguments, "--output", reports], Src(root), new Dictionary<string, string> { ["TMPDIR"] = temporary }, output, ct);
+            runner,
+            turn,
+            [Script(root, "stryker-sweep.sh"), .. arguments, "--output", reports],
+            Src(root),
+            new Dictionary<string, string>(OwnOutput(root)) { ["TMPDIR"] = temporary },
+            output,
+            ct);
+
+    /// <summary>The variable that has MSBuild build outside the output every other build of the checkout writes to.</summary>
+    /// <param name="root">The checkout's top level.</param>
+    private static Dictionary<string, string> OwnOutput(string root) => new() { ["ArtifactsPath"] = Path.Combine(Src(root), ".artifacts", "mutation") };
 
     private static string Src(string root) => Path.Combine(root, "src");
 
