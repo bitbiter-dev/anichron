@@ -18,7 +18,6 @@ public sealed class LanderTests : IAsyncDisposable
         ["LAND_POLL_SECONDS"] = "0",
         ["LAND_TIMEOUT_MINUTES"] = "0",
         ["LAND_MERGE_SECONDS"] = "0",
-        ["LAND_MERGE_CALL_SECONDS"] = "120",
     };
 
     private readonly FakeGit git;
@@ -359,21 +358,13 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AMergeCallThatHangsAfterGitHubMerged_IsLandedAndCleanedUp()
+    public async Task AMergeCallWithoutAnAnswer_ThatGitHubMerged_IsLandedAndCleanedUp()
     {
-        gitHub.MergeHangs = true;
-        var landing = StartLandingAsync();
-        timeline.Watch(landing);
+        gitHub.MergeUnanswered = true;
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
-        timeline.Clock.Advance(TimeSpan.FromSeconds(119));
-        timeline.Unread.Should().BeEmpty();
-        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+        (await LandAsync()).Should().Be(0);
 
-        await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
-        (await landing).Should().Be(0);
-        Lines.Should().ContainInOrder(
-            "land: gh pr merge did not return within 120s", "land: merged PR #7");
+        Lines.Should().ContainInOrder("no answer within 120s", "land: merged PR #7");
         git.WorktreeRemoved.Should().BeTrue();
     }
 
@@ -394,14 +385,12 @@ public sealed class LanderTests : IAsyncDisposable
     public async Task AStopAfterTheMerge_MakesNoDraftOfTheMergedPr()
     {
         Draft();
-        gitHub.MergeHangs = true;
+        gitHub.MergeUnanswered = true;
         gitHub.SignalOnMerge = true;
         gitHub.OnMerge = () => gitHub.Pending[3] = int.MaxValue;
-        var landing = WatchLandingAsync();
 
-        await timeline.ExpectAsync(
-            new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"), new Finished(TaskStatus.RanToCompletion));
-        (await landing).Should().Be(3);
+        (await LandAsync()).Should().Be(3);
+
         Cancelled.Should().BeEmpty();
 
         Lines.Should().EndWith(
@@ -1679,40 +1668,6 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AMergeCallThatHangsWithoutMerging_IsTriedAgainAsUnreachable()
-    {
-        gitHub.MergeHangsUnmerged = 1;
-        var landing = WatchLandingAsync(mergeSeconds: 300);
-
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
-        timeline.Clock.Advance(TimeSpan.FromSeconds(120));
-
-        await timeline.ExpectAsync(
-            new TimerFired(TimeSpan.FromSeconds(120)), new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
-        (await landing).Should().Be(0);
-        Lines.Should().ContainInOrder(
-            "land: gh pr merge did not return within 120s",
-            "land: gh pr merge could not reach GitHub; trying again every 0s",
-            "land: merged PR #7");
-    }
-
-    [Fact]
-    public async Task AMergeCallStillHangingWhenTheWindowEnds_StopsAsUnreachable()
-    {
-        gitHub.MergeHangsUnmerged = 1;
-        var landing = WatchLandingAsync();
-
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Called("merge hangs"));
-        timeline.Clock.Advance(TimeSpan.FromSeconds(120));
-
-        await timeline.ExpectAsync(new TimerFired(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
-        (await landing).Should().Be(1);
-        Lines.Should().ContainInOrder(
-            "land: gh pr merge did not return within 120s",
-            "land: not merged, PR #7 stays ready: every check passed; run land.sh again. gh pr merge could not reach GitHub within 0s (gh's reason above).");
-    }
-
-    [Fact]
     public async Task AFailureWhilePuttingThePrBackToDraft_IsSaid()
     {
         gitHub.RunListFailures = 1;
@@ -1735,10 +1690,9 @@ public sealed class LanderTests : IAsyncDisposable
         gitHub.MergeStates[0] = "BLOCKED";
         var landing = WatchLandingAsync(mergeSeconds: 300);
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)));
         await PollsAsync(1);
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
         (await landing).Should().Be(0);
     }
 
@@ -1751,7 +1705,7 @@ public sealed class LanderTests : IAsyncDisposable
 
         await PollsAsync(1);
 
-        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(120)), new Finished(TaskStatus.RanToCompletion));
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
         (await landing).Should().Be(0);
     }
 

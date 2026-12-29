@@ -15,7 +15,8 @@ namespace Anichron.Tools;
 /// </summary>
 /// <param name="runner">Starts <c>gh</c>.</param>
 /// <param name="workingDirectory">A directory in the checkout.</param>
-internal sealed partial class GhCli(IProcessRunner runner, string workingDirectory)
+/// <param name="limit">How long a call may take before it is ended and counts as unreachable; <c>null</c> for as long as it takes.</param>
+internal sealed partial class GhCli(IProcessRunner runner, string workingDirectory, CallLimit? limit = null)
 {
     /// <summary>Reads the camelCase JSON of <c>gh</c>'s own commands.</summary>
     public static JsonSerializerOptions CamelCase => Strict(JsonNamingPolicy.CamelCase);
@@ -37,7 +38,7 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
     /// <exception cref="GitHubException">The call failed.</exception>
     public async Task<string> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        var result = await runner.RunAsync("gh", arguments, workingDirectory, ct);
+        var result = await LimitedAsync(arguments, ct);
         if (result.ExitCode == 0)
             return result.StandardOutput;
         var error = result.StandardError.TrimEnd();
@@ -128,6 +129,23 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RefuseNullItems } },
     };
 
+    private async Task<ProcessResult> LimitedAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+    {
+        if (limit is null)
+            return await runner.RunAsync("gh", arguments, workingDirectory, ct);
+
+        using var ended = new CancellationTokenSource(limit.Time, limit.Clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, ended.Token);
+        try
+        {
+            return await runner.RunAsync("gh", arguments, workingDirectory, either.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new GitHubException(Command(arguments), $"no answer within {limit.Time.TotalSeconds:0}s", unreachable: true);
+        }
+    }
+
     private static void RefuseNullItems(JsonTypeInfo type)
     {
         if (type.Kind == JsonTypeInfoKind.Enumerable)
@@ -150,6 +168,11 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         RegexOptions.IgnoreCase)]
     private static partial Regex Unreachable();
 }
+
+/// <summary>How long one <c>gh</c> call may take.</summary>
+/// <param name="Time">The time.</param>
+/// <param name="Clock">Measures it.</param>
+internal sealed record CallLimit(TimeSpan Time, TimeProvider Clock);
 
 /// <summary>A failed <c>gh</c> call; it stops the tool unless the tool handles it.</summary>
 /// <param name="command">Its first two arguments, as messages name it.</param>

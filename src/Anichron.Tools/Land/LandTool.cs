@@ -33,7 +33,8 @@ internal static class LandTool
         => RunAsync(
             arguments,
             new LandSeams(
-                new GitHubPort(new GhCli(seams.Runner, seams.WorkingDirectory)),
+                new GitHubPort(new GhCli(
+                    seams.Runner, seams.WorkingDirectory, new CallLimit(TimeSpan.FromSeconds(LandSettings.From(seams.Environment).Call), seams.Clock))),
                 new GitPort(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log)),
                 seams.Clock,
                 seams.Environment,
