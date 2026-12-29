@@ -46,6 +46,8 @@ internal static class TiffDirectory
     internal const ushort Compression = 259;
     internal const ushort SamplesPerPixel = 277;
     internal const ushort PlanarConfiguration = 284;
+    internal const ushort JpegStream = 513;
+    internal const ushort JpegStreamLength = 514;
 
     internal const uint SeparatePlanes = 2;
     private const ushort imageWidth = 256;

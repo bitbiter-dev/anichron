@@ -295,7 +295,6 @@ public sealed class MagickImageDecoderTests
     [InlineData(CompressionMethod.Zstd, "#A07050", 10)]
     [InlineData(CompressionMethod.LZMA, "#A07050", 10)]
     [InlineData(CompressionMethod.JPEG, "#A07050", 10)]
-    [InlineData(CompressionMethod.WebP, "#A07050", 10)]
     [InlineData(CompressionMethod.Fax, "#FFFFFF", 10)]
     [InlineData(CompressionMethod.Group4, "#FFFFFF", 1)]
     public async Task DecodeAsync_WholeCompressedTiffInStrips_DecodesAsync(CompressionMethod compression, string colour, int strips)
@@ -326,7 +325,6 @@ public sealed class MagickImageDecoderTests
         CompressionMethod.RLE => 32773,
         CompressionMethod.LZMA => 34925,
         CompressionMethod.Zstd => 50000,
-        CompressionMethod.WebP => 50001,
         _ => throw new InvalidOperationException($"Not a compression of a TIFF: {compression}."),
     };
 

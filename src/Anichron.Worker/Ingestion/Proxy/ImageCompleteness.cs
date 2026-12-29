@@ -6,7 +6,7 @@ internal static class ImageCompleteness
 {
     /// <summary>
     /// The most pixels a file's JPEG scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.
-    /// Also the most bytes a TIFF's strips or tiles may, which is more than any file has.
+    /// Also the most bytes a TIFF's strips or tiles may, which is more than an array can hold of a file.
     /// </summary>
     internal const ulong ScanBudget = 20 * MagickImageDecoder.PixelBudget;
 

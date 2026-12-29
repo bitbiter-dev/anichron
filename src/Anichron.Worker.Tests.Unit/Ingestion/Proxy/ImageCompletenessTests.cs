@@ -791,4 +791,39 @@ public sealed class ImageCompletenessTests
         CheckTiff(SharedBlocks(MostBlocks, BlockLength, entries)).Should().NotThrow();
         ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, BlockLength, entries), 5_000_100_000);
     }
+
+    // Five planes of 1000 strips, so the stream is gone through 5000 times. It starts the given bytes before the end of the file.
+    private static byte[] OldStyleStream(int length, uint[] lengths, uint planarConfiguration = 2)
+        => WithData(false, new byte[length], start =>
+        [
+            new(Width, Short, 8), new(Length, Short, 8000), new(Compression, Short, OldStyleJpeg), new(Samples, Short, 5),
+            new(PlanarConfiguration, Short, planarConfiguration), new(RowsPerStrip, Short, 8), new(JpegStream, Long, start),
+            .. lengths.Select(given => new Entry(JpegStreamLength, Long, given)),
+        ]);
+
+    [Theory]
+    [InlineData(new uint[] { 1_000_001 })]
+    [InlineData(new uint[] { 0 })]
+    [InlineData(new uint[] { })]
+    [InlineData(new uint[] { uint.MaxValue })]
+    public void EnsureTiff_OldStyleJpegWithPlanesAndAStream_CountsTheStreamForEveryStrip(uint[] lengths)
+        => ShouldGoThroughTooMuch(OldStyleStream(1_000_001, lengths), 5_000_005_000);
+
+    [Fact]
+    public void EnsureTiff_OldStyleJpegWithPlanesAndAStreamWithinTheBound_Passes()
+        => CheckTiff(OldStyleStream(1_000_001, [1_000_000])).Should().NotThrow();
+
+    [Fact]
+    public void EnsureTiff_OldStyleJpegWithoutPlanes_CountsItsStreamOnce()
+    {
+        var entry = new Entry(Compression, Short, OldStyleJpeg);
+
+        CheckTiff(OldStyleStream(1_000_001, [1_000_001], planarConfiguration: 1)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedBlocks(MostBlocks, BlockLength, entry, new(JpegStream, Long, 8), new(JpegStreamLength, Long, 1000)), 5_000_001_000);
+    }
+
+    [Fact]
+    public void EnsureTiff_OldStyleJpegWhoseStreamStartsAtZero_HasNone()
+        => CheckTiff(SharedBlocks(MostBlocks, BlockLength, new(Compression, Short, OldStyleJpeg), new(JpegStream, Long, 0), new(JpegStreamLength, Long, 1000)))
+            .Should().NotThrow();
 }

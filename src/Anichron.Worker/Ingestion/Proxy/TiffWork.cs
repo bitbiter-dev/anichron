@@ -1,7 +1,9 @@
 namespace Anichron.Worker.Ingestion.Proxy;
 
 /// <summary>What decoding a TIFF's strips or tiles goes through.</summary>
-/// <param name="Total">The bytes of every strip or tile, those that share their bytes included; for a JPEG the pixels of its scans when they are more.</param>
+/// <param name="Total">
+/// The bytes gone through in every strip or tile, those that share their bytes included; for a JPEG the pixels decoded when they are more.
+/// </param>
 /// <param name="LargestFrame">The pixels of the largest JPEG, which libjpeg can hold whole however small its strip is.</param>
 internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
 {
@@ -21,7 +23,7 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
         _ => new(OfBytes(tiff), 0),
     };
 
-    /// <summary>The bytes of the strips or tiles as far as the file holds them; libtiff refuses one without a length or guesses it from the picture.</summary>
+    /// <summary>The bytes of the strips or tiles as far as the file holds them. One without a length counts none: libtiff refuses it, unless it is its plane's only one.</summary>
     /// <param name="tiff">The whole file.</param>
     private static UInt128 OfBytes(ReadOnlySpan<byte> tiff)
     {
@@ -64,7 +66,7 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
 
     private static ReadOnlySpan<byte> Rest(ReadOnlySpan<byte> tiff, ulong offset) => tiff[(int)Math.Min(offset, (ulong)tiff.Length)..];
 
-    /// <summary>The bytes of a JPEG's strip or tile; all that is left of the file when it gives no length, as libtiff then guesses one.</summary>
+    /// <summary>The bytes of a JPEG; all that is left of the file when the directory gives no length, as libtiff can read that far.</summary>
     /// <param name="tiff">The whole file.</param>
     /// <param name="offset">Where it starts.</param>
     /// <param name="length">Its bytes.</param>
@@ -83,11 +85,18 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
     private static UInt128 OfOldStyleJpeg(ReadOnlySpan<byte> tiff)
     {
         var planes = OldStylePlanes(tiff);
-        if (planes == 1)
-            return OldStyleBytes(tiff, 1);
+        var (blocks, blockPixels) = planes == 1 ? (UInt128.One, UInt128.Zero) : TiffDirectory.BlocksOfAPlane(tiff);
+        blocks = UInt128.Max(blocks, 1);
+        var bytes = (planes * blocks * (ulong)OldStyleStream(tiff).Length) + OldStyleBytes(tiff, blocks);
+        return UInt128.Max(planes * blockPixels * (blocks * (blocks + 1) / 2), bytes);
+    }
 
-        var (blocks, blockPixels) = TiffDirectory.BlocksOfAPlane(tiff);
-        return UInt128.Max(planes * blockPixels * (blocks * (blocks + 1) / 2), OldStyleBytes(tiff, UInt128.Max(blocks, 1)));
+    /// <summary>The JPEG an old-style directory can name beside its strips or tiles, which libtiff goes through before them at every start.</summary>
+    /// <param name="tiff">The whole file.</param>
+    private static ReadOnlySpan<byte> OldStyleStream(ReadOnlySpan<byte> tiff)
+    {
+        var offset = TiffDirectory.First(tiff, TiffDirectory.JpegStream) ?? 0;
+        return offset == 0 ? default : Block(tiff, offset, TiffDirectory.First(tiff, TiffDirectory.JpegStreamLength) ?? 0);
     }
 
     /// <summary>The planes libtiff decodes one by one; it takes a picture that lists a single strip to have none, whatever it says of them.</summary>
@@ -104,9 +113,9 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
     {
         var blocks = TiffDirectory.Blocks(tiff);
         UInt128 bytes = 0;
-        var before = 0ul;
+        var index = 0ul;
         while (blocks.TryTake(out var offset, out var length))
-            bytes += (blocksOfAPlane - (before++ % blocksOfAPlane)) * (ulong)Block(tiff, offset, length).Length;
+            bytes += (blocksOfAPlane - (index++ % blocksOfAPlane)) * (ulong)Block(tiff, offset, length).Length;
 
         return bytes;
     }
