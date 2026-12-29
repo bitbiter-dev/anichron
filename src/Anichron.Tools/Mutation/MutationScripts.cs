@@ -11,7 +11,7 @@ internal interface IMutationScripts
     /// <exception cref="ToolStopException">The script failed, exit code 2.</exception>
     Task<IReadOnlyList<string>> TargetsAsync(string root, CancellationToken ct);
 
-    /// <summary>Runs unit tests under the heavy lock (<see cref="HeavyLock"/>), as a short turn; their exit code.</summary>
+    /// <summary>Runs unit tests under the heavy lock (<see cref="HeavyLock"/>), as a short turn, built into the mutation runs' own output; their exit code.</summary>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="project">The folder of the project whose own tests run; <c>null</c> for the whole suite.</param>
     /// <param name="output">Where their output and error go as they come, or <c>null</c> for this process's own.</param>
@@ -20,7 +20,8 @@ internal interface IMutationScripts
 
     /// <summary>
     /// Runs <c>scripts/stryker-sweep.sh</c> on <paramref name="arguments"/> under the heavy lock, with
-    /// <paramref name="temporary"/> as its <c>TMPDIR</c> and its reports in <paramref name="reports"/>; its exit code.
+    /// <paramref name="temporary"/> as its <c>TMPDIR</c> and its reports in <paramref name="reports"/>, built into the
+    /// mutation runs' own output; its exit code.
     /// </summary>
     /// <param name="root">The checkout's top level.</param>
     /// <param name="turn">How long it takes.</param>
@@ -61,7 +62,7 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
     public Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct)
     {
         string[] scope = project is null ? ["--solution", "Anichron.slnx"] : ["--project", TestSubjects.TestsOf(project)];
-        return HeavyLock.RunAsync(runner, TurnKind.Short, ["dotnet", "test", .. scope], Src(root), OwnOutput(root), output, ct);
+        return HeavyLock.RunAsync(runner, TurnKind.Short, ["dotnet", "test", .. scope], Src(root), BuildEnvironment(root), output, ct);
     }
 
     public Task<int> SweepAsync(string root, TurnKind turn, IReadOnlyList<string> arguments, string temporary, string reports, TextWriter? output, CancellationToken ct)
@@ -70,13 +71,13 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
             turn,
             [Script(root, "stryker-sweep.sh"), .. arguments, "--output", reports],
             Src(root),
-            new Dictionary<string, string>(OwnOutput(root)) { ["TMPDIR"] = temporary },
+            new Dictionary<string, string>(BuildEnvironment(root)) { ["TMPDIR"] = temporary },
             output,
             ct);
 
     /// <summary>The variable that has MSBuild build outside the output every other build of the checkout writes to.</summary>
     /// <param name="root">The checkout's top level.</param>
-    private static Dictionary<string, string> OwnOutput(string root) => new() { ["ArtifactsPath"] = Path.Combine(Src(root), ".artifacts", "mutation") };
+    private static Dictionary<string, string> BuildEnvironment(string root) => new() { ["ArtifactsPath"] = Path.Combine(Src(root), ".artifacts", "mutation") };
 
     private static string Src(string root) => Path.Combine(root, "src");
 
