@@ -10,8 +10,9 @@ namespace Anichron.Tools.Slots;
 internal sealed record LockState(MachineLock Lock, IReadOnlyList<QueuedRun> Runs)
 {
     /// <summary>
-    /// The queue of the clone's own runner, whose tickets stay in arrival order: the runs that hold a slot, then those
-    /// that wait, in the order of <see cref="TurnOrder"/>, then those that say nothing about themselves.
+    /// The lock with its runs in the order they are served: those that hold a slot, then those that wait, in the order of
+    /// <see cref="TurnOrder"/>, then those that say nothing about themselves. For the queue of the clone's own runner,
+    /// whose tickets stay in arrival order.
     /// </summary>
     /// <param name="now">The time.</param>
     public LockState AsServed(DateTimeOffset now)
