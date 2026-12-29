@@ -460,3 +460,6 @@ graphify-out/
 StrykerOutput/
 
 testbed/
+
+# What scripts/derive.sh compares or moves over a document
+.*.derived

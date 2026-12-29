@@ -22,7 +22,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
     private readonly Timeline timeline = new();
 
-    private ToolSeams Seams => new(runner, "/repo", timeline.Clock, _ => null, output, log);
+    private ToolSeams Seams => new(runner, "/repo", timeline.Clock, _ => null, output, log) { CallerGone = () => false };
 
     private Task<int> RunAsync(params string[] arguments) => ToolCommand.RunAsync(arguments, Seams, () => Signal, CancellationToken.None);
 
@@ -38,7 +38,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
         (await RunAsync(arguments)).Should().Be(2);
 
         log.ToString().Should().Be(
-            $"usage: Anichron.Tools land | mutation-changed | mutation-report | mutation-runs | ui-mutation | dod | next-work | hands-on | release-wizard | mark-ready | arch-review | verify | slots | heavy-turn [<argument>...]{Environment.NewLine}");
+            $"usage: Anichron.Tools land | mutation-changed | mutation-report | mutation-runs | ui-mutation | dod | next-work | hands-on | release-wizard | mark-ready | arch-review | verify | slots | heavy-turn | light-turn [<argument>...]{Environment.NewLine}");
         runner.Calls.Should().BeEmpty();
     }
 

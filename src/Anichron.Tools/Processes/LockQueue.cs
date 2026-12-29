@@ -7,6 +7,9 @@ namespace Anichron.Tools.Processes;
 /// <param name="Slots">How many runs hold it at once.</param>
 internal sealed record MachineLock(string Name, int Slots)
 {
+    /// <summary>The time between a waiting run's looks: how long a freed slot can stay empty.</summary>
+    public TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>One landing at a time (<c>scripts/land.sh</c>).</summary>
     public static MachineLock Land => new("land", 1);
 
@@ -72,9 +75,6 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
 {
     private readonly LockDirectory directory = new(LocksIn(gitDirectory), machineLock.Name);
 
-    /// <summary>The time between a waiting run's looks.</summary>
-    public TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(10);
-
     private static TimeSpan NoteLimit => TimeSpan.FromSeconds(5);
 
     public static string LocksIn(string gitDirectory) => Path.Combine(gitDirectory, "anichron-locks");
@@ -136,7 +136,7 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
         var own = (await seams.Processes.RunningAsync([], ct))[seams.Processes.Own];
         try
         {
-            var turn = await new QueueWait(machineLock, directory, seams, Poll, Arriving(own, kind), command).EndAsync(ct);
+            var turn = await new QueueWait(machineLock, directory, seams, Arriving(own, kind), command).EndAsync(ct);
             return await work(
                 step => NoteAsync(turn with { Step = step }, command),
                 ct);
@@ -185,7 +185,7 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
             var reading = await seams.ReadLabel(ct);
             run = run with { Labelled = reading.Labelled };
             await SayExpectingAsync(run, ct);
-            await Task.Delay(reading.NextAfter(Poll), seams.Clock, ct);
+            await Task.Delay(reading.NextAfter, seams.Clock, ct);
         }
     }
 

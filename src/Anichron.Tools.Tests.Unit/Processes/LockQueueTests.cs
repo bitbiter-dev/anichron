@@ -300,6 +300,25 @@ public sealed class LockQueueTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ALockLookedAtEverySecond_IsTakenWithinOne_AndGitHubIsAskedNoMoreOftenForIt()
+    {
+        await using var light = new QueueScene(new MachineLock("light", 1) { Poll = TimeSpan.FromSeconds(1) });
+        var first = await light.JoinAsync("first");
+        var run = await light.JoinLabelledAsync("run", LabelReading.Unread("offline"));
+        await light.AdvanceAsync(9);
+        run.LabelReads.Should().Be(1);
+        await light.AdvanceAsync(1);
+        run.LabelReads.Should().Be(2);
+
+        await first.FinishAsync();
+        await light.AdvanceAsync(0.9);
+        run.Works.Should().BeFalse();
+        await light.AdvanceAsync(0.1);
+
+        run.Works.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ACallerFromAnOlderWorktree_KeepsItsPlace_AndIsCounted()
     {
         var first = await heavy.JoinAsync("first");

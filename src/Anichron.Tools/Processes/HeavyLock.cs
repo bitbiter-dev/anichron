@@ -28,10 +28,10 @@ internal static class HeavyLock
     public static MachineLock Of(int slots) => new(name, slots);
 
     /// <summary>How the tool's lines start that say a command waits for the lock.</summary>
-    public static string Waits => $"{Tool}: {WaitingLine.Start(name)}";
+    public static string Waits => TurnTool.Waits(Tool, name);
 
     /// <summary>The tool's line that says a command that waited has the lock.</summary>
-    public static string Taken => $"{Tool}: {WaitingLine.End(name)}";
+    public static string Taken => TurnTool.Taken(Tool, name);
 
     /// <summary>
     /// Runs <paramref name="command"/> once it has the lock, and returns its exit code. The tool that waits is a
@@ -53,11 +53,10 @@ internal static class HeavyLock
         TextWriter? output,
         CancellationToken ct)
     {
-        const string dotnet = "dotnet";
-        string[] arguments = [Path.Combine(AppContext.BaseDirectory, "Anichron.Tools.dll"), Tool, .. Kinds.Where(known => known.Kind == kind).Select(known => known.Argument), .. command];
+        var arguments = TurnTool.Call(Tool, [.. Kinds.Where(known => known.Kind == kind).Select(known => known.Argument), .. command]);
         return output is null
-            ? runner.RunAttachedAsync(dotnet, arguments, workingDirectory, environment, ct)
-            : runner.StreamAsync(dotnet, arguments, workingDirectory, environment, output, ct);
+            ? runner.RunAttachedAsync(TurnTool.Program, arguments, workingDirectory, environment, ct)
+            : runner.StreamAsync(TurnTool.Program, arguments, workingDirectory, environment, output, ct);
     }
 
     /// <summary>Keeps the turns together of the commands this process runs through <see cref="RunAsync"/>, one after another.</summary>
@@ -66,7 +65,7 @@ internal static class HeavyLock
         => async (work, ct) =>
         {
             var heavy = await LockAsync(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
-            return await (await LockQueue.OpenAsync(heavy, seams, ParentProcess.WatchGone(), ct)).ExpectAsync(work, ct);
+            return await (await LockQueue.OpenAsync(heavy, seams, seams.CallerGone, ct)).ExpectAsync(work, ct);
         };
 
     /// <summary>The directory that holds a ticket, a symlink with a number for a name, of each command that has the lock or waits for it.</summary>
