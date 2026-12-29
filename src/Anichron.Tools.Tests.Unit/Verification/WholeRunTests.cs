@@ -311,6 +311,30 @@ public sealed class WholeRunTests : IAsyncLifetime
         Record()["checks"]!.AsArray().Select(check => $"{check!["name"]} {check["waited"]} {check["seconds"]} {check["exitCode"]}")
             .Should().BeEquivalentTo("build 0 5 ", "lint 5 0 ", "docs 0 5 ");
         scene.Ran.Should().HaveCount(3);
+        scene.Log.ToString().Should().NotContain("has gone");
+    }
+
+    [Fact]
+    public async Task AFailuresOnlyLine_IsPrinted_ThoughNothingEndsIt()
+    {
+        scene.Write("ui/a.ts");
+        scene.Answers["eslint"] = () => Printed("no config", 2);
+
+        await scene.VerifyAsync();
+
+        Output.Should().Contain("FAILED lint (0 s), exit 2:\nno config\n");
+    }
+
+    [Fact]
+    public async Task ACheckWithoutASlotThatIsNotInstalled_SaysSoAsItsOwnOutput()
+    {
+        scene.Write("README.md");
+        scene.Answers["docs-guard"] = VerifyScene.Missing;
+
+        await scene.VerifyAsync();
+
+        Output.Should().Contain("FAILED docs (0 s), exit 127:\ncannot start docs-guard: ");
+        scene.Log.ToString().Should().BeEmpty();
     }
 
     [Fact]
@@ -336,6 +360,7 @@ public sealed class WholeRunTests : IAsyncLifetime
     [InlineData("README.md", false)]
     public async Task TheTimeTheBranchsWorkBegan_IsKeptBeforeALightCheckAsksForItsSlot(string changed, bool kept)
     {
+        scene.Write("README.md");
         scene.Write(changed);
 
         await scene.VerifyAsync();
