@@ -1267,6 +1267,21 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ASignalBeforeTheNewRunOfAPassedHeadIsListed_MakesThePrADraft()
+    {
+        git.PushedAlready();
+        gitHub.Passed();
+        gitHub.MergeStates.Clear();
+        gitHub.MergeStates.AddRange(["BEHIND", "CLEAN"]);
+        gitHub.SignalOnReady = true;
+
+        (await LandAsync()).Should().Be(Dispatched.SignalCode);
+
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. land.sh was stopped by a signal.");
+        gitHub.IsDraft.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task APassedHeadWithANewCommitToPush_IsNotMergedOnThatPass()
     {
         gitHub.Passed();
