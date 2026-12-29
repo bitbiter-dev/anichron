@@ -74,6 +74,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A sideways drag on the bottom bar's pill (`src/app/tab-swipe.ts`) moves it with the finger. The release settles it under the nearest tab, or the next one on a flick, and goes there as a tap would.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
 - **Selection controls** (`SelectControls.tsx`): text buttons at the right of a row right above the thumbnails; in Hidden the row lies over the first section heading's line. While selecting it sticks at the top, below the status bar (`--select-row-top`, `bars.css`), on the page colour, which covers that heading, still read by a screen reader, and the thumbnails passing below.
+  - Once stuck it is `fixed` (`use-stuck.ts`), so iOS's overscroll at the end of the page can't carry it away.
   - Over a list the selection emptied, the row holds only Cancel.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it goes to the screen's first entry and replaces that with the parent. So the return button, Android's back button and Safari's edge swipe agree.
   - Entries with one pathname are one screen.

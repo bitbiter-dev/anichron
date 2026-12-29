@@ -16,7 +16,7 @@ import { badgesOf } from './users';
 export function NewUserPage() {
   const screen = useNewUser();
   return (
-    <main className="flex flex-col gap-8 p-4">
+    <main className="flex flex-col gap-8 p-4 pt-8">
       <Backdrop />
       <NewUserForm form={screen.form} />
       {screen.created && <Created user={screen.created} done={screen.done} />}

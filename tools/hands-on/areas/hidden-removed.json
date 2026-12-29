@@ -21,7 +21,8 @@
       "checks": [
         { "id": "hidden-removed.drag-scrolls", "see": "The page scrolls with the drag, and every thumbnail passed is selected." },
         { "id": "hidden-removed.drag-scrolls-up", "see": "Upwards it scrolls from just below Select all and Cancel, which stay at the top of the screen with nothing above them." },
-        { "id": "hidden-removed.drag-touch-scroll", "see": "Touch scrolling doesn't fight the selection." }
+        { "id": "hidden-removed.drag-touch-scroll", "see": "Touch scrolling doesn't fight the selection." },
+        { "id": "hidden-removed.overscroll", "see": "Pulled past the end of the list, the page springs back and Select all and Cancel stay in place throughout.", "refs": ["#1528"] }
       ]
     },
     {

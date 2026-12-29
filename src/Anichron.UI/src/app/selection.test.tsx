@@ -514,15 +514,16 @@ describe.each(screens)(
       renderApp(path);
       const title = await heading();
       const row = title.parentElement?.nextElementSibling as HTMLElement;
-      expect(row).toBeEmptyDOMElement();
+      expect(row).toHaveTextContent(/^$/);
+      expect(within(row).queryByRole('button')).toBeNull();
 
       answer.release();
       await screen.findByRole('button', { name: 'Select' });
 
-      expect(selectRow()).toBe(row);
+      expect(selectRow().parentElement).toBe(row);
       expect(row).not.toHaveAttribute('data-selecting');
       await startSelecting();
-      expect(selectRow()).toBe(row);
+      expect(selectRow().parentElement).toBe(row);
       expect(row).toHaveAttribute('data-selecting', 'true');
     });
   },
