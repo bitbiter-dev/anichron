@@ -52,6 +52,13 @@ public sealed class ApiServiceRegistrationTests
         return services;
     }
 
+    private static ServiceCollection EveryArea()
+    {
+        var services = AuthServices();
+        services.AddMediaServices().AddStorageConfigServices();
+        return services;
+    }
+
     [Fact]
     public void AddApiSurface_SetsTheApiJsonOptions()
     {
@@ -103,8 +110,8 @@ public sealed class ApiServiceRegistrationTests
 
     [Theory]
     [MemberData(nameof(TypedRegistrations))]
-    public void AddAuthServices_RegistersTheImplementationWithItsLifetime(Type service, Type implementation, ServiceLifetime lifetime)
-        => AuthServices().Should().ContainSingle(d => d.ServiceType == service)
+    public void EachArea_RegistersTheImplementationWithItsLifetime(Type service, Type implementation, ServiceLifetime lifetime)
+        => EveryArea().Should().ContainSingle(d => d.ServiceType == service)
             .Which.Should().Match<ServiceDescriptor>(d => d.ImplementationType == implementation && d.Lifetime == lifetime);
 
     [Fact]
@@ -117,9 +124,9 @@ public sealed class ApiServiceRegistrationTests
     }
 
     [Fact]
-    public void AddAuthServices_UsesTheServersTimeZone()
+    public void AddMediaServices_UsesTheServersTimeZone()
     {
-        using var provider = AuthServices().BuildServiceProvider();
+        using var provider = EveryArea().BuildServiceProvider();
 
         provider.GetRequiredService<DateTimeZone>().Should().BeSameAs(DateTimeZoneProviders.Tzdb.GetSystemDefault());
     }
