@@ -2,10 +2,10 @@ using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Land;
 
-/// <summary>Runs <paramref name="work"/> once it has the <c>land</c> lock, and leaves the queue last.</summary>
+/// <summary>Runs <paramref name="work"/>, which says each step, once it has the <c>land</c> lock, and leaves the queue last.</summary>
 /// <param name="work">The landing.</param>
 /// <param name="ct">A signal; it ends the wait, and the landing as the landing takes it.</param>
-internal delegate Task<int> InLandTurn(Func<CancellationToken, Task<int>> work, CancellationToken ct);
+internal delegate Task<int> InLandTurn(Func<NoteStep, CancellationToken, Task<int>> work, CancellationToken ct);
 
 /// <summary>What landing runs against.</summary>
 /// <param name="GitHub">GitHub, through <c>gh</c>.</param>
@@ -63,10 +63,10 @@ internal static class LandTool
         await Preflight.PullRequestAsync(seams.GitHub, seams.Git, await Preflight.BranchAsync(seams.Git, ct), ct);
         return 0;
 
-        async Task<int> LandAsync(CancellationToken token)
+        async Task<int> LandAsync(NoteStep note, CancellationToken token)
         {
             var branch = await Preflight.BranchAsync(seams.Git, token);
-            return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, seams.Say, seams.Log).LandAsync(token);
+            return await new Lander(seams.GitHub, seams.Git, seams.Clock, seams.EnterDirectory, settings, branch, note, seams.Say, seams.Log).LandAsync(token);
         }
     }
 }

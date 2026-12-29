@@ -7,6 +7,31 @@ namespace Anichron.Worker.Ingestion.Proxy;
 /// <param name="Bytes">What they take at the file's own sample size.</param>
 internal readonly record struct HeldBlock(ulong Pixels, UInt128 Bytes);
 
+/// <summary>Where a TIFF's strips or tiles are, in the order the directory lists them.</summary>
+/// <param name="offsets">Their offsets.</param>
+/// <param name="offsetSize">The bytes of each offset.</param>
+/// <param name="lengths">Their lengths.</param>
+/// <param name="lengthSize">The bytes of each length.</param>
+/// <param name="bigEndian">The byte order.</param>
+internal ref struct TiffBlocks(ReadOnlySpan<byte> offsets, uint offsetSize, ReadOnlySpan<byte> lengths, uint lengthSize, bool bigEndian)
+{
+    private ReadOnlySpan<byte> offsets = offsets;
+    private ReadOnlySpan<byte> lengths = lengths;
+
+    /// <summary>Takes the next strip or tile; false when none is left.</summary>
+    /// <param name="offset">Where it starts.</param>
+    /// <param name="length">Its bytes; 0 when the directory gives none.</param>
+    public bool TryTake(out ulong offset, out ulong length)
+    {
+        offset = TiffDirectory.Number(offsets, offsetSize, bigEndian);
+        length = TiffDirectory.Number(lengths, lengthSize, bigEndian);
+        var isTaken = !offsets.IsEmpty;
+        offsets = TiffDirectory.From(offsets, offsetSize);
+        lengths = TiffDirectory.From(lengths, lengthSize);
+        return isTaken;
+    }
+}
+
 /// <summary>What the directory of a TIFF's first picture says of its tiles and strips: what the decoder must hold, and where the tiles' data ends.</summary>
 internal static class TiffDirectory
 {
@@ -18,16 +43,18 @@ internal static class TiffDirectory
 
     internal const int EntryLength = 12;
 
-    private const uint separatePlanes = 2;
+    internal const ushort Compression = 259;
+    internal const ushort SamplesPerPixel = 277;
+    internal const ushort PlanarConfiguration = 284;
+
+    internal const uint SeparatePlanes = 2;
     private const ushort imageWidth = 256;
     private const ushort imageLength = 257;
     private const ushort bitsPerSample = 258;
     private const ushort stripOffsets = 273;
     private const ushort orientation = 274;
-    private const ushort samplesPerPixel = 277;
     private const ushort rowsPerStrip = 278;
     private const ushort stripByteCounts = 279;
-    private const ushort planarConfiguration = 284;
     private const ushort tileWidth = 322;
     private const ushort tileLength = 323;
     private const ushort tileOffsets = 324;
@@ -40,7 +67,7 @@ internal static class TiffDirectory
     /// </exception>
     public static ulong TilePixels(ReadOnlySpan<byte> tiff)
     {
-        var samples = Largest(tiff, samplesPerPixel) ?? 1;
+        var samples = Largest(tiff, SamplesPerPixel) ?? 1;
         if (samples > SampleLimit)
             throw new UnreadableImageException($"The TIFF has {samples} samples per pixel, more than the {SampleLimit} the Worker decodes.");
 
@@ -59,7 +86,7 @@ internal static class TiffDirectory
         var isTiled = width is not null || length is not null;
         var pixels = isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff);
         var bytesPerSample = ((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8;
-        return new(pixels, (UInt128)pixels * (Largest(tiff, samplesPerPixel) ?? 1) * bytesPerSample);
+        return new(pixels, (UInt128)pixels * (Largest(tiff, SamplesPerPixel) ?? 1) * bytesPerSample);
     }
 
     /// <summary>The orientation the first directory gives; null when it gives none or the bytes are no TIFF.</summary>
@@ -75,16 +102,10 @@ internal static class TiffDirectory
         if (FirstEntry(tiff, tileWidth).IsEmpty && FirstEntry(tiff, tileLength).IsEmpty)
             return 0;
 
-        var bigEndian = IsBigEndian(tiff);
-        var offsets = TileNumbers(tiff, tileOffsets, stripOffsets, out var offsetSize);
-        var byteCounts = TileNumbers(tiff, tileByteCounts, stripByteCounts, out var byteCountSize);
+        var blocks = Blocks(tiff);
         UInt128 end = 0;
-        for (var left = TileCount(tiff); left > 0 && !offsets.IsEmpty; left--)
-        {
-            end = UInt128.Max(end, (UInt128)Number(offsets, offsetSize, bigEndian) + Number(byteCounts, byteCountSize, bigEndian));
-            offsets = From(offsets, offsetSize);
-            byteCounts = From(byteCounts, byteCountSize);
-        }
+        for (var left = TileCount(tiff); left > 0 && blocks.TryTake(out var offset, out var length); left--)
+            end = UInt128.Max(end, (UInt128)offset + length);
 
         return end;
     }
@@ -93,7 +114,7 @@ internal static class TiffDirectory
     /// <param name="tiff">The whole file.</param>
     private static UInt128 TileCount(ReadOnlySpan<byte> tiff)
     {
-        var planes = Largest(tiff, planarConfiguration) == separatePlanes ? Largest(tiff, samplesPerPixel) ?? 1 : 1;
+        var planes = Largest(tiff, PlanarConfiguration) == SeparatePlanes ? Largest(tiff, SamplesPerPixel) ?? 1 : 1;
         return (UInt128)TilesAlong(tiff, imageWidth, tileWidth) * TilesAlong(tiff, imageLength, tileLength) * planes;
     }
 
@@ -103,22 +124,72 @@ internal static class TiffDirectory
         return ((Largest(tiff, pictureSide) ?? uint.MaxValue) + (ulong)tile - 1) / tile;
     }
 
-    /// <summary>The numbers a tag has for each tile, under the strips' tag when the tiles' is missing, as libtiff reads both.</summary>
+    /// <summary>The strips or tiles the directory lists, any it has too many included.</summary>
+    /// <param name="tiff">The whole file.</param>
+    public static TiffBlocks Blocks(ReadOnlySpan<byte> tiff)
+    {
+        var offsets = BlockNumbers(tiff, tileOffsets, stripOffsets, out var offsetSize);
+        var lengths = BlockNumbers(tiff, tileByteCounts, stripByteCounts, out var lengthSize);
+        return new(offsets, offsetSize, lengths, lengthSize, IsBigEndian(tiff));
+    }
+
+    /// <summary>How many strips or tiles each plane of the picture has, and the pixels of each.</summary>
+    /// <param name="tiff">The whole file.</param>
+    public static (UInt128 Count, UInt128 Pixels) BlocksOfAPlane(ReadOnlySpan<byte> tiff)
+    {
+        var width = First(tiff, imageWidth) ?? 0;
+        var length = First(tiff, imageLength) ?? 0;
+        var blockWidth = First(tiff, tileWidth) ?? width;
+        var blockLength = First(tiff, tileLength) ?? Math.Min(First(tiff, rowsPerStrip) ?? length, length);
+        return (BlocksAlong(width, blockWidth) * BlocksAlong(length, blockLength), (UInt128)blockWidth * blockLength);
+    }
+
+    /// <summary>Whether the strips' tags hold one offset and one length.</summary>
+    /// <param name="tiff">The whole file.</param>
+    public static bool ListsOneStrip(ReadOnlySpan<byte> tiff) => ValueCount(tiff, stripOffsets) == 1 && ValueCount(tiff, stripByteCounts) == 1;
+
+    private static uint ValueCount(ReadOnlySpan<byte> tiff, ushort wanted) => UInt32(From(FirstEntry(tiff, wanted), 4), IsBigEndian(tiff));
+
+    private static UInt128 BlocksAlong(ulong pictureSide, ulong blockSide)
+        => blockSide == 0 ? 0 : ((UInt128)pictureSide + blockSide - 1) / blockSide;
+
+    /// <summary>The first value of a tag's first entry, the one libtiff reads; null when the directory has no such tag.</summary>
+    /// <param name="tiff">The whole file.</param>
+    /// <param name="wanted">The tag.</param>
+    public static ulong? First(ReadOnlySpan<byte> tiff, ushort wanted)
+    {
+        var entry = FirstEntry(tiff, wanted);
+        if (entry.IsEmpty)
+            return null;
+
+        var bigEndian = IsBigEndian(tiff);
+        var size = SizeOf(entry, bigEndian);
+        return Number(Values(tiff, entry, size, bigEndian), size, bigEndian);
+    }
+
+    /// <summary>The numbers a tag has for each strip or tile. The strips' tag and the tiles' mean the same to libtiff, and the later one counts.</summary>
     /// <param name="tiff">The whole file.</param>
     /// <param name="tileTag">The tiles' tag.</param>
     /// <param name="stripTag">The strips' tag.</param>
     /// <param name="size">The bytes of each number.</param>
-    private static ReadOnlySpan<byte> TileNumbers(ReadOnlySpan<byte> tiff, ushort tileTag, ushort stripTag, out uint size)
+    private static ReadOnlySpan<byte> BlockNumbers(ReadOnlySpan<byte> tiff, ushort tileTag, ushort stripTag, out uint size)
     {
         var bigEndian = IsBigEndian(tiff);
-        var entry = FirstEntry(tiff, tileTag);
-        if (entry.IsEmpty)
-            entry = FirstEntry(tiff, stripTag);
+        var entries = Entries(tiff);
+        var after = Math.Min(BytesAfter(entries, tileTag, bigEndian), BytesAfter(entries, stripTag, bigEndian));
+        var entry = after == int.MaxValue ? default : entries[^(after + EntryLength)..];
 
         size = SizeOf(entry, bigEndian);
         var values = Values(tiff, entry, size, bigEndian);
         return values[..(int)Math.Min((ulong)UInt32(From(entry, 4), bigEndian) * size, (ulong)values.Length)];
     }
+
+    /// <summary>The bytes of the entries after a tag's first; the largest number when there is no such tag.</summary>
+    /// <param name="entries">The directory's entries.</param>
+    /// <param name="wanted">The tag.</param>
+    /// <param name="bigEndian">The byte order.</param>
+    private static int BytesAfter(ReadOnlySpan<byte> entries, ushort wanted, bool bigEndian)
+        => TryTake(ref entries, wanted, bigEndian, out _) ? entries.Length : int.MaxValue;
 
     /// <summary>The pixels of a tile as Magick holds it: at least as wide as the picture.</summary>
     /// <param name="tiff">The whole file.</param>
@@ -205,16 +276,16 @@ internal static class TiffDirectory
         return false;
     }
 
-    /// <summary>The bytes of each of an entry's values; 0 for a type that holds no offset, count or size.</summary>
+    /// <summary>The bytes of each of an entry's values, signed ones and directory offsets included, which libtiff reads too; 0 for a type that holds no offset, count or size.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="bigEndian">The byte order.</param>
     private static uint SizeOf(ReadOnlySpan<byte> entry, bool bigEndian)
         => UInt16(From(entry, 2), bigEndian) switch
         {
-            1 => sizeof(byte),
-            3 => sizeof(ushort),
-            4 => sizeof(uint),
-            16 => sizeof(ulong),
+            1 or 6 => sizeof(byte),
+            3 or 8 => sizeof(ushort),
+            4 or 9 or 13 => sizeof(uint),
+            16 or 17 or 18 => sizeof(ulong),
             _ => 0,
         };
 
@@ -229,7 +300,7 @@ internal static class TiffDirectory
         return (ulong)UInt32(From(entry, 4), bigEndian) * size > sizeof(uint) ? From(tiff, UInt32(values, bigEndian)) : values;
     }
 
-    private static ulong Number(ReadOnlySpan<byte> bytes, uint size, bool bigEndian)
+    internal static ulong Number(ReadOnlySpan<byte> bytes, uint size, bool bigEndian)
         => size switch
         {
             sizeof(byte) => bytes.IsEmpty ? 0u : bytes[0],

@@ -33,13 +33,13 @@
       ]
     },
     {
-      "do": "Choose Deutsch under Language.",
+      "do": "Choose Deutsch under Language, then System again.",
       "checks": [
         { "id": "settings.language-picker", "see": "The device's own picker opens, the wheel on iPhone and a list on Android, and choosing closes it.", "devices": ["phones", "laptop"], "refs": ["#1007"] }
       ]
     },
     {
-      "do": "In Deutsch, walk every screen.",
+      "do": "Choose Deutsch under Language, walk every screen, then choose System again.",
       "devices": ["laptop"],
       "refs": ["#774"],
       "checks": [
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "do": "Choose Deutsch (Schweiz) under Language and walk a few screens.",
+      "do": "Choose Deutsch (Schweiz) under Language, walk a few screens, then choose System again.",
       "devices": ["laptop"],
       "refs": ["#774"],
       "checks": [

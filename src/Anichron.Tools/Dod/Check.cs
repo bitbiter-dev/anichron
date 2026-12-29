@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Dod;
 
-/// <summary><c>scripts/dod.sh check</c>: the gated rows, the trigger table, the Rule pointers and the scripts the gate area calls agree at HEAD.</summary>
+/// <summary><c>scripts/dod.sh check</c>: the gated rows, the trigger table, the Rule pointers and the scripts the gate area calls agree in the working tree.</summary>
 /// <param name="git">The repository.</param>
 /// <param name="output">Where the violations go.</param>
 internal sealed partial class Check(IDodGit git, TextWriter output)
@@ -11,10 +11,9 @@ internal sealed partial class Check(IDodGit git, TextWriter output)
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
-        var head = await git.HeadAsync(ct);
-        var rows = Definition.GatedRows(await Definition.RequiredAsync(git, head, Definition.Path, ct));
-        var table = TriggerTable.Parse(await Definition.RequiredAsync(git, head, Definition.TriggersPath, ct));
-        var sections = new RuleSections(git, head);
+        var rows = Definition.GatedRows(await Definition.RequiredAsync(git, IDodGit.WorkingTree, Definition.Path, ct));
+        var table = TriggerTable.Parse(await Definition.RequiredAsync(git, IDodGit.WorkingTree, Definition.TriggersPath, ct));
+        var sections = new RuleSections(git, IDodGit.WorkingTree);
 
         var violations = new List<string>();
         var ids = rows.Select(row => row.Id).ToHashSet();
@@ -30,7 +29,7 @@ internal sealed partial class Check(IDodGit git, TextWriter output)
                 .Select(resolved => $"{row.Id}: the Rule pointer {resolved.Source.Text} does not resolve"));
         }
 
-        violations.AddRange(await UngatedCallsAsync(head, table, ct));
+        violations.AddRange(await UngatedCallsAsync(table, ct));
 
         foreach (var violation in violations)
             await output.WriteLineAsync(violation.AsMemory(), ct);
@@ -38,20 +37,19 @@ internal sealed partial class Check(IDodGit git, TextWriter output)
     }
 
     /// <summary>Each script outside the gate area that a gated file, prose aside, names, with the first such file.</summary>
-    /// <param name="head">HEAD.</param>
-    /// <param name="table">The trigger table at HEAD.</param>
+    /// <param name="table">The trigger table.</param>
     /// <param name="ct">A signal.</param>
-    private async Task<List<string>> UngatedCallsAsync(string head, TriggerTable table, CancellationToken ct)
+    private async Task<List<string>> UngatedCallsAsync(TriggerTable table, CancellationToken ct)
     {
         if (!table.HasArea(gate))
             return [$"area {gate}: not in {Definition.TriggersPath}"];
 
-        var files = await git.ListAsync(head, ".", ct);
+        var files = await git.ListAsync(IDodGit.WorkingTree, ".", ct);
         var ungated = files.Where(path => Script().IsMatch(path) && !table.InArea(gate, path)).ToList();
         var violations = new List<string>();
         foreach (var caller in files.Where(path => table.InArea(gate, path) && !table.IgnoresLines(path)))
         {
-            var text = await Definition.RequiredAsync(git, head, caller, ct);
+            var text = await Definition.RequiredAsync(git, IDodGit.WorkingTree, caller, ct);
             foreach (var script in ungated.Where(script => NamesScript(text, script)).ToList())
             {
                 violations.Add($"{script}: {caller} calls it, but it is not in area {gate}");

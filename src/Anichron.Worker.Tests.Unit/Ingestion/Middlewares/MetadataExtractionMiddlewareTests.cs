@@ -7,9 +7,10 @@ using Anichron.Worker.Tests.Unit.TestDoubles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
-using System.Buffers.Binary;
 using System.IO.Abstractions.TestingHelpers;
 using System.Text;
+using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
+using static Anichron.Worker.Tests.Unit.Ingestion.QuickTimeFiles;
 using ErrorMetric = ImageMagick.ErrorMetric;
 using ExifProfile = ImageMagick.ExifProfile;
 using ExifTag = ImageMagick.ExifTag;
@@ -425,75 +426,35 @@ public sealed class MetadataExtractionMiddlewareTests
     public async Task InvokeAsync_PhotoItemWithAnAppleCreationDate_IsNotDatedByItAsync()
         => (await ExtractFromAsync(Fixture(AppleCreationDateMov), MediaType.Image)).Recorded.Should().BeNull();
 
-    private static byte[] Atom(uint type, params byte[][] body)
-    {
-        var content = body.SelectMany(part => part).ToArray();
-        var atom = new byte[8 + content.Length];
-        BinaryPrimitives.WriteUInt32BigEndian(atom, (uint)atom.Length);
-        BinaryPrimitives.WriteUInt32BigEndian(atom.AsSpan(4), type);
-        content.CopyTo(atom, 8);
-        return atom;
-    }
-
-    private static byte[] Atom(string type, params byte[][] body) => Atom(BinaryPrimitives.ReadUInt32BigEndian(Encoding.ASCII.GetBytes(type)), body);
-
-    private static byte[] UInt32(uint value)
-    {
-        var bytes = new byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
-        return bytes;
-    }
-
-    private static byte[] Utf8(string value) => Encoding.UTF8.GetBytes(value);
-
-    // Created 2026-10-30 06:10:41Z, a duration of 4 s.
-    private static byte[] MovieHeader(uint timeScale = 1000, uint duration = 4000)
-        => Atom("mvhd", new byte[4], UInt32(3_876_185_441), UInt32(3_876_185_441), UInt32(timeScale), UInt32(duration), new byte[80]);
-
-    // The same, with 64-bit times.
-    private static byte[] LongMovieHeader(uint timeScale, uint durationHigh, uint durationLow)
-        => Atom("mvhd", UInt32(0x01000000), UInt32(0), UInt32(3_876_185_441), UInt32(0), UInt32(3_876_185_441),
-            UInt32(timeScale), UInt32(durationHigh), UInt32(durationLow), new byte[80]);
-
-    private static byte[] Keys(params string[] keys)
-        => Atom("keys", [new byte[4], UInt32((uint)keys.Length), .. keys.Select(key => Atom("mdta", Utf8(key)))]);
-
-    private static byte[] Item(uint keyIndex, string value) => Atom(keyIndex, Atom("data", UInt32(1), new byte[4], Utf8(value)));
-
-    private static byte[] QuickTime(params byte[][] moovAfterTheHeader)
-        => QuickTimeWith(MovieHeader(), moovAfterTheHeader);
-
-    private static byte[] QuickTimeWith(byte[] movieHeader, params byte[][] moovAfterTheHeader)
-        => [.. Atom("ftyp", Utf8("qt  "), new byte[4], Utf8("qt  ")), .. Atom("moov", [movieHeader, .. moovAfterTheHeader])];
-
-    private const string CreationDateKey = "com.apple.quicktime.creationdate";
-
     private static Task<ExtractedMedia> ExtractVideoAsync(byte[] file) => ExtractFromAsync(file, MediaType.Video);
 
     [Fact]
     public async Task InvokeAsync_HandBuiltAppleCreationDate_DatesTheVideoAsync()
-        => (await ExtractVideoAsync(QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00"))))))
+        => (await ExtractVideoAsync(QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, "2026-10-30T19:10:45+13:00"))))))
             .Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
 
     [Fact]
     public async Task InvokeAsync_AppleCreationDateAfterOtherKeys_DatesTheVideoAsync()
-        => (await ExtractVideoAsync(QuickTime(Atom("meta",
+        => (await ExtractVideoAsync(QuickTime(Box("meta",
                 Keys("com.apple.quicktime.make", CreationDateKey),
-                Atom("ilst", Item(1, "Apple"), Item(2, "2026-10-30T19:10:45+13:00"))))))
+                Box("ilst", Item(1, "Apple"), Item(2, "2026-10-30T19:10:45+13:00"))))))
             .Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
 
     public static TheoryData<string, byte[]> VideosWithoutAnAppleCreationDate => new()
     {
         { "no meta", QuickTime() },
-        { "no creation-date key", QuickTime(Atom("meta", Keys("com.apple.quicktime.make"), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
-        { "the key without an item", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst"))) },
-        { "the key in another meta child", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("free", Item(1, "2026-10-30T19:10:45+13:00")))) },
-        { "the key outside meta", QuickTime(Atom("udta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
-        { "an empty data atom", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data"))))) },
-        { "an implicit type", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Atom(1, Atom("data", UInt32(0), new byte[4], Utf8("2026-10-30T19:10:45+13:00")))))) },
-        { "a date without an offset", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30T19:10:45")))) },
-        { "a time alone", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "12:30")))) },
-        { "a date alone", QuickTime(Atom("meta", Keys(CreationDateKey), Atom("ilst", Item(1, "2026-10-30")))) },
+        { "no creation-date key", QuickTime(Box("meta", Keys("com.apple.quicktime.make"), Box("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
+        { "the key without an item", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst"))) },
+        { "the key in another meta child", QuickTime(Box("meta", Keys(CreationDateKey), Box("free", Item(1, "2026-10-30T19:10:45+13:00")))) },
+        { "the key outside meta", QuickTime(Box("udta", Keys(CreationDateKey), Box("ilst", Item(1, "2026-10-30T19:10:45+13:00")))) },
+        { "an empty data atom", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, Box("data"))))) },
+        { "an implicit type", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, Data("2026-10-30T19:10:45+13:00", type: 0))))) },
+        { "a date without an offset", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, "2026-10-30T19:10:45")))) },
+        { "a time alone", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, "12:30")))) },
+        { "no date at all", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, "garbage")))) },
+        { "an empty text", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, "")))) },
+        { "a picture for a date", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, Data("2026-10-30T19:10:45+13:00", type: 13))))) },
+        { "a date alone", QuickTime(Box("meta", Keys(CreationDateKey), Box("ilst", Item(1, "2026-10-30")))) },
     };
 
     [Theory]

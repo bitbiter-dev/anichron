@@ -31,7 +31,25 @@ internal static class VerificationTool
         string[] targets = [.. own.Where(argument => argument != "--fix")];
         if (targets.FirstOrDefault(target => target.StartsWith('-')) is { } unknown)
             throw new ToolStopException($"unknown option {unknown}; a flag of the check's own command goes after --", 2);
-        var call = CheckCall.Of(check, own.Contains("--fix"), targets, flags, root, seams.WorkingDirectory);
-        return await runner.RecordAsync(false, async () => (await runner.CheckAsync(check.Name, call, null, ct)).ExitCode!.Value, ct);
+        IReadOnlyList<string[]> runs = check.Targets == Targets.Project && targets.Length > 0 ? [.. targets.Select(target => new[] { target })] : [targets];
+        CheckCall[] calls = [.. runs.Select(run => CheckCall.Of(check, own.Contains("--fix"), run, flags, root, seams.WorkingDirectory))];
+        return await runner.RecordAsync(false, () => EachAsync(runner, check.Name, calls, ct), ct);
+    }
+
+    /// <summary>Runs every call and returns the first exit code that is no success, or 0.</summary>
+    /// <param name="runner">Runs them.</param>
+    /// <param name="name">The check.</param>
+    /// <param name="calls">Its runs.</param>
+    /// <param name="ct">A signal.</param>
+    private static async Task<int> EachAsync(CheckRunner runner, string name, IReadOnlyList<CheckCall> calls, CancellationToken ct)
+    {
+        var failed = 0;
+        foreach (var call in calls)
+        {
+            var exitCode = (await runner.CheckAsync(name, call, null, ct)).ExitCode!.Value;
+            failed = failed == 0 ? exitCode : failed;
+        }
+
+        return failed;
     }
 }

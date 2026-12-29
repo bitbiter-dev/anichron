@@ -2,37 +2,26 @@ using Anichron.Tools.Terminal;
 
 namespace Anichron.Tools.HandsOn;
 
-/// <summary>What <c>verify</c> was given.</summary>
-/// <param name="Report">The report whose findings are asked again; <c>null</c> for the picked device's latest run.</param>
-/// <param name="All">Whether a finding is asked whatever became of its issue.</param>
-internal sealed record VerifyRequest(string? Report, bool All);
-
-/// <summary>Findings to ask again.</summary>
-/// <param name="Continued">The report that asks them already; <c>null</c> to start one.</param>
-/// <param name="Run">What a started one says of its run.</param>
-/// <param name="Legs">What it asks, in order.</param>
-internal sealed record VerifyPlan(RunReport? Continued, RunDetails Run, IReadOnlyList<Leg> Legs);
-
 /// <summary>
 /// Chooses the findings of a report that are asked again (<see cref="FindingSorter"/>), and lists the others. An unfinished
 /// report that verifies the same one is continued, with what it answered.
 /// </summary>
-/// <param name="checklist">The checks as they are now.</param>
-/// <param name="reports">The reports.</param>
-/// <param name="prompts">What it asks and says.</param>
-/// <param name="preflight">Gets the testbed ready.</param>
-/// <param name="seams">GitHub, git, and the terminal they may ask at.</param>
-internal sealed class Verification(Checklist checklist, ReportFolder reports, Prompts prompts, TestbedPreflight preflight, WizardSeams seams)
+/// <param name="request">What was given.</param>
+/// <param name="tools">What it works with.</param>
+internal sealed class Verification(VerifyRequest request, PlanTools tools) : IRunPlanner
 {
-    /// <summary>Plans the run; <c>null</c> when nothing is asked again.</summary>
-    /// <param name="request">What was given.</param>
-    /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">There is no such report, or the testbed or GitHub is not ready.</exception>
-    public async Task<VerifyPlan?> PlanAsync(VerifyRequest request, CancellationToken ct)
+    private readonly Checklist checklist = tools.Checklist;
+    private readonly Prompts prompts = tools.Prompts;
+
+    public RunReport? Resumable { get; private set; }
+
+    public string ArgumentsToResume => $" verify {Path.Combine(Resumable!.Folder, Resumable.Verifies!)}{(request.All ? " --all" : "")}";
+
+    public async Task<RunPlan?> PlanAsync(CancellationToken ct)
     {
         var (device, verified) = request.Report is { } path ? Named(path) : await LatestAsync(ct);
         var name = Path.GetFileName(verified.Path);
-        var all = reports.Of(device.Id);
+        var all = tools.Reports.Of(device.Id);
         var continued = all.LastOrDefault(report => !report.IsFinished && report.Verifies == name);
         var findings = Finding.Of(verified, [.. all.Where(report => report != continued)]);
         if (findings.Count == 0)
@@ -41,15 +30,16 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
             return null;
         }
 
-        var build = continued is null ? await preflight.NewRunAsync(ct) : await preflight.ResumeAsync(continued.Build, ct);
-        var sorted = await seams.Keys.LendAsync(() => new FindingSorter(seams.GitHub, seams.Git, build).SortAsync(findings, request.All, ct));
+        var build = continued is null ? await tools.Preflight.NewRunAsync(ct) : await tools.Preflight.ResumeAsync(continued.Build, ct);
+        var sorted = await tools.Seams.Keys.LendAsync(() => new FindingSorter(tools.Seams.GitHub, tools.Seams.Git, build).SortAsync(findings, request.All, ct));
         var answered = continued?.AnsweredKeys ?? new HashSet<string>();
         var asked = sorted.Where(finding => finding.NotAsked is null || (answered.Contains(finding.Finding.Key) && !finding.Finding.IsAskedAgainSince)).ToList();
         await ListAsync(verified, continued, asked, [.. sorted.Except(asked)]);
         if (asked.Count == 0)
             return null;
         await prompts.ChooseAsync([Choice.Enter("start"), Choice.Stop], ct);
-        return new VerifyPlan(continued, new RunDetails(device, null, build) { Verifies = name }, LegsOf(asked));
+        Resumable = continued ?? await tools.NewReportAsync(new RunDetails(device, null, build) { Verifies = name }, ct);
+        return new RunPlan(Resumable, LegsOf(asked));
     }
 
     private (Device Device, RunReport Report) Named(string path)
@@ -65,7 +55,7 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
     private async Task<(Device Device, RunReport Report)> LatestAsync(CancellationToken ct)
     {
         var device = await prompts.PickAsync("Device?", checklist.Devices, device => device.Name, ct);
-        return reports.Of(device.Id).LastOrDefault(report => report.Verifies is null) is { } report
+        return tools.Reports.Of(device.Id).LastOrDefault(report => report.Verifies is null) is { } report
             ? (device, report)
             : throw new ToolStopException($"there is no report of {device.Name}");
     }
@@ -91,11 +81,10 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
     {
         var known = checklist.Areas.SelectMany(area => area.Checks).Select(check => check.Id).ToHashSet();
         var gone = asked.Where(finding => !known.Contains(finding.Finding.Result.Id)).ToLookup(finding => finding.Finding.Result.Area!);
-        const string noArea = "The checks no longer have this area.";
         var areas = checklist.Areas
             .Select(area => area with { Steps = [.. area.Steps.Select(step => Asking(step, asked)), .. gone[area.Id].Select(Recorded)] })
             .Concat(gone.Where(area => checklist.Areas.All(other => other.Id != area.Key))
-                .Select(area => new Area(area.Key, area.Key, noArea, "Where the finding was", noArea) { Steps = [.. area.Select(Recorded)] }))
+                .Select(area => Area.Gone(area.Key) with { Steps = [.. area.Select(Recorded)] }))
             .ToList();
         return [.. Leg.Plan(checklist with { Areas = areas }, area => [.. area.Checks]).Where(leg => leg.Checks.Count > 0)];
     }
@@ -106,9 +95,9 @@ internal sealed class Verification(Checklist checklist, ReportFolder reports, Pr
     private Step Recorded(SortedFinding finding)
     {
         var result = finding.Finding.Result;
-        var check = new Check(result.Id, result.Do ?? result.Text!, result.See ?? "What was found no longer shows.", result.IsBlocking)
+        var check = result.AsCheck() with
         {
-            Refs = [.. result.Refs],
+            See = result.See ?? "What was found no longer shows.",
             Needs = checklist.Conditions.FirstOrDefault(condition => condition.Id == result.Needs)?.Id,
             Verifies = finding,
         };

@@ -167,15 +167,12 @@ jobs:
         env:
           ACTIONLINT: 1.7.12
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-          SHELLCHECK_OPTS: --severity=warning
         run: |
           curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
             "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT/actionlint_${ACTIONLINT}_linux_amd64.tar.gz"
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
-          sed -E -i 's/@[0-9a-f]{40} # (v[0-9]+)\..*$/@\1/' .github/workflows/*.yml
-          "$RUNNER_TEMP/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck"
-          git restore .github/workflows
+          PATH="$RUNNER_TEMP:$PATH" scripts/actionlint.sh
 
       - name: Compose files resolve, publish on loopback only and restrict the hosts, and a testbed branch run is throwaway
         run: scripts/compose-guard.sh
@@ -680,6 +677,8 @@ jobs:
           scripts/tools.sh mutation-report merge-parts "$PROJECTS" parts mutation/reports
 
       - name: Publish merged score
+        id: score
+        continue-on-error: true
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
         env:
           SCOPE: ${{ needs.mutation-targets.outputs.scope }}
@@ -687,7 +686,7 @@ jobs:
           set -o pipefail
           empty=()
           [ "$SCOPE" != changed ] || empty=(--allow-empty)
-          scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json "${empty[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/tools.sh mutation-report summary mutation/reports/mutation-report.json --enforce "${empty[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the shards' evenness
         if: steps.merge.outcome == 'success' && needs.mutation-targets.outputs.projects != '[]'
@@ -711,12 +710,14 @@ jobs:
           PLANNED: ${{ needs.mutation-targets.outputs.projects }}
           PROJECTS: ${{ needs.mutation-project.result }}
           MERGE: ${{ steps.merge.outcome }}
+          SCORE: ${{ steps.score.outcome }}
         run: |
           if [ "$PROJECTS" = skipped ] && [ "$PLANNED" = '[]' ]; then
             PROJECTS=success
+            SCORE=success
           fi
-          if [ "$TARGETS" != success ] || [ "$PROJECTS" != success ] || [ "$MERGE" != success ]; then
-            echo "::error::Mutation testing failed (targets: $TARGETS, projects: $PROJECTS, merge: $MERGE). See each project job's summary for its score, and the mutation-report artifact for surviving mutants."
+          if [ "$TARGETS" != success ] || [ "$PROJECTS" != success ] || [ "$MERGE" != success ] || [ "$SCORE" != success ]; then
+            echo "::error::Mutation testing failed (targets: $TARGETS, projects: $PROJECTS, merge: $MERGE, score: $SCORE). See each project job's summary for its score, and the mutation-report artifact for surviving mutants."
             exit 1
           fi
 

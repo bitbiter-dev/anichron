@@ -16,10 +16,12 @@ using MetadataExtractor.Formats.QuickTime;
 using MetadataExtractor.Formats.WebP;
 using MetadataExtractor.Formats.Xmp;
 using System.Text;
+using System.Xml;
 using XmpCore;
 using static Anichron.Worker.Tests.Unit.Ingestion.ExifBlocks;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 using static Anichron.Worker.Tests.Unit.Ingestion.JpegParts;
+using static Anichron.Worker.Tests.Unit.Ingestion.XmpParts;
 using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Extraction;
@@ -49,10 +51,6 @@ public sealed class MediaMetadataTests
 
     private static IEnumerable<int> Tags<T>(IReadOnlyList<Directory> directories) where T : Directory
         => Only<T>(directories)!.Tags.Select(tag => tag.Type);
-
-    private static byte[] XmpDated(string day, string attributes = "")
-        => Encoding.UTF8.GetBytes("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
-            + $"<rdf:Description xmlns:a='urn:a' xmlns:photoshop='{XmpConstants.NsPhotoshop}' {attributes} photoshop:DateCreated='{day}'/></rdf:RDF></x:xmpmeta>");
 
     private static byte[] XmpSegment(byte[] xmp) => Segment(0xE1, [.. "http://ns.adobe.com/xap/1.0/\0"u8, .. xmp]);
 
@@ -208,12 +206,11 @@ public sealed class MediaMetadataTests
     // XMP
     // ==========================================================================
 
-    private static byte[] CrowdedXmp()
-        => XmpDated(Day, string.Join(' ', Enumerable.Range(0, 3000).Select(index => $"a:p{index}='v'")));
+    private static byte[] GifWith(params byte[][] packets)
+        => [.. "GIF89a"u8, 40, 0, 30, 0, 0, 0, 0, .. Hex("2C 0000 0000 0100 0100 00 02 02 4401 00"), .. packets.SelectMany(GifXmp), 0x3B];
 
-    private static byte[] GifWith(byte[] xmp)
-        => [.. "GIF89a"u8, 40, 0, 30, 0, 0, 0, 0, .. Hex("2C 0000 0000 0100 0100 00 02 02 4401 00"), .. Hex("21FF 0B"), .. "XMP DataXMP"u8, .. xmp,
-            1, .. Enumerable.Range(0, 256).Select(value => (byte)(255 - value)), 0, 0x3B];
+    private static byte[] GifXmp(byte[] xmp)
+        => [.. Hex("21FF 0B"), .. "XMP DataXMP"u8, .. xmp, 1, .. Enumerable.Range(0, 256).Select(value => (byte)(255 - value)), 0];
 
     private static byte[] PngWith(params byte[][] chunks)
         => [.. Hex("89504E470D0A1A0A"), .. PngParts.Chunk("IHDR", [.. UInt32(40), .. UInt32(30), 8, 0, 0, 0, 0]), .. chunks.SelectMany(chunk => chunk), .. PngParts.Chunk("IEND")];
@@ -235,7 +232,7 @@ public sealed class MediaMetadataTests
     [MemberData(nameof(Carriers))]
     public void Read_XmpWithThousandsOfProperties_HandsOnTheDateAlone(string carrier)
     {
-        var directories = Read(Carrying(carrier, CrowdedXmp()));
+        var directories = Read(Carrying(carrier, CrowdedXmp(Day)));
 
         XmpDay(directories).Should().Be(Day);
         Only<XmpDirectory>(directories)!.GetXmpProperties().Should().ContainSingle();
@@ -245,6 +242,11 @@ public sealed class MediaMetadataTests
     [MemberData(nameof(Carriers))]
     public void Read_XmpWithoutADate_HandsNothingOn(string carrier)
         => Only<XmpDirectory>(Read(Carrying(carrier, Encoding.UTF8.GetBytes("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>")))).Should().BeNull();
+
+    [Theory]
+    [MemberData(nameof(Carriers))]
+    public void Read_BrokenXmpWithoutADate_CostsNoException(string carrier)
+        => ThrownExceptions.CountIn<XmlException>(() => Read(Carrying(carrier, [.. "<x:xmpmeta"u8]))).Should().Be(0);
 
     [Fact]
     public void Read_SeveralDatedXmpPackets_KeepsTheFirst()
@@ -383,6 +385,18 @@ public sealed class MediaMetadataTests
     [Fact]
     public void Read_GifWithoutItsTrailer_IsRead()
         => XmpDay(Read(GifWith(XmpDated(Day))[..^1])).Should().Be(Day);
+
+    [Fact]
+    public void Read_GifWithoutItsTrailerOrXmp_KeepsItsSize()
+        => Read(GifWith()[..^1]).Should().ContainSingle().Which.Should().BeOfType<GifHeaderDirectory>();
+
+    [Fact]
+    public void Read_GifXmpAfterOneWithoutADate_IsRead()
+        => XmpDay(Read(GifWith([.. "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>"u8], XmpDated(Day)))).Should().Be(Day);
+
+    [Fact]
+    public void Read_GifWithManyBrokenPacketsThatNameADate_OpensOne()
+        => ThrownExceptions.CountIn<XmlException>(() => Read(GifWith([.. Enumerable.Repeat<byte[]>([.. "<DateCreated"u8], 50)]))).Should().Be(1);
 
     [Fact]
     public void Read_GifXmpAfterItsTrailer_IsLeftOut()

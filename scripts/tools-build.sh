@@ -20,7 +20,9 @@
 # because an input changed meanwhile or could not be read.
 #
 # A build compiles in its own directory, never through the worktree's obj/,
-# which another build may be writing without this lock.
+# which another build may be writing without this lock. It leaves out the style
+# and analyzer rules, which the `build` check holds: a violation must not stop
+# the tool that starts its fixer.
 #
 # After a build, a sweep removes the builds no live process uses: building.* at
 # once, the others a day after their last use.
@@ -130,7 +132,8 @@ build() {
 
   mkdir "$out/users"
   mark "$out"
-  if ! relay dotnet build src/Anichron.Tools -o "$out" -p:ArtifactsPath="$out/artifacts" -v quiet -nologo >"$out/build.log" 2>&1; then
+  if ! relay dotnet build src/Anichron.Tools -o "$out" -p:ArtifactsPath="$out/artifacts" \
+    -p:EnforceCodeStyleInBuild=false -p:RunAnalyzers=false -v quiet -nologo >"$out/build.log" 2>&1; then
     cat "$out/build.log" >&2
     rm -rf "$out"
     exit 1

@@ -1,5 +1,4 @@
 using Anichron.Worker.Ingestion.Proxy;
-using MetadataExtractor;
 using MetadataExtractor.Formats.Iptc;
 using MetadataExtractor.Formats.Tiff;
 using MetadataExtractor.Formats.Xmp;
@@ -46,15 +45,7 @@ internal sealed class PictureDirectories
     {
         var fields = new ExifFields(withPhotoshop);
         var start = exif.AsSpan().StartsWith(EmbeddedOrientation.ExifHeader) ? EmbeddedOrientation.ExifHeader.Length : 0;
-        try
-        {
-            TiffReader.ProcessTiff(new ByteArrayReader(exif, start), fields);
-        }
-        catch (Exception ex) when (ex is ImageProcessingException or IOException or OverflowException)
-        {
-            // What was read before the break counts.
-        }
-
+        ExifFields.ReadUpToBreak(new ByteArrayReader(exif, start), fields);
         Add(fields.ToList());
     }
 
