@@ -12,7 +12,7 @@ internal sealed record MachineLock(string Name, int Slots)
 
     /// <summary>
     /// The slots of the clone's own mutation runner, none unless its git config sets some. The runner keeps their queue
-    /// itself (<c>scripts/mutation-hand-over.sh</c>).
+    /// itself (<c>scripts/slots.sh</c>).
     /// </summary>
     /// <param name="git">Reads the setting.</param>
     /// <param name="ct">A signal.</param>

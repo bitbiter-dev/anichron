@@ -8,6 +8,10 @@
 # and its PR once known. A run from an older worktree says less.
 # With `git config anichron.remoteSlots <number>`, the runs of the clone's own
 # mutation runner (scripts/mutation-hand-over.sh) are counted with the heavy ones.
+# The runner keeps them in the queue anichron-locks/remote.queue, in the format of
+# Anichron.Tools.Processes.LockDirectory: a ticket, a .command and a .turn file
+# each, changed only while it holds the lock on remote.lock. It serves those that
+# --skips-queue says go first before the others.
 # --watch shows it again every few seconds, until Ctrl-C. It takes no slot and
 # asks GitHub nothing: Anichron.Tools.Slots (src/Anichron.Tools), run by
 # scripts/tools.sh.
