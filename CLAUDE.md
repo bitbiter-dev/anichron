@@ -53,7 +53,7 @@ scripts/verify.sh integration                            # needs Docker
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
-- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds; the full format check runs in `scripts/verify.sh` and CI.
+- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds and CI's mutation runs; the full format check runs in `scripts/verify.sh` and CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
 - While working, run the tests you touch by name; before the PR, the whole `scripts/verify.sh`. No hook runs integration or mutation tests; run those yourself when your change needs them.
 
