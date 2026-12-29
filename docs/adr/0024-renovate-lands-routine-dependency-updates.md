@@ -5,7 +5,7 @@ Status: accepted (decided and designed on #658)
 ## Decision
 
 - **Renovate drives version updates,** self-hosted: `.github/workflows/renovate.yml` runs it on a schedule with a token from a GitHub App installed only on this repository. Its rules are in `renovate.json5`.
-- **One routine PR** carries the patch and minor updates of the test and lint tools `renovate.json5` lists. It merges itself through GitHub auto-merge once `CI gate` and `CodeQL` pass. It is the one PR that merges without anyone starting it (amends ADR 0020).
+- **One routine PR** carries the patch and minor updates of the test and lint tools `renovate.json5` lists. It merges itself through GitHub auto-merge once every required check passes (ADR 0020). It is the one PR that merges without anyone starting it (amends ADR 0020).
 - **One needs-review PR** carries every other patch, minor and digest update: what an image ships or its build runs, and the GitHub Actions. The maintainer merges it.
 - **Actions are pinned** to a commit, with the version in a comment that Renovate keeps current.
 - **Majors wait** for approval on the Dependency Dashboard, and never merge themselves. The .NET platform majors come as one PR, without approval, because a framework major needs the `TargetFramework` changed by hand.
