@@ -14,11 +14,11 @@ internal sealed record LockState(MachineLock Lock, IReadOnlyList<QueuedRun> Runs
 
     public int Slots => Lock.Slots + (Remote?.Slots ?? 0);
 
-    /// <summary>The runs on the board, each with where it runs or can: those that hold a slot, then those that wait.</summary>
+    /// <summary>The runs on the board, each with where it runs or can: those that hold a slot, then those that wait. The runner serves its labelled runs first.</summary>
     public IReadOnlyList<(QueuedRun Run, string Where)> Rows()
         => Remote is null
             ? [.. Runs.Select(run => (run, ""))]
-            : [.. Runs.Select(run => (Run: run, Where: "this machine")).Concat(Remote.Runs.Select(run => (Run: run, Where: run.Holds ? "remote" : "either"))).OrderBy(row => !row.Run.Holds)];
+            : [.. Runs.Select(run => (Run: run, Where: "this machine")).Concat(Remote.Runs.OrderByDescending(run => run.Turn is { Labelled: true }).Select(run => (Run: run, Where: run.Holds ? "remote" : "either"))).OrderBy(row => !row.Run.Holds)];
 }
 
 /// <summary>What holds each lock and what waits for it, a row for each run.</summary>

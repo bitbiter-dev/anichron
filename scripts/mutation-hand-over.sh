@@ -11,7 +11,8 @@
 # scripts/slots.sh shows the runner's runs once anichron.remoteSlots says how many
 # go at once. The runner keeps them in the queue anichron-locks/remote.queue, in
 # the format of Anichron.Tools.Processes.LockDirectory: a ticket, a .command and
-# a .turn file each. `scripts/slots.sh --skips-queue` says which go first.
+# a .turn file each, changed only while it holds the lock on remote.lock.
+# `scripts/slots.sh --skips-queue` says which go first.
 #
 # Exit: the runner's status, 126 or 127 when it cannot start; 1 when <key>
 # cannot be read.

@@ -62,14 +62,15 @@ public sealed class SlotsBoardTests
         {
             Remote = new LockState(
                 new MachineLock("remote", 2),
-                [new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)), true), new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false)]),
+                [new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)), true), new QueuedRun("mutation --all", null, false), new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false)]),
         })
             .Should().Equal(
-                "HEAVY  2 of 3 in use, 2 waiting",
-                "  ● verify e2e        this machine",
-                "  ● mutation     1-a  for 0m 09s  remote",
-                "  ○ dotnet test       this machine",
-                "  ○ ui-mutation       waiting 0m 08s  either  skips-queue");
+                "HEAVY  2 of 3 in use, 3 waiting",
+                "  ● verify e2e           this machine",
+                "  ● mutation        1-a  for 0m 09s  remote",
+                "  ○ dotnet test          this machine",
+                "  ○ ui-mutation          waiting 0m 08s  either  skips-queue",
+                "  ○ mutation --all       either");
 
     [Fact]
     public void AHolderFromAnOlderWorktree_SaysWhenItArrived()
