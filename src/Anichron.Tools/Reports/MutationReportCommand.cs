@@ -14,7 +14,7 @@ namespace Anichron.Tools.Reports;
 internal sealed class MutationReportCommand(ICheckout checkout, TextWriter output, TextWriter log)
 {
     private const string usage =
-        "usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | retest-args <report> -- <argument>... | retest <report> <retest-report> | artifacts";
+        "usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | shards <projects-json> <parts-dir> <summary-file> | retest-args <report> -- <argument>... | retest <report> <retest-report> | artifacts";
 
     private const string noMutants = "### Mutation: the changed files hold no mutants";
 
@@ -32,6 +32,7 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
             ["compare", var a, var b] => await CompareAsync(StrykerReport.Read(a), StrykerReport.Read(b)),
             ["merge", _, ..] => await LinesAsync(Merged(arguments.Skip(1)).ToJsonString(Indented)),
             ["merge-parts", var projects, var parts, var into] => await MergePartsAsync(projects, parts, into, ct),
+            ["shards", var projects, var parts, var summary] => await ShardsAsync(projects, parts, summary, ct),
             ["retest-args", var report, "--", ..] => await LinesAsync(ReportRetest.Arguments(StrykerReport.Read(report), [.. arguments.Skip(3)])),
             ["retest", var report, var retest] => await RetestAsync(StrykerReport.Read(report), retest, ct),
             ["artifacts"] => await LinesAsync([.. ProjectReports.Lines()]),
@@ -160,6 +161,23 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         await File.WriteAllTextAsync(Path.Combine(into, ProjectReports.FileName), $"{merged.ToJsonString(Indented)}\n", ct);
         File.Copy(Path.Combine(root, "scripts", "mutation-viewer.html"), Path.Combine(into, "mutation-report.html"), overwrite: true);
         return 0;
+    }
+
+    /// <summary>
+    /// Appends how even each split run's shards are (<see cref="ShardEvenness"/>) to <paramref name="summary"/>, and prints
+    /// a warning for each uneven one. A plan without a split run says nothing.
+    /// </summary>
+    /// <param name="projects">The plan's projects, as JSON.</param>
+    /// <param name="parts">Where the artifacts were downloaded.</param>
+    /// <param name="summary">The job's summary file.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">No plan, or a missing report.</exception>
+    private async Task<int> ShardsAsync(string projects, string parts, string summary, CancellationToken ct)
+    {
+        var runs = ProjectReports.Located(parts, [.. Runs(projects).Select(run => run.Name)]);
+        var splits = ShardEvenness.Of(runs.Select(run => (run.Name, StrykerReport.Read(run.Report)))).ToList();
+        await File.AppendAllLinesAsync(summary, splits.SelectMany(split => split.Summary()), ct);
+        return await LinesAsync(splits.Select(split => split.Warning()).OfType<string>());
     }
 
     /// <summary>

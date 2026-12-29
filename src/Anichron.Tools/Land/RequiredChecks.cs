@@ -1,8 +1,14 @@
 namespace Anichron.Tools.Land;
 
-/// <summary>Reads the PR's required checks as <c>gh pr checks --required</c> reports them, the only list of them.</summary>
+/// <summary>Judges the PR's required checks: those master's branch protection names, each as it reported.</summary>
 internal static class RequiredChecks
 {
+    /// <summary>Every required check: as it reported, or pending until it does.</summary>
+    /// <param name="names">The checks the branch requires.</param>
+    /// <param name="reported">Those that have reported.</param>
+    public static IReadOnlyList<RequiredCheck> Of(IReadOnlyList<string> names, IReadOnlyList<RequiredCheck> reported)
+        => [.. reported, .. names.Except(reported.Select(check => check.Name)).Select(name => new RequiredCheck(name, "pending"))];
+
     /// <summary>Whether every required check has reported and none is pending.</summary>
     /// <param name="checks">The PR's required checks.</param>
     public static bool Settled(IReadOnlyList<RequiredCheck> checks)

@@ -216,7 +216,7 @@ test('a selection started by a long press and ended by going back leaves the scr
     expect(scrolled).toBeGreaterThan(0);
 
     const last = page.locator('[data-index]').last();
-    await last.hover();
+    await last.hover({ scroll: 'none' });
     await page.mouse.down();
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
     await page.mouse.up();

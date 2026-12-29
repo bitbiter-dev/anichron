@@ -39,6 +39,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A HEIF's estimate follows its codec (`HeifCodec`), never its brand.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
   - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
+  - A HEIF with a `mini` box is `UnreadableImageException` before the ping (`HeifMetadata`): libheif reads its picture and metadata from that box, and the Worker's readers only from `meta`.
   - `EmbeddedMetadata` reads the orientation from what was taken out or a TIFF's own tag, and a colour profile that only a Photoshop block holds. It owns their precedence, except that of a PNG's own texts (`PngMetadata`). Of several texts, segments or blocks that say the same, it reads one.
   - A GIF keeps one colour profile, the last before its picture (`GifMetadata`).
   - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
