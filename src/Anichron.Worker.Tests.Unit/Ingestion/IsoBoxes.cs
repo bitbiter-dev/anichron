@@ -11,10 +11,13 @@ internal static class IsoBoxes
 
     public static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));
 
+    /// <summary>A box.</summary>
+    /// <param name="type">Its type, one character per byte.</param>
+    /// <param name="body">What it holds.</param>
     public static byte[] Box(string type, params byte[][] body)
     {
         byte[] payload = [.. body.SelectMany(part => part)];
-        return [.. UInt32((uint)(8 + payload.Length)), .. Encoding.ASCII.GetBytes(type), .. payload];
+        return [.. UInt32((uint)(8 + payload.Length)), .. Encoding.Latin1.GetBytes(type), .. payload];
     }
 
     public static byte[] FullBox(string type, byte version, uint flags, params byte[][] body)

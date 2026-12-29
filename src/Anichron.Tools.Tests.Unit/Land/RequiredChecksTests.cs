@@ -39,6 +39,11 @@ public sealed class RequiredChecksTests
         => RequiredChecks.Passed(NotPassed[head].View, NotPassed[head].Checks, Head).Should().BeFalse();
 
     [Fact]
+    public void ARequiredCheckNotReportedYet_IsPending()
+        => RequiredChecks.Of(["CodeQL", "CI gate"], [new("CodeQL", "pass")])
+            .Should().Equal(new RequiredCheck("CodeQL", "pass"), new RequiredCheck("CI gate", "pending"));
+
+    [Fact]
     public void Failing_NamesEachFailedOrCancelledCheckWithItsBucket()
         => RequiredChecks.Failing([new("CI gate", "pass"), new("CodeQL", "fail"), new("Other", "cancel"), new("Slow", "pending")])
             .Should().Equal("CodeQL: fail", "Other: cancel");

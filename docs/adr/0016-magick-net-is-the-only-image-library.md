@@ -42,19 +42,22 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A HEIF's estimate follows its codec (`HeifCodec`), never its brand.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
   - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
-  - `EmbeddedMetadata` reads the orientation from what was taken out, and a colour profile that only a Photoshop block holds. It owns their precedence, except that of a PNG's own texts (`PngMetadata`). Of several texts, segments or blocks that say the same, it reads one.
+  - A HEIF with a `mini` box is `UnreadableImageException` before the ping (`HeifMetadata`): libheif reads its picture and metadata from that box, and the Worker's readers only from `meta`.
+  - `EmbeddedMetadata` reads the orientation from what was taken out or a TIFF's own tag, and a colour profile that only a Photoshop block holds. It owns their precedence, except that of a PNG's own texts (`PngMetadata`). Of several texts, segments or blocks that say the same, it reads one.
   - A GIF keeps one colour profile, the last before its picture (`GifMetadata`).
   - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
-- **Metadata is read in one place:** ingestion and burst detection read a file through `MediaMetadata` (`metadata-is-read-in-one-place`).
-  - Of a picture it reads only the fields the Worker uses, each once: the first of several wins, and for XMP and IPTC the first that holds a date. A new field joins the allow-list in `ExifFields` or `PictureDirectories`.
+- **Metadata is read in one place:** ingestion and burst detection read a file through `MediaMetadata` (`metadata-is-read-in-one-place`), which uses none of the library's whole-file readers (`metadata-is-read-part-by-part`).
+  - Of a picture it reads only the fields the Worker uses, each once: the first of several wins, and for XMP and IPTC the first that holds a date (in a GIF, the first XMP that names one). A new field joins the allow-list in `ExifFields` or `PictureDirectories`.
   - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemList.ItemLimit`.
+  - Of a QuickTime or MP4 video `QuickTimeMetadata` reads only the fields the Worker uses: the first header of each kind, of its tracks the first with a size, and Canon's EXIF by the same allow-list.
+  - An AVI's headers and date come from MetadataExtractor's `AviRiffHandler`. No XMP of a video is read, because no date comes from it.
   - A picture is read by what its bytes are. One that holds a video, or a format off the list, has no metadata.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
   - A TIFF's tiles are checked (`ImageCompleteness.EnsureTiff`), because Magick drops libtiff's error on a cut tile and leaves it black.
   - Its strips are left to libtiff, which also reads a whole strip whose byte count is wrong. Its errors mean a broken file unless memory ran out (`MagickImageDecoder.BlamesTheFile`).
 - **Upright exactly once:** every image goes through `AutoOrient`, by the orientation `Strip` returns or else the one its coder reads. libheif has already applied a HEIF's `irot`/`imir`, which wins over EXIF, so `HeifMetadata` returns no orientation.
 - **Colour:** an RGB source's ICC profile is carried onto the proxies, not applied, and a HEIC's HDR gain map is ignored. A CMYK source is transformed to sRGB through its profile, or US Web Coated (SWOP) when it has none. A grayscale source keeps its gray profile, which still describes its pixels.
-  - A profile that cannot be applied counts as missing.
+  - A profile that cannot be applied counts as missing, and so does one of a CMYK source that isn't for CMYK.
 - **No other metadata on a proxy:** EXIF, XMP and IPTC are stripped, so no proxy carries a stale orientation or the GPS position. A video proxy takes none of its source's container tags, chapters, subtitles, closed captions or data streams (`FfmpegVideoProcessor`, `VideoCodec`).
 - **A JPEG decodes scaled:** at the smallest libjpeg scale that still covers every proxy's bound (`jpeg:size`), so its pixels are never held at full resolution. libjpeg keeps a progressive JPEG's coefficients at full size, which the pixel budget bounds. Each proxy's bounded edge stays exact. Other formats decode at full size.
 - **Pixels:** 8-bit; alpha is flattened onto white; only the first frame of a GIF, an animated WebP or a multi-page TIFF is kept.

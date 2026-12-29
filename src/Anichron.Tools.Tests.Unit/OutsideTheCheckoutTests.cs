@@ -18,7 +18,8 @@ public sealed class OutsideTheCheckoutTests
     [Fact]
     public async Task AGitCommandStartedWithoutAWorkingDirectory_FindsNoRepository()
     {
-        var result = await new BoundedRunner().RunAsync("git", ["rev-parse", "--show-toplevel"], workingDirectory: "", Ct);
+        await using var runner = new BoundedRunner();
+        var result = await runner.RunAsync("git", ["rev-parse", "--show-toplevel"], workingDirectory: "", Ct);
 
         result.ExitCode.Should().NotBe(0);
         result.StandardError.Should().StartWith("fatal: not a git repository");

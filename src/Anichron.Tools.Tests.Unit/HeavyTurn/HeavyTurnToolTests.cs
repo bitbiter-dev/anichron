@@ -22,6 +22,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        await runner.DisposeAsync();
         await log.DisposeAsync();
         scratch.Dispose();
     }
@@ -169,6 +170,31 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             """);
 
         result.StandardOutput.Should().MatchRegex("^heavy-turn: waiting for the heavy lock, behind 1, held by process [0-9]+: sh -c echo up >started.*\nexit 143\n$");
+    }
+
+    [Fact]
+    public async Task ACommandWhoseCallerIsKilledBeforeItsTurn_NeverRuns()
+    {
+        var result = await ShAsync(
+            """
+            mkdir bin
+            real=$(command -v git)
+            cat >bin/git <<END
+            #!/bin/sh
+            if [ -s caller ]; then
+              kill -KILL "\$(cat caller)" 2>/dev/null
+              while [ "\$(ps -o ppid= -p "\$PPID" | tr -d ' ')" = "\$(cat caller)" ]; do :; done
+            fi
+            exec "$real" "\$@"
+            END
+            chmod +x bin/git
+            mkfifo said
+            PATH="$PWD/bin:$PATH" sh -c 'echo $$ >caller; dotnet "$1" heavy-turn sweep echo ran >said 2>&1; true' sh "$1" &
+            cat said
+            ls .git/anichron-locks/heavy.queue
+            """);
+
+        result.StandardOutput.Should().Be("heavy-turn: the process that started this run has gone, so it leaves the queue\n");
     }
 
     [Fact]

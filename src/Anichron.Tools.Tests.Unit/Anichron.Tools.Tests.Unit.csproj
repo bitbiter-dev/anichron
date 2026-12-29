@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Anichron.Tools\Anichron.Tools.csproj" />
     <ProjectReference Include="..\Anichron.Testing\Anichron.Testing.csproj" />

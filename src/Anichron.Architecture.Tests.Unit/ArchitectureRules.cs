@@ -43,6 +43,7 @@ internal static class ArchitectureRules
     public const string OnlyApiWritesSignInFailures = "only-api-writes-sign-in-failures";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
     public const string MetadataIsReadInOnePlace = "metadata-is-read-in-one-place";
+    public const string MetadataIsReadPartByPart = "metadata-is-read-part-by-part";
     public const string OnlyProfileServiceSetsSettings = "only-profile-service-sets-settings";
     public const string OnlySeenInStorageStampsSeen = "only-seen-in-storage-stamps-seen";
     public const string OnlyArrivalStampsArrived = "only-arrival-stamps-arrived";
@@ -99,11 +100,18 @@ internal static class ArchitectureRules
         + @"|Anichron\.Worker\.Files\.LinuxFiles::OpenForReading\()";
     private const string FileSystemTypes =
         @"^System\.IO\.(Abstractions\..+|MemoryMappedFiles\..+|(File|Directory)(Info)?|DriveInfo|FileStream"
-        + @"|FileSystem(Info|Watcher)|RandomAccess|Enumeration\..+)$|^Microsoft\.Extensions\.FileProviders\.PhysicalFileProvider$";
+        + @"|FileSystem(Info|Watcher)|RandomAccess|Enumeration\..+|Compression\.ZipFile(Extensions)?)$"
+        + @"|^System\.Formats\.Tar\.TarFile$"
+        + @"|^Microsoft\.Extensions\.FileProviders\.PhysicalFileProvider$"
+        + @"|^Microsoft\.AspNetCore\.Mvc\.(Physical|Virtual)FileResult$";
     private const string UsesAPath =
         @" (System\.IO\.Stream(Reader|Writer)::\.ctor\(System\.String"
         + @"|System\.IO\.Path::Exists\("
         + @"|System\.Xml\.\S+::(Load|Save|Create)\(System\.String"
+        + @"|System\.Xml\.(XmlTextReader|XmlTextWriter|XPath\.XPathDocument)::\.ctor\(System\.String"
+        + @"|System\.Formats\.Tar\.(TarWriter::WriteEntry(Async)?\(System\.String|TarEntry::ExtractToFile)"
+        + @"|System\.Reflection\.Assembly::(LoadFile|(Unsafe)?LoadFrom)\("
+        + @"|System\.Runtime\.Loader\.AssemblyLoadContext::LoadFrom(Assembly|NativeImage)Path\("
         + @"|Microsoft\.AspNetCore\.Http\.(Typed)?Results::(Physical|Virtual)?File\(System\.String"
         + @"|Microsoft\.AspNetCore\.Http\.\S+::SendFileAsync\((Microsoft\.AspNetCore\.Http\.HttpResponse,\s*)?System\.String)";
     private const string PutsAFileAtAPath =
@@ -114,6 +122,7 @@ internal static class ArchitectureRules
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
     private const string MetadataReader = @"^Anichron\.Worker\.Ingestion\.Extraction\.MediaMetadata(\+.*)?$";
+    private const string WholeFileReaders = @"^MetadataExtractor\.(.+\.)?(?!IJpegSegmentMetadataReader$)[^.]*(MetadataReader|XmpReader)$";
 
     public static IReadOnlyList<ArchitectureRule> All { get; } =
     [
@@ -209,6 +218,9 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MetadataReader)
                 .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(@"^MetadataExtractor\.(.+\.)?[^.]*(MetadataReader|XmpReader)$")),
+        new(MetadataIsReadPartByPart,
+            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(WholeFileReaders)),
         new(OnlyProfileServiceSetsSettings,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(ProfileService)

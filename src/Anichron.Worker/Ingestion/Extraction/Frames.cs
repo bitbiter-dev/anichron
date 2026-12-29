@@ -44,7 +44,7 @@ internal static class Frames
     private static HeicImagePropertiesDirectory? HeicPrimaryOf(IReadOnlyList<Directory> directories)
         => directories.OfType<HeicImagePropertiesDirectory>().FirstOrDefault(d => d.Name == HeicPrimaryItemProperties);
 
-    private static bool HasSize(QuickTimeTrackHeaderDirectory track)
+    internal static bool HasSize(QuickTimeTrackHeaderDirectory track)
         => new SizeSource(track, QuickTimeTrackHeaderDirectory.TagWidth, QuickTimeTrackHeaderDirectory.TagHeight).Read() is not null;
 
     private static (int Width, int Height) GetSize(params SizeSource[] sources)

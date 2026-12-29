@@ -95,6 +95,15 @@ else
   fail 'a ticket whose process has exited is skipped and removed' "skipped $dead, then ran" "exit $status, $out"
 fi
 
+mkdir "$work/bin"
+cat >"$work/bin/ps" <<'END'
+#!/bin/sh
+echo "start in ${LC_ALL:-$LANG}"
+END
+chmod +x "$work/bin/ps"
+owner() { (export PATH="$work/bin:$PATH" LC_ALL="$1"; locked "$work/repo" land sh -c 'readlink "$1"/[0-9]* | cut -d @ -f 2' sh "$queue"); }
+if [ "$(owner de_DE.UTF-8)" = 'start_in_C' ]; then pass "a ticket's start time is read in the C locale, whatever the caller's"; else fail "a ticket's start time is read in the C locale, whatever the caller's" 'start_in_C' "$(owner de_DE.UTF-8)"; fi
+
 touch "$queue/0000000007"
 out=$(locked "$work/repo" land sh -c 'ls "$1"' sh "$queue" 2>&1); status=$?
 if [ "$status" -eq 0 ] && [[ "$out" == *0000000008* ]]; then pass 'a file in the queue that is not a ticket is passed over'; else fail 'a file in the queue that is not a ticket is passed over' 'ran with ticket 0000000008' "exit $status, $out"; fi
