@@ -104,6 +104,16 @@ public sealed class QueueReaderTests : IAsyncDisposable
         runs[1].Turn!.Directory.Should().Be(QueueScene.DirectoryOf(run.Owner));
     }
 
+    [Fact]
+    public async Task RunsBetweenTwoSteps_AreReadInTheOrderTheyAreServed()
+    {
+        var third = await heavy.ExpectAsync(QueueScene.Work.AddHours(3));
+        var first = await heavy.ExpectAsync(QueueScene.Work.AddHours(1));
+        var second = await heavy.ExpectAsync(QueueScene.Work.AddHours(2));
+
+        (await ReadAsync()).Select(read => read.Turn!.Owner).Should().Equal(first.Owner, second.Owner, third.Owner);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

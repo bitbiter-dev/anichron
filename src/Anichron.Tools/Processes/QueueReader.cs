@@ -16,7 +16,7 @@ internal sealed record QueuedRun(string Command, Turn? Turn, bool Holds)
 /// <param name="clock">Every wait.</param>
 internal sealed class QueueReader(string gitDirectory, IProcessTable processes, TimeProvider clock)
 {
-    /// <summary>The live runs of <paramref name="machineLock"/>: those that hold it, those that keep a slot, then those that wait, each first to last.</summary>
+    /// <summary>The live runs of <paramref name="machineLock"/>: those that hold it, those that keep a slot, then those that wait, each as they are served.</summary>
     /// <param name="machineLock">The lock.</param>
     /// <param name="ct">A signal.</param>
     public async Task<IReadOnlyList<QueuedRun>> ReadAsync(MachineLock machineLock, CancellationToken ct)
@@ -33,13 +33,11 @@ internal sealed class QueueReader(string gitDirectory, IProcessTable processes, 
         var running = await processes.RunningAsync(
             [.. tickets.Select(run => run.Ticket.ProcessId), .. expecting.Select(run => Ticket.IdOf(run.Owner))], ct);
         var runs = tickets
-            .Where(run => Runs(run.Ticket.Owner))
+            .Where(run => Ticket.Runs(run.Ticket.Owner, running))
             .Select((run, place) => new QueuedRun(run.Command, run.Turn, run.Turn?.Started ?? (place < machineLock.Slots)))
             .ToList();
-        var kept = TurnOrder.BetweenSteps(runs.Select(run => run.Turn), expecting.Where(run => Runs(run.Owner)))
-            .Select(run => new QueuedRun("", run, false) { Kept = true });
+        var between = TurnOrder.BetweenSteps(runs.Select(run => run.Turn), expecting.Where(run => Ticket.Runs(run.Owner, running)));
+        var kept = TurnOrder.Sort(between, clock.GetUtcNow()).Select(run => new QueuedRun("", run, false) { Kept = true });
         return [.. runs.Where(run => run.Holds), .. kept, .. runs.Where(run => !run.Holds)];
-
-        bool Runs(string owner) => running.GetValueOrDefault(Ticket.IdOf(owner)) == owner;
     }
 }

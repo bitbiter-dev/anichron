@@ -4,9 +4,9 @@
 # Shows the machine's `heavy`, `light` and `land` locks: how many slots each
 # has, which runs hold them (●), which keep one from later work between two of
 # their steps (◌), and which wait (○), in the order they are served, with each
-# run's worktree and how long it has held or waited. One that
-# waited with the label skips-queue says so; a landing under way says its step,
-# and its PR once known. A run from an older worktree says less.
+# run's worktree and how long it has held or waited; a kept slot says no time. A
+# run with the label skips-queue says so; a landing under way says its step, and
+# its PR once known. A run from an older worktree says less.
 # With `git config anichron.remoteSlots <number>`, the runs of the clone's own
 # mutation runner (scripts/mutation-hand-over.sh) are a lock of their own, `remote`.
 # The runner keeps them in the queue anichron-locks/remote.queue, in the format of
