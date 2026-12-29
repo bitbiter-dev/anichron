@@ -5,7 +5,6 @@ import { type Authorized, noContent, type User } from './session';
 export interface Profile {
   me(): Promise<User>;
   setLanguage(language: string | null): Promise<true>;
-  setOpening(enabled: boolean): Promise<true>;
   setReactions(enabled: boolean): Promise<true>;
   setYearChange(enabled: boolean): Promise<true>;
   setGlass(glass: Glass | null): Promise<true>;
@@ -19,10 +18,6 @@ export function createProfile(client: Client<paths>, authorized: Authorized): Pr
     setLanguage: (language) =>
       authorized((init) =>
         noContent(client.PUT('/api/v1/users/me/language', { ...init, body: { language } })),
-      ),
-    setOpening: (enabled) =>
-      authorized((init) =>
-        noContent(client.PUT('/api/v1/users/me/opening', { ...init, body: { enabled } })),
       ),
     setReactions: (enabled) =>
       authorized((init) =>

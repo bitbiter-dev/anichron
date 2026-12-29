@@ -42,7 +42,6 @@ public sealed partial class ApiDocumentTests(RouteTableTests.RouteTable table, A
         { "GET /api/v1/users/me", ["200 application/json UserProfileResponse", $"401 {Problem}", $"404 {Problem}"] },
         { "POST /api/v1/users/me/password", ["200 application/json SessionResponse", $"400 {SignInInvalid}", $"401 {Problem}", $"413 {Problem}", $"415 {Problem}", $"422 {Invalid}", $"429 {Problem}"] },
         { "PUT /api/v1/users/me/language", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"413 {Problem}", $"415 {Problem}"], User) },
-        { "PUT /api/v1/users/me/opening", Of(["204", $"404 {Problem}"], User, Body) },
         { "PUT /api/v1/users/me/reactions", Of(["204", $"404 {Problem}"], User, Body) },
         { "PUT /api/v1/users/me/year-change", Of(["204", $"404 {Problem}"], User, Body) },
         { "PUT /api/v1/users/me/glass", Of(["204", $"400 {Invalid}", $"404 {Problem}", $"413 {Problem}", $"415 {Problem}"], User) },

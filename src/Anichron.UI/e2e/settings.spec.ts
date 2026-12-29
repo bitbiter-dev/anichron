@@ -57,10 +57,9 @@ test('language, animations and Glass set in one browser show in another, signed 
     const animations = other.getByRole('link', { name: germanText('settings.animations.title') });
     await expect(animations).toHaveAccessibleDescription(germanText('settings.animations.some'));
     await animations.click();
-    const switchOf = (effect: 'opening' | 'yearChange' | 'reactions') =>
+    const switchOf = (effect: 'yearChange' | 'reactions') =>
       other.getByRole('switch', { name: germanText(`settings.animations.${effect}`) });
     await expect(switchOf('yearChange')).not.toBeChecked();
-    await expect(switchOf('opening')).toBeChecked();
     await expect(switchOf('reactions')).toBeChecked();
   });
 });
