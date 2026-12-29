@@ -49,6 +49,11 @@ test('a requested crawl appears on the work items screen and fails there without
   const row = done
     .getByRole('listitem')
     .filter({ has: page.locator(`time[datetime="${crawl.finishedAt ?? ''}"]`) });
+  const showAll = done.getByRole('button', { name: text('folded.showAll') });
+  await expect(async () => {
+    if (await showAll.isVisible()) await showAll.click();
+    await expect(row).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await expect(row.getByRole('img', { name: text('workItems.statuses.Failed') })).toBeVisible();
   await row.getByRole('button', { name: text('workItems.kinds.Crawl'), exact: true }).click();
   await expect(row.getByText(text('workItems.owner', { name: username }))).toBeVisible();
