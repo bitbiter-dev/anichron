@@ -1135,6 +1135,23 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData("ci.yml")]
+    [InlineData("codeql.yml")]
+    public async Task APassedHeadWithANewerRunThatListsNoJobYet_IsRunAgain(string workflow)
+    {
+        git.PushedAlready();
+        gitHub.Passed();
+        gitHub.RunsLater[workflow] = [.. gitHub.Runs[workflow]];
+        gitHub.Runs[workflow].Add(Summary(6, "2026-11-13T10:00:10Z"));
+        gitHub.RunViews[6] = new WorkflowRun("queued", null, "https://ci/6", At("2026-11-13T10:00:10Z"), []);
+
+        (await LandAsync()).Should().Be(0);
+
+        Output.Should().NotContain("already passed");
+        events.Should().ContainInOrder("run 6", "draft", "ready", "run 3", "run 4", $"merge {git.Head}");
+    }
+
+    [Theory]
     [InlineData(3, "ci.yml", "Changes")]
     [InlineData(4, "codeql.yml", "Analyze (C#)")]
     public async Task AStopWhoseHeadHasAFailedRun_MakesThePrADraft(long id, string workflow, string rootJob)

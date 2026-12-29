@@ -338,8 +338,10 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         if (lastViewed.Count == 0)
             return [.. HeadChecks];
-        if (lastViewed.Values.FirstOrDefault(run => run.Conclusion != "success") is { } unfinished)
-            return unfinished.Conclusion is null ? ChecksWhileRunning : [new("CI gate", "fail")];
+        if (lastViewed.Values.Any(run => run.Conclusion is null))
+            return ChecksWhileRunning;
+        if (lastViewed.GetValueOrDefault("ci.yml") is { Conclusion: not "success" })
+            return [new("CI gate", "fail"), new("CodeQL", "skipping")];
         if (NoChecksYet)
         {
             NoChecksYet = false;

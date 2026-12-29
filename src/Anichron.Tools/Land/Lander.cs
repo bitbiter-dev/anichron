@@ -323,10 +323,10 @@ internal sealed class Lander(
     }
 
     /// <summary>Whether the newest ready run of each workflow on the pushed head ended in success.</summary>
-    /// <param name="stopBy">When to give up on a GitHub that cannot be reached, for a stop; what cannot be read has not succeeded.</param>
+    /// <param name="stopBy">For a stop, when to give up on a GitHub that cannot be reached; a run that cannot be read has then not succeeded.</param>
     /// <param name="ct">A signal.</param>
     private async Task<bool> ReadyRunsSucceededAsync(DateTimeOffset? stopBy, CancellationToken ct)
-        => await new FollowedRun(this, Ci, stopBy).SucceededAsync(ct) && await new FollowedRun(this, CodeQl, stopBy).SucceededAsync(ct);
+        => await new FollowedRun(this, Ci).SucceededAsync(stopBy, ct) && await new FollowedRun(this, CodeQl).SucceededAsync(stopBy, ct);
 
     /// <summary>Whether a failed <paramref name="job"/> stops the landing before its run ends.</summary>
     /// <param name="job">The job's name.</param>
@@ -335,10 +335,8 @@ internal sealed class Lander(
 
     private Task<IReadOnlyList<WorkflowRunSummary>> ListAsync(string workflow, CancellationToken ct) => gitHub.RunsAsync(workflow, sha, ct);
 
-    private Task<WorkflowRun> RunAsync(long id, CancellationToken ct) => AskAsync(token => gitHub.RunAsync(id, token), ct);
-
-    private Task<(bool Answered, WorkflowRun? Run)> TryRunAsync(long id, DateTimeOffset? stopBy, CancellationToken ct)
-        => TryAskAsync(token => gitHub.RunAsync(id, token), stopBy, ct);
+    private async Task<WorkflowRun?> RunAsync(long id, DateTimeOffset? stopBy, CancellationToken ct)
+        => (await TryAskAsync(token => gitHub.RunAsync(id, token), stopBy, ct)).Answer;
 
     private Task<string?> AwaitRequiredAsync(CancellationToken ct)
         => deadline.PollAsync(
@@ -622,8 +620,7 @@ internal sealed class Lander(
     /// <summary>The ready run of one workflow on the pushed head, and the newer one that replaces it when it is cancelled.</summary>
     /// <param name="lander">The landing.</param>
     /// <param name="awaited">The workflow, and the job that makes a run of it a ready one.</param>
-    /// <param name="stopBy">When to give up on a GitHub that cannot be reached; never, when <c>null</c>.</param>
-    private sealed class FollowedRun(Lander lander, (string Workflow, string RootJob) awaited, DateTimeOffset? stopBy = null)
+    private sealed class FollowedRun(Lander lander, (string Workflow, string RootJob) awaited)
     {
         private const string noRun = "no-run";
 
@@ -641,17 +638,22 @@ internal sealed class Lander(
 
         public RunOutcome TimedOut => new("timed-out", id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? noRun);
 
-        /// <summary>Whether the newest ready run, whenever it was created, ended in success.</summary>
+        /// <summary>
+        /// Whether the newest ready run, whenever it was created, ended in success. One that lists no job yet may be a
+        /// ready one, so it counts as not succeeded.
+        /// </summary>
+        /// <param name="stopBy">As <see cref="ReadyRunsSucceededAsync"/> takes it.</param>
         /// <param name="ct">A signal.</param>
-        public async Task<bool> SucceededAsync(CancellationToken ct) => await NewestAsync(null, ct) is { Run.Conclusion: "success" };
+        public async Task<bool> SucceededAsync(DateTimeOffset? stopBy, CancellationToken ct)
+            => await NewestAsync(null, run => run.Jobs.Count == 0 || IsReady(run), stopBy, ct) is { Run.Conclusion: "success" };
 
         /// <summary>Looks at the run once, unless its outcome is known, and says which of its jobs finished.</summary>
         /// <param name="ct">A signal.</param>
         public async Task LookAsync(CancellationToken ct)
         {
-            while (Outcome is null && (id ??= (await NewestAsync(lander.since, ct))?.Id) is { } current)
+            while (Outcome is null && (id ??= (await NewestAsync(lander.since, IsReady, null, ct))?.Id) is { } current)
             {
-                var run = await lander.RunAsync(current, ct);
+                var run = (await lander.RunAsync(current, null, ct))!;
                 url = run.Url;
                 await ReportAsync(run);
                 if (run.Status != "completed")
@@ -663,13 +665,16 @@ internal sealed class Lander(
                 }
 
                 skip.Add(current);
-                id = run.Conclusion == "cancelled" ? (await NewestAsync(run.CreatedAt, ct))?.Id : null;
+                id = run.Conclusion == "cancelled" ? (await NewestAsync(run.CreatedAt, IsReady, null, ct))?.Id : null;
                 if (id is null)
                     Outcome = new RunOutcome(run.Conclusion ?? "null", run.Url);
             }
         }
 
-        private async Task<(long Id, WorkflowRun Run)?> NewestAsync(DateTimeOffset? from, CancellationToken ct)
+        private bool IsReady(WorkflowRun run) => run.Jobs.Any(job => job.Name == awaited.RootJob && job.Conclusion != "skipped");
+
+        private async Task<(long Id, WorkflowRun Run)?> NewestAsync(
+            DateTimeOffset? from, Func<WorkflowRun, bool> counts, DateTimeOffset? stopBy, CancellationToken ct)
         {
             var (_, runs) = await lander.TryAskAsync(token => lander.ListAsync(awaited.Workflow, token), stopBy, ct);
             var candidates = (runs ?? [])
@@ -679,10 +684,10 @@ internal sealed class Lander(
                 .Where(listed => !skip.Contains(listed) && !lander.draftRuns.Contains(listed));
             foreach (var candidate in candidates)
             {
-                var (_, run) = await lander.TryRunAsync(candidate, stopBy, ct);
+                var run = await lander.RunAsync(candidate, stopBy, ct);
                 if (run is null)
                     return null;
-                if (run.Jobs.Any(job => job.Name == awaited.RootJob && job.Conclusion != "skipped"))
+                if (counts(run))
                     return (candidate, run);
             }
 
