@@ -11,16 +11,39 @@ internal sealed class HeifMetadataItems
     private readonly Dictionary<uint, string> types = [];
     private readonly Dictionary<uint, HeifExtent> extents = [];
 
+    private HeifMetadataItems(HeifItemTable table)
+    {
+        foreach (var item in table.Items.OfType<HeifItem>())
+            types.TryAdd(item.Id, item.Type);
+        try
+        {
+            foreach (var place in table.Places().Where(place => place is { Pieces: 1, ConstructionMethod: 0 }))
+            {
+                foreach (var extent in place.Extents())
+                    extents.TryAdd(place.Id, extent);
+            }
+        }
+        catch (IOException)
+        {
+            // The items whose places were read are kept.
+        }
+    }
+
     /// <summary>Reads which items there are, and where, up to a place that cannot be read.</summary>
     /// <param name="stream">The file, positioned at its start.</param>
     /// <exception cref="UnreadableImageException">The file lists more items than <see cref="HeifItemTable.ItemLimit"/>, or its list of items is broken.</exception>
     /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
     public static HeifMetadataItems Read(Stream stream)
     {
-        var items = new HeifMetadataItems();
-        foreach (var meta in HeifAtoms.MetaBoxes(stream))
-            items.Add(HeifItemTable.Read(meta));
-        return items;
+        var table = new HeifItemTable();
+        HeifAtoms.ProcessMeta(stream, atom =>
+        {
+            if (atom.TypeString == "iinf")
+                table.AddItems(atom.Reader.GetBytes((int)atom.BytesLeft), at: 0);
+            else if (atom.TypeString == "iloc")
+                table.AddPlaces(atom.Reader.GetBytes((int)atom.BytesLeft));
+        });
+        return new(table);
     }
 
     /// <summary>The item of a type that is first in the file; null when it has none, or not in one whole piece.</summary>
@@ -51,20 +74,5 @@ internal sealed class HeifMetadataItems
         return BinaryPrimitives.TryReadUInt32BigEndian(item, out var offset)
             ? item[(int)Math.Min((long)offset + exifOffsetLength, item.Length)..]
             : [];
-    }
-
-    private void Add(HeifItemTable table)
-    {
-        foreach (var item in table.Items.OfType<HeifItem>())
-            types.TryAdd(item.Id, item.Type);
-        try
-        {
-            foreach (var place in table.Places().Where(place => place is { Pieces: 1, ConstructionMethod: 0 }))
-                extents.TryAdd(place.Id, place.Extents().Single());
-        }
-        catch (IOException)
-        {
-            // The items whose places were read are kept.
-        }
     }
 }

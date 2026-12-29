@@ -220,7 +220,7 @@ internal static class ArchitectureRules
         new(MetadataIsReadInOnePlace,
             ReadsNoMetadataFormat(HostTypes().And().DoNotHaveFullNameMatching(MetadataReaders)).And(ParsesNoXmp(HostTypes()))),
         new(MetadataIsReadPartByPart,
-            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+            HostTypes()
                 .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(WholeFileReaders)),
         new(OnlyProfileServiceSetsSettings,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)

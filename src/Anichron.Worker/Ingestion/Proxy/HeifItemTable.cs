@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Anichron.Worker.Ingestion.Proxy;
 
-/// <summary>The items one <c>meta</c> box of a HEIF lists (<c>iinf</c>), and where they are (<c>iloc</c>).</summary>
+/// <summary>The items a HEIF lists (<c>iinf</c>), and where they are (<c>iloc</c>), from as many of its boxes as are added.</summary>
 internal sealed class HeifItemTable
 {
     /// <summary>The most items libheif reads from a file.</summary>
@@ -15,10 +15,7 @@ internal sealed class HeifItemTable
 
     private readonly List<HeifItem?> items = [];
     private readonly List<byte[]> locations = [];
-
-    private HeifItemTable()
-    {
-    }
+    private long left = ItemLimit;
 
     /// <summary>The items, null for one whose <c>infe</c> box names no type.</summary>
     public IReadOnlyList<HeifItem?> Items => items;
@@ -30,40 +27,29 @@ internal sealed class HeifItemTable
     public static HeifItemTable Read(ReadOnlySpan<byte> meta)
     {
         var table = new HeifItemTable();
-        var left = (long)ItemLimit;
         var boxes = meta;
         while (IsoBox.TryTake(ref boxes, out var type, out var content))
         {
             if (type.SequenceEqual("iinf"u8))
-                left = Counted(left, table.AddItems(meta, content));
+            {
+                meta.Overlaps(content, out var at);
+                table.AddItems(content, at);
+            }
             else if (type.SequenceEqual("iloc"u8))
-                table.locations.Add(content.ToArray());
+            {
+                table.AddPlaces(content.ToArray());
+            }
         }
 
         return table;
     }
 
-    /// <summary>Where each item is, in the order listed.</summary>
-    /// <exception cref="UnreadableImageException">There are more than <see cref="ItemLimit"/>.</exception>
-    /// <exception cref="IOException">A list is cut short, or gives its numbers in a size no such number has.</exception>
-    public IEnumerable<HeifItemPlace> Places()
-    {
-        var left = (long)ItemLimit;
-        foreach (var list in locations)
-        {
-            var reader = new SequentialByteArrayReader(list);
-            var layout = HeifLocationLayout.Read(reader);
-            var count = layout.ReadItemNumber(reader);
-            left = Counted(left, count);
-            for (; count > 0; count--)
-                yield return new(reader, layout);
-        }
-    }
-
-    private static long Counted(long left, long more)
-        => more <= left ? left - more : throw new UnreadableImageException($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
-
-    private long AddItems(ReadOnlySpan<byte> meta, ReadOnlySpan<byte> list)
+    /// <summary>Adds the items of an <c>iinf</c> box.</summary>
+    /// <param name="list">What the box holds.</param>
+    /// <param name="at">Where that is in the <c>meta</c> box, after the box's version.</param>
+    /// <exception cref="UnreadableImageException">There are more than <see cref="ItemLimit"/> now, the list is cut short, or a box is smaller than its header.</exception>
+    /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
+    public void AddItems(ReadOnlySpan<byte> list, int at)
     {
         var countLength = list is [0, ..] ? sizeof(ushort) : sizeof(uint);
         if (list.Length < versionAndFlags + countLength)
@@ -73,14 +59,40 @@ internal sealed class HeifItemTable
         var entries = list[(versionAndFlags + countLength)..];
         while (IsoBox.TryTake(ref entries, out var type, out var entry))
         {
-            if (type.SequenceEqual("infe"u8))
-                items.Add(Item(meta, entry));
+            if (!type.SequenceEqual("infe"u8))
+                continue;
+            list.Overlaps(entry, out var entryAt);
+            items.Add(Item(entry, at + entryAt));
         }
 
-        return Math.Max(Number(list[versionAndFlags..], countLength), items.Count - before);
+        left = Counted(left, Math.Max(Number(list[versionAndFlags..], countLength), items.Count - before));
     }
 
-    private static HeifItem? Item(ReadOnlySpan<byte> meta, ReadOnlySpan<byte> entry)
+    /// <summary>Adds an <c>iloc</c> box, which <see cref="Places"/> reads.</summary>
+    /// <param name="list">What the box holds.</param>
+    public void AddPlaces(byte[] list) => locations.Add(list);
+
+    /// <summary>Where each item is, in the order listed.</summary>
+    /// <exception cref="UnreadableImageException">There are more than <see cref="ItemLimit"/>.</exception>
+    /// <exception cref="IOException">A list is cut short, or gives its numbers in a size no such number has.</exception>
+    public IEnumerable<HeifItemPlace> Places()
+    {
+        var uncounted = (long)ItemLimit;
+        foreach (var list in locations)
+        {
+            var reader = new SequentialByteArrayReader(list);
+            var layout = HeifLocationLayout.Read(reader);
+            var count = layout.ReadItemNumber(reader);
+            uncounted = Counted(uncounted, count);
+            for (; count > 0; count--)
+                yield return new(reader, layout);
+        }
+    }
+
+    private static long Counted(long left, long more)
+        => more <= left ? left - more : throw new UnreadableImageException($"The HEIF lists more than the {ItemLimit} items its decoder reads.");
+
+    private static HeifItem? Item(ReadOnlySpan<byte> entry, int at)
     {
         if (entry is [0 or 1, ..])
             return null;
@@ -90,9 +102,7 @@ internal sealed class HeifItemTable
         if (entry.Length < typeAt + typeLength)
             throw CutShort();
 
-        var type = entry.Slice(typeAt, typeLength);
-        meta.Overlaps(type, out var typeInMeta);
-        return new(Number(entry[versionAndFlags..], idLength), Encoding.ASCII.GetString(type), typeInMeta);
+        return new(Number(entry[versionAndFlags..], idLength), Encoding.ASCII.GetString(entry.Slice(typeAt, typeLength)), at + typeAt);
     }
 
     private static uint Number(ReadOnlySpan<byte> at, int length)

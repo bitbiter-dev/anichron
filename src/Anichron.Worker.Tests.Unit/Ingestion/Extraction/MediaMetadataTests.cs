@@ -610,6 +610,10 @@ public sealed class MediaMetadataTests
             .Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
 
     [Fact]
+    public void Read_HeifWithAMetaBoxTooShortForItsVersion_KeepsWhatTheOtherHolds()
+        => XmpDay(Read([.. HeifItems.File([new("mime", XmpDated(Day))]), .. Box("meta"), .. Box("mdat", new byte[16])])).Should().Be(Day);
+
+    [Fact]
     public void Read_HeifPlaceThatCannotBeRead_KeepsTheOnesBeforeIt()
     {
         var day = XmpDated(Day);

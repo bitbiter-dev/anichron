@@ -9,11 +9,12 @@
 # The tool's own lines start with `land: `; what git and gh print is shown as
 # they print it.
 #
-# Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
-# a draft (the last line says so, or that it could not be made one), its
-# unfinished CI and CodeQL runs cancelled, if its ## Done had been accepted and
-# it is still open, or still ready if its head passed every required check and no
-# new run is awaited (run land.sh again to merge it), or the tool did not build;
+# Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, or the tool
+# did not build. A PR stopped before its ## Done was accepted stays as it was.
+# After that, one still open is made a draft and its unfinished CI and CodeQL
+# runs are cancelled; the last line says if it could not be made one. It stays
+# ready if its head passed every required check and no new run is awaited: run
+# land.sh again to merge it.
 # 2 usage, or refused before queueing
 # (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
 # failed or stopped by a signal; before the merge, a signal's code

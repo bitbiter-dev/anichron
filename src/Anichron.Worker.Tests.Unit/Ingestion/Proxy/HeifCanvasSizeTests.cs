@@ -240,6 +240,13 @@ public sealed class HeifCanvasSizeTests
     }
 
     [Theory]
+    [InlineData("000000000000")]
+    [InlineData("0100000000000000")]
+    [InlineData("000000000001 00000014 696E6665 02000000 0001 0000 68766331")]
+    public void LargestPixels_ItemListThatEndsWithItsLastField_IsRead(string iinf)
+        => Pixels(Box("iinf", Hex(iinf))).Should().Be(0);
+
+    [Theory]
     [InlineData(500, 600)]
     [InlineData(501, null)]
     public void LargestPixels_PlacesOfSeveralLists_AreCountedTogether(int items, int? pixels)
