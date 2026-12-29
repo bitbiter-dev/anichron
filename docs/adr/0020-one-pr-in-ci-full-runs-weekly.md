@@ -1,4 +1,4 @@
-# One PR in CI at a time; full runs weekly
+# One landing at a time; full runs weekly
 
 Status: accepted (decided on #536 and #537)
 
@@ -39,7 +39,7 @@ Status: accepted (decided on #536 and #537)
 
 ## Consequences
 
-- PRs land one after another; each waits for the one in CI before it.
+- PRs land one after another; each waits for the landing before it.
 - A change that weakens the tests of a file nobody touched is caught by the weekly run, after the merge, unless its PR mutated the whole scope.
 - The jobs a failed landing leaves running compete with the next landing's for GitHub's runners.
 - Landing a PR again before its failed run ended replaces that run, and what it had yet to show.

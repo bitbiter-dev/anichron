@@ -229,7 +229,7 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(1);
 
         Lines.Should().EndWith(
-            "land: not merged, PR #7 is a draft again. CI: success https://ci/3. CodeQL: failure https://ci/4");
+            "land: not merged, PR #7 is a draft again. CI: success https://ci/3. CodeQL: failure https://ci/4 (Analyze (C#))");
     }
 
     [Fact]
@@ -620,7 +620,41 @@ public sealed class LanderTests : IAsyncDisposable
 
         Cancelled.Should().BeEmpty();
         Output.Should().Contain("gh run watch 3 ").And.NotContain("gh run watch 4 ");
-        Output.Should().Contain("CI: unfinished https://ci/3. CodeQL: failure https://ci/4");
+        Output.Should().Contain("CI: unfinished https://ci/3. CodeQL: failure https://ci/4 (Analyze (C#))");
+    }
+
+    [Fact]
+    public async Task ACancelledRunWithNoNewerOneWhileTheOtherGoesOn_CancelsTheOther()
+    {
+        gitHub.RunViews[3] = Run(3, "cancelled", "Changes", "success", "2026-11-13T10:00:03Z");
+        gitHub.StillRunning(4, "Analyze (C#)");
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Cancelled.Should().Equal("cancel 4");
+        Output.Should().Contain("CI: cancelled https://ci/3. CodeQL: unfinished https://ci/4").And.NotContain("gh run watch");
+    }
+
+    [Fact]
+    public async Task AFailedRunBesideACancelledOne_IsStillAFailedJob()
+    {
+        gitHub.RunViews[4] = Run(4, "cancelled", "Analyze (C#)", "success", "2026-11-13T10:00:04Z");
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(4);
+
+        Cancelled.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BothRunsFailedAndEnded_LeavesNothingToWaitFor()
+    {
+        gitHub.RunViews[3] = Run(3, "failure", "Changes", "failure", "2026-11-13T10:00:03Z");
+        gitHub.RunViews[4] = Run(4, "failure", "Analyze (C#)", "failure", "2026-11-13T10:00:04Z");
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Output.Should().Contain("CI: failure https://ci/3 (Changes). CodeQL: failure https://ci/4 (Analyze (C#))").And.NotContain("gh run watch");
     }
 
     [Fact]

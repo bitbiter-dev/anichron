@@ -204,7 +204,7 @@ internal sealed class Lander(
 
         await calls.SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
         if (await runs.AwaitReadyRunsAsync(since, ct) is { } failed)
-            throw await BackToDraftAsync(failed.Reason, (failed as FailedWait.RunFailed)?.GoingOn);
+            throw await BackToDraftAsync(failed);
 
         var failing = await AwaitRequiredAsync(ct);
         if (failing is not null)
@@ -369,10 +369,12 @@ internal sealed class Lander(
     /// <param name="reason">Why.</param>
     private async Task<ToolStopException> StopAsync(string reason) => armed ? await BackToDraftAsync(reason) : new ToolStopException(reason);
 
-    private async Task<ToolStopException> BackToDraftAsync(string reason, IReadOnlyList<UnfinishedRun>? goingOn = null)
+    private Task<ToolStopException> BackToDraftAsync(string reason) => BackToDraftAsync(new StopReason(reason));
+
+    private async Task<ToolStopException> BackToDraftAsync(StopReason reason)
     {
         await NoteAsync("stopping");
-        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs), reason, goingOn);
+        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs), reason);
     }
 
     private enum MergeCall

@@ -5,20 +5,6 @@ namespace Anichron.Tools.Land;
 /// <param name="Id">The run.</param>
 internal sealed record UnfinishedRun(string Name, long Id);
 
-/// <summary>Why a wait for the ready runs ended without both succeeding.</summary>
-/// <param name="Reason">How each run stands.</param>
-internal abstract record FailedWait(string Reason)
-{
-    /// <summary>One run cannot succeed any more.</summary>
-    /// <param name="Reason">How each run stands.</param>
-    /// <param name="GoingOn">The runs that have not ended.</param>
-    public sealed record RunFailed(string Reason, IReadOnlyList<UnfinishedRun> GoingOn) : FailedWait(Reason);
-
-    /// <summary>The time is up.</summary>
-    /// <param name="Reason">How each run stands.</param>
-    public sealed record TimedOut(string Reason) : FailedWait(Reason);
-}
-
 /// <summary>Finds the CI and CodeQL runs of one pushed head, and follows the ready ones until they end.</summary>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
 /// <param name="calls">Asks it.</param>
@@ -53,7 +39,7 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
     /// <summary>Waits for both ready runs, until both succeeded (<c>null</c>), one cannot, or the time is up.</summary>
     /// <param name="since">When the PR became ready; an older run is none of them. <c>null</c> when a push alone started them.</param>
     /// <param name="ct">A signal.</param>
-    public Task<FailedWait?> AwaitReadyRunsAsync(DateTimeOffset? since, CancellationToken ct)
+    public Task<StopReason?> AwaitReadyRunsAsync(DateTimeOffset? since, CancellationToken ct)
     {
         var ci = new FollowedRun(this, AwaitedWorkflows.Ci, since);
         var codeQl = new FollowedRun(this, AwaitedWorkflows.CodeQl, since);
@@ -64,11 +50,13 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
                 await codeQl.LookAsync(ct);
                 if (ci.Found && codeQl.Found)
                     MayBeUnlisted = false;
+                if (ci.Outcome is { Failed: true } || codeQl.Outcome is { Failed: true })
+                    return Polled.Ended<StopReason?>(new StopReason.FailedJob(Standing(run => run.Unfinished), [.. ci.StillGoing, .. codeQl.StillGoing]));
                 if (ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false })
-                    return Polled.Ended<FailedWait?>(new FailedWait.RunFailed(Standing(run => run.Unfinished), [.. ci.GoingOn, .. codeQl.GoingOn]));
-                return ci.Outcome is null || codeQl.Outcome is null ? Polled.Pending<FailedWait?>() : Polled.Ended<FailedWait?>(null);
+                    return Polled.Ended<StopReason?>(new StopReason(Standing(run => run.Unfinished)));
+                return ci.Outcome is null || codeQl.Outcome is null ? Polled.Pending<StopReason?>() : Polled.Ended<StopReason?>(null);
             },
-            () => Task.FromResult<FailedWait?>(new FailedWait.TimedOut(Standing(run => run.TimedOut))),
+            () => Task.FromResult<StopReason?>(new StopReason(Standing(run => run.TimedOut))),
             ct);
 
         string Standing(Func<FollowedRun, RunOutcome> without) => $"CI: {ci.Outcome ?? without(ci)}. CodeQL: {codeQl.Outcome ?? without(codeQl)}";
@@ -108,7 +96,7 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
         public bool Found => url is not null;
 
         /// <summary>The run, when it had not ended at the last look; otherwise none.</summary>
-        public IReadOnlyList<UnfinishedRun> GoingOn { get; private set; } = [];
+        public IReadOnlyList<UnfinishedRun> StillGoing { get; private set; } = [];
 
         public RunOutcome Unfinished => new("unfinished", url ?? noRun);
 
@@ -131,20 +119,24 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
             {
                 var run = (await runs.RunAsync(current, null, ct))!;
                 url = run.Url;
-                GoingOn = run.Status == "completed" ? [] : [new UnfinishedRun(AwaitedWorkflows.ShortName(awaited.Workflow), current)];
+                StillGoing = run.Status == "completed" ? [] : [new UnfinishedRun(AwaitedWorkflows.ShortName(awaited.Workflow), current)];
                 await ReportAsync(run);
+                var failed = run.Jobs
+                    .Where(job => job is { Status: "completed", Conclusion: "failure" } && AwaitedWorkflows.StopsTheLanding(job.Name))
+                    .Select(job => job.Name)
+                    .ToList();
+                var detail = failed.Count > 0 ? $"{run.Url} ({string.Join(", ", failed)})" : run.Url;
                 if (run.Status != "completed")
                 {
-                    var failed = run.Jobs.Where(job => job is { Status: "completed", Conclusion: "failure" }).Select(job => job.Name).ToList();
-                    if (failed.Exists(AwaitedWorkflows.StopsTheLanding))
-                        Outcome = new RunOutcome("failed", $"{run.Url} ({string.Join(", ", failed)})");
+                    if (failed.Count > 0)
+                        Outcome = new RunOutcome("failed", detail);
                     return;
                 }
 
                 skip.Add(current);
                 id = run.Conclusion == "cancelled" ? (await NewestAsync(run.CreatedAt, IsReady, null, ct))?.Id : null;
                 if (id is null)
-                    Outcome = new RunOutcome(run.Conclusion ?? "null", run.Url);
+                    Outcome = new RunOutcome(run.Conclusion ?? "null", detail);
             }
         }
 
@@ -184,6 +176,8 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
     private sealed record RunOutcome(string Conclusion, string Detail)
     {
         public bool Succeeded => Conclusion == "success";
+
+        public bool Failed => Conclusion is "failed" or "failure";
 
         public override string ToString() => $"{Conclusion} {Detail}";
     }
