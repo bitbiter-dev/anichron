@@ -3,3 +3,4 @@
 
 command -v git-lfs >/dev/null 2>&1 || { echo >&2 "git-lfs is not installed; see CLAUDE.md, \"First-time setup\"."; exit 2; }
 git lfs post-checkout "$@"
+"$(dirname "$0")/../scripts/branch-name-guard.sh" "$@"
