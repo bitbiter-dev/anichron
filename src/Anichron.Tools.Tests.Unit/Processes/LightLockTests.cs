@@ -14,11 +14,11 @@ public sealed class LightLockTests
 
     [Fact]
     public async Task ACloneWithoutTheSetting_HasOneSlot()
-        => (await LockAsync(new ProcessResult(1, "", ""))).Should().Be(new MachineLock("light", 1));
+        => (await LockAsync(new ProcessResult(1, "", ""))).Should().Be(new MachineLock("light", 1) { Poll = TimeSpan.FromSeconds(1) });
 
     [Fact]
     public async Task AClonesSetting_IsItsNumberOfSlots()
-        => (await LockAsync(ScriptedRunner.Ok("3\n"))).Should().Be(new MachineLock("light", 3));
+        => (await LockAsync(ScriptedRunner.Ok("3\n"))).Should().Be(new MachineLock("light", 3) { Poll = TimeSpan.FromSeconds(1) });
 
     [Fact]
     public async Task ASettingThatIsNoNumberOfSlots_StopsTheRun()

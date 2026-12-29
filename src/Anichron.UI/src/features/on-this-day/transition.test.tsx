@@ -17,6 +17,7 @@ import { drag, swipe } from '../../test/drag';
 import { holdProxy, stalledProxy } from '../../test/handlers/proxies';
 import { keptSource } from '../../test/object-urls';
 import { holdPicture } from '../../test/pictures';
+import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { dayKey } from './day';
@@ -73,10 +74,7 @@ const standIn = () => story().querySelector<HTMLElement>('[data-pop]');
 const shrinkingFrame = () => shrinking().querySelector('[data-pop]') as HTMLElement;
 
 const fadingCard = () => shrinking().querySelector('[data-card]') as HTMLElement;
-const dims = () =>
-  [shrinking(), fadingCard()].map((layer) =>
-    Number((layer.firstElementChild as HTMLElement).style.opacity),
-  );
+const dimmed = () => Number((shrinking().firstElementChild as HTMLElement).style.opacity);
 
 const px = (value: string) => parseFloat(value);
 function expectBox(frame: HTMLElement, box: Box) {
@@ -538,7 +536,7 @@ describe.each([
     expect(shrinking()).toHaveAttribute('data-closing', 'fade');
     expectBox(fadingCard(), fullScreen);
     expect(fadingCard().style.borderRadius).toBe('0px');
-    expect(dims()).toEqual([1, 1]);
+    expect(dimmed()).toBe(1);
     await advance(fadeOutMilliseconds + frameMilliseconds);
     expect(closing()).toBeNull();
     expect(thumbnailOf(await todayCard())).not.toHaveAttribute('data-landing');
@@ -562,20 +560,85 @@ describe('a story pulled down that only fades', () => {
     expectBox(fadingCard(), pulledBox);
     expect(fadingCard().style.borderRadius).toBe('24px');
     expect(fadingCard().querySelector('img')).toHaveAttribute('src', preview(id('2026-11-11')));
-    expect(dims()).toEqual([expect.closeTo(1 - share, 5), 1]);
+    expect(dimmed()).toBeCloseTo(1 - share, 5);
   });
 
-  it('goes on from the dimming the pull left under reduced motion', async () => {
+  it('cuts to Home under reduced motion', async () => {
     reduceMotion();
-    renderApp('/');
-    await tapped(todayCard());
+    const { router } = renderApp('/');
+    const card = await todayCard();
+    await tapped(Promise.resolve(card));
     await drag(0, 400, middle(), 500);
 
     await letGo();
 
-    expectBox(fadingCard(), fullScreen);
-    expect(fadingCard().style.borderRadius).toBe('0px');
-    expect(dims()).toEqual([expect.closeTo(1 - share, 5), expect.closeTo(1 - share, 5)]);
+    expect(router.state.location.href).toBe('/');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(closing()).toBeNull();
+    expect(thumbnailOf(card)).toBeVisible();
+  });
+
+  it('still fades from its Close button under reduced motion, right after a pull too short to close', async () => {
+    reduceMotion();
+    renderApp('/');
+    await tapped(todayCard());
+    await drag(0, 100, middle(), 500);
+    await letGo(100);
+    expect(story()).toBeVisible();
+
+    fireEvent.click(close());
+    await advance(0);
+
+    expect(shrinking()).toHaveAttribute('data-closing', 'fade');
+    expect(dimmed()).toBe(1);
+  });
+});
+
+describe("the browser's bars around a story", () => {
+  const black = 'all: rgb(0, 0, 0)';
+  const player = document.createElement('style');
+  player.textContent = '.bg-player { background-color: #000; }';
+
+  beforeEach(() => {
+    document.head.append(player);
+    return () => {
+      player.remove();
+    };
+  });
+
+  it('are black while it is open, and take the theme again once it closes', async () => {
+    renderApp('/');
+    await tapped(todayCard());
+    expect(themeColourTags()).toEqual([black, ...perSchemeThemeColourTags()]);
+
+    fireEvent.click(close());
+    await advance(0);
+
+    expect(themeColourTags()).toEqual(perSchemeThemeColourTags());
+  });
+
+  it('stay black when another tab chooses a theme, which shows once it closes', async () => {
+    renderApp('/');
+    await tapped(todayCard());
+    const themed = [`any scheme: ${surfaceColour('dark')}`, ...perSchemeThemeColourTags()];
+
+    localStorage.setItem('anichron.theme', 'dark');
+    fireEvent(window, new StorageEvent('storage', { key: 'anichron.theme' }));
+
+    expect(themeColourTags()).toEqual([black, ...themed]);
+    fireEvent.click(close());
+    await advance(0);
+    expect(themeColourTags()).toEqual(themed);
+  });
+
+  it('are black over a day that failed to load', async () => {
+    days['2026-11-11'] = () => problemResponse(503, 'service_unavailable');
+    renderApp('/day/2026-11-11?year=2025');
+    await screen.findByRole('dialog');
+    await advance(10_000);
+
+    expect(within(story()).getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(themeColourTags()).toEqual([black, ...perSchemeThemeColourTags()]);
   });
 });
 

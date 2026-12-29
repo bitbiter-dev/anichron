@@ -195,6 +195,43 @@ expect_blocked 'after a cd in a list before the one in the background' "$other/s
 expect_blocked 'after a cd to ..' "$other/scripts/verify.sh build " "cd $tmp/./older/../other/src/../scripts && dotnet build"
 expect_blocked 'a script by a path with ..' ' scripts/verify.sh docs ' 'src/../scripts/./docs-guard.sh'
 
+expect_blocked 'a command given to npx' ' scripts/verify.sh ui-test ' 'npx -c "vitest run"'
+expect_blocked 'one given to npm exec' ' scripts/verify.sh ui-test ' 'npm exec --call "vitest run"'
+expect_blocked 'the same with =' ' scripts/verify.sh ui-test ' 'npm exec --call="cd . && vitest run"'
+expect_blocked 'one in another checkout' "$other/scripts/verify.sh ui-test " "npm --prefix $other/src/Anichron.UI exec -c 'vitest run'"
+
+expect_blocked 'inside bash with a long flag' ' scripts/verify.sh build ' "bash --norc -c 'dotnet build'"
+expect_blocked 'inside bash with a file for one' ' scripts/verify.sh build ' "bash --rcfile x -c 'dotnet build'"
+expect_blocked 'inside bash after --' ' scripts/verify.sh build ' "bash -c -- 'dotnet build'"
+expect_blocked 'inside bash with a flag after -c' ' scripts/verify.sh build ' "bash -c -e 'dotnet build'"
+expect_blocked 'inside bash with -c first in a bundle' ' scripts/verify.sh build ' "bash -ce 'dotnet build'"
+expect_blocked 'inside bash with a shell option' ' scripts/verify.sh build ' "bash -O extglob -c 'dotnet build'"
+expect_blocked 'inside bash with one turned off' ' scripts/verify.sh build ' "bash +O extglob +e -c 'dotnet build'"
+expect_blocked 'a script run by bash with a shell option' ' scripts/verify.sh docs ' 'bash -O extglob scripts/docs-guard.sh'
+expect_blocked 'after env --split-string=' ' scripts/verify.sh build ' 'env --split-string="A=1 dotnet build"'
+expect_blocked 'after env --split-string' ' scripts/verify.sh build ' 'env --split-string "dotnet build"'
+expect_blocked 'after env -S' ' scripts/verify.sh build ' 'env -iS "dotnet build" src'
+expect_blocked 'after env -S without the blank' ' scripts/verify.sh build ' 'env -u X -S"dotnet build"'
+expect_blocked 'after command --' ' scripts/verify.sh build ' 'command -- dotnet build'
+expect_blocked 'a tool by its path below ~' ' scripts/verify.sh build ' 'A=1 ~/.dotnet/dotnet build'
+expect_blocked 'a tool by a path in a variable' ' scripts/verify.sh build ' '"$DOTNET_ROOT/dotnet" build'
+expect_blocked 'a script read into the shell' ' scripts/verify.sh docs ' '. scripts/docs-guard.sh'
+expect_blocked 'the same with source' ' scripts/verify.sh docs ' 'source scripts/docs-guard.sh'
+expect_blocked 'a path after a flag without a value' "$repo/scripts/verify.sh build " "dotnet build -nologo $repo/src" "$tmp"
+expect_blocked 'a path after an MSBuild flag without a value' "$repo/scripts/verify.sh build " "dotnet build --tl $repo/src" "$tmp"
+expect_blocked 'a path after a long one' "$repo/scripts/verify.sh build " "dotnet build --force $repo/src" "$tmp"
+
+expect_blocked 'after a cd in a group before a pipe' ' scripts/verify.sh build ' "{ cd $tmp && ls; } | cat; dotnet build"
+expect_blocked 'after one in a group that reads a pipe' ' scripts/verify.sh build ' "ls | { ls; cd $tmp; }; dotnet build"
+expect_blocked 'after one in a loop that reads a pipe' ' scripts/verify.sh build ' "ls | while read -r x; do cd $tmp; done; dotnet build"
+expect_blocked 'after one in a loop before a pipe' ' scripts/verify.sh build ' "for x in 1; do cd $tmp; done | cat; dotnet build"
+expect_blocked 'after one in a condition before a pipe' ' scripts/verify.sh build ' "if true; then cd $tmp; fi | cat; dotnet build"
+expect_blocked 'after one in nested groups before a pipe' ' scripts/verify.sh build ' "{ ls; { cd $tmp; } } | cat; dotnet build"
+expect_blocked 'after one in a group in the background' ' scripts/verify.sh build ' "{ cd $tmp; ls; } & dotnet build"
+expect_blocked 'after a list with a group in the background' ' scripts/verify.sh build ' "cd $tmp && { ls; } && ls & dotnet build"
+expect_blocked 'after a list that ends in a group in the background' ' scripts/verify.sh build ' "cd $tmp && { ls; } & dotnet build"
+expect_blocked 'after a cd in a group' "$other/scripts/verify.sh build " "{ cd $other/src; ls | cat; }; dotnet build"
+
 expect_blocked 'after a heredoc whose end is indented by tabs' ' scripts/verify.sh build ' $'cat <<-E\n\thello\n\tE\ndotnet build'
 expect_blocked 'after a redirect to a named descriptor' ' scripts/verify.sh build ' '{log}>x dotnet build'
 
@@ -297,6 +334,11 @@ expect_allowed "a service named after a verb in the E2E stack's logs" "$stack lo
 expect_allowed 'npm with a value and another script' 'npm --cache test run dev'
 expect_allowed 'a cd elsewhere in the background with its call' "cd $tmp && dotnet build & ls"
 expect_allowed 'a cd elsewhere in a subshell that reads a pipe' "ls | (cd $tmp; dotnet build)"
+expect_allowed 'a cd elsewhere in a group' "{ cd $tmp; ls; }; dotnet build"
+expect_allowed 'a cd elsewhere before a group with a background job' "cd $tmp && { ls & dotnet build; }"
+expect_allowed 'another command given to npx' 'npx -p typescript -c "ls"'
+expect_allowed 'where a tool is' 'command -v shellcheck'
+expect_allowed 'an output directory after a flag with a value, from outside' "dotnet build --output $repo/src" "$tmp"
 expect_allowed 'reading a script' 'cat scripts/mutation-changed.sh'
 
 mkdir "$tmp/old-bash"

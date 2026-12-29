@@ -14,6 +14,11 @@ internal sealed record Ticket(long Number, string Owner)
     /// <param name="owner">A ticket's owner.</param>
     public static int IdOf(string owner)
         => int.TryParse(owner.Split('@')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0;
+
+    /// <summary>Whether <paramref name="owner"/> still runs: a process that only has its id is another one.</summary>
+    /// <param name="owner">A ticket's owner.</param>
+    /// <param name="running">The processes that run, by id (<see cref="IProcessTable.RunningAsync"/>).</param>
+    public static bool Runs(string owner, IReadOnlyDictionary<int, string> running) => running.GetValueOrDefault(IdOf(owner)) == owner;
 }
 
 /// <summary>

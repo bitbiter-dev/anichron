@@ -13,18 +13,11 @@ internal static class HeavyTurnTool
     /// <param name="seams">What it runs against.</param>
     /// <param name="ct">A signal: ends the command, then leaves the queue.</param>
     /// <exception cref="ToolStopException">A usage error, exit code 2.</exception>
-    public static async Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
+    public static Task<int> RunAsync(IReadOnlyList<string> arguments, ToolSeams seams, CancellationToken ct)
     {
         string[] command = [.. arguments.Skip(1)];
         if (HeavyLock.Kinds.Where(known => arguments.Take(1).Contains(known.Argument)).ToList() is not [var turn] || command.Length == 0)
             throw new ToolStopException($"usage: {HeavyLock.Tool} {string.Join('|', HeavyLock.Kinds.Select(known => known.Argument))} <command> [<argument>...]", 2);
-        var callerGone = ParentProcess.WatchGone();
-        var heavy = await HeavyLock.LockAsync(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
-        var queue = await LockQueue.OpenAsync(heavy, seams, callerGone, ParentProcess.Id(), ct);
-        return await queue.RunAsync(
-            turn.Kind,
-            string.Join(' ', command),
-            token => seams.Runner.RunAttachedAsync(command[0], command[1..], seams.WorkingDirectory, new Dictionary<string, string>(), token),
-            ct);
+        return TurnTool.RunAsync(HeavyLock.LockAsync, turn.Kind, string.Join(' ', command), command, seams, ct);
     }
 }

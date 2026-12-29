@@ -32,12 +32,18 @@ internal sealed class VerifyScene : IAsyncDisposable
     /// <summary>What each program or command line does; any other passes and prints nothing.</summary>
     public Dictionary<string, Func<ProcessResult>> Answers { get; } = [];
 
+    /// <summary>The checks, by command line, that run until the test ends them.</summary>
+    private Dictionary<string, HeldCheck> Held { get; } = [];
+
     public StringWriter Output { get; } = new() { NewLine = "\n" };
 
     public StringWriter Log { get; } = new() { NewLine = "\n" };
 
     /// <summary>Whether every write to <see cref="Log"/> fails from now on, as once the terminal is closed.</summary>
     public bool TerminalGone { get; set; }
+
+    /// <summary>Whether whoever started the run has gone.</summary>
+    public bool CallerGone { get; set; }
 
     public string Checkout => repositories.Worktree;
 
@@ -65,6 +71,17 @@ internal sealed class VerifyScene : IAsyncDisposable
         then();
         return new ProcessResult(Dispatched.SignalCode, "", "");
     };
+
+    /// <summary>Has a check run until the test ends it.</summary>
+    /// <param name="line">Its command line.</param>
+    /// <param name="outlastsTheSignal">Whether a signal leaves it running.</param>
+    public HeldCheck Hold(string line, bool outlastsTheSignal = false) => Held[line] = new HeldCheck { OutlastsTheSignal = outlastsTheSignal };
+
+    /// <summary>Sends the run a signal.</summary>
+    public Task SignalAsync() => stop.CancelAsync();
+
+    /// <summary>Starts a whole run, which goes on while the test holds its checks.</summary>
+    public Task<int> StartAsync() => Task.Run(() => VerifyAsync(), CancellationToken.None).WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
 
     /// <summary>Moves the clock on, as a check that takes time does.</summary>
     /// <param name="seconds">How long.</param>
@@ -98,7 +115,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     public Task<int> VerifyInAsync(string directory, params string[] arguments)
         => ToolCommand.RunAsync(
             ["verify", Checkout, .. arguments],
-            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, new Terminal(this)),
+            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, new Terminal(this)) { CallerGone = () => CallerGone },
             () => Dispatched.SignalCode,
             stop.Token);
 
@@ -113,6 +130,45 @@ internal sealed class VerifyScene : IAsyncDisposable
 
     private ProcessResult Check(
         string fileName, IReadOnlyList<string> arguments, string directory, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
+        => Answer(fileName, Note(null, fileName, arguments, directory, environment, ct));
+
+    private ProcessResult Answer(string fileName, string line)
+        => Answers.TryGetValue(line, out var answer) || Answers.TryGetValue(fileName, out answer) ? answer() : ScriptedRunner.Ok("");
+
+    /// <summary>Runs a check as it is held or answered.</summary>
+    /// <param name="turn">What others read it as while it waits in a turn process, or <c>null</c> without one.</param>
+    /// <param name="fileName">Its program.</param>
+    /// <param name="arguments">Its arguments.</param>
+    /// <param name="directory">Where it runs.</param>
+    /// <param name="environment">The variables it was given.</param>
+    /// <param name="output">Where its output goes.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task<int> StreamAsync(
+        string? turn,
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string directory,
+        IReadOnlyDictionary<string, string> environment,
+        TextWriter output,
+        CancellationToken ct)
+    {
+        var line = Note(turn, fileName, arguments, directory, environment, ct);
+        if (Held.TryGetValue(line, out var held))
+            return await held.RunAsync(output, ct);
+        var result = Answer(fileName, line);
+        await TextWriter.Synchronized(output).WriteAsync(result.StandardOutput.AsMemory(), ct);
+        return result.ExitCode;
+    }
+
+    /// <summary>Notes a call; its command line.</summary>
+    /// <param name="turn">What others read it as while it waits in a turn process, or <c>null</c> without one.</param>
+    /// <param name="fileName">The program.</param>
+    /// <param name="arguments">Its arguments.</param>
+    /// <param name="directory">Where it runs.</param>
+    /// <param name="environment">The variables it was given.</param>
+    /// <param name="ct">A signal.</param>
+    private string Note(
+        string? turn, string fileName, IReadOnlyList<string> arguments, string directory, IReadOnlyDictionary<string, string> environment, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var git = Path.Combine(repositories.Main, ".git");
@@ -121,9 +177,9 @@ internal sealed class VerifyScene : IAsyncDisposable
             .Where(queue => Directory.EnumerateFileSystemEntries(queue).Any()).Select(Path.GetFileNameWithoutExtension);
         Holding.AddRange(locks.SelectMany(at => Directory.EnumerateFiles(at, "*.command", SearchOption.AllDirectories)).Select(File.ReadAllText));
         var line = string.Join(' ', [fileName, .. arguments]).Replace(Checkout, "<checkout>", StringComparison.Ordinal).Replace(Stack, "<stack>", StringComparison.Ordinal);
-        Ran.Add($"[{string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line}");
+        Ran.Add($"[{turn ?? string.Join(',', held)}] {Path.GetRelativePath(Checkout, directory)}: {line}");
         Environments.Add(environment);
-        return Answers.TryGetValue(line, out var answer) || Answers.TryGetValue(fileName, out answer) ? answer() : ScriptedRunner.Ok("");
+        return line;
     }
 
     public static Func<ProcessResult> Missing => () => throw new Win32Exception(2);
@@ -157,18 +213,14 @@ internal sealed class VerifyScene : IAsyncDisposable
             string fileName, IReadOnlyList<string> arguments, string workingDirectory, TextWriter output, CancellationToken ct)
             => StreamAsync(fileName, arguments, workingDirectory, Unchanged, output, ct);
 
-        public async Task<int> StreamAsync(
+        public Task<int> StreamAsync(
             string fileName,
             IReadOnlyList<string> arguments,
             string workingDirectory,
             IReadOnlyDictionary<string, string> environment,
             TextWriter output,
             CancellationToken ct)
-        {
-            var result = scene.Check(fileName, arguments, workingDirectory, environment, ct);
-            await output.WriteAsync(result.StandardOutput.AsMemory(), ct);
-            return result.ExitCode;
-        }
+            => scene.StreamAsync(null, fileName, arguments, workingDirectory, environment, output, ct);
 
         public Task<int> RunAttachedAsync(
             string fileName,
@@ -178,6 +230,16 @@ internal sealed class VerifyScene : IAsyncDisposable
             CancellationToken ct)
             => Task.FromResult(scene.Check(fileName, arguments, workingDirectory, environment, ct).ExitCode);
 
+        /// <summary>
+        /// Runs a program that takes a signal itself. One in the <c>light-turn</c> tool is noted with what others read it as,
+        /// <c>[light-turn verify lint]</c>, and says as the tool does that it cannot be started.
+        /// </summary>
+        /// <param name="fileName">The program.</param>
+        /// <param name="arguments">Its arguments.</param>
+        /// <param name="workingDirectory">Where it runs.</param>
+        /// <param name="environment">The variables it is given.</param>
+        /// <param name="output">Where its output goes.</param>
+        /// <param name="ct">A signal.</param>
         public Task<int> RunUntilItStopsAsync(
             string fileName,
             IReadOnlyList<string> arguments,
@@ -185,6 +247,9 @@ internal sealed class VerifyScene : IAsyncDisposable
             IReadOnlyDictionary<string, string> environment,
             TextWriter? output,
             CancellationToken ct)
-            => StreamAsync($"until it stops: {fileName}", arguments, workingDirectory, environment, output ?? TextWriter.Null, ct);
+            => fileName == "dotnet" && arguments is [var dll, LightLock.Tool, var text, var command, ..] && dll == HeavyLockTests.Tools
+                ? CommandStart.RunAsync(
+                    command, output!, () => scene.StreamAsync($"{LightLock.Tool} {text}", command, [.. arguments.Skip(4)], workingDirectory, environment, output!, ct))
+                : StreamAsync($"until it stops: {fileName}", arguments, workingDirectory, environment, output ?? TextWriter.Null, ct);
     }
 }
