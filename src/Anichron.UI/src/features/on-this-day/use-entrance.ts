@@ -31,10 +31,11 @@ export function tappedOpacity(growing: boolean) {
 
 export function useLeaving(date: string, year: number, picture: Leaving['picture']) {
   const { transitions } = useRouter().options.context;
-  const [onShown] = useState(() => ({ card, dims }: ViewerHandle) => {
+  const [onShown] = useState(() => ({ card, dims, cuts }: ViewerHandle) => {
     transitions.show(date, year, {
       measure: () => placedOf(card() as HTMLDivElement),
       dims,
+      cuts,
       picture,
     });
   });

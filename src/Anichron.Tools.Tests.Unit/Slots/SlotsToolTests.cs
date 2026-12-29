@@ -35,14 +35,14 @@ public sealed class SlotsToolTests : IAsyncDisposable
         _ => ScriptedRunner.Ok($"{land.Common}\n"),
     };
 
-    private void Queue(string machineLock, string command)
+    private void Queue(string machineLock, string command, bool labelled = false)
     {
         var locks = LockQueue.LocksIn(land.Common);
         Directory.CreateDirectory(LockDirectory.QueueIn(locks, machineLock));
         var owner = land.NewProcess();
         var queue = new LockDirectory(locks, machineLock);
         queue.Take(owner);
-        queue.Write(new Turn(owner, TurnKind.Short, land.Now, false), command);
+        queue.Write(new Turn(owner, TurnKind.Short, land.Now, labelled), command);
     }
 
     public async ValueTask DisposeAsync()
@@ -97,24 +97,17 @@ public sealed class SlotsToolTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task WithoutARunnersSlots_NoRunSaysWhereItIs()
-    {
-        Queue("heavy", "verify e2e");
-
-        await RunAsync(TestContext.Current.CancellationToken);
-
-        output.ToString().Should().StartWith("\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e    waiting 0m 00s\n\nLIGHT");
-    }
-
-    [Fact]
-    public async Task ARunnersSlots_AreShownWithTheHeavyOnes_AndItsOwnQueueIsRead()
+    public async Task ARunnersSlots_AreALockOfTheirOwn_AfterTheHeavyOne_InTheOrderTheyAreServed()
     {
         remoteSlots = "2\n";
+        Queue("heavy", "verify e2e");
         Queue("remote", "mutation");
+        Queue("remote", "ui-mutation", labelled: true);
 
         await RunAsync(TestContext.Current.CancellationToken);
 
-        output.ToString().Should().StartWith("\nHEAVY  0 of 5 in use, 1 waiting\n  ○ mutation    waiting 0m 00s  either\n\nLIGHT");
+        output.ToString().Should().StartWith(
+            "\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e     waiting 0m 00s\n\nREMOTE  0 of 2 in use, 2 waiting\n  ○ ui-mutation    waiting 0m 00s  skips-queue\n  ○ mutation       waiting 0m 00s\n\nLIGHT");
     }
 
     [Theory]
