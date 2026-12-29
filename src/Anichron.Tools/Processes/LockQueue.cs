@@ -33,8 +33,9 @@ internal sealed record MachineLock(string Name, int Slots)
 /// <param name="Clock">Every clock read and wait.</param>
 /// <param name="Say">Where a waiting run says its place.</param>
 /// <param name="CallerGone">Whether whoever wanted the run has gone, so that a waiting one leaves the queue.</param>
+/// <param name="Directory">Where the run was started, for whoever reads the queue.</param>
 internal sealed record LockSeams(
-    IProcessTable Processes, Func<CancellationToken, Task<LabelReading>> ReadLabel, TimeProvider Clock, TextWriter Say, Func<bool> CallerGone);
+    IProcessTable Processes, Func<CancellationToken, Task<LabelReading>> ReadLabel, TimeProvider Clock, TextWriter Say, Func<bool> CallerGone, string Directory);
 
 /// <summary>
 /// Runs work once it has <paramref name="machineLock"/>, in the order of <see cref="TurnOrder"/>.
@@ -82,20 +83,36 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
             new SkipsQueueLabel(GitOf(seams), new GhCli(seams.Runner, seams.WorkingDirectory), seams.Clock).ReadAsync,
             seams.Clock,
             seams.Say,
-            callerGone);
+            callerGone,
+            seams.WorkingDirectory);
 
     /// <summary>Waits for a turn, runs <paramref name="work"/>, and leaves the queue once it has ended.</summary>
     /// <param name="kind">How long the work takes.</param>
     /// <param name="command">What others waiting read it as.</param>
     /// <param name="work">The work.</param>
     /// <param name="ct">A signal; it ends the wait, and the work as the work takes it.</param>
-    public async Task<int> RunAsync(TurnKind kind, string command, Func<CancellationToken, Task<int>> work, CancellationToken ct)
+    public Task<int> RunAsync(TurnKind kind, string command, Func<CancellationToken, Task<int>> work, CancellationToken ct)
+        => RunAsync(kind, command, (_, token) => work(token), ct);
+
+    /// <summary>As the other overload, for work that says what it does as it goes.</summary>
+    /// <param name="kind">How long the work takes.</param>
+    /// <param name="command">What others waiting read it as.</param>
+    /// <param name="work">The work.</param>
+    /// <param name="ct">A signal; it ends the wait, and the work as the work takes it.</param>
+    public async Task<int> RunAsync(TurnKind kind, string command, Func<NoteStep, CancellationToken, Task<int>> work, CancellationToken ct)
     {
         var own = (await seams.Processes.RunningAsync([], ct))[seams.Processes.Own];
         try
         {
-            await new QueueWait(machineLock, directory, seams, Poll, new Turn(own, kind, seams.Clock.GetUtcNow(), false), command).EndAsync(ct);
-            return await work(ct);
+            var arrived = new Turn(own, kind, seams.Clock.GetUtcNow(), false) { Directory = seams.Directory };
+            var turn = await new QueueWait(machineLock, directory, seams, Poll, arrived, command).EndAsync(ct);
+            return await work(
+                async step =>
+                {
+                    using var alone = await directory.EnterAsync(seams.Clock, CancellationToken.None);
+                    directory.Write(turn with { Step = step }, command);
+                },
+                ct);
         }
         finally
         {

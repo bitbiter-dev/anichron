@@ -95,7 +95,11 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
         return (work, ct) => new LockQueue(machineLock, common.Path, SeamsOf(run)).RunAsync(TurnKind.Short, "landing", work, ct);
     }
 
-    private LockSeams SeamsOf(SceneRun run) => new(run, run.ReadLabelAsync, timeline.Clock, run.Said, () => run.CallerGone);
+    /// <summary>Where a run was started.</summary>
+    /// <param name="owner">Its process.</param>
+    public static string DirectoryOf(string owner) => $"/repo/.claude/worktrees/{Ticket.IdOf(owner)}-work/src";
+
+    private LockSeams SeamsOf(SceneRun run) => new(run, run.ReadLabelAsync, timeline.Clock, run.Said, () => run.CallerGone, DirectoryOf(run.Owner));
 
     /// <summary>Takes a ticket as a caller from an older worktree does, which says nothing about itself.</summary>
     public string JoinOlder()
