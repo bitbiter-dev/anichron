@@ -301,7 +301,8 @@ public sealed class E2EStackTests : IAsyncLifetime
         (await scene.VerifyAsync("e2e")).Should().Be(0);
 
         ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
-        scene.Log.ToString().Should().Contain("verify: listing the stacks of other checkouts failed, exit 1:\nverify: unknown flag\n");
+        scene.Log.ToString().Should().Contain("verify: listing the stacks of other checkouts failed, exit 1:\nverify: unknown flag\n")
+            .And.NotContain("cannot read the list");
     }
 
     [Theory]

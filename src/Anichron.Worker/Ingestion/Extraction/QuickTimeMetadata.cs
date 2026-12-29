@@ -25,6 +25,7 @@ internal sealed class QuickTimeMetadata
     private const int dataHeaderLength = 8;
     private const int locationHeaderLength = 4;
     private const int versionLength = 4;
+    private const int flagsLength = 3;
     private const ulong latestPlausibleCreation = 1UL << 37;
     private const uint utf8Text = 1;
     private const int longestText = 1024;
@@ -89,7 +90,12 @@ internal sealed class QuickTimeMetadata
 
     /// <summary>Reads a header's version, which says whether its times take 64 bits.</summary>
     /// <param name="header">The header, at its start.</param>
-    private static bool HasLongTimes(SequentialByteArrayReader header) => header.GetUInt32() >> 24 == 1;
+    private static bool HasLongTimes(SequentialByteArrayReader header)
+    {
+        var version = header.GetByte();
+        header.Skip(flagsLength);
+        return version == 1;
+    }
 
     private static ulong TimeIn(SequentialByteArrayReader header, bool isLong) => isLong ? header.GetUInt64() : header.GetUInt32();
 

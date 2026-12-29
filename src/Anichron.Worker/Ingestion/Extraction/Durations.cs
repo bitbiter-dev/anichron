@@ -7,8 +7,7 @@ namespace Anichron.Worker.Ingestion.Extraction;
 internal static class Durations
 {
     public static int? Of(IReadOnlyList<Directory> directories)
-        => WholeSeconds(directories.OfType<QuickTimeMovieHeaderDirectory>().FirstOrDefault(), QuickTimeMovieHeaderDirectory.TagDuration)
-            ?? WholeSeconds(directories.OfType<AviDirectory>().LastOrDefault(), AviDirectory.TagDuration);
+        => directories.Select(LengthIn).FirstOrDefault(seconds => seconds is not null);
 
     /// <summary>Sets a video's length, unless it is none: a header without a rate gives no finite one.</summary>
     /// <param name="directory">Takes the length.</param>
@@ -20,6 +19,13 @@ internal static class Durations
             directory.Set(tag, TimeSpan.FromSeconds(seconds));
     }
 
-    private static int? WholeSeconds(Directory? directory, int tag)
-        => directory?.GetObject(tag) is TimeSpan duration ? (int)Math.Round(duration.TotalSeconds) : null;
+    private static int? LengthIn(Directory directory) => directory switch
+    {
+        QuickTimeMovieHeaderDirectory => WholeSeconds(directory, QuickTimeMovieHeaderDirectory.TagDuration),
+        AviDirectory => WholeSeconds(directory, AviDirectory.TagDuration),
+        _ => null,
+    };
+
+    private static int? WholeSeconds(Directory directory, int tag)
+        => directory.GetObject(tag) is TimeSpan duration ? (int)Math.Round(duration.TotalSeconds) : null;
 }

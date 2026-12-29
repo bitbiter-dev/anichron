@@ -23,8 +23,9 @@ internal static class QuickTimeFiles
     /// <param name="durationHigh">The duration's upper half.</param>
     /// <param name="durationLow">The duration's lower half.</param>
     /// <param name="createdHigh">The creation time's upper half.</param>
-    public static byte[] LongMovieHeader(uint timeScale, uint durationHigh, uint durationLow, uint createdHigh = 0)
-        => Box("mvhd", UInt32(0x01000000), UInt32(createdHigh), UInt32(3_876_185_441), UInt32(0), UInt32(3_876_185_441),
+    /// <param name="createdLow">The creation time's lower half.</param>
+    public static byte[] LongMovieHeader(uint timeScale, uint durationHigh, uint durationLow, uint createdHigh = 0, uint createdLow = 3_876_185_441)
+        => Box("mvhd", UInt32(0x01000000), UInt32(createdHigh), UInt32(createdLow), UInt32(0), UInt32(3_876_185_441),
             UInt32(timeScale), UInt32(durationHigh), UInt32(durationLow), new byte[80]);
 
     public static byte[] Keys(params string[] keys)

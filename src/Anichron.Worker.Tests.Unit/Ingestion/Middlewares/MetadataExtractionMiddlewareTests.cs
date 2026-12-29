@@ -498,6 +498,11 @@ public sealed class MetadataExtractionMiddlewareTests
     public async Task InvokeAsync_64BitUnknownLengthInTheFinestTimeScale_StoresNoDurationAsync()
         => (await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(uint.MaxValue, uint.MaxValue, uint.MaxValue)))).Description.DurationInSeconds.Should().BeNull();
 
+    [Fact]
+    public async Task InvokeAsync_MovieHeaderCreatedAtTheLatestTimeThatCounts_StoresItAsync()
+        => (await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(1000, 0, 4000, createdHigh: 32, createdLow: 0))))
+            .Recorded.Should().Be(new RecordedDate.Moment(Instant.FromUtc(6259, 4, 7, 15, 4, 32)));
+
     [Theory]
     [InlineData(32u)]
     [InlineData(uint.MaxValue)]
