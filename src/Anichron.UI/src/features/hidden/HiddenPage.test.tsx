@@ -1328,6 +1328,7 @@ describe('selecting hidden memories', () => {
     server.use(onePage(...firstFive()));
     await openHidden();
     await startSelecting();
+    expect(selectRow()).not.toHaveAttribute('data-stuck');
     rowSpace().style.top = '59px';
     const place = vi.spyOn(rowSpace(), 'getBoundingClientRect');
     const scrolledTo = (top: number) => {
