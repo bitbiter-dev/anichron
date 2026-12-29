@@ -1037,6 +1037,14 @@ describe('the glass row', () => {
     expect(slider('Blur')).toHaveValue('10');
   });
 
+  it('resets in the accent that reads on the backdrop', async () => {
+    await openSettings();
+
+    const reset = screen.getByRole('button', { name: 'Reset to default' });
+    expect(reset).toHaveClass('text-accent-on-backdrop');
+    expect(reset).not.toHaveClass('text-accent');
+  });
+
   it('goes back to the saved glass and says so when saving fails', async () => {
     server.use(
       refreshSucceeds(sessionWith({ glass: { blur: 4, opacity: 0.85 } })),

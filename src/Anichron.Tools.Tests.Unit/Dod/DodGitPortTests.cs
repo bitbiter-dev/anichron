@@ -40,6 +40,22 @@ public sealed class DodGitPortTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheWorkingTree_HoldsWhatIsNotCommitted_WithoutWhatIsDeletedOrIgnored()
+    {
+        repositories.Write("docs/new.txt", "new\n");
+        repositories.Write("shared.txt", "changed\n");
+        repositories.Write("bin/ignored.txt", "ignored\n");
+        File.Delete(Path.Combine(repositories.Worktree, "feature.txt"));
+
+        (await git.ListAsync(IDodGit.WorkingTree, ".", Ct)).Should().Equal(".gitignore", "docs/new.txt", "shared.txt");
+        (await git.ListAsync(IDodGit.WorkingTree, "docs", Ct)).Should().Equal("docs/new.txt");
+        (await git.ShowAsync(IDodGit.WorkingTree, "shared.txt", Ct)).Should().Be("changed\n");
+        (await git.ShowAsync(IDodGit.WorkingTree, "feature.txt", Ct)).Should().BeNull();
+        (await git.ListAsync("HEAD", ".", Ct)).Should().Equal(".gitignore", "feature.txt", "shared.txt");
+        (await git.ShowAsync("HEAD", "shared.txt", Ct)).Should().Be("one\n");
+    }
+
+    [Fact]
     public async Task ChangesAfter_AreTheBranchsCommitsAndTheResolvedMerges_OldestFirst()
     {
         await repositories.CommitAsync(repositories.Worktree, "fix.txt", "fix\n", "a fix");

@@ -56,7 +56,7 @@ internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgai
     }
 
     private static bool TellsMore(Result answer, Result found)
-        => answer.Answer != AnswerKinds.Skip || answer.Dropped is not null || answer.Issue != found.Issue;
+        => answer.Answer != AnswerKinds.Skip || answer.Dropped is not null || (answer.Issue is not null && answer.Issue != found.Issue);
 }
 
 /// <summary>Whether a finding is asked again.</summary>

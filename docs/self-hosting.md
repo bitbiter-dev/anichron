@@ -59,9 +59,9 @@ When the proxy disk fills, the fix is a bigger disk. Removing a folder or a user
 
 ## Memory
 
-Each Worker decodes several photos at once, as many as fit in its picture memory: `WORKER__PICTUREMEMORYGIGABYTES`, in gigabytes of 10⁹ bytes; its default is in `src/docker-compose.yml`. A photo that needs more than all of it is decoded alone, never refused.
+Each Worker handles up to `WORKER__MAXCONCURRENTFILES` files at once, and of their photos decodes as many together as fit in its picture memory: `WORKER__PICTUREMEMORYGIGABYTES`, in gigabytes of 10⁹ bytes. Both defaults are in `src/docker-compose.yml`. A photo that needs more than all of it is decoded alone, never refused.
 
-Lower it on a host with little memory, or with several Workers: each has its own, so they add up. It counts an estimate of what decoding takes, not the Worker's whole memory, so leave room beside it.
+Lower the picture memory on a host with little memory, or with several Workers: each has its own, so they add up. It counts an estimate of what decoding takes, not the Worker's whole memory, so leave room beside it.
 
 ## Logs
 

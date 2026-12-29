@@ -146,12 +146,14 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     ['the accent tint', 'var(--tint-accent)'],
     ['the cool tint', 'var(--tint-cool)'],
     ['the warm tint', 'var(--tint-warm)'],
-  ])('reads fg and fg-muted on the band over %s at every opacity a user can choose', (_, under) => {
+  ])('reads its text on the band over %s at every opacity a user can choose', (_, under) => {
     const { minValue, maxValue, step } = opacityRange();
     const steps = Math.round((maxValue - minValue) / step);
     const unreadable = Array.from({ length: steps + 1 }, (_, at) => minValue + at * step).filter(
       (opacity) =>
-        ['fg', 'fg-muted'].some((text) => on(text, ['var(--glass-fill)', under], opacity) < 4.5),
+        ['fg', 'fg-muted', 'accent-on-backdrop'].some(
+          (text) => on(text, ['var(--glass-fill)', under], opacity) < 4.5,
+        ),
     );
     expect(unreadable).toEqual([]);
   });
