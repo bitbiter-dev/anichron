@@ -14,15 +14,18 @@ namespace Anichron.Worker.Ingestion.Extraction;
 /// </summary>
 internal sealed class QuickTimeMetadata
 {
-    private const int movieHeaderLength = 20;
-    private const int trackHeaderLength = 84;
-    private const int trackMatrixOffset = 40;
+    private const int movieHeaderLength = 32;
+    private const int trackHeaderLength = 96;
+    private const int trackTimesLength = 20;
+    private const int longTrackTimesLength = 32;
+    private const int trackLayerLength = 16;
     private const int handlerLength = 12;
     private const int handlerTypeOffset = 8;
     private const int keysHeaderLength = 8;
     private const int dataHeaderLength = 8;
     private const int locationHeaderLength = 4;
     private const int versionLength = 4;
+    private const ulong latestCreation = 1UL << 37;
     private const uint utf8Text = 1;
     private const int longestText = 1024;
     private const int largestCanonBlock = 1 << 20;
@@ -70,16 +73,24 @@ internal sealed class QuickTimeMetadata
     private void ReadMovieHeader(AtomCallbackArgs atom)
     {
         var header = Header(atom, movieHeaderLength);
-        header.Skip(versionLength);
-        var created = header.GetUInt32();
-        header.Skip(sizeof(uint));
+        var hasLongTimes = HasLongTimes(header);
+        var created = TimeIn(header, hasLongTimes);
+        TimeIn(header, hasLongTimes);
         var unitsPerSecond = header.GetUInt32();
+        var length = TimeIn(header, hasLongTimes);
         var directory = new QuickTimeMovieHeaderDirectory();
-        directory.Set(QuickTimeMovieHeaderDirectory.TagCreated, RecordedDates.QuickTimeEpoch.AddSeconds(created));
-        directory.Set(QuickTimeMovieHeaderDirectory.TagTimeScale, unitsPerSecond);
-        directory.Set(QuickTimeMovieHeaderDirectory.TagDuration, TimeSpan.FromSeconds((double)header.GetUInt32() / Math.Max(unitsPerSecond, 1)));
+        if (created <= latestCreation)
+            directory.Set(QuickTimeMovieHeaderDirectory.TagCreated, RecordedDates.QuickTimeEpoch.AddSeconds(created));
+        if (length != (hasLongTimes ? ulong.MaxValue : uint.MaxValue))
+            Durations.Set(directory, QuickTimeMovieHeaderDirectory.TagDuration, (double)length / unitsPerSecond);
         directories.TryAdd(typeof(QuickTimeMovieHeaderDirectory), directory);
     }
+
+    /// <summary>Reads a header's version, which says whether its times take 64 bits.</summary>
+    /// <param name="header">The header, at its start.</param>
+    private static bool HasLongTimes(SequentialByteArrayReader header) => header.GetUInt32() >> 24 == 1;
+
+    private static ulong TimeIn(SequentialByteArrayReader header, bool isLong) => isLong ? header.GetUInt64() : header.GetUInt32();
 
     private void ReadTrack(AtomCallbackArgs atom)
     {
@@ -87,7 +98,8 @@ internal sealed class QuickTimeMetadata
             return;
 
         var header = Header(atom, trackHeaderLength);
-        header.Skip(trackMatrixOffset);
+        header.Skip(HasLongTimes(header) ? longTrackTimesLength : trackTimesLength);
+        header.Skip(trackLayerLength);
         var matrix = header.GetMatrix();
         var track = new QuickTimeTrackHeaderDirectory();
         track.Set(QuickTimeTrackHeaderDirectory.TagWidth, header.Get32BitFixedPoint());
@@ -129,7 +141,7 @@ internal sealed class QuickTimeMetadata
             {
                 "hdlr" => ReadHandler,
                 "keys" => list => ReadChildren(list, key => keys.Add(TagNamed(TextOf(key)?.ToString())), keysHeaderLength),
-                "ilst" => list => ReadChildren(list, item => ReadItem(item, TagOf(item))),
+                "ilst" => list => ReadChildren(list, ReadListed),
                 _ => null,
             };
             read?.Invoke(part);
@@ -141,6 +153,14 @@ internal sealed class QuickTimeMetadata
             header.Skip(handlerTypeOffset);
             var type = header.Get4ccString();
             isItemList = type == "mdir" || (isItemList && type != "mdta");
+        }
+
+        void ReadListed(AtomCallbackArgs item)
+        {
+            var tag = TagOf(item);
+            var wouldReplaceADate = isItemList && tag == QuickTimeMetadataHeaderDirectory.TagCreationDate && items.ContainsTag(QuickTimeMetadataHeaderDirectory.TagCreationDate);
+            if (!wouldReplaceADate)
+                ReadItem(item, tag);
         }
 
         int? TagOf(AtomCallbackArgs item)

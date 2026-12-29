@@ -45,7 +45,6 @@ public sealed class VideoMetadataTests
     [InlineData("apple-creationdate.mov")]
     [InlineData("exif-clip.mp4")]
     [InlineData("exif-clip.m4v")]
-    [InlineData("exif-clip.avi")]
     public void Read_Video_GivesWhatTheLibrarysWholeReaderGives(string name)
     {
         var file = EmbeddedFixtures.Read(name);
@@ -82,6 +81,17 @@ public sealed class VideoMetadataTests
 
     private static byte[] Track(ushort width, ushort height)
         => Box("trak", Box("tkhd", new byte[40], UInt32(0x10000), new byte[12], UInt32(0x10000), new byte[12], UInt32(0x40000000), UInt16(width), new byte[2], UInt16(height), new byte[2]));
+
+    private static byte[] LongTrack(ushort width, ushort height)
+        => Box("trak", Box("tkhd", UInt32(0x01000007), new byte[48], new byte[4], UInt32(0x10000), new byte[4], UInt32(0xFFFF0000), new byte[16], UInt32(0x40000000), UInt16(width), new byte[2], UInt16(height), new byte[2]));
+
+    [Fact]
+    public void Read_TrackWith64BitTimes_HasItsSizeAndRotation()
+    {
+        var description = Extracted(QuickTimeWith(LongMovieHeader(1000, 0, 4000), LongTrack(640, 480))).Description;
+
+        (description.Width, description.Height, description.Orientation).Should().Be((640, 480, 6));
+    }
 
     [Fact]
     public void Read_SecondMovieHeader_IsLeftOut()
@@ -195,6 +205,26 @@ public sealed class VideoMetadataTests
         => Extracted(QuickTime(Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9day", Data("2026-10-30T19:10:45+13:00")))))))
             .Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
 
+    public static TheoryData<string, byte[]> VideosWithAnAppleDateAndAnotherDate
+    {
+        get
+        {
+            var apple = Box("meta", Handler("mdta"), Keys(CreationDateKey), Box("ilst", Item(1, "2026-10-30T19:10:45+13:00")));
+            var listed = Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9day", Data("2026")))));
+            return new() { { "Apple's first", QuickTime(apple, listed) }, { "Apple's last", QuickTime(listed, apple) } };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(VideosWithAnAppleDateAndAnotherDate))]
+    public void Read_ItemListWithADateBesideApples_IsDatedByApples(string _, byte[] file)
+        => Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
+
+    [Fact]
+    public void Read_ItemListWithALocationAfterAnother_TakesTheLast()
+        => PositionOf(QuickTime(Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9xyz", Data("+01.0000+001.0000/")), Box("\u00a9xyz", Data(Place)))))))
+            .Should().Be((12.5, -45.25));
+
     public static TheoryData<string, byte[]> VideosWithoutALocation => new()
     {
         { "an item of no key", QuickTime(Box("meta", Keys(LocationKey), Box("ilst", Item(0, Place), Item(2, Place), Item(uint.MaxValue, Place)))) },
@@ -280,18 +310,45 @@ public sealed class VideoMetadataTests
 
     private static byte[] Avi(params byte[][] chunks) => WebpParts.Chunk("RIFF", [.. "AVI "u8, .. chunks.SelectMany(chunk => chunk), .. new byte[8]]);
 
-    // 100 frames, 25 a second.
-    private static byte[] VideoStreamHeader
-        => [.. "vidsH264"u8, .. new byte[12], .. BitConverter.GetBytes(1f), .. BitConverter.GetBytes(25f), .. new byte[4], .. BitConverter.GetBytes(100)];
+    private static byte[] StreamHeader(string type, uint unitsPerFrame, uint unitsPerSecond, uint frames)
+        => [.. Utf8(type + "H264"), .. new byte[12], .. BitConverter.GetBytes(unitsPerFrame), .. BitConverter.GetBytes(unitsPerSecond), .. new byte[4], .. BitConverter.GetBytes(frames)];
+
+    private static int? SecondsOf(params byte[][] streamHeaders)
+        => Extracted(Avi([.. streamHeaders.Select(header => WebpParts.Chunk("strh", header))])).Description.DurationInSeconds;
+
+    [Fact]
+    public void Read_Avi_GivesWhatTheLibrarysWholeReaderGivesAndItsLength()
+    {
+        var file = EmbeddedFixtures.Read("exif-clip.avi");
+        var library = Extracted(ImageMetadataReader.ReadMetadata(new MemoryStream(file)));
+
+        Extracted(file).Should().Be(library with { Description = library.Description with { DurationInSeconds = 3 } });
+    }
 
     [Fact]
     public void Read_AviWithStreamHeadersCutShort_PassesThemWithoutAnException()
     {
-        var file = Avi([.. Enumerable.Repeat(WebpParts.Chunk("strh", VideoStreamHeader[..^1]), 50), WebpParts.Chunk("strh", VideoStreamHeader),
+        var header = StreamHeader("vids", 1, 25, 100);
+        var file = Avi([.. Enumerable.Repeat(WebpParts.Chunk("strh", header[..^1]), 50), WebpParts.Chunk("strh", header),
             WebpParts.Chunk("IDIT", Utf8("MON SEP 10 20:52:00 2012"))]);
 
         ThrownExceptions.CountIn<Exception>(() => Read(file)).Should().Be(0);
         Extracted(file).Description.DurationInSeconds.Should().Be(4);
         Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2012, 9, 10, 20, 52, 0), null));
     }
+
+    [Theory]
+    [InlineData(1, 25, 135_000, 5400)]
+    [InlineData(1001, 30_000, 2_700_000, 90_090)]
+    [InlineData(1, 25, 0, 0)]
+    [InlineData(1, 0, 100, null)]
+    [InlineData(0, 0, 0, null)]
+    [InlineData(uint.MaxValue, 1, uint.MaxValue, null)]
+    [InlineData(1, 1, int.MaxValue, int.MaxValue)]
+    public void Read_Avi_ItsLengthIsItsFramesAtTheirRate(uint unitsPerFrame, uint unitsPerSecond, uint frames, int? seconds)
+        => SecondsOf(StreamHeader("vids", unitsPerFrame, unitsPerSecond, frames)).Should().Be(seconds);
+
+    [Fact]
+    public void Read_AviWithSound_TakesTheVideosLength()
+        => SecondsOf(StreamHeader("vids", 1, 25, 100), StreamHeader("auds", 1, 48_000, 480_000)).Should().Be(4);
 }

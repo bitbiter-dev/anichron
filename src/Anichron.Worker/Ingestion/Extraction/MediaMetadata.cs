@@ -10,6 +10,7 @@ using MetadataExtractor.Formats.Riff;
 using MetadataExtractor.Formats.WebP;
 using MetadataExtractor.IO;
 using MetadataExtractor.Util;
+using System.Buffers.Binary;
 using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Ingestion.Extraction;
@@ -20,6 +21,9 @@ internal static class MediaMetadata
     private const int gifHeaderLength = 13;
     private const int largestBmpHeaderLength = 138;
     private const int aviStreamHeaderLength = 36;
+    private const int aviScaleOffset = 20;
+    private const int aviRateOffset = 24;
+    private const int aviFramesOffset = 32;
 
     /// <summary>The directories of a photo or video.</summary>
     /// <param name="stream">The file, positioned at its start.</param>
@@ -53,8 +57,9 @@ internal static class MediaMetadata
     private static List<Directory> ReadAvi(Stream stream)
     {
         List<Directory> directories = [];
-        new RiffReader().ProcessRiff(new SequentialStreamReader(stream), new AviChunks(new AviRiffHandler(directories)));
-        return directories;
+        var length = new AviDirectory();
+        new RiffReader().ProcessRiff(new SequentialStreamReader(stream), new AviChunks(new AviRiffHandler(directories), length));
+        return [.. directories, length];
     }
 
     private static void ReadWebp(Stream stream, PictureDirectories picture)
@@ -162,9 +167,11 @@ internal static class MediaMetadata
         return directory;
     }
 
-    /// <summary>Passes on an AVI's chunks except a stream header too short to read.</summary>
-    /// <param name="avi">Reads the chunks.</param>
-    private sealed class AviChunks(AviRiffHandler avi) : IRiffHandler
+    /// <summary>Passes on an AVI's chunks except its stream headers, whose length the library's reader gets wrong from an
+    /// hour on.</summary>
+    /// <param name="avi">Reads the other chunks.</param>
+    /// <param name="length">Takes the video's length.</param>
+    private sealed class AviChunks(AviRiffHandler avi, AviDirectory length) : IRiffHandler
     {
         public bool ShouldAcceptRiffIdentifier(ReadOnlySpan<byte> identifier) => avi.ShouldAcceptRiffIdentifier(identifier);
 
@@ -174,8 +181,17 @@ internal static class MediaMetadata
 
         public void ProcessChunk(string fourCc, byte[] payload)
         {
-            if (fourCc != "strh" || payload.Length >= aviStreamHeaderLength)
+            if (fourCc != "strh")
                 avi.ProcessChunk(fourCc, payload);
+            else if (payload.Length >= aviStreamHeaderLength && payload.AsSpan().StartsWith("vids"u8))
+                Durations.Set(length, AviDirectory.TagDuration, SecondsOf(payload));
+        }
+
+        private static double SecondsOf(ReadOnlySpan<byte> streamHeader)
+        {
+            double unitsPerFrame = BinaryPrimitives.ReadUInt32LittleEndian(streamHeader[aviScaleOffset..]);
+            var unitsPerSecond = BinaryPrimitives.ReadUInt32LittleEndian(streamHeader[aviRateOffset..]);
+            return BinaryPrimitives.ReadUInt32LittleEndian(streamHeader[aviFramesOffset..]) * unitsPerFrame / unitsPerSecond;
         }
 
         public void AddError(string errorMessage)
