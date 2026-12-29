@@ -244,6 +244,16 @@ test('a story opened by its address draws a ring only after a key press', async 
   expect(await ringShows(button(page, text('viewer.pause')))).toBe(true);
 });
 
+test('focus with no key press draws a ring on a text field alone', async ({ page }) => {
+  await page.goto('/login');
+  const [field, , submit] = controls(page) as [Locator, Locator, Locator];
+
+  await field.focus();
+  expect(await ring(field)).toBe(`solid 2px 2px ${ink}`);
+  await submit.focus();
+  expect(await ring(submit)).toMatch(/^none /);
+});
+
 for (const { path, shape, control } of [
   {
     path: '/settings',

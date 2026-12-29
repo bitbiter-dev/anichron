@@ -18,10 +18,11 @@ export function showRingsAfterKeys() {
       'keydown',
       () => {
         hide(false);
+        letKeyAct();
       },
       capturing,
     ),
-    ...['keydown', 'keypress', 'keyup'].map((type) => listen(document, type, letKeyAct, capturing)),
+    ...['keypress', 'keyup'].map((type) => listen(document, type, letKeyAct, capturing)),
     listen(
       document,
       'pointerdown',

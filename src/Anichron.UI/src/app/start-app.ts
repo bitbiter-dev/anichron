@@ -6,7 +6,7 @@ import type { Settings } from '../shared/settings';
 import type { ThemeChoice } from '../shared/theme';
 import { showRingsAfterKeys } from './focus-rings';
 import { stopTouchMenus } from './long-press';
-import { keepTouchFocusHidden } from './touch-focus';
+import { countStandInClicksAsTouch } from './touch-focus';
 
 export interface AppContext {
   api: ApiClient;
@@ -31,7 +31,7 @@ export function startApp({ api, theme, language, glass, settings, i18n }: AppCon
     glass.watch(),
     settings.watch(),
     stopTouchMenus(),
-    keepTouchFocusHidden(),
+    countStandInClicksAsTouch(),
     showRingsAfterKeys(),
     () => {
       i18n.off('languageChanged', followLanguage);

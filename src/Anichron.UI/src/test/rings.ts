@@ -1,5 +1,6 @@
 export function ringsIn(element: ParentNode) {
-  return document.documentElement.hasAttribute('data-rings-hidden')
-    ? []
-    : [...element.querySelectorAll('[class*="focus-ring"]')];
+  const hidden = document.documentElement.hasAttribute('data-rings-hidden');
+  return [...element.querySelectorAll('[class*="focus-ring"]')].filter(
+    (ringed) => !hidden || ringed instanceof HTMLInputElement,
+  );
 }

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../test/axe';
-import { refreshSucceeds } from '../test/handlers/auth';
+import { refreshFails, refreshSucceeds } from '../test/handlers/auth';
 import {
   memory,
   onThisDayAnswers,
@@ -94,6 +94,29 @@ describe('the focus ring', () => {
       focus(button('Pause'));
       expect(rings()).toEqual([]);
     }
+  });
+
+  it('stays hidden when a key is let go after the press of a pointer', async () => {
+    await openByLink();
+    await tabTo(button('Next'));
+
+    fireEvent.pointerDown(document.body, { pointerId: 1, pointerType: 'touch' });
+    fireEvent.keyUp(button('Next'), { key: 'Tab' });
+
+    expect(rings()).toEqual([]);
+  });
+
+  it('stays as it was on a text field reached with no key, through typing', async () => {
+    server.use(refreshFails());
+    renderApp('/login');
+    const field = await screen.findByLabelText('Username or email');
+    fireEvent.click(document.body, { detail: 0 });
+    focus(field);
+    expect(rings()).toEqual([field]);
+
+    await user().keyboard('m');
+
+    expect(rings()).toEqual([field]);
   });
 
   it.each([

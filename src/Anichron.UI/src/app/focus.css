@@ -2,7 +2,7 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 
-  [data-rings-hidden] & {
+  [data-rings-hidden] &:not(input) {
     outline: none;
   }
 }

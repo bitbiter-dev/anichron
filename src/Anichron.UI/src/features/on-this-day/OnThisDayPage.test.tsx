@@ -3,6 +3,7 @@ import { HttpResponse } from 'msw';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
+import { askToLeave } from '../../test/browser-history';
 import {
   problemResponse,
   refreshRespondsWith,
@@ -29,6 +30,7 @@ import { server } from '../../test/server';
 import { shadeOf, solidHash } from '../../test/shades';
 import { becomes } from '../../test/visibility';
 import { advance, user } from '../../test/time';
+import { touchWithoutClick } from '../../test/touch';
 
 const ids = {
   first2025: '0199a1b2-c3d4-7e5f-8a9b-000000002025',
@@ -601,6 +603,43 @@ describe("the card's turning", () => {
     expect(card()).not.toHaveFocus();
     await advance(4000);
     expect(onScreen()).toBe(fromQueue(ids.first2021));
+  });
+
+  it.each([
+    ['no input', () => undefined],
+    ['a key press', () => user().tab()],
+  ])('stands still focused after %s and a press by assistive software', async (_, before) => {
+    await openLanding();
+    await before();
+    fireEvent.click(document.body, { detail: 0 });
+    act(() => {
+      card().blur();
+      card().focus();
+    });
+
+    await advance(10_000);
+
+    expect(onScreen()).toBe(thumbnail(ids.first2025));
+  });
+
+  it('goes on turning focused after a touch the browser sends no click for', async () => {
+    await openLanding();
+    askToLeave();
+    await touchWithoutClick(card())([card()]);
+    const close = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close' });
+    await touchWithoutClick(close)([close]);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    act(() => {
+      card().blur();
+      card().focus();
+    });
+    const before = onScreen();
+
+    await advance(4000);
+
+    expect(onScreen()).not.toBe(before);
   });
 
   it('goes on turning while a pointer rests on it', async () => {
