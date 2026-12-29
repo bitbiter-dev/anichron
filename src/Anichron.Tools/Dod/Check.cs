@@ -7,7 +7,8 @@ namespace Anichron.Tools.Dod;
 /// <param name="output">Where the violations go.</param>
 internal sealed partial class Check(IDodGit git, TextWriter output)
 {
-    private const string gate = "gate";
+    /// <summary>The area whose files, prose aside, it reads for the scripts they call.</summary>
+    public const string Gate = "gate";
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
@@ -41,18 +42,18 @@ internal sealed partial class Check(IDodGit git, TextWriter output)
     /// <param name="ct">A signal.</param>
     private async Task<List<string>> UngatedCallsAsync(TriggerTable table, CancellationToken ct)
     {
-        if (!table.HasArea(gate))
-            return [$"area {gate}: not in {Definition.TriggersPath}"];
+        if (!table.HasArea(Gate))
+            return [$"area {Gate}: not in {Definition.TriggersPath}"];
 
         var files = await git.ListAsync(IDodGit.WorkingTree, ".", ct);
-        var ungated = files.Where(path => Script().IsMatch(path) && !table.InArea(gate, path)).ToList();
+        var ungated = files.Where(path => Script().IsMatch(path) && !table.InArea(Gate, path)).ToList();
         var violations = new List<string>();
-        foreach (var caller in files.Where(path => table.InArea(gate, path) && !table.IgnoresLines(path)))
+        foreach (var caller in files.Where(path => table.InArea(Gate, path) && !table.IgnoresLines(path)))
         {
             var text = await Definition.RequiredAsync(git, IDodGit.WorkingTree, caller, ct);
             foreach (var script in ungated.Where(script => NamesScript(text, script)).ToList())
             {
-                violations.Add($"{script}: {caller} calls it, but it is not in area {gate}");
+                violations.Add($"{script}: {caller} calls it, but it is not in area {Gate}");
                 ungated.Remove(script);
             }
         }

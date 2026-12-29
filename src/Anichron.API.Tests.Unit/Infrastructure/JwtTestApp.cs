@@ -62,7 +62,7 @@ internal sealed partial class JwtTestApp : IAsyncDisposable
                     ["Jwt:Issuer"] = Issuer,
                     ["Jwt:Audience"] = Audience,
                 });
-                builder.Services.AddAuthServices(builder.Configuration);
+                builder.Services.AddAuthServices(builder.Configuration).AddMediaServices().AddStorageConfigServices();
                 builder.Services.AddProxyEndpoints();
                 builder.Services.AddSingleton(users);
                 configureServices(builder.Services);

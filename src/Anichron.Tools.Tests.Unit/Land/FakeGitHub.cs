@@ -8,7 +8,7 @@ namespace Anichron.Tools.Tests.Unit.Land;
 /// honours cancellation, and a run that never ends fails at once instead of spinning.
 /// </summary>
 /// <param name="git">The worktree, whose pushed head is the PR's.</param>
-/// <param name="timeline">Its clock is moved on by outages and refusals; a merge call that hangs records "merge hangs".</param>
+/// <param name="timeline">Its clock is moved on by outages and refusals.</param>
 /// <param name="events">Where each call is recorded.</param>
 /// <param name="signal">Cancelled where a test sends a signal.</param>
 internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> events, CancellationTokenSource signal)
@@ -129,8 +129,6 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public bool BreakAfterRunListFailure { get; set; }
 
-    public int MergeHangsUnmerged { get; set; }
-
     public int MergeRefusals { get; set; }
 
     public int MergeOutages { get; set; }
@@ -143,7 +141,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public bool MergeCloses { get; set; }
 
-    public bool MergeHangs { get; set; }
+    /// <summary>GitHub merges, and the merge call gets no answer.</summary>
+    public bool MergeUnanswered { get; set; }
 
     public bool SignalOnMerge { get; set; }
 
@@ -362,20 +361,13 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
             throw new GitHubException("pr merge", "the PR was closed", false);
         }
 
-        if (MergeHangsUnmerged > 0)
-        {
-            MergeHangsUnmerged--;
-            timeline.Record("merge hangs");
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
-        }
-
-        if (MergeHangs)
+        if (MergeUnanswered)
         {
             State = "MERGED";
-            timeline.Record("merge hangs");
             if (SignalOnMerge)
                 await signal.CancelAsync();
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            ct.ThrowIfCancellationRequested();
+            throw new GitHubException("pr merge", "no answer within 120s", true);
         }
 
         if (MergeRefused)

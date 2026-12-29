@@ -36,6 +36,14 @@
     background-color: var(--color-surface);
     color: var(--color-fg);
   }
+
+  :root:has(meta[data-covers-page]) body {
+    background-color: var(--color-player);
+
+    #root {
+      background-color: var(--color-surface);
+    }
+  }
 }
 
 @utility no-scrollbar {

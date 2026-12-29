@@ -9,9 +9,10 @@
 #
 # Reads the command as the shell does (scripts/command-words.sh): through
 # `NAME=value`, env, time, timeout, nice, nohup, exec, xargs, eval, shell
-# keywords and `bash -c`, and through pnpm, npm, npx, pnpx, corepack and
-# node_modules/.bin. A `cd` counts in the subshell it runs in, and not beyond a
-# pipeline or a list that `&` puts in the background. A directory named through a
+# keywords, `source`, `bash -c` and `npx -c`, and through pnpm, npm, npx, pnpx,
+# corepack and a tool's path. A `cd` counts in the subshell it runs in, and not
+# beyond a pipeline or a list that `&` puts in the background, a group or a loop
+# in one included. A directory named through a
 # variable or a substitution, other than a leading $HOME, counts for nothing, and
 # one that is not there yet belongs to the checkout around it. A search, a quoted
 # text, --help, a tool's version flag and `bash -n` pass.
@@ -23,8 +24,11 @@
 # - `dotnet run` in a test project's own directory, or a test project's built
 #   program;
 # - a tool's own file that node runs: `node node_modules/vitest/vitest.mjs`;
-# - that `&` puts a list in the background when the list ends in a group, a loop or
-#   a subshell: `cd /tmp && (ls) & dotnet build`;
+# - that `&` puts a list in the background when the list ends in a subshell or a
+#   `case`: `cd /tmp && (ls) & dotnet build`;
+# - that a `case` is part of a pipeline;
+# - that a long dotnet flag takes no value, but for those names_no_target lists:
+#   the path after it counts as its value;
 # - a wrapper or a package runner not named above.
 # That is a limit, not a way around it: such a script calls scripts/verify.sh too.
 #
@@ -134,6 +138,43 @@ enter_subshell() {
   : "${list_dirs[$subshell]:=$dir}"
 }
 
+# The groups, loops and conditions open in each subshell (depth), and for each, by
+# subshell and depth: the directory it began in, the one its list began in, and
+# whether it reads a pipe.
+declare -A depth=() group_dirs=() group_lists=() group_piped=()
+
+# open_groups <word>...: remembers where the shell is for each group, loop or
+# condition the command starts with.
+open_groups() {
+  local at
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      then|do|else|elif|'!'|time) ;;
+      function) shift ;;
+      '{'|if|while|until|for|select)
+        depth[$subshell]=$((${depth[$subshell]:-0} + 1))
+        at=$subshell,${depth[$subshell]}
+        group_dirs[$at]=$dir group_lists[$at]=${list_dirs[$subshell]} group_piped[$at]=$piped
+        list_dirs[$subshell]=$dir ;;
+      *) return 0 ;;
+    esac
+    shift
+  done
+}
+
+# close_groups <word>...: goes back to the list around each one the command ends, and
+# undoes the cds of one that is part of a pipeline.
+close_groups() {
+  local at
+  while [[ "${1:-}" == @('}'|fi|done) && "${depth[$subshell]:-0}" -gt 0 ]]; do
+    at=$subshell,${depth[$subshell]}
+    depth[$subshell]=$((${depth[$subshell]} - 1))
+    list_dirs[$subshell]=${group_lists[$at]}
+    if $detached || ${group_piped[$at]}; then dirs[$subshell]=${group_dirs[$at]}; fi
+    shift
+  done
+}
+
 # end_list: undoes the cds of a list that ran in the background.
 end_list() {
   case "$operator" in
@@ -156,7 +197,7 @@ change_dir() {
 # guard_text <command>: guards a command given as text, in a shell of its own.
 guard_text() {
   (
-    dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir)
+    dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir) depth=()
     each_command "$1" guard
   ) || exit
 }
@@ -175,18 +216,20 @@ skip_flags() {
 # apart. npm's come from its config definitions, pnpm's from `pnpm help`.
 xargs_values='@(*([0rtopx])[adEIJLnPRSs]|-arg-file|-delimiter|-max-args|-max-chars|-max-procs|-process-slot-var)'
 declare -A runner_values=(
-  [npm]='@([cLmpw]|-_auth|-access|-allow-@(directory|file|git|remote|scripts)|-also|-audit-level|-auth-type|-before|-ca|-cache|-cache-@(max|min)|-cafile|-call|-cert|-cidr|-cpu|-depth|-diff|-diff-@(dst-prefix|src-prefix|unified)|-editor|-expires|-fetch-*|-git|-globalconfig|-heading|-https-proxy|-include|-init[-.]*|-install-strategy|-key|-libc|-local-address|-location|-lockfile-version|-loglevel|-logs-*|-maxsockets|-message|-min-release-age*|-node-gyp|-node-options|-noproxy|-omit|-only|-os|-otp|-pack-destination|-package|-preid|-proxy|-registry|-replace-registry-host|-sbom-*|-scope|-script-shell|-shell|-tag|-tag-version-prefix|-umask|-user-agent|-userconfig|-viewer|-which|-workspace)'
+  [npm]='@([Lmpw]|-_auth|-access|-allow-@(directory|file|git|remote|scripts)|-also|-audit-level|-auth-type|-before|-ca|-cache|-cache-@(max|min)|-cafile|-cert|-cidr|-cpu|-depth|-diff|-diff-@(dst-prefix|src-prefix|unified)|-editor|-expires|-fetch-*|-git|-globalconfig|-heading|-https-proxy|-include|-init[-.]*|-install-strategy|-key|-libc|-local-address|-location|-lockfile-version|-loglevel|-logs-*|-maxsockets|-message|-min-release-age*|-node-gyp|-node-options|-noproxy|-omit|-only|-os|-otp|-pack-destination|-package|-preid|-proxy|-registry|-replace-registry-host|-sbom-*|-scope|-script-shell|-shell|-tag|-tag-version-prefix|-umask|-user-agent|-userconfig|-viewer|-which|-workspace)'
   [pnpm]='@(F|-allow-build|-changed-files-ignore-pattern|-cpu|-env-file|-fetch-*|-filter|-filter-prod|-http-proxy|-https-proxy|-libc|-loglevel|-*-dir|-network-concurrency|-no-proxy|-node-linker|-npmrc-auth-file|-os|-package|-pnpr-server|-registry|-reporter|-test-pattern|-user-agent|-userconfig|-workspace-concurrency|-workspace-packages)'
 )
 
 # skip_runner_flags: the same for the flags of pnpm and npm, and sets judged to the
-# directory one names.
+# directory one names, and called to the command npm's -c gives.
 skip_runner_flags() {
   local named path
   while [[ "${words[0]:-}" == -* ]]; do
     named=''
     case "$runner ${words[0]}" in
       'pnpm --dir='*|'npm --prefix='*) named=${words[0]#*=} ;;
+      'npm --call='*|'npm -c='*) called=${words[0]#*=} ;;
+      'npm --call'|'npm -c') called=${words[1]:-}; words=("${words[@]:1}") ;;
       'pnpm --dir'|'npm --prefix'|*' -C') named=${words[1]:-}; words=("${words[@]:1}") ;;
       *)
         # shellcheck disable=SC2053
@@ -201,7 +244,9 @@ skip_runner_flags() {
 # writes to or reads its settings from.
 names_no_target() {
   case "$1 $2" in
-    dotnet\ *[=:]*|'dotnet --project'|'dotnet --solution'|'dotnet --include'|'dotnet --no-'*|'dotnet --nologo'|'dotnet --verify-no-changes') return 1 ;;
+    dotnet\ *[=:]*|'dotnet --project'|'dotnet --solution'|'dotnet --include'|'dotnet --include-generated'|'dotnet --no-'*|'dotnet --nologo'|'dotnet --verify-no-changes') return 1 ;;
+    'dotnet --force'|'dotnet --interactive'|'dotnet --self-contained'|'dotnet --sc'|'dotnet --use-current-runtime'|'dotnet --ucr'|'dotnet --disable-build-servers'|'dotnet --list-tests'|'dotnet --debug'|'dotnet --tl'|'dotnet --bl'|'dotnet --graph'|'dotnet --restore') return 1 ;;
+    'dotnet -m'|'dotnet -'[!-]?*) return 1 ;;
     'dotnet -'*|*' -o'|*' --output'|*' --output-file'|*' --outputFile'|*' --outDir'|*' --config'|*' --cache-location'|*' --ignore-path'|*' --coverage.'*) return 0 ;;
     *) return 1 ;;
   esac
@@ -236,26 +281,34 @@ only_tells() {
 # guard <word>...: judges a command in the directory it runs in.
 guard() {
   enter_subshell
+  open_groups "$@"
   judge "$@"
+  close_groups "$@"
   end_list
 }
 
 judge() {
-  local words=("$@") judged='' fix='' elsewhere=false accepts='' lines=() line='' shown='' i word root path runner folder verify found
+  local words=("$@") judged='' fix='' elsewhere=false accepts='' called='' lines=() line='' shown='' i word root path runner folder verify found
 
   while [ "${#words[@]}" -gt 0 ]; do
     case "${words[0]}" in
-      [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|nohup|command|-p|corepack) words=("${words[@]:1}") ;;
+      [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|nohup|command|-p|--|.|source|corepack) words=("${words[@]:1}") ;;
       function) words=("${words[@]:2}") ;;
       time) words=("${words[@]:1}"); skip_flags '@(-f|-o|--format|--output)' ;;
       exec) words=("${words[@]:1}"); skip_flags '-*([cl])a' ;;
-      env) words=("${words[@]:1}"); skip_flags '@(-a|-C|-P|-u|--argv0|--chdir|--unset)' ;;
+      env)
+        words=("${words[@]:1}")
+        while [[ "${words[0]:-}" == -* ]]; do
+          if [[ "${words[0]}" =~ ^(-[0iv]*S|--split-string(=|$))(.*)$ ]]; then guard_text "${BASH_REMATCH[3]} ${words[*]:1}"; return 0; fi
+          [[ "${words[0]}" == @(-a|-C|-P|-u|--argv0|--chdir|--unset) ]] && words=("${words[@]:1}")
+          words=("${words[@]:1}")
+        done ;;
       nice) words=("${words[@]:1}"); skip_flags '@(-n|--adjustment)' ;;
       xargs) words=("${words[@]:1}"); skip_flags "-$xargs_values" ;;
       timeout|gtimeout) words=("${words[@]:1}"); skip_flags '@(-k|-s|--kill-after|--signal)'; words=("${words[@]:1}") ;;
       pnpm@*|npm@*) words[0]=${words[0]%%@*} ;;
       *.sh) break ;;
-      /*|*/node_modules/.bin/*|node_modules/.bin/*) words[0]=${words[0]##*/} ;;
+      */*) words[0]=${words[0]##*/} ;;
       *) break ;;
     esac
   done
@@ -266,14 +319,20 @@ judge() {
     eval) guard_text "${words[*]:1}"; return 0 ;;
     bash|sh|zsh)
       i=1
-      while [[ "${words[$i]:-}" == -* ]]; do
-        case "${words[$i]}" in
-          -[!-]*n*|-n*) return 0 ;;
-          -*c) guard_text "${words[$((i + 1))]:-}"; return 0 ;;
-          -*o) i=$((i + 2)) ;;
-          *) i=$((i + 1)) ;;
+      while [[ "${words[$i]:-}" == [-+]* ]]; do
+        word=${words[$i]}
+        i=$((i + 1))
+        case "$word" in
+          -|--) break ;;
+          --rcfile|--init-file) i=$((i + 1)) ;;
+          --*) ;;
+          -*n*) return 0 ;;
+          *)
+            [[ "$word" == -*c* ]] && called=true
+            [[ "$word" == *[oO]* ]] && i=$((i + 1)) ;;
         esac
       done
+      if [ -n "$called" ]; then guard_text "${words[$i]:-}"; return 0; fi
       words=("${words[@]:$i}") ;;
   esac
   [ "${#words[@]}" -gt 0 ] || return 0
@@ -290,7 +349,12 @@ judge() {
       case "${words[0]:-}" in
         exec|x|dlx)
           words=("${words[@]:1}")
-          skip_runner_flags ;;
+          skip_runner_flags
+          if [ -n "$called" ]; then
+            dir=${judged:-$dir}
+            guard_text "$called"
+            return 0
+          fi ;;
         *)
           case "${words[0]:-}" in
             run|run-script|rum|urn)
