@@ -59,7 +59,7 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     /// <summary>Has a run join the queue.</summary>
     /// <param name="name">Its command.</param>
     /// <param name="kind">Its kind.</param>
-    /// <param name="poll">The time between its looks, or <c>null</c> for the queue's own.</param>
+    /// <param name="poll">The time between its looks, or <c>null</c> for the lock's own.</param>
     public Task<SceneRun> JoinAsync(string name, TurnKind kind = TurnKind.Short, TimeSpan? poll = null)
         => JoinAsync(name, kind, poll, LabelReading.Ordinary);
 
@@ -106,8 +106,8 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     private async Task<SceneRun> JoinAsync(SceneRun run, string name, TurnKind kind, TimeSpan? poll, int? slots)
     {
         runs.Add(run);
-        var counted = machineLock with { Slots = slots ?? machineLock.Slots };
-        var queue = poll is { } own ? new LockQueue(counted, common.Path, SeamsOf(run)) { Poll = own } : new LockQueue(counted, common.Path, SeamsOf(run));
+        var counted = machineLock with { Slots = slots ?? machineLock.Slots, Poll = poll ?? machineLock.Poll };
+        var queue = new LockQueue(counted, common.Path, SeamsOf(run));
         await StepAsync(() => run.Ended = queue.RunAsync(kind, name, run.WorkAsync, run.Signal));
         return run;
     }

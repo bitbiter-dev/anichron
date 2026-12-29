@@ -69,6 +69,16 @@ internal sealed record Check(string Name, IReadOnlyList<string> Command, Slot Sl
     /// <summary>The check that must pass first in the whole run, which selects it too.</summary>
     public string? After { get; init; }
 
+    /// <summary>
+    /// The check that must have ended first in the whole run, passed or not, when that runs it. Unlike
+    /// <see cref="After"/>, it neither selects that check nor skips this one.
+    /// </summary>
+    public string? WaitsFor { get; init; }
+
+    /// <summary>The checks it names in <see cref="After"/> and <see cref="WaitsFor"/>.</summary>
+    [JsonIgnore]
+    public IEnumerable<string> Earlier => new[] { After, WaitsFor }.OfType<string>();
+
     /// <summary>Whether it runs against the E2E stack, built from the checkout for this one run (<see cref="E2EStack"/>).</summary>
     public bool Stack { get; init; }
 
@@ -128,7 +138,7 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
 
     /// <summary>Reads the table.</summary>
     /// <param name="json">Its text.</param>
-    /// <exception cref="ToolStopException">It is no table, a path is no pattern, or an area names a check it does not list.</exception>
+    /// <exception cref="ToolStopException">It is no table, a path is no pattern, an area or a check names a check it does not list, or checks wait for each other.</exception>
     public static VerificationTable Parse(string json)
     {
         VerificationTable table;
@@ -146,14 +156,33 @@ internal sealed record VerificationTable(IReadOnlyList<Check> Checks, IReadOnlyL
         }
 
         var named = table.Areas.SelectMany(area => area.Checks.Concat(area.Mentions).Select(name => ($"area {area.Name}", name)))
-            .Concat(table.Checks.Where(check => check.After is not null).Select(check => ($"check {check.Name}", name: check.After!)));
+            .Concat(table.Checks.SelectMany(check => check.Earlier.Select(name => ($"check {check.Name}", name))));
         foreach (var (by, name) in named)
         {
             if (table.Checks.All(check => check.Name != name))
                 throw new ToolStopException($"{File}: the {by} names {name}, which is no check");
         }
 
-        return table;
+        var circle = table.Checks.Where(check => table.AllEarlier(check).Contains(check.Name)).Select(check => check.Name).ToList();
+        return circle.Count == 0 ? table : throw new ToolStopException($"{File}: waiting for each other in a circle: {string.Join(", ", circle)}");
+    }
+
+    /// <summary>The names of the checks <paramref name="check"/> waits for, directly or through others.</summary>
+    /// <param name="check">The check.</param>
+    private HashSet<string> AllEarlier(Check check)
+    {
+        var earlier = new HashSet<string>();
+        var next = new Queue<string>(check.Earlier);
+        while (next.TryDequeue(out var name))
+        {
+            if (earlier.Add(name))
+            {
+                foreach (var before in Named(name).Earlier)
+                    next.Enqueue(before);
+            }
+        }
+
+        return earlier;
     }
 
     private static ToolStopException Refused(Exception error) => new($"{File}: {error.Message}");
