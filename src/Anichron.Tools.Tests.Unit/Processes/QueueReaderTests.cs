@@ -92,6 +92,44 @@ public sealed class QueueReaderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARunBetweenTwoSteps_IsReadAfterTheHolders_WithoutATicket()
+    {
+        await heavy.JoinCountingAsync("holder", 2);
+        var run = await heavy.ExpectAsync(QueueScene.Work);
+        await heavy.JoinOfAsync("later", QueueScene.Work.AddHours(1));
+
+        var runs = await ReadAsync();
+
+        runs.Select(read => (read.Command, read.Holds, read.Kept)).Should().Equal(("holder", true, false), ("", false, true), ("later", false, false));
+        runs[1].Turn!.Directory.Should().Be(QueueScene.DirectoryOf(run.Owner));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARunWhoseStepIsInTheQueue_IsReadOnlyAsThatStep(bool holds)
+    {
+        if (!holds)
+            await heavy.JoinAsync("holder");
+        var run = await heavy.ExpectAsync(QueueScene.Work);
+        await heavy.JoinOfAsync("step", QueueScene.Work, TurnKind.Sweep, run);
+
+        var runs = await ReadAsync();
+
+        runs.Should().NotContain(read => read.Kept);
+        runs[^1].Should().BeEquivalentTo(new { Command = "step", Holds = holds });
+    }
+
+    [Fact]
+    public async Task ARunBetweenTwoStepsWhoseProcessHasGone_IsLeftOut()
+    {
+        var run = await heavy.ExpectAsync(QueueScene.Work);
+        heavy.Running.Remove(run.Own);
+
+        (await ReadAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AStep_IsReadWhileTheWorkRuns_AndGoesWithTheRun()
     {
         var turn = heavy.Turn();
