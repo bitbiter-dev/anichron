@@ -21,13 +21,6 @@
       ]
     },
     {
-      "do": "Open the `burst` case's frames, hold the picture and let go, twice.",
-      "refs": ["#1527"],
-      "checks": [
-        { "id": "bursts.frames-hold-release", "see": "The controls hide during each hold and come back on each release." }
-      ]
-    },
-    {
       "do": "Open the `burst` case's frames, then press Android's back button.",
       "devices": ["android-chrome"],
       "refs": ["#1050"],

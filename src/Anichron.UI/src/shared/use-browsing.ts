@@ -106,7 +106,6 @@ export function useBrowsing(
         play: browsing.replay,
       },
       sound: { shown: kind.sound, label: soundLabel(state.muted), toggle: browsing.toggleSound },
-      controls: state.held ? 'hidden' : 'visible',
       circle: circleOf({ ...state, pauses }),
     },
   } as const;

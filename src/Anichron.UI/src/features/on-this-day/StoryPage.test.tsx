@@ -5494,16 +5494,18 @@ describe('a burst', () => {
     expect(dotsShown()).toBe('0 1* 2');
   });
 
-  it('hides its dots with the other controls while held', async () => {
+  it('keeps its controls and its place through a hold', async () => {
     await opened3();
     const pointer = user();
 
     await pointer.pointer({ keys: '[MouseLeft>]', target: detailsButton('Next') });
     await advance(1000);
-
-    expect(dots()).not.toBeVisible();
-    await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
     expect(dots()).toBeVisible();
+    expect(detailsButton('Close')).toBeVisible();
+
+    await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
+    await advance(100);
+    expect(counter()).toHaveTextContent('1 / 3');
   });
 
   describe('its history entry', () => {
@@ -6005,30 +6007,29 @@ describe('a burst', () => {
     },
   );
 
-  describe('held in its frames', () => {
-    const touch = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
-
-    it.each([
-      ['released', 'pointerup', () => fireEvent.pointerUp(frames(), touch)],
-      ['cancelled by the system', 'pointercancel', () => fireEvent.pointerCancel(frames(), touch)],
-    ])('shows the controls again after every hold %s', async (_, type, end) => {
+  it.each([
+    ['lifted', 'pointerup', fireEvent.pointerUp],
+    ['been cancelled', 'pointercancel', fireEvent.pointerCancel],
+  ])(
+    'takes the next touch once the first finger has %s, while a second rests',
+    async (_, type, end) => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
       rendersBetweenListeners(type);
       await openDetails();
+      const first = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+      const resting = { clientX: 700, clientY: 300 };
 
-      for (let held = 0; held < 2; held++) {
-        fireEvent.pointerDown(frames(), touch);
-        await advance(600);
-        expect(within(details()).queryByRole('button', { name: 'Close' })).toBeNull();
+      fireEvent.pointerDown(frames(), first);
+      await advance(600);
+      secondFinger(resting).down(detailsButton('Next'));
+      end(frames(), first);
+      await advance(100);
+      await secondFinger(resting, 3).tap(detailsButton('Next'));
 
-        end();
-        await advance(100);
-        expect(detailsButton('Close')).toBeVisible();
-        expect(counter()).toHaveTextContent('1 / 3');
-      }
-    });
-  });
+      expect(counter()).toHaveTextContent('2 / 3');
+    },
+  );
 
   it('lets go of a drag whose frames are gone before it ends', async () => {
     await opened3();

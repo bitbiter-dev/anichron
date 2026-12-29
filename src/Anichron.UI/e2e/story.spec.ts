@@ -233,7 +233,9 @@ test('a burst opened from its badge is browsed frame by frame and closes back to
   await expect(button(page, text('viewer.play'))).toBeVisible();
 });
 
-test("the controls of a burst's frames come back after every hold", async ({ page }) => {
+test("a hold in a burst's frames leaves the controls and the frame as they are", async ({
+  page,
+}) => {
   await open(page);
   await pauseOnFirst(page);
   await moveToBurst(page);
@@ -242,14 +244,16 @@ test("the controls of a burst's frames come back after every hold", async ({ pag
   const back = frames.getByRole('button', { name: text('story.returnFromBurst'), exact: true });
   await expect(back).toBeVisible();
   const { width, height } = page.viewportSize() as ViewportSize;
-  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.move(width - 20, height / 2);
 
-  for (let held = 0; held < 2; held++) {
-    await page.mouse.down();
-    await expect(back).toBeHidden();
-    await page.mouse.up();
-    await expect(back).toBeVisible();
-  }
+  await page.mouse.down();
+  await page.clock.runFor(holdMilliseconds);
+  await expect(back).toBeVisible();
+  await page.mouse.up();
+  await expect(back).toBeVisible();
+  await expect(
+    frames.getByRole('img', { name: text('story.frame', { place: 1, count: 3 }), exact: true }),
+  ).toBeVisible();
 });
 
 test('the title and the buttons beside it share one centre line, a gap under the progress bar and over the pill', async ({

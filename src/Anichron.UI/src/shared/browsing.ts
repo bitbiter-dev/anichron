@@ -17,7 +17,6 @@ interface Place {
 }
 
 export interface BrowsingState extends Playback, Playing, Place {
-  held: boolean;
   ended: boolean;
 }
 
@@ -50,8 +49,6 @@ export function createBrowsing(
   const memoryAt = (index: number) => listed[index] as MemoryMedia;
   const placeAt = (index: number): Place => ({ index, id: memoryAt(index).id });
   let place = placeAt(clamped(start));
-  let held = false;
-  let dragging = false;
   let ended = false;
   let listeners = 0;
   const changes = createChanges();
@@ -68,9 +65,8 @@ export function createBrowsing(
     return {
       ...place,
       ...playing,
-      held,
       ended,
-      playsMedia: playsMediaOf({ ...playing, held, ended }),
+      playsMedia: playsMediaOf({ ...playing, stopped: ended }),
     };
   }
 
@@ -126,26 +122,6 @@ export function createBrowsing(
       if (!memoryKind(playback.playing().kind).pauses) return;
       if (ended) show(place.index);
       else playback.events.togglePause();
-    },
-    hold() {
-      if (dragging) return;
-      update(() => {
-        held = true;
-      });
-    },
-    release() {
-      update(() => {
-        held = false;
-      });
-    },
-    drag() {
-      dragging = true;
-      update(() => {
-        held = false;
-      });
-    },
-    dragEnd() {
-      dragging = false;
     },
     close,
     ...playback.events,
