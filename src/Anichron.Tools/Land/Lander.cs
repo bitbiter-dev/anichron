@@ -111,7 +111,7 @@ internal sealed class Lander(
 
             deadline = new Deadline(clock, Poll, TimeSpan.FromSeconds(settings.Timeout));
             sha = await git.HeadAsync(ct);
-            runs = new ReadyRuns(gitHub, calls, deadline, sha);
+            runs = new ReadyRuns(gitHub, calls, deadline, clock, Poll, sha);
             var remote = await RemoteHeadAsync(ct);
             var open = await calls.AskAsync(token => gitHub.OpenPullRequestsAsync(branch, token), ct);
             if (Preflight.OpenRefusal(branch, open) is { } refused)

@@ -9,8 +9,10 @@ internal sealed record UnfinishedRun(string Name, long Id);
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
 /// <param name="calls">Asks it.</param>
 /// <param name="deadline">How long to wait for them.</param>
+/// <param name="clock">Every clock read and wait.</param>
+/// <param name="poll">The wait between two looks for a run not listed yet.</param>
 /// <param name="sha">The pushed head.</param>
-internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline deadline, string sha)
+internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline deadline, TimeProvider clock, TimeSpan poll, string sha)
 {
     /// <summary>The runs the head had as a draft: one can share its second with the ready event.</summary>
     private readonly HashSet<long> draftRuns = [];
@@ -36,28 +38,50 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
             },
             ct);
 
-    /// <summary>Waits for both ready runs, until both succeeded (<c>null</c>), one cannot, or the time is up.</summary>
+    /// <summary>Waits for both ready runs, until both succeeded (<c>null</c>), one cannot, or the time is up. After a failed job it still looks <see cref="LandingStop.LateRuns"/> long for a run not listed yet.</summary>
     /// <param name="since">When the PR became ready; an older run is none of them. <c>null</c> when a push alone started them.</param>
     /// <param name="ct">A signal.</param>
-    public Task<StopReason?> AwaitReadyRunsAsync(DateTimeOffset? since, CancellationToken ct)
+    public async Task<StopReason?> AwaitReadyRunsAsync(DateTimeOffset? since, CancellationToken ct)
     {
         var ci = new FollowedRun(this, AwaitedWorkflows.Ci, since);
         var codeQl = new FollowedRun(this, AwaitedWorkflows.CodeQl, since);
-        return deadline.PollAsync(
+        var ended = await deadline.PollAsync(
             async () =>
             {
-                await ci.LookAsync(ct);
-                await codeQl.LookAsync(ct);
-                if (ci.Found && codeQl.Found)
-                    MayBeUnlisted = false;
-                if (ci.Outcome is { Failed: true } || codeQl.Outcome is { Failed: true })
-                    return Polled.Ended<StopReason?>(new StopReason.FailedJob(Standing(run => run.Unfinished), [.. ci.StillGoing, .. codeQl.StillGoing]));
-                if (ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false })
-                    return Polled.Ended<StopReason?>(new StopReason(Standing(run => run.Unfinished)));
-                return ci.Outcome is null || codeQl.Outcome is null ? Polled.Pending<StopReason?>() : Polled.Ended<StopReason?>(null);
+                await LookAsync();
+                var decided = ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false } || (ci.Outcome is not null && codeQl.Outcome is not null);
+                return decided ? Polled.Ended(true) : Polled.Pending<bool>();
             },
-            () => Task.FromResult<StopReason?>(new StopReason(Standing(run => run.TimedOut))),
+            () => Task.FromResult(false),
             ct);
+        if (!ended)
+            return new StopReason(Standing(run => run.TimedOut));
+        if (ci.Outcome is { Succeeded: true } && codeQl.Outcome is { Succeeded: true })
+            return null;
+        if (ci.Outcome is not { Failed: true } && codeQl.Outcome is not { Failed: true })
+            return new StopReason(Standing(run => run.Unfinished));
+
+        if (MayBeUnlisted)
+        {
+            await new Deadline(clock, poll, LandingStop.LateRuns).PollAsync(
+                async () =>
+                {
+                    await LookAsync();
+                    return MayBeUnlisted ? Polled.Pending<bool>() : Polled.Ended(true);
+                },
+                () => Task.FromResult(false),
+                ct);
+        }
+
+        return new StopReason.FailedJob(Standing(run => run.Unfinished), [.. ci.StillGoing, .. codeQl.StillGoing]);
+
+        async Task LookAsync()
+        {
+            await ci.LookAsync(ct);
+            await codeQl.LookAsync(ct);
+            if (ci.Found && codeQl.Found)
+                MayBeUnlisted = false;
+        }
 
         string Standing(Func<FollowedRun, RunOutcome> without) => $"CI: {ci.Outcome ?? without(ci)}. CodeQL: {codeQl.Outcome ?? without(codeQl)}";
     }

@@ -17,7 +17,7 @@
 # no new run is awaited: run land.sh again to merge it.
 # 4 not merged and made a draft like that, but because a CI or CodeQL job
 # failed: the unfinished runs go on, and it prints the command that waits for
-# each one GitHub had listed. With none of those unfinished it is 1.
+# each, looking a minute for one not listed yet. With none unfinished it is 1.
 # 2 usage, or refused before queueing
 # (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
 # failed or stopped by a signal; before the merge, a signal's code

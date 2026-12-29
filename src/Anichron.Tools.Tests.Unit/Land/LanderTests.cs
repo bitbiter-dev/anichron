@@ -561,13 +561,31 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFailedJobBeforeTheOtherRunIsFound_StopsWithoutWaitingForIt()
+    public async Task AFailedJobBeforeTheOtherRunIsListed_NamesThatOneTooOnceItIs()
     {
         gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.StillRunning(4, "Analyze (C#)");
+        gitHub.RunsLater["codeql.yml"] = [.. gitHub.Runs["codeql.yml"]];
         gitHub.Runs["codeql.yml"] = [];
 
         (await LandAsync(timeoutMinutes: 1)).Should().Be(4);
+        Output.Should().Contain("gh run watch 3 ").And.Contain("gh run watch 4 ")
+            .And.Contain("CI: failed https://ci/3 (Docs). CodeQL: unfinished https://ci/4");
+        Cancelled.Should().BeEmpty();
+    }
 
+    [Fact]
+    public async Task AFailedJobWhoseOtherRunIsNeverListed_StopsAfterAMinute()
+    {
+        PollEvery(30);
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.Runs["codeql.yml"] = [];
+        var landing = WatchLandingAsync(timeoutMinutes: 10);
+
+        await PollsAsync(2);
+        await timeline.ExpectAsync(new Finished(TaskStatus.RanToCompletion));
+
+        (await landing).Should().Be(4);
         Lines.Should().EndWith("land: not merged, PR #7 is a draft again. CI: failed https://ci/3 (Docs). CodeQL: unfinished no-run");
     }
 

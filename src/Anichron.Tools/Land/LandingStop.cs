@@ -31,7 +31,7 @@ internal sealed class LandingStop(IGitHub gitHub, GitHubCalls calls, TimeProvide
     private const int exitWithRunsGoingOn = 4;
 
     /// <summary>How long a stop looks for runs GitHub has not listed yet.</summary>
-    private static TimeSpan LateRuns => TimeSpan.FromSeconds(60);
+    public static TimeSpan LateRuns => TimeSpan.FromSeconds(60);
 
     /// <summary>
     /// Puts the PR back to draft, unless its head passed every required check and both ready runs and it awaits no new
