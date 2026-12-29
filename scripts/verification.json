@@ -235,6 +235,7 @@
       "paths": [
         "^src/Anichron\\.Tests\\.Integration/",
         "^src/Anichron\\.Worker/Dockerfile$",
+        "^scripts/testbed-sql/",
         "^src/Anichron\\.Core/Migrations/",
         "^src/Anichron\\.Infrastructure/Data/",
         "^src/docker-compose\\.yml$"
