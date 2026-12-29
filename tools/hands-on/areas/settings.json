@@ -107,6 +107,13 @@
       ]
     },
     {
+      "do": "Scroll Settings up and down several times, each swipe starting on Glass's Blur or Opacity, on the thumb too.",
+      "refs": ["#1529"],
+      "checks": [
+        { "id": "settings.glass-scrolls-past", "see": "The page scrolls each time, and neither slider moves." }
+      ]
+    },
+    {
       "do": "Pull Settings past its top, then past its bottom.",
       "devices": ["iphone-safari", "iphone-app"],
       "refs": ["#587", "#1007"],
