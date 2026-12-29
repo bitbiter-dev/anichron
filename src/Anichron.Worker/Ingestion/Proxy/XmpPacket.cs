@@ -22,8 +22,16 @@ internal static class XmpPacket
     public static string? Property(ReadOnlySpan<byte> xmp, string propertyNamespace, string name)
         => TextOf(xmp, propertyNamespace, name, orAttribute: true);
 
+    /// <summary>Whether a packet spells a property's name, without which it cannot have the property.</summary>
+    /// <param name="xmp">The packet.</param>
+    /// <param name="name">The property's name in its namespace.</param>
+    public static bool Names(ReadOnlySpan<byte> xmp, string name) => xmp.IndexOf(Encoding.UTF8.GetBytes(name)) != -1;
+
     private static string? TextOf(ReadOnlySpan<byte> xmp, string propertyNamespace, string name, bool orAttribute)
     {
+        if (!Names(xmp, name))
+            return null;
+
         string? found = null;
         try
         {

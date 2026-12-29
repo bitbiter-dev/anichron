@@ -1187,6 +1187,49 @@ public sealed class MagickImageDecoderTests
         return ShouldBeRefusedAsync(tiff, "A tile or strip of the TIFF takes 1350000000 bytes, more than the 1250000000 the Worker decodes.");
     }
 
+    // ==========================================================================
+    // The JPEGs in a TIFF
+    // ==========================================================================
+
+    // A grey progressive JPEG whose blocks are all empty.
+    private static byte[] GreyJpeg(ushort width, ushort height, int scans)
+        => Hex("FFD8 FFDB 0043 00" + string.Concat(Enumerable.Repeat("01", 64))
+            + "FFC4 0014 00 01 000000000000000000000000000000 00 FFC4 0014 10 01 000000000000000000000000000000 00"
+            + $"FFC2 000B 08 {height:X4} {width:X4} 01 011100 FFDA 0008 01 0100 000000"
+            + string.Concat(Enumerable.Repeat("FFDA 0008 01 0100 013F00", scans - 1)) + "FFD9");
+
+    private static byte[] GreyJpegStrips(ushort width, ushort height, ushort rowsPerStrip, byte[] jpeg)
+    {
+        var strips = (height + rowsPerStrip - 1) / rowsPerStrip;
+        return TiffFiles.WithData(false, jpeg, start =>
+        [
+            new(TiffFiles.Width, TiffFiles.Short, width), new(TiffFiles.Length, TiffFiles.Short, height), new(TiffFiles.Bits, TiffFiles.Short, 8),
+            new(TiffFiles.Compression, TiffFiles.Short, 7), new(TiffFiles.Photometric, TiffFiles.Short, 1),
+            new(TiffFiles.StripOffsets, TiffFiles.Long, [.. Enumerable.Repeat(start, strips)]), new(TiffFiles.Samples, TiffFiles.Short, 1),
+            new(TiffFiles.RowsPerStrip, TiffFiles.Short, rowsPerStrip),
+            new(TiffFiles.StripByteCounts, TiffFiles.Long, [.. Enumerable.Repeat((uint)jpeg.Length, strips)]),
+        ]);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TiffWhoseStripsShareOneProgressiveJpeg_DecodesAsync()
+    {
+        using var image = await DecodeAsync(GreyJpegStrips(64, 32, 8, GreyJpeg(64, 8, 20)));
+
+        image.Size.Should().Be(new PixelSize(64, 32));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 60, 30), 128, 128, 128);
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseJpegStripsHaveTooManyScans_ThrowsUnreadableWithoutDecodingAsync()
+        => ShouldBeRefusedAsync(GreyJpegStrips(16000, 15000, 1000, GreyJpeg(16000, 1000, 95)),
+            "Decoding the JPEGs in the TIFF goes through 22800000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseLastStripHoldsAJpegOverThePixelBudget_ThrowsUnreadableWithoutDecodingAsync()
+        => ShouldBeRefusedAsync(GreyJpegStrips(20000, 8, 8, GreyJpeg(20000, 65000, 1)),
+            "The picture declares 1300000000 pixels, more than the 250000000 the Worker decodes.");
+
     [Theory]
     [InlineData(4)]
     [InlineData(5)]
@@ -1302,6 +1345,14 @@ public sealed class MagickImageDecoderTests
         var original = RgbTiff((uint)bits, rowsPerStrip: rowsPerStrip);
 
         return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + stripBytes + (8 * 8 * 10));
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseLastStripHoldsATallerJpeg_ReservesForTheWholeJpegAsync()
+    {
+        var original = GreyJpegStrips(64, 8, 8, GreyJpeg(64, 800, 1));
+
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (64 * 8) + (64 * 800 * 10));
     }
 
     [Fact]
