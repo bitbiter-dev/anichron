@@ -1,6 +1,5 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Proxy;
-using MetadataExtractor;
 using MetadataExtractor.Formats.Avi;
 using MetadataExtractor.Formats.Bmp;
 using MetadataExtractor.Formats.Gif;
@@ -15,10 +14,7 @@ using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Ingestion.Extraction;
 
-/// <summary>Reads a file's metadata as MetadataExtractor's directories.</summary>
-/// <remarks>
-/// It is read part by part, never through <see cref="ImageMetadataReader"/>: only the fields the Worker uses, each once.
-/// </remarks>
+/// <summary>Reads the metadata the Worker uses from a file, part by part, as MetadataExtractor's directories.</summary>
 internal static class MediaMetadata
 {
     private const int gifHeaderLength = 13;
@@ -166,7 +162,7 @@ internal static class MediaMetadata
         return directory;
     }
 
-    /// <summary>Passes on an AVI's chunks except a stream header too short to read, which would cost an exception each.</summary>
+    /// <summary>Passes on an AVI's chunks except a stream header too short to read.</summary>
     /// <param name="avi">Reads the chunks.</param>
     private sealed class AviChunks(AviRiffHandler avi) : IRiffHandler
     {

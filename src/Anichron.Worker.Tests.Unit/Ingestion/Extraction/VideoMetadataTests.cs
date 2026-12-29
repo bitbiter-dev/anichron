@@ -1,15 +1,16 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Extraction;
 using Anichron.Worker.Ingestion.Middlewares;
+using Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 using MetadataExtractor;
 using MetadataExtractor.Formats.QuickTime;
 using MetadataExtractor.Formats.Xmp;
 using Microsoft.Extensions.Logging.Testing;
 using NodaTime;
-using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.ExifBlocks;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
 using static Anichron.Worker.Tests.Unit.Ingestion.QuickTimeFiles;
+using static Anichron.Worker.Tests.Unit.Ingestion.XmpParts;
 using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Extraction;
@@ -56,18 +57,13 @@ public sealed class VideoMetadataTests
     // XMP
     // ==========================================================================
 
-    private static byte[] CrowdedXmp()
-        => Utf8("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
-            + "<rdf:Description xmlns:a='urn:a' xmlns:photoshop='http://ns.adobe.com/photoshop/1.0/' photoshop:DateCreated='2026-10-30' "
-            + string.Join(' ', Enumerable.Range(0, 3000).Select(index => $"a:p{index}=''")) + "/></rdf:RDF></x:xmpmeta>");
-
     public static TheoryData<string> XmpCarriers => ["uuid", "udta", "Canon"];
 
     private static byte[] CarryingXmp(string carrier) => carrier switch
     {
-        "uuid" => [.. Box("ftyp", Utf8("qt  "), new byte[4], Utf8("qt  ")), .. Box("uuid", Hex("BE7ACFCB97A942E89C71999491E3AFAC"), CrowdedXmp()), .. Box("moov", MovieHeader())],
-        "udta" => QuickTimeWith(Box("udta", Box("XMP_", CrowdedXmp())), MovieHeader()),
-        _ => QuickTimeWith(CanonBox(Box("CMT1", Block(Bytes(Xmp, CrowdedXmp())))), MovieHeader()),
+        "uuid" => [.. Box("ftyp", Utf8("qt  "), new byte[4], Utf8("qt  ")), .. Box("uuid", Hex("BE7ACFCB97A942E89C71999491E3AFAC"), CrowdedXmp("2026-10-30")), .. Box("moov", MovieHeader())],
+        "udta" => QuickTimeWith(Box("udta", Box("XMP_", CrowdedXmp("2026-10-30"))), MovieHeader()),
+        _ => QuickTimeWith(CanonBox(Box("CMT1", Block(Bytes(Xmp, CrowdedXmp("2026-10-30"))))), MovieHeader()),
     };
 
     [Theory]
@@ -260,7 +256,7 @@ public sealed class VideoMetadataTests
     {
         byte[] followed = [.. "II"u8, 42, 0, 8, 0, 0, 0, 0, 0, 14, 0, 0, 0, .. Block(Short(1, 1))[8..]];
 
-        Read(QuickTime(CanonBox(Box("CMT1", Block(Nested(ExifPointer, Text(LensModel, "Wide")))), Box("CMT4", followed))))
+        Read(QuickTime(CanonBox(Box("CMT1", Block(Nested(ExifPointer, Text(Make, "Nested")))), Box("CMT4", followed))))
             .Where(directory => directory.TagCount > 0).Should().ContainSingle().Which.Should().BeOfType<QuickTimeMovieHeaderDirectory>();
     }
 
@@ -282,13 +278,7 @@ public sealed class VideoMetadataTests
     // AVI
     // ==========================================================================
 
-    private static byte[] Chunk(string type, params byte[][] body)
-    {
-        byte[] content = [.. body.SelectMany(part => part)];
-        return [.. Encoding.ASCII.GetBytes(type), .. BitConverter.GetBytes(content.Length), .. content, .. new byte[content.Length % 2]];
-    }
-
-    private static byte[] Avi(params byte[][] chunks) => Chunk("RIFF", [Utf8("AVI "), .. chunks, new byte[8]]);
+    private static byte[] Avi(params byte[][] chunks) => WebpParts.Chunk("RIFF", [.. "AVI "u8, .. chunks.SelectMany(chunk => chunk), .. new byte[8]]);
 
     // 100 frames, 25 a second.
     private static byte[] VideoStreamHeader
@@ -297,7 +287,8 @@ public sealed class VideoMetadataTests
     [Fact]
     public void Read_AviWithStreamHeadersCutShort_PassesThemWithoutAnException()
     {
-        var file = Avi([.. Enumerable.Repeat(Chunk("strh", VideoStreamHeader[..^1]), 50), Chunk("strh", VideoStreamHeader), Chunk("IDIT", Utf8("MON SEP 10 20:52:00 2012"))]);
+        var file = Avi([.. Enumerable.Repeat(WebpParts.Chunk("strh", VideoStreamHeader[..^1]), 50), WebpParts.Chunk("strh", VideoStreamHeader),
+            WebpParts.Chunk("IDIT", Utf8("MON SEP 10 20:52:00 2012"))]);
 
         ThrownExceptions.CountIn<Exception>(() => Read(file)).Should().Be(0);
         Extracted(file).Description.DurationInSeconds.Should().Be(4);

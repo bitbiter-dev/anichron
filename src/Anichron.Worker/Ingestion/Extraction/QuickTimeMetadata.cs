@@ -32,7 +32,7 @@ internal sealed class QuickTimeMetadata
 
     private static ReadOnlySpan<byte> CanonId => [0x85, 0xC0, 0xB6, 0x87, 0x82, 0x0F, 0x11, 0xE0, 0x81, 0x11, 0xF4, 0xCE, 0x46, 0x2B, 0x6A, 0x48];
 
-    /// <summary>The directories of a video, the first of each kind.</summary>
+    /// <summary>The directories of a video: the first of each kind, and of its tracks the first with a size.</summary>
     /// <param name="stream">The file, positioned at its start.</param>
     public static IReadOnlyList<Directory> Read(Stream stream)
     {
@@ -55,16 +55,16 @@ internal sealed class QuickTimeMetadata
             "trak" => track => ReadChildren(track, ReadTrack),
             "meta" => metadata => ReadMetadata(metadata, isItemList: false),
             "udta" => userData => ReadChildren(userData, ReadUserData),
-            "uuid" => ReadOwnBox,
+            "uuid" => ReadCanonBox,
             _ => null,
         };
         read?.Invoke(atom);
     }
 
-    private void ReadOwnBox(AtomCallbackArgs atom)
+    private void ReadCanonBox(AtomCallbackArgs atom)
     {
-        if (Start(atom, CanonId.Length).AsSpan().SequenceEqual(CanonId))
-            ReadChildren(atom, ReadCanon);
+        if (FirstBytes(atom, CanonId.Length).AsSpan().SequenceEqual(CanonId))
+            ReadChildren(atom, ReadCanonBlock);
     }
 
     private void ReadMovieHeader(AtomCallbackArgs atom)
@@ -109,7 +109,7 @@ internal sealed class QuickTimeMetadata
         else if (atom.TypeString == "\u00a9xyz")
         {
             var length = Header(atom, locationHeaderLength).GetUInt16();
-            items.Set(QuickTimeMetadataHeaderDirectory.TagGpsLocation, new StringValue(Start(atom, length), Encoding.UTF8));
+            items.Set(QuickTimeMetadataHeaderDirectory.TagGpsLocation, new StringValue(FirstBytes(atom, length), Encoding.UTF8));
         }
     }
 
@@ -165,7 +165,7 @@ internal sealed class QuickTimeMetadata
             items.Set(tag, text);
     }
 
-    private void ReadCanon(AtomCallbackArgs atom)
+    private void ReadCanonBlock(AtomCallbackArgs atom)
     {
         Directory? directory = atom.TypeString switch
         {
@@ -175,7 +175,7 @@ internal sealed class QuickTimeMetadata
             _ => null,
         };
         if (directory is not null && directories.TryAdd(directory.GetType(), directory))
-            ExifFields.ReadUpToBreak(new ByteArrayReader(Start(atom, largestCanonBlock)), new CanonFields(directory));
+            ExifFields.ReadUpToBreak(new ByteArrayReader(FirstBytes(atom, largestCanonBlock)), new CanonFields(directory));
     }
 
     private static void ReadChildren(AtomCallbackArgs atom, Action<AtomCallbackArgs> read, int after = 0)
@@ -184,17 +184,17 @@ internal sealed class QuickTimeMetadata
         atom.ProcessChildren(read, _ => { });
     }
 
-    private static byte[] Start(AtomCallbackArgs atom, int length) => atom.Reader.GetBytes((int)Math.Min(length, atom.BytesLeft));
+    private static byte[] FirstBytes(AtomCallbackArgs atom, int length) => atom.Reader.GetBytes((int)Math.Min(length, atom.BytesLeft));
 
     private static SequentialByteArrayReader Header(AtomCallbackArgs atom, int length)
     {
         var header = new byte[length];
-        Start(atom, length).CopyTo(header, 0);
+        FirstBytes(atom, length).CopyTo(header, 0);
         return new(header);
     }
 
     private static StringValue? TextOf(AtomCallbackArgs atom)
-        => atom.BytesLeft > longestText ? null : new StringValue(Start(atom, longestText), Encoding.UTF8);
+        => atom.BytesLeft > longestText ? null : new StringValue(FirstBytes(atom, longestText), Encoding.UTF8);
 
     /// <summary>Reads one directory's fields, each once, and nothing it points at.</summary>
     /// <param name="directory">Takes the fields.</param>
