@@ -64,7 +64,6 @@
   "areas": [
     "storage-failure",
     "session",
-    "tabs",
     "story",
     "video",
     "bursts",

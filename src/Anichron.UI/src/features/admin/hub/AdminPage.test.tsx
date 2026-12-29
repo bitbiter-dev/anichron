@@ -307,6 +307,20 @@ describe("the hub's Workers", () => {
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
+  it('drops the warning once the proxy disk has space again', async () => {
+    let workers = [worker('a@worker', { shortOfSpaceFreeBytes: 3_000_000_000 })];
+    serve([viewingAdmin]);
+    server.use(workersAnswers(() => workers));
+    await openHub();
+    expect(region('Workers').getByText(/^Proxy disk almost full/)).toBeVisible();
+
+    workers = [worker('a@worker')];
+    await advance(15_100);
+
+    expect(screen.queryByText(/proxy disk/i)).toBeNull();
+    expect(region('Workers').getByText('1 idle')).toBeVisible();
+  });
+
   it('says nothing about the proxy disk while there is enough space', async () => {
     serve([viewingAdmin]);
     server.use(workersAnswers([worker('a@worker'), worker('b@worker')]));
