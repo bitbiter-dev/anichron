@@ -37,7 +37,7 @@ public sealed class MutationScriptsTests
     [InlineData(1, null, "--solution", "Anichron.slnx")]
     [InlineData(0, "App", "--project", "App.Tests.Unit")]
     [InlineData(1, "App", "--project", "App.Tests.Unit")]
-    public async Task TheUnitTests_RunUnderTheHeavyLockInSrc(int exitCode, string? project, string option, string value)
+    public async Task TheUnitTests_RunUnderTheHeavyLockInSrcWithTheMutationOutput(int exitCode, string? project, string option, string value)
     {
         var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "ran", ""));
         await using var output = new StringWriter();
@@ -46,14 +46,14 @@ public sealed class MutationScriptsTests
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", "short", "dotnet", "test", option, value], "/repo/src", ""));
-        runner.Environments.Should().ContainSingle().Which.Should().BeEmpty();
+        runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["ArtifactsPath"] = "/repo/src/.artifacts/mutation" });
         output.ToString().Should().Be("ran");
     }
 
     [Theory]
     [InlineData(0, false, "short")]
     [InlineData(2, true, "sweep")]
-    public async Task ASweep_RunsUnderTheHeavyLockInSrcWithItsOwnTemporaryDirectoryAndReports(int exitCode, bool whole, string argument)
+    public async Task ASweep_RunsUnderTheHeavyLockInSrcWithTheMutationOutputAndItsOwnTemporaryDirectoryAndReports(int exitCode, bool whole, string argument)
     {
         var runner = new ScriptedRunner(_ => new ProcessResult(exitCode, "ran", ""));
         await using var output = new StringWriter();
@@ -62,7 +62,8 @@ public sealed class MutationScriptsTests
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj", "--output", "/repo/reports"], "/repo/src", ""));
-        runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own" });
+        runner.Environments.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own", ["ArtifactsPath"] = "/repo/src/.artifacts/mutation" });
         output.ToString().Should().Be("ran");
     }
 }
