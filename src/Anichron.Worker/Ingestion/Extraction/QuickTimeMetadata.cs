@@ -25,13 +25,14 @@ internal sealed class QuickTimeMetadata
     private const int dataHeaderLength = 8;
     private const int locationHeaderLength = 4;
     private const int versionLength = 4;
-    private const ulong latestCreation = 1UL << 37;
+    private const ulong latestPlausibleCreation = 1UL << 37;
     private const uint utf8Text = 1;
     private const int longestText = 1024;
     private const int largestCanonBlock = 1 << 20;
 
     private readonly Dictionary<Type, Directory> directories = [];
     private readonly QuickTimeMetadataHeaderDirectory items = new();
+    private bool hasKeyedDate;
 
     private static ReadOnlySpan<byte> CanonId => [0x85, 0xC0, 0xB6, 0x87, 0x82, 0x0F, 0x11, 0xE0, 0x81, 0x11, 0xF4, 0xCE, 0x46, 0x2B, 0x6A, 0x48];
 
@@ -79,7 +80,7 @@ internal sealed class QuickTimeMetadata
         var unitsPerSecond = header.GetUInt32();
         var length = TimeIn(header, hasLongTimes);
         var directory = new QuickTimeMovieHeaderDirectory();
-        if (created <= latestCreation)
+        if (created <= latestPlausibleCreation)
             directory.Set(QuickTimeMovieHeaderDirectory.TagCreated, RecordedDates.QuickTimeEpoch.AddSeconds(created));
         if (length != (hasLongTimes ? ulong.MaxValue : uint.MaxValue))
             Durations.Set(directory, QuickTimeMovieHeaderDirectory.TagDuration, (double)length / unitsPerSecond);
@@ -157,10 +158,8 @@ internal sealed class QuickTimeMetadata
 
         void ReadListed(AtomCallbackArgs item)
         {
-            var tag = TagOf(item);
-            var wouldReplaceADate = isItemList && tag == QuickTimeMetadataHeaderDirectory.TagCreationDate && items.ContainsTag(QuickTimeMetadataHeaderDirectory.TagCreationDate);
-            if (!wouldReplaceADate)
-                ReadItem(item, tag);
+            if (TagOf(item) is { } tag)
+                ReadChildren(item, data => ReadValue(data, tag, isKeyed: !isItemList));
         }
 
         int? TagOf(AtomCallbackArgs item)
@@ -173,16 +172,17 @@ internal sealed class QuickTimeMetadata
             ? tag
             : null;
 
-    private void ReadItem(AtomCallbackArgs item, int? tag)
+    private void ReadValue(AtomCallbackArgs data, int tag, bool isKeyed)
     {
-        if (tag is { } wanted)
-            ReadChildren(item, data => ReadValue(data, wanted));
-    }
+        if (data.TypeString != "data" || Header(data, dataHeaderLength).GetUInt32() != utf8Text || TextOf(data) is not { } text)
+            return;
 
-    private void ReadValue(AtomCallbackArgs data, int tag)
-    {
-        if (data.TypeString == "data" && Header(data, dataHeaderLength).GetUInt32() == utf8Text && TextOf(data) is { } text)
-            items.Set(tag, text);
+        var isDate = tag == QuickTimeMetadataHeaderDirectory.TagCreationDate;
+        if (isDate && !isKeyed && hasKeyedDate)
+            return;
+
+        hasKeyedDate |= isDate && isKeyed;
+        items.Set(tag, text);
     }
 
     private void ReadCanonBlock(AtomCallbackArgs atom)

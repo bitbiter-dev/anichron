@@ -320,6 +320,18 @@ public sealed class E2EStackTests : IAsyncLifetime
         scene.Log.ToString().Should().Contain("verify: cannot read the list of other checkouts' stacks: ");
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    public async Task AListThatNamesNoStack_RemovesNothing(string listed)
+    {
+        scene.Answers[others] = () => ScriptedRunner.Ok(listed);
+
+        (await scene.VerifyAsync("e2e")).Should().Be(0);
+
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
+    }
+
     [Fact]
     public async Task WithoutATerminal_TheStackIsStillRemoved()
     {

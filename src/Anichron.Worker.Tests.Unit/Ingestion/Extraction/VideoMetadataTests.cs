@@ -221,6 +221,11 @@ public sealed class VideoMetadataTests
         => Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
 
     [Fact]
+    public void Read_ItemListWithADateAfterAnother_TakesTheLast()
+        => Extracted(QuickTime(Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9day", Data("2026")), Box("\u00a9day", Data("2026-10-30T19:10:45+13:00")))))))
+            .Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
+
+    [Fact]
     public void Read_ItemListWithALocationAfterAnother_TakesTheLast()
         => PositionOf(QuickTime(Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9xyz", Data("+01.0000+001.0000/")), Box("\u00a9xyz", Data(Place)))))))
             .Should().Be((12.5, -45.25));

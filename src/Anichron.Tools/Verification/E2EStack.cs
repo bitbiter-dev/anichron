@@ -128,10 +128,10 @@ internal sealed class E2EStack(ToolSeams seams)
             return;
         }
 
-        List<ListedStack> stacks;
+        List<ListedStack?>? stacks;
         try
         {
-            stacks = JsonSerializer.Deserialize<List<ListedStack>>(listed.StandardOutput, ListedJson)!;
+            stacks = JsonSerializer.Deserialize<List<ListedStack?>>(listed.StandardOutput, ListedJson);
         }
         catch (JsonException e)
         {
@@ -139,7 +139,7 @@ internal sealed class E2EStack(ToolSeams seams)
             return;
         }
 
-        foreach (var (stray, file) in stacks)
+        foreach (var (stray, file) in (stacks ?? []).OfType<ListedStack>())
         {
             var checkout = file.Replace($"/{composeFile}", "", StringComparison.Ordinal);
             if (stray == NameOf(checkout) && !Directory.Exists(checkout))

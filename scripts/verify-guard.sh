@@ -27,6 +27,8 @@
 # - that `&` puts a list in the background when the list ends in a subshell or a
 #   `case`: `cd /tmp && (ls) & dotnet build`;
 # - that a `case` is part of a pipeline;
+# - that a long dotnet flag takes no value, but for those names_no_target lists:
+#   the path after it counts as its value;
 # - a wrapper or a package runner not named above.
 # That is a limit, not a way around it: such a script calls scripts/verify.sh too.
 #
@@ -243,7 +245,7 @@ skip_runner_flags() {
 names_no_target() {
   case "$1 $2" in
     dotnet\ *[=:]*|'dotnet --project'|'dotnet --solution'|'dotnet --include'|'dotnet --include-generated'|'dotnet --no-'*|'dotnet --nologo'|'dotnet --verify-no-changes') return 1 ;;
-    'dotnet --force'|'dotnet --interactive'|'dotnet --self-contained'|'dotnet --sc'|'dotnet --use-current-runtime'|'dotnet --ucr'|'dotnet --disable-build-servers'|'dotnet --list-tests'|'dotnet --debug') return 1 ;;
+    'dotnet --force'|'dotnet --interactive'|'dotnet --self-contained'|'dotnet --sc'|'dotnet --use-current-runtime'|'dotnet --ucr'|'dotnet --disable-build-servers'|'dotnet --list-tests'|'dotnet --debug'|'dotnet --tl'|'dotnet --bl'|'dotnet --graph'|'dotnet --restore') return 1 ;;
     'dotnet -m'|'dotnet -'[!-]?*) return 1 ;;
     'dotnet -'*|*' -o'|*' --output'|*' --output-file'|*' --outputFile'|*' --outDir'|*' --config'|*' --cache-location'|*' --ignore-path'|*' --coverage.'*) return 0 ;;
     *) return 1 ;;

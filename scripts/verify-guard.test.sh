@@ -218,6 +218,7 @@ expect_blocked 'a tool by a path in a variable' ' scripts/verify.sh build ' '"$D
 expect_blocked 'a script read into the shell' ' scripts/verify.sh docs ' '. scripts/docs-guard.sh'
 expect_blocked 'the same with source' ' scripts/verify.sh docs ' 'source scripts/docs-guard.sh'
 expect_blocked 'a path after a flag without a value' "$repo/scripts/verify.sh build " "dotnet build -nologo $repo/src" "$tmp"
+expect_blocked 'a path after an MSBuild flag without a value' "$repo/scripts/verify.sh build " "dotnet build --tl $repo/src" "$tmp"
 expect_blocked 'a path after a long one' "$repo/scripts/verify.sh build " "dotnet build --force $repo/src" "$tmp"
 
 expect_blocked 'after a cd in a group before a pipe' ' scripts/verify.sh build ' "{ cd $tmp && ls; } | cat; dotnet build"

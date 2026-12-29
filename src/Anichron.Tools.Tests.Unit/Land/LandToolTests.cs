@@ -23,7 +23,7 @@ public sealed class LandToolTests : IAsyncDisposable
 
     private Task<int> RunAsync(string[] arguments, IGitHub on, InLandTurn inTurn, CancellationToken signal)
         => Dispatched.RunAsync(
-            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(on, git, timeline.Clock, environment, _ => { }, inTurn, seams.Say, log), ct), log, signal);
+            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(_ => on, git, timeline.Clock, environment, _ => { }, inTurn, seams.Say, log), ct), log, signal);
 
     [Theory]
     [InlineData("now")]
@@ -34,6 +34,16 @@ public sealed class LandToolTests : IAsyncDisposable
 
         log.ToString().Should().Be($"land: usage: scripts/land.sh (from the worktree of the branch to land){Environment.NewLine}");
         gitHub.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LandWithArguments_IsAUsageError_WhateverTheSettings()
+    {
+        environment = _ => "soon";
+
+        (await RunAsync("now")).Should().Be(2);
+
+        log.ToString().Should().StartWith("land: usage: ");
     }
 
     [Fact]
@@ -232,7 +242,7 @@ public sealed class LandToolTests : IAsyncDisposable
             (seams, ct) => LandTool.RunAsync(
                 [],
                 new LandSeams(
-                    pullRequest,
+                    _ => pullRequest,
                     worktree,
                     timeline.Clock,
                     name => name == "LAND_POLL_SECONDS" ? "0" : null,
