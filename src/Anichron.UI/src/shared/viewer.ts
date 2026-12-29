@@ -110,13 +110,9 @@ export function createGestures(sequence: Sequence) {
 
 export type Gestures = ReturnType<typeof createGestures>;
 
-export interface Dims {
-  backdrop: number;
-  fill: number;
-}
-
 export interface ViewerHandle {
   track: MotionValue<number>;
   card: () => HTMLDivElement | null;
-  dims: () => Dims;
+  dims: () => number;
+  cuts: () => boolean;
 }

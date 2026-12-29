@@ -3679,7 +3679,6 @@ describe('pulling a story down', () => {
     expect(card().style.transform).toBe('translateY(384px) scale(0.8)');
     expect(card().style.borderRadius).toBe('24px');
     expect(fill()).toHaveClass('bg-player');
-    expect(fill().style.opacity).toBe('1');
     expect(backdrop().style.opacity).toBe('0.5');
     await release();
   });
@@ -3751,7 +3750,7 @@ describe('pulling a story down', () => {
     await advance(2000);
   });
 
-  it('only fades the backdrop under reduced motion', async () => {
+  it('shows nothing of a pull under reduced motion', async () => {
     reduceMotion();
     await openStory('/day/2026-11-11?year=2023');
 
@@ -3759,8 +3758,8 @@ describe('pulling a story down', () => {
 
     expect(card().style.transform).toBe('none');
     expect(card().style.borderRadius).toBe('0px');
-    expect(fill().style.opacity).toBe('0.5');
-    expect(backdrop().style.opacity).toBe('0.5');
+    expect(fill()).toHaveClass('bg-player');
+    expect(backdrop().style.opacity).toBe('1');
     await release();
   });
 

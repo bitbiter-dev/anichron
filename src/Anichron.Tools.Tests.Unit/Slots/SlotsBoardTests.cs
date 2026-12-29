@@ -57,22 +57,23 @@ public sealed class SlotsBoardTests
                 "  ○ scripts/land.sh        2-b");
 
     [Fact]
-    public void TheRunnersRuns_AreCountedWithTheHeavyOnes_HoldersFirst()
-        => Lines(new LockState(HeavyLock.Of(1), [new QueuedRun("verify e2e", null, true), new QueuedRun("dotnet test", null, false)])
-        {
-            Remote = new LockState(
-                new MachineLock("remote", 2),
-                [new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)), true), new QueuedRun("mutation --all", null, false), new QueuedRun("later", Waiting(null, TimeSpan.FromSeconds(9)) with { Since = Now }, false), new QueuedRun("earlier", Waiting(null, TimeSpan.FromSeconds(7)) with { Since = Now.AddHours(-1) }, false), new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false)]),
-        })
+    public void TheRunnersQueue_IsListedAsItIsServed_HoldersFirst()
+        => Lines(new LockState(
+            new MachineLock("remote", 2),
+            [
+                new QueuedRun("mutation --all", null, false),
+                new QueuedRun("later", Waiting(null, TimeSpan.FromSeconds(9)) with { Since = Now }, false),
+                new QueuedRun("earlier", Waiting(null, TimeSpan.FromSeconds(7)) with { Since = Now.AddHours(-1) }, false),
+                new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false),
+                new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)) with { Since = Now.AddHours(1) }, true),
+            ]).AsServed(Now))
             .Should().Equal(
-                "HEAVY  2 of 3 in use, 5 waiting",
-                "  ● verify e2e           this machine",
-                "  ● mutation        1-a  for 0m 09s  remote",
-                "  ○ dotnet test          this machine",
-                "  ○ ui-mutation          waiting 0m 08s  either  skips-queue",
-                "  ○ earlier              waiting 0m 07s  either",
-                "  ○ later                waiting 0m 09s  either",
-                "  ○ mutation --all       either");
+                "REMOTE  1 of 2 in use, 4 waiting",
+                "  ● mutation        1-a  for 0m 09s",
+                "  ○ ui-mutation          waiting 0m 08s  skips-queue",
+                "  ○ earlier              waiting 0m 07s",
+                "  ○ later                waiting 0m 09s",
+                "  ○ mutation --all");
 
     [Fact]
     public void AHolderFromAnOlderWorktree_SaysWhenItArrived()

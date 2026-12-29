@@ -7,6 +7,7 @@ import { homeHeading } from '../src/test/home';
 import { boxOf, edgesOf, expectOneCentreLine, expectRound, gapBetween, tabPill } from './layout';
 import { anyDay, anyText, anyTodayCard, blank, memoryName, seenDay, text } from './locale';
 import { actionPill, button, freezeClock, memory, story, today } from './story';
+import { surface } from './surfaces';
 import { expect, test } from './test';
 
 const memoryMilliseconds = 5000;
@@ -404,6 +405,27 @@ test('a Live Photo plays its video and a video starts muted until the speaker is
 
   await expect(button(page, text('story.soundOff'))).toBeVisible();
   await expect(video).toHaveJSProperty('muted', false);
+});
+
+test('the page behind a story is black, with Home on its surface, until the story closes', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await signIn(page);
+  await expect(todayCard(page)).toBeVisible();
+  const body = page.locator('body');
+  await expect(body).toHaveCSS('background-color', surface.light);
+
+  await todayCard(page).click();
+
+  await expect(story(page).locator('[data-entrance]')).toHaveCSS('opacity', '1');
+  await expect(body).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('#root')).toHaveCSS('background-color', surface.light);
+
+  await button(page, text('viewer.close')).click();
+
+  await expect(story(page)).toBeHidden();
+  await expect(body).toHaveCSS('background-color', surface.light);
 });
 
 test('a swipe moves one memory, across a year group, and a swipe down closes the story', async ({

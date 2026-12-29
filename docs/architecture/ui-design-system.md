@@ -19,6 +19,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - Photo-first: warm neutral grey chrome and one accent, lagoon (`accent`), for primary actions, selection and the unseen badge. It is tonal: deep with white text on it in light, bright with dark text on it in dark (`on-accent`).
 - About 12 px radius, pill buttons, touch targets of at least 44 px.
 - The Viewer is black in both themes. Its Live and burst pills, memory actions and sound button sit on grey frosted glass (`player-glass`). The sound button is the return button's round shape, centred on the action pill's line; its icons crossfade with a slight scale.
+  - Safari colours its bars from the page's background or the `theme-color`, by version. So both are black while a Viewer covers the page (`colourBars` in `src/shared/theme.ts`, `base.css`).
 - A standalone screen (sign-in, `CentredPage`) puts a frosted glass card over a backdrop of colour glows. Fields and buttons on it stay solid. Without blur support the card falls back to a solid surface.
 
 ## Tokens
@@ -49,7 +50,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - `data-theme` on `<html>` sets `color-scheme` and so overrides the system choice; without it, the device decides.
 - The System / Light / Dark choice is stored per device (`src/shared/theme.ts`, which owns the storage key), followed across tabs through the `storage` event, and System when storage is unavailable.
 - `/theme-init.js` applies it before first paint: a nested Vite build (`vite.theme-init.config.ts`) of `src/app/theme-init.ts`, because the CSP forbids an inline script. Plugins in `vite.config.ts` emit it into the build and serve it under `pnpm dev`.
-- A Light or Dark choice puts a `theme-color` tag without `media` first, copying that scheme's colour from its own tag; System removes it.
+- A Light or Dark choice puts a `theme-color` tag without `media` before the per-scheme ones, copying that scheme's colour from its own tag; System removes it.
 - `index.html`'s `theme-color` metas and the manifest take the `--color-surface` of each scheme at build: `vite.config.ts` fills their placeholders from `tokens.css` (`src/shared/ui/surface-colours.ts`). Tests take the colours from the tokens too.
 
 ## The shell
@@ -96,7 +97,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A `TickMark` and the thumb are transitions, so a quick toggle reverses; what enters or leaves, the `Select`'s tick included, is a keyframe, but for a list's leaving item and a leaving toast. The focus ring stays instant. The design page's Motion section shows each: a replay button for each, but the `Select` and the info bubble open by hand.
 - The classes for what enters and leaves on React Aria's `data-entering`/`data-exiting` (a popover, a dialog and its scrim), and the loaded fade, live in `shared/ui/motion-classes.tsx`.
 - A dialog (`Modal`) stays mounted and takes `isOpen`, or its `DialogTrigger`'s state, so it can leave. While it closes it shows what it showed when open (`useDialog` in `shared/use-dialog.ts`, or the screen's own frozen values; a form that starts empty each time is keyed by `shared/use-count.ts`), and its action ignores a press and a submit (`whileOpen`).
-- Motion follows it through `MotionConfig reducedMotion="user"`. The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close only fades the backdrop, and a swipe that settles cuts instead of gliding; drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
+- Motion follows it through `MotionConfig reducedMotion="user"`. Drag-select's edge scroll (`src/shared/use-drag-select.ts`) jumps instead of gliding. A Live Photo never plays by itself: in a story only from its button or a hold, in browsing only from its button.
+  - The Viewer reads it itself (`src/shared/reduced-motion.ts`): its pull to close shows nothing until the let-go, which cuts, and a swipe that settles cuts instead of gliding.
   - The tab knob still follows the finger; only its settle jumps.
 - A pressable control presses in through `pressVariant`, from its React Aria state, so a link to a route, a bottom-bar tab included, is React Aria's `Link` through `RouteLink.tsx`. Home's thumbnail links take it from `usePress`, for the first finger only (`use-first-finger-press.ts`), and hand it to their picture, which alone presses in (`press-inner`).
   - Under reduced motion nothing scales; a primary `Button` keeps its pressed shade (`accent-hover`, `accent-pressed`). No accent text or fill fades on hover or press.
@@ -108,6 +110,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A story opened by a tap on one pops out of it once its day has loaded: a stand-in (`PopFrame.tsx`, `src/shared/pop.ts`) moves its box from the pressed thumbnail to the screen, its picture from the crop to contained, while the story stays hidden; its controls and first memory's time wait for the landing.
 - Closing moves the stand-in back to the thumbnail's pressed size, its picture to the crop. The thumbnail hides from the pop until the landing, then springs back (`press-inner`, `data-landing`). One store per app (`features/on-this-day/transitions.ts`) owns the steps.
 - A story opened without a tap, a tap the story did not ask for, a closing whose thumbnail left the page, and every story with Opening off or under reduced motion fade in and out. One of these pulled down fades from where it was let go, as dimmed as the pull left it (`dims` in `use-swipe.ts`).
+  - Under reduced motion a pull cuts instead (`cuts`); Close, Escape and back still fade.
 - A story's move to another year group, except by a swipe, pushes the new one in from its side (`Push.tsx`, `shove.ts`) while a frozen, `inert` copy of the last frame slides out. Until it lands the clock, any video and every move wait (`turn` in `story.ts`); Close and Escape still close.
 - The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` beside the story's `StorySequence.crosses`, `navigation.ts`).
 - On such a swipe the title bar travels with the track (`crossingOffset`), and the other year's neighbour carries a frozen one (`FrozenTop`), as the push's leaving frame does.
@@ -123,8 +126,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - The Live pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
 - A skeleton (`skeleton` utility) fades in after `--delay-skeleton`, so a quick load shows none, then pulses through `--animate-skeleton`; under reduced motion it stands still.
 - What replaces a skeleton fades in as it mounts (`loadedMotion`), a cache hit included; under reduced motion it cuts. On This Day's card and day circles cut, so their landing from a story shows.
-- Focus is a ring in the text colour on keyboard focus only, never the accent; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
-  - React Aria counts its own stand-in click, made when the browser sends none (two fingers, a long touch), as keyboard use; `src/app/touch-focus.ts` keeps it a touch. It listens on `<html>`, so it runs after React Aria's `document` listener even when React Aria has added that one again after a `beforeunload`.
+- Focus is a ring in the text colour, never the accent, and shows only when the last input was a key press; inside a player it is `on-player` (`player-focus`, set by `PlayerDialog.tsx`). A `tv` state takes it from `focusVariant` or `focusVariantOf` (`tv.ts`). A control with the ring does not transition its colours.
+  - `src/app/focus-rings.ts` keeps that rule for the whole app: it marks `<html>`, and `focus.css` draws no ring under the mark but a text field's, which is React Aria's alone. A click no key sent, as a screen reader's, counts as no key press: the screen reader draws its own marker.
+  - React Aria's own input mode stays as it is, since its focus handling for screen readers reads it. Only its stand-in click for a touch, made when the browser sends none (two fingers, a long touch), is set back to a touch, or Today's card would stand still (`src/app/touch-focus.ts`).
+    - That listens on `<html>`, so it runs after React Aria's `document` listener even when React Aria has added that one again after a `beforeunload`.
   - Tap zones and rows draw it inside, rows rounded only at their card's or list's edge and square on a band; a tile, inside the photo over a surface line.
 - Interaction state reaches a look only through the style function (ADR 0029).
 
@@ -148,7 +153,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - `ViewerControls`' `fixed` stays put as the track moves. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
   - A burst's frames show their place as dots in `fixed`, a sliding window of them in a long burst (`burst-dots.ts`), and return to the story through the slot.
   - `ViewerTop` keeps its buttons at the top and centres a title of one or two lines on them; Removed's three lines centre their first on them. The pills sit in a row below.
-  - The chrome slot gets the track's position, the card and its dimming (`dims`). The story moves its top and fades its bar with the track, and reads both others for its closing (`use-story-chrome.ts`); while it pops, the whole story stays hidden behind the stand-in (`hiddenWhileGrowing`, `use-entrance.ts`).
+  - The chrome slot gets the track's position, the card, its dimming (`dims`) and whether its closing cuts (`cuts`). The story moves its top and fades its bar with the track, and reads the others for its closing (`use-story-chrome.ts`); while it pops, the whole story stays hidden behind the stand-in (`hiddenWhileGrowing`, `use-entrance.ts`).
   - Each mode's own effects live in what it composes, not in `Viewer`'s props. The exception is `beyond`: both boxes it lays out are the track's own.
   - A burst's frames show the edges of the previous and the next one (`BrowsingViewer`'s `edges`). `beyond`, the stills past the neighbours, makes the track narrow the current picture and stand each neighbour by its own picture's shape. A swipe settles by the distance to the neighbour, measured on release (`use-swipe.ts`).
   - Browsing (`browsing.ts`, `use-browsing.ts`, `BrowsingViewer.tsx`) is the mode of Hidden, Removed, Undated (all through `ListViewer.tsx`) and a burst's frames: no timer, and a Live Photo plays only from Live. A burst never holds a Live Photo (`ingestion.md`, Bursts). Hidden, Removed and Undated open focus on Close; burst frames do not (`closeFocused={false}`).
