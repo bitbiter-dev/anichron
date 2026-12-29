@@ -33,6 +33,16 @@ public sealed class SlotsToolTests : IAsyncDisposable
         _ => ScriptedRunner.Ok($"{land.Common}\n"),
     };
 
+    private void Queue(string machineLock, string command)
+    {
+        var locks = LockQueue.LocksIn(land.Common);
+        Directory.CreateDirectory(LockDirectory.QueueIn(locks, machineLock));
+        var owner = land.NewProcess();
+        var queue = new LockDirectory(locks, machineLock);
+        queue.Take(owner);
+        queue.Write(new Turn(owner, TurnKind.Short, land.Now, false), command);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await land.DisposeAsync();
@@ -85,14 +95,20 @@ public sealed class SlotsToolTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task WithoutARunnersSlots_NoRunSaysWhereItIs()
+    {
+        Queue("heavy", "verify e2e");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        output.ToString().Should().StartWith("\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e    waiting 0m 00s\n\nLIGHT");
+    }
+
+    [Fact]
     public async Task ARunnersSlots_AreShownWithTheHeavyOnes_AndItsOwnQueueIsRead()
     {
         remoteSlots = "2\n";
-        Directory.CreateDirectory(Path.Combine(LockQueue.LocksIn(land.Common), "remote.queue"));
-        var owner = land.NewProcess();
-        var remote = new LockDirectory(LockQueue.LocksIn(land.Common), "remote");
-        remote.Take(owner);
-        remote.Write(new Turn(owner, TurnKind.Short, land.Now, false), "mutation");
+        Queue("remote", "mutation");
 
         await RunAsync(TestContext.Current.CancellationToken);
 
