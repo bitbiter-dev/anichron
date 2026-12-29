@@ -307,9 +307,9 @@ public sealed class E2EStackTests : IAsyncLifetime
     [Theory]
     [InlineData("")]
     [InlineData("NAME STATUS\n")]
-    [InlineData("""{"Name": "x"}""")]
-    [InlineData("""[{"Name": "x"}]""")]
-    [InlineData("""[{"Name": "x", "ConfigFiles": null}]""")]
+    [InlineData(/*lang=json,strict*/ """{"Name": "x"}""")]
+    [InlineData(/*lang=json,strict*/ """[{"Name": "x"}]""")]
+    [InlineData(/*lang=json,strict*/ """[{"Name": "x", "ConfigFiles": null}]""")]
     public async Task AListItCannotRead_FailsNothing(string listed)
     {
         scene.Answers[others] = () => ScriptedRunner.Ok(listed);

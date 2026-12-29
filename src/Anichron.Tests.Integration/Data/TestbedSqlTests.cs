@@ -1,10 +1,10 @@
-using System.Globalization;
-using System.Text.Json;
 using Anichron.Core.Domain;
 using Anichron.Testing.Domain;
 using Anichron.Testing.Files;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Globalization;
+using System.Text.Json;
 
 namespace Anichron.Tests.Integration.Data;
 
@@ -208,7 +208,7 @@ public sealed class TestbedSqlTests(PostgresServer server)
         var database = await DatabaseAsync(a, b);
         await AddAsync(database, Interaction(a, starred: true, liked: true));
 
-        (await RunAsync(database, "mira", """{"a.jpg":"hide","b.jpg":"star","gone.jpg":"star"}""", "before-state", "interactions"))
+        (await RunAsync(database, "mira", /*lang=json,strict*/ """{"a.jpg":"hide","b.jpg":"star","gone.jpg":"star"}""", "before-state", "interactions"))
             .Should().Be("1 3 2");
 
         (await MarksAsync(database)).Should().BeEquivalentTo(
