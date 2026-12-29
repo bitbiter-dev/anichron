@@ -24,6 +24,14 @@ internal sealed record Area(string Id, string Name, string Summary, string Start
     public IReadOnlyList<IReadOnlyList<string>> Reset { get; init; } = [];
 
     public IEnumerable<Check> Checks => Steps.SelectMany(step => step.Checks);
+
+    /// <summary>An area that answers name and the checks no longer have.</summary>
+    /// <param name="id">Its id.</param>
+    public static Area Gone(string id)
+    {
+        const string said = "The checks no longer have this area.";
+        return new Area(id, id, said, "Where the finding was", said);
+    }
 }
 
 /// <summary>An action done once, and the checks that look at what it does.</summary>

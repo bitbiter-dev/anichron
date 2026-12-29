@@ -46,6 +46,87 @@ public sealed class RunReportTests : IDisposable
             .Should().Throw<ToolStopException>().WithMessage($"the report {file} is damaged: {reason}");
     }
 
+    private const string At = "2026-01-01T00:01:00Z";
+
+    private static string Finding(string id, string more = "", string at = At)
+        => $$"""{"id":"{{id}}","answer":"finding","answeredAt":"{{at}}"{{more}}}""";
+
+    private RunReport Open(params IReadOnlyList<string> results)
+    {
+        var file = Path.Combine(folder.Path, "open.json");
+        File.WriteAllText(file, $$"""{"results":[{{string.Join(',', results)}}]}""");
+        return RunReport.Load(file);
+    }
+
+    private static IEnumerable<string> Recorded(RunReport report)
+        => RunReport.Load(report.Path).Results.Select(result => $"{result.Id} {result.Issue} {result.Dropped}");
+
+    [Fact]
+    public void WhatWasRecordedWhileARunHasTheReportOpen_IsKept()
+    {
+        var open = Open(
+            Finding("a.new"),
+            Finding("a.dropped", ",\"issue\":1"),
+            Finding("a.moved", ",\"dropped\":\"meant\""),
+            Finding("a.twice", ",\"verifies\":\"1\""),
+            Finding("a.twice", ",\"verifies\":\"2\""),
+            Finding("a.anything-else"),
+            Finding("a.anything-else", at: "2026-01-01T00:02:00Z"));
+        RunReport.Load(open.Path).Record("a.new", At, 7, null);
+        RunReport.Load(open.Path).Record("a.dropped", At, null, "no");
+        RunReport.Load(open.Path).Record("a.moved", At, 8, null);
+        RunReport.Load(open.Path).Record("a.anything-else", "2026-01-01T00:02:00Z", 9, null);
+
+        open.Finish("2026-01-01T00:10:00Z");
+
+        Recorded(open).Should().Equal("a.new 7 ", "a.dropped  no", "a.moved 8 ", "a.twice  ", "a.twice  ", "a.anything-else  ", "a.anything-else 9 ");
+        RunReport.Load(open.Path).IsFinished.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WhatWasRecordedOnOneOfTwoVerifyingAnswers_StaysOnThatOne()
+    {
+        var file = Open(Finding("a.twice", ",\"verifies\":\"1\""), Finding("a.twice", ",\"verifies\":\"2\"")).Path;
+        var open = RunReport.Load(file);
+        File.WriteAllText(file, $$"""{"results":[{{Finding("a.twice", ",\"verifies\":\"1\"")}},{{Finding("a.twice", ",\"verifies\":\"2\",\"issue\":7")}}]}""");
+
+        open.Save();
+
+        Recorded(open).Should().Equal("a.twice  ", "a.twice 7 ");
+    }
+
+    [Fact]
+    public void AnAnswerGivenAnew_TakesNothingRecordedOnTheOldOne()
+    {
+        var open = Open(Finding("a.1"));
+        RunReport.Load(open.Path).Record("a.1", At, 7, null);
+
+        open.Replace(open.Results.Single(), new Result(JsonNode.Parse(Finding("a.1", at: "2026-01-01T00:03:00Z"))!.AsObject()));
+
+        Recorded(open).Should().Equal("a.1  ");
+    }
+
+    [Fact]
+    public void AReportDamagedWhileARunHasItOpen_IsNotOverwritten()
+    {
+        var open = Open(Finding("a.1"));
+        File.WriteAllText(open.Path, "{");
+
+        FluentActions.Invoking(open.Save).Should().Throw<ToolStopException>().WithMessage($"the report {open.Path} is damaged: *");
+        File.ReadAllText(open.Path).Should().Be("{");
+    }
+
+    [Fact]
+    public void AReportDeletedWhileARunHasItOpen_IsWrittenAgain()
+    {
+        var open = Open(Finding("a.1"));
+        File.Delete(open.Path);
+
+        open.Save();
+
+        Recorded(open).Should().Equal("a.1  ");
+    }
+
     [Fact]
     public void OfSeveralDoneAreas_EachIsDone_AndNoOther()
     {

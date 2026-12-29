@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for stryker-callers.sh. Run: scripts/stryker-callers.test.sh
+# Tests for stryker-callers.sh. Run: scripts/verify.sh script-tests scripts/stryker-callers.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

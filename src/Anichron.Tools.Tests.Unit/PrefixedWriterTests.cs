@@ -41,6 +41,17 @@ public sealed class PrefixedWriterTests : IAsyncDisposable
     }
 
     [Fact]
+    public void WhatCannotBeWritten_IsLost()
+    {
+        var gone = Substitute.For<TextWriter>();
+        gone.When(terminal => terminal.Write(Arg.Any<char>())).Throw(new IOException("Input/output error"));
+        gone.When(terminal => terminal.Write(Arg.Any<string>())).Throw(new IOException("Input/output error"));
+        using var orphan = new PrefixedWriter(gone, "tool: ");
+
+        FluentActions.Invoking(() => orphan.WriteLine("removing")).Should().NotThrow();
+    }
+
+    [Fact]
     public void ItsEncoding_IsTheInnerWritersOne()
         => writer.Encoding.Should().Be(inner.Encoding);
 }

@@ -1,0 +1,140 @@
+using Anichron.Tools.Processes;
+using Anichron.Tools.Slots;
+using Anichron.Tools.Terminal;
+using Anichron.Tools.Tests.Unit.Processes;
+
+namespace Anichron.Tools.Tests.Unit.Slots;
+
+public sealed class SlotsToolTests : IAsyncDisposable
+{
+    private const string Repaint = "\u001b[H\r \u001b[J\r";
+    private const string Empty = "HEAVY  0 of 3 in use, 0 waiting\n\nLIGHT  0 of 4 in use, 0 waiting\n\nLAND  0 of 1 in use, 0 waiting\n";
+
+    private readonly QueueScene land = new(MachineLock.Land);
+    private readonly StringWriter output = new();
+    private readonly IConsole console = Substitute.For<IConsole>();
+    private readonly ScriptedRunner runner;
+    private string remoteSlots = "";
+    private int labelledIssue = 5;
+
+    public SlotsToolTests()
+    {
+        console.Width.Returns(80);
+        runner = new ScriptedRunner(Answer);
+    }
+
+    private ProcessResult Answer(ScriptedRunner.Call call) => call.Arguments[^1] switch
+    {
+        "anichron.heavySlots" => ScriptedRunner.Ok("3\n"),
+        "anichron.lightSlots" => ScriptedRunner.Ok("4\n"),
+        "anichron.remoteSlots" => remoteSlots.Length > 0 ? ScriptedRunner.Ok(remoteSlots) : new ProcessResult(1, "", ""),
+        "HEAD" => ScriptedRunner.Ok("feat/5-board\n"),
+        _ when call.FileName == "gh" => ScriptedRunner.Ok($$$$$"""{"data":{"repository":{"issues":{"nodes":[{"number":{{{{{labelledIssue}}}}}}]},"pullRequests":{"nodes":[]}}}}"""),
+        _ => ScriptedRunner.Ok($"{land.Common}\n"),
+    };
+
+    private void Queue(string machineLock, string command)
+    {
+        var locks = LockQueue.LocksIn(land.Common);
+        Directory.CreateDirectory(LockDirectory.QueueIn(locks, machineLock));
+        var owner = land.NewProcess();
+        var queue = new LockDirectory(locks, machineLock);
+        queue.Take(owner);
+        queue.Write(new Turn(owner, TurnKind.Short, land.Now, false), command);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await land.DisposeAsync();
+        await output.DisposeAsync();
+    }
+
+    private async Task<int> RunAsync(CancellationToken ct, params string[] arguments)
+    {
+        using var own = new SceneRun(land.NewProcess(), land.Running, () => { });
+        return await SlotsTool.RunAsync(
+            arguments, new ToolSeams(runner, "/repo", land.Clock, _ => null, output, TextWriter.Null), console, own, ct);
+    }
+
+    [Fact]
+    public async Task WithoutArguments_TheBoardIsShownOnce_WithTheSlotsTheCloneSets()
+    {
+        await land.JoinAsync("scripts/land.sh");
+
+        (await RunAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+
+        output.ToString().Should().Be(
+            "\nHEAVY  0 of 3 in use, 0 waiting\n\nLIGHT  0 of 4 in use, 0 waiting\n\nLAND  1 of 1 in use, 0 waiting\n  ● scripts/land.sh  101-work  for 0m 00s\n");
+    }
+
+    [Fact]
+    public Task AWatch_RepaintsEveryTwoSeconds_UntilASignal() => WatchAsync(Repaint);
+
+    [Fact]
+    public Task AWatchIntoAFile_AddsEachBoard()
+    {
+        console.IsOutputRedirected.Returns(true);
+
+        return WatchAsync("\n");
+    }
+
+    private async Task WatchAsync(string before)
+    {
+        using var signal = new CancellationTokenSource();
+        var watch = Task.FromResult(0);
+        await QueueScene.StepAsync(() => watch = Dispatched.RunAsync("slots", (_, ct) => RunAsync(ct, "--watch"), TextWriter.Null, signal.Token));
+        output.ToString().Should().Be(before + Empty);
+
+        await land.AdvanceAsync(1.9);
+        output.ToString().Should().Be(before + Empty);
+        await land.AdvanceAsync(0.1);
+        output.ToString().Should().Be(before + Empty + before + Empty);
+
+        await QueueScene.StepAsync(signal.Cancel);
+        (await watch).Should().Be(Dispatched.SignalCode);
+    }
+
+    [Fact]
+    public async Task WithoutARunnersSlots_NoRunSaysWhereItIs()
+    {
+        Queue("heavy", "verify e2e");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        output.ToString().Should().StartWith("\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e    waiting 0m 00s\n\nLIGHT");
+    }
+
+    [Fact]
+    public async Task ARunnersSlots_AreShownWithTheHeavyOnes_AndItsOwnQueueIsRead()
+    {
+        remoteSlots = "2\n";
+        Queue("remote", "mutation");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        output.ToString().Should().StartWith("\nHEAVY  0 of 5 in use, 1 waiting\n  ○ mutation    waiting 0m 00s  either\n\nLIGHT");
+    }
+
+    [Theory]
+    [InlineData(5, 0, "goes first: issue #5 has the label skips-queue")]
+    [InlineData(6, 1, "counts as ordinary work: no issue or PR of it has the label skips-queue")]
+    public async Task WhetherTheWorkSkipsTheQueue_IsSaid_AndIsTheExitCode(int labelled, int exitCode, string says)
+    {
+        labelledIssue = labelled;
+
+        (await RunAsync(TestContext.Current.CancellationToken, "--skips-queue")).Should().Be(exitCode);
+
+        output.ToString().Should().Be(says + Environment.NewLine);
+    }
+
+    [Theory]
+    [InlineData("now")]
+    [InlineData("--watch", "now")]
+    public async Task AnotherArgument_IsAUsageError(params string[] arguments)
+    {
+        var run = () => RunAsync(TestContext.Current.CancellationToken, arguments);
+
+        (await run.Should().ThrowAsync<ToolStopException>().WithMessage("usage: scripts/slots.sh [--watch | --skips-queue]")).Which.ExitCode.Should().Be(2);
+        output.ToString().Should().BeEmpty();
+    }
+}

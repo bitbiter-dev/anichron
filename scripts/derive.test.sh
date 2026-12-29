@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for derive.sh. Run: scripts/derive.test.sh
+# Tests for derive.sh. Run: scripts/verify.sh script-tests scripts/derive.test.sh
 #
 # These assert the script's contract (regenerate, detect staleness, repair) on a copy of the
 # script in a throwaway repository, with a fake `dotnet`. Whether the committed documents match
@@ -120,7 +120,7 @@ fake_dotnet <<'FAKE'
 echo 'error: the build failed' >&2
 exit 1
 FAKE
-assert_exit "a failed dotnet ef names the build it needs" 1 'dotnet build src/Anichron.Core' derive schema
+assert_exit "a failed dotnet ef names the build it needs" 1 'scripts/verify.sh build' derive schema
 
 printf '#!/usr/bin/env bash\n[ "$1 $2" = "tool run" ] && exit 1\necho "CREATE TABLE t (id int);"\n' >"$scratch/bin/dotnet"
 assert_exit "a missing dotnet-ef says to restore the tools" 1 'dotnet tool restore' derive schema

@@ -82,6 +82,21 @@ public sealed class HistoryTests
             .Should().Equal(["a.1", "a.2", "a.4"], "a check is compared with what its latest answer was given to, whatever that answer is");
 
     [Fact]
+    public void SinceLast_AsksACheckMovedToAnotherConditionSinceItsLatestAnswer()
+    {
+        static string Under(string id, string needs)
+            => new JsonObject { ["id"] = id, ["do"] = $"Do {id}", ["see"] = $"See {id}", ["answer"] = "ok", ["needs"] = needs }.ToJsonString();
+
+        Asked(
+            Select("since-last", Report(true, Under("a.same", "x"), Under("a.other", "x"), Under("a.none", "x"), Result("a.gained", "ok"))),
+            Phone("a.same") with { Needs = "x" },
+            Phone("a.other") with { Needs = "y" },
+            Phone("a.none"),
+            Phone("a.gained") with { Needs = "x" })
+            .Should().Equal("a.other", "a.none", "a.gained");
+    }
+
+    [Fact]
     public void SinceLast_CountsOnlyFinishedReports()
         => Asked(Select("since-last", Report(false, Result("a.1", "ok"))), Phone("a.1")).Should().Equal("a.1");
 
@@ -164,7 +179,7 @@ public sealed class HistoryTests
 
         var legs = Select("all").Plan(Checklist(new Area("a", "", "", "", "") { Steps = [step] }));
 
-        legs[0].CasesOf(legs[0].StepAt(1)).Should().Equal("one", "two", "three");
+        legs[0].CasesOf(legs[0].StepOf(legs[0].Checks[1])).Should().Equal("one", "two", "three");
         legs[1].CasesOf(step).Should().Equal("four");
     }
 

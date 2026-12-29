@@ -12,7 +12,6 @@
       "do": "Open Home and slide both rows.",
       "refs": ["#523", "#554", "#656", "#1006", "#1282", "#1371"],
       "checks": [
-        { "id": "home.layout-in-full", "see": "The card and the recent days on their band show in full above the bottom bar." },
         { "id": "home.layout-rows", "see": "Both rows snap with an even edge and show no scroll bar." }
       ]
     },

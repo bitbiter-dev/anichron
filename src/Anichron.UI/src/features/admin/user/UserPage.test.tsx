@@ -838,6 +838,16 @@ describe("resetting a user's password", () => {
     expect(await axeResults(document.body)).toHaveNoViolations();
   });
 
+  it('leaves the question open on a press outside it', async () => {
+    server.use(only(cleo));
+    await opened(cleo);
+    await user().click(resetButton());
+
+    await user().click(document.body);
+
+    expect(screen.getByRole('alertdialog', { name: "Reset cleo's password?" })).toBeVisible();
+  });
+
   it('shows the temporary password once confirmed, and Done stays on the screen', async () => {
     const ids: string[] = [];
     server.use(only(cleo), reset(ids));

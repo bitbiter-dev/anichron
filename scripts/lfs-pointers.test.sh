@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for lfs-pointers.sh against throwaway local repositories.
-# Run: scripts/lfs-pointers.test.sh
+# Run: scripts/verify.sh script-tests scripts/lfs-pointers.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -75,6 +75,27 @@ git add one.bin two.bin
 out=$("$script" 2>&1)
 assert_contains 'every binary is named, not only the first (one)' 'one.bin' "$out"
 assert_contains 'every binary is named, not only the first (two)' 'two.bin' "$out"
+
+echo "the working tree"
+
+new_repo
+binary blob.bin
+guard_passes 'an untracked binary, which the index does not hold'
+assert_exit 'an untracked binary in the working tree' 1 'blob.bin' "$script" --working-tree
+assert_eq 'the index stays as it was' '' "$(git ls-files blob.bin)"
+printf 'blob.bin\n' > .gitignore
+assert_passes 'an ignored binary' "$script" --working-tree
+
+new_repo
+binary photo.jpg
+assert_passes 'an untracked binary that LFS would store' "$script" --working-tree
+
+new_repo
+binary readme.md
+assert_exit 'a text file changed to binary' 1 'readme.md' "$script" --working-tree
+
+new_repo
+assert_exit 'an unknown option' 2 'usage' "$script" --worktree
 
 new_repo
 binary blob.bin

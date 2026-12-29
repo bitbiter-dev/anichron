@@ -89,7 +89,7 @@ A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anich
 - `reason`: why it was skipped.
 - `images`: the images attached to a finding.
 - `verifies`: the `answeredAt` of the finding it asks again, in a report that verifies another.
-- `issue`: the number of the issue the finding became or joined, carried over to a result that verifies it; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other.
+- `issue`: the number of the issue the finding became or joined, carried over to an answer that verifies it, but not to a skip; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other, and a run that has the report open keeps it.
 - `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
 
 A report with `verifies`, the file name of another in its folder, asks that one's findings again (`scripts/hands-on.sh verify`):

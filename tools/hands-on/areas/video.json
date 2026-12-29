@@ -42,20 +42,6 @@
       ]
     },
     {
-      "do": "In the `burst-live` case's day, tap the Live Photo's middle, then the burst's, and a photo's on any day.",
-      "refs": ["#666", "#972", "#1361", "#1368"],
-      "checks": [
-        { "id": "video.middle-tap-no-ring", "see": "No ring shows around the pause button or the tap zones." }
-      ]
-    },
-    {
-      "do": "In the `burst-live` case's day, hold the burst and release it, then press the pause button.",
-      "refs": ["#666", "#972", "#1361", "#1368"],
-      "checks": [
-        { "id": "video.burst-still-pauses", "see": "Each still pauses the story." }
-      ]
-    },
-    {
       "do": "Open the `long-video` case's day and let it play.",
       "refs": ["#666"],
       "checks": [

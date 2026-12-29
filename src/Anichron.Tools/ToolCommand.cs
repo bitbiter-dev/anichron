@@ -10,6 +10,7 @@ using Anichron.Tools.NextWork;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Releasing;
 using Anichron.Tools.Reports;
+using Anichron.Tools.Slots;
 using Anichron.Tools.Terminal;
 using Anichron.Tools.UiMutation;
 using Anichron.Tools.Verification;
@@ -56,6 +57,7 @@ internal static class ToolCommand
             ("mark-ready", MarkReadyTool.RunAsync),
             ("arch-review", ArchReviewTool.RunAsync),
             ("verify", VerificationTool.RunAsync),
+            ("slots", SlotsTool.RunAsync),
             (HeavyLock.Tool, HeavyTurnTool.RunAsync),
         ];
 

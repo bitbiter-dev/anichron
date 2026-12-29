@@ -533,6 +533,24 @@ public sealed class FileIngestionPipelineTests
     }
 
     [Fact]
+    public async Task RunAsync_FileThatWaitedForSpace_IsReadByTheNextCrawlOnceThereIsSpaceAsync()
+    {
+        var fixture = new TestFixture();
+        fixture.FileSystem.AddFile("/data/originals/mira/a.jpg", new MockFileData([]));
+        var full = true;
+        var pipeline = fixture.BuildWithMiddlewares([new ScriptedMiddleware(_ =>
+            full ? throw new WaitingForSpaceException() : Task.CompletedTask)]);
+        var first = await pipeline.RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        full = false;
+        var next = await pipeline.RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        first.Result.Should().Be(new CrawlResult(Found: 1, Processed: 0, Failed: 0) { WaitingForSpace = 1 });
+        next.Result.Should().Be(new CrawlResult(Found: 1, Processed: 1, Failed: 0));
+        next.SucceededPaths.Should().Equal("a.jpg");
+    }
+
+    [Fact]
     public async Task RunAsync_WriteThatRanOutOfSpace_WaitsAndMakesEveryLaterFileWaitAsync()
     {
         var fixture = new TestFixture();

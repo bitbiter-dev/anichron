@@ -153,7 +153,7 @@ internal sealed record Result(JsonObject Json)
             ["answer"] = answer.Kind,
         };
         var result = new Result(json);
-        result.Set(("needs", check.Needs), ("verifies", check.Verifies?.Finding.Result.AnsweredAt), ("issue", check.Verifies?.Finding.Issue));
+        result.Set(("needs", check.Needs), ("verifies", check.Verifies?.Finding.Result.AnsweredAt), ("issue", answer.Kind == AnswerKinds.Skip ? null : check.Verifies?.Finding.Issue));
         result.Say(answer);
         result.Set(("shownAt", evidence?.ShownAt), ("log", evidence?.Log));
         result.Attach(evidence?.Images ?? []);
@@ -162,6 +162,9 @@ internal sealed record Result(JsonObject Json)
         json["answeredAt"] = at;
         return result;
     }
+
+    /// <summary>The check it answered, as it was recorded.</summary>
+    public Check AsCheck() => new(Id, Do + Text, $"{See}", IsBlocking) { Refs = [.. Refs], Needs = Needs };
 
     /// <summary>Puts in what an answer says beside its kind.</summary>
     /// <param name="answer">The answer.</param>
@@ -350,7 +353,7 @@ internal sealed class RunReport(string path, JsonObject document)
             json["issue"] = issue;
         else
             json["dropped"] = dropped;
-        Save();
+        Write();
     }
 
     /// <summary>Makes a finding one that repeats another; its images stay with whichever result keeps its line, or else with it.</summary>
@@ -388,7 +391,25 @@ internal sealed class RunReport(string path, JsonObject document)
         Finish(at);
     }
 
+    /// <summary>Writes the report, with what <see cref="Record"/> wrote in its file since it was read.</summary>
+    /// <exception cref="ToolStopException">The file was damaged since.</exception>
     public void Save()
+    {
+        if (File.Exists(path))
+            TakeOverRecorded();
+        Write();
+    }
+
+    private void TakeOverRecorded()
+    {
+        foreach (var recorded in Load(path).Results.Where(result => result.Issue is not null || result.Dropped is not null))
+        {
+            Results.FirstOrDefault(result => result.Key == recorded.Key && result.AnsweredAt == recorded.AnsweredAt)
+                ?.Set(("issue", recorded.Issue), ("dropped", recorded.Dropped));
+        }
+    }
+
+    private void Write()
     {
         File.WriteAllText($"{path}.part", document.ToJsonString(Format) + "\n");
         File.Move($"{path}.part", path, overwrite: true);

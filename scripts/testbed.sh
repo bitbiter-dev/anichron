@@ -61,11 +61,7 @@
 #            environment sets ({} in normal mode).
 #   logs <since> <until>   prints the API's and Worker's logs between the two UTC
 #                          times (YYYY-MM-DDTHH:MM:SSZ), both included.
-#   expire-session <user>  moves the user's live refresh tokens' expiry into the past.
 #   unlock                 clears every typed name's wrong sign-in tries and cooldown.
-#   due <kind>             backdates the periodic kind's finished items by its
-#                          interval, then waits up to due_tries polls for the
-#                          Worker's scheduler to queue it, and fails if it does not.
 #
 # Known states, on a running testbed, keeping every device signed in:
 #   baseline                 ends an outage, returns to normal mode, undoes every
@@ -122,7 +118,6 @@ scratch_passphrase="scratch testbed passphrase"
 crawl_deadline=600
 nas_root=/data/originals/nas
 migrate_tail=30
-due_tries=30
 # The first request to a new Tailscale name waits for its certificate.
 health_timeout=30
 knobs="$testbed/knobs.env"
@@ -151,9 +146,7 @@ commands=(
   '-     status'
   '-     phone'
   '-     logs <since> <until>'
-  'check expire-session <user>'
   'check unlock'
-  'check due <kind>'
   '-     baseline'
   'check scratch'
   'check scratch-user'
@@ -650,20 +643,6 @@ change() {
   printf '%s\n' "$changed"
 }
 
-expire_session() {
-  local expired
-  expired="$(change "$1" "no user $1" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
-expired AS (
-  UPDATE "RefreshTokens" t SET "ExpiresAt" = now() - interval '1 second'
-  FROM u WHERE t."UserId" = u."Id" AND t."ExpiresAt" > now()
-  RETURNING 1)
-SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM expired);
-SQL
-  )"
-  say "expired $expired of $1's sessions"
-}
-
 unlock() {
   local cleared
   read -r cleared < <(sql '' <<'SQL'
@@ -671,31 +650,6 @@ WITH cleared AS (DELETE FROM "SignInFailures" RETURNING 1) SELECT count(*) FROM 
 SQL
   ) || die "cannot reach the testbed's database"
   say "cleared the wrong sign-in tries of $cleared names"
-}
-
-due() {
-  local since backdated queued tries
-  read -r since < <(sql "$1" <<<'SELECT now();') || die "cannot reach the testbed's database"
-  backdated="$(change "$1" "$1 is not a periodic kind (WorkScheduleIntervals)" <<'SQL'
-WITH s AS (SELECT "Kind", "IntervalHours" FROM "WorkScheduleIntervals" WHERE "Kind" = :'name'),
-backdated AS (
-  UPDATE "WorkItems" w SET "FinishedAt" = w."FinishedAt" - make_interval(hours => s."IntervalHours")
-  FROM s WHERE w."Kind" = s."Kind" AND w."FinishedAt" IS NOT NULL
-  RETURNING 1)
-SELECT (SELECT count(*) FROM s), (SELECT count(*) FROM backdated);
-SQL
-  )"
-  for ((tries = 0; ; tries++)); do
-    read -r queued _ < <(sql "$1" "$since" <<'SQL'
-SELECT count(*) FROM "WorkItems"
-WHERE "Kind" = :'name' AND "RequestedAt" >= :'value'::timestamptz;
-SQL
-    ) || die "cannot reach the testbed's database"
-    [ "${queued:-0}" -gt 0 ] && break
-    [ "$tries" -lt "$due_tries" ] || die "$1 was not queued after the backdate: the scheduler's due rule no longer matches it, or one was already queued"
-    sleep 2
-  done
-  say "$1 is queued ($backdated finished items backdated)"
 }
 
 # above_0 <number>: exits with a usage error on anything but a whole number above 0.

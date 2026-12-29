@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for testbed.sh. Run: scripts/testbed.test.sh
+# Tests for testbed.sh. Run: scripts/verify.sh script-tests scripts/testbed.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -465,13 +465,6 @@ assert_sql() {
   assert_eq "$label with nothing matching fails" 1 "$status"
 }
 
-assert_sql 'expire-session' expire-session "o'brien" 'UPDATE "RefreshTokens"'
-grep -qF '"Username" = lower(trim(:'"'name'"'))' "$work/psql-in" \
-  && pass 'expire-session matches the stored, trimmed and lowercased name' || fail 'expire-session matches the stored, trimmed and lowercased name' 'lower(trim(...))' "$(cat "$work/psql-in")"
-grep -qF '"RevokedAt"' "$work/psql-in" \
-  && fail 'expire-session moves ExpiresAt, never RevokedAt' 'no RevokedAt' "$(cat "$work/psql-in")" || pass 'expire-session moves ExpiresAt, never RevokedAt'
-[[ "$out" == *"no user o'brien"* ]] && pass 'an unknown user is named' || fail 'an unknown user is named' "no user o'brien" "$out"
-
 echo 3 > "$work/psql-out"
 run unlock
 assert_eq 'unlock succeeds' 0 "$status"
@@ -483,11 +476,9 @@ grep -qF 'DELETE FROM "SignInFailures"' "$work/psql-in" \
 run unlock mira
 assert_eq 'unlock takes no user' 2 "$status"
 
-assert_sql 'due' due TokenCleanup 'make_interval(hours => s."IntervalHours")'
-[[ "$out" == *'TokenCleanup is not a periodic kind'* ]] && pass 'an unknown kind is named' || fail 'an unknown kind is named' 'TokenCleanup is not a periodic kind' "$out"
-
 assert_sql 'unsee' unsee "o'brien" 'DELETE FROM "SeenDays"'
 assert_out 'and names an unknown user' "no user o'brien"
+assert_psql 'and matches the stored, trimmed and lowercased name' '"Username" = lower(trim(:'"'name'"'))'
 assert_sql 'unvisit' unvisit "o'brien" 'DELETE FROM "LibraryVisits"'
 assert_sql 'default-settings' default-settings "o'brien" 'UPDATE "Users"'
 settings=$(sed -n 's/^    [^/].* \([A-Za-z]*\) { get; set; }$/\1/p' "$here/../src/Anichron.Core/Domain/IUserSettings.cs")
@@ -538,29 +529,6 @@ assert_eq 'new-version succeeds' 0 "$status"
 called 'exec -T --user 0 anichron-api sh -c cd /app/wwwroot && rm -f sw.js.br sw.js.gz && echo "// $1" >>sw.js' \
   && pass 'new-version changes the served service worker and drops its compressed copies' \
   || fail 'new-version changes the served service worker and drops its compressed copies' 'exec ... sw.js' "$(cat "$work/calls")"
-
-# due_run <poll answers...>: runs due with the database's clock, a backdate of 3 items, then the polls.
-due_run() {
-  local queue="$work/queue"
-  printf '%s\n' '2026-12-10 10:00:00+00' '1 3' "$@" > "$queue"
-  echo 0 > "$work/psql-out"
-  rm -f "$work/calls" "$work/up-env" "$work/psql-in" "$work/sleeps"
-  mv "$queue" "$work/psql-queue"
-  out=$(PATH="$work/bin:$PATH" "$script" due TokenCleanup 2>&1); status=$?
-}
-
-due_run 0 0 1
-assert_eq 'due succeeds once the kind is queued' 0 "$status"
-assert_eq 'due polls until then' 2 "$(wc -l < "$work/sleeps" | tr -d ' ')"
-called "name=TokenCleanup -v value=2026-12-10 10:00:00+00" \
-  && pass "due binds the database's time before the backdate as value" || fail "due binds the database's time before the backdate as value" 'value=2026-12-10 10:00:00+00' "$(cat "$work/calls")"
-assert_psql 'due counts items requested since the backdate' '"RequestedAt" >= :'"'value'"'::timestamptz'
-[[ "$out" == *'TokenCleanup is queued (3 finished items backdated)'* ]] && pass 'due says the kind is queued' || fail 'due says the kind is queued' 'TokenCleanup is queued' "$out"
-
-due_run
-assert_eq 'due fails when the scheduler never queues the kind' 1 "$status"
-[[ "$out" == *'TokenCleanup was not queued after the backdate'* ]] && pass 'due says the rule no longer matches' || fail 'due says the rule no longer matches' 'was not queued' "$out"
-assert_eq 'due gives up after its tries' "$(sed -n 's/^due_tries=//p' "$script")" "$(wc -l < "$work/sleeps" | tr -d ' ')"
 
 echo "library"
 
@@ -1133,9 +1101,9 @@ echo "arities"
 
 run arities
 assert_eq 'arities lists every command a step may run, with its arguments, a scenario none' \
-  '{"fast":0,"normal":0,"crawl":0,"expire-session":1,"unlock":0,"due":1,"scratch":0,"scratch-user":0,"scratch-folder":0,"scratch-folders":0,"passphrases":0,"hide":2,"unhide":1,"unsee":1,"unvisit":1,"default-settings":1,"failed-run":0,"new-version":0,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
-run arities due unlock restore
-assert_eq 'arities gives each named command its arguments' '{"due":1,"unlock":0,"restore":0}' "$out"
+  '{"fast":0,"normal":0,"crawl":0,"unlock":0,"scratch":0,"scratch-user":0,"scratch-folder":0,"scratch-folders":0,"passphrases":0,"hide":2,"unhide":1,"unsee":1,"unvisit":1,"default-settings":1,"failed-run":0,"new-version":0,"outage":1,"outage-end":0,"count":1,"stage-video":1,"move":0,"restore":0}' "$out"
+run arities hide unlock restore
+assert_eq 'arities gives each named command its arguments' '{"hide":2,"unlock":0,"restore":0}' "$out"
 for command in logs baseline nas; do
   run arities unlock "$command"
   assert_eq "$command, which a step may not run, fails arities" "2 not a command a step may run: $command" "$status $out"
@@ -1148,9 +1116,7 @@ assert_eq 'a name found early in a list longer than a pipe holds prints only the
 rm "$work/scenarios-out"
 run unlock now
 assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
-run due
-assert_ran 'a command with fewer arguments than its arity is a usage error' 2 'usage: scripts/testbed.sh due <kind>' "$status" "$out"
 run hide mira
-assert_ran 'hide without a count is a usage error' 2 'usage: scripts/testbed.sh hide <user> <count>' "$status" "$out"
+assert_ran 'a command with fewer arguments than its arity is a usage error' 2 'usage: scripts/testbed.sh hide <user> <count>' "$status" "$out"
 
 finish_tests

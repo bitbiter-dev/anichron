@@ -21,6 +21,7 @@ public sealed class E2EStackTests : IAsyncLifetime
     private const string buildWorker = "until it stops: docker build -f src/Anichron.Worker/Dockerfile -t anichron-worker:<stack> src";
     private const string up = $"until it stops: {compose} up --detach --wait --quiet-pull";
     private const string port = $"{compose} port anichron-tls 8443";
+    private const string others = "docker compose ls --all --format json";
     private const string logs = $"until it stops: {compose} logs --no-color";
     private const string tests = "playwright";
 
@@ -29,6 +30,7 @@ public sealed class E2EStackTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         scene = await VerifyScene.CreateAsync(table);
+        scene.Answers[others] = () => ScriptedRunner.Ok("[]\n");
         scene.Answers[port] = () => ScriptedRunner.Ok("127.0.0.1:32768\n");
         scene.Answers[logs] = () => ScriptedRunner.Ok("anichron-api-1 | no\n");
     }
@@ -46,9 +48,11 @@ public sealed class E2EStackTests : IAsyncLifetime
     [Fact]
     public async Task ARun_ClearsBuildsStartsTestsAndRemoves_InsideBothLocks()
     {
+        scene.Write("e2e/hide.spec.ts");
+
         (await scene.VerifyAsync("e2e", "e2e/hide.spec.ts", "--", "--project", "firefox-phone")).Should().Be(0);
 
-        ShouldHaveRun(down, untag, buildApi, buildWorker, up, port, "playwright ../e2e/hide.spec.ts --project firefox-phone", down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, "playwright ../e2e/hide.spec.ts --project firefox-phone", down, untag);
         File.Exists(LogsFile).Should().BeFalse();
     }
 
@@ -131,7 +135,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(1);
 
-        ShouldHaveRun(down, untag, buildApi, buildWorker, up, logs, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, logs, down, untag);
         (await File.ReadAllTextAsync(LogsFile, TestContext.Current.CancellationToken)).Should().Be("anichron-api-1 | no\n");
         scene.Log.ToString().Should().Contain("anichron-api is unhealthy").And.Contain("verify: the stack's logs are in src/Anichron.UI/test-results/stack.log\n");
     }
@@ -143,7 +147,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(1);
 
-        ShouldHaveRun(down, untag, buildApi, buildWorker, up, port, logs, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, logs, down, untag);
         scene.Log.ToString().Should().Contain("verify: reading the stack's address failed, exit 1:\nverify: no such service\n");
     }
 
@@ -154,7 +158,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(5);
 
-        ShouldHaveRun(down, untag, buildApi, buildWorker, up, port, tests, logs, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, logs, down, untag);
         File.Exists(LogsFile).Should().BeTrue();
     }
 
@@ -248,6 +252,70 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         ShouldHaveRun(down, untag);
         scene.Log.ToString().Should().Contain("Cannot connect to the Docker daemon");
+    }
+
+    [Fact]
+    public async Task AStackWhoseCheckoutIsGone_IsRemovedByItsName()
+    {
+        const string file = "src/docker-compose.e2e.yml";
+        scene.Write($"a, b/{file}");
+        var there = Path.Combine(scene.Checkout, "a, b");
+        scene.Answers[others] = () => ScriptedRunner.Ok(
+            $$"""
+            [
+              {"Name": "anichron-e2e-0a7c7706752e", "Status": "exited(1)", "ConfigFiles": "/Users/mira/anichron/{{file}}"},
+              {"Name": "{{E2EStack.NameOf(there)}}", "Status": "running(4)", "ConfigFiles": "{{there}}/{{file}}"},
+              {"Name": "anichron-e2e-mine", "Status": "running(1)", "ConfigFiles": "/Users/mira/anichron/{{file}}"},
+              {"Name": "anichron-e2e-1b8c3c6c4a8c", "Status": "running(1)", "ConfigFiles": "/Users/mira/anichron/{{file}}"}
+            ]
+            """);
+
+        (await scene.VerifyAsync("e2e")).Should().Be(0);
+
+        scene.Ran.Skip(2).Take(4).Should().Equal(
+            Under(others),
+            Under("until it stops: docker compose --project-name anichron-e2e-0a7c7706752e down --volumes --remove-orphans --timeout 0"),
+            Under("until it stops: docker image rm --force anichron-api:anichron-e2e-0a7c7706752e anichron-worker:anichron-e2e-0a7c7706752e"),
+            Under(buildApi));
+        scene.Log.ToString().Should().Contain("verify: removing anichron-e2e-0a7c7706752e, whose checkout is gone\n");
+    }
+
+    [Fact]
+    public async Task ASignalWhileAnotherStackIsRemoved_EndsTheRunBeforeItBuilds()
+    {
+        const string stray = "anichron-e2e-0a7c7706752e";
+        scene.Answers[others] = () => ScriptedRunner.Ok(
+            $$"""[{"Name": "{{stray}}", "Status": "exited(1)", "ConfigFiles": "/Users/mira/anichron/src/docker-compose.e2e.yml"}]""");
+        scene.Answers[$"until it stops: docker image rm --force anichron-api:{stray} anichron-worker:{stray}"] = scene.CutShort(() => { });
+
+        (await scene.VerifyAsync("e2e")).Should().Be(Dispatched.SignalCode);
+
+        scene.Ran[^1].Should().EndWith($"docker image rm --force anichron-api:{stray} anichron-worker:{stray}");
+    }
+
+    [Fact]
+    public async Task OtherStacksThatCannotBeListed_FailNothing()
+    {
+        scene.Answers[others] = () => new ProcessResult(1, "", "unknown flag\n");
+
+        (await scene.VerifyAsync("e2e")).Should().Be(0);
+
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
+        scene.Log.ToString().Should().Contain("verify: listing the stacks of other checkouts failed, exit 1:\nverify: unknown flag\n");
+    }
+
+    [Fact]
+    public async Task WithoutATerminal_TheStackIsStillRemoved()
+    {
+        scene.Answers[tests] = () =>
+        {
+            scene.TerminalGone = true;
+            return scene.Interrupted();
+        };
+
+        (await scene.VerifyAsync("e2e")).Should().Be(Dispatched.SignalCode);
+
+        scene.Ran.TakeLast(3).Should().Equal(Under(tests), Under(down), Under(untag));
     }
 
     [Fact]

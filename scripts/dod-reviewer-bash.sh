@@ -19,7 +19,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=command-words.sh
-source "$here/command-words.sh"
+source "$here/command-words.sh" || exit 2
 
 refuse() { printf 'dod-reviewer: %s\n' "$1" >&2; exit 2; }
 

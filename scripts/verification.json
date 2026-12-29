@@ -4,7 +4,7 @@
     { "name": "browser-table", "command": ["scripts/browser-support.sh", "--check"], "slot": "none", "calls": [["scripts/browser-support.sh", "--check"]] },
     { "name": "node-pins", "command": ["scripts/node-pins.sh"], "slot": "none", "calls": [["scripts/node-pins.sh"]] },
     { "name": "tool-versions", "command": ["scripts/tool-versions.sh"], "slot": "none", "calls": [["scripts/tool-versions.sh"]] },
-    { "name": "lfs-pointers", "command": ["scripts/lfs-pointers.sh"], "slot": "none", "calls": [["scripts/lfs-pointers.sh"]] },
+    { "name": "lfs-pointers", "command": ["scripts/lfs-pointers.sh", "--working-tree"], "slot": "none", "calls": [["scripts/lfs-pointers.sh"]] },
     { "name": "compose", "command": ["scripts/compose-guard.sh"], "slot": "none", "calls": [["scripts/compose-guard.sh"]] },
     { "name": "hands-on", "command": ["scripts/hands-on.sh", "check"], "slot": "none", "calls": [["scripts/hands-on.sh", "check"]] },
     { "name": "dod", "command": ["scripts/dod.sh", "check"], "slot": "none", "calls": [["scripts/dod.sh", "check"]] },
@@ -17,7 +17,7 @@
       "slot": "none",
       "calls": [["shellcheck"]]
     },
-    { "name": "actionlint", "command": ["env", "SHELLCHECK_OPTS=--severity=warning", "actionlint"], "targets": "files", "slot": "none", "calls": [["actionlint"]] },
+    { "name": "actionlint", "command": ["scripts/actionlint.sh"], "targets": "files", "slot": "none", "calls": [["scripts/actionlint.sh"], ["actionlint"]] },
     { "name": "ui-typecheck", "command": ["pnpm", "typecheck"], "directory": "src/Anichron.UI", "slot": "none", "calls": [["pnpm", "typecheck"], ["tsc"]] },
     { "name": "ui-depcruise", "command": ["pnpm", "depcruise"], "directory": "src/Anichron.UI", "slot": "none", "calls": [["pnpm", "depcruise"], ["depcruise"]] },
     { "name": "ui-openapi", "command": ["pnpm", "openapi:check"], "directory": "src/Anichron.UI", "slot": "none", "calls": [["pnpm", "openapi:check"]] },
@@ -147,7 +147,7 @@
       "tests": ["dependents"]
     },
     { "name": "how the Tools run StrykerJS", "paths": ["^src/Anichron\\.Tools/UiMutation/"], "checks": ["ui-mutation-setup"] },
-    { "name": "C# the script tests read", "paths": ["^src/Anichron\\.Core/Domain/IUserSettings\\.cs$"], "checks": ["script-tests"] },
+    { "name": "C# the script tests read", "paths": ["^src/Anichron\\.Core/Domain/IUserSettings\\.cs$", "\\.csproj$"], "checks": ["script-tests"] },
     { "name": "git hooks", "paths": ["^\\.husky/"], "checks": ["mutation-setup", "ui-mutation-setup"] },
     {
       "name": "C# the generated documents come from",
@@ -166,7 +166,7 @@
       "paths": ["^src/Directory\\.Packages\\.props$", "^\\.config/dotnet-tools\\.json$"],
       "checks": ["tool-versions"]
     },
-    { "name": "Stryker settings", "paths": ["^src/stryker-config\\.json$", "\\.csproj$", "^docs/adr/0005-"], "checks": ["mutation-setup"] },
+    { "name": "Stryker settings", "paths": ["^src/stryker-config\\.json$", "\\.csproj$", "^docs/adr/0005-", "^src/Anichron\\.UI/package\\.json$"], "checks": ["mutation-setup"] },
     { "name": "compose files", "paths": ["^src/docker-compose", "^src/\\.env\\.example$"], "checks": ["compose", "script-tests"] },
     {
       "name": "UI",
@@ -184,7 +184,7 @@
     },
     { "name": "API contract", "paths": ["^docs/openapi/"], "checks": ["openapi", "ui-openapi", "ui-format", "ui-typecheck"] },
     { "name": "database schema", "paths": ["^docs/schema\\.sql$"], "checks": ["schema"], "tests": ["Anichron.Core.Tests.Unit", "Anichron.Testing.Tests.Unit"] },
-    { "name": "documents", "paths": ["^(docs|\\.claude)/.*\\.md$", "^[A-Z-]+\\.md$"], "checks": ["docs", "dod"] },
+    { "name": "documents", "paths": ["^(?!src/).*\\.md$"], "checks": ["docs", "dod"] },
     {
       "name": "documents code reads",
       "paths": ["^docs/self-hosting\\.md$", "^docs/agents/triage-labels\\.md$"],
@@ -192,7 +192,7 @@
       "tests": ["Anichron.Infrastructure.Tests.Unit"]
     },
     { "name": "UI mutation scope", "paths": ["^docs/adr/0014-"], "checks": ["ui-mutation-setup"] },
-    { "name": "Definition of Done triggers", "paths": ["^\\.claude/docs/dod-triggers\\.json$"], "checks": ["dod"] },
+    { "name": "what the Definition of Done check reads", "paths": ["^\\.claude/docs/dod-triggers\\.json$", "^src/Anichron\\.Tools/Dod/", "^\\.github/workflows/", "^\\.husky/"], "checks": ["dod"] },
     {
       "name": "scripts",
       "paths": ["^scripts/"],
@@ -211,11 +211,11 @@
       "checks": ["actionlint", "script-tests", "mutation-setup", "ui-mutation-setup"],
       "tests": ["Anichron.Tools.Tests.Unit"]
     },
-    { "name": "hands-on checks", "paths": ["^tools/hands-on/"], "checks": ["hands-on"] },
+    { "name": "hands-on checks", "paths": ["^tools/(hands-on|media)/", "^scripts/testbed\\.sh$", "^src/Anichron\\.Tools/HandsOn/"], "checks": ["hands-on"] },
     { "name": "test media", "paths": ["^tools/media/"], "checks": ["script-tests"] },
     {
       "name": "binaries",
-      "paths": ["^\\.gitattributes$", "^docs/images/", "^tools/media/(samples|showcase)/", "^src/Anichron\\.UI/public/", "/Fixtures/"],
+      "paths": ["^\\.gitattributes$", "^docs/images/", "^tools/media/(samples|showcase)/", "^src/Anichron\\.UI/(e2e|public|src)/", "/(Fixtures|TestWebRoot)/"],
       "checks": ["lfs-pointers"]
     },
     { "name": "what the E2E tests run", "paths": ["^src/Anichron\\.(API|Core|Infrastructure|UI|Worker)/", "^src/docker-compose\\.e2e\\.yml$"], "checks": [], "mentions": ["e2e"] },

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for state-labels.sh. Run: scripts/state-labels.test.sh
+# Tests for state-labels.sh. Run: scripts/verify.sh script-tests scripts/state-labels.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

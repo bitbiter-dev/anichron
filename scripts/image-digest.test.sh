@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for image-digest.sh, with a fake docker. Run: scripts/image-digest.test.sh
+# Tests for image-digest.sh, with a fake docker. Run: scripts/verify.sh script-tests scripts/image-digest.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

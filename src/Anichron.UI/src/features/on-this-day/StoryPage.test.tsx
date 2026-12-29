@@ -4997,16 +4997,11 @@ describe('starring, liking and hiding', () => {
   describe('animated', () => {
     const hideMilliseconds = 500;
     const finishedFrame = 16;
+    const nextTask = 1;
     const particles = (reaction: string) =>
       story().querySelectorAll(`[data-particle="${reaction}"]`);
-    beforeEach(() => {
-      server.use(refreshSucceeds());
-    });
-
-    it('pulls the picture into the eye, with the story still, before the memory leaves and Undo is offered', async () => {
-      const { container } = await openStory('/day/2026-11-11?year=2025');
-      await shown();
-      const pulled = () => story().querySelector('[data-hides]') as HTMLElement;
+    const pulled = () => story().querySelector('[data-hides]') as HTMLElement;
+    function sizedForTheEye() {
       vi.spyOn(pulled(), 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ width: 390, height: 844 }),
       );
@@ -5016,6 +5011,15 @@ describe('starring, liking and hiding', () => {
       vi.spyOn(eye, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 240, y: 780, width: 24, height: 24 }),
       );
+    }
+    beforeEach(() => {
+      server.use(refreshSucceeds());
+    });
+
+    it('pulls the picture into the eye, with the story still, before the memory leaves and Undo is offered', async () => {
+      const { container } = await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      sizedForTheEye();
 
       fireEvent.click(button('Hide'));
       await advance(125);
@@ -5040,18 +5044,21 @@ describe('starring, liking and hiding', () => {
     it('brings the memory back with Undo at once, at its full size', async () => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
+      sizedForTheEye();
+
       fireEvent.click(button('Hide'));
-      await advance(hideMilliseconds + finishedFrame);
+      await advance(hideMilliseconds / 2);
+      expect(pulled().style.transform).toMatch(/scale\(1, 0\.92\)$/);
+      await advance(hideMilliseconds / 2 + finishedFrame + nextTask);
       expect(showing()).toBe(preview(ids.b2025));
 
       fireEvent.click(within(toast()).getByRole('button', { name: 'Undo' }));
 
       expect(showing()).toBe(preview(ids.a2025));
-      const pulled = story().querySelector('[data-hides]') as HTMLElement;
-      expect(pulled.style.transform).toBe('translateY(0px) scale(1)');
+      expect(pulled().style.transform).toBe('');
       expect(story().querySelector('[inert][data-direction]')).toBeNull();
       await advance(hideMilliseconds / 2);
-      expect(pulled.style.transform).toBe('translateY(0px) scale(1)');
+      expect(pulled().style.transform).toBe('');
     });
 
     it('runs the clock of the next memory from its start once the hidden one left', async () => {
@@ -5314,6 +5321,25 @@ describe('a burst', () => {
     });
     return frameSources().map(fromMemory);
   }
+
+  it('pauses while held, plays on when released, and pauses from the pause button', async () => {
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    const pointer = user();
+
+    await pointer.pointer({ keys: '[MouseLeft>]', target: middle() });
+    await advance(30_000);
+    expect(showing()).toBe(preview(ids.a2025));
+    expect(segment(0).style.animationPlayState).toBe('paused');
+    await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
+    expect(segment(0).style.animationPlayState).toBe('running');
+
+    await user().click(button('Pause'));
+    expect(segment(0).style.animationPlayState).toBe('paused');
+    await advance(30_000);
+    expect(showing()).toBe(preview(ids.a2025));
+    expect(button('Play')).toBeVisible();
+  });
 
   it('opens its frames from its badge, with the story paused', async () => {
     const { container } = await openStory('/day/2026-11-11?year=2025');
@@ -6235,6 +6261,35 @@ describe('a burst', () => {
         ]),
       );
     });
+  });
+
+  it('hides a burst once with its last frame, not again when another closes its frames', async () => {
+    const other = { burstId: '0199a1b2-c3d4-7e5f-8a9b-0000000b2025', isCover: true, count: 2 };
+    const otherCover = memory(ids.b2025, 2025, { burst: other });
+    years = [yearGroup(2025, frame(ids.a2025, 0), otherCover)];
+    server.use(
+      burstAnswers((id) =>
+        id === burstId
+          ? frameIds.map(frame)
+          : [otherCover, memory(ids.a2023, 2025, { burst: { ...other, isCover: false } })],
+      ),
+    );
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+    await user().click(detailsButton('Hide'));
+    await user().click(detailsButton('Hide'));
+    await user().click(detailsButton('Hide'));
+    await advance(0);
+    expect(await shown()).toBe(preview(ids.b2025));
+
+    await user().click(badge(2));
+    await screen.findByRole('img', { name: 'Frame 1 of 2' });
+    await user().click(returnButton());
+    await advance(0);
+
+    expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    expect(sent.filter(({ id }) => id === frameIds.at(-1))).toHaveLength(1);
   });
 
   it('keeps the card on Hide, with its next frame as the cover', async () => {

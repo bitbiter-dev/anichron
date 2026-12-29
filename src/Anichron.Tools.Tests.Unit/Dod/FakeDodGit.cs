@@ -10,7 +10,7 @@ internal sealed class FakeDodGit : IDodGit
     public const string Base = "2222222222222222222222222222222222222222";
 
     /// <summary>The files at each revision.</summary>
-    public Dictionary<string, Dictionary<string, string>> Files { get; } = new() { [Head] = [], [Base] = [] };
+    public Dictionary<string, Dictionary<string, string>> Files { get; } = new() { [Head] = [], [Base] = [], [IDodGit.WorkingTree] = [] };
 
     public HashSet<string> Ancestors { get; } = [];
 
