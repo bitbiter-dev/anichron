@@ -150,7 +150,7 @@
     },
     { "name": "how the Tools run StrykerJS", "paths": ["^src/Anichron\\.Tools/UiMutation/"], "checks": ["ui-mutation-setup"] },
     { "name": "C# the script tests read", "paths": ["^src/Anichron\\.Core/Domain/IUserSettings\\.cs$", "\\.csproj$"], "checks": ["script-tests"] },
-    { "name": "git hooks", "paths": ["^\\.husky/"], "checks": ["mutation-setup", "ui-mutation-setup"] },
+    { "name": "git hooks", "paths": ["^\\.husky/"], "checks": ["script-tests", "mutation-setup", "ui-mutation-setup"] },
     {
       "name": "C# the generated documents come from",
       "paths": ["^src/Anichron\\.(API|Core|Infrastructure|OpenApiGenerator)/"],
