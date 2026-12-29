@@ -130,23 +130,10 @@
       ]
     },
     {
-      "do": "Turn Opening off in Settings, Animations, then open a story from Today's card, pull it down and let go.",
-      "refs": ["#973", "#1365"],
-      "checks": [
-        { "id": "story.off-pull-down", "see": "It vanishes from where it was, never showing at full size again." }
-      ]
-    },
-    {
       "do": "Open a story from Today's card, pull it down and let go.",
       "refs": ["#973", "#1365"],
       "checks": [
         { "id": "story.pull-down-no-flicker", "see": "It closes without a flicker.", "needs": "reduce-motion" }
-      ]
-    },
-    {
-      "do": "Turn Opening off in Settings, Animations, then open a story from Today's card and close it.",
-      "checks": [
-        { "id": "story.off-opening-fades", "see": "The story fades in and out, and Home's picture never hides.", "refs": ["#972", "#973", "#974", "#1365"] }
       ]
     },
     {

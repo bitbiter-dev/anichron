@@ -2,7 +2,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeResults } from '../../test/axe';
 import { problemResponse, refreshSucceeds } from '../../test/handlers/auth';
-import { sessionWith } from '../../test/handlers/profile';
 import {
   hold,
   memory,
@@ -512,17 +511,9 @@ describe('a story the tap did not ask for', () => {
   });
 });
 
-describe.each([
-  ['under reduced motion', reduceMotion],
-  [
-    'with the Opening off',
-    () => {
-      server.use(refreshSucceeds(sessionWith({ storyOpeningEnabled: false })));
-    },
-  ],
-])('%s', (_, turnOff) => {
+describe('under reduced motion', () => {
   it('fades a tapped story in and out, never hiding its thumbnail', async () => {
-    turnOff();
+    reduceMotion();
     renderApp('/');
     const card = await todayCard();
 
@@ -548,10 +539,9 @@ describe.each([
 describe('a story pulled down that only fades', () => {
   const share = 400 / 768;
 
-  it('vanishes from where it was let go with the Opening off, the page as dimmed as it was', async () => {
-    server.use(refreshSucceeds(sessionWith({ storyOpeningEnabled: false })));
-    renderApp('/');
-    await tapped(todayCard());
+  it('vanishes from where it was let go when it was opened without a tap, the page as dimmed as it was', async () => {
+    renderApp('/day/2026-11-11?year=2025');
+    await opened();
     await drag(0, 400, middle(), 500);
     storyBox = pulledBox;
 

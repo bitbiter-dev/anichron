@@ -16,7 +16,7 @@ namespace Anichron.API.Tests.Unit.Endpoints;
 public sealed class SessionResponseTests
 {
     private const string Session =
-        """{"accessToken":"the-access","expiresIn":900,"user":{"id":"11111111-1111-1111-1111-111111111111","username":"alice","email":"alice@example.com","isAdmin":true,"mustChangePassword":false,"hasStorageConfig":true,"language":null,"storyOpeningEnabled":true,"storyReactionsEnabled":true,"storyYearChangeEnabled":false,"glass":null}""";
+        """{"accessToken":"the-access","expiresIn":900,"user":{"id":"11111111-1111-1111-1111-111111111111","username":"alice","email":"alice@example.com","isAdmin":true,"mustChangePassword":false,"hasStorageConfig":true,"language":null,"storyReactionsEnabled":true,"storyYearChangeEnabled":false,"glass":null}""";
 
     private static AuthTokens Tokens => new("the-access", "the-refresh", TimeSpan.FromMinutes(15), Alice());
 
