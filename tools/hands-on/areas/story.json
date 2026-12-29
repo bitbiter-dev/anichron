@@ -138,9 +138,25 @@
     },
     {
       "do": "Open a story from Today's card, pull it down and let go.",
-      "refs": ["#973", "#1365"],
+      "refs": ["#973", "#1365", "#1526"],
       "checks": [
-        { "id": "story.pull-down-no-flicker", "see": "It closes without a flicker.", "needs": "reduce-motion" }
+        { "id": "story.pull-down-no-flicker", "see": "Nothing moves or fades while it is pulled, and letting go cuts straight to Home.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Open a story from Today's card and close it with its Close button.",
+      "refs": ["#1526"],
+      "checks": [
+        { "id": "story.close-fades", "see": "The story fades out briefly.", "needs": "reduce-motion" }
+      ]
+    },
+    {
+      "do": "Choose Light in Settings, open a story from Today's card, close it, and choose System again.",
+      "devices": ["iphone-safari"],
+      "refs": ["#1526"],
+      "checks": [
+        { "id": "story.black-behind-toolbar", "see": "The area below the story and behind Safari's toolbar is black." },
+        { "id": "story.toolbar-theme-back", "see": "Once the story is closed, that area has the page's light colour again." }
       ]
     },
     {
