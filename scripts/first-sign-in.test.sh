@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for first-sign-in.sh. Run: scripts/first-sign-in.test.sh
+# Tests for first-sign-in.sh. Run: scripts/verify.sh script-tests scripts/first-sign-in.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

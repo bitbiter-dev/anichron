@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Verification;
 
@@ -10,20 +11,22 @@ internal delegate Task<int> OnStack(IReadOnlyDictionary<string, string> environm
 
 /// <summary>
 /// The stack of <c>src/docker-compose.e2e.yml</c> on images built from the checkout, up for one run of a check. The
-/// caller holds the checkout's own lock, so whatever already has the stack's name is a leftover.
+/// caller holds the checkout's own lock, so whatever already has the stack's name is a leftover. A stack of a
+/// checkout that is gone is one too.
 /// </summary>
 /// <param name="seams">What the tool runs against, its working directory the checkout.</param>
 internal sealed class E2EStack(ToolSeams seams)
 {
     private const string docker = "docker";
+    private const string composeFile = "src/docker-compose.e2e.yml";
     private const string logs = "src/Anichron.UI/test-results/stack.log";
 
     private readonly string root = seams.WorkingDirectory;
     private readonly string name = NameOf(seams.WorkingDirectory);
 
-    private string ApiImage => $"anichron-api:{name}";
+    private string ApiImage => Images(name)[0];
 
-    private string WorkerImage => $"anichron-worker:{name}";
+    private string WorkerImage => Images(name)[1];
 
     private Dictionary<string, string> Names => new()
     {
@@ -50,6 +53,7 @@ internal sealed class E2EStack(ToolSeams seams)
         if (cleared != 0)
             return cleared;
 
+        await RemoveStrayStacksAsync(ct);
         ct.ThrowIfCancellationRequested();
         int exitCode;
         var removed = 0;
@@ -112,6 +116,28 @@ internal sealed class E2EStack(ToolSeams seams)
     }
 
     /// <summary>
+    /// Removes the stacks of checkouts that are gone, which no run at their path will clear. One that stays fails nothing.
+    /// </summary>
+    /// <param name="ct">A signal; a removal outlasts it.</param>
+    private async Task RemoveStrayStacksAsync(CancellationToken ct)
+    {
+        var listed = await seams.Runner.RunAsync(docker, ["compose", "ls", "--all", "--format", "json"], root, ct);
+        if (listed.ExitCode != 0)
+        {
+            await FailedAsync("listing the stacks of other checkouts", listed.ExitCode, listed.StandardError);
+            return;
+        }
+
+        foreach (var project in JsonNode.Parse(listed.StandardOutput)!.AsArray())
+        {
+            var stray = project!["Name"]!.GetValue<string>();
+            var file = project["ConfigFiles"]!.GetValue<string>();
+            if (stray == NameOf(file.Replace($"/{composeFile}", "", StringComparison.Ordinal)) && !File.Exists(file))
+                await RemoveOnceAsync($"removing {stray}, whose checkout is gone", stray, []);
+        }
+    }
+
+    /// <summary>
     /// Removes the stack, its volumes and its images; what is not there counts as removed. No signal stops it, but a
     /// terminal sends one to docker too, so a removal that failed under one starts again.
     /// </summary>
@@ -119,14 +145,16 @@ internal sealed class E2EStack(ToolSeams seams)
     /// <param name="ct">The signal.</param>
     private async Task<int> RemoveAsync(string what, CancellationToken ct)
     {
-        var exitCode = await RemoveOnceAsync(what);
-        return exitCode != 0 && ct.IsCancellationRequested ? await RemoveOnceAsync($"{what} again") : exitCode;
+        string[] files = ["-f", composeFile];
+        var exitCode = await RemoveOnceAsync(what, name, files);
+        return exitCode != 0 && ct.IsCancellationRequested ? await RemoveOnceAsync($"{what} again", name, files) : exitCode;
     }
 
-    private async Task<int> RemoveOnceAsync(string what)
+    private async Task<int> RemoveOnceAsync(string what, string project, string[] files)
     {
-        var stack = await StepAsync(what, Compose("down", "--volumes", "--remove-orphans", "--timeout", "0"), CancellationToken.None);
-        string[] images = [ApiImage, WorkerImage];
+        var stack = await StepAsync(
+            what, ["compose", "--project-name", project, .. files, "down", "--volumes", "--remove-orphans", "--timeout", "0"], CancellationToken.None);
+        var images = Images(project);
         await using var output = new StringWriter();
         var untagged = await DockerAsync(["image", "rm", "--force", .. images], output, CancellationToken.None);
         if (untagged != 0)
@@ -134,7 +162,7 @@ internal sealed class E2EStack(ToolSeams seams)
         return stack == 0 ? untagged : stack;
     }
 
-    private string[] Compose(params string[] arguments) => ["compose", "--project-name", name, "-f", "src/docker-compose.e2e.yml", .. arguments];
+    private string[] Compose(params string[] arguments) => ["compose", "--project-name", name, "-f", composeFile, .. arguments];
 
     private async Task<int> StepAsync(string what, IReadOnlyList<string> arguments, CancellationToken ct)
     {
@@ -158,4 +186,6 @@ internal sealed class E2EStack(ToolSeams seams)
     }
 
     private Task SayAsync(string line) => seams.Say.WriteLineAsync(line);
+
+    private static string[] Images(string project) => [$"anichron-api:{project}", $"anichron-worker:{project}"];
 }

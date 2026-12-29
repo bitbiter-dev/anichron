@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for ui-mutation-guard.sh. Run: scripts/ui-mutation-guard.test.sh
+# Tests for ui-mutation-guard.sh. Run: scripts/verify.sh script-tests scripts/ui-mutation-guard.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

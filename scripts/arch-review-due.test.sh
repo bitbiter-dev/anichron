@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for arch-review-due.sh. Run: scripts/arch-review-due.test.sh
+# Tests for arch-review-due.sh. Run: scripts/verify.sh script-tests scripts/arch-review-due.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

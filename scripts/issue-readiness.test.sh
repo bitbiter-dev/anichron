@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for issue-readiness.sh. Run: scripts/issue-readiness.test.sh
+# Tests for issue-readiness.sh. Run: scripts/verify.sh script-tests scripts/issue-readiness.test.sh
 #
 # GitHub's HTML for each text is in scripts/fixtures/issue-readiness.json. After
 # a changed text, run with RECORD_MARKDOWN=1: it asks GitHub for every one again
@@ -162,6 +162,30 @@ check 'a complete newest brief makes up for an older one' 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' $'## Agent Brief\n\n**Desired behavior:**' "$brief")"
 check 'a later comment that only names or quotes a brief is not the newest one' 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" 'See the Agent Brief.' $'> ## Agent Brief\n> **First caller:**' $'```\n## Agent Brief\n```')"
+while IFS= read -r heading; do
+  check "'$heading' is the newest brief" 1 'Requirement' \
+    "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" "$heading"$'\n\n**First caller:** CI')"
+done <<'HEADINGS'
+## Agent brief
+## AGENT BRIEF
+## **Agent** Brief
+## _Agent Brief_
+## Agent Brief (second)
+HEADINGS
+while IFS= read -r heading; do
+  check "a newer '$heading' is refused" 1 'Agent brief: a newer comment names one in the heading' \
+    "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" "$heading"$'\n\n'"$parts")"
+  check "an older '$heading' changes nothing" 0 '' \
+    "$(author=mira issue 300 ready-for-agent 'Original report.' "$heading"$'\n\n'"$parts" "$brief")"
+done <<'HEADINGS'
+### Agent Brief
+## Updated Agent Brief
+# The **agent** brief
+HEADINGS
+check 'one with no brief before it is refused too' 1 '"Updated Agent Brief"' \
+  "$(issue 300 ready-for-agent "$complete" $'## Updated Agent Brief\n\nA text.')"
+check 'a newer heading that names no agent brief changes nothing' 0 '' \
+  "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" $'## Agent briefing\n\nThe agent brief stands.')"
 check "another account's newer brief changes nothing" 0 '' \
   "$(author=mira issue 300 ready-for-agent 'Original report.' "$brief" $'## Agent Brief\n\n**First caller:**' | jq '.comments[1].authorAssociation = "NONE"')"
 check 'a requirement of only a comment over two lines is missing' 1 'Requirement' \

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for floor-simulator.sh, with fake Apple tools, pnpm and testbed. Run: scripts/floor-simulator.test.sh
+# Tests for floor-simulator.sh, with fake Apple tools, pnpm and testbed. Run: scripts/verify.sh script-tests scripts/floor-simulator.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

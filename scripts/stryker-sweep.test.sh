@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for stryker-sweep.sh. Run: scripts/stryker-sweep.test.sh
+# Tests for stryker-sweep.sh. Run: scripts/verify.sh script-tests scripts/stryker-sweep.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

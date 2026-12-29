@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for dod-reviewer-bash.sh. Run: scripts/dod-reviewer-bash.test.sh
+# Tests for dod-reviewer-bash.sh. Run: scripts/verify.sh script-tests scripts/dod-reviewer-bash.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

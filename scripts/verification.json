@@ -160,6 +160,7 @@
       "checks": ["build", "format", "schema", "openapi"],
       "tests": ["*"]
     },
+    { "name": "where a build writes", "paths": ["^src/Directory\\.Build\\.props$"], "checks": ["script-tests"] },
     {
       "name": "EF Core's version",
       "paths": ["^src/Directory\\.Packages\\.props$", "^\\.config/dotnet-tools\\.json$"],

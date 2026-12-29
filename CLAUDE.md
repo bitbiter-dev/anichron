@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 ```bash
 # Git LFS stores every binary file (.gitattributes). --skip-repo: Husky's hooks call git lfs.
-brew install git-lfs yq shellcheck actionlint   # yq: the scripts and the Tools tests read workflow YAML with it
+brew install bash git-lfs yq shellcheck actionlint   # bash: macOS's own is too old for the scripts and hooks; yq: the scripts and the Tools tests read workflow YAML with it
 git lfs install --skip-repo
 git lfs pull                    # only if you cloned before the line above
 
@@ -281,6 +281,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
 
 1. Run `scripts/verify.sh` until it passes, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
 2. Start `scripts/verify.sh mutation` and `scripts/verify.sh ui-mutation` in the background; each skips when its area is unchanged. The backend one runs only the unit tests of the projects it mutates, so it is no full unit-suite run; CI's is, and needs no local one.
+   - Any other check may run in the worktree meanwhile, but no second backend mutation run (`docs/mutation-testing.md`, "Running it").
 3. Push and open a **draft** PR in the DoD's PR shape, so the work is visible. Then run `/mattpocock-skills:code-review` while mutation runs, as `.claude/docs/design-process.md`, "Skill by skill", adapts it.
 4. Fix the findings and the surviving mutants. Then spawn the `dod-reviewer` once, last, with only the PR number, and replace `## Done` with its block.
    - After a later fix commit or a conflict resolved while merging master, spawn it again with `model: sonnet`: a delta review (`Anichron.Tools.Dod.Context`). Pass `sonnet` only when the body already has a `Reviewed at`. A clean merge needs no run.

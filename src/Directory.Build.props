@@ -14,7 +14,7 @@
   
   <PropertyGroup>
     <RepositoryRootDirectory>$(MSBuildThisFileDirectory)</RepositoryRootDirectory>
-    <ArtifactsPath>$(RepositoryRootDirectory).artifacts</ArtifactsPath>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(RepositoryRootDirectory).artifacts</ArtifactsPath>
   </PropertyGroup>
   
   <PropertyGroup Condition="'$(OptOutAnalyzers)' != 'True'">
