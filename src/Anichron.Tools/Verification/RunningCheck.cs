@@ -17,7 +17,7 @@ internal sealed class RunningCheck
     /// <param name="name">What the record calls it.</param>
     /// <param name="slot">What it waits for.</param>
     /// <param name="clock">Times it.</param>
-    /// <param name="run">Waits for the slot and runs the check, calling <see cref="Starts"/> in between; returns its exit code.</param>
+    /// <param name="run">Waits for the slot and runs the check, calling <see cref="MarkStarted"/> in between; returns its exit code.</param>
     public RunningCheck(string name, Slot slot, TimeProvider clock, Func<RunningCheck, Task<int>> run)
     {
         (this.name, this.slot, this.clock) = (name, slot, clock);
@@ -30,11 +30,11 @@ internal sealed class RunningCheck
     /// <summary>Waits until it has ended, and throws what ended it, if anything did but its command.</summary>
     public Task UntilEndedAsync() => running.WaitAsync(CancellationToken.None);
 
-    /// <summary>Its command runs from now on, until <see cref="Waits"/> says otherwise.</summary>
-    public void Starts() => started ??= clock.GetTimestamp();
+    /// <summary>Its command runs from now on, until <see cref="MarkWaiting"/> says otherwise.</summary>
+    public void MarkStarted() => started ??= clock.GetTimestamp();
 
     /// <summary>It turned out to wait for its slot.</summary>
-    public void Waits() => started = null;
+    public void MarkWaiting() => started = null;
 
     /// <summary>What the record says of it, once it has ended.</summary>
     public CheckRun Record()

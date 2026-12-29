@@ -22,7 +22,7 @@ internal sealed record CheckRun(string Name, Slot Slot, DateTimeOffset Asked, do
 /// <param name="Uncommitted">Whether files were not committed.</param>
 /// <param name="Whole">Whether it was the whole run and not a named check.</param>
 /// <param name="Checks">The checks that began to wait or run, in the order they ended.</param>
-/// <param name="Skipped">The checks left out because the one they follow failed.</param>
+/// <param name="Skipped">The checks left out because the one they follow did not pass.</param>
 /// <param name="Unknown">The changed files that lie in no area.</param>
 /// <param name="ExitCode">The run's exit code, or <c>null</c> when a signal ended it.</param>
 internal sealed record VerificationRun(

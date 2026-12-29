@@ -33,6 +33,9 @@ internal sealed record ToolSeams(
 
     /// <summary>Colours what a person reads; off unless the process has a terminal.</summary>
     public Ink Ink { get; init; } = new(false);
+
+    /// <summary>Whether the process that started this one has gone, at each call.</summary>
+    public Func<bool> CallerGone { get; init; } = ParentProcess.WatchGone();
 }
 
 /// <summary>A tool's entry point: runs it on its arguments, and returns its exit code.</summary>

@@ -10,7 +10,6 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 {
     private readonly List<CheckRun> checks = [];
     private readonly TextWriter turnsSay = TextWriter.Synchronized(seams.Say);
-    private readonly Func<bool> callerGone = ParentProcess.WatchGone();
 
     /// <summary>The checks the run left out.</summary>
     public List<string> Skipped { get; } = [];
@@ -48,8 +47,15 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
     }
 
     /// <summary>
-    /// Starts a check, which runs once it has its slot. One with an <paramref name="output"/> waits for a light slot in a
-    /// process of its own, so that several can wait at once.
+    /// Keeps the time the branch's work began, which every light check then only reads: several that write it at once
+    /// would shut each other out of the git config.
+    /// </summary>
+    /// <param name="ct">A signal.</param>
+    public Task KeepWorkPlaceAsync(CancellationToken ct) => new WorkPlace(git, seams.Clock, seams.Say).SinceAsync(ct);
+
+    /// <summary>
+    /// Starts a check, which runs once it has its slot. One with an <paramref name="output"/> waits for a light slot in
+    /// the <c>light-turn</c> tool.
     /// </summary>
     /// <param name="name">What the record calls it.</param>
     /// <param name="call">The check.</param>
@@ -68,19 +74,19 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         async Task<int> InTurnProcessAsync(RunningCheck check, TextWriter rest)
         {
             await using var turn = new TurnOutput(name, check, turnsSay, rest);
-            check.Starts();
+            check.MarkStarted();
             var exitCode = await LightLock.RunAsync(seams.Runner, TextOf(name), call.Command, call.Directory, turn, ct);
             turn.End();
             return exitCode;
         }
 
         async Task<int> InStackAsync(RunningCheck check)
-            => await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, callerGone, ct), _ => InSlotAsync(check));
+            => await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, seams.CallerGone, ct), _ => InSlotAsync(check));
 
         async Task<int> InSlotAsync(RunningCheck check) => call.Slot switch
         {
-            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, callerGone, ct), token => StartAsync(check, token)),
-            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, callerGone, ct), token => StartAsync(check, token)),
+            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, seams.CallerGone, ct), token => StartAsync(check, token)),
+            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, seams.CallerGone, ct), token => StartAsync(check, token)),
             _ => await StartAsync(check, ct),
         };
 
@@ -88,7 +94,7 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 
         Task<int> StartAsync(RunningCheck check, CancellationToken token)
         {
-            check.Starts();
+            check.MarkStarted();
             return call.Stack ? new E2EStack(seams).RunAsync(RunAsync, token) : RunAsync(new Dictionary<string, string>(), token);
         }
 

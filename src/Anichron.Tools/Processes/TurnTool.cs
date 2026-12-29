@@ -37,9 +37,8 @@ internal static class TurnTool
     public static async Task<int> RunAsync(
         Func<GitCli, CancellationToken, Task<MachineLock>> readLock, TurnKind kind, string text, IReadOnlyList<string> command, ToolSeams seams, CancellationToken ct)
     {
-        var callerGone = ParentProcess.WatchGone();
         var machineLock = await readLock(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
-        var queue = await LockQueue.OpenAsync(machineLock, seams, callerGone, ParentProcess.Id(), ct);
+        var queue = await LockQueue.OpenAsync(machineLock, seams, seams.CallerGone, ParentProcess.Id(), ct);
         return await queue.RunAsync(
             kind,
             text,

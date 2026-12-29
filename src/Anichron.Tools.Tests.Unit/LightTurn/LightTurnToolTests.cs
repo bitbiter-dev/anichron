@@ -6,9 +6,6 @@ namespace Anichron.Tools.Tests.Unit.LightTurn;
 /// <summary>The built tool, alone and under <c>verify</c>; every process is real. What it shares with <c>heavy-turn</c> is tested there.</summary>
 public sealed class LightTurnToolTests : IAsyncLifetime
 {
-    /// <summary>Keeps the tools a script starts, which are the mutated build, out of Stryker's coverage (<c>docs/mutation-testing.md</c>).</summary>
-    private const string outsideStryker = "unset STRYKER_COVERAGE_FILE STRYKER_COVERAGE_EPOCH_FILE STRYKER_MUTANT_FILE";
-
     private readonly ScratchDirectory scratch = new(Path.GetTempPath(), "light-turn-");
     private readonly BoundedRunner runner = new();
     private readonly StringWriter log = new() { NewLine = "\n" };
@@ -56,15 +53,17 @@ public sealed class LightTurnToolTests : IAsyncLifetime
     public async Task ACommandThatIsNotInstalled_IsSaidAsItsOwnOutput_AndTheQueueIsEmptyAfterwards()
     {
         var result = await runner.RunAsync(
-            "sh", ["-c", $"{outsideStryker}; exec dotnet \"$@\"", "sh", HeavyLockTests.Tools, "light-turn", "verify lint", "no-such-linter", "--fix"], scratch.Path, Ct);
+            "sh", ["-c", $"{BuiltTool.OutsideStryker}; exec dotnet \"$@\"", "sh", HeavyLockTests.Tools, "light-turn", "verify lint", "no-such-linter", "--fix"], scratch.Path, Ct);
 
         result.ExitCode.Should().Be(127);
         (result.StandardOutput + result.StandardError).Should().StartWith("cannot start no-such-linter: ");
         Directory.EnumerateFileSystemEntries(Queue).Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task ASignalToAWholeRun_EndsTheCheckThatRunsAndTheOneThatWaits_AndLeavesTheQueueEmpty()
+    [Theory]
+    [InlineData("\"$run\"")]
+    [InlineData("\"$run\" $(ps -axo pid=,ppid= | awk -v run=\"$run\" '$2 == run { print $1 }')")]
+    public async Task ASignalToAWholeRun_OrToItsTurnsToo_EndsTheCheckThatRunsAndTheOneThatWaits_AndLeavesTheQueueEmpty(string signalled)
     {
         await File.WriteAllTextAsync(
             Path.Combine(scratch.Path, "table"),
@@ -84,7 +83,7 @@ public sealed class LightTurnToolTests : IAsyncLifetime
             [
                 "-c",
                 $"""
-                {outsideStryker}
+                {BuiltTool.OutsideStryker}
                 mkdir -p scripts src/Anichron.Tests.Integration
                 mv table scripts/verification.json
                 git add -A
@@ -98,7 +97,7 @@ public sealed class LightTurnToolTests : IAsyncLifetime
                 read -r _ <started
                 read -r line <&3
                 echo "$line"
-                kill -TERM "$run"
+                kill -TERM {signalled}
                 wait "$run"
                 echo "exit $?"
                 wc -l <ran | tr -d ' '

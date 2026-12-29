@@ -42,6 +42,9 @@ internal sealed class VerifyScene : IAsyncDisposable
     /// <summary>Whether every write to <see cref="Log"/> fails from now on, as once the terminal is closed.</summary>
     public bool TerminalGone { get; set; }
 
+    /// <summary>Whether whoever started the run has gone.</summary>
+    public bool CallerGone { get; set; }
+
     public string Checkout => repositories.Worktree;
 
     /// <summary>The compose project of the checkout's E2E stack, <c>&lt;stack&gt;</c> in <see cref="Ran"/> and <see cref="Answers"/>.</summary>
@@ -112,7 +115,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     public Task<int> VerifyInAsync(string directory, params string[] arguments)
         => ToolCommand.RunAsync(
             ["verify", Checkout, .. arguments],
-            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, new Terminal(this)),
+            new ToolSeams(processes, Path.Combine(Checkout, directory), timeline.Clock, _ => null, Output, new Terminal(this)) { CallerGone = () => CallerGone },
             () => Dispatched.SignalCode,
             stop.Token);
 

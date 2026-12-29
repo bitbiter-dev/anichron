@@ -22,7 +22,7 @@ public sealed class ToolCommandTests : IAsyncDisposable
 
     private readonly Timeline timeline = new();
 
-    private ToolSeams Seams => new(runner, "/repo", timeline.Clock, _ => null, output, log);
+    private ToolSeams Seams => new(runner, "/repo", timeline.Clock, _ => null, output, log) { CallerGone = () => false };
 
     private Task<int> RunAsync(params string[] arguments) => ToolCommand.RunAsync(arguments, Seams, () => Signal, CancellationToken.None);
 

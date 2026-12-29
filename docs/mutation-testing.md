@@ -16,7 +16,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
   - The JSON report and the step summary, which names each retested mutant, are authoritative; the HTML report stays the first pass's.
 - Stryker exits `2` below `break`, so CI treats any non-zero exit as failure.
 - The HTML report shows each survivor in its source context.
-- **A test that starts the built tool** as a process of its own clears Stryker's variables for it (`HeavyTurnToolTests`). Otherwise Stryker loses the test's coverage and runs it for every mutant.
+- **A test that starts the built tool** as a process of its own clears Stryker's variables for it (`BuiltTool`). Otherwise Stryker loses the test's coverage and runs it for every mutant.
 
 ### The scoped local run
 

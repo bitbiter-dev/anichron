@@ -65,7 +65,7 @@ internal static class HeavyLock
         => async (work, ct) =>
         {
             var heavy = await LockAsync(new GitCli(seams.Runner, seams.WorkingDirectory, seams.Log), ct);
-            return await (await LockQueue.OpenAsync(heavy, seams, ParentProcess.WatchGone(), ct)).ExpectAsync(work, ct);
+            return await (await LockQueue.OpenAsync(heavy, seams, seams.CallerGone, ct)).ExpectAsync(work, ct);
         };
 
     /// <summary>The directory that holds a ticket, a symlink with a number for a name, of each command that has the lock or waits for it.</summary>

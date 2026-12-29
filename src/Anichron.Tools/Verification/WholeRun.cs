@@ -23,6 +23,8 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
 
         runner.Unknown.AddRange(selection.Unknown);
         var planned = Plan(selection, tests);
+        if (planned.Any(check => check.Call.Slot == Slot.Light))
+            await runner.KeepWorkPlaceAsync(ct);
         await RunAllAsync(planned, ct);
 
         if (planned.Count > 0)
@@ -40,21 +42,27 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
 
     /// <summary>
     /// Starts each check once those it names have ended, and takes the results as they come; it alone prints and records.
-    /// How many run at once is the queue's to say. A signal or an exception stops the running ones, and it waits for them.
+    /// How many run at once is the queue's to say. A signal, an exception or the end of
+    /// whoever started the run stops the running ones, and it waits for them.
     /// </summary>
     /// <param name="planned">The checks.</param>
     /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">Nobody waits for the run any more.</exception>
     private async Task RunAllAsync(IEnumerable<Planned> planned, CancellationToken ct)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var left = planned.ToList();
         var running = new List<Started>();
+        var callerGone = UntilCallerGoneAsync(stop.Token);
         try
         {
             await StartReadyAsync();
             while (running.Count > 0)
             {
-                await Task.WhenAny(running.Select(check => check.Running.UntilEndedAsync()));
+                await Task.WhenAny([callerGone, .. running.Select(check => check.Running.UntilEndedAsync())]);
+                ct.ThrowIfCancellationRequested();
+                if (callerGone.IsCompleted)
+                    throw new ToolStopException("the process that started this run has gone, so it stops");
                 var ended = running.Find(check => check.Running.HasEnded)!;
                 running.Remove(ended);
                 await EndAsync(ended);
@@ -63,6 +71,7 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
         }
         finally
         {
+            runner.Skipped.AddRange(skipped.Select(check => check.Name));
             await stop.CancelAsync();
             foreach (var check in running)
                 await ((Task)runner.EndAsync(check.Running)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -84,7 +93,6 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
             if (check.Check.After is { } first && failed.Concat(skipped).Any(other => other.Check.Name == first))
             {
                 skipped.Add(check);
-                runner.Skipped.Add(check.Name);
                 await SayAsync($"skipped {check.Name}: {first} did not pass");
                 return;
             }
@@ -92,6 +100,14 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
             var output = new StringWriter();
             running.Add(new Started(check, output, runner.Start(check.Name, check.Call, output, stop.Token)));
         }
+    }
+
+    /// <summary>Looks every second whether whoever started the run has gone, and ends once they have.</summary>
+    /// <param name="ct">Ends it before.</param>
+    private async Task UntilCallerGoneAsync(CancellationToken ct)
+    {
+        while (!seams.CallerGone())
+            await Task.Delay(TimeSpan.FromSeconds(1), seams.Clock, ct);
     }
 
     /// <summary>Records and prints a check that has ended, in one piece.</summary>

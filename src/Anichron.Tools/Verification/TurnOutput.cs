@@ -49,7 +49,7 @@ internal sealed class TurnOutput(string name, RunningCheck check, TextWriter say
         {
             say.WriteLine($"{name}: {text[turns.Length..^1]}");
             if (text.StartsWith(LightLock.Waits, StringComparison.Ordinal))
-                check.Waits();
+                check.MarkWaiting();
             over = text == $"{LightLock.Taken}\n";
         }
         else
@@ -59,6 +59,6 @@ internal sealed class TurnOutput(string name, RunningCheck check, TextWriter say
         }
 
         if (over)
-            check.Starts();
+            check.MarkStarted();
     }
 }

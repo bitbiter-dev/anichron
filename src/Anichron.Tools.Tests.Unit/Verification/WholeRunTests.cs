@@ -314,6 +314,36 @@ public sealed class WholeRunTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARunWhoseCallerHasGone_StopsEveryCheck()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("README.md");
+        var (lint, docs) = (scene.Hold("eslint"), scene.Hold("docs-guard"));
+        var run = scene.StartAsync();
+        await Task.WhenAll(lint.StartedAsync(), docs.StartedAsync());
+
+        scene.CallerGone = true;
+        scene.Takes(1);
+
+        (await run).Should().Be(1);
+        await Task.WhenAll(lint.SignalledAsync(), docs.SignalledAsync());
+        scene.Log.ToString().Should().Be("verify: the process that started this run has gone, so it stops\n");
+        Record()["checks"]!.AsArray().Should().HaveCount(2);
+    }
+
+    [Theory]
+    [InlineData("ui/a.ts", true)]
+    [InlineData("README.md", false)]
+    public async Task TheTimeTheBranchsWorkBegan_IsKeptBeforeALightCheckAsksForItsSlot(string changed, bool kept)
+    {
+        scene.Write(changed);
+
+        await scene.VerifyAsync();
+
+        (await scene.GitAsync("config", "--list")).Contains("anichronsince=", StringComparison.Ordinal).Should().Be(kept);
+    }
+
+    [Fact]
     public async Task ACheckThatBreaksTheRun_StopsTheOthers_AndTheRunIsRecorded()
     {
         scene.Write("ui/a.ts");

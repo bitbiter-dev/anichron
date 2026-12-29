@@ -22,8 +22,7 @@ internal static class LightLock
         => await MachineLock.ConfiguredAsync(git, name, "anichron.lightSlots", 1, ct) with { Poll = TimeSpan.FromSeconds(1) };
 
     /// <summary>
-    /// Runs <paramref name="command"/> once it has the lock, and returns its exit code. The tool that waits is a process
-    /// of its own, so that one process can run several at once.
+    /// Runs <paramref name="command"/> once it has the lock, and returns its exit code.
     /// </summary>
     /// <param name="runner">Starts it.</param>
     /// <param name="text">What others waiting read it as.</param>
