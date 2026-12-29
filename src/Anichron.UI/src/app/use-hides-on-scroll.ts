@@ -15,6 +15,11 @@ function heightTakenBy(bar: HTMLElement) {
   return window.innerHeight - bar.getBoundingClientRect().top;
 }
 
+function hidesFor(bar: HTMLElement) {
+  const desktop = window.matchMedia('(min-width: 64rem)').matches;
+  return !desktop && scrollRoom() >= heightTakenBy(bar);
+}
+
 function createPillVisibility() {
   let start = position();
   let last = start;
@@ -27,7 +32,7 @@ function createPillVisibility() {
         const y = position();
         if (y < last) start = y;
         last = y;
-        hidden = y - start > threshold && scrollRoom() >= heightTakenBy(bar);
+        hidden = y - start > threshold && hidesFor(bar);
         changes.notify();
       }),
     subscribe: changes.subscribe,

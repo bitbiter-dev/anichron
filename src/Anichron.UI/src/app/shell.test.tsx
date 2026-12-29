@@ -153,6 +153,22 @@ describe('the tab pill while scrolling', () => {
     expect(tabPill()).toHaveAttribute('data-hidden');
   });
 
+  it('stays on a desktop screen, however long the page', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (media) =>
+        ({
+          matches: media === '(min-width: 64rem)',
+          media,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+    await openHome();
+
+    scrollTo(500);
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
+  });
+
   it('leaves the account button and the return button where they are', async () => {
     const { router } = await openHome();
     await openSettings(router);
