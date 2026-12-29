@@ -28,7 +28,7 @@ namespace Anichron.Tools.Land;
 /// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
 /// Anything else stops it and puts the PR back to draft, except when its head passed every required check and both
 /// ready runs and no run is awaited (it stays ready) or <c>## Done</c> was not accepted yet (it stays as it was). A PR
-/// put back to draft has its unfinished CI and CodeQL runs cancelled.
+/// put back to draft has its unfinished CI and CodeQL runs cancelled, except after a failed job: they go on to their end.
 /// </para>
 /// </remarks>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
@@ -204,7 +204,7 @@ internal sealed class Lander(
 
         await calls.SayAsync($"PR #{number} is ready at {sha}; waiting for CI and CodeQL");
         if (await runs.AwaitReadyRunsAsync(since, ct) is { } failed)
-            throw await BackToDraftAsync(failed);
+            throw await BackToDraftAsync(failed.Reason, (failed as FailedWait.RunFailed)?.GoingOn);
 
         var failing = await AwaitRequiredAsync(ct);
         if (failing is not null)
@@ -369,10 +369,10 @@ internal sealed class Lander(
     /// <param name="reason">Why.</param>
     private async Task<ToolStopException> StopAsync(string reason) => armed ? await BackToDraftAsync(reason) : new ToolStopException(reason);
 
-    private async Task<ToolStopException> BackToDraftAsync(string reason)
+    private async Task<ToolStopException> BackToDraftAsync(string reason, IReadOnlyList<UnfinishedRun>? goingOn = null)
     {
         await NoteAsync("stopping");
-        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs), reason);
+        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs), reason, goingOn);
     }
 
     private enum MergeCall

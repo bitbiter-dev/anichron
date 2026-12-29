@@ -9,9 +9,6 @@ internal static class AwaitedWorkflows
     /// <summary>The CodeQL workflow, and the job whose run, not skipped, makes a run of it a ready one.</summary>
     public static (string Workflow, string RootJob) CodeQl => ("codeql.yml", "Analyze (C#)");
 
-    /// <summary>What the names of the mutation jobs start with, in either area: a failed one lets its run finish, so one round shows every survivor.</summary>
-    public static IReadOnlyList<string> MutationJobs => ["Mutation", "UI mutation"];
-
     /// <summary>The CI jobs that report without gating.</summary>
     public static IReadOnlyList<string> NotGatingJobs => ["Schema diagram"];
 
@@ -21,7 +18,7 @@ internal static class AwaitedWorkflows
     /// <summary>Whether a failed <paramref name="job"/> stops the landing before its run ends.</summary>
     /// <param name="job">The job's name.</param>
     public static bool StopsTheLanding(string job)
-        => job != GateJob && !NotGatingJobs.Contains(job) && !MutationJobs.Any(name => job.StartsWith(name, StringComparison.Ordinal));
+        => job != GateJob && !NotGatingJobs.Contains(job);
 
     /// <summary>What the tool's own lines call <paramref name="workflow"/>.</summary>
     /// <param name="workflow">The workflow file name.</param>

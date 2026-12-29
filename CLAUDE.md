@@ -292,10 +292,11 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
    - A DoD verdict you dispute goes through the DoD's "Overturning a verdict"; one that still stands stops the work there.
 5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
+   - **Exit 4:** a CI job failed and its turn is free, but the run goes on. Start each `gh run watch` it printed in the background; its exit says the run ended. Then fix everything that failed in one round and land again, never before the run ended: that replaces it.
 6. Once merged, delete the issue's entry from its milestone's order; never mark it done or closed (`.claude/docs/design-process.md`, "Milestone orders").
 
 - Work that must not wait for the locks: ask the maintainer for `skips-queue` (`docs/agents/triage-labels.md`, "Skipping the queue").
-- Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).
+- Don't poll CI (exit 4's `gh run watch` is the exception), cancel another PR's run, or delete the remote branch (GitHub does on merge).
 - On a CI failure, read the failed job's summary and `gh run view <id> --log-failed`, not the whole log.
 
 ## Engineering process (objection, first caller, design note)

@@ -17,13 +17,21 @@ internal sealed class LandingStop(IGitHub gitHub, GitHubCalls calls, TimeProvide
     /// <summary>How long a stop goes on trying a GitHub that cannot be reached.</summary>
     public static TimeSpan StopBudget => TimeSpan.FromSeconds(600);
 
+    /// <summary>The exit code of a stop after a failed job whose runs go on.</summary>
+    private const int runsGoOn = 4;
+
     /// <summary>How long a stop looks for runs GitHub has not listed yet.</summary>
     private static TimeSpan LateRuns => TimeSpan.FromSeconds(60);
 
-    /// <summary>Puts the PR back to draft and cancels its unfinished runs, unless its head passed every required check and both ready runs and it awaits no new run.</summary>
+    /// <summary>
+    /// Puts the PR back to draft, unless its head passed every required check and both ready runs and it awaits no new
+    /// run. Then cancels its unfinished runs, except after a failed run: <paramref name="goingOn"/> go on to their end,
+    /// so one round shows everything that fails, and it says how to wait for each.
+    /// </summary>
     /// <param name="landing">What it stops.</param>
     /// <param name="reason">Why the landing stops.</param>
-    public async Task<ToolStopException> BackToDraftAsync(StoppedLanding landing, string reason)
+    /// <param name="goingOn">After a failed run, the runs that have not ended; <c>null</c> for any other stop.</param>
+    public async Task<ToolStopException> BackToDraftAsync(StoppedLanding landing, string reason, IReadOnlyList<UnfinishedRun>? goingOn = null)
     {
         var (number, sha, awaiting, runs) = landing;
         var stopped = clock.GetUtcNow();
@@ -42,9 +50,12 @@ internal sealed class LandingStop(IGitHub gitHub, GitHubCalls calls, TimeProvide
 
         var (undone, _) = await calls.TryAskAsync(
             token => GitHubCalls.AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), stopBy, CancellationToken.None);
-        await CancelRunsAsync(number, new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runs.MayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
+        if (goingOn is null)
+            await CancelRunsAsync(number, new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runs.MayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
+        foreach (var run in goingOn ?? [])
+            await calls.SayAsync($"{run.Name} run {run.Id} goes on to its end; wait for it in the background: gh run watch {run.Id} --interval 60");
         var standing = undone ? "is a draft again" : "could not be made a draft again";
-        return new ToolStopException($"not merged, PR #{number} {standing}. {reason}");
+        return new ToolStopException($"not merged, PR #{number} {standing}. {reason}", goingOn is [_, ..] ? runsGoOn : 1);
     }
 
     /// <summary>
