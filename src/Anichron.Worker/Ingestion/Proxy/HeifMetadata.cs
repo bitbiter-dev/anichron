@@ -3,13 +3,11 @@ namespace Anichron.Worker.Ingestion.Proxy;
 /// <summary>Hides a HEIF's EXIF and XMP items from its decoder, which turns the picture by its own properties alone.</summary>
 internal static class HeifMetadata
 {
-    private const int fullBoxHeader = 4;
-
     /// <summary>The file as Magick gets it.</summary>
     /// <param name="heif">The whole file.</param>
     /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
     /// <exception cref="UnreadableImageException">
-    /// A box is smaller than its header, or the file has a <c>mini</c> box, which the decoder reads instead of the <c>meta</c> box.
+    /// A box is smaller than its header, the list of items is cut short or longer than <see cref="HeifItemTable.ItemLimit"/>, or the file has a <c>mini</c> box, which the decoder reads instead of the <c>meta</c> box.
     /// </exception>
     public static BarePicture Strip(byte[] heif)
     {
@@ -34,26 +32,14 @@ internal static class HeifMetadata
             if (!box.SequenceEqual("meta"u8))
                 continue;
 
-            var parts = IsoBox.AfterVersion(meta);
-            while (IsoBox.TryTake(ref parts, out var part, out var list))
-            {
-                if (part.SequenceEqual("iinf"u8))
-                    AddMetadataTypes(types, heif, list);
-            }
+            var described = IsoBox.AfterVersion(meta);
+            heif.Overlaps(described, out var start);
+            types.AddRange(HeifItemTable.Read(described).Items
+                .OfType<HeifItem>()
+                .Where(item => item.Type is "Exif" or "mime")
+                .Select(item => start + item.TypeAt));
         }
 
         return types;
-    }
-
-    private static void AddMetadataTypes(List<int> types, ReadOnlySpan<byte> heif, ReadOnlySpan<byte> list)
-    {
-        var entries = list[Math.Min(fullBoxHeader + (list is [0, ..] ? sizeof(ushort) : sizeof(uint)), list.Length)..];
-        while (IsoBox.TryTake(ref entries, out _, out var entry))
-        {
-            var typeAt = entry is [3, ..] ? 10 : 8;
-            var type = entry[Math.Min(typeAt, entry.Length)..];
-            if ((type.StartsWith("Exif"u8) || type.StartsWith("mime"u8)) && heif.Overlaps(type, out var offset))
-                types.Add(offset);
-        }
     }
 }

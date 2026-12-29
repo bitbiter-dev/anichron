@@ -3,7 +3,7 @@ using MetadataExtractor.IO;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
-public sealed class HeifItemTablesTests
+public sealed class HeifItemPlaceTests
 {
     [Theory]
     [InlineData(1)]

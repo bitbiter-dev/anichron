@@ -20,6 +20,21 @@ internal static class HeifAtoms
             QuickTimeReader.ProcessAtoms(stream, handler, top.BytesLeft);
         });
 
+    /// <summary>What each of the file's <c>meta</c> boxes holds after its version; none for one that ends after the file.</summary>
+    /// <param name="stream">The file, positioned at its start.</param>
+    public static List<byte[]> MetaBoxes(Stream stream)
+    {
+        List<byte[]> boxes = [];
+        QuickTimeReader.ProcessAtoms(stream, top =>
+        {
+            if (top.TypeString != "meta")
+                return;
+            top.Reader.Skip(versionAndFlags);
+            boxes.Add(top.Reader.GetBytes((int)top.BytesLeft));
+        });
+        return boxes;
+    }
+
     /// <summary>Takes the version and flags a full box starts with.</summary>
     /// <param name="reader">The box's content.</param>
     public static (int Version, int Flags) FullBoxHeader(SequentialReader reader)

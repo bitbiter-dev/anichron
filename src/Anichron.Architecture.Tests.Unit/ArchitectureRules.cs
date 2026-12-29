@@ -121,7 +121,10 @@ internal static class ArchitectureRules
         + @"|System\.IO\.StreamWriter::\.ctor\(System\.String)";
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
-    private const string MetadataReader = @"^Anichron\.Worker\.Ingestion\.Extraction\.MediaMetadata(\+.*)?$";
+    private const string MetadataReaders =
+        @"^Anichron\.Worker\.Ingestion\.Extraction\.(MediaMetadata|PictureDirectories|ExifFields|HeifAtoms|HeifPrimaryItem|QuickTimeMetadata)(\+.*)?$";
+    private const string FormatReaders = @"^MetadataExtractor\.(Formats\..+\.[^.]*(Reader|Handler)|ImageMetadataReader)$";
+    private const string ParsesXmp = @" XmpCore\.XmpMetaFactory::Parse";
     private const string WholeFileReaders = @"^MetadataExtractor\.(.+\.)?(?!IJpegSegmentMetadataReader$)[^.]*(MetadataReader|XmpReader)$";
 
     public static IReadOnlyList<ArchitectureRule> All { get; } =
@@ -215,9 +218,7 @@ internal static class ArchitectureRules
                 .And().DoNotHaveFullNameMatching(MagickCodecs)
                 .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^ImageMagick(\..*)?$")),
         new(MetadataIsReadInOnePlace,
-            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
-                .And().DoNotHaveFullNameMatching(MetadataReader)
-                .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(@"^MetadataExtractor\.(.+\.)?[^.]*(MetadataReader|XmpReader)$")),
+            ReadsNoMetadataFormat(HostTypes().And().DoNotHaveFullNameMatching(MetadataReaders)).And(ParsesNoXmp(HostTypes()))),
         new(MetadataIsReadPartByPart,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(WholeFileReaders)),
@@ -273,6 +274,15 @@ internal static class ArchitectureRules
         => subjects.Should().NotDependOnAnyTypesThat().HaveFullNameMatching(FileSystemTypes)
             .AndShould().FollowCustomCondition(
                 type => CallsNone(type, UsesAPath), "reach no file by path", "reaches a file by path");
+
+    private static GivenTypesConjunction HostTypes()
+        => Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly);
+
+    public static IArchRule ReadsNoMetadataFormat(GivenTypesConjunction subjects)
+        => subjects.Should().NotDependOnAnyTypesThat().HaveFullNameMatching(FormatReaders);
+
+    public static IArchRule ParsesNoXmp(GivenTypesConjunction subjects)
+        => subjects.Should().FollowCustomCondition(type => CallsNone(type, ParsesXmp), "parse no XMP with XmpCore", "parses XMP with XmpCore");
 
     public static IArchRule WritesNoMedia(GivenTypesConjunction subjects)
         => subjects.Should().NotDependOnAny(MediaRepositories).AndShould().NotDependOnAny(MediaEntities);
