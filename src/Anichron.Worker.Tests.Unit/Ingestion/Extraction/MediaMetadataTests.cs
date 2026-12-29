@@ -446,6 +446,59 @@ public sealed class MediaMetadataTests
     public void Read_WebpCutInAChunk_KeepsWhatIsBefore()
         => MakeOf(Read(WebpParts.Riff(WebpParts.Chunk("EXIF", Block(Text(Make, "One"))), [.. "XMP "u8, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]))).Should().Be("One");
 
+    // ==========================================================================
+    // Chunks longer than the rest of the file
+    // ==========================================================================
+
+    private static byte[] RiffOfTwoGigabytes(string type, params byte[][] chunks)
+        => [.. "RIFF"u8, .. BitConverter.GetBytes(int.MaxValue), .. Encoding.ASCII.GetBytes(type), .. chunks.SelectMany(chunk => chunk)];
+
+    private static byte[] RiffChunkDeclaring(string name, int length, byte[] body)
+        => [.. Encoding.ASCII.GetBytes(name), .. BitConverter.GetBytes(length), .. body];
+
+    [Theory]
+    [InlineData("AVI ", "strh", 0x7FFFFF00)]
+    [InlineData("AVI ", "IDIT", 41)]
+    [InlineData("WEBP", "VP8X", 0x7FFFFF00)]
+    [InlineData("WEBP", "EXIF", 41)]
+    public void Read_RiffChunkLongerThanTheRestOfTheFile_IsRefusedInsteadOfRead(string type, string chunk, int length)
+    {
+        var file = RiffOfTwoGigabytes(type, RiffChunkDeclaring(chunk, length, new byte[40]));
+
+        ThrownExceptions.CountIn<ImageProcessingException>(() => Read(file, MediaType.Video)).Should().Be(1);
+        ThrownExceptions.CountIn<IOException>(() => Read(file, MediaType.Video)).Should().Be(0, "the reader never came to the end of the file");
+        Read(file, MediaType.Video).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("eXIf", 0x7FFFFF00)]
+    [InlineData("iTXt", 41)]
+    [InlineData("IDAT", 0x7FFFFF00)]
+    public void Read_PngChunkLongerThanTheRestOfTheFile_IsRefusedInsteadOfRead(string chunk, int length)
+    {
+        byte[] file = [.. PngWith()[..^PngParts.Framing], .. UInt32((uint)length), .. Encoding.ASCII.GetBytes(chunk), .. new byte[40]];
+
+        var read = () => Read(file);
+
+        read.Should().Throw<ImageProcessingException>().WithMessage($"A part of {length} bytes ends after the file.");
+    }
+
+    [Fact]
+    public void Read_WebpChunkThatEndsWithTheFile_IsRead()
+    {
+        var exif = Block(Text(Make, "One"));
+
+        MakeOf(Read(RiffOfTwoGigabytes("WEBP", RiffChunkDeclaring("EXIF", exif.Length, exif)))).Should().Be("One");
+    }
+
+    [Fact]
+    public void Read_PngCutBetweenChunks_IsRefused()
+    {
+        var read = () => Read(PngWith()[..^PngParts.Framing]);
+
+        read.Should().Throw<ImageProcessingException>().WithMessage("A part of 4 bytes ends after the file.");
+    }
+
     [Fact]
     public void Read_BmpWithAColourProfile_KeepsItsSizeAlone()
     {

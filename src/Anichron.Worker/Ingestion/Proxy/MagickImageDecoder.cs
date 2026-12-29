@@ -15,7 +15,7 @@ internal delegate void CompletenessCheck(ReadOnlySpan<byte> original);
 /// <param name="original">The whole file.</param>
 internal delegate ulong HiddenPixels(ReadOnlySpan<byte> original);
 
-/// <summary>The part of a picture a format's decoder holds whole at the file's own sample size.</summary>
+/// <summary>The part of a picture a format's decoder holds whole beside its pixels: at the file's own sample size, or as coefficients.</summary>
 /// <param name="original">The whole file.</param>
 internal delegate HeldBlock LargestBlock(ReadOnlySpan<byte> original);
 
@@ -25,6 +25,10 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
     internal const ulong PixelBudget = 250_000_000;
 
     private const int colourSpaceOffset = 16;
+    private const int jpegBytesPerPixel = 9;
+
+    /// <summary>The part of <see cref="jpegBytesPerPixel"/> a decode takes while libjpeg still holds the coefficients, measured the same way.</summary>
+    private const int jpegBytesPerPixelBesideCoefficients = 5;
 
     /// <summary>How the Worker reads a format.</summary>
     /// <param name="Format">The coder.</param>
@@ -150,12 +154,12 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static Kind KindOf(byte[] original) => original switch
     {
-        _ when JpegSegment.IsJpeg(original) => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip),
+        _ when JpegSegment.IsJpeg(original) => new(MagickFormat.Jpeg, jpegBytesPerPixel, ImageCompleteness.EnsureJpeg, LargestBlock: JpegCoefficients, Strip: JpegMetadata.Strip),
         [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, 12, ImageCompleteness.EnsurePng, Strip: PngMetadata.Strip),
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, 6, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, 9, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
-        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffPixels, TiffDirectory.LargestBlock, TiffMetadata.Strip),
+        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 13, ImageCompleteness.EnsureTiff, TiffPixels, TiffBlock, TiffMetadata.Strip),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, 9, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => Heif(MagickFormat.Heic),
         _ when IsAvifStill(original) => Heif(MagickFormat.Avif),
@@ -167,6 +171,21 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static ulong TiffPixels(ReadOnlySpan<byte> tiff)
         => Math.Max(TiffDirectory.TilePixels(tiff), TiffWork.Of(tiff).LargestFrame);
+
+    private static HeldBlock TiffBlock(ReadOnlySpan<byte> tiff)
+    {
+        var block = TiffDirectory.LargestBlock(tiff);
+        return block with { Bytes = block.Bytes + TiffWork.Of(tiff).CoefficientBytes };
+    }
+
+    /// <summary>What a JPEG's coefficients take over the memory the picture needs for itself once they are gone.</summary>
+    /// <param name="jpeg">The whole file.</param>
+    private static HeldBlock JpegCoefficients(ReadOnlySpan<byte> jpeg)
+    {
+        var scans = JpegScans.Of(jpeg);
+        var covered = scans.FramePixels * (jpegBytesPerPixel - jpegBytesPerPixelBesideCoefficients);
+        return new(0, Math.Max(scans.CoefficientBytes, covered) - covered);
+    }
 
     private static ulong HeifPixels(ReadOnlySpan<byte> heif)
         => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));

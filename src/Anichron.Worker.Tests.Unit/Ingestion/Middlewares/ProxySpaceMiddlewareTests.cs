@@ -47,13 +47,13 @@ public sealed class ProxySpaceMiddlewareTests
         };
     }
 
-    private static IngestionContext Pair(ProxySpace space, FileOutcome secondaryOutcome)
+    private static IngestionContext Pair(ProxySpace space, FileOutcome secondaryOutcome, byte[]? video = null)
     {
         var item = new LivePhotoPairItem($"{Root}/photo.heic", "photo.heic", $"{Root}/photo.mov", "photo.mov");
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
         {
             [$"{Root}/photo.heic"] = new([0x00]),
-            [$"{Root}/photo.mov"] = new(EmbeddedFixtures.Read("exif-portrait.mov")),
+            [$"{Root}/photo.mov"] = new(video ?? EmbeddedFixtures.Read("exif-portrait.mov")),
         });
         return new()
         {
@@ -133,6 +133,12 @@ public sealed class ProxySpaceMiddlewareTests
     [InlineData(FourSecondsOfVideo, false)]
     public async Task InvokeAsync_LivePhoto_AdmitsItsVideoAtTheVideosLengthAsync(long free, bool passes)
         => (await PassesAsync(Pair(SpaceWithFree(free), FileOutcome.New))).Should().Be(passes);
+
+    [Theory]
+    [InlineData(81, true)]
+    [InlineData(80, false)]
+    public async Task InvokeAsync_LivePhotoWhoseVideoDeclaresMoreThanItHolds_IsEstimatedAtItsSizeAsync(long free, bool passes)
+        => (await PassesAsync(Pair(SpaceWithFree(free), FileOutcome.New, EmbeddedFixtures.Read("exif-image.png")[..80]))).Should().Be(passes);
 
     [Fact]
     public async Task InvokeAsync_LivePhotoWhoseVideoDefersToAnotherRow_AdmitsOnlyThePhotoAsync()

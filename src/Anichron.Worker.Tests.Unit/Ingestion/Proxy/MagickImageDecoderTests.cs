@@ -5,6 +5,7 @@ using ImageMagick;
 using System.Buffers.Binary;
 using System.Text;
 using static Anichron.Worker.Tests.Unit.Ingestion.IsoBoxes;
+using static Anichron.Worker.Tests.Unit.Ingestion.JpegParts;
 
 namespace Anichron.Worker.Tests.Unit.Ingestion.Proxy;
 
@@ -1267,13 +1268,17 @@ public sealed class MagickImageDecoderTests
             + string.Concat(Enumerable.Repeat("FFDA 0008 01 0100 013F00", scans - 1)) + "FFD9");
 
     private static byte[] GreyJpegStrips(ushort width, ushort height, ushort rowsPerStrip, byte[] jpeg)
+        => JpegStrips(width, height, rowsPerStrip, 1, 1, jpeg);
+
+    private static byte[] JpegStrips(ushort width, ushort height, ushort rowsPerStrip, ushort photometric, ushort samples, byte[] jpeg)
     {
         var strips = (height + rowsPerStrip - 1) / rowsPerStrip;
         return TiffFiles.WithData(false, jpeg, start =>
         [
-            new(TiffFiles.Width, TiffFiles.Short, width), new(TiffFiles.Length, TiffFiles.Short, height), new(TiffFiles.Bits, TiffFiles.Short, 8),
-            new(TiffFiles.Compression, TiffFiles.Short, 7), new(TiffFiles.Photometric, TiffFiles.Short, 1),
-            new(TiffFiles.StripOffsets, TiffFiles.Long, [.. Enumerable.Repeat(start, strips)]), new(TiffFiles.Samples, TiffFiles.Short, 1),
+            new(TiffFiles.Width, TiffFiles.Short, width), new(TiffFiles.Length, TiffFiles.Short, height),
+            new(TiffFiles.Bits, TiffFiles.Short, [.. Enumerable.Repeat(8u, samples)]),
+            new(TiffFiles.Compression, TiffFiles.Short, 7), new(TiffFiles.Photometric, TiffFiles.Short, photometric),
+            new(TiffFiles.StripOffsets, TiffFiles.Long, [.. Enumerable.Repeat(start, strips)]), new(TiffFiles.Samples, TiffFiles.Short, samples),
             new(TiffFiles.RowsPerStrip, TiffFiles.Short, rowsPerStrip),
             new(TiffFiles.StripByteCounts, TiffFiles.Long, [.. Enumerable.Repeat((uint)jpeg.Length, strips)]),
         ]);
@@ -1387,6 +1392,60 @@ public sealed class MagickImageDecoderTests
         await ShouldReserveUntilDisposedAsync(original, original.Length + (960 * 640 * 9), Thumbnail);
     }
 
+    // A JPEG whose blocks are all empty, its components sampled as "22 11 11" says.
+    private static byte[] EmptyJpeg(byte frame, ushort width, ushort height, string sampling, params byte[][] scans)
+    {
+        var components = sampling.Split(' ');
+        byte[] emptyCode = [1, .. new byte[16]];
+        return WholeJpeg(
+        [
+            Segment(0xDB, [0, .. Enumerable.Repeat((byte)1, 64)]), Segment(0xC4, [0x00, .. emptyCode]), Segment(0xC4, [0x10, .. emptyCode]),
+            Segment(frame, [8, .. UInt16(height), .. UInt16(width), (byte)components.Length,
+                .. components.SelectMany((sampled, index) => (byte[])[(byte)(index + 1), Convert.ToByte(sampled, 16), 0])]),
+            .. scans.Select(of => (byte[])[.. Segment(0xDA, [(byte)of.Length, .. of.SelectMany(component => (byte[])[component, 0]), 0, (byte)(frame == 0xC2 ? 0 : 63), 0]), 0]),
+        ]);
+    }
+
+    // Per pixel: 9 bytes, or 5 and 2 for each sample while its coefficients are held.
+    [Theory]
+    [InlineData(0xC2, "11 11 11 11", 64 * 48 * 13)]
+    [InlineData(0xC2, "11 11 11", 64 * 48 * 11)]
+    [InlineData(0xC2, "22 11 11", 64 * 48 * 9)]
+    [InlineData(0xC2, "11", 64 * 48 * 9)]
+    [InlineData(0xC0, "11 11 11 11", 64 * 48 * 9)]
+    [InlineData(0xC0, "11 11 11", 64 * 48 * 9)]
+    public Task DecodeAsync_JpegInOneScan_ReservesForTheCoefficientsOfAProgressiveOneAsync(byte frame, string sampling, long pixelBytes)
+    {
+        var original = EmptyJpeg(frame, 64, 48, sampling, [.. Enumerable.Range(1, sampling.Split(' ').Length).Select(component => (byte)component)]);
+
+        return ShouldReserveUntilDisposedAsync(original, original.Length + pixelBytes);
+    }
+
+    [Fact]
+    public Task DecodeAsync_BaselineJpegWithAScanForEachComponent_ReservesForItsCoefficientsAsync()
+    {
+        var original = EmptyJpeg(0xC0, 64, 48, "11 11 11 11", [1], [2], [3], [4]);
+
+        return ShouldReserveUntilDisposedAsync(original, original.Length + (64 * 48 * 13));
+    }
+
+    // 2x1 units of 16x16 pixels, each of 4 + 1 + 1 blocks of 128 bytes.
+    [Fact]
+    public Task DecodeAsync_ProgressiveJpegThatEndsWithinABlock_ReservesForWholeBlocksAsync()
+    {
+        var original = EmptyJpeg(0xC2, 20, 10, "22 11 11", [1, 2, 3]);
+
+        return ShouldReserveUntilDisposedAsync(original, original.Length + (20 * 10 * 5) + (2 * 6 * 128));
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWithAProgressiveCmykJpeg_ReservesForItsCoefficientsTooAsync()
+    {
+        var original = JpegStrips(64, 16, 8, 5, 4, EmptyJpeg(0xC2, 64, 8, "11 11 11 11", [1, 2, 3, 4]));
+
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (64 * 8 * 4) + (64 * 16 * 13) + (64 * 8 * 4 * 2));
+    }
+
     [Fact]
     public Task DecodeAsync_PngWhoseTextIsCut_ReservesForTheFileAndItsBareCopyAsync()
     {
@@ -1412,7 +1471,7 @@ public sealed class MagickImageDecoderTests
     {
         var original = RgbTiff((uint)bits, rowsPerStrip: rowsPerStrip);
 
-        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + stripBytes + (8 * 8 * 10));
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + stripBytes + (8 * 8 * 13));
     }
 
     [Fact]
@@ -1420,7 +1479,7 @@ public sealed class MagickImageDecoderTests
     {
         var original = GreyJpegStrips(64, 8, 8, GreyJpeg(64, 800, 1));
 
-        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (64 * 8) + (64 * 800 * 10));
+        return ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (64 * 8) + (64 * 800 * 13) + (64 * 800 * 2));
     }
 
     [Fact]
@@ -1431,7 +1490,7 @@ public sealed class MagickImageDecoderTests
         source.Settings.SetDefine(MagickFormat.Tiff, "tile-geometry", "64x512");
         var original = source.ToByteArray(MagickFormat.Tiff);
 
-        await ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (200 * 512 * 3) + (200 * 512 * 10));
+        await ShouldReserveUntilDisposedAsync(original, (original.Length * 2) + (200 * 512 * 3) + (200 * 512 * 13));
     }
 
     private static async Task<Task<UprightImage>> DecodeAfterTheMemoryIsReturnedAsync(PictureMemory memory, byte[] original, CancellationTokenSource? giveUp = null)

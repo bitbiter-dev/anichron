@@ -40,6 +40,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - Reservations are granted strictly in arrival order, so no picture waits forever. One estimated above the allowance takes all of it and decodes alone; none is refused.
   - The estimates (`MagickImageDecoder.Kind`) are measured in the Worker's image, because Magick's own memory limit does not cover what libheif, libjpeg and libtiff hold. Measure them again when a Magick.NET update changes a decoder.
   - A HEIF's estimate follows its codec (`HeifCodec`), never its brand.
+  - A JPEG that is progressive or splits its components over scans, in a file or a TIFF, counts its coefficients too (`JpegScans.CoefficientBytes`): libjpeg holds them all beside the pixels, so they grow with the samples.
 - **Magick gets no metadata but the colour profile:** each format's `*Metadata.Strip` takes the rest out of the file first, since no proxy needs it. A new format gets one too, unless it can hold no metadata (BMP).
   - What stays is an allow-list, with two exceptions: in a JPEG only comments and application segments are metadata, and in a HEIF only the EXIF and `mime` items, which are renamed so that no offset moves.
   - A HEIF with a `mini` box is `UnreadableImageException` before the ping (`HeifMetadata`): libheif reads its picture and metadata from that box, and the Worker's readers only from `meta`.
@@ -51,6 +52,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - `XmpPacket` reads a packet as UTF-8 and a date as plain text: a date in a UTF-16 packet, or given as an `rdf:value`, is not read.
   - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemTable.ItemLimit`.
   - Of a QuickTime or MP4 video `QuickTimeMetadata` reads only the fields the Worker uses: the first header of each kind, of its tracks the first with a size, and Canon's EXIF by the same allow-list.
+  - A chunk of an AVI, WebP or PNG that would end after the file is refused before any memory is taken for it. A PNG with one is a broken file; an AVI or WebP keeps what came before it.
   - An AVI's headers and date come from MetadataExtractor's `AviRiffHandler`. No XMP of a video is read, because no date comes from it.
   - A picture is read by what its bytes are. One that holds a video, or a format off the list, has no metadata.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
