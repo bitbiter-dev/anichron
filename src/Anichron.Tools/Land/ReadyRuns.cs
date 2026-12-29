@@ -20,7 +20,7 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
         => deadline.PollAsync(
             async () =>
             {
-                var runs = await ListAsync(workflow, ct);
+                var runs = await ListAsync(workflow, null, ct);
                 draftRuns.UnionWith(runs.Select(run => run.DatabaseId));
                 return runs.Count > 0 ? Polled.Ended(true) : Polled.Pending<bool>();
             },
@@ -55,10 +55,18 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
         string Standing(Func<FollowedRun, RunOutcome> without) => $"CI: {ci.Outcome ?? without(ci)}. CodeQL: {codeQl.Outcome ?? without(codeQl)}";
     }
 
-    private Task<IReadOnlyList<WorkflowRunSummary>> ListAsync(string workflow, CancellationToken ct)
-        => calls.AskAsync(token => gitHub.RunsAsync(workflow, sha, token), ct);
+    /// <summary>Whether the newest ready run of each workflow ended in success.</summary>
+    /// <param name="stopBy">For a stop, when to give up on a GitHub that cannot be reached; a run that cannot be read has then not succeeded.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<bool> SucceededAsync(DateTimeOffset? stopBy, CancellationToken ct)
+        => await new FollowedRun(this, AwaitedWorkflows.Ci, null).SucceededAsync(stopBy, ct)
+            && await new FollowedRun(this, AwaitedWorkflows.CodeQl, null).SucceededAsync(stopBy, ct);
 
-    private Task<WorkflowRun> RunAsync(long id, CancellationToken ct) => calls.AskAsync(token => gitHub.RunAsync(id, token), ct);
+    private async Task<IReadOnlyList<WorkflowRunSummary>> ListAsync(string workflow, DateTimeOffset? stopBy, CancellationToken ct)
+        => (await calls.TryAskAsync(token => gitHub.RunsAsync(workflow, sha, token), stopBy, ct)).Answer ?? [];
+
+    private async Task<WorkflowRun?> RunAsync(long id, DateTimeOffset? stopBy, CancellationToken ct)
+        => (await calls.TryAskAsync(token => gitHub.RunAsync(id, token), stopBy, ct)).Answer;
 
     private Task SayAsync(string message) => calls.SayAsync(message);
 
@@ -84,13 +92,22 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
 
         public RunOutcome TimedOut => new("timed-out", id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? noRun);
 
+        /// <summary>
+        /// Whether the newest ready run, whenever it was created, ended in success. One that lists no job yet may be a
+        /// ready one, so it counts as not succeeded.
+        /// </summary>
+        /// <param name="stopBy">As <see cref="ReadyRuns.SucceededAsync"/> takes it.</param>
+        /// <param name="ct">A signal.</param>
+        public async Task<bool> SucceededAsync(DateTimeOffset? stopBy, CancellationToken ct)
+            => await NewestAsync(null, run => run.Jobs.Count == 0 || IsReady(run), stopBy, ct) is { Run.Conclusion: "success" };
+
         /// <summary>Looks at the run once, unless its outcome is known, and says which of its jobs finished.</summary>
         /// <param name="ct">A signal.</param>
         public async Task LookAsync(CancellationToken ct)
         {
-            while (Outcome is null && (id ??= await NewestAsync(since, ct)) is { } current)
+            while (Outcome is null && (id ??= (await NewestAsync(since, IsReady, null, ct))?.Id) is { } current)
             {
-                var run = await runs.RunAsync(current, ct);
+                var run = (await runs.RunAsync(current, null, ct))!;
                 url = run.Url;
                 await ReportAsync(run);
                 if (run.Status != "completed")
@@ -102,15 +119,18 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
                 }
 
                 skip.Add(current);
-                id = run.Conclusion == "cancelled" ? await NewestAsync(run.CreatedAt, ct) : null;
+                id = run.Conclusion == "cancelled" ? (await NewestAsync(run.CreatedAt, IsReady, null, ct))?.Id : null;
                 if (id is null)
                     Outcome = new RunOutcome(run.Conclusion ?? "null", run.Url);
             }
         }
 
-        private async Task<long?> NewestAsync(DateTimeOffset? from, CancellationToken ct)
+        private bool IsReady(WorkflowRun run) => run.Jobs.Any(job => job.Name == awaited.RootJob && job.Conclusion != "skipped");
+
+        private async Task<(long Id, WorkflowRun Run)?> NewestAsync(
+            DateTimeOffset? from, Func<WorkflowRun, bool> counts, DateTimeOffset? stopBy, CancellationToken ct)
         {
-            var listed = await runs.ListAsync(awaited.Workflow, ct);
+            var listed = await runs.ListAsync(awaited.Workflow, stopBy, ct);
             var candidates = listed
                 .Where(run => from is null || run.CreatedAt >= from)
                 .OrderByDescending(run => run.CreatedAt)
@@ -118,9 +138,11 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
                 .Where(run => !skip.Contains(run) && !runs.draftRuns.Contains(run));
             foreach (var candidate in candidates)
             {
-                var run = await runs.RunAsync(candidate, ct);
-                if (run.Jobs.Any(job => job.Name == awaited.RootJob && job.Conclusion != "skipped"))
-                    return candidate;
+                var run = await runs.RunAsync(candidate, stopBy, ct);
+                if (run is null)
+                    return null;
+                if (counts(run))
+                    return (candidate, run);
             }
 
             return null;

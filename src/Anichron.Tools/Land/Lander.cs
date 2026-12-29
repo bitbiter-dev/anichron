@@ -17,8 +17,8 @@ namespace Anichron.Tools.Land;
 /// ready, a ready one after making it a draft).</item>
 /// <item>Waits for both runs, no longer than until a job fails that stops it (<see cref="AwaitedWorkflows.StopsTheLanding"/>), and for
 /// every required check, reads <c>## Done</c> again, and squash-merges. A ready PR with
-/// nothing to merge in or push whose head already passed every required check is merged without a new run. When
-/// master moved while CI ran, it goes back to 1.</item>
+/// nothing to merge in or push whose head already passed every required check and both ready runs is merged without a
+/// new run: the CodeQL check alone can pass before its run ends. When master moved while CI ran, it goes back to 1.</item>
 /// <item>Removes the worktree and the local branch.</item>
 /// </list>
 /// <para>
@@ -26,9 +26,9 @@ namespace Anichron.Tools.Land;
 /// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
 /// too), and the calls that put the PR back within <see cref="LandingStop.StopBudget"/>. A wait for CI or the required checks ends
 /// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
-/// Anything else stops it and puts the PR back to draft, except when every required check passed at its head and
-/// no run is awaited (it stays ready) or <c>## Done</c> was not accepted yet (it stays as it was). A PR put
-/// back to draft has its unfinished CI and CodeQL runs cancelled.
+/// Anything else stops it and puts the PR back to draft, except when its head passed every required check and both
+/// ready runs and no run is awaited (it stays ready) or <c>## Done</c> was not accepted yet (it stays as it was). A PR
+/// put back to draft has its unfinished CI and CodeQL runs cancelled.
 /// </para>
 /// </remarks>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
@@ -172,7 +172,8 @@ internal sealed class Lander(
             && RequiredChecks.Passed(
                 await calls.AskAsync(token => gitHub.ViewAsync(number, token), ct),
                 await calls.AskAsync(token => gitHub.RequiredChecksAsync(number, token), ct),
-                sha))
+                sha)
+            && await runs.SucceededAsync(null, ct))
         {
             await calls.SayAsync($"PR #{number} already passed CI at {sha}; merging");
             return;
@@ -371,7 +372,7 @@ internal sealed class Lander(
     private async Task<ToolStopException> BackToDraftAsync(string reason)
     {
         await NoteAsync("stopping");
-        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs.MayBeUnlisted), reason);
+        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs), reason);
     }
 
     private enum MergeCall

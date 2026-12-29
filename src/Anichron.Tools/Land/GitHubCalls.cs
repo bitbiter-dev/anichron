@@ -25,24 +25,15 @@ internal sealed class GitHubCalls(TimeProvider clock, TimeSpan poll, TextWriter 
     /// <param name="ct">A signal.</param>
     /// <exception cref="GitHubException"><c>gh</c> refused it, which was shown.</exception>
     public async Task<T> AskAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
-    {
-        var (_, answer, refused) = await TryAsync(call, null, ct);
-        return refused is null ? answer! : throw refused;
-    }
+        => (await TryAskAsync(call, null, ct)).Answer!;
 
     /// <summary>Asks until GitHub answers or refuses.</summary>
     /// <typeparam name="T">The answer.</typeparam>
     /// <param name="call">The question.</param>
-    /// <param name="stopBy">When to give up on a GitHub that cannot be reached.</param>
+    /// <param name="stopBy">When to give up on a GitHub that cannot be reached; <c>null</c> asks as <see cref="AskAsync"/> does.</param>
     /// <param name="ct">A signal.</param>
+    /// <exception cref="GitHubException"><c>gh</c> refused it, which was shown, and there is no <paramref name="stopBy"/>.</exception>
     public async Task<(bool Answered, T? Answer)> TryAskAsync<T>(
-        Func<CancellationToken, Task<T>> call, DateTimeOffset stopBy, CancellationToken ct)
-    {
-        var (answered, answer, _) = await TryAsync(call, stopBy, ct);
-        return (answered, answer);
-    }
-
-    private async Task<(bool Answered, T? Answer, GitHubException? Refused)> TryAsync<T>(
         Func<CancellationToken, Task<T>> call, DateTimeOffset? stopBy, CancellationToken ct)
     {
         T? answer = default;
@@ -75,7 +66,9 @@ internal sealed class GitHubCalls(TimeProvider clock, TimeSpan poll, TextWriter 
             ct);
         if (tried == Tried.GaveUp)
             await SayAsync($"gh {failing} still failing; giving up");
-        return (tried == Tried.Done, answer, refused);
+        if (refused is not null && stopBy is null)
+            throw refused;
+        return (tried == Tried.Done, answer);
     }
 
     /// <summary>

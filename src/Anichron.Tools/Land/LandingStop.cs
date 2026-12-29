@@ -4,8 +4,8 @@ namespace Anichron.Tools.Land;
 /// <param name="Number">The PR.</param>
 /// <param name="Sha">The head being landed.</param>
 /// <param name="AwaitsRuns">Whether it awaits runs of its own, so a pass the required checks show is an earlier run's.</param>
-/// <param name="RunsMayBeUnlisted">Whether GitHub may not list a run it started yet.</param>
-internal sealed record StoppedLanding(int Number, string Sha, bool AwaitsRuns, bool RunsMayBeUnlisted);
+/// <param name="Runs">The runs of that head.</param>
+internal sealed record StoppedLanding(int Number, string Sha, bool AwaitsRuns, ReadyRuns Runs);
 
 /// <summary>Ends a landing whose <c>## Done</c> was accepted.</summary>
 /// <param name="gitHub">GitHub, through <c>gh</c>.</param>
@@ -20,12 +20,12 @@ internal sealed class LandingStop(IGitHub gitHub, GitHubCalls calls, TimeProvide
     /// <summary>How long a stop looks for runs GitHub has not listed yet.</summary>
     private static TimeSpan LateRuns => TimeSpan.FromSeconds(60);
 
-    /// <summary>Puts the PR back to draft and cancels its unfinished runs, unless its head passed every required check and it awaits no new run.</summary>
+    /// <summary>Puts the PR back to draft and cancels its unfinished runs, unless its head passed every required check and both ready runs and it awaits no new run.</summary>
     /// <param name="landing">What it stops.</param>
     /// <param name="reason">Why the landing stops.</param>
     public async Task<ToolStopException> BackToDraftAsync(StoppedLanding landing, string reason)
     {
-        var (number, sha, awaiting, runsMayBeUnlisted) = landing;
+        var (number, sha, awaiting, runs) = landing;
         var stopped = clock.GetUtcNow();
         var stopBy = stopped + StopBudget;
         var (_, view) = await calls.TryAskAsync(token => gitHub.ViewAsync(number, token), stopBy, CancellationToken.None);
@@ -37,12 +37,12 @@ internal sealed class LandingStop(IGitHub gitHub, GitHubCalls calls, TimeProvide
         var checks = view is null || awaiting
             ? null
             : (await calls.TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
-        if (RequiredChecks.Passed(view, checks, sha))
+        if (RequiredChecks.Passed(view, checks, sha) && await runs.SucceededAsync(stopBy, CancellationToken.None))
             return new ToolStopException($"not merged, PR #{number} stays ready: every check passed; run land.sh again. {reason}");
 
         var (undone, _) = await calls.TryAskAsync(
             token => GitHubCalls.AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), stopBy, CancellationToken.None);
-        await CancelRunsAsync(number, new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runsMayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
+        await CancelRunsAsync(number, new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runs.MayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
         var standing = undone ? "is a draft again" : "could not be made a draft again";
         return new ToolStopException($"not merged, PR #{number} {standing}. {reason}");
     }
