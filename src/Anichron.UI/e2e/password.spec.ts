@@ -1,18 +1,11 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, fillInSignIn } from './accounts';
+import { changePasswordPage, createAccount, fillInSignIn, submitPasswordChange } from './accounts';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
 import { text } from './locale';
 
 const toast = text('password.changed');
-
-async function submitPasswordChange(page: Page, current: string, next: string) {
-  await page.getByLabel(text('password.current'), { exact: true }).fill(current);
-  await page.getByLabel(text('password.new'), { exact: true }).fill(next);
-  await page.getByLabel(text('password.confirm'), { exact: true }).fill(next);
-  await page.getByRole('button', { name: text('password.submit'), exact: true }).click();
-}
 
 const leftInset = (message: Locator) =>
   message.evaluate((element) => {
@@ -50,12 +43,8 @@ test('a password changed from settings goes home with a toast', async ({ page, r
   await fillInSignIn(page, account);
   await expect(page.getByRole('heading', homeHeading)).toBeVisible();
 
-  await page.getByRole('link', { name: text('shell.settings') }).click();
-  await page.getByRole('button', { name: text('settings.account') }).click();
-  await page.getByRole('link', { name: text('settings.changePassword'), exact: true }).click();
-  await submitPasswordChange(page, account.password, `${account.username} new passphrase`);
+  await changePasswordPage(page, account, `${account.username} new passphrase`);
 
-  await expect(page.getByRole('heading', homeHeading)).toBeVisible();
   await expect(page.getByText(toast)).toBeVisible();
   const bar = await page.getByRole('navigation').boundingBox();
   expect(bar).not.toBeNull();

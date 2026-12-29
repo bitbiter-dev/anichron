@@ -62,7 +62,12 @@ function Glass() {
       {isDisabled && <p className="text-small text-fg-muted">{t('settings.glass.reduced')}</p>}
       <Slider {...blur} />
       <Slider {...opacity} />
-      <Button variant="secondary" isDisabled={isDisabled} onPress={reset}>
+      <Button
+        variant="secondary"
+        isDisabled={isDisabled}
+        onPress={reset}
+        className="text-accent-on-backdrop"
+      >
         {t('settings.glass.reset')}
       </Button>
     </Band>

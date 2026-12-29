@@ -1,4 +1,5 @@
 using Anichron.Tools.Done;
+using Anichron.Tools.Processes;
 using System.Diagnostics;
 
 namespace Anichron.Tools.Land;
@@ -36,10 +37,11 @@ namespace Anichron.Tools.Land;
 /// <param name="enterDirectory">Moves the process out of the worktree before removing it.</param>
 /// <param name="settings">The waits.</param>
 /// <param name="branch">The worktree's branch.</param>
+/// <param name="note">Says each step to whoever reads the queue.</param>
 /// <param name="say">Where its own lines go.</param>
 /// <param name="log">Where what <c>gh</c> printed goes.</param>
 internal sealed class Lander(
-    IGitHub gitHub, IGit git, TimeProvider clock, Action<string> enterDirectory, LandSettings settings, string branch, TextWriter say, TextWriter log)
+    IGitHub gitHub, IGit git, TimeProvider clock, Action<string> enterDirectory, LandSettings settings, string branch, NoteStep note, TextWriter say, TextWriter log)
 {
     private const string definitionOfDone = "(.claude/docs/definition-of-done.md)";
     private const string signalled = "land.sh was stopped by a signal.";
@@ -83,13 +85,17 @@ internal sealed class Lander(
         }
 
         await calls.SayAsync($"merged PR #{number}");
+        await NoteAsync("cleaning up");
         return await CleanUpAsync();
     }
+
+    private Task NoteAsync(string step) => note(number == 0 ? step : $"PR #{number}: {step}");
 
     private async Task MergeAsync(CancellationToken ct)
     {
         while (true)
         {
+            await NoteAsync("merging master");
             var headBeforeMerge = await git.HeadAsync(ct);
             if (!await git.FetchMasterAsync(ct))
                 throw await StopAsync("cannot fetch origin/master");
@@ -125,11 +131,13 @@ internal sealed class Lander(
             }
 
             armed = true;
+            await NoteAsync("waiting for CI");
             await AwaitChecksAsync(headBeforeMerge, remote, ct);
 
             refusal = await DoneRefusalAsync(ct);
             if (refusal is not null)
                 throw await BackToDraftAsync($"{refusal} {definitionOfDone}");
+            await NoteAsync("merging the PR");
             switch (await MergePullRequestAsync(ct))
             {
                 case MergeEnd.Done:
@@ -360,8 +368,11 @@ internal sealed class Lander(
     /// <param name="reason">Why.</param>
     private async Task<ToolStopException> StopAsync(string reason) => armed ? await BackToDraftAsync(reason) : new ToolStopException(reason);
 
-    private Task<ToolStopException> BackToDraftAsync(string reason)
-        => new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs.MayBeUnlisted), reason);
+    private async Task<ToolStopException> BackToDraftAsync(string reason)
+    {
+        await NoteAsync("stopping");
+        return await new LandingStop(gitHub, calls, clock, Poll).BackToDraftAsync(new StoppedLanding(number, sha, awaiting, runs.MayBeUnlisted), reason);
+    }
 
     private enum MergeCall
     {

@@ -12,8 +12,8 @@
 #   (Anichron.Tools.Dod.Apply).
 # check: the gated rows, the trigger table (its format:
 #   .claude/docs/definition-of-done.md, "Triggers"), the Rule pointers
-#   (Anichron.Tools.Dod.RulePointer) and the `gate` area's scripts agree at
-#   HEAD (Anichron.Tools.Dod.Check).
+#   (Anichron.Tools.Dod.RulePointer) and the `gate` area's scripts agree in
+#   the working tree (Anichron.Tools.Dod.Check).
 #
 # Exit: 0 done (apply: every row DONE); 1 refused or not done, the reason on
 # stderr or the open rows on stdout; 2 usage; a signal's code

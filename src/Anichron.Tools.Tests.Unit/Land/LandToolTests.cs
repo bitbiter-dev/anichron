@@ -19,7 +19,7 @@ public sealed class LandToolTests : IAsyncDisposable
         await log.DisposeAsync();
     }
 
-    private Task<int> RunAsync(params string[] arguments) => RunAsync(arguments, gitHub, (work, token) => work(token), CancellationToken.None);
+    private Task<int> RunAsync(params string[] arguments) => RunAsync(arguments, gitHub, (work, token) => work(_ => Task.CompletedTask, token), CancellationToken.None);
 
     private Task<int> RunAsync(string[] arguments, IGitHub on, InLandTurn inTurn, CancellationToken signal)
         => Dispatched.RunAsync(
@@ -191,7 +191,7 @@ public sealed class LandToolTests : IAsyncDisposable
             (work, token) =>
             {
                 git.Branch = "master";
-                return work(token);
+                return work(_ => Task.CompletedTask, token);
             },
             CancellationToken.None);
 
@@ -238,11 +238,11 @@ public sealed class LandToolTests : IAsyncDisposable
                     name => name == "LAND_POLL_SECONDS" ? "0" : null,
                     _ => { },
                     (work, token) => turn(
-                        async inner =>
+                        async (note, inner) =>
                         {
                             try
                             {
-                                return await work(inner);
+                                return await work(note, inner);
                             }
                             finally
                             {

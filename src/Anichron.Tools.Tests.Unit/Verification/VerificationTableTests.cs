@@ -9,12 +9,15 @@ public sealed class VerificationTableTests
           "checks": [
             { "name": "lint", "command": ["pnpm", "lint"], "slot": "light", "calls": [["eslint"]] },
             { "name": "docs", "command": ["scripts/docs-guard.sh"], "slot": "none", "calls": [] },
+            { "name": "schema", "command": ["scripts/derive.sh", "--check"], "after": "lint", "slot": "light", "calls": [] },
+            { "name": "size", "command": ["scripts/size.sh"], "directory": "ui", "slot": "none", "calls": [] },
+            { "name": "mutation", "command": ["scripts/mutate.sh"], "slot": "own", "calls": [] },
             { "name": "e2e", "command": ["pnpm", "e2e"], "slot": "heavy", "calls": [["playwright"]] }
           ],
           "areas": [
             { "name": "ui", "paths": ["^ui/"], "checks": ["lint"], "mentions": ["e2e"] },
             { "name": "docs", "paths": ["\\.md$"], "checks": ["docs"] },
-            { "name": "unchecked", "paths": ["^LICENSE$"], "checks": [] }
+            { "name": "unchecked", "paths": ["^LICENSE$", "^scripts/"], "checks": [] }
           ]
         }
         """;
@@ -36,8 +39,22 @@ public sealed class VerificationTableTests
         => Select("ui/README.md", "ui/a.ts").Checks.Select(check => check.Name).Should().Equal("lint", "docs");
 
     [Fact]
+    public void AChecksOwnScript_SelectsIt_WhateverElseChanged()
+        => Select("scripts/docs-guard.sh", "LICENSE").Checks.Should().BeEquivalentTo([new Picked("docs", ["the script of docs"])]);
+
+    [Fact]
+    public void TheScriptOfACheckAfterAnother_SelectsBoth()
+        => Select("scripts/derive.sh").Checks.Select(check => check.Name).Should().Equal("lint", "schema");
+
+    [Theory]
+    [InlineData("scripts/mutate.sh")]
+    [InlineData("scripts/size.sh")]
+    public void TheScriptOfACheckThatIsHeavyOrRunsElsewhere_SelectsNothing(string script)
+        => Select(script).Checks.Should().BeEmpty();
+
+    [Fact]
     public void ACheckAfterAnUnknownOne_IsRefused()
-        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("\"slot\": \"light\"", "\"slot\": \"light\", \"after\": \"biuld\"", StringComparison.Ordinal)))
+        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("\"slot\": \"light\", \"calls\": [[", "\"slot\": \"light\", \"after\": \"biuld\", \"calls\": [[", StringComparison.Ordinal)))
             .Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: the check lint names biuld, which is no check");
 
     [Theory]

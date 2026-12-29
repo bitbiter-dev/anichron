@@ -64,6 +64,16 @@ internal sealed partial class Prompts(IKeys keys, TextWriter output, TimeSpan ti
     /// <param name="ct">A signal.</param>
     public Task<Line> EditAsync(string prompt, string text, CancellationToken ct) => LineAsync(prompt, text, true, ct);
 
+    /// <summary>Asks for a line; <c>null</c> when it was left empty or with Esc.</summary>
+    /// <param name="prompt">The question.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string?> LineAsync(string prompt, CancellationToken ct)
+        => await EditAsync(prompt, "", ct) is { WentBack: false, Text: { Length: > 0 } text } ? text : null;
+
+    /// <summary>The number a line is; <c>null</c> when it is none.</summary>
+    /// <param name="line">The line.</param>
+    public static int? NumberOf(string line) => int.TryParse(line, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+
     /// <summary>Asks for one of the options, by its number.</summary>
     /// <typeparam name="T">An option.</typeparam>
     /// <param name="prompt">The question.</param>

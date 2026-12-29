@@ -20,7 +20,9 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
     /// <summary>The time between reads of a label that was read.</summary>
     private static TimeSpan LabelInterval => TimeSpan.FromSeconds(60);
 
-    public async Task EndAsync(CancellationToken ct)
+    /// <summary>Waits until the run starts, and returns it as it then stands in the queue.</summary>
+    /// <param name="ct">A signal.</param>
+    public async Task<Turn> EndAsync(CancellationToken ct)
     {
         while (!await StartsAsync(ct))
         {
@@ -32,6 +34,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
 
         if (place is not null)
             await SayAsync(WaitingLine.End(machineLock.Name));
+        return own;
     }
 
     /// <summary>Whether the run starts now; otherwise says its place, when it changed.</summary>
@@ -77,7 +80,8 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         var ahead = directory.Tickets().TakeWhile(ticket => !IsOwn(ticket)).ToList();
         if (ahead.Count < machineLock.Slots)
         {
-            directory.Write(own with { Started = true }, command);
+            own = own with { Started = true, StartedAt = seams.Clock.GetUtcNow() };
+            directory.Write(own, command);
             return null;
         }
 

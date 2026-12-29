@@ -10,6 +10,7 @@ public sealed class LanderTests : IAsyncDisposable
 
     private readonly Timeline timeline = new();
     private readonly List<string> events = [];
+    private readonly List<string> steps = [];
     private readonly StringWriter log = new();
     private readonly CancellationTokenSource signal = new();
     private readonly Dictionary<string, string> environment = new()
@@ -45,10 +46,16 @@ public sealed class LanderTests : IAsyncDisposable
             "land",
             (seams, ct) => LandTool.RunAsync(
                 [],
-                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), (work, token) => work(token), seams.Say, log),
+                new LandSeams(gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), (work, token) => work(NoteAsync, token), seams.Say, log),
                 ct),
             log,
             signal.Token);
+
+    private Task NoteAsync(string step)
+    {
+        steps.Add(step);
+        return Task.CompletedTask;
+    }
 
     private Task<int> LandAsync(int timeoutMinutes = 0, int mergeSeconds = 0)
     {
@@ -100,6 +107,24 @@ public sealed class LanderTests : IAsyncDisposable
             "land: every required check passed",
             "land: merged PR #7",
             "land: removed /repo/.claude/worktrees/feature and branch feature");
+    }
+
+    [Fact]
+    public async Task ALanding_NotesEachStep_WithItsPrOnceItIsKnown()
+    {
+        (await LandAsync()).Should().Be(0);
+
+        steps.Should().Equal("merging master", "PR #7: waiting for CI", "PR #7: merging the PR", "PR #7: cleaning up");
+    }
+
+    [Fact]
+    public async Task AStoppedLanding_NotesThatItStops()
+    {
+        gitHub.RunViews[3] = Run(3, "failure", "Changes", "success", "2026-11-13T10:00:03Z");
+
+        (await LandAsync()).Should().Be(1);
+
+        steps.Should().Equal("merging master", "PR #7: waiting for CI", "PR #7: stopping");
     }
 
     [Fact]

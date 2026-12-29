@@ -27,6 +27,10 @@ internal static class ProjectReports
     public static IEnumerable<(string Name, string Report)> Located(string parts, IReadOnlyList<string> names)
         => names.Select(name => (name, names.Count == 1 ? Path.Combine(parts, FileName) : Path.Combine(parts, Artifact(name), FileName)));
 
+    /// <summary>Whether a download that should have matched several artifacts matched one, whose folder names no run.</summary>
+    /// <param name="parts">Where the artifacts were downloaded.</param>
+    public static bool ArrivedAlone(string parts) => File.Exists(Path.Combine(parts, FileName));
+
     /// <summary>The names as <c>name=value</c> lines for <c>$GITHUB_OUTPUT</c>.</summary>
     public static IEnumerable<string> Lines() => [$"parts={Pattern}"];
 }
