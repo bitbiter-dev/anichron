@@ -17,17 +17,17 @@ internal sealed class Views(Ink ink, RunAnswers answers)
     public IReadOnlyList<Row> Check(Question question, bool hasDetails, bool isSetUp)
     {
         var (leg, check, _) = question.Entry;
-        var position = leg.PositionOf(check.Key);
-        var step = leg.StepAt(position);
+        var isPlanned = question.Entry.IsPlanned;
+        var step = leg.StepOf(check);
         return
         [
-            new("", ink.Strong(leg.PlaceOf(position))),
+            new("", ink.Strong(isPlanned ? leg.PlaceOf(leg.PositionOf(check.Key)) : $"{leg.Name} · no longer asked")),
             Progress,
             Row.Blank,
             new("Do   ", step.Do),
             .. step.Command is { } command ? [new Row("     ", $"r runs: scripts/testbed.sh {string.Join(' ', command)}")] : Array.Empty<Row>(),
             Row.Blank,
-            .. leg.ChecksOf(step).Select((other, i) => Expectation(leg, other, i == 0 ? "See" : "", other == check)),
+            .. (isPlanned ? leg.ChecksOf(step) : [check]).Select((other, i) => Expectation(leg, other, i == 0 ? "See" : "", other == check)),
             .. check.Verifies is { } asked ? Found(asked) : [],
             .. Given(question.Entry),
             .. isSetUp ? Array.Empty<Row>() : [new Row("", ink.Warning($"{leg.Name} is not set up now, so the device may show something else."))],
@@ -113,9 +113,9 @@ internal sealed class Views(Ink ink, RunAnswers answers)
 
     private Row Expectation(Leg leg, Check check, string label, bool isCurrent)
     {
-        var result = answers.EntriesOf(leg)[leg.PositionOf(check.Key)].Result;
+        var result = isCurrent ? null : answers.EntriesOf(leg)[leg.PositionOf(check.Key)].Result;
         var blocking = check.Blocking ? $"  {ink.Warning("blocking")}" : "";
-        var answer = result is null || isCurrent ? "" : $"  {Kind(result)}";
+        var answer = result is null ? "" : $"  {Kind(result)}";
         return new Row(label.PadRight(5) + (isCurrent ? "▸ " : "  "), check.See + blocking + answer);
     }
 
@@ -165,7 +165,7 @@ internal sealed class Views(Ink ink, RunAnswers answers)
     private IEnumerable<Row> Section(Leg leg, int number)
     {
         var entries = answers.EntriesOf(leg);
-        yield return new Row(Numbered(number), $"{leg.Name}  {entries.Count(entry => entry is { IsAddition: false, Result: not null })} of {leg.Checks.Count}");
+        yield return new Row(Numbered(number), $"{leg.Name}  {entries.Count(entry => entry is { IsPlanned: true, Result: not null })} of {leg.Checks.Count}");
         foreach (var result in entries.Select(entry => entry.Result).OfType<Result>().Where(result => result.Answer == AnswerKinds.Finding))
             yield return new Row("     ", Said(result));
     }

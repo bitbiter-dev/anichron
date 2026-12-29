@@ -70,7 +70,7 @@ public sealed class DodCommandTests : IAsyncDisposable
 
     public DodCommandTests()
     {
-        foreach (var revision in new[] { FakeDodGit.Head, FakeDodGit.Base })
+        foreach (var revision in new[] { FakeDodGit.Head, FakeDodGit.Base, IDodGit.WorkingTree })
         {
             var files = git.Files[revision];
             files[Definition.Path] = dod;
@@ -98,9 +98,11 @@ public sealed class DodCommandTests : IAsyncDisposable
 
     private void Head(string path, string text) => git.Files[FakeDodGit.Head][path] = text;
 
+    private void Working(string path, string text) => git.Files[IDodGit.WorkingTree][path] = text;
+
     private void WithGateArea(params (string Path, string Text)[] callers)
     {
-        Head(Definition.TriggersPath, triggers.Replace(
+        Working(Definition.TriggersPath, triggers.Replace(
             "\"areas\": {",
             """
             "linesIgnored": ["\\.md$"],
@@ -108,9 +110,9 @@ public sealed class DodCommandTests : IAsyncDisposable
             """,
             StringComparison.Ordinal));
         foreach (var script in new[] { "scripts/helper.sh", "scripts/gated.sh", "scripts/sibling.mjs", "scripts/fixtures/deep.sh" })
-            Head(script, "#!/bin/sh\n");
+            Working(script, "#!/bin/sh\n");
         foreach (var (path, text) in callers)
-            Head(path, text);
+            Working(path, text);
     }
 
     private void Body(string body) => gitHub.PullRequest = gitHub.PullRequest with { Body = body };
@@ -182,11 +184,11 @@ public sealed class DodCommandTests : IAsyncDisposable
     [Fact]
     public async Task Check_NamesEveryDisagreement()
     {
-        Head(Definition.TriggersPath, triggers
+        Working(Definition.TriggersPath, triggers
             .Replace("\"ui-rule\"", "\"ui-gone\"", StringComparison.Ordinal)
             .Replace("\"area\": \"backend\", \"lines\"", "\"area\": \"nowhere\", \"lines\"", StringComparison.Ordinal));
-        Head("docs/ui.md", "# UI\n");
-        git.Files[FakeDodGit.Head].Remove("docs/adr/0018-react-aria.md");
+        Working("docs/ui.md", "# UI\n");
+        git.Files[IDodGit.WorkingTree].Remove("docs/adr/0018-react-aria.md");
 
         (await RunAsync("check")).Should().Be(1);
 
@@ -204,7 +206,7 @@ public sealed class DodCommandTests : IAsyncDisposable
     public async Task Check_FailsUnlessExactlyOneRowIsMarkedLook(string replaced, int marked)
     {
         var replacement = marked == 0 ? "" : "\"look\": true, " + replaced;
-        Head(Definition.TriggersPath, triggers.Replace(replaced, replacement, StringComparison.Ordinal));
+        Working(Definition.TriggersPath, triggers.Replace(replaced, replacement, StringComparison.Ordinal));
 
         (await RunAsync("check")).Should().Be(1);
 
@@ -214,7 +216,7 @@ public sealed class DodCommandTests : IAsyncDisposable
     [Fact]
     public async Task Check_FailsOnAPointerToAMissingFile()
     {
-        git.Files[FakeDodGit.Head].Remove("docs/backend.md");
+        git.Files[IDodGit.WorkingTree].Remove("docs/backend.md");
 
         (await RunAsync("check")).Should().Be(1);
 
@@ -236,7 +238,7 @@ public sealed class DodCommandTests : IAsyncDisposable
     [Fact]
     public async Task Check_FailsWithoutTheGateArea()
     {
-        Head(Definition.TriggersPath, triggers.Replace("\"gate\"", "\"gates\"", StringComparison.Ordinal));
+        Working(Definition.TriggersPath, triggers.Replace("\"gate\"", "\"gates\"", StringComparison.Ordinal));
 
         (await RunAsync("check")).Should().Be(1);
 
@@ -273,11 +275,11 @@ public sealed class DodCommandTests : IAsyncDisposable
     [InlineData(Definition.TriggersPath)]
     public async Task Check_StopsWithoutTheFile(string path)
     {
-        git.Files[FakeDodGit.Head].Remove(path);
+        git.Files[IDodGit.WorkingTree].Remove(path);
 
         (await RunAsync("check")).Should().Be(1);
 
-        Log.Should().Be($"dod: {FakeDodGit.Head} has no {path}{Environment.NewLine}");
+        Log.Should().Be($"dod: {IDodGit.WorkingTree} has no {path}{Environment.NewLine}");
     }
 
     [Theory]
@@ -286,7 +288,7 @@ public sealed class DodCommandTests : IAsyncDisposable
     [InlineData(/*lang=json,strict*/ """{"rows": {}}""")]
     public async Task Check_StopsOnAnInvalidTable(string table)
     {
-        Head(Definition.TriggersPath, table);
+        Working(Definition.TriggersPath, table);
 
         (await RunAsync("check")).Should().Be(1);
 

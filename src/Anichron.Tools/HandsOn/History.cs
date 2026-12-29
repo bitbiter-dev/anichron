@@ -41,7 +41,8 @@ internal sealed record Scope(string Name, string Label, Func<Check, History, boo
             (check, history) => history.Latest(check.Id) is not { } last
                 || last.Answer is AnswerKinds.Finding or AnswerKinds.Skip
                 || last.Do != check.Do
-                || last.See != check.See),
+                || last.See != check.See
+                || last.Needs != check.Needs),
     ];
 
     public static Scope? Named(string? name) => All.FirstOrDefault(scope => scope.Name == name);
@@ -135,9 +136,9 @@ internal sealed record Leg(Area Area, Condition? Condition, IReadOnlyList<Check>
     /// <param name="position">Its index in <see cref="Checks"/>.</param>
     public string PlaceOf(int position) => $"{Name} {position + 1}/{Checks.Count} · run {Before + position + 1}/{Total}";
 
-    /// <summary>The step of the check at <paramref name="position"/>.</summary>
-    /// <param name="position">Its index in <see cref="Checks"/>.</param>
-    public Step StepAt(int position) => Array.Find([.. Area.Steps], step => step.Checks.Contains(Checks[position]))!;
+    /// <summary>The step of a check; for one the area no longer has, a step of its own.</summary>
+    /// <param name="check">The check.</param>
+    public Step StepOf(Check check) => Area.Steps.FirstOrDefault(step => step.Checks.Contains(check)) ?? new Step(check.Do);
 
     /// <summary>The testbed cases a step and its checks in this leg name.</summary>
     /// <param name="step">The step.</param>

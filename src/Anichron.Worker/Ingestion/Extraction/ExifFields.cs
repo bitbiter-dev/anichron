@@ -1,6 +1,8 @@
+using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Exif.Makernotes;
 using MetadataExtractor.Formats.Tiff;
+using MetadataExtractor.IO;
 using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Ingestion.Extraction;
@@ -12,6 +14,21 @@ internal sealed class ExifFields(bool withPhotoshop) : ExifTiffHandler([], exifS
     private readonly HashSet<(Type Directory, int Tag)> seen = [];
 
     private readonly PictureDirectories embedded = new();
+
+    /// <summary>Reads a TIFF up to where it is broken.</summary>
+    /// <param name="tiff">The TIFF.</param>
+    /// <param name="fields">Takes its fields.</param>
+    public static void ReadUpToBreak(IndexedReader tiff, ITiffHandler fields)
+    {
+        try
+        {
+            TiffReader.ProcessTiff(tiff, fields);
+        }
+        catch (Exception ex) when (ex is ImageProcessingException or IOException or OverflowException)
+        {
+            // What was read before the break counts.
+        }
+    }
 
     /// <summary>The directories read so far, before those of the metadata an entry holds.</summary>
     public IReadOnlyList<Directory> ToList() => [.. Directories, .. embedded.ToList()];
@@ -29,7 +46,7 @@ internal sealed class ExifFields(bool withPhotoshop) : ExifTiffHandler([], exifS
     {
         if (!IsFirst(tagId))
             return true;
-        if (IsField(tagId))
+        if (IsField(CurrentDirectory, tagId))
             return false;
 
         if (tagId == ExifDirectoryBase.TagMakernote && CurrentDirectory is ExifSubIfdDirectory && IsApples(context, valueOffset, byteCount))
@@ -44,7 +61,10 @@ internal sealed class ExifFields(bool withPhotoshop) : ExifTiffHandler([], exifS
         return true;
     }
 
-    private bool IsField(int tag) => CurrentDirectory switch
+    /// <summary>Whether the Worker uses a field.</summary>
+    /// <param name="directory">The directory it is in.</param>
+    /// <param name="tag">The field's tag.</param>
+    public static bool IsField(Directory? directory, int tag) => directory switch
     {
         ExifIfd0Directory => tag is ExifDirectoryBase.TagMake or ExifDirectoryBase.TagModel or ExifDirectoryBase.TagOrientation
             or ExifDirectoryBase.TagImageWidth or ExifDirectoryBase.TagImageHeight,
