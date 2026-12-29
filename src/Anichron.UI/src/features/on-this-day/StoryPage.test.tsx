@@ -37,6 +37,7 @@ import { laysOut } from '../../test/layout';
 import { settleMotionFrames } from '../../test/motion';
 import { drag as dragFrom, swipe as swipeFrom } from '../../test/drag';
 import { secondFinger } from '../../test/second-finger';
+import { rendersBetweenListeners } from '../../test/listeners';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
@@ -6003,6 +6004,32 @@ describe('a burst', () => {
       expect(frameTrack().style.transform).toBe('none');
     },
   );
+
+  describe('held in its frames', () => {
+    const touch = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+
+    it.each([
+      ['released', 'pointerup', () => fireEvent.pointerUp(frames(), touch)],
+      ['cancelled by the system', 'pointercancel', () => fireEvent.pointerCancel(frames(), touch)],
+    ])('shows the controls again after every hold %s', async (_, type, end) => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      const stop = rendersBetweenListeners(type);
+      await openDetails();
+
+      for (let held = 0; held < 2; held++) {
+        fireEvent.pointerDown(frames(), touch);
+        await advance(600);
+        expect(within(details()).queryByRole('button', { name: 'Close' })).toBeNull();
+
+        end();
+        await advance(100);
+        expect(detailsButton('Close')).toBeVisible();
+        expect(counter()).toHaveTextContent('1 / 3');
+      }
+      stop();
+    });
+  });
 
   it('lets go of a drag whose frames are gone before it ends', async () => {
     await opened3();

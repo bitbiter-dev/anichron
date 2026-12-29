@@ -1,3 +1,6 @@
+import { flushSync } from 'react-dom';
+import { listen } from '../shared/listen';
+
 type AddedListener = readonly [
   EventTarget,
   string,
@@ -36,4 +39,10 @@ export function listenersAddedBy<T>(make: () => T) {
   } finally {
     for (const restore of originals) restore();
   }
+}
+
+export function rendersBetweenListeners(type: string) {
+  return listen(window, type, () => {
+    flushSync(() => undefined);
+  });
 }
