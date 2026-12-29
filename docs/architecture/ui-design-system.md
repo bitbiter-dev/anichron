@@ -57,10 +57,10 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the forced password change stay outside it.
 
 - **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), centred on the screen. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
-- **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the tab pill's place while that hides, with its duration, and reserves its height at the end of the page.
-  - A toast never sinks onto a slot button (`toast-region`).
+- **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, and reserves its height at the end of the page.
+  - While the tab pill hides, what floats above it (a toast) glides into its place, but only on a screen whose slot is empty (`bottom-bar-host`).
 - **Hiding:** `use-hides-on-scroll.ts` hides the tab pill past a short scroll down and shows it on any scroll up, at the top, and when focus enters it. It stays on a page that scrolls by less than the height the bottom bar takes up. The slot's button never hides.
-- **The top bar** shows only on a screen whose `staticData.screen` has a `title`, which it holds. A screen without one has just a plain strip behind the status bar (`StatusStrip.tsx`), so no picture runs under the clock.
+- **The top bar** shows only on a screen whose `staticData.screen` has a `title`, which it holds. A `screen` without one has just a plain strip behind the status bar (`StatusStrip.tsx`), so no picture runs under the clock.
 - **The return button:** a screen with a parent (from `staticData.screen` in `router.tsx`) shows it, round, in the bar's slot, not as a top-bar back control.
 - A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.

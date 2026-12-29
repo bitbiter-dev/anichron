@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { listen } from '../shared/listen';
+import { createChanges, listen } from '../shared/listen';
 
 const threshold = 8;
 
@@ -19,7 +19,7 @@ function createPillVisibility() {
   let start = position();
   let last = start;
   let hidden = false;
-  let notify: () => void = () => undefined;
+  const changes = createChanges();
   return {
     hidden: () => hidden,
     attach: (bar: HTMLElement) =>
@@ -28,16 +28,13 @@ function createPillVisibility() {
         if (y < last) start = y;
         last = y;
         hidden = y - start > threshold && scrollRoom() >= heightTakenBy(bar);
-        notify();
+        changes.notify();
       }),
-    subscribe: (onChange: () => void) => {
-      notify = onChange;
-      return () => undefined;
-    },
+    subscribe: changes.subscribe,
     show: () => {
       start = last;
       hidden = false;
-      notify();
+      changes.notify();
     },
   };
 }

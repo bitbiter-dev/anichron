@@ -12,8 +12,7 @@
     --player-action: 2.75rem;
     --player-action-gap: 0.5rem;
     --slot-room: calc(var(--pill-height) + var(--floating-gap));
-    --above-slot: calc(var(--bottom-bar-bottom) + var(--pill-height) + var(--floating-gap));
-    --above-bottom-bar: var(--above-slot);
+    --above-bottom-bar: calc(var(--bottom-bar-bottom) + var(--pill-height) + var(--floating-gap));
     --player-pill-bottom: calc(env(safe-area-inset-bottom) + 1rem);
   }
 
@@ -25,7 +24,7 @@
 }
 
 @utility bottom-bar-host {
-  &:has(> nav > [data-hidden]) {
+  &:has(> nav:not([data-slot]) > [data-hidden]) {
     --above-bottom-bar: var(--bottom-bar-bottom);
   }
 }
@@ -36,10 +35,6 @@
 }
 
 @utility toast-region {
-  :root:has([data-slot]) & {
-    bottom: var(--above-slot);
-  }
-
   :root:has([data-floating='page']) & {
     bottom: calc(var(--above-bottom-bar) + var(--pill-height) + var(--floating-gap));
   }

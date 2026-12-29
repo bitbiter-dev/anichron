@@ -26,7 +26,7 @@ export function BottomBar() {
     >
       <Pill
         {...pill}
-        away={hidden}
+        hidden={hidden}
         className="pointer-events-auto slot-row-pill data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
       >
         {barItems.map(({ to, search, label, icon: Icon, current }) => (

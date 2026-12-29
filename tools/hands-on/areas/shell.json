@@ -199,7 +199,7 @@
       ]
     },
     {
-      "do": "Open Hidden with only two memories in it, and try to scroll down.",
+      "do": "Open Hidden with only two memories in it, and pull it up and down so it bounces.",
       "setup": [["unhide", "mira"], ["hide", "mira", "2"]],
       "devices": ["iphone-safari", "iphone-app"],
       "refs": ["#1528"],
