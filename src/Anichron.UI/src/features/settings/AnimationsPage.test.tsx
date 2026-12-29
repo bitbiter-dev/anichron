@@ -74,6 +74,8 @@ describe('the animations page', () => {
     expect(leaving()).toHaveAttribute('data-direction', 'forward');
     expect(leaving()?.parentElement?.style.transform).toBe('translateX(100%)');
     expect(shownFrame()).toHaveTextContent(/^Year B$/);
+    expect(leaving()?.querySelector('[data-frame]')).toHaveAttribute('data-frame', '0');
+    expect(shownFrame()).toHaveAttribute('data-frame', '1');
     await waitFor(() => {
       expect(saved).toEqual([true]);
     });
