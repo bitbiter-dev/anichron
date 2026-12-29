@@ -27,3 +27,4 @@ Status: accepted (decided on #1016)
 - A view that draws a pinned state, through `usePinned` or a prop the page feeds from a pin, is a base component in `src/shared/ui/` or `src/app/`: `pinned-entries.tsx` reaches no feature (`pins-reach-no-feature`).
 - A feature's view the page shows without one stays in its feature: the page imports it there and reaches only the feature's view files, each a capitalised `.tsx` that exports no hook (`design-reaches-only-feature-views`; the hook guard in `eslint.config.js`). Both rules are in `.dependency-cruiser.cjs`, shown failing by `lint/design-reach.test.ts`.
 - A state no input reaches in the app has no entry: the number field's stepper focus, and a modal at rest.
+- Whether the app draws focus rings at all is no component's state: `src/app/focus-rings.ts` marks `<html>` and `focus.css` reads the mark. The design page runs without it, so a pinned ring always shows there.

@@ -4,6 +4,7 @@ import type { GlassChoice } from '../shared/glass';
 import type { LanguageChoice } from '../shared/language';
 import type { Settings } from '../shared/settings';
 import type { ThemeChoice } from '../shared/theme';
+import { showRingsAfterKeys } from './focus-rings';
 import { stopTouchMenus } from './long-press';
 import { keepTouchFocusHidden } from './touch-focus';
 
@@ -31,6 +32,7 @@ export function startApp({ api, theme, language, glass, settings, i18n }: AppCon
     settings.watch(),
     stopTouchMenus(),
     keepTouchFocusHidden(),
+    showRingsAfterKeys(),
     () => {
       i18n.off('languageChanged', followLanguage);
     },

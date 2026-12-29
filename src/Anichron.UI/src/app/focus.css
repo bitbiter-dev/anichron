@@ -1,11 +1,19 @@
 @utility focus-ring {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+
+  [data-rings-hidden] & {
+    outline: none;
+  }
 }
 
 @utility focus-ring-inset {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
+
+  [data-rings-hidden] & {
+    outline: none;
+  }
 }
 
 @utility row-card {
@@ -42,6 +50,10 @@
       inset 0 0 0 2px var(--color-focus),
       inset 0 0 0 4px var(--color-surface);
     pointer-events: none;
+  }
+
+  [data-rings-hidden] &::after {
+    content: none;
   }
 }
 
