@@ -57,6 +57,26 @@ public sealed class VerificationTableTests
         => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("\"slot\": \"light\", \"calls\": [[", "\"slot\": \"light\", \"after\": \"biuld\", \"calls\": [[", StringComparison.Ordinal)))
             .Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: the check lint names biuld, which is no check");
 
+    [Fact]
+    public void ACheckThatWaitsForAnUnknownOne_IsRefused()
+        => FluentActions.Invoking(() => VerificationTable.Parse(table.Replace("\"after\": \"lint\"", "\"waitsFor\": \"lnit\"", StringComparison.Ordinal)))
+            .Should().Throw<ToolStopException>().WithMessage("scripts/verification.json: the check schema names lnit, which is no check");
+
+    [Fact]
+    public void ACheckThatWaitsForAnother_DoesNotSelectIt()
+        => VerificationTable.Parse(table.Replace("\"after\"", "\"waitsFor\"", StringComparison.Ordinal)).Select(["scripts/derive.sh"])
+            .Checks.Select(check => check.Name).Should().Equal("schema");
+
+    [Theory]
+    [InlineData("size, mutation", "\"waitsFor\": \"mutation\"", "\"waitsFor\": \"size\"")]
+    [InlineData("size, mutation", "\"after\": \"mutation\"", "\"waitsFor\": \"size\"")]
+    [InlineData("size", "\"after\": \"size\"", "\"waitsFor\": \"size\"")]
+    public void ChecksThatWaitForEachOther_AreRefused(string circle, string size, string mutation)
+        => FluentActions.Invoking(() => VerificationTable.Parse(table
+                .Replace("\"directory\": \"ui\"", size, StringComparison.Ordinal)
+                .Replace("\"slot\": \"own\"", $"\"slot\": \"own\", {mutation}", StringComparison.Ordinal)))
+            .Should().Throw<ToolStopException>().WithMessage($"scripts/verification.json: waiting for each other in a circle: {circle}");
+
     [Theory]
     [InlineData("null")]
     [InlineData("{")]

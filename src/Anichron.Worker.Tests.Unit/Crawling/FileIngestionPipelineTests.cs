@@ -219,6 +219,18 @@ public sealed class FileIngestionPipelineTests
     }
 
     [Fact]
+    public async Task RunAsync_SecondVideoThatDiffersOnlyInCase_IsIngestedAloneAsync()
+    {
+        var fixture = new TestFixture();
+        foreach (var name in new[] { "clip.HEIC", "clip.MOV", "clip.mov" })
+            fixture.FileSystem.AddFile("/data/originals/mira/" + name, new MockFileData([]));
+
+        await fixture.Build().RunAsync(MakeConfig(), NoProgress, CancellationToken.None);
+
+        ProcessedRelativePaths(fixture).Should().BeEquivalentTo("clip.HEIC", "clip.mov");
+    }
+
+    [Fact]
     public async Task RunAsync_HeicWithoutMovSibling_EnqueuesSingleFileItemAsync()
     {
         var fixture = new TestFixture();

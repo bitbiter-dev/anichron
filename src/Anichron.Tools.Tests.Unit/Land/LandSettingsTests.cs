@@ -20,7 +20,7 @@ public sealed class LandSettingsTests
             ["LAND_POLL_SECONDS"] = "1",
             ["LAND_TIMEOUT_MINUTES"] = "2",
             ["LAND_MERGE_SECONDS"] = "3",
-            ["LAND_MERGE_CALL_SECONDS"] = "4",
+            ["LAND_CALL_SECONDS"] = "4",
         };
 
         LandSettings.From(values.GetValueOrDefault).Should().Be(new LandSettings(1, 120, 3, 4));

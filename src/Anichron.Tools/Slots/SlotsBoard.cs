@@ -41,7 +41,7 @@ internal static partial class SlotsBoard
             .. Enumerable.Repeat(Row.Blank, Math.Min(index, 1)),
             new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state)),
             .. state.Runs.Select(run => new Row(
-                run.Holds ? $"  {ink.Good("●")} " : $"  {ink.Dim("○")} ",
+                $"  {Mark(run, ink)} ",
                 string.Join("  ", StepOrCommand(run).PadRight(command), Worktree(run).PadRight(worktree), Since(run, now), Label(run)).TrimEnd())),
         ]);
     }
@@ -49,13 +49,23 @@ internal static partial class SlotsBoard
     private static string Counts(LockState state)
     {
         var held = state.Runs.Count(run => run.Holds);
-        return $"{held} of {state.Lock.Slots} in use, {state.Runs.Count - held} waiting";
+        var kept = state.Runs.Count(run => run.Kept);
+        return $"{held} of {state.Lock.Slots} in use, {(kept == 0 ? "" : $"{kept} kept, ")}{state.Runs.Count - held - kept} waiting";
     }
+
+    private static string Mark(QueuedRun run, Ink ink) => run switch
+    {
+        { Holds: true } => ink.Good("●"),
+        { Kept: true } => ink.Dim("◌"),
+        _ => ink.Dim("○"),
+    };
 
     /// <summary>The step a run is at, or else the start of its command, without the directories of its script and its landing.</summary>
     /// <param name="run">The run.</param>
     private static string StepOrCommand(QueuedRun run)
     {
+        if (run.Kept)
+            return "kept between two steps";
         var what = run.Turn?.Step ?? Directories().Replace(run.Command, "");
         return what.Length > widest ? $"{what[..(widest - 1)]}…" : what;
     }
@@ -67,6 +77,7 @@ internal static partial class SlotsBoard
 
     private static string Since(QueuedRun run, DateTimeOffset now) => run switch
     {
+        { Kept: true } => "",
         { Holds: false, Turn: { } turn } => $"waiting {Time(now - turn.Arrived)}",
         { Turn.StartedAt: { } started } => $"for {Time(now - started)}",
         { Turn: { } turn } => $"arrived {Time(now - turn.Arrived)} ago",

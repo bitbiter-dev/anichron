@@ -129,6 +129,15 @@ if [ "$status" -eq 143 ] && [ "$(tickets)" -eq 2 ]; then pass 'a waiter stopped 
 release "$work/release"
 wait "$first"
 
+cat >"$work/bin/ln" <<END
+#!/bin/sh
+"$(command -v ln)" "\$@" && kill -TERM "\$PPID"
+END
+chmod +x "$work/bin/ln"
+(export PATH="$work/bin:$PATH" LC_ALL=C; locked "$work/repo" land echo never) >/dev/null 2>&1; status=$?
+rm "$work/bin/ln"
+if [ "$status" -eq 143 ] && [ "$(tickets)" -eq 0 ]; then pass 'a caller stopped as it takes its ticket leaves none'; else fail 'a caller stopped as it takes its ticket leaves none' 'exit 143, no ticket' "exit $status, $(ls "$queue")"; fi
+
 (cd "$work/repo" && WITH_LOCK_POLL_SECONDS=0 exec "$script" land sh -c "trap 'echo stopped >\"$work/stopped\"; exit 5' TERM; touch \"$work/started\"; while :; do sleep 0.1; done") &
 holder=$!
 within_seconds 10 '[ -e "$work/started" ]' || fail 'the signalled command starts' 'started' 'never'

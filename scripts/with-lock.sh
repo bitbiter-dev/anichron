@@ -23,16 +23,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/processes.sh"
 # The queue's tickets, oldest first.
 tickets() { ls "$queue" | { grep -E '^[0-9]+$' || true; } | sort -n; }
 
-# Takes the ticket after the newest one; sets `ticket`.
+# Takes the ticket after the newest one; sets `ticket`, which is another's when
+# a signal comes as the two race for it.
 take_ticket() {
   local newest next
   while :; do
     newest=$(tickets | tail -n 1)
     next=$(printf '%010d' $((10#${newest:-0} + 1)))
-    if ln -s "$me" "$queue/$next" 2>/dev/null; then
-      ticket=$next
-      return
-    fi
+    ticket=$next
+    ! ln -s "$me" "$queue/$next" 2>/dev/null || return 0
   done
 }
 
@@ -70,7 +69,7 @@ main() {
   me=$(identity $$)
   ticket=''
 
-  trap 'rm -f "$queue/$$.command"; [ -z "$ticket" ] || rm -f "$queue/$ticket"' EXIT
+  trap 'rm -f "$queue/$$.command"; [ "$(readlink "$queue/$ticket")" != "$me" ] || rm -f "$queue/$ticket"' EXIT
   trap 'exit 143' TERM HUP INT
   printf '%s\n' "$*" >"$queue/$$.command"
   take_ticket

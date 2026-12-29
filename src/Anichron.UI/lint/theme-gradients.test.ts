@@ -3,16 +3,38 @@ import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { everyDeclaration } from '../src/shared/ui/contrast.ts';
 
-type Tokens = Map<string, Set<string>>;
+interface Token {
+  values: Set<string>;
+  // Whether some theme leaves it undeclared, so that a fallback stands in for it there.
+  onlyThemed: boolean;
+}
+type Tokens = Map<string, Token>;
 
 const declaration = /[\w-]+:\s*[^;{}]*;/g;
 const gradientUtility =
   /@apply[^;{}]*(?:[\s:](?:bg-(?:linear|radial|conic|gradient)|from|via|to)\b|-gradient\()[^;{}]*;/g;
 
+function declaredInEveryTheme(css: string) {
+  const names = new Set<string>();
+  const blocks: string[] = [];
+  const parts = css.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{};]*)([{};])/g);
+  for (const [, text = '', end] of parts) {
+    const name = /^\s*--([\w-]+):/.exec(text)?.[1];
+    if (end === '{') blocks.push(text);
+    else if (name && !blocks.some((block) => /data-theme|prefers-color-scheme/.test(block)))
+      names.add(name);
+    if (end === '}') blocks.pop();
+  }
+  return names;
+}
+
 function tokensOf(css: string): Tokens {
   const tokens: Tokens = new Map();
-  for (const [name, value] of everyDeclaration(css))
-    tokens.set(name, (tokens.get(name) ?? new Set()).add(value));
+  const everywhere = declaredInEveryTheme(css);
+  for (const [name, value] of everyDeclaration(css)) {
+    const values = tokens.get(name)?.values ?? new Set();
+    tokens.set(name, { values: values.add(value), onlyThemed: !everywhere.has(name) });
+  }
   return tokens;
 }
 
@@ -25,13 +47,15 @@ const themeColour = new RegExp(
 
 function reads(value: string, tokens: Tokens) {
   return [...value.matchAll(/(?:var|theme)\(--([\w-]+)\s*(,?)/g)].map(([, name = '', fallback]) => {
-    const values = [...(tokens.get(name) ?? [])];
-    return { values, differs: values.length > (fallback ? 0 : 1) };
+    const token = tokens.get(name);
+    const values = [...(token?.values ?? [])];
+    const differs = values.length > 1 || (fallback !== '' && token?.onlyThemed === true);
+    return { values, differs };
   });
 }
 
 function followsTheme(value: string, tokens: Tokens): boolean {
-  if (themeColour.test(value)) return true;
+  if (themeColour.test(value.replace(/url\([^)]*\)/gi, ''))) return true;
   return reads(value, tokens).some(
     ({ values, differs }) => differs || values.some((one) => followsTheme(one, tokens)),
   );
@@ -82,7 +106,6 @@ void test('finds a gradient whose colour follows the theme, directly or through 
     'currentcolor',
     'Canvas',
     'canvastext',
-    'var(--plain, #ffffff)',
     '--theme(--ink)',
   ])
     assert.deepEqual(staleGradients(gradientOf(colour), themed), [2], colour);
@@ -109,6 +132,10 @@ void test('finds a gradient held in a token that differs between the themes, whe
   assert.deepEqual(staleGradients('a {\n  background: var(--sky);\n}', aliased), [2]);
   const once = tokensOf("[data-theme='dark'] { --sky: linear-gradient(#000000, #111111); }");
   assert.deepEqual(staleGradients('a {\n  background: var(--sky, none);\n}', once), [2]);
+  const dark = tokensOf(
+    '@media (prefers-color-scheme: dark) { :root { --sky: linear-gradient(#000000, #111111); } }',
+  );
+  assert.deepEqual(staleGradients('a {\n  background: var(--sky, none);\n}', dark), [2]);
 });
 
 void test('finds a gradient made of utilities, which cannot take the token', () => {
@@ -129,6 +156,8 @@ void test('lets a gradient through that uses the token or has the same colours i
     e { background: linear-gradient(var(--plain), var(--undeclared, #ffffff)); }
     f { background: linear-gradient(var(--canvas), var(--field-text)); }
     g { background: var(--shade); }
+    h { background: linear-gradient(var(--plain, #ffffff), transparent); }
+    i { background: url(field.svg), linear-gradient(#000000, transparent); }
     d { @apply photo-lit bg-surface; }
   `;
   assert.deepEqual(staleGradients(css, themed), []);

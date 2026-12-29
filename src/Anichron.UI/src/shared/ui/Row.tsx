@@ -11,7 +11,7 @@ const rowStyles = tv({ base: rowLayout, variants: focusVariantOf('focus-ring-row
 
 const rowLinkStyles = tv({ extend: rowStyles, base: 'justify-between gap-3' });
 
-export const linkStyles = tv({ base: 'text-accent', variants: focusVariant });
+export const linkStyles = tv({ base: 'text-accent-on-backdrop', variants: focusVariant });
 
 export function RowChevron() {
   return <ChevronRight aria-hidden className="size-5 text-fg-muted" />;
