@@ -187,7 +187,8 @@ internal sealed class QuickTimeMetadata
         if (isDate && !isKeyed && hasKeyedDate)
             return;
 
-        hasKeyedDate |= isDate && isKeyed;
+        if (isDate && isKeyed)
+            hasKeyedDate = true;
         items.Set(tag, text);
     }
 
