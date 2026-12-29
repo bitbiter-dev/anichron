@@ -9,22 +9,24 @@
 # The tool's own lines start with `land: `; what git and gh print is shown as
 # they print it.
 #
-# Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, and the PR
-# a draft, its unfinished CI and CodeQL runs cancelled, if its ## Done had been
-# accepted and it is still open, or still ready if its head passed every
-# required check and its CI and CodeQL runs, and no new run is awaited (run
-# land.sh again to merge it), or the tool did not build;
+# Exit: 0 merged and cleaned up; 1 not merged, the reason on stderr, or the tool
+# did not build. A PR stopped before its ## Done was accepted stays as it was.
+# After that, one still open is made a draft and its unfinished CI and CodeQL
+# runs are cancelled; the last line says if it could not be made one. It stays
+# ready if its head passed every required check and its CI and CodeQL runs, and
+# no new run is awaited: run land.sh again to merge it.
 # 2 usage, or refused before queueing
 # (Anichron.Tools.Land.LandSettings and Preflight); 3 merged, but cleaning up
 # failed or stopped by a signal; before the merge, a signal's code
 # (scripts/tools.sh).
 #
-# The tool is built outside the worktree it removes (scripts/tools-build.sh),
-# then run once to refuse before queueing and once to take its turn and land.
+# The tool's build lies outside the worktree it removes and is kept while this
+# process runs (scripts/tools-build.sh). It runs once to refuse before queueing
+# and once, under this pid, to take its turn and land.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
-tool=$("$here/tools-build.sh")
+tool=$("$here/tools-build.sh" $$)
 dotnet "$tool" land --preflight "$@"
 exec dotnet "$tool" land "$@"

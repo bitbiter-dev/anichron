@@ -232,7 +232,33 @@ public sealed class HeifCanvasSizeTests
     [InlineData("0000000000")]
     [InlineData("0100000000")]
     [InlineData("0000000000010000000C696E666502000000")]
-    public void LargestPixels_ItemListCutShort_IsUnreadable(string iinf) => ShouldBeUnreadable(Box("iinf", Hex(iinf)));
+    public void LargestPixels_ItemListCutShort_IsUnreadable(string iinf)
+    {
+        var act = () => Pixels(Box("iinf", Hex(iinf)));
+
+        act.Should().Throw<UnreadableImageException>().WithMessage("A HEIF's list of its items is cut short.");
+    }
+
+    [Theory]
+    [InlineData("000000000000")]
+    [InlineData("0100000000000000")]
+    [InlineData("000000000001 00000014 696E6665 02000000 0001 0000 68766331")]
+    public void LargestPixels_ItemListThatEndsWithItsLastField_IsRead(string iinf)
+        => Pixels(Box("iinf", Hex(iinf))).Should().Be(0);
+
+    [Theory]
+    [InlineData(500, 600)]
+    [InlineData(501, null)]
+    public void LargestPixels_PlacesOfSeveralLists_AreCountedTogether(int items, int? pixels)
+    {
+        var list = Iloc($"01000000 4400 {items:X4} {string.Concat(Enumerable.Repeat("0001 0001 0000 0001 00000000 00000008", items))}");
+        var act = () => Pixels(Grid, list, list, Idat("00000101 001E 0014"));
+
+        if (pixels is null)
+            act.Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
+        else
+            act().Should().Be((ulong)pixels);
+    }
 
     [Fact]
     public void LargestPixels_NothingComposed_ReadsNoLocations()

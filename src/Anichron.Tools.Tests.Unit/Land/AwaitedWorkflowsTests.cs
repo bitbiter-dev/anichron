@@ -16,8 +16,8 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
 
     public static TheoryData<string, string> Awaited => new()
     {
-        { Lander.Ci.Workflow, Lander.Ci.RootJob },
-        { Lander.CodeQl.Workflow, Lander.CodeQl.RootJob },
+        { AwaitedWorkflows.Ci.Workflow, AwaitedWorkflows.Ci.RootJob },
+        { AwaitedWorkflows.CodeQl.Workflow, AwaitedWorkflows.CodeQl.RootJob },
     };
 
     public void Dispose() => directory.Dispose();
@@ -70,12 +70,12 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
     [Fact]
     public async Task TheJobsWhoseFailureDoesNotStopALanding_AreTheseOfCi()
     {
-        var jobs = await JobsAsync(RepositoryFile.Find($".github/workflows/{Lander.Ci.Workflow}"));
+        var jobs = await JobsAsync(RepositoryFile.Find($".github/workflows/{AwaitedWorkflows.Ci.Workflow}"));
 
-        jobs.Where(job => job.ContinueOnError).Select(job => job.Name).Should().BeEquivalentTo(Lander.NotGatingJobs);
-        jobs.Where(job => Lander.MutationJobs.Any(name => job.Name.StartsWith(name, StringComparison.Ordinal))).Select(job => job.Id)
+        jobs.Where(job => job.ContinueOnError).Select(job => job.Name).Should().BeEquivalentTo(AwaitedWorkflows.NotGatingJobs);
+        jobs.Where(job => AwaitedWorkflows.MutationJobs.Any(name => job.Name.StartsWith(name, StringComparison.Ordinal))).Select(job => job.Id)
             .Should().BeEquivalentTo("mutation-targets", "mutation-project", "mutation", "ui-mutation");
-        jobs.Should().ContainSingle(job => job.Id == "gate").Which.Name.Should().Contain($"|| '{Lander.GateJob}'");
+        jobs.Should().ContainSingle(job => job.Id == "gate").Which.Name.Should().Contain($"|| '{AwaitedWorkflows.GateJob}'");
     }
 
     private static async Task<List<string>> JobNamesAsync(string workflow)

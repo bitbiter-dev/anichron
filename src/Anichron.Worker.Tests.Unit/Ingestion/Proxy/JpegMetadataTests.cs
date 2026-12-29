@@ -112,6 +112,15 @@ public sealed class JpegMetadataTests
     }
 
     [Fact]
+    public void Strip_PhotoshopBlocksAfterOneOfAnotherSignature_AreRead()
+    {
+        byte[] other = [.. "MeSa"u8, .. PngParts.Photoshop(1058, PngParts.ExifOrientation(3))[4..]];
+
+        JpegMetadata.Strip(Jpeg(Photoshop([.. other, .. PngParts.Photoshop(1039, [1, 2]), .. PngParts.Photoshop(1058, PngParts.ExifOrientation(6))]), Picture))
+            .Should().BeEquivalentTo(new BarePicture(Jpeg(Picture), 6, [1, 2]));
+    }
+
+    [Fact]
     public void Strip_PhotoshopBlocksInAnotherSegment_AreNotRead()
         => JpegMetadata.Strip(Jpeg(Segment(0xEC, Photoshop(PngParts.Photoshop(1058, PngParts.ExifOrientation(6)))[4..]), Picture)).Orientation.Should().BeNull();
 

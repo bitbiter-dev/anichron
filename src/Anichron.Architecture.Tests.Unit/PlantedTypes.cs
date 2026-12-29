@@ -1,6 +1,12 @@
 using Anichron.Core.Data;
 using Anichron.Core.Data.Repository;
 using Anichron.Core.Domain;
+using MetadataExtractor.Formats.Avi;
+using MetadataExtractor.Formats.Exif;
+using MetadataExtractor.Formats.Photoshop;
+using MetadataExtractor.Formats.QuickTime;
+using MetadataExtractor.Formats.Xmp;
+using MetadataExtractor.IO;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +24,7 @@ using System.Runtime.Loader;
 using System.Xml;
 using System.Xml.Linq;
 using System.Xml.XPath;
+using XmpCore;
 using IFileInfo = System.IO.Abstractions.IFileInfo;
 
 namespace Anichron.Architecture.Tests.Unit;
@@ -184,6 +191,51 @@ internal static class PlantedTypes
     internal static class LoadsXmlFromAStream
     {
         public static XDocument Load(Stream stream) => XDocument.Load(stream);
+    }
+
+    internal static class ReadsAWholeFilesMetadata
+    {
+        public static int Read(Stream stream) => MetadataExtractor.ImageMetadataReader.ReadMetadata(stream).Count;
+    }
+
+    internal static class ReadsAnExifBlock
+    {
+        public static int Read(byte[] exif) => new ExifReader().Extract(new ByteArrayReader(exif), 0).Count;
+    }
+
+    internal static class ReadsPhotoshopBlocks
+    {
+        public static int Read(byte[] blocks) => new PhotoshopReader().Extract(new SequentialByteArrayReader(blocks), blocks.Length).Count;
+    }
+
+    internal static class WalksAQuickTimeFile
+    {
+        public static void Read(Stream stream) => QuickTimeReader.ProcessAtoms(stream, _ => { });
+    }
+
+    internal static class HandlesAVideosChunks
+    {
+        public static object Handler() => new AviRiffHandler([]);
+    }
+
+    internal static class ParsesAnXmpBuffer
+    {
+        public static IXmpMeta Read(byte[] xmp) => XmpMetaFactory.ParseFromBuffer(xmp);
+    }
+
+    internal static class ParsesAnXmpText
+    {
+        public static IXmpMeta Read(string xmp) => XmpMetaFactory.ParseFromString(xmp);
+    }
+
+    internal static class TakesReadMetadata
+    {
+        public static string? Date(XmpDirectory xmp)
+        {
+            var copy = XmpMetaFactory.Create();
+            copy.SetProperty(XmpConstants.NsPhotoshop, "DateCreated", xmp.XmpMeta?.GetPropertyString(XmpConstants.NsPhotoshop, "DateCreated"));
+            return copy.GetPropertyString(XmpConstants.NsPhotoshop, "DateCreated");
+        }
     }
 
     internal static class ReadsAStream

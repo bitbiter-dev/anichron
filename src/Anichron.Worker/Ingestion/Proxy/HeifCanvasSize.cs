@@ -15,8 +15,8 @@ internal static class HeifCanvasSize
     /// <summary>The pixels of the largest canvas; 0 when no image is composed.</summary>
     /// <param name="file">The whole file.</param>
     /// <exception cref="UnreadableImageException">
-    /// A composed image's canvas cannot be found, the file lists more items than <see cref="HeifItemList.ItemLimit"/>, or a box is smaller
-    /// than its header.
+    /// A composed image's canvas cannot be found, the file lists more items than <see cref="HeifItemTable.ItemLimit"/>, its list of items is cut
+    /// short, or a box is smaller than its header.
     /// </exception>
     /// <exception cref="IncompleteImageException">A box ends after what holds it.</exception>
     public static ulong LargestPixels(ReadOnlySpan<byte> file)
@@ -36,7 +36,8 @@ internal static class HeifCanvasSize
 
     private static ulong LargestCanvas(ReadOnlySpan<byte> meta, ReadOnlySpan<byte> file)
     {
-        var composed = ComposedItems(meta);
+        var table = HeifItemTable.Read(meta);
+        var composed = ComposedItems(table);
         var largest = 0ul;
         if (composed.Count == 0)
             return largest;
@@ -44,47 +45,30 @@ internal static class HeifCanvasSize
         int[] kinds = [gridSizeAt, overlaySizeAt];
 
         var itemData = IsoBox.ContentsOf(meta, "idat"u8);
-        foreach (var locations in IsoBox.ContentsOf(meta, "iloc"u8))
+        foreach (var place in table.Places())
         {
-            var reader = new SequentialByteArrayReader(locations);
-            var layout = HeifLocationLayout.Read(reader);
-            var items = layout.ReadItemNumber(reader);
-            if (items > HeifItemList.ItemLimit)
-                throw HeifItemList.TooManyItems();
+            var sizesAt = kinds.Where(sizeAt => composed.Contains((place.Id, sizeAt))).ToArray();
+            if (sizesAt.Length == 0)
+                continue;
 
-            for (; items > 0; items--)
+            var source = place.ConstructionMethod switch
             {
-                var item = layout.ReadItemNumber(reader);
-                var sizesAt = kinds.Where(sizeAt => composed.Contains((item, sizeAt))).ToArray();
-                var method = layout.ReadConstructionMethod(reader);
-                reader.Skip(2);
-                var start = HeifLocationLayout.ReadSized(reader, layout.BaseSize);
-                var extents = reader.GetUInt16();
-                if (sizesAt.Length == 0)
-                {
-                    reader.Skip((long)extents * layout.ExtentLength);
-                    continue;
-                }
-
-                var source = method switch
-                {
-                    0 => file,
-                    1 when itemData is [var only] => only,
-                    _ => throw Unreadable(),
-                };
-                var header = ReadHeader(reader, layout, extents, start, source);
-                foreach (var sizeAt in sizesAt)
-                    largest = Math.Max(largest, Canvas(header, sizeAt));
-            }
+                0 => file,
+                1 when itemData is [var only] => only,
+                _ => throw Unreadable(),
+            };
+            var header = ReadHeader(place, source);
+            foreach (var sizeAt in sizesAt)
+                largest = Math.Max(largest, Canvas(header, sizeAt));
         }
 
         return largest;
     }
 
-    private static HashSet<(uint Id, int SizeAt)> ComposedItems(ReadOnlySpan<byte> meta)
+    private static HashSet<(uint Id, int SizeAt)> ComposedItems(HeifItemTable table)
     {
         var composed = new HashSet<(uint Id, int SizeAt)>();
-        foreach (var item in HeifItemList.Read(meta))
+        foreach (var item in table.Items)
         {
             if (item?.Type == "grid")
                 composed.Add((item.Id, gridSizeAt));
@@ -95,15 +79,11 @@ internal static class HeifCanvasSize
         return composed;
     }
 
-    private static byte[] ReadHeader(
-        SequentialByteArrayReader reader, HeifLocationLayout layout, int extents, ulong start, ReadOnlySpan<byte> source)
+    private static byte[] ReadHeader(HeifItemPlace place, ReadOnlySpan<byte> source)
     {
         var header = new List<byte>();
-        for (; extents > 0; extents--)
+        foreach (var (offset, length) in place.Extents())
         {
-            reader.Skip(layout.IndexSize);
-            var offset = (UInt128)start + HeifLocationLayout.ReadSized(reader, layout.OffsetSize);
-            var length = HeifLocationLayout.ReadSized(reader, layout.LengthSize);
             if (length == 0 || offset + length > (ulong)source.Length)
                 throw Unreadable();
             header.AddRange(source.Slice((int)offset, (int)Math.Min(length, longestHeader)));

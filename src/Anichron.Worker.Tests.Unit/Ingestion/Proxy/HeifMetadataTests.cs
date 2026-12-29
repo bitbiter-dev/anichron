@@ -41,14 +41,32 @@ public sealed class HeifMetadataTests
         heif.Should().Equal(Heif(0, Entry(2, "Exif")));
     }
 
+    [Fact]
+    public void Strip_EntryThatNamesNoTypeOrBoxOfAnotherKind_StaysAsItWas()
+    {
+        var heif = Heif(0, Entry(1, "Exif"), Box("free", Entry(2, "Exif")[8..]));
+
+        HeifMetadata.Strip(heif).File.Should().BeSameAs(heif);
+    }
+
+    [Fact]
+    public void Strip_SeveralMetaBoxes_HidesTheItemsOfEach()
+        => HeifMetadata.Strip([.. Heif(0, Entry(2, "Exif")), .. Heif(1, Entry(3, "mime"))]).File
+            .Should().Equal([.. Heif(0, Entry(2, "skip")), .. Heif(1, Entry(3, "skip"))]);
+
     [Theory]
     [InlineData("")]
     [InlineData("00000000")]
     [InlineData("02")]
-    public void Strip_ListOrEntryTooShortForAType_HidesNothing(string content)
-    {
-        var heif = Box("meta", new byte[4], Box("iinf", Hex(content)), Box("iinf", new byte[6], Box("infe", Hex(content))));
+    public void Strip_ListTooShortForItsCount_IsRefused(string content) => ShouldBeCutShort(Box("iinf", Hex(content)));
 
-        HeifMetadata.Strip(heif).File.Should().BeSameAs(heif);
-    }
+    [Theory]
+    [InlineData("")]
+    [InlineData("02000000 0001 0000 457869")]
+    [InlineData("03000000 00000001 0000 457869")]
+    public void Strip_EntryTooShortForAType_IsRefused(string content) => ShouldBeCutShort(Box("iinf", new byte[6], Box("infe", Hex(content))));
+
+    private static void ShouldBeCutShort(byte[] list)
+        => FluentActions.Invoking(() => HeifMetadata.Strip(Box("meta", new byte[4], list)))
+            .Should().Throw<UnreadableImageException>().WithMessage("A HEIF's list of its items is cut short.");
 }

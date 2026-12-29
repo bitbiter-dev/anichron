@@ -15,7 +15,7 @@ mkdir -p "$work/bin" "$work/reports" "$work/tmp"
 cat >"$work/bin/dotnet" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  build) exit 0 ;;
+  build | --version) exit 0 ;;
   */Anichron.Tools.dll)
     shift
     echo "tools $*" >>"$FAKE_CALLS"
