@@ -18,12 +18,19 @@ function keepFromReactAria(event: SyntheticEvent) {
 export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement | null>) {
   const held = useRef<Held>(undefined);
 
-  function end(event: PointerEvent) {
-    const last = held.current;
-    if (last?.pointerId !== event.pointerId) return false;
+  const heldBy = (event: PointerEvent) =>
+    held.current?.pointerId === event.pointerId ? held.current : undefined;
+
+  function release({ dragging }: Held) {
     held.current = undefined;
-    if (last.dragging) state.setThumbDragging(0, false);
-    return true;
+    if (dragging) state.setThumbDragging(0, false);
+  }
+
+  function undo(event: PointerEvent) {
+    const last = heldBy(event);
+    if (!last) return;
+    state.setThumbPercent(0, last.percent);
+    release(last);
   }
 
   return {
@@ -47,8 +54,8 @@ export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement
       };
     },
     onPointerMove: (event: PointerEvent) => {
-      const current = held.current;
-      if (current?.pointerId !== event.pointerId) return;
+      const current = heldBy(event);
+      if (!current) return;
       const dx = event.clientX - current.x;
       if (!current.dragging) {
         const axis = axisOf(dx, event.clientY - current.y);
@@ -60,8 +67,12 @@ export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement
       state.setThumbPercent(0, current.percent + dx / current.width);
     },
     onPointerUp: (event: PointerEvent) => {
-      if (end(event)) state.setFocusedThumb(0);
+      const last = heldBy(event);
+      if (!last) return;
+      release(last);
+      state.setFocusedThumb(0);
     },
-    onPointerCancel: end,
+    onPointerCancel: undo,
+    onLostPointerCapture: undo,
   };
 }

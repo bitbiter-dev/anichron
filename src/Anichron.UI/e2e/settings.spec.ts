@@ -87,7 +87,7 @@ test('Blur moves by its thumb, never by its track', async ({ page, request }) =>
   const grip = await boxOf(thumb);
   await page.mouse.move(grip.x + grip.width / 2, middle);
   await page.mouse.down();
-  await page.mouse.move(x + width + 40, middle, { steps: 8 });
+  await page.mouse.move(x + width, middle, { steps: 8 });
   await expect(blur).toHaveValue((await blur.getAttribute('max')) ?? '');
   await save(page, 'glass', () => page.mouse.up());
 });

@@ -1072,18 +1072,24 @@ describe('the glass row', () => {
       expect(slider('Blur')).not.toHaveFocus();
     });
 
-    it('saves where the thumb is when the browser ends a drag', async () => {
+    it.each([
+      ['takes the touch for scrolling', fireEvent.pointerCancel],
+      ['loses the pointer', fireEvent.lostPointerCapture],
+    ])('goes back to where a drag began when the browser %s', async (_, interrupt) => {
       const saved = await openGlass();
       const thumb = thumbOf('Blur');
 
       fireEvent.pointerDown(thumb, at(120));
       fireEvent.pointerMove(thumb, at(150));
-      fireEvent.pointerCancel(thumb, at(150));
+      interrupt(thumb, at(150));
 
       expect(thumb).not.toHaveAttribute('data-dragging');
-      await waitFor(() => {
-        expect(saved).toEqual([{ blur: 13, opacity: 0.3 }]);
-      });
+      expect(slider('Blur')).toHaveValue('10');
+      expect(chrome('--glass-blur')).toBe('10px');
+      await advance(0);
+      expect(saved).not.toContainEqual({ blur: 13, opacity: 0.3 });
+      fireEvent.pointerMove(thumb, at(200));
+      expect(slider('Blur')).toHaveValue('10');
     });
 
     it('focuses on a press of the thumb, and saves nothing', async () => {

@@ -79,7 +79,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A burst's frames are a history entry of the story's route, its `burst` search param, which the story follows (`frames-entry.ts`). They close by the rule with the story as parent. Entering the route drops the param (`dropFrames`), and so does a forward to a burst the story has moved past.
 - A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
-- **One finger at a time:** in a Viewer, on a list one can select in, on a swipe row and on Home's thumbnail links, no other finger counts while the first is down (`src/shared/first-finger.ts`).
+- **One finger at a time:** in a Viewer, on a list one can select in, on a swipe row and on Home's thumbnail links, no other finger counts while the first is down (`src/shared/first-finger.ts`). A slider's thumb follows only the finger that took it.
 - **A long press** selects no text, lifts no link or picture to drag, and shows no preview, callout or menu, except in text fields and `pre`: `src/app/base.css`, guarded by `selection` in `eslint.config.js`. Android's touch menu is stopped outside them in `src/app/long-press.ts`; a mouse keeps its own.
 
 ## Motion and focus
@@ -179,7 +179,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.
 - Sliders (`Slider.tsx`): a labelled React Aria slider with its value beside the label, controlled: it reports every step and, apart, the release.
-  - A pointer moves it only by a sideways drag of its thumb (`use-thumb-drag.ts`); the track takes none, and a swipe up or down scrolls the page. The keys and screen readers go through React Aria's input.
+  - A pointer moves it only by a sideways drag of its thumb (`use-thumb-drag.ts`); the track takes none, and a swipe up or down scrolls the page. A drag the browser cancels goes back to where it began. The keys and screen readers go through React Aria's input.
 - The glass preview (`GlassPreview.tsx`): the pill, its knob and a toast over a bundled sample picture, in the live glass.
 - Skeletons (`Skeleton.tsx`): an `aria-hidden` block in the `skeleton` colour. A screen composes its own skeleton beside the view it stands in for, and marks the region it fills `aria-busy`.
 - Each component ships with its first caller.
