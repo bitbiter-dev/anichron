@@ -481,10 +481,38 @@ public sealed class MetadataExtractionMiddlewareTests
         => (await ExtractVideoAsync(QuickTimeWith(MovieHeader(1000, uint.MaxValue - 1)))).Description.DurationInSeconds.Should().Be(4_294_967);
 
     [Theory]
-    [InlineData(0u, 4000u)]
-    [InlineData(uint.MaxValue, uint.MaxValue)]
-    public async Task InvokeAsync_MovieHeaderWith64BitTimes_WhichTheReaderMisreads_StoresNoDurationAsync(uint durationHigh, uint durationLow)
-        => (await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(1000, durationHigh, durationLow)))).Description.DurationInSeconds.Should().BeNull();
+    [InlineData(0u, 4000u, 4)]
+    [InlineData(1u, 0u, 4_294_967)]
+    [InlineData(0u, uint.MaxValue, 4_294_967)]
+    [InlineData(500u, 0u, null)]
+    [InlineData(uint.MaxValue, uint.MaxValue, null)]
+    public async Task InvokeAsync_MovieHeaderWith64BitTimes_StoresItsDateAndItsDurationIfKnownAsync(uint durationHigh, uint durationLow, int? seconds)
+    {
+        var extracted = await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(1000, durationHigh, durationLow)));
+
+        extracted.Recorded.Should().Be(new RecordedDate.Moment(Instant.FromUtc(2026, 10, 30, 6, 10, 41)));
+        extracted.Description.DurationInSeconds.Should().Be(seconds);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_64BitUnknownLengthInTheFinestTimeScale_StoresNoDurationAsync()
+        => (await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(uint.MaxValue, uint.MaxValue, uint.MaxValue)))).Description.DurationInSeconds.Should().BeNull();
+
+    [Fact]
+    public async Task InvokeAsync_MovieHeaderCreatedAtTheLatestTimeThatCounts_StoresItAsync()
+        => (await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(1000, 0, 4000, createdHigh: 32, createdLow: 0))))
+            .Recorded.Should().Be(new RecordedDate.Moment(Instant.FromUtc(6259, 4, 7, 15, 4, 32)));
+
+    [Theory]
+    [InlineData(32u)]
+    [InlineData(uint.MaxValue)]
+    public async Task InvokeAsync_MovieHeaderCreatedThousandsOfYearsAhead_IsUndatedAndKeepsItsDurationAsync(uint createdHigh)
+    {
+        var extracted = await ExtractVideoAsync(QuickTimeWith(LongMovieHeader(1000, 0, 4000, createdHigh)));
+
+        extracted.Recorded.Should().BeNull();
+        extracted.Description.DurationInSeconds.Should().Be(4);
+    }
 
     // ==========================================================================
     // Broken files

@@ -1238,6 +1238,9 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         code.Should().Be(Dispatched.SignalCode);
         error.ToString().Should().Be("mutation-changed: stopped by a signal\n");
+        var temporary = StrykerRuns.Should().ContainSingle().Which.Temporary;
+        temporary.Should().NotBeNull();
+        Directory.Exists(Path.GetDirectoryName(temporary)).Should().BeFalse();
     }
 
     [Fact]

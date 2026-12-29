@@ -1,11 +1,15 @@
 using Anichron.Testing.Files;
+using Anichron.Tools.Dod;
 using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.Verification;
+using System.Text.RegularExpressions;
+using Check = Anichron.Tools.Verification.Check;
+using DefinitionCheck = Anichron.Tools.Dod.Check;
 
 namespace Anichron.Tools.Tests.Unit.Verification;
 
 /// <summary><c>scripts/verification.json</c> against the repository it describes.</summary>
-public sealed class VerificationTableOfTheRepositoryTests
+public sealed partial class VerificationTableOfTheRepositoryTests
 {
     private static string TableFile => RepositoryFile.Find(VerificationTable.File);
 
@@ -24,6 +28,21 @@ public sealed class VerificationTableOfTheRepositoryTests
     }
 
     [Fact]
+    public async Task EveryFileTheDefinitionOfDoneCheckReads_SelectsIt()
+    {
+        await using var runner = new BoundedRunner();
+        var files = await new GitCli(runner, Root, TextWriter.Null).TrackedAsync(".", TestContext.Current.CancellationToken);
+        var triggers = TriggerTable.Parse(
+            await File.ReadAllTextAsync(Path.Combine(Root, Definition.TriggersPath), TestContext.Current.CancellationToken));
+
+        var read = files.Where(file => triggers.InArea(DefinitionCheck.Gate, file) && !triggers.IgnoresLines(file)).ToList();
+
+        read.Should().Contain("src/Anichron.UI/eslint.config.js");
+        read.Where(file => !Table.Select([file]).Checks.Any(check => check.Name == "dod"))
+            .Should().BeEmpty("scripts/dod.sh check reads each, so {0} selects dod for it", VerificationTable.File);
+    }
+
+    [Fact]
     public void EveryNamedTestProject_IsAUnitTestProject()
         => Table.Areas.SelectMany(area => area.Tests).Except([UnitTests.All, UnitTests.Dependents])
             .Should().BeSubsetOf(ProjectReferences.UnitTests(Path.Combine(Root, "src")));
@@ -31,6 +50,28 @@ public sealed class VerificationTableOfTheRepositoryTests
     [Fact]
     public void TheWholeRun_HoldsNoHeavyCheck()
         => Table.Areas.SelectMany(area => area.Checks).Select(name => Table.Named(name).Slot).Should().NotContain([Slot.Heavy, Slot.Own]);
+
+    /// <summary>A build writes all of <c>src/.artifacts</c>, so no check that reads it runs beside one.</summary>
+    [Fact]
+    public void EveryCheckOfTheWholeRunThatReadsTheBuildOutput_WaitsForTheBuild()
+    {
+        string[] picked = [.. Table.Areas.SelectMany(area => area.Checks), UnitTests.Check];
+        var readers = Table.Checks.Where(check => picked.Contains(check.Name) && check.Name != "build" && RunsDotnet(check)).ToList();
+
+        readers.Select(check => check.Name).Should().BeEquivalentTo("mutation-setup", "test", "schema", "openapi", "format", "script-tests");
+        readers.Should().OnlyContain(check => check.Earlier.Contains("build"));
+    }
+
+    /// <summary>Whether a check runs <c>dotnet</c> on the projects: itself, by its script, or by the scripts it tests.</summary>
+    /// <param name="check">The check.</param>
+    private static bool RunsDotnet(Check check)
+        => check.Command[0] == "dotnet" || check.Name == "script-tests" || (check.Command[0].StartsWith("scripts/", StringComparison.Ordinal) && ScriptRunsDotnet(check.Command[0]));
+
+    private static bool ScriptRunsDotnet(string script)
+        => File.ReadLines(Path.Combine(Root, script)).Any(line => !line.StartsWith('#') && DotnetCall().IsMatch(line));
+
+    [GeneratedRegex(@"\bdotnet (build|msbuild|run|ef|test|format|restore)\b|\bmutation-targets\.sh\b")]
+    private static partial Regex DotnetCall();
 
     [Fact]
     public void OnlyTheE2ETests_GetAStack_InTheHeavySlot()
@@ -49,8 +90,8 @@ public sealed class VerificationTableOfTheRepositoryTests
 
     [Theory]
     [InlineData("src/Anichron.Core/Domain/User.cs", "mutation-setup", "build", "test", "schema", "openapi", "format")]
-    [InlineData("src/Anichron.Tools/Lines.cs", "mutation-setup", "build", "test", "format")]
-    [InlineData("src/Directory.Build.props", "build", "test", "schema", "openapi", "format", "script-tests")]
+    [InlineData("src/Anichron.Tools/Lines.cs", "dod", "mutation-setup", "build", "test", "format")]
+    [InlineData("src/Directory.Build.props", "dod", "build", "test", "schema", "openapi", "format", "script-tests")]
     [InlineData("LICENSE")]
     [InlineData("docs/architecture/ingestion.md", "docs", "dod")]
     public void AFile_SelectsWhatJudgesIt(string file, params string[] checks)

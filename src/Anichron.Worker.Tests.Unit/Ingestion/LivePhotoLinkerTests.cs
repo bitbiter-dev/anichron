@@ -119,6 +119,19 @@ public sealed class LivePhotoLinkerTests
             .Which.Should().BeOfType<LivePhotoPairItem>();
     }
 
+    [Theory]
+    [InlineData("clip.HEIC", new[] { "clip.mov", "clip.MOV" }, "clip.MOV")]
+    [InlineData("clip.HEIC", new[] { "clip.MOV", "clip.mov" }, "clip.MOV")]
+    [InlineData("clip.HEIC", new[] { "CLIP.MOV", "clip.mov" }, "clip.mov")]
+    [InlineData("clip.HEIC", new[] { "Clip.MOV", "CLIP.MOV" }, "CLIP.MOV")]
+    public void Link_VideosThatDifferOnlyInCase_PairsOneByAFixedRuleAndClaimsNoOther(string photo, string[] videos, string paired)
+    {
+        var result = MakeLinker().Link(["/data/" + photo, .. videos.Select(video => "/data/" + video)], "/data");
+
+        result.Items.Should().ContainSingle().Which.Should().BeOfType<LivePhotoPairItem>().Which.MovAbsolutePath.Should().Be("/data/" + paired);
+        result.ClaimedPaths.Should().BeEquivalentTo("/data/" + photo, "/data/" + paired);
+    }
+
     // ==========================================================================
     // Empty / non-HEIC files
     // ==========================================================================
