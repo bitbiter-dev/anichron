@@ -89,7 +89,7 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
 
     public TimeSpan? JumpOnPending { get; set; }
 
-    public List<RequiredCheck> Checks { get; } = [new("CI gate", "pass"), new("CodeQL", "pass")];
+    public List<RequiredCheck> Checks { get; } = [new("CI gate", "pass"), new("CodeQL", "skipping")];
 
     /// <summary>What <c>pr checks</c> reports while a run goes on: a neutral CodeQL, and no gate before its job starts.</summary>
     public IReadOnlyList<RequiredCheck> ChecksWhileRunning { get; set; } = [new("CodeQL", "skipping")];
@@ -97,6 +97,9 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     public bool NoChecksYet { get; set; }
 
     public int? RunListFailures { get; set; }
+
+    /// <summary>The run GitHub refuses to show.</summary>
+    public long? RefusedRunView { get; set; }
 
     public string FailureMessage { get; set; } = "error connecting to api.github.com";
 
@@ -169,12 +172,12 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
         };
     }
 
-    /// <summary>A head whose required checks passed, and <paramref name="extra"/>.</summary>
+    /// <summary>A head whose required checks passed, its CodeQL one neutral, and <paramref name="extra"/>.</summary>
     /// <param name="extra">More required checks.</param>
     public void Passed(params RequiredCheck[] extra)
     {
         HeadChecks.Clear();
-        HeadChecks.AddRange([new("CI gate", "pass"), new("CodeQL", "pass"), .. extra]);
+        HeadChecks.AddRange([new("CI gate", "pass"), new("CodeQL", "skipping"), .. extra]);
     }
 
     public async Task<IReadOnlyList<OpenPullRequest>> OpenPullRequestsAsync(string branch, CancellationToken ct)
@@ -290,6 +293,8 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         await CallAsync("run view", ct);
         events.Add($"run {id}");
+        if (id == RefusedRunView)
+            throw new GitHubException("run view", "HTTP 403: Forbidden", false);
         var run = ViewRun(id);
         lastViewed[Runs.Concat(RunsLater).Concat(DraftRuns).First(runs => runs.Value.Exists(summary => summary.DatabaseId == id)).Key] = run;
         return run;
@@ -333,8 +338,10 @@ internal sealed class FakeGitHub(FakeGit git, Timeline timeline, List<string> ev
     {
         if (lastViewed.Count == 0)
             return [.. HeadChecks];
-        if (lastViewed.Values.FirstOrDefault(run => run.Conclusion != "success") is { } unfinished)
-            return unfinished.Conclusion is null ? ChecksWhileRunning : [new("CI gate", "fail")];
+        if (lastViewed.Values.Any(run => run.Conclusion is null))
+            return ChecksWhileRunning;
+        if (lastViewed.GetValueOrDefault("ci.yml") is { Conclusion: not "success" })
+            return [new("CI gate", "fail"), new("CodeQL", "skipping")];
         if (NoChecksYet)
         {
             NoChecksYet = false;
