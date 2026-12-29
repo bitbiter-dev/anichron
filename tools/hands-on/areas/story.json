@@ -25,7 +25,7 @@
       ]
     },
     {
-      "do": "Hold a photo in a story, then release it, and do the same with a burst.",
+      "do": "Hold a photo in a story, then release it, and do the same with a burst's cover in the story.",
       "refs": ["#535", "#626"],
       "checks": [
         { "id": "story.hold-pauses", "see": "While held it pauses and the controls hide." },
