@@ -192,7 +192,18 @@
       "tests": ["Anichron.Infrastructure.Tests.Unit"]
     },
     { "name": "UI mutation scope", "paths": ["^docs/adr/0014-"], "checks": ["ui-mutation-setup"] },
-    { "name": "what the Definition of Done check reads", "paths": ["^\\.claude/docs/dod-triggers\\.json$", "^src/Anichron\\.Tools/Dod/", "^\\.github/workflows/", "^\\.husky/"], "checks": ["dod"] },
+    {
+      "name": "what the Definition of Done check reads",
+      "paths": [
+        "^\\.claude/docs/dod-triggers\\.json$",
+        "^\\.(github/(workflows|actions)|husky)/",
+        "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
+        "^src/Anichron\\.(Tools(\\.Tests\\.Unit)?|Architecture\\.Tests\\.Unit)/",
+        "^src/Anichron\\.UI/(lint|stryker|patches)/",
+        "^src/Anichron\\.UI/[^/]+\\.(js|cjs|json)$"
+      ],
+      "checks": ["dod"]
+    },
     {
       "name": "scripts",
       "paths": ["^scripts/"],
