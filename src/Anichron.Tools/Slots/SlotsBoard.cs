@@ -9,25 +9,15 @@ namespace Anichron.Tools.Slots;
 /// <param name="Runs">Its runs, first to last.</param>
 internal sealed record LockState(MachineLock Lock, IReadOnlyList<QueuedRun> Runs)
 {
-    /// <summary>The slots of the clone's own runner and its runs, counted with the lock's; <c>null</c> without one.</summary>
-    public LockState? Remote { get; init; }
-
-    public int Slots => Lock.Slots + (Remote?.Slots ?? 0);
-
-    /// <summary>The runs on the board, each with where it runs or can: those that hold a slot, then those that wait, the runner's in the order it serves them.</summary>
+    /// <summary>
+    /// The queue of the clone's own runner, whose tickets stay in arrival order: the runs that hold a slot, then those
+    /// that wait, in the order of <see cref="TurnOrder"/>, then those that say nothing about themselves.
+    /// </summary>
     /// <param name="now">The time.</param>
-    public IReadOnlyList<(QueuedRun Run, string Where)> Rows(DateTimeOffset now)
-        => Remote is null
-            ? [.. Runs.Select(run => (run, ""))]
-            : [.. Runs.Select(run => (Run: run, Where: "this machine")).Concat(InOrder(Remote.Runs, now).Select(run => (Run: run, Where: run.Holds ? "remote" : "either"))).OrderBy(row => !row.Run.Holds)];
-
-    /// <summary><paramref name="runs"/> in the order of <see cref="TurnOrder"/>, then those that say nothing about themselves.</summary>
-    /// <param name="runs">The runs.</param>
-    /// <param name="now">The time.</param>
-    private static IEnumerable<QueuedRun> InOrder(IReadOnlyList<QueuedRun> runs, DateTimeOffset now)
+    public LockState AsServed(DateTimeOffset now)
     {
-        List<Turn> order = [.. TurnOrder.Sort(runs.Select(run => run.Turn).OfType<Turn>(), now)];
-        return runs.OrderBy(run => run.Turn is { } turn ? order.IndexOf(turn) : order.Count);
+        List<Turn> order = [.. TurnOrder.Sort(Runs.Select(run => run.Turn).OfType<Turn>(), now)];
+        return this with { Runs = [.. Runs.OrderBy(run => !run.Holds).ThenBy(run => run.Turn is { } turn ? order.IndexOf(turn) : order.Count)] };
     }
 }
 
@@ -43,23 +33,22 @@ internal static partial class SlotsBoard
     /// <param name="ink">Colours it.</param>
     public static IEnumerable<Row> Of(IReadOnlyList<LockState> locks, DateTimeOffset now, Ink ink)
     {
-        var runs = locks.SelectMany(state => state.Rows(now)).Select(row => row.Run).ToList();
+        var runs = locks.SelectMany(state => state.Runs).ToList();
         var command = runs.Select(run => StepOrCommand(run).Length).DefaultIfEmpty().Max();
         var worktree = runs.Select(run => Worktree(run).Length).DefaultIfEmpty().Max();
         return locks.SelectMany((state, index) => (IEnumerable<Row>)[
             .. Enumerable.Repeat(Row.Blank, Math.Min(index, 1)),
-            new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state, now)),
-            .. state.Rows(now).Select(row => new Row(
-                row.Run.Holds ? $"  {ink.Good("●")} " : $"  {ink.Dim("○")} ",
-                string.Join("  ", [StepOrCommand(row.Run).PadRight(command), Worktree(row.Run).PadRight(worktree), .. Notes(row.Run, row.Where, now)]).TrimEnd())),
+            new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state)),
+            .. state.Runs.Select(run => new Row(
+                run.Holds ? $"  {ink.Good("●")} " : $"  {ink.Dim("○")} ",
+                string.Join("  ", [StepOrCommand(run).PadRight(command), Worktree(run).PadRight(worktree), .. Notes(run, now)]).TrimEnd())),
         ]);
     }
 
-    private static string Counts(LockState state, DateTimeOffset now)
+    private static string Counts(LockState state)
     {
-        var rows = state.Rows(now);
-        var held = rows.Count(row => row.Run.Holds);
-        return $"{held} of {state.Slots} in use, {rows.Count - held} waiting";
+        var held = state.Runs.Count(run => run.Holds);
+        return $"{held} of {state.Lock.Slots} in use, {state.Runs.Count - held} waiting";
     }
 
     /// <summary>The step a run is at, or else the start of its command, without the directories of its script and its landing.</summary>
@@ -83,8 +72,8 @@ internal static partial class SlotsBoard
         _ => "",
     };
 
-    private static IEnumerable<string> Notes(QueuedRun run, string where, DateTimeOffset now)
-        => new[] { Since(run, now), where, run.Turn is { Labelled: true } ? SkipsQueueLabel.Name : "" }.Where(note => note.Length > 0);
+    private static IEnumerable<string> Notes(QueuedRun run, DateTimeOffset now)
+        => new[] { Since(run, now), run.Turn is { Labelled: true } ? SkipsQueueLabel.Name : "" }.Where(note => note.Length > 0);
 
     private static string Time(TimeSpan time)
         => time < TimeSpan.FromHours(1) ? $"{time.Minutes}m {time.Seconds:00}s" : $"{(int)time.TotalHours}h {time.Minutes:00}m";

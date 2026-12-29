@@ -66,7 +66,8 @@ internal static class SlotsTool
             var remote = await MachineLock.RemoteAsync(git, ct);
             LockState[] locks =
             [
-                await StateAsync(await HeavyLock.LockAsync(git, ct)) with { Remote = remote.Slots == 0 ? null : await StateAsync(remote) },
+                await StateAsync(await HeavyLock.LockAsync(git, ct)),
+                .. remote.Slots == 0 ? Array.Empty<LockState>() : [(await StateAsync(remote)).AsServed(seams.Clock.GetUtcNow())],
                 await StateAsync(await LightLock.LockAsync(git, ct)),
                 await StateAsync(MachineLock.Land),
             ];

@@ -97,24 +97,16 @@ public sealed class SlotsToolTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task WithoutARunnersSlots_NoRunSaysWhereItIs()
-    {
-        Queue("heavy", "verify e2e");
-
-        await RunAsync(TestContext.Current.CancellationToken);
-
-        output.ToString().Should().StartWith("\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e    waiting 0m 00s\n\nLIGHT");
-    }
-
-    [Fact]
-    public async Task ARunnersSlots_AreShownWithTheHeavyOnes_AndItsOwnQueueIsRead()
+    public async Task ARunnersSlots_AreALockOfTheirOwn_AfterTheHeavyOne()
     {
         remoteSlots = "2\n";
+        Queue("heavy", "verify e2e");
         Queue("remote", "mutation");
 
         await RunAsync(TestContext.Current.CancellationToken);
 
-        output.ToString().Should().StartWith("\nHEAVY  0 of 5 in use, 1 waiting\n  ○ mutation    waiting 0m 00s  either\n\nLIGHT");
+        output.ToString().Should().StartWith(
+            "\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e    waiting 0m 00s\n\nREMOTE  0 of 2 in use, 1 waiting\n  ○ mutation      waiting 0m 00s\n\nLIGHT");
     }
 
     [Theory]
