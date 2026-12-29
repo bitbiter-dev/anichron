@@ -53,7 +53,7 @@
   }
 
   [data-rings-hidden] &::after {
-    content: none;
+    box-shadow: none;
   }
 }
 

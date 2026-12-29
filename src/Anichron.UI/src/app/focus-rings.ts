@@ -2,7 +2,7 @@ import { listen } from '../shared/listen';
 
 export function showRingsAfterKeys() {
   const capturing = { capture: true };
-  let keyActs = false;
+  let keyActs: boolean | undefined;
   const hide = (hidden: boolean) => {
     document.documentElement.toggleAttribute('data-rings-hidden', hidden);
   };
