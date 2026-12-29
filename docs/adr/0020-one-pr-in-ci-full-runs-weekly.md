@@ -12,6 +12,7 @@ Status: accepted (decided on #536 and #537)
   - A head passed only when its newest ready CI run and its newest ready CodeQL run both ended in success, besides the required checks.
 - **Required checks:** `CI gate`, `CodeQL` and both `Analyze` jobs of the CodeQL workflow, which the gate's `needs` cannot reach.
 - **Drafts:** a draft PR runs no CI or CodeQL job. Its gate job passes under the name `Draft, no CI`, so a commit has no `CI gate` until its ready run reports one.
+  - The `Analyze` jobs stay a matrix: skipped, it reports under its unexpanded name, which is not a required one.
 - **Master:** a push whose tree passed `CI gate` on its PR only publishes images and the UI mutation baseline.
 - **Full runs:** the full backend and UI sweeps, the quality reports and the badges run weekly. A failed weekly run or master push opens an issue assigned to the maintainer.
 - **Local:** mutation runs locally before landing, under a machine-wide lock. A clean merge of master needs no new run; a resolved conflict in the mutation scope does. The pre-push hook runs only `git lfs pre-push`.
