@@ -140,21 +140,9 @@ public static class ServiceCollectionExtensions
                 .ValidateOnStart();
             services.AddSingleton<IValidateOptions<JwtSettings>, JwtSettingsValidator>();
             services.AddUserWrites(configuration);
-            services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
             services.AddSingleton<IJwtFactory, JwtFactory>();
             services.AddScoped<IAccessTokenCheck, AccessTokenCheck>();
             services.AddScoped<IInviteRepository, EfInviteRepository>();
-            services.AddScoped<IUserStorageConfigRepository, EfUserStorageConfigRepository>();
-            services.AddScoped<IMediaAssetReadRepository, EfMediaAssetReadRepository>();
-            services.AddScoped<IAssetViewReader, EfAssetViewReader>();
-            services.AddScoped<ISoftDeletedAssetReader, EfSoftDeletedAssetReader>();
-            services.AddScoped<IFlashbackReader, EfFlashbackReader>();
-            services.AddScoped<IAssetInteractionWriter, EfAssetInteractionWriter>();
-            services.AddScoped<ISeenDayWriter, EfSeenDayWriter>();
-            services.AddScoped<ILibraryReader, EfLibraryReader>();
-            services.AddScoped<ILibraryVisitWriter, EfLibraryVisitWriter>();
-            services.AddSingleton<IProxyStore, ProxyStore>();
-            services.AddSingleton<IOriginalStore, OriginalStore>();
             // Stryker disable once Statement
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<ILoginResponseFloor>(sp => new LoginResponseFloor(
@@ -165,8 +153,6 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IAdminUserService, AdminUserService>();
             services.AddScoped<IProfileService, ProfileService>();
-            services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
-            services.AddScoped<StorageConfigRowReader>();
 
             services.AddSingleton(provider =>
             {
@@ -181,6 +167,31 @@ public static class ServiceCollectionExtensions
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
             services.AddJwtValidation(JwtBearerDefaults.AuthenticationScheme);
 
+            return services;
+        }
+
+        /// <summary>What a user reads of their library, and writes about it.</summary>
+        public IServiceCollection AddMediaServices()
+        {
+            services.AddSingleton(DateTimeZoneProviders.Tzdb.GetSystemDefault());
+            services.AddScoped<IMediaAssetReadRepository, EfMediaAssetReadRepository>();
+            services.AddScoped<IAssetViewReader, EfAssetViewReader>();
+            services.AddScoped<ISoftDeletedAssetReader, EfSoftDeletedAssetReader>();
+            services.AddScoped<IFlashbackReader, EfFlashbackReader>();
+            services.AddScoped<IAssetInteractionWriter, EfAssetInteractionWriter>();
+            services.AddScoped<ISeenDayWriter, EfSeenDayWriter>();
+            services.AddScoped<ILibraryReader, EfLibraryReader>();
+            services.AddScoped<ILibraryVisitWriter, EfLibraryVisitWriter>();
+            services.AddSingleton<IProxyStore, ProxyStore>();
+            services.AddSingleton<IOriginalStore, OriginalStore>();
+            return services;
+        }
+
+        public IServiceCollection AddStorageConfigServices()
+        {
+            services.AddScoped<IUserStorageConfigRepository, EfUserStorageConfigRepository>();
+            services.AddScoped<IAdminStorageConfigService, AdminStorageConfigService>();
+            services.AddScoped<StorageConfigRowReader>();
             return services;
         }
 

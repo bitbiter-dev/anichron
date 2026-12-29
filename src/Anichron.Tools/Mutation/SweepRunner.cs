@@ -53,7 +53,7 @@ internal sealed record SweepOutcome(int ExitCode, bool Mutated);
 /// <summary>
 /// Runs a plan's unit tests, then <c>scripts/stryker-sweep.sh</c> over each project against its own unit test project,
 /// one after another under the heavy lock, each with a <c>TMPDIR</c> and a report folder of its own. A failing unit
-/// test runs no Stryker.
+/// test runs no Stryker. It deletes the temporary directories once the turns have ended.
 /// </summary>
 /// <param name="scripts">The scripts it runs.</param>
 /// <param name="recorder">Records the run.</param>
@@ -67,6 +67,7 @@ internal sealed class SweepRunner(
     public async Task<SweepOutcome> RunAsync(SweepPlan plan, CancellationToken ct)
     {
         var mutated = false;
+        using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
         var exitCode = await expect(
             token => recorder.RunAsync(
                 plan.MergeBase,
@@ -81,7 +82,6 @@ internal sealed class SweepRunner(
                     }
 
                     mutated = true;
-                    using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
                     var worst = 0;
                     foreach (var sweep in plan.Sweeps)
                         worst = Math.Max(worst, await SweepAsync(plan, sweep, temporary, token));

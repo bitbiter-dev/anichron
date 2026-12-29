@@ -186,10 +186,10 @@ describe('the Workers section', () => {
 
     expect(titleOf('busy@worker')).toHaveClass(
       'motion-safe:animate-pulse',
-      'motion-reduce:text-accent',
+      'motion-reduce:text-accent-on-backdrop',
     );
     expect(titleOf('idle@worker')).not.toHaveClass('motion-safe:animate-pulse');
-    expect(titleOf('idle@worker')).not.toHaveClass('motion-reduce:text-accent');
+    expect(titleOf('idle@worker')).not.toHaveClass('motion-reduce:text-accent-on-backdrop');
   });
 
   it('mutes an Offline Worker', async () => {

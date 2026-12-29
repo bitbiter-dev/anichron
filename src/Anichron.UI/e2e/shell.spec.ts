@@ -1,5 +1,6 @@
 import { expectAccessible } from './accessibility';
-import { createAccount, signInPage } from './accounts';
+import { admin, createAccount, signInPage, webSignIn } from './accounts';
+import { edgesOf, floatingGap, tabPill } from './layout';
 import { surface, surfaceHex } from './surfaces';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
@@ -98,6 +99,49 @@ test('the bottom bar keeps its pill centred, with the return button at its right
     })
     .toEqual({ centred: true, pillCentred: true, atScreenEdge: true, buttonAtEnd: true });
 });
+
+for (const { screen, width, place } of [
+  { screen: 'narrow', width: 393, place: 'at the left edge' },
+  { screen: 'wide', width: 430, place: 'centred' },
+] as const) {
+  test(`three tabs beside the return button are ${place} on a ${screen} screen, and centred without it`, async ({
+    page,
+  }) => {
+    await webSignIn(page.request, admin);
+    await page.setViewportSize({ width, height: 852 });
+    await page.goto('/admin');
+    const bar = page.getByRole('navigation');
+    const back = bar.getByRole('button', { name: text('shell.back') });
+    await expect(bar.getByRole('link')).toHaveCount(3);
+    const pill = () => edgesOf(tabPill(page));
+    const offCentre = async () => {
+      const { left, right } = await pill();
+      return Math.abs(left + right - width);
+    };
+    const centredClears = async () => {
+      const centredRight = (width + (await pill()).width) / 2;
+      return (await edgesOf(back)).left - centredRight > floatingGap;
+    };
+    await expect(back).toHaveCount(0);
+    await expect.poll(offCentre).toBeLessThan(1);
+
+    await page.getByRole('link', { name: text('admin.people.add') }).click();
+    await expect(back).toBeVisible();
+
+    if (place === 'centred') {
+      await expect.poll(centredClears).toBe(true);
+      await expect.poll(offCentre).toBeLessThan(1);
+    } else {
+      await expect.poll(centredClears).toBe(false);
+      await expect.poll(async () => (await pill()).left - (await edgesOf(bar)).left).toBe(0);
+      expect((await edgesOf(back)).left - (await pill()).right).toBeGreaterThanOrEqual(floatingGap);
+    }
+
+    await back.click();
+    await expect(back).toHaveCount(0);
+    await expect.poll(offCentre).toBeLessThan(1);
+  });
+}
 
 test('the bottom bar leaves the screen when Home scrolls down, and is back after a little up', async ({
   page,

@@ -60,6 +60,15 @@ internal static class TurnOrder
     public static IReadOnlyList<Turn> Sort(IEnumerable<Turn> waiting, DateTimeOffset now)
         => [.. waiting.OrderByDescending(turn => turn.Labelled).ThenBy(turn => turn.WorkSince).ThenBy(turn => Rank(turn, now)).ThenBy(turn => turn.Arrived)];
 
+    /// <summary>The runs of <paramref name="expecting"/> between two steps (<see cref="LockQueue.ExpectAsync"/>): no step of theirs is in the queue.</summary>
+    /// <param name="queued">What the live runs in the queue say.</param>
+    /// <param name="expecting">The live expecting runs.</param>
+    public static IEnumerable<Turn> BetweenSteps(IEnumerable<Turn?> queued, IEnumerable<Turn> expecting)
+    {
+        var inStep = queued.Select(turn => turn?.StepOf).ToHashSet();
+        return expecting.Where(run => !inStep.Contains(Ticket.IdOf(run.Owner)));
+    }
+
     /// <summary>The time until a waiting run looks again: <paramref name="poll"/>, or less when its sweep's limit comes first.</summary>
     /// <param name="turn">The run.</param>
     /// <param name="poll">The time between looks.</param>

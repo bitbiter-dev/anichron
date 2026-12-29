@@ -7,7 +7,7 @@ import {
   playsMediaOf,
 } from '../../shared/playback';
 import type { Direction } from '../../shared/ui/shove';
-import type { SequencePress, Step } from '../../shared/viewer';
+import type { PausingPress, SequencePress, Step } from '../../shared/viewer';
 
 const memoryMilliseconds = 5000;
 const loadMilliseconds = 10_000;
@@ -89,6 +89,7 @@ export interface StoryState extends Place, Playing {
 
 export type Story = Record<
   | SequencePress
+  | PausingPress
   | 'nextGroup'
   | 'previousGroup'
   | 'openDetails'
@@ -215,7 +216,7 @@ export function createStory(
       growing,
       turn,
       running: load !== 'loading' && !stopped(),
-      playsMedia: !turn && !hiding && playsMediaOf({ ...playing, held, ended }),
+      playsMedia: !turn && !hiding && playsMediaOf({ ...playing, stopped: held || ended }),
       length: kindInStory(kind).length(load, durationSeconds),
       before: before(place),
       upcoming: upcoming(place),

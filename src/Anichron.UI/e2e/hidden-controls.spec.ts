@@ -1,25 +1,12 @@
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import type { components } from '../src/api/generated/v1';
-import { assetsOfDay, mediaUser, signIn, webSignIn } from './accounts';
+import type { Locator, Page } from '@playwright/test';
+import { mediaUser, webSignIn } from './accounts';
 import { edgesOf, textBounds } from './layout';
 import { germanText } from './locale';
 import { today } from './story';
+import { stubHiddenInSeptember } from './stub-hidden';
 import { type Capture, expect, test } from './test';
 
-type HiddenAssetsPage = components['schemas']['HiddenAssetsPageDto'];
-
 test.use({ locale: 'de-DE', timezoneId: 'UTC', serviceWorkers: 'block' });
-
-async function stubHiddenInSeptember(page: Page, request: APIRequestContext) {
-  const token = await signIn(request, mediaUser.username, mediaUser.password);
-  const items = (await assetsOfDay(request, token)).map((asset) => ({
-    asset,
-    taken: null,
-    hiddenAt: '2025-09-15T09:00:00Z',
-  }));
-  const hidden: HiddenAssetsPage = { items, next: null, total: items.length };
-  await page.route('**/api/v1/assets/hidden*', (route) => route.fulfill({ json: hidden }));
-}
 
 async function textsOverlap(one: Locator, other: Locator) {
   const [a, b] = [await textBounds(one), await textBounds(other)];

@@ -258,7 +258,7 @@ public sealed class E2EStackTests : IAsyncLifetime
     public async Task AStackWhoseCheckoutIsGone_IsRemovedByItsName()
     {
         const string file = "src/docker-compose.e2e.yml";
-        scene.Write($"a, b/{file}");
+        scene.Write("a, b/README.md");
         var there = Path.Combine(scene.Checkout, "a, b");
         scene.Answers[others] = () => ScriptedRunner.Ok(
             $$"""
@@ -301,7 +301,36 @@ public sealed class E2EStackTests : IAsyncLifetime
         (await scene.VerifyAsync("e2e")).Should().Be(0);
 
         ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
-        scene.Log.ToString().Should().Contain("verify: listing the stacks of other checkouts failed, exit 1:\nverify: unknown flag\n");
+        scene.Log.ToString().Should().Contain("verify: listing the stacks of other checkouts failed, exit 1:\nverify: unknown flag\n")
+            .And.NotContain("cannot read the list");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("NAME STATUS\n")]
+    [InlineData(/*lang=json,strict*/ """{"Name": "x"}""")]
+    [InlineData(/*lang=json,strict*/ """[{"Name": "x"}]""")]
+    [InlineData(/*lang=json,strict*/ """[{"Name": "x", "ConfigFiles": null}]""")]
+    public async Task AListItCannotRead_FailsNothing(string listed)
+    {
+        scene.Answers[others] = () => ScriptedRunner.Ok(listed);
+
+        (await scene.VerifyAsync("e2e")).Should().Be(0);
+
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
+        scene.Log.ToString().Should().Contain("verify: cannot read the list of other checkouts' stacks: ");
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[null]")]
+    public async Task AListThatNamesNoStack_RemovesNothing(string listed)
+    {
+        scene.Answers[others] = () => ScriptedRunner.Ok(listed);
+
+        (await scene.VerifyAsync("e2e")).Should().Be(0);
+
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
     }
 
     [Fact]

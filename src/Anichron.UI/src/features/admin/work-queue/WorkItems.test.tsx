@@ -203,7 +203,7 @@ describe('the work queue', () => {
     const icon = within(rowOf('Crawl')).getByRole('img', { name: status });
     expect(icon).toBeVisible();
     expect(within(rowOf('Crawl')).queryByText(status)).toBeNull();
-    expect(toggleOf(rowOf('Crawl'))).not.toHaveClass('text-accent');
+    expect(toggleOf(rowOf('Crawl'))).not.toHaveClass('text-accent-on-backdrop');
     expect(await axeResults(container)).toHaveNoViolations();
   });
 

@@ -4,7 +4,7 @@ using Anichron.Tools.Terminal;
 using System.Runtime.InteropServices;
 
 using var stop = new CancellationTokenSource();
-var signal = new StopSignal(stop);
+var signal = new StopSignal(stop, TimeProvider.System);
 using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal.Handle);
 using var hangUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, signal.Handle);
 using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, signal.Handle);
