@@ -474,6 +474,53 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AFailedJobWithCodeQlPassedAndTheGateNotReported_MakesThePrADraftAndNamesTheJob()
+    {
+        gitHub.StillRunning(3, "Changes", ("E2E — chromium", "failure"));
+        gitHub.ChecksWhileRunning = [new("CodeQL", "pass")];
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        ItStoppedOnTheFailedE2EJob();
+    }
+
+    [Fact]
+    public async Task AFailedJobWhileTheGateOfAnEarlierRunStillShowsPassed_MakesThePrADraft()
+    {
+        gitHub.StillRunning(3, "Changes", ("E2E — chromium", "failure"));
+        gitHub.ChecksWhileRunning = [new("CI gate", "pass"), new("CodeQL", "pass")];
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        ItStoppedOnTheFailedE2EJob();
+    }
+
+    [Fact]
+    public async Task ASignalWhileTheGateOfAnEarlierRunStillShowsPassed_MakesThePrADraftAndCancelsTheRun()
+    {
+        PollEvery(30);
+        gitHub.StillRunning(3, "Changes");
+        gitHub.ChecksWhileRunning = [new("CI gate", "pass"), new("CodeQL", "skipping")];
+        var landing = WatchLandingAsync(timeoutMinutes: 10);
+        await PollsAsync(1);
+        await timeline.ExpectAsync(new TimerArmed(TimeSpan.FromSeconds(30)));
+
+        await signal.CancelAsync();
+
+        (await landing).Should().Be(Dispatched.SignalCode);
+        gitHub.IsDraft.Should().BeTrue();
+        Cancelled.Should().Equal("cancel 3");
+    }
+
+    private void ItStoppedOnTheFailedE2EJob()
+    {
+        gitHub.IsDraft.Should().BeTrue();
+        Cancelled.Should().Equal("cancel 3");
+        Lines.Should().EndWith(
+            "land: not merged, PR #7 is a draft again. CI: failed https://ci/3 (E2E — chromium). CodeQL: success https://ci/4");
+    }
+
+    [Fact]
     public async Task AFailedCodeQlJobWhileCiRuns_StopsAtTheFirstLook()
     {
         gitHub.StillRunning(3, "Changes");
@@ -1073,6 +1120,17 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(0);
 
         events.Should().ContainInOrder("draft", "ready");
+    }
+
+    [Fact]
+    public async Task AHeadWithOnlyOneRequiredCheckReported_IsRunAgain()
+    {
+        git.PushedAlready();
+        gitHub.HeadChecks.Add(new RequiredCheck("CodeQL", "pass"));
+
+        (await LandAsync()).Should().Be(0);
+
+        events.Should().ContainInOrder("draft", "ready", "run 3");
     }
 
     [Fact]

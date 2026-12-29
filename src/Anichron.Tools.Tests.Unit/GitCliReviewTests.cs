@@ -1,5 +1,4 @@
 using Anichron.Tools.Dod;
-using Anichron.Tools.Tests.Unit.Processes;
 
 namespace Anichron.Tools.Tests.Unit;
 
@@ -9,19 +8,18 @@ public sealed class GitCliReviewTests : IAsyncLifetime
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly StringWriter log = new();
-    private readonly BoundedRunner runner = new();
     private GitRepositories repositories = null!;
     private GitCli git = null!;
 
     public async ValueTask InitializeAsync()
     {
         repositories = await GitRepositories.CreateAsync();
-        git = new GitCli(runner, repositories.Worktree, log);
+        git = new GitCli(repositories.Runner, repositories.Worktree, log);
     }
 
     public async ValueTask DisposeAsync()
     {
-        repositories.Dispose();
+        await repositories.DisposeAsync();
         await log.DisposeAsync();
     }
 
@@ -135,7 +133,7 @@ public sealed class GitCliReviewTests : IAsyncLifetime
         await repositories.CommitAsync(repositories.Other, "shared.txt", "theirs\n", "theirs");
         await repositories.GitAsync(repositories.Other, "push", "-q", "origin", "HEAD:master");
         await GitAsync("fetch", "-q", "origin", "master");
-        await runner.RunAsync("git", ["merge", "-q", "origin/master"], repositories.Worktree, Ct);
+        await repositories.Runner.RunAsync("git", ["merge", "-q", "origin/master"], repositories.Worktree, Ct);
         var resolved = await repositories.CommitAsync(repositories.Worktree, "shared.txt", "both\n", "resolved");
 
         FileDiff.Parse(await git.CommitDiffAsync(resolved, Ct)).Select(file => file.Path).Should().Equal("shared.txt");
