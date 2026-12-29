@@ -636,6 +636,19 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ACancelledRunBeforeTheOtherIsListed_CancelsThatOneOnceItIs()
+    {
+        gitHub.RunViews[3] = Run(3, "cancelled", "Changes", "success", "2026-11-13T10:00:03Z");
+        gitHub.Runs["codeql.yml"].Clear();
+        ListLate(int.MaxValue, 4);
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(1);
+
+        Cancelled.Should().Equal("cancel 6");
+        Output.Should().Contain("CI: cancelled https://ci/3. CodeQL: unfinished no-run");
+    }
+
+    [Fact]
     public async Task AFailedRunBesideACancelledOne_IsStillAFailedJob()
     {
         gitHub.RunViews[4] = Run(4, "cancelled", "Analyze (C#)", "success", "2026-11-13T10:00:04Z");
