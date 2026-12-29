@@ -538,6 +538,7 @@ public sealed class MetadataExtractionMiddlewareTests
     [InlineData("iphone-4732.heic", 20, MediaType.Image)]
     [InlineData("iphone-4732.heic", 4000, MediaType.Image)]
     [InlineData("iphone-4732.heic", 1_258_027, MediaType.Image)]
+    [InlineData("exif-image.png", 60, MediaType.Image)]
     [InlineData("exif-clip.mp4", 1600, MediaType.Video)]
     [InlineData("apple-creationdate.mov", 100, MediaType.Video)]
     [InlineData("apple-creationdate.mov", 8000, MediaType.Video)]

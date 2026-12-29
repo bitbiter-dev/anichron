@@ -1,5 +1,6 @@
 using Anichron.Core.Domain;
 using Anichron.Worker.Ingestion.Proxy;
+using MetadataExtractor;
 using MetadataExtractor.Formats.Avi;
 using MetadataExtractor.Formats.Bmp;
 using MetadataExtractor.Formats.Gif;
@@ -58,12 +59,12 @@ internal static class MediaMetadata
     {
         List<Directory> directories = [];
         var length = new AviDirectory();
-        new RiffReader().ProcessRiff(new SequentialStreamReader(stream), new AviChunks(new AviRiffHandler(directories), length));
-        return [.. directories, length];
+        new RiffReader().ProcessRiff(new HeldPartsReader(stream), new AviChunks(new AviRiffHandler(directories), length));
+        return length.IsEmpty ? directories : [.. directories, length];
     }
 
     private static void ReadWebp(Stream stream, PictureDirectories picture)
-        => new RiffReader().ProcessRiff(new SequentialStreamReader(stream), new WebpChunks(picture));
+        => new RiffReader().ProcessRiff(new HeldPartsReader(stream), new WebpChunks(picture));
 
     private static void ReadBmp(Stream stream, PictureDirectories picture)
         => picture.Add(new BmpReader().Extract(Start(stream, largestBmpHeaderLength)).OfType<BmpHeaderDirectory>());
@@ -108,7 +109,7 @@ internal static class MediaMetadata
             [PngMetadata.RawProfile + "APP1"] = AddExifProfile,
         };
         var types = new[] { PngChunkType.IHDR, PngChunkType.eXIf, PngChunkType.iTXt, PngChunkType.zTXt };
-        foreach (var chunk in new PngChunkReader().Extract(new SequentialStreamReader(stream), types))
+        foreach (var chunk in new PngChunkReader().Extract(new HeldPartsReader(stream), types))
         {
             if (chunk.ChunkType == PngChunkType.IHDR)
                 picture.Add([PngSize(new PngHeader(chunk.Bytes))]);
@@ -165,6 +166,40 @@ internal static class MediaMetadata
         directory.Set(HeicImagePropertiesDirectory.TagImageWidth, size.Width);
         directory.Set(HeicImagePropertiesDirectory.TagImageHeight, size.Height);
         return directory;
+    }
+
+    /// <summary>Reads a file from front to back, and refuses a part that would end after the file before it takes memory for it.</summary>
+    /// <param name="stream">The file.</param>
+    /// <param name="isMotorolaByteOrder">The byte order.</param>
+    private sealed class HeldPartsReader(Stream stream, bool isMotorolaByteOrder = true) : SequentialStreamReader(stream, isMotorolaByteOrder)
+    {
+        private readonly Stream file = stream;
+
+        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new HeldPartsReader(file, isMotorolaByteOrder);
+
+        public override byte[] GetBytes(int count)
+        {
+            EnsureHeld(count);
+            return base.GetBytes(count);
+        }
+
+        public override void GetBytes(Span<byte> bytes)
+        {
+            EnsureHeld(bytes.Length);
+            base.GetBytes(bytes);
+        }
+
+        public override void Skip(long n)
+        {
+            EnsureHeld(n);
+            base.Skip(n);
+        }
+
+        private void EnsureHeld(long count)
+        {
+            if (IsCloserToEnd(count))
+                throw new ImageProcessingException($"A part of {count} bytes ends after the file.");
+        }
     }
 
     /// <summary>Passes on an AVI's chunks except its stream headers, whose length the library's reader gets wrong from an

@@ -5,7 +5,8 @@ namespace Anichron.Worker.Ingestion.Proxy;
 /// The bytes gone through in every strip or tile, those that share their bytes included; for a JPEG the pixels decoded when they are more.
 /// </param>
 /// <param name="LargestFrame">The pixels of the largest JPEG, which libjpeg can hold whole however small its strip is.</param>
-internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
+/// <param name="CoefficientBytes">The most libjpeg holds of one JPEG beside its pixels (<see cref="JpegScans.CoefficientBytes"/>).</param>
+internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame = 0, ulong CoefficientBytes = 0)
 {
     private const ulong oldStyleJpeg = 6;
     private const ulong jpeg = 7;
@@ -19,8 +20,8 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
     public static TiffWork Of(ReadOnlySpan<byte> tiff) => TiffDirectory.First(tiff, TiffDirectory.Compression) switch
     {
         jpeg => OfJpegs(tiff),
-        oldStyleJpeg => new(OfOldStyleJpeg(tiff), 0),
-        _ => new(OfBytes(tiff), 0),
+        oldStyleJpeg => new(OfOldStyleJpeg(tiff)),
+        _ => new(OfBytes(tiff)),
     };
 
     /// <summary>The bytes of the strips or tiles as far as the file holds them. One without a length counts none: libtiff refuses it, unless it is its plane's only one.</summary>
@@ -42,6 +43,7 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
         var read = 0L;
         UInt128 work = 0;
         var largest = 0ul;
+        var coefficients = 0ul;
         while (blocks.TryTake(out var offset, out var length))
         {
             var block = Block(tiff, offset, length);
@@ -56,12 +58,13 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame)
                     throw new UnreadableImageException("The JPEGs in the TIFF overlap: together they are longer than the file.");
                 blockWork = known[(offset, length)] = Math.Max(scans.Pixels, (ulong)scans.Length);
                 largest = Math.Max(largest, scans.FramePixels);
+                coefficients = Math.Max(coefficients, scans.CoefficientBytes);
             }
 
             work += blockWork;
         }
 
-        return new(work, largest);
+        return new(work, largest, coefficients);
     }
 
     private static ReadOnlySpan<byte> Rest(ReadOnlySpan<byte> tiff, ulong offset) => tiff[(int)Math.Min(offset, (ulong)tiff.Length)..];
