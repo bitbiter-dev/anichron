@@ -3,7 +3,7 @@ import { createAccount, signInPage } from './accounts';
 import { surface, surfaceHex } from './surfaces';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
-import { tabPill } from './layout';
+import { boxOf, tabPill } from './layout';
 import { startingWith, text } from './locale';
 
 test('the start-up theme script is served unhashed and never cached stale', async ({ request }) => {
@@ -100,26 +100,19 @@ test('the bottom bar keeps its pill centred, with the return button at its right
     .toEqual({ centred: true, pillCentred: true, atScreenEdge: true, buttonAtEnd: true });
 });
 
-test('the tab pill leaves the screen when Home scrolls down, and is back after a little up', async ({
-  page,
-  request,
-}) => {
+test('the bottom bar stays where it is while Home scrolls', async ({ page, request }) => {
   await signInPage(page, await createAccount(request));
   await page.setViewportSize({ width: page.viewportSize()?.width ?? 0, height: 260 });
-  const pill = tabPill(page);
-  await expect(pill).toBeInViewport({ ratio: 1 });
-  const scrollBy = (distance: number) =>
-    page.evaluate((y) => {
-      window.scrollBy(0, y);
-      return window.scrollY;
-    }, distance);
+  const before = await boxOf(tabPill(page));
 
-  const down = await scrollBy(100);
-  expect(down).toBeGreaterThan(20);
-  await expect(pill).not.toBeInViewport();
+  const scrolled = await page.evaluate(() => {
+    window.scrollBy(0, 100);
+    return window.scrollY;
+  });
 
-  expect(await scrollBy(-10)).toBe(down - 10);
-  await expect(pill).toBeInViewport({ ratio: 1 });
+  expect(scrolled).toBeGreaterThan(20);
+  await expect(tabPill(page)).toBeInViewport({ ratio: 1 });
+  expect(await boxOf(tabPill(page))).toEqual(before);
 });
 
 test('the top bar runs flat across the full width from the top edge, in the page colour at rest', async ({

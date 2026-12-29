@@ -11,7 +11,7 @@ export function Shell() {
   const screen = useScreen();
   const { toasts } = useRouter().options.context;
   return (
-    <div className="mx-auto min-h-dvh max-w-(--shell-width) pb-24 [--shell-width:var(--container-5xl)] bottom-bar-host">
+    <div className="mx-auto min-h-dvh max-w-(--shell-width) pb-24 [--shell-width:var(--container-5xl)]">
       {screen && <ScreenTop title={screen.title} />}
       <Outlet />
       <UpdateNotice />

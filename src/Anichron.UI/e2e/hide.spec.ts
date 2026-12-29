@@ -229,7 +229,7 @@ test('a selection started by a long press and ended by going back leaves the scr
     await expect(page.getByRole('button', { name: text('shell.back') })).toBeInViewport({
       ratio: 1,
     });
-    await expect(tabPill(page)).not.toBeInViewport();
+    await expect(tabPill(page)).toBeInViewport({ ratio: 1 });
     await expect
       .poll(() =>
         gapBetween(selectionBar(page), page.getByRole('button', { name: text('shell.back') })),

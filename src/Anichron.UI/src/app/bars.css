@@ -23,15 +23,8 @@
   }
 }
 
-@utility bottom-bar-host {
-  &:has(> nav:not([data-slot]) > [data-hidden]) {
-    --above-bottom-bar: var(--bottom-bar-bottom);
-  }
-}
-
 @utility above-bottom-bar {
   bottom: var(--above-bottom-bar);
-  transition: bottom var(--duration-base) var(--default-transition-timing-function);
 }
 
 @utility toast-region {
@@ -65,9 +58,7 @@
   --room: 0px;
   flex-shrink: 0;
   margin-left: clamp(0px, (var(--centred) - var(--room)) * 9999, var(--centred));
-  transition:
-    margin-left var(--duration-base) var(--default-transition-timing-function),
-    translate var(--duration-base) var(--default-transition-timing-function);
+  transition: margin-left var(--duration-base) var(--default-transition-timing-function);
 
   :where([data-slot]) > & {
     --room: var(--slot-room);
