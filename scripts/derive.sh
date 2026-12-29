@@ -43,7 +43,7 @@ derive_schema() {
   if ! out=$(dotnet ef dbcontext script --project src/Anichron.Core --no-build); then
     [ -n "$out" ] && printf '%s\n' "$out" >&2
     printf '\ndotnet ef failed. It runs with --no-build: if the build of Anichron.Core is missing or\n' >&2
-    printf 'stale, run `dotnet build src/Anichron.Core` and try again.\n' >&2
+    printf 'stale, run `scripts/verify.sh build` and try again.\n' >&2
     return 1
   fi
 

@@ -14,7 +14,10 @@ namespace Anichron.Tools.Reports;
 internal sealed class MutationReportCommand(ICheckout checkout, TextWriter output, TextWriter log)
 {
     private const string usage =
-        "usage: mutation-report tally <report> | summary <report> [--allow-empty] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | shards <projects-json> <parts-dir> <summary-file> | retest-args <report> -- <argument>... | retest <report> <retest-report> | artifacts";
+        "usage: mutation-report tally <report> | summary <report> [--allow-empty] [--enforce] | badge <report> | compare <a> <b> | merge <report>... | merge-parts <projects-json> <parts-dir> <out-dir> | shards <projects-json> <parts-dir> <summary-file> | retest-args <report> -- <argument>... | retest <report> <retest-report> | artifacts";
+
+    private const string allowEmpty = "--allow-empty";
+    private const string enforce = "--enforce";
 
     private const string noMutants = "### Mutation: the changed files hold no mutants";
 
@@ -26,8 +29,8 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         => arguments switch
         {
             ["tally", var report] => await LinesAsync(Tally.Of(StrykerReport.Read(report)).Json()),
-            ["summary", var report] => await LinesAsync(Scored(StrykerReport.Read(report))),
-            ["summary", var report, "--allow-empty"] => await LinesAsync(AllowingEmpty(StrykerReport.Read(report))),
+            ["summary", var report, ..] when arguments.Skip(2).All(option => option is allowEmpty or enforce)
+                => await SummaryAsync(StrykerReport.Read(report), arguments.Contains(allowEmpty), arguments.Contains(enforce)),
             ["badge", var report] => await LinesAsync(Badge(StrykerReport.Read(report))),
             ["compare", var a, var b] => await CompareAsync(StrykerReport.Read(a), StrykerReport.Read(b)),
             ["merge", _, ..] => await LinesAsync(Merged(arguments.Skip(1)).ToJsonString(Indented)),
@@ -44,8 +47,22 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
     private static string Summary(Tally tally, string scope = "all projects")
         => $"### Mutation score, {scope}: {tally.ScoreText}% ({tally.Detected} of {tally.Total} detected)";
 
-    private static IEnumerable<string> AllowingEmpty(StrykerReport report)
-        => report.Statuses.Values.All(Tally.IsUntested) ? [noMutants] : Scored(report);
+    /// <summary>Prints the score of <paramref name="report"/> and what no test detected.</summary>
+    /// <param name="report">The report.</param>
+    /// <param name="allowsEmpty">Whether a report without a mutant to test passes.</param>
+    /// <param name="enforces">Whether a mutant no test detected fails.</param>
+    /// <exception cref="ToolStopException">The tally refuses, or an enforced score is below 100%.</exception>
+    private async Task<int> SummaryAsync(StrykerReport report, bool allowsEmpty, bool enforces)
+    {
+        if (allowsEmpty && report.Statuses.Values.All(Tally.IsUntested))
+            return await LinesAsync(noMutants);
+
+        await LinesAsync(Scored(report));
+        var tally = Tally.Of(report);
+        return enforces && tally.Detected < tally.Total
+            ? throw new ToolStopException($"{tally.Total - tally.Detected} mutant(s) no test detected; the gate is 100%")
+            : 0;
+    }
 
     /// <summary>The score of <paramref name="report"/>, then a table of the mutants no test detected, if any.</summary>
     /// <param name="report">The report.</param>
@@ -151,7 +168,11 @@ internal sealed class MutationReportCommand(ICheckout checkout, TextWriter outpu
         var located = ProjectReports.Located(parts, [.. runs.Select(run => run.Name)]).ToList();
         var missing = located.Where(run => !File.Exists(run.Report)).Select(run => run.Name).ToList();
         if (missing.Count > 0)
-            throw new ToolStopException($"no mutation report from: {string.Join(' ', missing)}");
+        {
+            throw new ToolStopException(ProjectReports.ArrivedAlone(parts)
+                ? $"one mutation report arrived, without its name, of: {string.Join(' ', missing)}"
+                : $"no mutation report from: {string.Join(' ', missing)}");
+        }
 
         var reports = located.ConvertAll(run => StrykerReport.Read(run.Report));
         PlannedRuns.Check([.. runs.Zip(reports)]);

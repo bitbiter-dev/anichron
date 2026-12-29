@@ -120,8 +120,8 @@ public sealed class ReportTests
             |---|-------|--------|--------|-----|
             | #560 | Issue 560 | Ready | high-priority | ready; no milestone |
             | #562 | Issue 562 | Ready for maintainer | high-priority | ready; no milestone |
-            | #563 | Issue 563 | Parent | high-priority | open sub-issues #564; no milestone |
-            | #564 | Issue 564 | Parent |  | open sub-issues #565; no milestone; child of #563 |
+            | #563 | Issue 563 | Parent | needs-triage, high-priority | open sub-issues #564; no milestone |
+            | #564 | Issue 564 | Parent | needs-triage | open sub-issues #565; no milestone; child of #563 |
             | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
 
             5 issues.
@@ -153,7 +153,7 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #540 | Issue 540 | alpha | needs-triage; no milestone |
-            | #541 | Issue 541 | alpha | open questions unanswered; no milestone |
+            | #541 | Issue 541 | needs-design, alpha | open questions unanswered; no milestone |
 
             2 issues.
 
@@ -170,10 +170,10 @@ public sealed class ReportTests
 
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
-            | #561 | Issue 561 | alpha, high-priority | PR #601; no milestone; blocks #544 |
-            | #546 | Issue 546 | alpha | assigned to mira; no milestone |
-            | #580 | Issue 580 | alpha | PR #602; no milestone |
-            | #555 | Issue 555 |  | assigned to alice; no milestone |
+            | #561 | Issue 561 | ready-for-agent, alpha, high-priority | PR #601; no milestone; blocks #544 |
+            | #546 | Issue 546 | ready-for-human, alpha | assigned to mira; no milestone |
+            | #580 | Issue 580 | ready-for-agent, alpha | PR #602; no milestone |
+            | #555 | Issue 555 | ready-for-agent | assigned to alice; no milestone |
 
             4 issues.
 
@@ -181,9 +181,9 @@ public sealed class ReportTests
 
             | # | Title | Blocked by | Labels | Why |
             |---|-------|------------|--------|-----|
-            | #503 | Issue 503 | #502 | alpha | otherwise ready; Epic A, order 4 |
-            | #522 | Issue 522 | #501, #502 | alpha | needs a design; no milestone |
-            | #544 | Issue 544 | #561 | alpha | otherwise ready; no milestone |
+            | #503 | Issue 503 | #502 | ready-for-agent, alpha | otherwise ready; Epic A, order 4 |
+            | #522 | Issue 522 | #501, #502 | needs-design, alpha | needs a design; no milestone |
+            | #544 | Issue 544 | #561 | ready-for-human, alpha | otherwise ready; no milestone |
 
             3 issues.
 
@@ -200,7 +200,7 @@ public sealed class ReportTests
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
             | #550 | Issue 550 | enhancement, alpha | no state label; no milestone |
-            | #570 | Issue 570 | beta | fails readiness; no milestone |
+            | #570 | Issue 570 | ready-for-agent, beta | fails readiness; no milestone |
 
             2 issues.
 
@@ -208,7 +208,7 @@ public sealed class ReportTests
 
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
-            | #530 | Issue 530 | alpha | open sub-issues #531; Epic A, order 5 |
+            | #530 | Issue 530 | needs-triage, alpha | open sub-issues #531; Epic A, order 5 |
 
             1 issue.
 
@@ -227,7 +227,7 @@ public sealed class ReportTests
             | #552 | Issue 552 | Ready |  | ready; no milestone |
             | #553 | Issue 553 | Needs grilling |  | needs-triage; no milestone |
             | #545 | Issue 545 | Ready for maintainer |  | ready; no milestone |
-            | #555 | Issue 555 | In progress |  | assigned to alice; no milestone |
+            | #555 | Issue 555 | In progress | ready-for-agent | assigned to alice; no milestone |
             | #592 | Action Required: Fix Renovate Configuration | Needs relabelling |  | no state label; no milestone |
             | #593 | Dependency Dashboard | Needs relabelling |  | no state label; no milestone |
 
@@ -246,8 +246,8 @@ public sealed class ReportTests
             |---|-------|--------|--------|-----|
             | #560 | Issue 560 | Ready | high-priority | ready; no milestone |
             | #562 | Issue 562 | Ready for maintainer | high-priority | ready; no milestone |
-            | #563 | Issue 563 | Parent | high-priority | open sub-issues #564; no milestone |
-            | #564 | Issue 564 | Parent |  | open sub-issues #565; no milestone; child of #563 |
+            | #563 | Issue 563 | Parent | needs-triage, high-priority | open sub-issues #564; no milestone |
+            | #564 | Issue 564 | Parent | needs-triage | open sub-issues #565; no milestone; child of #563 |
             | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
 
             5 issues.
@@ -272,10 +272,10 @@ public sealed class ReportTests
 
             | # | Title | Labels | Why |
             |---|-------|--------|-----|
-            | #561 | Issue 561 | alpha, high-priority | PR #601; no milestone; blocks #544 |
-            | #546 | Issue 546 | alpha | assigned to mira; no milestone |
-            | #580 | Issue 580 | alpha | PR #602; no milestone |
-            | #555 | Issue 555 |  | assigned to alice; no milestone |
+            | #561 | Issue 561 | ready-for-agent, alpha, high-priority | PR #601; no milestone; blocks #544 |
+            | #546 | Issue 546 | ready-for-human, alpha | assigned to mira; no milestone |
+            | #580 | Issue 580 | ready-for-agent, alpha | PR #602; no milestone |
+            | #555 | Issue 555 | ready-for-agent | assigned to alice; no milestone |
 
             4 issues.
 
@@ -290,7 +290,7 @@ public sealed class ReportTests
             | #552 | Issue 552 | Ready |  | ready; no milestone |
             | #553 | Issue 553 | Needs grilling |  | needs-triage; no milestone |
             | #545 | Issue 545 | Ready for maintainer |  | ready; no milestone |
-            | #555 | Issue 555 | In progress |  | assigned to alice; no milestone |
+            | #555 | Issue 555 | In progress | ready-for-agent | assigned to alice; no milestone |
             | #592 | Action Required: Fix Renovate Configuration | Needs relabelling |  | no state label; no milestone |
             | #593 | Dependency Dashboard | Needs relabelling |  | no state label; no milestone |
 
@@ -309,8 +309,8 @@ public sealed class ReportTests
             |---|-------|--------|--------|-----|
             | #560 | Issue 560 | Ready | high-priority | ready; no milestone |
             | #562 | Issue 562 | Ready for maintainer | high-priority | ready; no milestone |
-            | #563 | Issue 563 | Parent | high-priority | open sub-issues #564; no milestone |
-            | #564 | Issue 564 | Parent |  | open sub-issues #565; no milestone; child of #563 |
+            | #563 | Issue 563 | Parent | needs-triage, high-priority | open sub-issues #564; no milestone |
+            | #564 | Issue 564 | Parent | needs-triage | open sub-issues #565; no milestone; child of #563 |
             | #565 | Issue 565 | Ready |  | ready; no milestone; child of #564 |
 
             5 issues.
@@ -383,7 +383,7 @@ public sealed class ReportTests
                 Comment("2026-01-03", "Design approved, at the same moment."),
             ])));
 
-        Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | note approved, still needs-design; no milestone |");
+        Why(report, 1).Should().Be("| #1 | Issue 1 | needs-design, alpha | note approved, still needs-design; no milestone |");
         Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | note awaits review; no milestone |");
     }
 
@@ -406,13 +406,13 @@ public sealed class ReportTests
                 Comment("2026-01-01", "## Design note\n\nOne."),
                 Comment("2026-01-02", "design APPROVED"),
             ]))), 1)
-            .Should().Be("| #1 | Issue 1 | alpha | note approved, still needs-design; no milestone; blocked by #8, #9 |");
+            .Should().Be("| #1 | Issue 1 | needs-design, alpha | note approved, still needs-design; no milestone; blocked by #8, #9 |");
     }
 
     [Theory]
     [InlineData("## Decision\n\nThe new table.", "| #1 | Issue 1 | alpha | needs-design, no note; no milestone |")]
-    [InlineData("Design approved.", "| #1 | Issue 1 | alpha | open questions unanswered; no milestone |")]
-    [InlineData("A heading later:\n## Decisions\n", "| #1 | Issue 1 | alpha | open questions unanswered; no milestone |")]
+    [InlineData("Design approved.", "| #1 | Issue 1 | needs-design, alpha | open questions unanswered; no milestone |")]
+    [InlineData("A heading later:\n## Decisions\n", "| #1 | Issue 1 | needs-design, alpha | open questions unanswered; no milestone |")]
     public void OnlyADecisionAnswersOpenQuestions(string answer, string row)
     {
         Why(Render(Of(Issue(1, "needs-design,alpha", comments: [.. OpenQuestions, Comment("2026-01-02", answer)]))), 1)
@@ -423,14 +423,14 @@ public sealed class ReportTests
     public void OpenQuestionsWithNothingAfter_EvenAtTheSameMoment_AreOpen()
     {
         Why(Render(Of(Issue(1, "needs-design,alpha", comments: [.. OpenQuestions, Comment("2026-01-01", "## Decision\n\nSame moment.")]))), 1)
-            .Should().Be("| #1 | Issue 1 | alpha | open questions unanswered; no milestone |");
+            .Should().Be("| #1 | Issue 1 | needs-design, alpha | open questions unanswered; no milestone |");
     }
 
     [Theory]
-    [InlineData(null, "| #1 | Issue 1 | alpha | open objection; no milestone |")]
+    [InlineData(null, "| #1 | Issue 1 | needs-design, alpha | open objection; no milestone |")]
     [InlineData("## Decision\n\nNo flag.", "| #1 | Issue 1 | alpha | needs-design, no note; no milestone |")]
     [InlineData("Design approved.", "| #1 | Issue 1 | alpha | needs-design, no note; no milestone |")]
-    [InlineData("Fine by me.", "| #1 | Issue 1 | alpha | open objection; no milestone |")]
+    [InlineData("Fine by me.", "| #1 | Issue 1 | needs-design, alpha | open objection; no milestone |")]
     public void AnObjection_IsOpenUntilADecisionOrApproval(string? answer, string row)
     {
         IssueComment[] comments = answer is null
@@ -445,7 +445,7 @@ public sealed class ReportTests
     {
         Why(Render(Of(Issue(1, "needs-design,alpha", comments:
             [Comment("2026-01-01", "## Objection\n\nNo."), Comment("2026-01-02", "## Open questions\n\n1. Why?")]))), 1)
-            .Should().Be("| #1 | Issue 1 | alpha | open questions unanswered; no milestone |");
+            .Should().Be("| #1 | Issue 1 | needs-design, alpha | open questions unanswered; no milestone |");
     }
 
     [Fact]
@@ -456,9 +456,9 @@ public sealed class ReportTests
     }
 
     [Theory]
-    [InlineData("needs-triage,needs-design", "| #1 | Issue 1 | alpha | state labels needs-triage, needs-design; no milestone |")]
-    [InlineData("needs-info,ready-for-agent", "| #1 | Issue 1 | alpha | state labels needs-info, ready-for-agent; no milestone |")]
-    [InlineData("needs-design,ready-for-agent", "| #1 | Issue 1 | alpha | state labels needs-design, ready-for-agent; no milestone |")]
+    [InlineData("needs-triage,needs-design", "| #1 | Issue 1 | needs-triage, needs-design, alpha | state labels needs-triage, needs-design; no milestone |")]
+    [InlineData("needs-info,ready-for-agent", "| #1 | Issue 1 | needs-info, ready-for-agent, alpha | state labels needs-info, ready-for-agent; no milestone |")]
+    [InlineData("needs-design,ready-for-agent", "| #1 | Issue 1 | needs-design, ready-for-agent, alpha | state labels needs-design, ready-for-agent; no milestone |")]
     [InlineData("enhancement", "| #1 | Issue 1 | enhancement, alpha | no state label; no milestone |")]
     public void StateLabels_DecideWhereAnIssueGoes(string labels, string row)
     {
@@ -486,7 +486,7 @@ public sealed class ReportTests
         var report = Render(Of(Issue(1, "needs-review,alpha")) with { StateLabels = ["needs-review"] });
 
         Rows(Section(report, "## Needs relabelling")).Should().Equal(1);
-        Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | unknown state label needs-review; no milestone |");
+        Why(report, 1).Should().Be("| #1 | Issue 1 | needs-review, alpha | unknown state label needs-review; no milestone |");
     }
 
     [Fact]
@@ -598,7 +598,7 @@ public sealed class ReportTests
         Rows(table).Should().Equal(10, 9, 8, 7, 6, 5, 4, 3, 2);
         table.Split('\n').Where(line => line.StartsWith("| #", StringComparison.Ordinal)).Skip(1).Select(line => line.Split(" | ")[2]).Should().Equal(
             "Ready", "Needs design", "Needs grilling", "Ready for maintainer", "In progress", "Blocked", "Needs info", "Needs relabelling", "Parent");
-        Why(table, 5).Should().Be("| #5 | Issue 5 | Blocked |  | otherwise ready; no milestone; blocked by #3 |");
+        Why(table, 5).Should().Be("| #5 | Issue 5 | Blocked | ready-for-agent | otherwise ready; no milestone; blocked by #3 |");
         Rows(Section(report, "## Ideas")).Should().Equal(1);
         Rows(Section(report, "## In progress")).Should().Equal(6, 11);
     }
@@ -608,7 +608,7 @@ public sealed class ReportTests
     {
         var report = Render(Of(Issue(1, "ready-for-agent,high-priority", blockedBy: [9]), Issue(2, "idea,high-priority")));
 
-        Why(report, 1).Should().Be("| #1 | Issue 1 | Blocked | high-priority | otherwise ready; no milestone; blocked by #9 |");
+        Why(report, 1).Should().Be("| #1 | Issue 1 | Blocked | ready-for-agent, high-priority | otherwise ready; no milestone; blocked by #9 |");
         Why(report, 2).Should().Be("| #2 | Issue 2 | Idea | idea, high-priority | idea; no milestone |");
         report.Should().NotContain("## Ideas");
     }
@@ -689,9 +689,9 @@ public sealed class ReportTests
 
         Rows(Section(report, "## Needs grilling with the maintainer")).Should().Equal(5, 6, 12, 17, 304, 2026);
         Rows(Section(report, "## In progress")).Should().Equal(9, 301, 302, 303, 306, 307, 308, 309, 310, 1088);
-        Why(report, 301).Should().Be("| #301 | Issue 301 | alpha | PR #401, PR #404, PR #1000; no milestone |");
-        Why(report, 306).Should().Be("| #306 | Issue 306 | alpha | worktree feat/306-307-later; no milestone |");
-        Why(report, 308).Should().Be("| #308 | Issue 308 | alpha | assigned to mira, assigned to alice; no milestone |");
+        Why(report, 301).Should().Be("| #301 | Issue 301 | needs-triage, alpha | PR #401, PR #404, PR #1000; no milestone |");
+        Why(report, 306).Should().Be("| #306 | Issue 306 | needs-triage, alpha | worktree feat/306-307-later; no milestone |");
+        Why(report, 308).Should().Be("| #308 | Issue 308 | needs-triage, alpha | assigned to mira, assigned to alice; no milestone |");
     }
 
     [Fact]
@@ -703,7 +703,7 @@ public sealed class ReportTests
             WorktreeBranches = ["feat/1-x", "feat/1-y"],
         };
 
-        Why(Render(snapshot), 1).Should().Be("| #1 | Issue 1 | alpha | PR #401, worktree feat/1-y, assigned to mira; no milestone |");
+        Why(Render(snapshot), 1).Should().Be("| #1 | Issue 1 | ready-for-agent, alpha | PR #401, worktree feat/1-y, assigned to mira; no milestone |");
     }
 
     [Fact]
@@ -730,7 +730,7 @@ public sealed class ReportTests
     public void AReadyIssueTheReadinessScriptFails_NeedsRelabelling(string label)
     {
         Why(Render(Of(Issue(1, $"{label},alpha")) with { PassReadiness = new HashSet<int>() }), 1)
-            .Should().Be("| #1 | Issue 1 | alpha | fails readiness; no milestone |");
+            .Should().Be($"| #1 | Issue 1 | {label}, alpha | fails readiness; no milestone |");
     }
 
     [Fact]
@@ -748,7 +748,7 @@ public sealed class ReportTests
             Issue(2, "needs-design,alpha", comments: [Comment("2026-01-01", "## Objection\n\nNo."), Comment("2026-01-02", "## Notes\n\nTwo.")])));
 
         Why(report, 1).Should().Be("| #1 | Issue 1 | alpha | note awaits review; no milestone |");
-        Why(report, 2).Should().Be("| #2 | Issue 2 | alpha | open objection; no milestone |");
+        Why(report, 2).Should().Be("| #2 | Issue 2 | needs-design, alpha | open objection; no milestone |");
     }
 
     [Theory]

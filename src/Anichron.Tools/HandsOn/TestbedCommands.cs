@@ -24,4 +24,15 @@ internal sealed class TestbedCommands(ITestbed testbed, Prompts prompts, TextWri
         await using var both = new TeeWriter(output, logged);
         return await testbed.RunAsync(command, both, ct);
     }
+
+    /// <summary>What the testbed says of its cases, to show later; empty without one.</summary>
+    /// <param name="cases">Their ids.</param>
+    /// <param name="ct">A signal.</param>
+    public async Task<string> LinksAsync(IReadOnlyList<string> cases, CancellationToken ct)
+    {
+        await using var links = new StringWriter();
+        if (cases.Count > 0)
+            await testbed.RunAsync(["links", .. cases], links, ct);
+        return links.ToString();
+    }
 }

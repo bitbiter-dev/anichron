@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
-import { createAccount, disable, failSignInsUntil, fillInSignIn } from './accounts';
+import { createAccount, failSignInsUntil, fillInSignIn, setAccess } from './accounts';
 import { expect, test } from './test';
 import { homeHeading } from '../src/test/home';
 import { anyCount, text } from './locale';
@@ -55,7 +55,7 @@ test('a wrong password is refused in the user’s language', async ({ page, requ
 
 test('a disabled account is told to ask the administrator', async ({ page, request }) => {
   const account = await createAccount(request);
-  await disable(request, account);
+  await setAccess(request, account, { isDisabled: true });
 
   await signIn(page, account.username, account.password);
 
