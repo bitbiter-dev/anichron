@@ -48,6 +48,8 @@ public sealed class E2EStackTests : IAsyncLifetime
     [Fact]
     public async Task ARun_ClearsBuildsStartsTestsAndRemoves_InsideBothLocks()
     {
+        scene.Write("e2e/hide.spec.ts");
+
         (await scene.VerifyAsync("e2e", "e2e/hide.spec.ts", "--", "--project", "firefox-phone")).Should().Be(0);
 
         ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, "playwright ../e2e/hide.spec.ts --project firefox-phone", down, untag);

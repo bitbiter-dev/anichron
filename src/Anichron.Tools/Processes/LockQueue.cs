@@ -10,6 +10,15 @@ internal sealed record MachineLock(string Name, int Slots)
     /// <summary>One landing at a time (<c>scripts/land.sh</c>).</summary>
     public static MachineLock Land => new("land", 1);
 
+    /// <summary>
+    /// The slots of the clone's own mutation runner, none unless its git config sets some. The runner keeps their queue
+    /// itself (<c>scripts/slots.sh</c>).
+    /// </summary>
+    /// <param name="git">Reads the setting.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">The setting is no whole number of at least 1.</exception>
+    public static Task<MachineLock> RemoteAsync(GitCli git, CancellationToken ct) => ConfiguredAsync(git, "remote", "anichron.remoteSlots", 0, ct);
+
     /// <summary>The lock <paramref name="name"/>, held by as many runs at once as the clone's git config sets.</summary>
     /// <param name="git">Reads the setting, which every worktree of the clone shares.</param>
     /// <param name="name">The lock.</param>
@@ -33,8 +42,9 @@ internal sealed record MachineLock(string Name, int Slots)
 /// <param name="Clock">Every clock read and wait.</param>
 /// <param name="Say">Where a waiting run says its place.</param>
 /// <param name="CallerGone">Whether whoever wanted the run has gone, so that a waiting one leaves the queue.</param>
+/// <param name="Directory">Where the run was started, for whoever reads the queue.</param>
 internal sealed record LockSeams(
-    IProcessTable Processes, Func<CancellationToken, Task<LabelReading>> ReadLabel, TimeProvider Clock, TextWriter Say, Func<bool> CallerGone);
+    IProcessTable Processes, Func<CancellationToken, Task<LabelReading>> ReadLabel, TimeProvider Clock, TextWriter Say, Func<bool> CallerGone, string Directory);
 
 /// <summary>
 /// Runs work once it has <paramref name="machineLock"/>, in the order of <see cref="TurnOrder"/>.
@@ -55,6 +65,8 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
 
     /// <summary>The time between a waiting run's looks.</summary>
     public TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(10);
+
+    private static TimeSpan NoteLimit => TimeSpan.FromSeconds(5);
 
     public static string LocksIn(string gitDirectory) => Path.Combine(gitDirectory, "anichron-locks");
 
@@ -82,20 +94,32 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
             new SkipsQueueLabel(GitOf(seams), new GhCli(seams.Runner, seams.WorkingDirectory), seams.Clock).ReadAsync,
             seams.Clock,
             seams.Say,
-            callerGone);
+            callerGone,
+            seams.WorkingDirectory);
 
     /// <summary>Waits for a turn, runs <paramref name="work"/>, and leaves the queue once it has ended.</summary>
     /// <param name="kind">How long the work takes.</param>
     /// <param name="command">What others waiting read it as.</param>
     /// <param name="work">The work.</param>
     /// <param name="ct">A signal; it ends the wait, and the work as the work takes it.</param>
-    public async Task<int> RunAsync(TurnKind kind, string command, Func<CancellationToken, Task<int>> work, CancellationToken ct)
+    public Task<int> RunAsync(TurnKind kind, string command, Func<CancellationToken, Task<int>> work, CancellationToken ct)
+        => RunAsync(kind, command, (_, token) => work(token), ct);
+
+    /// <summary>As <see cref="RunAsync(TurnKind, string, Func{CancellationToken, Task{int}}, CancellationToken)"/>, for work that says what it does as it goes.</summary>
+    /// <param name="kind">How long the work takes.</param>
+    /// <param name="command">What others waiting read it as.</param>
+    /// <param name="work">The work.</param>
+    /// <param name="ct">A signal; it ends the wait, and the work as the work takes it.</param>
+    public async Task<int> RunAsync(TurnKind kind, string command, Func<NoteStep, CancellationToken, Task<int>> work, CancellationToken ct)
     {
         var own = (await seams.Processes.RunningAsync([], ct))[seams.Processes.Own];
         try
         {
-            await new QueueWait(machineLock, directory, seams, Poll, new Turn(own, kind, seams.Clock.GetUtcNow(), false), command).EndAsync(ct);
-            return await work(ct);
+            var arrived = new Turn(own, kind, seams.Clock.GetUtcNow(), false) { Directory = seams.Directory };
+            var turn = await new QueueWait(machineLock, directory, seams, Poll, arrived, command).EndAsync(ct);
+            return await work(
+                step => NoteAsync(turn with { Step = step }, command),
+                ct);
         }
         finally
         {
@@ -103,6 +127,23 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
             foreach (var ticket in directory.Tickets().Where(ticket => ticket.Owner == own))
                 directory.Remove(ticket);
             directory.Forget(own);
+        }
+    }
+
+    /// <summary>Writes what a run does now. A step that cannot be written within <see cref="NoteLimit"/> is only said: the work goes on.</summary>
+    /// <param name="turn">The run, with its step.</param>
+    /// <param name="command">Its command.</param>
+    private async Task NoteAsync(Turn turn, string command)
+    {
+        using var limit = new CancellationTokenSource(NoteLimit, seams.Clock);
+        try
+        {
+            using var alone = await directory.EnterAsync(seams.Clock, limit.Token);
+            directory.Write(turn, command);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            await seams.Say.WriteLineAsync($"the {machineLock.Name} queue does not show the step \"{turn.Step}\": {e.Message}");
         }
     }
 }

@@ -20,8 +20,21 @@ internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived,
     /// <summary>Whether it holds the lock. Its ticket is then its own until it ends, whatever number of slots others count.</summary>
     public bool Started { get; init; }
 
+    /// <summary>When it took the lock; <c>null</c> while it waits, or for a run from an older worktree.</summary>
+    public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>Where it was started; <c>null</c> for a run from an older worktree.</summary>
+    public string? Directory { get; init; }
+
+    /// <summary>What it does now, when its work says so (<see cref="NoteStep"/>).</summary>
+    public string? Step { get; init; }
+
     public DateTimeOffset OvertakenUntil => Arrived + TurnOrder.SweepLimit;
 }
+
+/// <summary>Says what a run that holds a lock does now, for whoever reads the queue; never fails the work.</summary>
+/// <param name="step">What it does.</param>
+internal delegate Task NoteStep(string step);
 
 /// <summary>The order in which waiting runs are served.</summary>
 internal static class TurnOrder

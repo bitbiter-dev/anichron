@@ -6263,6 +6263,35 @@ describe('a burst', () => {
     });
   });
 
+  it('hides a burst once with its last frame, not again when another closes its frames', async () => {
+    const other = { burstId: '0199a1b2-c3d4-7e5f-8a9b-0000000b2025', isCover: true, count: 2 };
+    const otherCover = memory(ids.b2025, 2025, { burst: other });
+    years = [yearGroup(2025, frame(ids.a2025, 0), otherCover)];
+    server.use(
+      burstAnswers((id) =>
+        id === burstId
+          ? frameIds.map(frame)
+          : [otherCover, memory(ids.a2023, 2025, { burst: { ...other, isCover: false } })],
+      ),
+    );
+    await openStory('/day/2026-11-11?year=2025');
+    await shown();
+    await openDetails();
+    await user().click(detailsButton('Hide'));
+    await user().click(detailsButton('Hide'));
+    await user().click(detailsButton('Hide'));
+    await advance(0);
+    expect(await shown()).toBe(preview(ids.b2025));
+
+    await user().click(badge(2));
+    await screen.findByRole('img', { name: 'Frame 1 of 2' });
+    await user().click(returnButton());
+    await advance(0);
+
+    expect(screen.queryByRole('dialog', { name: 'Burst frames' })).toBeNull();
+    expect(sent.filter(({ id }) => id === frameIds.at(-1))).toHaveLength(1);
+  });
+
   it('keeps the card on Hide, with its next frame as the cover', async () => {
     await openStory('/day/2026-11-11?year=2025');
     await shown();

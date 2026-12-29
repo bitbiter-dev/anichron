@@ -36,6 +36,18 @@ internal sealed class LabelScripts(IProcessRunner runner, string root) : ILabelS
     /// <summary>The state of an issue an agent may implement.</summary>
     internal const string Ready = "ready-for-agent";
 
+    /// <summary>The state label of an issue only the maintainer can do.</summary>
+    internal const string Human = "ready-for-human";
+
+    /// <summary>The state label of an issue without its design note.</summary>
+    internal const string Design = "needs-design";
+
+    /// <summary>The state label of an issue that waits for a grilling.</summary>
+    internal const string Triage = "needs-triage";
+
+    /// <summary>The state label of an issue that waits for an answer.</summary>
+    internal const string Info = "needs-info";
+
     /// <summary>The label of an issue that goes before every order.</summary>
     internal const string HighPriority = "high-priority";
 

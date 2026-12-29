@@ -11,6 +11,9 @@ internal sealed record Entry(Leg Leg, Check Check, Result? Result)
 {
     /// <summary>Whether it was added at the area's "Anything else?", and is no check the leg asks.</summary>
     public bool IsAddition => Check.Key == Checks.AnythingElse(Leg.Area).Id;
+
+    /// <summary>Whether the leg asks it; not so an addition, nor an answer whose check has left the plan.</summary>
+    public bool IsPlanned => Leg.Checks.Contains(Check);
 }
 
 /// <summary>An entry as it was shown, until its answer is recorded.</summary>
@@ -36,16 +39,25 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
     /// <summary>Where each image moved since the run went on came from.</summary>
     private readonly Dictionary<string, string> origins = [];
 
+    /// <summary>The run's legs, then one for each area that only answers of the report still name.</summary>
+    private readonly IReadOnlyList<Leg> sections =
+    [
+        .. legs,
+        .. report.Results.Select(result => result.Area).OfType<string>().Distinct()
+            .Where(area => legs.All(leg => leg.Area.Id != area))
+            .Select(area => new Leg(Area.Gone(area), null, [])),
+    ];
+
     public RunReport Report => report;
 
     /// <summary>The legs the run has something to show for, in order.</summary>
-    public IEnumerable<Leg> Sections => legs.Where(leg => leg.Checks.Count > 0 || Own(leg).Any());
+    public IEnumerable<Leg> Sections => sections.Where(leg => EntriesOf(leg).Count > 0);
 
     /// <summary>What was asked and answered, by when; answers of one time in the run's order.</summary>
     private IEnumerable<Entry> Answered
-        => legs.SelectMany(EntriesOf).Where(entry => entry.Result is { IsSkippedWhole: false }).OrderBy(entry => entry.Result!.AnsweredAt, StringComparer.Ordinal);
+        => sections.SelectMany(EntriesOf).Where(entry => entry.Result is { IsSkippedWhole: false }).OrderBy(entry => entry.Result!.AnsweredAt, StringComparer.Ordinal);
 
-    /// <summary>A leg's checks, then its answers to "Anything else?".</summary>
+    /// <summary>A leg's checks, then its answers to "Anything else?", then those whose check has left the plan.</summary>
     /// <param name="leg">The leg.</param>
     public IReadOnlyList<Entry> EntriesOf(Leg leg)
     {
@@ -55,7 +67,21 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
         [
             .. leg.Checks.Select(check => new Entry(leg, check, results[check.Key].FirstOrDefault())),
             .. leg.IsOwnStart ? results[anythingElse.Id].Select(result => new Entry(leg, anythingElse, result)) : [],
+            .. report.Results.Where(result => LegOfUnplanned(result) == leg).Select(result => new Entry(leg, result.AsCheck(), result)),
         ];
+    }
+
+    /// <summary>
+    /// The leg that lists an answer whose check has left the plan: its condition's in its area, or else its area's own;
+    /// <c>null</c> for any other answer. One that verifies a finding is left out: a run has answered its check since.
+    /// </summary>
+    /// <param name="result">The answer.</param>
+    private Leg? LegOfUnplanned(Result result)
+    {
+        if (result.Verifies is not null || Checks.IsAnythingElse(result.Id) || legs.Any(leg => leg.Checks.Any(check => check.Key == result.Key)))
+            return null;
+        var beside = sections.Where(leg => leg.Area.Id == result.Area).ToList();
+        return beside.Find(leg => leg.Condition?.Id == result.Needs) ?? beside.Find(leg => leg.Condition is null);
     }
 
     /// <summary>The last answer given before <paramref name="entry"/>'s; the last of all when it is <c>null</c>.</summary>
@@ -64,7 +90,7 @@ internal sealed class RunAnswers(ITestbed testbed, TimeProvider clock, Action<st
 
     /// <summary>The entry of the finding a text names.</summary>
     /// <param name="text">The text.</param>
-    public Entry? FindingNamed(string text) => legs.SelectMany(EntriesOf).FirstOrDefault(entry => entry.Result?.IsNamed(text) == true);
+    public Entry? FindingNamed(string text) => sections.SelectMany(EntriesOf).FirstOrDefault(entry => entry.Result?.IsNamed(text) == true);
 
     /// <summary>The findings <paramref name="entry"/> may repeat, newest first.</summary>
     /// <param name="entry">The entry.</param>
