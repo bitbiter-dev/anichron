@@ -43,7 +43,7 @@ function Appearance() {
         options={themes().map((value) => ({ value, label: t(`settings.themes.${value}`) }))}
         value={useSyncExternalStore(theme.subscribe, theme.get)}
         onChange={theme.choose}
-        className="px-4 py-3"
+        className="px-4 py-3 max-zoomed:px-2"
       />
       <SelectRow {...useLanguageChoice()} />
       <RowLink to="/settings/animations" detail={t(useAnimationsSummary())}>
