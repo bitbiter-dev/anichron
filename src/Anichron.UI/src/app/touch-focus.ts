@@ -1,7 +1,7 @@
 import { setInteractionModality } from 'react-aria/useFocusVisible';
 import { listen } from '../shared/listen';
 
-export function keepTouchFocusHidden() {
+export function countStandInClicksAsTouch() {
   let pointerLast = false;
   const capturing = { capture: true };
   const stops = [
