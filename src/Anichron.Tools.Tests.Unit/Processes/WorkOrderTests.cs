@@ -200,6 +200,44 @@ public sealed class WorkOrderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARunKeepsItsSlot_BeforeItsLabelIsRead()
+    {
+        var answer = new TaskCompletionSource<LabelReading>();
+        await one.ExpectAsync(Earlier, answer: answer.Task);
+
+        var later = await one.JoinOfAsync("later", Later);
+
+        await QueueScene.StepAsync(() => answer.SetResult(LabelReading.Ordinary));
+        later.Works.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ALabelReadAfterTheWorkEnded_KeepsNoSlot()
+    {
+        var answer = new TaskCompletionSource<LabelReading>();
+        var run = await one.ExpectAsync(Earlier, answer: answer.Task);
+        await run.FinishAsync();
+
+        await QueueScene.StepAsync(() => answer.SetResult(LabelReading.Ordinary));
+
+        await run.EndedAsync();
+        File.Exists(Expects(one, run)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BehindTheFirstTickets_ARunThatDoesNotSayItsWorksTime_IsPassedToo()
+    {
+        var first = one.JoinOlder();
+        var second = one.JoinOlder();
+        foreach (var older in new[] { first, second })
+            one.Directory.Write(new Turn(older, TurnKind.Short, Later, false), "older");
+
+        var earlier = await one.JoinOfAsync("earlier", Earlier);
+
+        one.Owners.Should().Equal(first, earlier.Owner, second);
+    }
+
+    [Fact]
     public async Task ASignal_EndsTheRunBetweenSteps_AndItsFileGoes()
     {
         var run = await one.ExpectAsync(Earlier);
@@ -219,7 +257,7 @@ public sealed class WorkOrderTests : IAsyncDisposable
     {
         var run = await one.ExpectAsync(Earlier);
         var waiting = one.JoinOlder();
-        one.Directory.Write(new Turn(waiting, TurnKind.Short, one.Now, false) { Since = says ? Later : null }, "waiting");
+        one.Directory.Write(new Turn(waiting, TurnKind.Short, Later, false) { Since = says ? Later : null }, "waiting");
 
         var step = await one.JoinOfAsync("step", Earlier, stepOf: run);
 

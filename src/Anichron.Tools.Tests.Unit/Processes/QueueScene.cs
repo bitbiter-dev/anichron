@@ -91,9 +91,10 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     /// <summary>Starts a run that will ask for the lock again and again, by steps of its own, until its work ends.</summary>
     /// <param name="since">When its work began, or <c>null</c> without a place.</param>
     /// <param name="label">What GitHub says of its label from the start.</param>
-    public async Task<SceneRun> ExpectAsync(DateTimeOffset? since, LabelReading? label = null)
+    /// <param name="answer">What it waits for instead, signal or not, if anything.</param>
+    public async Task<SceneRun> ExpectAsync(DateTimeOffset? since, LabelReading? label = null, Task<LabelReading>? answer = null)
     {
-        var run = new SceneRun(NewProcess(), Running, () => { }) { Since = since, Label = label ?? LabelReading.Ordinary };
+        var run = new SceneRun(NewProcess(), Running, () => { }) { Since = since, Label = label ?? LabelReading.Ordinary, Answer = answer };
         runs.Add(run);
         await StepAsync(() => run.Ended = new LockQueue(machineLock, common.Path, SeamsOf(run)).ExpectAsync(run.WorkAsync, run.Signal));
         return run;
@@ -179,6 +180,9 @@ internal sealed class SceneRun(string owner, IReadOnlyDictionary<int, string> ru
     /// <summary>What it asks instead of <see cref="Label"/>, if anything.</summary>
     public SkipsQueueLabel? Asks { get; init; }
 
+    /// <summary>The answer it waits for instead of <see cref="Label"/>, if any.</summary>
+    public Task<LabelReading>? Answer { get; init; }
+
     /// <summary>When its work began, or <c>null</c> without a place.</summary>
     public DateTimeOffset? Since { get; init; } = QueueScene.Work;
 
@@ -200,7 +204,7 @@ internal sealed class SceneRun(string owner, IReadOnlyDictionary<int, string> ru
     {
         ct.ThrowIfCancellationRequested();
         LabelReads++;
-        return Asks is null ? Task.FromResult(Label) : Asks.ReadAsync(ct);
+        return Answer ?? (Asks is null ? Task.FromResult(Label) : Asks.ReadAsync(ct));
     }
 
     public Task<IReadOnlyDictionary<int, string>> RunningAsync(IEnumerable<int> processIds, CancellationToken ct)
