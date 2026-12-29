@@ -45,16 +45,7 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
     {
         var ci = new FollowedRun(this, AwaitedWorkflows.Ci, since);
         var codeQl = new FollowedRun(this, AwaitedWorkflows.CodeQl, since);
-        var ended = await deadline.PollAsync(
-            async () =>
-            {
-                await LookAsync();
-                var decided = ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false } || (ci.Outcome is not null && codeQl.Outcome is not null);
-                return decided ? Polled.Ended(true) : Polled.Pending<bool>();
-            },
-            () => Task.FromResult(false),
-            ct);
-        if (!ended)
+        if (!await LookUntilAsync(deadline, () => ci.Outcome is { Succeeded: false } || codeQl.Outcome is { Succeeded: false } || (ci.Outcome is not null && codeQl.Outcome is not null)))
             return new StopReason(Standing(run => run.TimedOut));
         if (ci.Outcome is { Succeeded: true } && codeQl.Outcome is { Succeeded: true })
             return null;
@@ -62,26 +53,21 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
             return new StopReason(Standing(run => run.Unfinished));
 
         if (MayBeUnlisted)
-        {
-            await new Deadline(clock, poll, LandingStop.LateRuns).PollAsync(
+            await LookUntilAsync(new Deadline(clock, poll, LandingStop.LateRuns), () => !MayBeUnlisted);
+        return new StopReason.FailedJob(Standing(run => run.Unfinished), [.. ci.StillGoing, .. codeQl.StillGoing]);
+
+        Task<bool> LookUntilAsync(Deadline until, Func<bool> done)
+            => until.PollAsync(
                 async () =>
                 {
-                    await LookAsync();
-                    return MayBeUnlisted ? Polled.Pending<bool>() : Polled.Ended(true);
+                    await ci.LookAsync(ct);
+                    await codeQl.LookAsync(ct);
+                    if (ci.Found && codeQl.Found)
+                        MayBeUnlisted = false;
+                    return done() ? Polled.Ended(true) : Polled.Pending<bool>();
                 },
                 () => Task.FromResult(false),
                 ct);
-        }
-
-        return new StopReason.FailedJob(Standing(run => run.Unfinished), [.. ci.StillGoing, .. codeQl.StillGoing]);
-
-        async Task LookAsync()
-        {
-            await ci.LookAsync(ct);
-            await codeQl.LookAsync(ct);
-            if (ci.Found && codeQl.Found)
-                MayBeUnlisted = false;
-        }
 
         string Standing(Func<FollowedRun, RunOutcome> without) => $"CI: {ci.Outcome ?? without(ci)}. CodeQL: {codeQl.Outcome ?? without(codeQl)}";
     }
