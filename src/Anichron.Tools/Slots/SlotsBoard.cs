@@ -42,7 +42,7 @@ internal static partial class SlotsBoard
             new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state)),
             .. state.Runs.Select(run => new Row(
                 run.Holds ? $"  {ink.Good("●")} " : $"  {ink.Dim("○")} ",
-                string.Join("  ", [StepOrCommand(run).PadRight(command), Worktree(run).PadRight(worktree), Since(run, now), Label(run)]).TrimEnd())),
+                string.Join("  ", StepOrCommand(run).PadRight(command), Worktree(run).PadRight(worktree), Since(run, now), Label(run)).TrimEnd())),
         ]);
     }
 
