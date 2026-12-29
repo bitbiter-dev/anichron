@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expectAccessible } from './accessibility';
 import { admin, createAccount, mediaUser, signInPage } from './accounts';
-import { boxOf } from './boxes';
+import { boxOf } from './layout';
 import { startingWith, text } from './locale';
 import { expect, test } from './test';
 

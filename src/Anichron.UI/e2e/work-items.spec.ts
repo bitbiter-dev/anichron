@@ -1,6 +1,6 @@
 import { expectAccessible } from './accessibility';
 import { admin, createAccount, signIn, signInPage } from './accounts';
-import { boxOf } from './boxes';
+import { boxOf } from './layout';
 import { finishedWorkItem, listFinishedWorkItems, requestCrawl } from './ingestion';
 import { text } from './locale';
 import { expect, test } from './test';
