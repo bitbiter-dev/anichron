@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for keep-published.sh, with a fake docker. Run: scripts/keep-published.test.sh
+# Tests for keep-published.sh, with a fake docker. Run: scripts/verify.sh script-tests scripts/keep-published.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

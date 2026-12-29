@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for with-lock.sh. Run: scripts/with-lock.test.sh
+# Tests for with-lock.sh. Run: scripts/verify.sh script-tests scripts/with-lock.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

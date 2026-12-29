@@ -4,6 +4,8 @@
     <OutputType>Exe</OutputType>
     <IsPublishable>false</IsPublishable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
 </Project>

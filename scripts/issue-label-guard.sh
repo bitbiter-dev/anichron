@@ -16,7 +16,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=command-words.sh
-source "$here/command-words.sh"
+source "$here/command-words.sh" || exit 2
 
 input=$(cat)
 [ "$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" = Bash ] || exit 0

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for node-pins.sh. Run: scripts/node-pins.test.sh
+# Tests for node-pins.sh. Run: scripts/verify.sh script-tests scripts/node-pins.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

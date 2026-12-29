@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for merge-review.sh. Run: scripts/merge-review.test.sh
+# Tests for merge-review.sh. Run: scripts/verify.sh script-tests scripts/merge-review.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

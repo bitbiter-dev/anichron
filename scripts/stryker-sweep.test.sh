@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for stryker-sweep.sh. Run: scripts/stryker-sweep.test.sh
+# Tests for stryker-sweep.sh. Run: scripts/verify.sh script-tests scripts/stryker-sweep.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,7 +15,7 @@ mkdir -p "$work/bin" "$work/reports" "$work/tmp"
 cat >"$work/bin/dotnet" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  build) exit 0 ;;
+  build | --version) exit 0 ;;
   */Anichron.Tools.dll)
     shift
     echo "tools $*" >>"$FAKE_CALLS"
