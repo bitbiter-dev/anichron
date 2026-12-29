@@ -352,18 +352,6 @@ const snippets = {
     'export function f() { return { storyYearChangeEnabled: true }; }',
     'src/shared/animations.ts',
   ],
-  openingRead: [
-    'export function f(user: { storyOpeningEnabled: boolean }) { return user.storyOpeningEnabled; }',
-    'src/shared/animations.ts',
-  ],
-  openingDestructured: [
-    'export function f({ storyOpeningEnabled }: { storyOpeningEnabled: boolean }) { return storyOpeningEnabled; }',
-    'src/shared/animations.ts',
-  ],
-  openingWritten: [
-    'export function f() { return { storyOpeningEnabled: true }; }',
-    'src/shared/animations.ts',
-  ],
   reactionsRead: [
     'export function f(user: { storyReactionsEnabled: boolean }) { return user.storyReactionsEnabled; }',
     'src/shared/animations.ts',
@@ -617,8 +605,6 @@ const zodMini: readonly Snippet[] = ['zodClassic', 'zodV4', 'zodV3', 'zodCore', 
 const animations: readonly Snippet[] = [
   'yearChangeRead',
   'yearChangeDestructured',
-  'openingRead',
-  'openingDestructured',
   'newEffectRead',
   'newEffectDestructured',
 ];
@@ -776,7 +762,6 @@ check(
     'appAttributes',
     'attributeSelector',
     'yearChangeWritten',
-    'openingWritten',
     'startingScale',
     'motionTokenClass',
     'motionRead',

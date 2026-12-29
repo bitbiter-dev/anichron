@@ -641,39 +641,39 @@ describe('the viewer', () => {
     expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
   });
 
-  it("does not end the first finger's hold with a second one after more memories load", async () => {
+  it('ignores a second finger while the first is down after more memories load', async () => {
     const next = hold();
     server.use(laterPagesAfter(next.until, [hidden(1, at(11, 18))], [hidden(2, at(11, 17))]));
     await openHidden();
     await openViewer(tileName(1));
     const first = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
-    const unhide = () => within(viewer()).queryByRole('button', { name: 'Unhide' });
     fireEvent.pointerDown(middle(), first);
-    await advance(600);
     next.release();
     await waitFor(() => {
       expect(neighbours()).toHaveLength(1);
     });
 
     await secondFinger({ clientX: 700, clientY: 300 }).tap(zone('Next'));
-    expect(unhide()).toBeNull();
+    expect(caption()).toHaveTextContent('Taken Nov 1, 2019');
 
     fireEvent.pointerUp(middle(), first);
-    await advance(0);
-    expect(unhide()).toBeVisible();
+    await advance(100);
+    await secondFinger({ clientX: 700, clientY: 300 }).tap(zone('Next'));
+    expect(caption()).toHaveTextContent('Taken Nov 2, 2019');
   });
 
-  it('hides its controls while held', async () => {
-    server.use(onePage(hidden(1, at(11, 18))));
+  it('keeps its controls and its place through a hold', async () => {
+    server.use(onePage(hidden(1, at(11, 18)), hidden(2, at(11, 17))));
     await openHidden();
     await openViewer(tileName(1));
     const pointer = user();
 
     await pointer.pointer({ keys: '[MouseLeft>]', target: zone('Next') });
     await advance(1000);
-    expect(within(viewer()).queryByRole('button', { name: 'Unhide' })).toBeNull();
+    expect(within(viewer()).getByRole('button', { name: 'Unhide' })).toBeVisible();
 
     await pointer.pointer({ keys: '[/MouseLeft]', target: zone('Next') });
+    await advance(100);
     expect(within(viewer()).getByRole('button', { name: 'Unhide' })).toBeVisible();
     expect(caption()).toHaveTextContent('Taken Nov 1, 2019');
   });
@@ -875,6 +875,23 @@ describe('a video and a Live Photo in the viewer', () => {
     await advance(0);
 
     expect(within(viewer()).getByRole('button', { name: 'Turn sound on' })).toBeVisible();
+  });
+
+  it('plays a video on through a hold', async () => {
+    server.use(onePage(videoMemory(1, at(11, 18))));
+    await openHidden();
+    await openViewer(tileName(1, 'Video'));
+    fireEvent.playing(video());
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+    const pointer = user();
+
+    await pointer.pointer({ keys: '[MouseLeft>]', target: middle() });
+    await advance(1000);
+    await pointer.pointer({ keys: '[/MouseLeft]', target: middle() });
+    await advance(100);
+
+    expect(pause).not.toHaveBeenCalled();
+    expect(within(viewer()).getByRole('button', { name: 'Pause' })).toBeVisible();
   });
 
   it('moves its one video to the memory shown, never playing the one beside it', async () => {
