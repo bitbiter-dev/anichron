@@ -38,6 +38,7 @@ scripts/verify.sh test SomeProject.Tests.Unit -- --filter-method "Namespace.Clas
 scripts/verify.sh format --fix src/SomeProject/File.cs   # --fix repairs; no file: everything
 scripts/verify.sh script-tests scripts/some.test.sh      # the helper-script tests
 scripts/verify.sh integration                            # needs Docker
+scripts/slots.sh --watch                                 # who holds and waits for the slots and the landing queue
 ```
 
 **Start every verification through `scripts/verify.sh`**, never the tool behind it: builds, tests, formatters, linters, guards, mutation and E2E runs. Each check gets its slot, so agents don't overload the machine. A hook (`scripts/verify-guard.sh`) blocks a direct call and names the replacement; a script you write calls `verify.sh` too.
