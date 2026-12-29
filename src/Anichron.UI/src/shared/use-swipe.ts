@@ -1,21 +1,30 @@
-import { animate, type PanInfo, useMotionValue, useTransform } from 'motion/react';
+import {
+  animate,
+  type MotionValue,
+  type PanInfo,
+  useMotionValue,
+  useTransform,
+} from 'motion/react';
 import { type RefObject, useState } from 'react';
-import type { Dims, Gestures, Step } from './viewer';
+import type { Gestures, Step } from './viewer';
 import { cardRadius } from './pop';
 import { reducesMotion } from './reduced-motion';
 
 const cardScale = 0.6;
 
-function pullLook(pulled: number, height: number, reduced: boolean) {
+function pullLook(pulled: number, height: number) {
   const share = Math.min(pulled / height, 1);
-  const shrinks = !reduced && share > 0;
   return {
-    y: reduced ? 0 : pulled,
+    y: pulled,
     backdrop: 1 - share,
-    fill: reduced ? 1 - share : 1,
-    scale: shrinks ? 1 - share * (1 - cardScale) : 1,
-    radius: shrinks ? cardRadius : 0,
+    scale: 1 - share * (1 - cardScale),
+    radius: share > 0 ? cardRadius : 0,
   };
+}
+
+function settle(value: MotionValue<number>) {
+  if (reducesMotion()) value.set(0);
+  else void animate(value, 0);
 }
 
 function stepsOf(track: HTMLElement) {
@@ -30,12 +39,13 @@ function stepsOf(track: HTMLElement) {
 export function useSwipe(gestures: Gestures, track: RefObject<HTMLDivElement | null>) {
   const pulled = useMotionValue(0);
   const x = useMotionValue(0);
-  const look = (value: number) => pullLook(value, window.innerHeight, reducesMotion());
-  const fill = useTransform(pulled, (value) => look(value).fill);
+  const look = (value: number) => pullLook(reducesMotion() ? 0 : value, window.innerHeight);
   const backdrop = useTransform(pulled, (value) => look(value).backdrop);
-  const [dims] = useState(() => (): Dims => ({ backdrop: backdrop.get(), fill: fill.get() }));
+  const [dims] = useState(() => () => backdrop.get());
+  const [cuts] = useState(() => () => reducesMotion() && pulled.get() > 0);
   return {
     dims,
+    cuts,
     card: {
       y: useTransform(pulled, (value) => look(value).y),
       scale: useTransform(pulled, (value) => look(value).scale),
@@ -43,7 +53,6 @@ export function useSwipe(gestures: Gestures, track: RefObject<HTMLDivElement | n
       touchAction: 'none',
     },
     track: { x },
-    fill: { opacity: fill },
     backdrop: { opacity: backdrop },
     onPanStart: gestures.dragStart,
     onPan: (_: unknown, { offset }: PanInfo) => {
@@ -62,9 +71,8 @@ export function useSwipe(gestures: Gestures, track: RefObject<HTMLDivElement | n
       const steps = stepsOf(track.current);
       const move = gestures.dragEnd(offset, velocity, window.innerHeight);
       x.set(x.get() + ((move && steps[move]) ?? 0));
-      if (reducesMotion()) x.set(0);
-      else void animate(x, 0);
-      if (move !== 'close') void animate(pulled, 0);
+      settle(x);
+      if (move !== 'close') settle(pulled);
     },
   };
 }

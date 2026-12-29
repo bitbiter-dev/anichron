@@ -63,9 +63,9 @@ function Shrinking({ closing }: { closing: ClosingRecord }) {
       data-closing="fade"
       className="pointer-events-none fixed inset-0 z-20"
     >
-      <div style={{ opacity: closing.dims.backdrop }} className="absolute inset-0 bg-player" />
+      <div style={{ opacity: closing.dims }} className="absolute inset-0 bg-player" />
       <div data-card style={placeOf(closing.from)} className="absolute overflow-hidden">
-        <div style={{ opacity: closing.dims.fill }} className="absolute inset-0 bg-player" />
+        <div className="absolute inset-0 bg-player" />
         {closing.image && (
           <img src={closing.image} alt="" className="absolute inset-0 size-full object-contain" />
         )}
