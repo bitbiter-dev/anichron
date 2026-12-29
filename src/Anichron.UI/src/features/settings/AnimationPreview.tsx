@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ReactionSample } from '../../shared/ui/ReactionIcons';
 import { Push } from '../../shared/ui/Push';
 import sample from '../../shared/ui/glass-sample.webp';
-import { type useAnimationPreview, yearOf } from './use-animation-preview';
+import { type useAnimationPreview, yearLabelOf } from './use-animation-preview';
 
 interface AnimationPreviewProps {
   preview: ReturnType<typeof useAnimationPreview>;
@@ -48,7 +48,7 @@ function Frame({ frame }: { frame: number }) {
         className="size-full object-cover group-data-[frame=1]:-scale-x-100"
       />
       <span className="absolute inset-0 flex items-center justify-center bg-player/30 text-headline text-on-player">
-        {t(yearOf(frame))}
+        {t(yearLabelOf(frame))}
       </span>
     </div>
   );
