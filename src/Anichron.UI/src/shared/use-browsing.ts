@@ -22,7 +22,7 @@ export function useBrowsing(
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
-  const [{ browsing, player, subscribe, list }] = useState(() => {
+  const [{ browsing, player, subscribe, subscribeToList }] = useState(() => {
     const browsing = createBrowsing(
       memories,
       start,
@@ -49,20 +49,19 @@ export function useBrowsing(
         }),
         downloads.subscribe(player.sync),
       ];
-      keep();
       return () => {
         for (const stop of stops) stop();
         if (keepsClaim) keepsClaim.claim.withdraw();
       };
     };
-    const list = (listed: readonly MemoryMedia[]) => {
+    const subscribeToList = (listed: readonly MemoryMedia[]) => {
       browsing.list(listed);
       keep();
       return () => undefined;
     };
-    return { browsing, player, subscribe, list };
+    return { browsing, player, subscribe, subscribeToList };
   });
-  const listing = useCallback(() => list(memories), [list, memories]);
+  const listing = useCallback(() => subscribeToList(memories), [subscribeToList, memories]);
   const state = useSyncExternalStore(subscribe, browsing.state);
   useSyncExternalStore(listing, browsing.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);

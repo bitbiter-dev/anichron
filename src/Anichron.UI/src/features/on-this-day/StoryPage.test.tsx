@@ -6014,7 +6014,7 @@ describe('a burst', () => {
     ])('shows the controls again after every hold %s', async (_, type, end) => {
       await openStory('/day/2026-11-11?year=2025');
       await shown();
-      const stop = rendersBetweenListeners(type);
+      rendersBetweenListeners(type);
       await openDetails();
 
       for (let held = 0; held < 2; held++) {
@@ -6027,7 +6027,6 @@ describe('a burst', () => {
         expect(detailsButton('Close')).toBeVisible();
         expect(counter()).toHaveTextContent('1 / 3');
       }
-      stop();
     });
   });
 
