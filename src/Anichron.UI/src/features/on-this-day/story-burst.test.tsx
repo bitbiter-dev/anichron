@@ -14,6 +14,7 @@ import { holdProxy, proxyAnswers, stalledProxy } from '../../test/handlers/proxi
 import { laysOut } from '../../test/layout';
 import { settleMotionFrames } from '../../test/motion';
 import { secondFinger } from '../../test/second-finger';
+import { rendersBetweenListeners } from '../../test/listeners';
 import { renderApp } from '../../test/render-app';
 import { server } from '../../test/server';
 import {
@@ -299,16 +300,20 @@ describe('a burst', () => {
     expect(dotsShown()).toBe('0 1* 2');
   });
 
-  it('hides its dots with the other controls while held', async () => {
+  it('keeps its controls and its place through a hold', async () => {
     await opened3();
     const pointer = user();
 
     await pointer.pointer({ keys: '[MouseLeft>]', target: detailsButton('Next') });
     await advance(1000);
-
-    expect(dots()).not.toBeVisible();
-    await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
     expect(dots()).toBeVisible();
+    expect(detailsButton('Close')).toBeVisible();
+
+    await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
+    await advance(100);
+    expect(counter()).toHaveTextContent('1 / 3');
+    expect(dots()).toBeVisible();
+    expect(detailsButton('Close')).toBeVisible();
   });
 
   describe('its history entry', () => {
@@ -810,6 +815,30 @@ describe('a burst', () => {
       expect(frameTrack().style.transform).toBe(transform);
       await advance(2000);
       expect(frameTrack().style.transform).toBe('none');
+    },
+  );
+
+  it.each([
+    ['lifted', 'pointerup', fireEvent.pointerUp],
+    ['been cancelled', 'pointercancel', fireEvent.pointerCancel],
+  ])(
+    'takes the next touch once the first finger has %s, while a second rests',
+    async (_, type, end) => {
+      await openStory('/day/2026-11-11?year=2025');
+      await shown();
+      rendersBetweenListeners(type);
+      await openDetails();
+      const first = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+      const resting = { clientX: 700, clientY: 300 };
+
+      fireEvent.pointerDown(frames(), first);
+      await advance(600);
+      secondFinger(resting).down(detailsButton('Next'));
+      end(frames(), first);
+      await advance(100);
+      await secondFinger(resting, 3).tap(detailsButton('Next'));
+
+      expect(counter()).toHaveTextContent('2 / 3');
     },
   );
 
