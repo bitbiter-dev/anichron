@@ -42,9 +42,9 @@ public sealed class HeifMetadataTests
     }
 
     [Fact]
-    public void Strip_EntryThatNamesNoType_StaysAsItWas()
+    public void Strip_EntryThatNamesNoTypeOrBoxOfAnotherKind_StaysAsItWas()
     {
-        var heif = Heif(0, Entry(1, "Exif"), Box("free", new byte[8], "Exif"u8.ToArray()));
+        var heif = Heif(0, Entry(1, "Exif"), Box("free", Entry(2, "Exif")[8..]));
 
         HeifMetadata.Strip(heif).File.Should().BeSameAs(heif);
     }
