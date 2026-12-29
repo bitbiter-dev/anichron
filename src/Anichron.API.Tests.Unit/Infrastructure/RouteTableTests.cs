@@ -93,7 +93,6 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     [InlineData("GET", "/api/v1/users/me", null)]
     [InlineData("POST", "/api/v1/users/me/password", "auth-sensitive")]
     [InlineData("PUT", "/api/v1/users/me/language", null)]
-    [InlineData("PUT", "/api/v1/users/me/opening", null)]
     [InlineData("PUT", "/api/v1/users/me/reactions", null)]
     [InlineData("PUT", "/api/v1/users/me/year-change", null)]
     [InlineData("PUT", "/api/v1/users/me/glass", null)]
@@ -351,5 +350,5 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
 
     [Fact]
     public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(49);
+        => Routes.Should().HaveCount(48);
 }

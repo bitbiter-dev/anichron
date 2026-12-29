@@ -91,14 +91,13 @@ export interface Playing extends PlaybackPosition {
 
 interface Stops {
   paused: boolean;
-  held: boolean;
-  ended: boolean;
+  stopped: boolean;
   play: LivePlay;
 }
 
-export function playsMediaOf({ paused, held, ended, play }: Stops) {
+export function playsMediaOf({ paused, stopped, play }: Stops) {
   if (play.by === 'hold') return true;
-  return !paused && (play.by === 'button' || !(held || ended));
+  return !paused && (play.by === 'button' || !stopped);
 }
 
 export function liveOf({ play, playsMedia }: Pick<Playback, 'play' | 'playsMedia'>): LiveState {

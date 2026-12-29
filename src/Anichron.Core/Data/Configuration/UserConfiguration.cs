@@ -26,9 +26,6 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.SecurityStamp).HasDefaultValueSql("gen_random_uuid()").HasComment(
             "An access token is accepted only while it carries this value; renewing it refuses every older token "
             + "(ADR 0031). Renewed only under a lock on the row, so two renewals cannot overwrite each other.");
-        builder.Property(u => u.StoryOpeningEnabled).HasDefaultValue(true).HasSentinel(true).HasComment(
-            "Whether a story tapped on Home pops out of its thumbnail and shrinks back into it; off, it fades. "
-            + "The UI also fades under reduced motion.");
         builder.Property(u => u.StoryReactionsEnabled).HasDefaultValue(true).HasSentinel(true).HasComment(
             "Whether starring, liking and hiding a memory play their flourishes, and hide waits for its own; "
             + "off, only the colour changes and hide acts at once. The UI also skips them under reduced motion.");

@@ -39,23 +39,6 @@ export function sessionIn(language: string | null) {
   return sessionWith({ language });
 }
 
-export function openingSaves(
-  onSave: (enabled: boolean) => void = () => undefined,
-  saved: Promise<unknown> = Promise.resolve(),
-) {
-  return http.put('/api/v1/users/me/opening', async ({ request, response }) => {
-    onSave((await request.json()).enabled);
-    await saved;
-    return response(204).empty();
-  });
-}
-
-export function openingFails(status: number, code: string) {
-  return http.put('/api/v1/users/me/opening', ({ response }) =>
-    response.untyped(problemResponse(status, code)),
-  );
-}
-
 export function reactionsSaves(
   onSave: (enabled: boolean) => void = () => undefined,
   saved: Promise<unknown> = Promise.resolve(),

@@ -8,6 +8,8 @@
     --pill-height: 3.25rem;
     --floating-gap: 0.75rem;
     --tab-width: 5rem;
+    --most-tabs: 3;
+    --slot-row-inset: 1rem;
     --pill-padding: 0.25rem;
     --player-action: 2.75rem;
     --player-action-gap: 0.5rem;
@@ -18,7 +20,19 @@
 
   @media (width < 330px) {
     :root {
-      --tab-width: 4.5rem;
+      --tab-width: min(
+        4.5rem,
+        calc(
+          (100vw - 2 * (var(--slot-row-inset) + var(--pill-padding)) - var(--slot-room)) /
+            var(--most-tabs)
+        )
+      );
+    }
+  }
+
+  :root {
+    @variant max-zoomed {
+      --slot-row-inset: 0.5rem;
     }
   }
 }
@@ -54,8 +68,8 @@
 }
 
 @utility slot-row {
-  left: max(env(safe-area-inset-left), 1rem);
-  right: max(env(safe-area-inset-right), 1rem);
+  left: max(env(safe-area-inset-left), var(--slot-row-inset));
+  right: max(env(safe-area-inset-right), var(--slot-row-inset));
   margin-inline: auto;
   max-width: var(--container-md);
 }

@@ -6,11 +6,6 @@ import { useSignedInUser } from '../../shared/use-user';
 function textOf(effect: Effect) {
   return (
     {
-      opening: {
-        label: 'settings.animations.opening',
-        replay: 'settings.animations.replayOpening',
-        notSaved: 'settings.animations.openingNotSaved',
-      },
       yearChange: {
         label: 'settings.animations.yearChange',
         replay: 'settings.animations.replayYearChange',

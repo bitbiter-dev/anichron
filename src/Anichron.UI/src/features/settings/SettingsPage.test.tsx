@@ -871,7 +871,6 @@ describe('the animations row', () => {
     server.use(
       refreshSucceeds(
         sessionWith({
-          storyOpeningEnabled: false,
           storyReactionsEnabled: false,
           storyYearChangeEnabled: false,
         }),
@@ -884,10 +883,8 @@ describe('the animations row', () => {
   });
 
   it.each([
-    { storyOpeningEnabled: false, storyReactionsEnabled: false, storyYearChangeEnabled: true },
-    { storyOpeningEnabled: false, storyReactionsEnabled: true, storyYearChangeEnabled: false },
-    { storyOpeningEnabled: true, storyReactionsEnabled: false, storyYearChangeEnabled: false },
-    { storyOpeningEnabled: true, storyReactionsEnabled: true, storyYearChangeEnabled: false },
+    { storyReactionsEnabled: false, storyYearChangeEnabled: true },
+    { storyReactionsEnabled: true, storyYearChangeEnabled: false },
   ])('says some are on when the account has only some on: %o', async (choices) => {
     server.use(refreshSucceeds(sessionWith(choices)));
     renderApp('/settings');

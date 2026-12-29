@@ -13,7 +13,6 @@ interface Account {
 function writesTo(profile: Profile) {
   return {
     language: (language: string | null) => profile.setLanguage(language),
-    storyOpeningEnabled: (enabled: boolean) => profile.setOpening(enabled),
     storyReactionsEnabled: (enabled: boolean) => profile.setReactions(enabled),
     storyYearChangeEnabled: (enabled: boolean) => profile.setYearChange(enabled),
     glass: (glass: Glass | null) => profile.setGlass(glass),

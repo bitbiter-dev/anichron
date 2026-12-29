@@ -5,7 +5,7 @@ import { StackFace } from './StackFace';
 
 export function LibraryStacks() {
   return (
-    <ul className="grid grid-cols-3 gap-4 pr-2">
+    <ul className="grid grid-cols-3 gap-4 pr-2 max-zoomed:grid-cols-1">
       {useLibraryStacks().map((stack) => (
         <li key={stack.shelf}>
           <StackLink stack={stack} />

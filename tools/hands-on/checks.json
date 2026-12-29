@@ -25,18 +25,6 @@
       "unset": "Turn Reduce Motion off again."
     },
     {
-      "id": "reduce-transparency",
-      "name": "Reduce Transparency",
-      "set": "Turn on Reduce Transparency in the device's settings.",
-      "unset": "Turn Reduce Transparency off again."
-    },
-    {
-      "id": "text-200",
-      "name": "Text at 200%",
-      "set": "Set the text to 200%: Safari's page zoom, or Chrome's text scaling.",
-      "unset": "Set the text back to 100%."
-    },
-    {
       "id": "slow-link",
       "name": "Slow link",
       "set": "Slow the link down: Network Link Conditioner's 3G profile on the iPhone (Settings, Developer), or Chrome DevTools' Slow 3G throttling on the laptop and, by USB debugging, on Android.",

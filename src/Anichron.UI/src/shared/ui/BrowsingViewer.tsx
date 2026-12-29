@@ -36,7 +36,7 @@ export function BrowsingViewer({
 }: BrowsingViewerProps) {
   const { t } = useTranslation();
   const { viewer, pause, name } = browsing;
-  const { live, sound, controls, circle, neighbours, beyond, ...shown } = viewer;
+  const { live, sound, circle, neighbours, beyond, ...shown } = viewer;
   return (
     <Viewer
       {...shown}
@@ -49,13 +49,13 @@ export function BrowsingViewer({
           <ViewerTop
             title={title}
             live={live}
-            controls={controls}
+            controls="visible"
             extra={pause && <PauseButton {...pause} />}
             close={close}
             closeFocused={closeFocused}
           />
           <ViewerControls
-            controls={controls}
+            controls="visible"
             circle={circle}
             pill={pill}
             fixed={fixed}
