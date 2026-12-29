@@ -21,16 +21,16 @@ export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement
   const heldBy = (event: PointerEvent) =>
     held.current?.pointerId === event.pointerId ? held.current : undefined;
 
-  function release({ dragging }: Held) {
+  function release() {
     held.current = undefined;
-    if (dragging) state.setThumbDragging(0, false);
+    state.setThumbDragging(0, false);
   }
 
   function undo(event: PointerEvent) {
     const last = heldBy(event);
     if (!last) return;
     state.setThumbPercent(0, last.percent);
-    release(last);
+    release();
   }
 
   return {
@@ -67,9 +67,8 @@ export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement
       state.setThumbPercent(0, current.percent + dx / current.width);
     },
     onPointerUp: (event: PointerEvent) => {
-      const last = heldBy(event);
-      if (!last) return;
-      release(last);
+      if (!heldBy(event)) return;
+      release();
       state.setFocusedThumb(0);
     },
     onPointerCancel: undo,
