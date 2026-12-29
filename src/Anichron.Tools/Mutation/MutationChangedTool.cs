@@ -20,15 +20,17 @@ internal static class MutationChangedTool
             checkout,
             new MutationScripts(seams.Runner),
             new RunRecorder(MutationRun.Backend, checkout, seams, ChildProcesses.ProcessorTime),
+            HeavyLock.Expecting(seams),
             new Destinations(seams.Output, seams.Log, Path.GetTempPath()),
             ct);
     }
 
     public static Task<int> RunAsync(
-        IReadOnlyList<string> arguments, IMutationGit git, IRunGit checkout, IMutationScripts scripts, RunRecorder recorder, Destinations to, CancellationToken ct)
+        IReadOnlyList<string> arguments, IMutationGit git, IRunGit checkout, IMutationScripts scripts, RunRecorder recorder, ExpectTurns expect, Destinations to,
+        CancellationToken ct)
     {
         var options = MutationOptions.Parse(arguments);
-        var runner = new SweepRunner(scripts, recorder, to.Output, to.Error, to.TemporaryRoot);
+        var runner = new SweepRunner(scripts, recorder, expect, to.Output, to.Error, to.TemporaryRoot);
         return options.Retest
             ? new MutationRetest(git, checkout, scripts, runner, to.Output).RunAsync(options, ct)
             : new MutationChanged(git, checkout, scripts, runner, to.Output, to.Error).RunAsync(options, ct);

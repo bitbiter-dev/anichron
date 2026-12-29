@@ -16,6 +16,7 @@ public sealed class SlotsToolTests : IAsyncDisposable
     private readonly ScriptedRunner runner;
     private string remoteSlots = "";
     private int labelledIssue = 5;
+    private string branch = "feat/5-board";
 
     public SlotsToolTests()
     {
@@ -28,7 +29,8 @@ public sealed class SlotsToolTests : IAsyncDisposable
         "anichron.heavySlots" => ScriptedRunner.Ok("3\n"),
         "anichron.lightSlots" => ScriptedRunner.Ok("4\n"),
         "anichron.remoteSlots" => remoteSlots.Length > 0 ? ScriptedRunner.Ok(remoteSlots) : new ProcessResult(1, "", ""),
-        "HEAD" => ScriptedRunner.Ok("feat/5-board\n"),
+        "HEAD" => ScriptedRunner.Ok($"{branch}\n"),
+        "branch.feat/5-board.anichronSince" => ScriptedRunner.Ok("2026-12-29T08:30:15Z\n"),
         _ when call.FileName == "gh" => ScriptedRunner.Ok($$$$$"""{"data":{"repository":{"issues":{"nodes":[{"number":{{{{{labelledIssue}}}}}}]},"pullRequests":{"nodes":[]}}}}"""),
         _ => ScriptedRunner.Ok($"{land.Common}\n"),
     };
@@ -128,13 +130,25 @@ public sealed class SlotsToolTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData("feat/5-board", "2026-12-29T08:30:15Z")]
+    [InlineData("master", "")]
+    public async Task WhenTheWorkBegan_IsPrinted_OrNothingWithoutAPlace(string checkedOut, string began)
+    {
+        branch = checkedOut;
+
+        (await RunAsync(TestContext.Current.CancellationToken, "--since")).Should().Be(0);
+
+        output.ToString().TrimEnd().Should().Be(began);
+    }
+
+    [Theory]
     [InlineData("now")]
     [InlineData("--watch", "now")]
     public async Task AnotherArgument_IsAUsageError(params string[] arguments)
     {
         var run = () => RunAsync(TestContext.Current.CancellationToken, arguments);
 
-        (await run.Should().ThrowAsync<ToolStopException>().WithMessage("usage: scripts/slots.sh [--watch | --skips-queue]")).Which.ExitCode.Should().Be(2);
+        (await run.Should().ThrowAsync<ToolStopException>().WithMessage("usage: scripts/slots.sh [--watch | --skips-queue | --since]")).Which.ExitCode.Should().Be(2);
         output.ToString().Should().BeEmpty();
     }
 }

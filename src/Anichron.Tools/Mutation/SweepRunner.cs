@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
 
 namespace Anichron.Tools.Mutation;
@@ -56,34 +57,37 @@ internal sealed record SweepOutcome(int ExitCode, bool Mutated);
 /// </summary>
 /// <param name="scripts">The scripts it runs.</param>
 /// <param name="recorder">Records the run.</param>
+/// <param name="expect">Keeps the turns of its steps together.</param>
 /// <param name="output">Where its progress goes.</param>
 /// <param name="error">Where it says that unit tests failed.</param>
 /// <param name="temporaryRoot">Where the runs' temporary directories go: the <c>TMPDIR</c>.</param>
 internal sealed class SweepRunner(
-    IMutationScripts scripts, RunRecorder recorder, TextWriter output, TextWriter error, string temporaryRoot)
+    IMutationScripts scripts, RunRecorder recorder, ExpectTurns expect, TextWriter output, TextWriter error, string temporaryRoot)
 {
     public async Task<SweepOutcome> RunAsync(SweepPlan plan, CancellationToken ct)
     {
         var mutated = false;
-        var exitCode = await recorder.RunAsync(
-            plan.MergeBase,
-            plan.Retest,
-            [.. plan.Sweeps.Select(sweep => sweep.Folder)],
-            async () =>
-            {
-                if (!await UnitTestsPassAsync(plan, ct))
+        var exitCode = await expect(
+            token => recorder.RunAsync(
+                plan.MergeBase,
+                plan.Retest,
+                [.. plan.Sweeps.Select(sweep => sweep.Folder)],
+                async () =>
                 {
-                    await Lines.WriteAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
-                    return 1;
-                }
+                    if (!await UnitTestsPassAsync(plan, token))
+                    {
+                        await Lines.WriteAsync(error, "== unit tests failed: fix them before mutating; a failing test fails its project's Stryker run");
+                        return 1;
+                    }
 
-                mutated = true;
-                using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
-                var worst = 0;
-                foreach (var sweep in plan.Sweeps)
-                    worst = Math.Max(worst, await SweepAsync(plan, sweep, temporary, ct));
-                return worst;
-            },
+                    mutated = true;
+                    using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
+                    var worst = 0;
+                    foreach (var sweep in plan.Sweeps)
+                        worst = Math.Max(worst, await SweepAsync(plan, sweep, temporary, token));
+                    return worst;
+                },
+                token),
             ct);
         return new SweepOutcome(exitCode, mutated);
     }

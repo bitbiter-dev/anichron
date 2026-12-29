@@ -6,8 +6,15 @@ public sealed class TurnOrderTests
 {
     private static DateTimeOffset Now => new(2026, 12, 27, 14, 30, 0, TimeSpan.Zero);
 
+    private static DateTimeOffset Today => Now.AddHours(-5);
+
+    /// <summary>A run of the work that started today.</summary>
+    /// <param name="owner">Its process.</param>
+    /// <param name="kind">Its kind.</param>
+    /// <param name="minutesAgo">When it arrived.</param>
+    /// <param name="labelled">Whether its work skips the queue.</param>
     private static Turn Run(string owner, TurnKind kind, double minutesAgo, bool labelled = false)
-        => new(owner, kind, Now.AddMinutes(-minutesAgo), labelled);
+        => new(owner, kind, Now.AddMinutes(-minutesAgo), labelled) { Since = Today };
 
     private static IEnumerable<string> Sorted(params Turn[] waiting) => TurnOrder.Sort(waiting, Now).Select(turn => turn.Owner);
 
@@ -31,6 +38,23 @@ public sealed class TurnOrderTests
                 Run("labelled", TurnKind.Short, 2, labelled: true),
                 Run("labelled overdue", TurnKind.Sweep, 15, labelled: true))
             .Should().Equal("labelled overdue", "labelled", "late labelled", "labelled sweep", "overdue", "short");
+
+    [Fact]
+    public void RunsOfWorkThatStartedEarlier_GoFirst_WhateverTheirKindAndArrival()
+        => Sorted(
+                Run("overdue", TurnKind.Sweep, 60),
+                Run("short", TurnKind.Short, 30),
+                Run("sweep of earlier work", TurnKind.Sweep, 1) with { Since = Today.AddSeconds(-1) },
+                Run("labelled later work", TurnKind.Sweep, 1, labelled: true) with { Since = Today.AddHours(1) })
+            .Should().Equal("labelled later work", "sweep of earlier work", "overdue", "short");
+
+    [Fact]
+    public void ARunThatSaysNoTime_CountsFromItsArrival()
+        => Sorted(
+                Run("after", TurnKind.Short, 9) with { Since = Now.AddMinutes(-9) },
+                Run("older worktree", TurnKind.Sweep, 10) with { Since = null },
+                Run("before", TurnKind.Short, 1) with { Since = Now.AddMinutes(-11) })
+            .Should().Equal("before", "older worktree", "after");
 
     [Theory]
     [InlineData(true, 1, 60)]

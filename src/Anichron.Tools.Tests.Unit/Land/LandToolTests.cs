@@ -276,7 +276,7 @@ public sealed class LandToolTests : IAsyncDisposable
                 return ScriptedRunner.Ok($"{common.Path}\n");
             if (!call.Arguments.Contains("symbolic-ref"))
                 return ScriptedRunner.Ok("/repo\n");
-            queuedAs = File.ReadAllText(command);
+            queuedAs = File.Exists(command) ? File.ReadAllText(command) : null;
             return new ProcessResult(1, "", "");
         });
 

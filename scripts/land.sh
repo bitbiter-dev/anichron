@@ -2,8 +2,8 @@
 # Usage: scripts/land.sh
 #
 # Lands the current worktree's branch on master, one PR at a time on this
-# machine, in the order callers arrive, work labelled skips-queue first (the
-# `land` lock, Anichron.Tools.Processes.LockQueue).
+# machine, the work that started first before the others, work labelled
+# skips-queue before all (the `land` lock, Anichron.Tools.Processes.LockQueue).
 # What it checks, waits for and retries is Anichron.Tools.Land.Lander; its
 # LAND_* settings and their defaults are LandSettings (src/Anichron.Tools).
 # The tool's own lines start with `land: `; what git and gh print is shown as

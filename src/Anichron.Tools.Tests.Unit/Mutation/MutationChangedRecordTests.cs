@@ -286,4 +286,23 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
 
         ws.Recorded.Runs.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task ARun_KeepsTheTurnsOfItsTestsAndSweepsTogether_AndAPrintedPlanNone()
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await ws.PrintAsync();
+        ws.Turns.Works.Should().Be(0);
+        var steps = new List<bool>();
+        ws.Prints = (_, _) =>
+        {
+            steps.Add(ws.Turns.Expecting);
+            return Task.CompletedTask;
+        };
+
+        await ws.RunAsync("--base", "base");
+
+        ws.Turns.Works.Should().Be(1);
+        steps.Should().Equal(true, true);
+    }
 }

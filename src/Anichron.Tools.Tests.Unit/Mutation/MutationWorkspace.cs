@@ -1,6 +1,7 @@
 using Anichron.Tools.Mutation;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
+using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.Tests.Unit.Stryker.Runs;
 
 namespace Anichron.Tools.Tests.Unit.Mutation;
@@ -51,6 +52,9 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
 
     public List<ScriptRun> Runs { get; } = [];
 
+    /// <summary>Whether a run keeps its steps' turns together.</summary>
+    public ExpectedTurns Turns { get; } = new();
+
     /// <summary>Where the runs' temporary directories go, as <c>TMPDIR</c> would name it.</summary>
     public string TemporaryRoot { get; set; } = Path.GetTempPath();
 
@@ -81,7 +85,7 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
     }
 
     public Task<int> StartAsync(IReadOnlyList<string> arguments, TextWriter output, TextWriter error, CancellationToken ct)
-        => MutationChangedTool.RunAsync(arguments, Git, Recorded, this, Recorder, new MutationChangedTool.Destinations(output, error, TemporaryRoot), ct);
+        => MutationChangedTool.RunAsync(arguments, Git, Recorded, this, Recorder, Turns.RunAsync, new MutationChangedTool.Destinations(output, error, TemporaryRoot), ct);
 
     /// <summary>Runs with <c>--base base --print</c> before <paramref name="arguments"/>.</summary>
     /// <param name="arguments">The rest.</param>

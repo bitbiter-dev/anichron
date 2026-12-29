@@ -3,7 +3,7 @@ namespace Anichron.Tools.Processes;
 /// <summary>How long a run holds a machine lock.</summary>
 internal enum TurnKind
 {
-    /// <summary>Minutes: goes ahead of a sweep that has not waited <see cref="TurnOrder.SweepLimit"/>.</summary>
+    /// <summary>Minutes: goes ahead of a sweep of the same work that has not waited <see cref="TurnOrder.SweepLimit"/>.</summary>
     Short = 0,
 
     /// <summary>A whole project's mutation run.</summary>
@@ -29,6 +29,15 @@ internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived,
     /// <summary>What it does now, when its work says so (<see cref="NoteStep"/>).</summary>
     public string? Step { get; init; }
 
+    /// <summary>When its work began to use the queues (<see cref="WorkPlace"/>), or its arrival without a place; <c>null</c> for a run from an older worktree.</summary>
+    public DateTimeOffset? Since { get; init; }
+
+    /// <summary>The process id of the run it is a step of (<see cref="LockQueue.ExpectAsync"/>), if any.</summary>
+    public int? StepOf { get; init; }
+
+    /// <summary>The time that orders its work among the others.</summary>
+    public DateTimeOffset WorkSince => Since ?? Arrived;
+
     public DateTimeOffset OvertakenUntil => Arrived + TurnOrder.SweepLimit;
 }
 
@@ -39,17 +48,17 @@ internal delegate Task NoteStep(string step);
 /// <summary>The order in which waiting runs are served.</summary>
 internal static class TurnOrder
 {
-    /// <summary>The longest short runs overtake a sweep.</summary>
+    /// <summary>The longest short runs overtake a sweep of their work.</summary>
     public static TimeSpan SweepLimit => TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// Labelled runs, then the others; within each, sweeps past <see cref="SweepLimit"/>, short runs, other sweeps,
-    /// each by arrival.
+    /// Labelled runs, then the others; within each, the work that started earlier; within one work, sweeps past
+    /// <see cref="SweepLimit"/>, short runs, other sweeps, each by arrival.
     /// </summary>
     /// <param name="waiting">The waiting runs.</param>
     /// <param name="now">The time.</param>
     public static IReadOnlyList<Turn> Sort(IEnumerable<Turn> waiting, DateTimeOffset now)
-        => [.. waiting.OrderByDescending(turn => turn.Labelled).ThenBy(turn => Rank(turn, now)).ThenBy(turn => turn.Arrived)];
+        => [.. waiting.OrderByDescending(turn => turn.Labelled).ThenBy(turn => turn.WorkSince).ThenBy(turn => Rank(turn, now)).ThenBy(turn => turn.Arrived)];
 
     /// <summary>The time until a waiting run looks again: <paramref name="poll"/>, or less when its sweep's limit comes first.</summary>
     /// <param name="turn">The run.</param>

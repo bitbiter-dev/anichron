@@ -1,4 +1,5 @@
 using Anichron.Testing.Files;
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 using Anichron.Tools.Tests.Unit.Processes;
 
@@ -206,5 +207,30 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
 
         log.ToString().Should().Be("heavy-turn: anichron.heavySlots in the git config is \"0\", not a whole number of at least 1\n");
         Directory.Exists(Queue).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AStepOfAnExpectingRun_NamesItsRun_SoItDoesNotWaitForIt()
+    {
+        (await runner.RunAsync("git", ["config", "anichron.heavySlots", "1"], scratch.Path, Ct)).ExitCode.Should().Be(0);
+        var seams = new ToolSeams(runner, scratch.Path, TimeProvider.System, _ => null, log, log);
+        var step = new ProcessResult(-1, "", "");
+
+        var code = await HeavyLock.Expecting(seams)(
+            async token =>
+            {
+                step = await new ProcessRunner().RunAsync(
+                    "sh",
+                    ["-c", $"{outsideStryker}\nexec dotnet \"$1\" heavy-turn sweep sh -c 'cat \"$1\"/*.turn' sh \"$2\"", "sh", HeavyLockTests.Tools, Queue],
+                    scratch.Path,
+                    token).WaitAsync(Timeline.DefaultSilenceLimit, token);
+                return 4;
+            },
+            Ct);
+
+        code.Should().Be(4);
+        step.StandardOutput.Should().Contain($"\"StepOf\":{Environment.ProcessId},").And.Contain("\"Since\":\"20");
+        Directory.EnumerateFileSystemEntries(Queue).Should().BeEmpty();
+        (await runner.RunAsync("git", ["config", "branch.feature.anichronSince"], scratch.Path, Ct)).ExitCode.Should().Be(0);
     }
 }
