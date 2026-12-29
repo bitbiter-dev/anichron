@@ -30,6 +30,9 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - What could hide a size is refused the same way, before the ping: a HEIF with no coded size, a composed canvas that cannot be found or more items than libheif reads (`HeifItemList.ItemLimit`), and a TIFF with more samples per pixel than `TiffDirectory.SampleLimit`.
   - A TIFF's largest tile or strip is bounded in bytes too (`TiffDirectory.ByteBudget`), so large samples cannot multiply it. Magick holds a tile as wide as the picture, so it counts so. libtiff replaces some invalid tags with a default, so an invalid one counts as the largest value.
   - A JPEG's scans times its pixels stay under `ImageCompleteness.ScanBudget`, which leaves room for an ordinary progressive JPEG at the full pixel budget.
+  - A scan counts whole blocks, so a frame smaller than its blocks counts what libjpeg decodes.
+  - The JPEGs in a TIFF share that one budget (`TiffJpegs`): every strip, tile and separate plane counts, and bytes that several share count each time. One with more bytes than scanned pixels counts its bytes. JPEGs that overlap to more than the file's length are refused, so the check stays linear.
+  - An old-style JPEG with separate planes counts what libtiff decodes again for each strip. The largest frame of the other JPEGs in a TIFF counts as a hidden size, because libjpeg can hold it whole however small its strip is.
   - A BMP that holds a whole JPEG or PNG (`BmpHeader`) is off the allow-list, because the header ping itself would decode it.
   - An animated WebP is cut to its first frame before Magick sees it (`WebpAnimation`), because its decoder holds every frame. That frame ends at its own bitstream: libwebp also reads frames nested after it.
   - `IsoBox` is the only walker of a HEIF's boxes before the decode. It throws on a box smaller than its header or ending after what holds it, so no reader stops early.

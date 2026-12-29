@@ -5,6 +5,8 @@ internal static class TiffFiles
     public const ushort Width = 256;
     public const ushort Length = 257;
     public const ushort Bits = 258;
+    public const ushort Compression = 259;
+    public const ushort Photometric = 262;
     public const ushort StripOffsets = 273;
     public const ushort Samples = 277;
     public const ushort RowsPerStrip = 278;
@@ -19,10 +21,13 @@ internal static class TiffFiles
     public const ushort Ascii = 2;
     public const ushort Short = 3;
     public const ushort Long = 4;
+    public const ushort SignedByte = 6;
+    public const ushort SignedShort = 8;
+    public const ushort SignedLong = 9;
+    public const ushort DirectoryOffset = 13;
     public const ushort Long8 = 16;
-
-    private const ushort compression = 259;
-    private const ushort photometric = 262;
+    public const ushort SignedLong8 = 17;
+    public const ushort DirectoryOffset8 = 18;
 
     internal sealed record Entry(ushort Tag, ushort Type, params uint[] Values);
 
@@ -41,7 +46,7 @@ internal static class TiffFiles
         List<byte> after = [];
         foreach (var entry in entries)
         {
-            var size = entry.Type switch { OneByte or Ascii => 1, Short => 2, Long8 => 8, _ => 4 };
+            var size = entry.Type switch { OneByte or Ascii or SignedByte => 1, Short or SignedShort => 2, Long8 or SignedLong8 or DirectoryOffset8 => 8, _ => 4 };
             byte[] values = [.. entry.Values.SelectMany(value => Number(value, size))];
             directory.AddRange([.. Number(entry.Tag, 2), .. Number(entry.Type, 2), .. Number((uint)entry.Values.Length, 4)]);
             if (values.Length > 4)
@@ -97,16 +102,19 @@ internal static class TiffFiles
         ]);
 
     private static byte[] Grey(bool bigEndian, Func<uint, Entry[]> layout)
-    {
-        byte[] StartingAt(uint start) => Tiff(bigEndian,
+        => WithData(bigEndian, [.. Enumerable.Repeat((byte)200, PictureBytes)], start =>
         [
             .. ((Entry[])
             [
-                new(Width, Short, 32), new(Length, Short, 16), new(Bits, Short, 8), new(compression, Short, 1), new(photometric, Short, 1),
+                new(Width, Short, 32), new(Length, Short, 16), new(Bits, Short, 8), new(Compression, Short, 1), new(Photometric, Short, 1),
                 new(Samples, Short, 1), .. layout(start),
             ]).OrderBy(entry => entry.Tag),
         ]);
 
-        return [.. StartingAt((uint)StartingAt(0).Length), .. Enumerable.Repeat((byte)200, PictureBytes)];
-    }
+    /// <summary>A TIFF with its picture data last.</summary>
+    /// <param name="bigEndian">The byte order.</param>
+    /// <param name="data">The data.</param>
+    /// <param name="directory">The directory, given where the data starts.</param>
+    public static byte[] WithData(bool bigEndian, byte[] data, Func<uint, Entry[]> directory)
+        => [.. Tiff(bigEndian, directory((uint)Tiff(bigEndian, directory(0)).Length)), .. data];
 }
