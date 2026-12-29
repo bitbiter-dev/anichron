@@ -7,8 +7,9 @@
 # numbers). git has created the branch by then: the message says how to rename it.
 #
 # Passes:
-# - <type>/<issue>-<slug>, with one issue number or more, and no date before the slug,
-#   which BranchIssues leaves out;
+# - <type>/<issue>-<slug>, with one issue number or more. A slug of digits alone fails:
+#   BranchIssues would not read a last number. So does a date before the slug, which it
+#   leaves out or reads as issues;
 # - <type>/no-issue-<slug>;
 # - master, Renovate's branches, and the worktree-agent- branches Claude Code makes for
 #   its subagents;
@@ -24,8 +25,8 @@ case "$branch" in
   master | renovate/* | worktree-agent-*) exit 0 ;;
 esac
 
-dated='^[a-z]+/[0-9]{4}-[0-9]{2}-[0-9]{2}-'
-named='^[a-z]+/([0-9]+|no-issue)-.'
+dated='^[a-z]+/([0-9]+-)*[0-9]{4}-[0-9]{2}-[0-9]{2}-'
+named='^[a-z]+/(([0-9]+-)+|no-issue-)[0-9]*[^0-9-]'
 if [[ "$branch" =~ $named && ! "$branch" =~ $dated ]]; then exit 0; fi
 
 {

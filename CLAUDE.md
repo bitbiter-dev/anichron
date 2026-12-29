@@ -53,7 +53,7 @@ scripts/slots.sh --watch                                 # who holds and waits f
 **The git hooks and CI are the gates; don't run the hooks by hand.**
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
-- `post-checkout`: `scripts/branch-name-guard.sh`. Name a branch `<type>/<issue>-<slug>`, or `<type>/no-issue-<slug>` for work without an issue; `/next-work` reads the number.
+- `post-checkout`: `git lfs post-checkout`, then `scripts/branch-name-guard.sh`. Name a branch `<type>/<issue>-<slug>`, or `<type>/no-issue-<slug>` for work without an issue; `/next-work` reads the number.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
 - The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds, CI's mutation runs and `scripts/tools-build.sh`; the full format check runs in `scripts/verify.sh` and CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.

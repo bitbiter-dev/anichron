@@ -43,6 +43,7 @@ refuses() { assert_fails "$1" "$rule" git checkout -b "$1"; }
 echo 'names that pass'
 creates feat/1545-branch-name-guard
 creates fix/1525-1529-slug
+creates feat/1545-2fa
 creates perf/no-issue-mutation-prep
 creates renovate/major-dotnet
 creates worktree-agent-a2df3a71146945482
@@ -55,10 +56,14 @@ refuses arch-rules-1405
 refuses 1545-no-type
 refuses fix/1545
 refuses fix/1545-
+refuses fix/1525-1529
+refuses Fix/1545-slug
+refuses fix-ui/1545-slug
 refuses fix/no-issue
 refuses fix/no-issue-
 refuses fix/2026-12-29-dated
 refuses fix/2026-12-29-1545-dated
+refuses fix/1545-2026-12-29-dated
 refuses worktree-1545-slug
 refuses mastery
 
