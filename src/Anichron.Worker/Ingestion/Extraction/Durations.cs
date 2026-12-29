@@ -1,7 +1,5 @@
-using MetadataExtractor;
 using MetadataExtractor.Formats.Avi;
 using MetadataExtractor.Formats.QuickTime;
-using System.Globalization;
 using Directory = MetadataExtractor.Directory;
 
 namespace Anichron.Worker.Ingestion.Extraction;
@@ -9,31 +7,25 @@ namespace Anichron.Worker.Ingestion.Extraction;
 internal static class Durations
 {
     public static int? Of(IReadOnlyList<Directory> directories)
-        => OfMovieHeader(directories.OfType<QuickTimeMovieHeaderDirectory>().FirstOrDefault())
-            ?? OfAviHeader(directories.OfType<AviDirectory>().FirstOrDefault());
+        => directories.Select(LengthIn).FirstOrDefault(seconds => seconds is not null);
 
-    private static int? OfMovieHeader(QuickTimeMovieHeaderDirectory? movieHeader)
-        => movieHeader?.GetObject(QuickTimeMovieHeaderDirectory.TagDuration) is TimeSpan duration && duration >= TimeSpan.Zero
-           && movieHeader.TryGetInt64(QuickTimeMovieHeaderDirectory.TagTimeScale, out var unitsPerSecond)
-           && IsKnown(duration, unitsPerSecond)
-            ? (int)Math.Round(duration.TotalSeconds)
-            : null;
+    /// <summary>Sets a video's length, unless it is none: a header without a rate gives no finite one.</summary>
+    /// <param name="directory">Takes the length.</param>
+    /// <param name="tag">The length's tag.</param>
+    /// <param name="seconds">The length as the header's numbers give it.</param>
+    public static void Set(Directory directory, int tag, double seconds)
+    {
+        if (seconds <= int.MaxValue)
+            directory.Set(tag, TimeSpan.FromSeconds(seconds));
+    }
 
-    /// <summary>Whether a movie header's length is one: all ones say that it is unknown, and the reader finds no time
-    /// scale in a 64-bit header, whose length it misreads.</summary>
-    /// <param name="duration">The length as read.</param>
-    /// <param name="unitsPerSecond">The header's time scale.</param>
-    private static bool IsKnown(TimeSpan duration, long unitsPerSecond)
-        => unitsPerSecond > 0 && Math.Round(duration.TotalSeconds * unitsPerSecond) < uint.MaxValue;
+    private static int? LengthIn(Directory directory) => directory switch
+    {
+        QuickTimeMovieHeaderDirectory => WholeSeconds(directory, QuickTimeMovieHeaderDirectory.TagDuration),
+        AviDirectory => WholeSeconds(directory, AviDirectory.TagDuration),
+        _ => null,
+    };
 
-    private static int? OfAviHeader(AviDirectory? aviHeader)
-        => aviHeader?.GetString(AviDirectory.TagDuration)?.Split(':') is [var hours, var minutes, var seconds]
-           && TryParseWholeNumber(hours, out var h)
-           && TryParseWholeNumber(minutes, out var m)
-           && TryParseWholeNumber(seconds, out var s)
-            ? (h * 3600) + (m * 60) + s
-            : null;
-
-    private static bool TryParseWholeNumber(string text, out int value)
-        => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+    private static int? WholeSeconds(Directory directory, int tag)
+        => directory.GetObject(tag) is TimeSpan duration ? (int)Math.Round(duration.TotalSeconds) : null;
 }

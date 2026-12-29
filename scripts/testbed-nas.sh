@@ -80,38 +80,16 @@ nas() {
 # marking_state <user>: the id of the user's storage config, and how many interactions they have.
 marking_state() {
   local state
-  state="$(sql "$1" "$(root_of "$1")" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name')))
-SELECT
-  (SELECT c."Id" FROM u JOIN "StorageConfigs" c ON c."UserId" = u."Id" AND c."RootPath" = :'value'),
-  (SELECT count(*) FROM u JOIN "Interactions" i ON i."UserId" = u."Id");
-SQL
-  )" || die "cannot reach the testbed's database"
+  state="$(sql "$1" "$(root_of "$1")" marking-state)" || die "cannot reach the testbed's database"
   printf '%s\n' "$state"
 }
 
 # mark <user>: likes, stars and hides the user's memories, each on its own stride in path order, so every folder
 # holds all three.
 mark() {
-  local marked
-  marked="$(change "$1" "$1 has no memories to mark" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
-ranked AS (
-  SELECT a."Id", u."Id" AS "UserId", row_number() OVER (ORDER BY a."FilePath") AS n
-  FROM u
-  JOIN "StorageConfigs" c ON c."UserId" = u."Id" AND NOT c."IsDisabled"
-  JOIN "MediaAssets" a ON a."StorageConfigId" = c."Id"
-  WHERE NOT a."IsSoftDeleted" AND NOT a."IsLivePhotoVideo"),
-marked AS (
-  INSERT INTO "Interactions" ("Id", "UserId", "AssetId", "IsStarred", "IsLiked", "HiddenAt", "ViewCount")
-  SELECT gen_random_uuid(), "UserId", "Id", n % 5 = 1, n % 3 = 0, CASE WHEN n % 7 = 2 THEN now() END, 0
-  FROM ranked WHERE n % 3 = 0 OR n % 5 = 1 OR n % 7 = 2
-  ON CONFLICT ("UserId", "AssetId") DO UPDATE
-    SET "IsStarred" = excluded."IsStarred", "IsLiked" = excluded."IsLiked", "HiddenAt" = excluded."HiddenAt"
-  RETURNING 1)
-SELECT (SELECT count(*) FROM ranked), (SELECT count(*) FROM marked);
-SQL
-  )"
+  local matched marked
+  read -r _ matched marked < <(sql "$1" '' mark interactions) || die "cannot reach the testbed's database"
+  [ "$matched" -gt 0 ] || die "$1 has no memories to mark"
   say "liked, starred or hid $marked of $1's memories"
 }
 
@@ -180,19 +158,7 @@ count() {
     read -r fstype options < <(mount_of "$share") || true
     say "share $share: ${fstype:-not mounted}${options:+ $options}"
   fi
-  found="$(sql "$1" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name')))
-SELECT (SELECT count(*) FROM u), (
-  SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'id', a."Id", 'path', a."FilePath", 'deleted', a."IsSoftDeleted",
-      'liked', coalesce(i."IsLiked", FALSE), 'starred', coalesce(i."IsStarred", FALSE), 'hidden', i."HiddenAt" IS NOT NULL)
-    ORDER BY a."FilePath"), '[]'::jsonb)
-  FROM u
-  JOIN "StorageConfigs" c ON c."UserId" = u."Id"
-  JOIN "MediaAssets" a ON a."StorageConfigId" = c."Id"
-  LEFT JOIN "Interactions" i ON i."AssetId" = a."Id" AND i."UserId" = u."Id");
-SQL
-  )" || die "cannot reach the testbed's database"
+  found="$(sql "$1" '' count)" || die "cannot reach the testbed's database"
   read -r users assets <<<"$found"
   [ "${users:-0}" -gt 0 ] || die "no user $1"
   at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

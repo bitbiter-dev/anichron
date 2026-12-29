@@ -1,7 +1,10 @@
 using Anichron.Testing.Files;
+using Anichron.Tools.Dod;
 using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.Verification;
 using System.Text.RegularExpressions;
+using Check = Anichron.Tools.Verification.Check;
+using DefinitionCheck = Anichron.Tools.Dod.Check;
 
 namespace Anichron.Tools.Tests.Unit.Verification;
 
@@ -22,6 +25,21 @@ public sealed partial class VerificationTableOfTheRepositoryTests
 
         files.Should().Contain(VerificationTable.File);
         Table.Select(files).Unknown.Should().BeEmpty("a new kind of file needs an area in {0}, or a place in its last one", VerificationTable.File);
+    }
+
+    [Fact]
+    public async Task EveryFileTheDefinitionOfDoneCheckReads_SelectsIt()
+    {
+        await using var runner = new BoundedRunner();
+        var files = await new GitCli(runner, Root, TextWriter.Null).TrackedAsync(".", TestContext.Current.CancellationToken);
+        var triggers = TriggerTable.Parse(
+            await File.ReadAllTextAsync(Path.Combine(Root, Definition.TriggersPath), TestContext.Current.CancellationToken));
+
+        var read = files.Where(file => triggers.InArea(DefinitionCheck.Gate, file) && !triggers.IgnoresLines(file)).ToList();
+
+        read.Should().Contain("src/Anichron.UI/eslint.config.js");
+        read.Where(file => !Table.Select([file]).Checks.Any(check => check.Name == "dod"))
+            .Should().BeEmpty("scripts/dod.sh check reads each, so {0} selects dod for it", VerificationTable.File);
     }
 
     [Fact]
@@ -72,8 +90,8 @@ public sealed partial class VerificationTableOfTheRepositoryTests
 
     [Theory]
     [InlineData("src/Anichron.Core/Domain/User.cs", "mutation-setup", "build", "test", "schema", "openapi", "format")]
-    [InlineData("src/Anichron.Tools/Lines.cs", "mutation-setup", "build", "test", "format")]
-    [InlineData("src/Directory.Build.props", "build", "test", "schema", "openapi", "format", "script-tests")]
+    [InlineData("src/Anichron.Tools/Lines.cs", "dod", "mutation-setup", "build", "test", "format")]
+    [InlineData("src/Directory.Build.props", "dod", "build", "test", "schema", "openapi", "format", "script-tests")]
     [InlineData("LICENSE")]
     [InlineData("docs/architecture/ingestion.md", "docs", "dod")]
     public void AFile_SelectsWhatJudgesIt(string file, params string[] checks)

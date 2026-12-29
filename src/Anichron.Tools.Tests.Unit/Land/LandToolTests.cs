@@ -23,7 +23,7 @@ public sealed class LandToolTests : IAsyncDisposable
 
     private Task<int> RunAsync(string[] arguments, IGitHub on, InLandTurn inTurn, CancellationToken signal)
         => Dispatched.RunAsync(
-            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(on, git, timeline.Clock, environment, _ => { }, inTurn, seams.Say, log), ct), log, signal);
+            "land", (seams, ct) => LandTool.RunAsync(arguments, new LandSeams(_ => on, git, timeline.Clock, environment, _ => { }, inTurn, seams.Say, log), ct), log, signal);
 
     [Theory]
     [InlineData("now")]
@@ -34,6 +34,16 @@ public sealed class LandToolTests : IAsyncDisposable
 
         log.ToString().Should().Be($"land: usage: scripts/land.sh (from the worktree of the branch to land){Environment.NewLine}");
         gitHub.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LandWithArguments_IsAUsageError_WhateverTheSettings()
+    {
+        environment = _ => "soon";
+
+        (await RunAsync("now")).Should().Be(2);
+
+        log.ToString().Should().StartWith("land: usage: ");
     }
 
     [Fact]
@@ -232,7 +242,7 @@ public sealed class LandToolTests : IAsyncDisposable
             (seams, ct) => LandTool.RunAsync(
                 [],
                 new LandSeams(
-                    pullRequest,
+                    _ => pullRequest,
                     worktree,
                     timeline.Clock,
                     name => name == "LAND_POLL_SECONDS" ? "0" : null,
@@ -286,5 +296,30 @@ public sealed class LandToolTests : IAsyncDisposable
         code.Should().Be(2);
         queuedAs.Should().Be("scripts/land.sh in /repo\n");
         File.Exists(command).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ACallThatNeverAnswers_IsEndedAfterItsSetting()
+    {
+        var runner = Substitute.For<IProcessRunner>();
+        runner.RunAsync("git", Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => ScriptedRunner.Ok(call.ArgAt<IReadOnlyList<string>>(1).Contains("symbolic-ref") ? "feature\n" : ""));
+        runner.RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var never = new TaskCompletionSource<ProcessResult>();
+            var ct = call.ArgAt<CancellationToken>(3);
+            ct.Register(() => never.TrySetCanceled(ct));
+            return never.Task;
+        });
+        var refusing = ToolCommand.RunAsync(
+            ["land", "--preflight"],
+            new ToolSeams(runner, "/repo", timeline.Clock, name => name == "LAND_CALL_SECONDS" ? "5" : null, log, log),
+            () => Dispatched.SignalCode,
+            CancellationToken.None);
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(5));
+
+        (await refusing.WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken)).Should().Be(1);
+        log.ToString().Should().Be($"land: gh pr list failed: no answer within 5s{Environment.NewLine}");
     }
 }

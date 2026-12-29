@@ -73,7 +73,7 @@ For a file with content H at path P, first match wins (ADR 0011 for the path-hol
 
 ## Live Photos
 
-- **Which files pair:** a photo whose format's `LivePhotoRole` is `Photo` and a `Video` file of the same name in the same folder (`MediaFormats`, `LivePhotoLinker`).
+- **Which files pair:** a photo whose format's `LivePhotoRole` is `Photo` and a `Video` file of the same name in the same folder (`MediaFormats`). Of several videos that differ only in case, `LivePhotoLinker.VideoOf` picks one; the others are files of their own.
 - **One unit.** The photo is classified first. The MOV half then runs the same table against the photo's paired row, unless another row holds the MOV's path: the path holder wins and the photo is re-pointed to it.
 - **A video has one photo, and a soft-deleted photo never points at an active video.** Pairing goes only through `PairedMovResolver.PairAsync`; a unique index on `PairedAssetId` backs it. Retiring a photo retires its video.
 - **A video a photo lets go of is retired.** When `PairAsync` points a photo at another video, it soft-deletes the previous one through `StoredContent.RetireAsync`, unless the item's MOV half already retires it. Pairing sets `IsLivePhotoVideo`, which is never cleared, so the let-go video never comes back as a memory of its own (ADR 0019).
