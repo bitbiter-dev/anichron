@@ -93,15 +93,14 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
     }
 
     /// <summary>
-    /// The expecting runs between two steps that go before this one: each keeps a slot. One whose step has a ticket, this
-    /// run's own included, is counted by that ticket.
+    /// The expecting runs between two steps that go before this one: each keeps a slot. This run's own ticket counts as
+    /// its expecting run's step.
     /// </summary>
     /// <param name="live">The live tickets.</param>
     /// <param name="expecting">The live expecting runs.</param>
     private IReadOnlyList<Turn> KeptAhead(IEnumerable<Ticket> live, IEnumerable<Turn> expecting)
     {
-        var inStep = live.Select(ticket => directory.TurnOf(ticket.Owner)?.StepOf).ToHashSet();
-        var between = expecting.Where(run => !inStep.Contains(Ticket.IdOf(run.Owner)));
+        var between = TurnOrder.BetweenSteps(live.Select(ticket => directory.TurnOf(ticket.Owner)), expecting);
         return [.. TurnOrder.Sort([own, .. between], seams.Clock.GetUtcNow()).TakeWhile(run => run != own)];
     }
 
@@ -119,7 +118,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         var live = new List<Ticket>();
         foreach (var ticket in tickets)
         {
-            if (!Runs(ticket.Owner))
+            if (!Ticket.Runs(ticket.Owner, running))
                 await SkipAsync(ticket, running.ContainsKey(ticket.ProcessId));
             else if (IsOwn(ticket) && live.Exists(IsOwn))
                 directory.Remove(ticket);
@@ -127,11 +126,9 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
                 live.Add(ticket);
         }
 
-        foreach (var gone in expecting.Where(run => !Runs(run.Owner)))
+        foreach (var gone in expecting.Where(run => !Ticket.Runs(run.Owner, running)))
             directory.EndExpecting(gone.Owner);
-        return (live, [.. expecting.Where(run => Runs(run.Owner))]);
-
-        bool Runs(string owner) => running.GetValueOrDefault(Ticket.IdOf(owner)) == owner;
+        return (live, [.. expecting.Where(run => Ticket.Runs(run.Owner, running))]);
     }
 
     /// <summary>Removes the ticket of a process that has gone.</summary>
