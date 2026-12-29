@@ -151,7 +151,7 @@ public sealed class TestbedSqlTests(PostgresServer server)
         {
             var mira = await db.Users.SingleAsync(u => u.Id == Mira, Ct);
             (mira.Language, mira.Glass) = ("de", new Glass(4, 0.50m));
-            (mira.StoryOpeningEnabled, mira.StoryReactionsEnabled, mira.StoryYearChangeEnabled) = (false, false, false);
+            (mira.StoryReactionsEnabled, mira.StoryYearChangeEnabled) = (false, false);
             await db.SaveChangesAsync(Ct);
         }
 

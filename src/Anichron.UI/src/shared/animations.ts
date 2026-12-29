@@ -3,7 +3,6 @@ import { reducesMotion } from './reduced-motion';
 
 function settingsOfEffects() {
   return {
-    opening: 'storyOpeningEnabled',
     yearChange: 'storyYearChangeEnabled',
     reactions: 'storyReactionsEnabled',
   } as const;

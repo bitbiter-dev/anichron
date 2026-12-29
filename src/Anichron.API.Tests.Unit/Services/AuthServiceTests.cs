@@ -1593,7 +1593,6 @@ public sealed class AuthServiceTests
         await testee.AdminCreateUserAsync("alice", "alice@example.com", false, CancellationToken.None);
 
         capturedUser.Should().NotBeNull();
-        capturedUser.StoryOpeningEnabled.Should().BeTrue();
         capturedUser.StoryReactionsEnabled.Should().BeTrue();
         capturedUser.StoryYearChangeEnabled.Should().BeTrue();
     }
