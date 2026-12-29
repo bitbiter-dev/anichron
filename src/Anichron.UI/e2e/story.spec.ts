@@ -4,7 +4,7 @@ import { mediaDay, mediaUser, signInPage } from './accounts';
 import { daysBefore } from '../src/features/on-this-day/day';
 import { removedMemory } from '../src/test/handlers/soft-deleted';
 import { homeHeading } from '../src/test/home';
-import { boxOf, edgesOf, expectOneCentreLine, expectRound, gapBetween } from './layout';
+import { boxOf, edgesOf, expectOneCentreLine, expectRound, gapBetween, tabPill } from './layout';
 import { anyDay, anyText, anyTodayCard, blank, memoryName, seenDay, text } from './locale';
 import { actionPill, button, freezeClock, memory, story, today } from './story';
 import { expect, test } from './test';
@@ -122,6 +122,31 @@ test("the landing screen offers today's card and a recent day, which pops into i
   const seen = recent.getByRole('link', { name: seenDay('13 Jun'), exact: true });
   await expect(seen).toBeVisible();
   await expect(seen.locator('[data-thumbnail]')).toBeVisible();
+});
+
+test("Home shows today's card and the recent days on their band in full above the bottom bar", async ({
+  page,
+}) => {
+  await signIn(page);
+  const recent = page.getByRole('list', { name: text('onThisDay.recentDays') });
+  await expect(recent.getByRole('link', { name: anyDay('13 Jun') })).toBeVisible();
+  const { width } = page.viewportSize() ?? { width: 0 };
+  const { top: barTop } = await edgesOf(tabPill(page));
+
+  const card = await edgesOf(todayCard(page));
+  expect(card.top).toBeGreaterThanOrEqual(0);
+  expect(card.left).toBeGreaterThanOrEqual(0);
+  expect(card.right).toBeLessThanOrEqual(width);
+  expect(card.bottom).toBeLessThanOrEqual(barTop);
+
+  const band = await edgesOf(recent);
+  expect(band.top).toBeGreaterThanOrEqual(0);
+  expect(band.bottom).toBeLessThanOrEqual(barTop);
+  for (const day of await recent.getByRole('link').all()) {
+    const { top, bottom } = await edgesOf(day);
+    expect(top).toBeGreaterThanOrEqual(band.top);
+    expect(bottom).toBeLessThanOrEqual(band.bottom);
+  }
 });
 
 test('the story advances on its own, a burst shows as its cover, and taps skip', async ({

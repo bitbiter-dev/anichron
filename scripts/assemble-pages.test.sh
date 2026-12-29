@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for assemble-pages.sh. Run: scripts/assemble-pages.test.sh
+# Tests for assemble-pages.sh. Run: scripts/verify.sh script-tests scripts/assemble-pages.test.sh
 #
 # EVERY dangerous path in this file is a FAKE built inside a throwaway temp
 # directory. Nothing real is ever passed to the script under test.

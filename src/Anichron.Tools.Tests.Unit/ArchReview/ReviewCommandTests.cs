@@ -171,14 +171,29 @@ public sealed class ReviewCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task File_AMilestoneWithoutAnOrder_Stops()
+    public async Task File_AMilestoneWithoutAnOrder_StopsBeforeAnEarlierOneChanges()
     {
+        Issue(6, ["alpha"], new ReviewMilestone(1, "Worker"));
         Issue(7, ["alpha"], new ReviewMilestone(12, "Process"));
+        Describes(1, "Order:");
         Describes(12, "");
 
-        (await RunAsync("file", "#7 a rule")).Should().Be(1);
+        (await RunAsync("file", "--blocks", "81", "#6 decoding", "#7 a rule")).Should().Be(1);
 
-        Stopped.Should().Be("arch-review: the milestone Process has no line 'Order:', so its order did not change\n");
+        Stopped.Should().Be("arch-review: the milestone Process has no line 'Order:', so nothing changed\n");
+        await NothingWrittenAsync();
+    }
+
+    [Fact]
+    public async Task File_ToBlockAClosedIssue_StopsBeforeAnyChange()
+    {
+        Issue(7, ["alpha"], new ReviewMilestone(12, "Process"));
+        Issue(81, ["alpha"], null, "closed");
+        Describes(12, "Order:");
+
+        (await RunAsync("file", "--blocks", "81", "#7 a rule")).Should().Be(1);
+
+        Stopped.Should().Be("arch-review: #81 is closed, so nothing changed\n");
         await NothingWrittenAsync();
     }
 

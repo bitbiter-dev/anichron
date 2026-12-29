@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for mutation-targets.sh. Run: scripts/mutation-targets.test.sh
+# Tests for mutation-targets.sh. Run: scripts/verify.sh script-tests scripts/mutation-targets.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

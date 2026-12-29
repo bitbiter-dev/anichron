@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for derive.sh. Run: scripts/derive.test.sh
+# Tests for derive.sh. Run: scripts/verify.sh script-tests scripts/derive.test.sh
 #
 # These assert the script's contract (regenerate, detect staleness, repair) on a copy of the
 # script in a throwaway repository, with a fake `dotnet`. Whether the committed documents match

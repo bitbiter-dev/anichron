@@ -48,30 +48,38 @@ internal sealed partial class ReviewCommand(IReviewGit git, IReviewTracker track
         foreach (var entry in entries)
             findings.Add(Placed(entry, await tracker.IssueAsync(entry.Issue, ct)));
         foreach (var number in blocked)
-            RefuseLater(await tracker.IssueAsync(number, ct), findings);
+            RefuseLater(Open(await tracker.IssueAsync(number, ct)), findings);
+        var orders = new List<NewOrder>();
+        foreach (var milestone in findings.Where(finding => finding.Order is not null).GroupBy(finding => finding.Order!.Milestone))
+            orders.Add(await OrderAsync(milestone.Key, [.. milestone], ct));
 
         foreach (var urgent in findings.Where(finding => finding.Order is null))
             await SayAsync($"#{Text(urgent.Issue.Number)} is high-priority, so it needs no entry", ct);
-        foreach (var milestone in findings.Where(finding => finding.Order is not null).GroupBy(finding => finding.Order!.Milestone))
-            await OrderAsync(milestone.Key, [.. milestone], ct);
+        foreach (var order in orders)
+            await DescribeAsync(order, ct);
         foreach (var number in blocked)
             await BlockAsync(number, [.. findings.Select(finding => finding.Issue)], ct);
         return 0;
     }
 
-    private async Task OrderAsync(ReviewMilestone milestone, IReadOnlyList<Finding> findings, CancellationToken ct)
+    private async Task<NewOrder> OrderAsync(ReviewMilestone milestone, IReadOnlyList<Finding> findings, CancellationToken ct)
     {
         var before = await tracker.DescriptionAsync(milestone.Number, ct);
         var after = before;
         foreach (var release in findings.GroupBy(finding => finding.Order!.Release))
         {
             after = MilestoneOrder.WithNext(after, release.Key, [.. release.Select(finding => finding.Entry)])
-                ?? throw new ToolStopException($"the milestone {milestone.Title} has no line 'Order:', so its order did not change");
+                ?? throw new ToolStopException($"the milestone {milestone.Title} has no line 'Order:', so nothing changed");
         }
 
-        if (after != before)
-            await tracker.DescribeAsync(milestone.Number, after, ct);
-        await SayAsync($"{Numbers(findings.Select(finding => finding.Issue))} in the order of {milestone.Title}", ct);
+        return new NewOrder(milestone, findings, after, after != before);
+    }
+
+    private async Task DescribeAsync(NewOrder order, CancellationToken ct)
+    {
+        if (order.Changes)
+            await tracker.DescribeAsync(order.Milestone.Number, order.Description, ct);
+        await SayAsync($"{Numbers(order.Filed.Select(finding => finding.Issue))} in the order of {order.Milestone.Title}", ct);
     }
 
     private async Task BlockAsync(int number, IReadOnlyList<ReviewIssue> blockers, CancellationToken ct)
@@ -159,14 +167,15 @@ internal sealed partial class ReviewCommand(IReviewGit git, IReviewTracker track
     private static Finding Placed(OrderEntry entry, ReviewIssue issue)
     {
         var number = Text(entry.Issue);
-        if (!issue.IsOpen)
-            throw new ToolStopException($"#{number} is closed, so nothing changed");
-        if (issue.Labels.Contains(LabelScripts.HighPriority))
+        if (Open(issue).Labels.Contains(LabelScripts.HighPriority))
             return new Finding(entry, issue, null);
         return new Finding(entry, issue, new Place(
             issue.Milestone ?? throw new ToolStopException($"#{number} has no milestone, so nothing changed"),
             issue.Release ?? throw new ToolStopException($"#{number} has no release label, so nothing changed")));
     }
+
+    private static ReviewIssue Open(ReviewIssue issue)
+        => issue.IsOpen ? issue : throw new ToolStopException($"#{Text(issue.Number)} is closed, so nothing changed");
 
     private static int Number(string argument)
         => int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : throw Usage();
@@ -192,4 +201,11 @@ internal sealed partial class ReviewCommand(IReviewGit git, IReviewTracker track
     /// <param name="Milestone">The milestone.</param>
     /// <param name="Release">The release label.</param>
     private sealed record Place(ReviewMilestone Milestone, string Release);
+
+    /// <summary>A milestone's order with the findings in it.</summary>
+    /// <param name="Milestone">The milestone.</param>
+    /// <param name="Filed">The findings.</param>
+    /// <param name="Description">Its description then.</param>
+    /// <param name="Changes">Whether that differs from the one it has.</param>
+    private sealed record NewOrder(ReviewMilestone Milestone, IReadOnlyList<Finding> Filed, string Description, bool Changes);
 }

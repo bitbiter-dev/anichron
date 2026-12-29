@@ -166,10 +166,65 @@ expect_blocked 'a check with targets offers them' 'verify.sh docs [<target>...] 
 expect_blocked 'one with projects as targets too' 'verify.sh test [<target>...] [-- <flag>...],' 'dotnet test'
 expect_blocked 'a check without targets does not' 'verify.sh build [-- <flag>...],' 'dotnet build'
 
+expect_blocked 'after time by its path, with a flag' ' scripts/verify.sh build ' '/usr/bin/time -l dotnet build'
+expect_blocked 'after time with a value' ' scripts/verify.sh build ' '/usr/bin/time -o log dotnet build'
+expect_blocked 'after xargs with a long flag' ' scripts/verify.sh shellcheck ' 'ls scripts/*.sh | xargs --max-procs 4 shellcheck'
+expect_blocked 'after xargs with a placeholder' ' scripts/verify.sh shellcheck ' 'ls scripts/*.sh | xargs -J % shellcheck %'
+expect_blocked 'after xargs with bundled flags' ' scripts/verify.sh shellcheck ' 'find scripts -print0 | xargs -0P 4 shellcheck'
+expect_blocked 'after nice with a long flag' ' scripts/verify.sh build ' 'nice --adjustment 5 dotnet build'
+expect_blocked 'after exec with a name' ' scripts/verify.sh build ' 'exec -a x dotnet build'
+expect_blocked 'npm with a value before the script' ' scripts/verify.sh ui-test ' 'npm --cache /tmp test'
+expect_blocked 'pnpm with one' ' scripts/verify.sh ui-test ' 'pnpm --store-dir /tmp test'
+expect_blocked 'pnpm with another directory' ' scripts/verify.sh ui-test ' 'pnpm --dir src/Anichron.UI --modules-dir x test'
+expect_blocked 'pnpm with one after run' ' scripts/verify.sh ui-lint ' 'pnpm run --registry http://localhost lint'
+expect_blocked 'npm with a flag that takes none' ' scripts/verify.sh ui-test ' 'npm --silent test'
+expect_blocked 'npm it' ' scripts/verify.sh ui-test ' 'npm it'
+expect_blocked 'pnpx' ' scripts/verify.sh ui-test ' 'pnpx vitest run'
+expect_blocked 'corepack' ' scripts/verify.sh ui-test ' 'corepack pnpm test'
+expect_blocked 'corepack with a version' ' scripts/verify.sh ui-test ' 'corepack pnpm@9 test'
+expect_blocked 'in a function' ' scripts/verify.sh build ' 'function f { dotnet build; }; f'
+expect_blocked 'in one with parentheses' ' scripts/verify.sh build ' 'f() { dotnet build; }; f'
+
+expect_blocked 'after a cd in the background' ' scripts/verify.sh build ' "cd $tmp & dotnet build"
+expect_blocked 'after a list with a cd in the background' ' scripts/verify.sh build ' "cd $tmp && ls & dotnet build"
+expect_blocked 'after a cd before a pipe' ' scripts/verify.sh build ' "cd $tmp | cat; dotnet build"
+expect_blocked 'after a cd that reads a pipe' ' scripts/verify.sh build ' "ls | cd $tmp; dotnet build"
+expect_blocked 'after one across a line break' ' scripts/verify.sh build ' "ls |"$'\n'"cd $tmp; dotnet build"
+expect_blocked 'after a subshell in a pipeline' "$other/scripts/verify.sh build " "ls | (cat); cd $other/src; dotnet build"
+expect_blocked 'after a cd in a list before the one in the background' "$other/scripts/verify.sh build " "cd $other/src; cd $tmp & dotnet build"
+expect_blocked 'after a cd to ..' "$other/scripts/verify.sh build " "cd $tmp/./older/../other/src/../scripts && dotnet build"
+expect_blocked 'a script by a path with ..' ' scripts/verify.sh docs ' 'src/../scripts/./docs-guard.sh'
+
+expect_blocked 'after a heredoc whose end is indented by tabs' ' scripts/verify.sh build ' $'cat <<-E\n\thello\n\tE\ndotnet build'
+expect_blocked 'after a redirect to a named descriptor' ' scripts/verify.sh build ' '{log}>x dotnet build'
+
+expect_blocked 'after a test' ' scripts/verify.sh build ' '[[ $x =~ ^(a|b)$ && -f y ]] && dotnet build'
+expect_blocked 'after one that a ; ends' ' scripts/verify.sh build ' 'if [[ -f y ]]; then dotnet build; fi'
+expect_blocked 'after one over two lines' ' scripts/verify.sh build ' $'[[ a &&\n b ]]\ndotnet build'
+expect_blocked 'after [[ as an argument' ' scripts/verify.sh build ' 'echo [[ a; dotnet build'
+expect_blocked 'in an arm of a case' ' scripts/verify.sh build ' 'case $x in a|b) dotnet build ;; esac'
+expect_blocked 'in its second arm' ' scripts/verify.sh build ' 'case $x in a) ls ;; (b) dotnet build ;; esac'
+expect_blocked 'after a case in an arm' ' scripts/verify.sh build ' 'case $x in a) case $y in b) ls ;; esac; dotnet build ;; esac'
+expect_blocked 'after a case' ' scripts/verify.sh build ' $'case $x in\n  a) ls ;;\nesac\ndotnet build'
+expect_blocked 'after a case in a substitution' ' scripts/verify.sh build ' 'x=$(cd /; case a in b) ls;; esac); dotnet build'
+expect_blocked 'in a substitution in an array' ' scripts/verify.sh build ' 'x=(a $(dotnet build))'
+expect_blocked 'after an array' ' scripts/verify.sh build ' $'x=(a\nb) dotnet build'
+
+expect_blocked 'the version flag of another tool' ' scripts/verify.sh build ' 'dotnet build -v q'
+
+# expect_within <ms> <name> <command>: the CPU time the hook takes to read it.
+expect_within() {
+  local took
+  took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$3" >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
+  if [ "$took" -lt "$1" ]; then pass "$2"; else fail "$2" "under $1 ms of CPU time" "$took ms"; fi
+}
+
 long=$(printf 'echo "a line of text, number %s"\n' {1..2000})
 expect_blocked 'after 60,000 characters' ' scripts/verify.sh build ' "$long"$'\ndotnet build'
-took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$long"$'\ndotnet build' >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
-if [ "$took" -lt 2500 ]; then pass 'and well inside its limit'; else fail 'and well inside its limit' 'under 2500 ms of CPU time' "$took ms"; fi
+expect_within 2500 'and well inside its limit' "$long"$'\ndotnet build'
+
+many=$(printf '(cd src && ls)\n%.0s' {1..500})
+expect_within 1000 '500 cds are well inside it too' "$many"$'\ndotnet restore'
 
 cp -R "$repo" "$tmp/older-table"
 echo '{"checks": []}' >"$tmp/older-table/scripts/verification.json"
@@ -231,7 +286,26 @@ expect_allowed 'a search for a tool' "grep -rn 'dotnet test' docs"
 expect_allowed 'a tool in quoted text' 'git commit -m "run dotnet build; then dotnet test"'
 expect_allowed 'a tool in a heredoc' $'cat > notes.md <<\'E\'\ndotnet build\nE'
 expect_allowed 'a tool in an indented heredoc' $'cat > notes.md <<-E\n\tdotnet build\n\tE'
+expect_allowed 'a syntax check of a script' 'bash -n scripts/docs-guard.sh'
+expect_allowed 'one with other flags' 'bash -un scripts/docs-guard.sh'
+expect_allowed 'a tool in a pattern' '[[ $x =~ ^(shellcheck|actionlint)$ ]]'
+expect_allowed 'one across lines' $'[[ $x == a ||\n shellcheck == $x ]]'
+expect_allowed 'a tool in the pattern of a case' $'case $x in\n  shellcheck|actionlint) echo yes ;;\n  prettier | tsc) echo no ;;\nesac'
+expect_allowed 'a tool in an array' $'tools=(shellcheck actionlint)\ntools+=(\n  tsc # a comment\n  prettier\n)'
+for call in 'shellcheck -V' 'actionlint -version' 'tsc -v' 'npx prettier -v' 'pnpm exec eslint -v' 'prettier --find-config-path a.ts'; do expect_allowed "$call" "$call"; done
+expect_allowed "a service named after a verb in the E2E stack's logs" "$stack logs up"
+expect_allowed 'npm with a value and another script' 'npm --cache test run dev'
+expect_allowed 'a cd elsewhere in the background with its call' "cd $tmp && dotnet build & ls"
+expect_allowed 'a cd elsewhere in a subshell that reads a pipe' "ls | (cd $tmp; dotnet build)"
 expect_allowed 'reading a script' 'cat scripts/mutation-changed.sh'
+
+mkdir "$tmp/old-bash"
+cp "$here"/{verify-guard,issue-label-guard,dod-reviewer-bash,graph-hint,command-words,state-labels}.sh "$here/verification.json" "$tmp/old-bash/"
+sed 's/BASH_VERSINFO\[0\] \* 100/300/' "$here/command-words.sh" >"$tmp/old-bash/command-words.sh"
+for guard in verify-guard issue-label-guard dod-reviewer-bash; do
+  assert_exit "$guard.sh refuses under a bash that is too old" 2 'brew install bash' "$tmp/old-bash/$guard.sh" <<<'{"tool_name": "Bash", "tool_input": {"command": "ls"}}'
+done
+assert_output 'graph-hint.sh stays silent under it' 0 '' "$tmp/old-bash/graph-hint.sh" <<<'{"tool_name": "Bash", "tool_input": {"command": "grep -rn IProxyStore src"}}'
 
 out=$(echo 'not json' | "$script" 2>&1); status=$?
 assert_eq 'malformed input passes' '0:' "$status:$out"

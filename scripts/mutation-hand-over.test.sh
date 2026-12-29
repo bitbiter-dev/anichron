@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for mutation-hand-over.sh through its two callers: whether a run stays
-# here or goes to the clone's runner. Run: scripts/mutation-hand-over.test.sh
+# here or goes to the clone's runner. Run: scripts/verify.sh script-tests scripts/mutation-hand-over.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

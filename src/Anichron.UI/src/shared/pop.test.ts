@@ -90,13 +90,16 @@ it.each([
   },
 );
 
-it('stops the frame and its picture where they are once cancelled', async () => {
+it('gives the frame and its picture back their own size once cancelled', async () => {
   const frame = poppingFrame();
+  const framed = frame.firstElementChild as HTMLElement;
   const cancel = popFrom(frame, { width: 64, height: 48, radius: 0 });
+  expect(frame.style.width).toBe('64px');
+  expect(framed.style.width).toBe('4px');
 
   cancel();
   await advance(1000);
 
-  expect(frame.style.width).toBe('64px');
-  expect((frame.firstElementChild as HTMLElement).style.width).toBe('4px');
+  expect(frame.style.width).toBe('');
+  expect(framed.style.width).toBe('');
 });
