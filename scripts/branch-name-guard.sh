@@ -26,7 +26,7 @@ case "$branch" in
 esac
 
 dated='^[a-z]+/([0-9]+-)*[0-9]{4}-[0-9]{2}-[0-9]{2}-'
-named='^[a-z]+/(([0-9]+-)+|no-issue-)[0-9]*[^0-9-]'
+named='^[a-z]+/(([0-9]+-)+[0-9]*[^0-9-]|no-issue-.)'
 if [[ "$branch" =~ $named && ! "$branch" =~ $dated ]]; then exit 0; fi
 
 {

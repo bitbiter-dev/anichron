@@ -45,6 +45,7 @@ creates feat/1545-branch-name-guard
 creates fix/1525-1529-slug
 creates feat/1545-2fa
 creates perf/no-issue-mutation-prep
+creates fix/no-issue-404-page
 creates renovate/major-dotnet
 creates worktree-agent-a2df3a71146945482
 assert_passes 'master' git checkout master
