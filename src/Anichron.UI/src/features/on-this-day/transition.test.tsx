@@ -17,7 +17,7 @@ import { drag, swipe } from '../../test/drag';
 import { holdProxy, stalledProxy } from '../../test/handlers/proxies';
 import { keptSource } from '../../test/object-urls';
 import { holdPicture } from '../../test/pictures';
-import { perSchemeThemeColourTags, themeColourTags } from '../../test/index-head';
+import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { reduceMotion } from '../../test/reduced-motion';
 import { renderApp } from '../../test/render-app';
 import { dayKey } from './day';
@@ -615,6 +615,20 @@ describe("the browser's bars around a story", () => {
     await advance(0);
 
     expect(themeColourTags()).toEqual(perSchemeThemeColourTags());
+  });
+
+  it('stay black when another tab chooses a theme, which shows once it closes', async () => {
+    renderApp('/');
+    await tapped(todayCard());
+    const themed = [`any scheme: ${surfaceColour('dark')}`, ...perSchemeThemeColourTags()];
+
+    localStorage.setItem('anichron.theme', 'dark');
+    fireEvent(window, new StorageEvent('storage', { key: 'anichron.theme' }));
+
+    expect(themeColourTags()).toEqual([black, ...themed]);
+    fireEvent.click(close());
+    await advance(0);
+    expect(themeColourTags()).toEqual(themed);
   });
 
   it('are black over a day that failed to load', async () => {

@@ -19,7 +19,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - Photo-first: warm neutral grey chrome and one accent, lagoon (`accent`), for primary actions, selection and the unseen badge. It is tonal: deep with white text on it in light, bright with dark text on it in dark (`on-accent`).
 - About 12 px radius, pill buttons, touch targets of at least 44 px.
 - The Viewer is black in both themes. Its Live and burst pills, memory actions and sound button sit on grey frosted glass (`player-glass`). The sound button is the return button's round shape, centred on the action pill's line; its icons crossfade with a slight scale.
-  - Safari colours its bars from the page's background or the `theme-color`, by version. So both are black while a Viewer covers the page (`src/shared/covers-page.ts`, `base.css`).
+  - Safari colours its bars from the page's background or the `theme-color`, by version. So both are black while a Viewer covers the page (`colourBars` in `src/shared/theme.ts`, `base.css`).
 - A standalone screen (sign-in, `CentredPage`) puts a frosted glass card over a backdrop of colour glows. Fields and buttons on it stay solid. Without blur support the card falls back to a solid surface.
 
 ## Tokens
@@ -50,7 +50,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - `data-theme` on `<html>` sets `color-scheme` and so overrides the system choice; without it, the device decides.
 - The System / Light / Dark choice is stored per device (`src/shared/theme.ts`, which owns the storage key), followed across tabs through the `storage` event, and System when storage is unavailable.
 - `/theme-init.js` applies it before first paint: a nested Vite build (`vite.theme-init.config.ts`) of `src/app/theme-init.ts`, because the CSP forbids an inline script. Plugins in `vite.config.ts` emit it into the build and serve it under `pnpm dev`.
-- A Light or Dark choice puts a `theme-color` tag without `media` first, copying that scheme's colour from its own tag; System removes it.
+- A Light or Dark choice puts a `theme-color` tag without `media` before the per-scheme ones, copying that scheme's colour from its own tag; System removes it.
 - `index.html`'s `theme-color` metas and the manifest take the `--color-surface` of each scheme at build: `vite.config.ts` fills their placeholders from `tokens.css` (`src/shared/ui/surface-colours.ts`). Tests take the colours from the tokens too.
 
 ## The shell

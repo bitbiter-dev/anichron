@@ -151,7 +151,7 @@
       ]
     },
     {
-      "do": "Choose Light in Settings, open a story from Today's card, then close it.",
+      "do": "Choose Light in Settings, open a story from Today's card, close it, and choose System again.",
       "devices": ["iphone-safari"],
       "refs": ["#1526"],
       "checks": [

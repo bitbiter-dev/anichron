@@ -43,8 +43,21 @@ export function applyTheme(theme: Theme) {
   )) {
     const chosen = scheme.cloneNode() as Element;
     chosen.removeAttribute('media');
-    document.head.prepend(chosen);
+    const first = document.querySelector(`${themeColour()}:not([data-covers-page])`) as Element;
+    first.before(chosen);
   }
+}
+
+export function colourBars(cover: HTMLElement | null) {
+  const tag = document.createElement('meta');
+  tag.name = 'theme-color';
+  tag.setAttribute('media', 'all');
+  tag.content = getComputedStyle(cover as HTMLElement).backgroundColor;
+  tag.dataset.coversPage = '';
+  document.head.prepend(tag);
+  return () => {
+    tag.remove();
+  };
 }
 
 export function createThemeChoice() {

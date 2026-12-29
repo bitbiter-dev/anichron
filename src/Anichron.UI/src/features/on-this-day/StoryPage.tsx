@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { CloseButton } from '../../shared/ui/CloseButton';
-import { coversPage } from '../../shared/covers-page';
 import { dayQuery, interactionOf, localDate, seenMutation, storyTitle, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
@@ -16,6 +15,7 @@ import { PopFrame } from '../../shared/ui/PopFrame';
 import { openingTiming, usePop } from '../../shared/pop';
 import { Push } from '../../shared/ui/Push';
 import { Toasts } from '../../shared/ui/Toast';
+import { colourBars } from '../../shared/theme';
 import { Viewer, ViewerBar, ViewerControls, ViewerTop } from '../../shared/ui/Viewer';
 import { neighbourOf, ViewerStill } from '../../shared/ui/ViewerTrack';
 import type { ViewerHandle } from '../../shared/viewer';
@@ -82,7 +82,7 @@ interface ShownFallbackProps extends Omit<FallbackProps, 'state' | 'hidden'> {
 
 function ShownFallback({ failure, failed, close, retry }: ShownFallbackProps) {
   return (
-    <div ref={coversPage} className="absolute inset-0 bg-player">
+    <div ref={colourBars} className="absolute inset-0 bg-player">
       {failure && (
         <div ref={failed} className="p-4 pt-16">
           <Failed message={failure} onRetry={retry} />
