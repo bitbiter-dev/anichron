@@ -1,0 +1,93 @@
+namespace Anichron.Tools.Land;
+
+/// <summary>What a stop has to know of the landing it ends.</summary>
+/// <param name="Number">The PR.</param>
+/// <param name="Sha">The head being landed.</param>
+/// <param name="AwaitsRuns">Whether it awaits runs of its own, so a pass the required checks show is an earlier run's.</param>
+/// <param name="RunsMayBeUnlisted">Whether GitHub may not list a run it started yet.</param>
+internal sealed record StoppedLanding(int Number, string Sha, bool AwaitsRuns, bool RunsMayBeUnlisted);
+
+/// <summary>Ends a landing whose <c>## Done</c> was accepted.</summary>
+/// <param name="gitHub">GitHub, through <c>gh</c>.</param>
+/// <param name="calls">Asks it.</param>
+/// <param name="clock">Every clock read and wait.</param>
+/// <param name="poll">The wait between two looks for runs.</param>
+internal sealed class LandingStop(IGitHub gitHub, GitHubCalls calls, TimeProvider clock, TimeSpan poll)
+{
+    /// <summary>How long a stop goes on trying a GitHub that cannot be reached.</summary>
+    public static TimeSpan StopBudget => TimeSpan.FromSeconds(600);
+
+    /// <summary>How long a stop looks for runs GitHub has not listed yet.</summary>
+    private static TimeSpan LateRuns => TimeSpan.FromSeconds(60);
+
+    /// <summary>Puts the PR back to draft and cancels its unfinished runs, unless its head passed every required check and it awaits no new run.</summary>
+    /// <param name="landing">What it stops.</param>
+    /// <param name="reason">Why the landing stops.</param>
+    public async Task<ToolStopException> BackToDraftAsync(StoppedLanding landing, string reason)
+    {
+        var (number, sha, awaiting, runsMayBeUnlisted) = landing;
+        var stopped = clock.GetUtcNow();
+        var stopBy = stopped + StopBudget;
+        var (_, view) = await calls.TryAskAsync(token => gitHub.ViewAsync(number, token), stopBy, CancellationToken.None);
+        if (view?.State == "MERGED")
+            return new ToolStopException($"PR #{number} is merged; not making it a draft, and not cleaned up. {reason}", 3, outlastsSignal: true);
+        if (view?.State == "CLOSED")
+            return new ToolStopException($"PR #{number} is closed; not making it a draft. {reason}");
+
+        var checks = view is null || awaiting
+            ? null
+            : (await calls.TryAskAsync(token => gitHub.RequiredChecksAsync(number, token), stopBy, CancellationToken.None)).Answer;
+        if (RequiredChecks.Passed(view, checks, sha))
+            return new ToolStopException($"not merged, PR #{number} stays ready: every check passed; run land.sh again. {reason}");
+
+        var (undone, _) = await calls.TryAskAsync(
+            token => GitHubCalls.AnsweredAsync(() => gitHub.MarkDraftAsync(number, token)), stopBy, CancellationToken.None);
+        await CancelRunsAsync(number, new HashSet<string>([view?.HeadRefOid ?? sha, sha]), stopped + (runsMayBeUnlisted ? LateRuns : TimeSpan.Zero), stopBy);
+        var standing = undone ? "is a draft again" : "could not be made a draft again";
+        return new ToolStopException($"not merged, PR #{number} {standing}. {reason}");
+    }
+
+    /// <summary>
+    /// Cancels the unfinished CI and CodeQL runs of <paramref name="heads"/>, each once, without waiting for them to end.
+    /// Looks at least once, and every poll until <paramref name="lookUntil"/>, whatever it cancelled: that can be an older
+    /// run than the one not listed yet.
+    /// </summary>
+    /// <param name="number">The PR.</param>
+    /// <param name="heads">The PR's head on GitHub, and the one landed.</param>
+    /// <param name="lookUntil">When to stop looking for runs not listed yet.</param>
+    /// <param name="stopBy">When to give up on a GitHub that cannot be reached.</param>
+    private async Task CancelRunsAsync(int number, IReadOnlyCollection<string> heads, DateTimeOffset lookUntil, DateTimeOffset stopBy)
+    {
+        var asked = new HashSet<long>();
+        while (true)
+        {
+            foreach (var head in heads)
+            {
+                await CancelListedAsync(number, AwaitedWorkflows.Ci.Workflow, head, asked, stopBy);
+                await CancelListedAsync(number, AwaitedWorkflows.CodeQl.Workflow, head, asked, stopBy);
+            }
+
+            if (clock.GetUtcNow() >= lookUntil)
+                return;
+            await Task.Delay(poll, clock);
+        }
+    }
+
+    private async Task CancelListedAsync(int number, string workflow, string head, HashSet<long> asked, DateTimeOffset stopBy)
+    {
+        var name = AwaitedWorkflows.ShortName(workflow);
+        var (listed, runs) = await calls.TryAskAsync(token => gitHub.RunsAsync(workflow, head, token), stopBy, CancellationToken.None);
+        if (!listed)
+        {
+            await calls.SayAsync($"the {name} runs could not be listed; cancel PR #{number}'s unfinished runs by hand");
+            return;
+        }
+
+        foreach (var id in runs!.Where(run => run.Status != "completed").Select(run => run.DatabaseId).Where(asked.Add))
+        {
+            var (cancelled, _) = await calls.TryAskAsync(
+                token => GitHubCalls.AnsweredAsync(() => gitHub.CancelRunAsync(id, token)), stopBy, CancellationToken.None);
+            await calls.SayAsync(cancelled ? $"cancelled {name} run {id}" : $"{name} run {id} could not be cancelled");
+        }
+    }
+}
