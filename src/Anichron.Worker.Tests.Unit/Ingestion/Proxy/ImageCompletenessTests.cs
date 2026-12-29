@@ -388,7 +388,7 @@ public sealed class ImageCompletenessTests
 
     private static void ShouldGoThroughTooMuch(byte[] tiff, long work)
         => CheckTiff(tiff).Should().Throw<UnreadableImageException>()
-            .WithMessage($"Decoding the JPEGs in the TIFF goes through {work} pixels or bytes, more than the 5000000000 the Worker decodes.");
+            .WithMessage($"Decoding the TIFF goes through {work} pixels or bytes, more than the 5000000000 the Worker decodes.");
 
     [Fact]
     public void EnsureTiff_JpegStripsWithAsManyScansAsAJpegMayHave_Passes()
@@ -681,4 +681,114 @@ public sealed class ImageCompletenessTests
     [Fact]
     public void EnsureTiff_OldStyleJpegWithPlanesButNoSize_Passes()
         => CheckTiff(Tiff(false, [new(Compression, Short, OldStyleJpeg), .. fivePlanes])).Should().NotThrow();
+
+    // ==========================================================================
+    // The bytes of a TIFF's strips and tiles
+    // ==========================================================================
+
+    private const int BlockLength = 100_000;
+    private const int MostBlocks = 50_000;
+
+    private static byte[] SharedBlocks(int blocks, uint count, params Entry[] entries)
+        => WithData(false, new byte[BlockLength], start =>
+            [.. entries, new(StripOffsets, Long, Times(blocks, start)), new(StripByteCounts, Long, Times(blocks, count))]);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(8)]
+    [InlineData(32773)]
+    [InlineData(32946)]
+    [InlineData(34925)]
+    [InlineData(50000)]
+    [InlineData(50001)]
+    public void EnsureTiff_StripsThatShareTheirBytes_CountThemEachTime(uint compression)
+    {
+        var entry = new Entry(Compression, Short, compression);
+
+        CheckTiff(SharedBlocks(MostBlocks, BlockLength, entry)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, BlockLength, entry), 5_000_100_000);
+    }
+
+    [Fact]
+    public void EnsureTiff_SharedStripsWithoutACompression_CountTheirBytes()
+        => ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, BlockLength), 5_000_100_000);
+
+    [Fact]
+    public void EnsureTiff_TilesThatShareTheirBytes_CountThemEachTime()
+        => ShouldGoThroughTooMuch(WithData(true, new byte[BlockLength], start =>
+        [
+            new(Compression, Short, 8), new(TileWidth, Short, 16), new(TileLength, Short, 16),
+            new(TileOffsets, Long, Times(MostBlocks + 1, start)), new(TileByteCounts, Long, Times(MostBlocks + 1, BlockLength)),
+        ]), 5_000_100_000);
+
+    [Fact]
+    public void EnsureTiff_StripsWhoseByteCountsReachPastTheFile_CountWhatTheFileHolds()
+    {
+        var entry = new Entry(Compression, Short, 8);
+
+        CheckTiff(SharedBlocks(MostBlocks, uint.MaxValue, entry)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, uint.MaxValue, entry), 5_000_100_000);
+    }
+
+    [Fact]
+    public void EnsureTiff_StripsWithAByteCountOfZero_CountOnlyInAnOldStyleJpeg()
+    {
+        CheckTiff(SharedBlocks(MostBlocks + 1, 0, new Entry(Compression, Short, 8))).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, 0, new Entry(Compression, Short, OldStyleJpeg)), 5_000_100_000);
+    }
+
+    [Fact]
+    public void ScanBudget_IsMoreThanTheStripsOfAnyFileThatShareNothing()
+        => ImageCompleteness.ScanBudget.Should().BeGreaterThan((ulong)Array.MaxLength);
+
+    // Five planes of 1000 strips, whose shared bytes count in the strip at the given place of each plane.
+    private static byte[] OldStylePlanes(int place)
+    {
+        const int strips = 1000;
+        const int length = 1_000_000;
+        uint[] counts = [.. Enumerable.Range(0, 5 * strips).Select(strip => strip % strips == place ? length : 1u)];
+        return WithData(false, new byte[length], start =>
+        [
+            new(Width, Short, 8), new(Length, Short, 8 * strips), new(Compression, Short, OldStyleJpeg), .. fivePlanes, new(RowsPerStrip, Short, 8),
+            new(StripOffsets, Long, Times(5 * strips, start)), new(StripByteCounts, Long, counts),
+        ]);
+    }
+
+    // The other strips count 1 byte each: 5 * (999 + ... + 1) = 2,497,500.
+    [Fact]
+    public void EnsureTiff_OldStyleJpegWithPlanes_CountsAStripsBytesAgainForEveryLaterOne()
+    {
+        ShouldGoThroughTooMuch(OldStylePlanes(0), 5_002_497_500);
+        CheckTiff(OldStylePlanes(1)).Should().NotThrow();
+        CheckTiff(OldStylePlanes(999)).Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(5, 1)]
+    public void EnsureTiff_OldStyleJpegWithoutPlanes_CountsItsBytesOnce(uint samples, uint planarConfiguration)
+    {
+        Entry[] entries =
+        [
+            new(Width, Short, 8), new(Length, Short, 8000), new(Compression, Short, OldStyleJpeg), new(Samples, Short, samples),
+            new(PlanarConfiguration, Short, planarConfiguration), new(RowsPerStrip, Short, 8),
+        ];
+
+        CheckTiff(SharedBlocks(MostBlocks, BlockLength, entries)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, BlockLength, entries), 5_000_100_000);
+    }
+
+    [Fact]
+    public void EnsureTiff_OldStyleJpegWithPlanesButNoSize_CountsItsBytesOnce()
+    {
+        Entry[] entries = [new(Compression, Short, OldStyleJpeg), .. fivePlanes];
+
+        CheckTiff(SharedBlocks(MostBlocks, BlockLength, entries)).Should().NotThrow();
+        ShouldGoThroughTooMuch(SharedBlocks(MostBlocks + 1, BlockLength, entries), 5_000_100_000);
+    }
 }

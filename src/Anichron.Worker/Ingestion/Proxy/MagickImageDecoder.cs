@@ -166,7 +166,7 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
         => new(format, 26, ImageCompleteness.EnsureHeif, HeifPixels, Strip: HeifMetadata.Strip, HevcBytesPerPixel: 13);
 
     private static ulong TiffPixels(ReadOnlySpan<byte> tiff)
-        => Math.Max(TiffDirectory.TilePixels(tiff), TiffJpegs.Of(tiff).LargestFrame);
+        => Math.Max(TiffDirectory.TilePixels(tiff), TiffWork.Of(tiff).LargestFrame);
 
     private static ulong HeifPixels(ReadOnlySpan<byte> heif)
         => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));

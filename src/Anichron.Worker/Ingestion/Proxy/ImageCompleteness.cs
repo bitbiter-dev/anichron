@@ -4,7 +4,10 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 internal static class ImageCompleteness
 {
-    /// <summary>The most pixels a file's JPEG scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.</summary>
+    /// <summary>
+    /// The most pixels a file's JPEG scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.
+    /// Also the most bytes a TIFF's strips or tiles may, which is more than any file has.
+    /// </summary>
     internal const ulong ScanBudget = 20 * MagickImageDecoder.PixelBudget;
 
     public static void EnsureHeif(ReadOnlySpan<byte> heif)
@@ -66,19 +69,19 @@ internal static class ImageCompleteness
 
     /// <summary>
     /// Checks where the tiles end, not the strips: a strip that is cut short makes libtiff fail, a tile only comes out black.
-    /// Checks the scans of the JPEGs in both.
+    /// Checks how much there is to go through in both, because strips or tiles can share their bytes.
     /// </summary>
     /// <param name="tiff">The whole file.</param>
     /// <exception cref="IncompleteImageException">A tile's data ends after the file does.</exception>
-    /// <exception cref="UnreadableImageException">The JPEGs take more than <see cref="ScanBudget"/>, or overlap.</exception>
+    /// <exception cref="UnreadableImageException">The strips or tiles take more than <see cref="ScanBudget"/>, or JPEGs in them overlap.</exception>
     public static void EnsureTiff(ReadOnlySpan<byte> tiff)
     {
         if (TiffDirectory.TilesEnd(tiff) > (ulong)tiff.Length)
             throw TiffEndsEarly();
 
-        var work = TiffJpegs.Of(tiff).Work;
+        var work = TiffWork.Of(tiff).Total;
         if (work > ScanBudget)
-            throw new UnreadableImageException($"Decoding the JPEGs in the TIFF goes through {work} pixels or bytes, more than the {ScanBudget} the Worker decodes.");
+            throw new UnreadableImageException($"Decoding the TIFF goes through {work} pixels or bytes, more than the {ScanBudget} the Worker decodes.");
     }
 
     private static IncompleteImageException JpegEndsEarly()

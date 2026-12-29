@@ -288,6 +288,76 @@ public sealed class MagickImageDecoderTests
     }
 
     [Theory]
+    [InlineData(CompressionMethod.NoCompression, "#A07050", 10)]
+    [InlineData(CompressionMethod.RLE, "#A07050", 10)]
+    [InlineData(CompressionMethod.LZW, "#A07050", 10)]
+    [InlineData(CompressionMethod.Zip, "#A07050", 10)]
+    [InlineData(CompressionMethod.Zstd, "#A07050", 10)]
+    [InlineData(CompressionMethod.LZMA, "#A07050", 10)]
+    [InlineData(CompressionMethod.JPEG, "#A07050", 10)]
+    [InlineData(CompressionMethod.WebP, "#A07050", 10)]
+    [InlineData(CompressionMethod.Fax, "#FFFFFF", 10)]
+    [InlineData(CompressionMethod.Group4, "#FFFFFF", 1)]
+    public async Task DecodeAsync_WholeCompressedTiffInStrips_DecodesAsync(CompressionMethod compression, string colour, int strips)
+    {
+        var expected = new MagickColor(colour);
+        using var source = new MagickImage(expected, 200, 150);
+        source.Settings.Compression = compression;
+        source.Settings.SetDefine(MagickFormat.Tiff, "endian", "lsb");
+        source.Settings.SetDefine(MagickFormat.Tiff, "rows-per-strip", "16");
+        var tiff = source.ToByteArray(MagickFormat.Tiff);
+        BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(TiffEntry(tiff, TiffFiles.StripOffsets) + 4)).Should().Be((uint)strips);
+        BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(TiffEntry(tiff, TiffFiles.Compression) + 8)).Should().Be(TiffCompression(compression));
+
+        using var image = await DecodeAsync(tiff);
+
+        image.Size.Should().Be(new PixelSize(200, 150));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 198, 148), expected.R, expected.G, expected.B);
+    }
+
+    private static ushort TiffCompression(CompressionMethod compression) => compression switch
+    {
+        CompressionMethod.NoCompression => 1,
+        CompressionMethod.Fax => 3,
+        CompressionMethod.Group4 => 4,
+        CompressionMethod.LZW => 5,
+        CompressionMethod.JPEG => 7,
+        CompressionMethod.Zip => 8,
+        CompressionMethod.RLE => 32773,
+        CompressionMethod.LZMA => 34925,
+        CompressionMethod.Zstd => 50000,
+        CompressionMethod.WebP => 50001,
+        _ => throw new InvalidOperationException($"Not a compression of a TIFF: {compression}."),
+    };
+
+    // An 8 pixels wide light grey picture, one row per strip. Every strip is the same bytes: PackBits codes that yield nothing, then the row.
+    private static byte[] PaddedStrips(int strips, int padding)
+    {
+        byte[] row = [.. Enumerable.Repeat((byte)0x80, padding), 0xF9, 200];
+        return TiffFiles.WithData(false, row, start =>
+        [
+            new(TiffFiles.Width, TiffFiles.Short, 8), new(TiffFiles.Length, TiffFiles.Long, (uint)strips), new(TiffFiles.Bits, TiffFiles.Short, 8),
+            new(TiffFiles.Compression, TiffFiles.Short, 32773), new(TiffFiles.Photometric, TiffFiles.Short, 1),
+            new(TiffFiles.StripOffsets, TiffFiles.Long, [.. Enumerable.Repeat(start, strips)]), new(TiffFiles.Samples, TiffFiles.Short, 1),
+            new(TiffFiles.RowsPerStrip, TiffFiles.Short, 1), new(TiffFiles.StripByteCounts, TiffFiles.Long, [.. Enumerable.Repeat((uint)row.Length, strips)]),
+        ]);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TiffWhoseStripsShareTheirBytesWithinTheBound_DecodesAsync()
+    {
+        using var image = await DecodeAsync(PaddedStrips(64, 1000));
+
+        image.Size.Should().Be(new PixelSize(8, 64));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 7, 63), 200, 200, 200);
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseStripsShareTooManyBytes_ThrowsUnreadableWithoutDecodingAsync()
+        => ShouldBeRefusedAsync(PaddedStrips(10_000, 899_998),
+            "Decoding the TIFF goes through 9000000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
+
+    [Theory]
     [InlineData("Read error on strip 5; got 5868 bytes, expected 7800. `TIFFFillStrip' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Requested memory size for StripArray of 80000 is greater than filesize 5868. Memory not allocated. `allocChoppedUpStripArrays' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Out of memory reading of \"Compression\". `TIFFReadDirEntryOutputErr' @ error/tiff.c/TIFFErrors/571", true)]
@@ -1223,7 +1293,7 @@ public sealed class MagickImageDecoderTests
     [Fact]
     public Task DecodeAsync_TiffWhoseJpegStripsHaveTooManyScans_ThrowsUnreadableWithoutDecodingAsync()
         => ShouldBeRefusedAsync(GreyJpegStrips(16000, 15000, 1000, GreyJpeg(16000, 1000, 95)),
-            "Decoding the JPEGs in the TIFF goes through 22800000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
+            "Decoding the TIFF goes through 22800000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
 
     [Fact]
     public Task DecodeAsync_TiffWhoseLastStripHoldsAJpegOverThePixelBudget_ThrowsUnreadableWithoutDecodingAsync()
