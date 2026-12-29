@@ -14,11 +14,21 @@ internal sealed record LockState(MachineLock Lock, IReadOnlyList<QueuedRun> Runs
 
     public int Slots => Lock.Slots + (Remote?.Slots ?? 0);
 
-    /// <summary>The runs on the board, each with where it runs or can: those that hold a slot, then those that wait. The runner serves its labelled runs first.</summary>
-    public IReadOnlyList<(QueuedRun Run, string Where)> Rows()
+    /// <summary>The runs on the board, each with where it runs or can: those that hold a slot, then those that wait, the runner's in the order it serves them.</summary>
+    /// <param name="now">The time.</param>
+    public IReadOnlyList<(QueuedRun Run, string Where)> Rows(DateTimeOffset now)
         => Remote is null
             ? [.. Runs.Select(run => (run, ""))]
-            : [.. Runs.Select(run => (Run: run, Where: "this machine")).Concat(Remote.Runs.OrderByDescending(run => run.Turn is { Labelled: true }).Select(run => (Run: run, Where: run.Holds ? "remote" : "either"))).OrderBy(row => !row.Run.Holds)];
+            : [.. Runs.Select(run => (Run: run, Where: "this machine")).Concat(InOrder(Remote.Runs, now).Select(run => (Run: run, Where: run.Holds ? "remote" : "either"))).OrderBy(row => !row.Run.Holds)];
+
+    /// <summary><paramref name="runs"/> in the order of <see cref="TurnOrder"/>, then those that say nothing about themselves.</summary>
+    /// <param name="runs">The runs.</param>
+    /// <param name="now">The time.</param>
+    private static IEnumerable<QueuedRun> InOrder(IReadOnlyList<QueuedRun> runs, DateTimeOffset now)
+    {
+        List<Turn> order = [.. TurnOrder.Sort(runs.Select(run => run.Turn).OfType<Turn>(), now)];
+        return runs.OrderBy(run => run.Turn is { } turn ? order.IndexOf(turn) : order.Count);
+    }
 }
 
 /// <summary>What holds each lock and what waits for it, a row for each run.</summary>
@@ -33,21 +43,21 @@ internal static partial class SlotsBoard
     /// <param name="ink">Colours it.</param>
     public static IEnumerable<Row> Of(IReadOnlyList<LockState> locks, DateTimeOffset now, Ink ink)
     {
-        var runs = locks.SelectMany(state => state.Rows()).Select(row => row.Run).ToList();
+        var runs = locks.SelectMany(state => state.Rows(now)).Select(row => row.Run).ToList();
         var command = runs.Select(run => StepOrCommand(run).Length).DefaultIfEmpty().Max();
         var worktree = runs.Select(run => Worktree(run).Length).DefaultIfEmpty().Max();
         return locks.SelectMany((state, index) => (IEnumerable<Row>)[
             .. Enumerable.Repeat(Row.Blank, Math.Min(index, 1)),
-            new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state)),
-            .. state.Rows().Select(row => new Row(
+            new Row($"{ink.Strong(state.Lock.Name.ToUpperInvariant())}  ", Counts(state, now)),
+            .. state.Rows(now).Select(row => new Row(
                 row.Run.Holds ? $"  {ink.Good("●")} " : $"  {ink.Dim("○")} ",
                 string.Join("  ", [StepOrCommand(row.Run).PadRight(command), Worktree(row.Run).PadRight(worktree), .. Notes(row.Run, row.Where, now)]).TrimEnd())),
         ]);
     }
 
-    private static string Counts(LockState state)
+    private static string Counts(LockState state, DateTimeOffset now)
     {
-        var rows = state.Rows();
+        var rows = state.Rows(now);
         var held = rows.Count(row => row.Run.Holds);
         return $"{held} of {state.Slots} in use, {rows.Count - held} waiting";
     }

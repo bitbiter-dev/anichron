@@ -19,7 +19,8 @@ internal sealed record Ticket(long Number, string Owner)
 /// <summary>
 /// The files of one lock's queue. Its tickets and <c>&lt;pid&gt;.command</c> files are those of
 /// <c>scripts/with-lock.sh</c>, which callers from older worktrees still use and which ignores the
-/// <c>&lt;pid&gt;.turn</c> files. What reads or changes the queue does so between <see cref="EnterAsync"/> and its end.
+/// <c>&lt;pid&gt;.turn</c> and <c>&lt;pid&gt;.expects</c> files. What reads or changes the queue does so between
+/// <see cref="EnterAsync"/> and its end.
 /// </summary>
 /// <param name="locks">The directory of every lock's queue.</param>
 /// <param name="name">The lock.</param>
@@ -86,11 +87,25 @@ internal sealed class LockDirectory(string locks, string name)
 
     /// <summary>What <paramref name="owner"/> said about itself, or <c>null</c> when it said nothing that can be read.</summary>
     /// <param name="owner">A ticket's owner.</param>
-    public Turn? TurnOf(string owner)
+    public Turn? TurnOf(string owner) => Read(Text(owner, "turn")) is { } turn && turn.Owner == owner ? turn : null;
+
+    /// <summary>The runs that will ask for the lock again (<see cref="LockQueue.ExpectAsync"/>).</summary>
+    public IReadOnlyList<Turn> Expecting()
+        => [.. Directory.EnumerateFiles(queue, "*.expects").Select(file => Read(File.ReadAllText(file))).OfType<Turn>()];
+
+    /// <summary>Says that <paramref name="run"/> will ask for the lock again.</summary>
+    /// <param name="run">The run.</param>
+    public void Expect(Turn run) => File.WriteAllText(FileOf(run.Owner, "expects"), JsonSerializer.Serialize(run));
+
+    /// <summary>Takes back what <see cref="Expect"/> said.</summary>
+    /// <param name="owner">The run's process.</param>
+    public void EndExpecting(string owner) => File.Delete(FileOf(owner, "expects"));
+
+    private static Turn? Read(string text)
     {
         try
         {
-            return JsonSerializer.Deserialize<Turn>(Text(owner, "turn")) is { } turn && turn.Owner == owner ? turn : null;
+            return JsonSerializer.Deserialize<Turn>(text);
         }
         // Stryker disable once Block
         catch (JsonException)

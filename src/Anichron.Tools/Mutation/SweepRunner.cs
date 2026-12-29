@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
 
 namespace Anichron.Tools.Mutation;
@@ -56,16 +57,22 @@ internal sealed record SweepOutcome(int ExitCode, bool Mutated);
 /// </summary>
 /// <param name="scripts">The scripts it runs.</param>
 /// <param name="recorder">Records the run.</param>
+/// <param name="expect">Keeps the turns of its steps together.</param>
 /// <param name="output">Where its progress goes.</param>
 /// <param name="error">Where it says that unit tests failed.</param>
 /// <param name="temporaryRoot">Where the runs' temporary directories go: the <c>TMPDIR</c>.</param>
 internal sealed class SweepRunner(
-    IMutationScripts scripts, RunRecorder recorder, TextWriter output, TextWriter error, string temporaryRoot)
+    IMutationScripts scripts, RunRecorder recorder, ExpectTurns expect, TextWriter output, TextWriter error, string temporaryRoot)
 {
     public async Task<SweepOutcome> RunAsync(SweepPlan plan, CancellationToken ct)
     {
         var mutated = false;
-        var exitCode = await recorder.RunAsync(
+        var exitCode = await expect(token => RecordedAsync(plan, () => mutated = true, token), ct);
+        return new SweepOutcome(exitCode, mutated);
+    }
+
+    private Task<int> RecordedAsync(SweepPlan plan, Action mutates, CancellationToken ct)
+        => recorder.RunAsync(
             plan.MergeBase,
             plan.Retest,
             [.. plan.Sweeps.Select(sweep => sweep.Folder)],
@@ -77,7 +84,7 @@ internal sealed class SweepRunner(
                     return 1;
                 }
 
-                mutated = true;
+                mutates();
                 using var temporary = new ScratchDirectory(temporaryRoot, "mutation-changed.");
                 var worst = 0;
                 foreach (var sweep in plan.Sweeps)
@@ -85,8 +92,6 @@ internal sealed class SweepRunner(
                 return worst;
             },
             ct);
-        return new SweepOutcome(exitCode, mutated);
-    }
 
     private async Task<int> SweepAsync(SweepPlan plan, Sweep sweep, ScratchDirectory temporary, CancellationToken ct)
     {

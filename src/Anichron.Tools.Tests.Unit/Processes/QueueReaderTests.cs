@@ -32,11 +32,11 @@ public sealed class QueueReaderTests : IAsyncDisposable
         runs.Should().Equal(
             new QueuedRun(
                 "holder",
-                new Turn(holder.Owner, TurnKind.Short, arrived, false) { Started = true, StartedAt = arrived, Directory = QueueScene.DirectoryOf(holder.Owner) },
+                new Turn(holder.Owner, TurnKind.Short, arrived, false) { Started = true, StartedAt = arrived, Directory = QueueScene.DirectoryOf(holder.Owner), Since = QueueScene.Work },
                 true),
             new QueuedRun(
                 "waiting",
-                new Turn(waiting.Owner, TurnKind.Short, arrived.AddSeconds(5), true) { Directory = QueueScene.DirectoryOf(waiting.Owner) },
+                new Turn(waiting.Owner, TurnKind.Short, arrived.AddSeconds(5), true) { Directory = QueueScene.DirectoryOf(waiting.Owner), Since = QueueScene.Work },
                 false));
     }
 

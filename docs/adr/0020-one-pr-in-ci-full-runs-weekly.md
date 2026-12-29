@@ -6,6 +6,7 @@ Status: accepted (decided on #536 and #537)
 
 - **Landing:** agents land their own PRs through `scripts/land.sh`, under a lock shared by every worktree on the machine. It merges master, pushes, marks the PR ready once the draft's own runs on the pushed head exist, waits for `CI gate` and `CodeQL`, and squash-merges without the maintainer's confirmation.
   - The one exception: Renovate's routine PR merges itself, and the maintainer merges its others (ADR 0024).
+  - Waiting landings are served by when their work started, not by arrival; work labelled `skips-queue` goes first (`Anichron.Tools.Processes.TurnOrder`).
 - **A failed job ends the landing:** `land.sh` stops at the first one, except a mutation job or one that does not gate (`Lander.StopsTheLanding`). Every stop that makes the PR a draft again also cancels its unfinished CI and CodeQL runs.
 - **Resuming:** a landing stopped after its head passed leaves the PR ready. Run again with nothing to merge in or push, it merges on that pass, since marking the PR ready again would start a new run.
   - A head passed only when its newest ready CI run and its newest ready CodeQL run both ended in success, besides the required checks.

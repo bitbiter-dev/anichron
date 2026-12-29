@@ -17,6 +17,9 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     private readonly List<SceneRun> runs = [];
     private int lastProcess = 100;
 
+    /// <summary>When the work of every run began that a test gives no other time.</summary>
+    public static DateTimeOffset Work => new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     /// <summary>The processes that run, by id.</summary>
     public Dictionary<int, string> Running { get; } = [];
 
@@ -77,9 +80,30 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     /// <param name="label">Asks.</param>
     public Task<SceneRun> JoinAskingAsync(string name, SkipsQueueLabel label) => JoinAsync(name, TurnKind.Short, null, LabelReading.Ordinary, label);
 
-    private async Task<SceneRun> JoinAsync(string name, TurnKind kind, TimeSpan? poll, LabelReading label, SkipsQueueLabel? asks = null, int? slots = null)
+    /// <summary>Has a run of other work join the queue.</summary>
+    /// <param name="name">Its command.</param>
+    /// <param name="since">When its work began, or <c>null</c> without a place.</param>
+    /// <param name="kind">Its kind.</param>
+    /// <param name="stepOf">The run it is a step of, if any.</param>
+    public Task<SceneRun> JoinOfAsync(string name, DateTimeOffset? since, TurnKind kind = TurnKind.Short, SceneRun? stepOf = null)
+        => JoinAsync(new SceneRun(NewProcess(), Running, () => Started.Add(name)) { Since = since, StepOf = stepOf?.Own }, name, kind, null, null);
+
+    /// <summary>Starts a run that will ask for the lock again and again, by steps of its own, until its work ends.</summary>
+    /// <param name="since">When its work began, or <c>null</c> without a place.</param>
+    /// <param name="label">What GitHub says of its label from the start.</param>
+    public async Task<SceneRun> ExpectAsync(DateTimeOffset? since, LabelReading? label = null)
     {
-        var run = new SceneRun(NewProcess(), Running, () => Started.Add(name)) { Label = label, Asks = asks };
+        var run = new SceneRun(NewProcess(), Running, () => { }) { Since = since, Label = label ?? LabelReading.Ordinary };
+        runs.Add(run);
+        await StepAsync(() => run.Ended = new LockQueue(machineLock, common.Path, SeamsOf(run)).ExpectAsync(run.WorkAsync, run.Signal));
+        return run;
+    }
+
+    private Task<SceneRun> JoinAsync(string name, TurnKind kind, TimeSpan? poll, LabelReading label, SkipsQueueLabel? asks = null, int? slots = null)
+        => JoinAsync(new SceneRun(NewProcess(), Running, () => Started.Add(name)) { Label = label, Asks = asks }, name, kind, poll, slots);
+
+    private async Task<SceneRun> JoinAsync(SceneRun run, string name, TurnKind kind, TimeSpan? poll, int? slots)
+    {
         runs.Add(run);
         var counted = machineLock with { Slots = slots ?? machineLock.Slots };
         var queue = poll is { } own ? new LockQueue(counted, common.Path, SeamsOf(run)) { Poll = own } : new LockQueue(counted, common.Path, SeamsOf(run));
@@ -104,7 +128,7 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     /// <param name="owner">Its process.</param>
     public static string DirectoryOf(string owner) => $"/repo/.claude/worktrees/{Ticket.IdOf(owner)}-work/src";
 
-    private LockSeams SeamsOf(SceneRun run) => new(run, run.ReadLabelAsync, timeline.Clock, run.Said, () => run.CallerGone, DirectoryOf(run.Owner));
+    private LockSeams SeamsOf(SceneRun run) => new(run, run.ReadLabelAsync, timeline.Clock, run.Said, () => run.CallerGone, DirectoryOf(run.Owner)) { Since = run.Since, StepOf = run.StepOf };
 
     /// <summary>Takes a ticket as a caller from an older worktree does, which says nothing about itself.</summary>
     public string JoinOlder()
@@ -154,6 +178,12 @@ internal sealed class SceneRun(string owner, IReadOnlyDictionary<int, string> ru
 
     /// <summary>What it asks instead of <see cref="Label"/>, if anything.</summary>
     public SkipsQueueLabel? Asks { get; init; }
+
+    /// <summary>When its work began, or <c>null</c> without a place.</summary>
+    public DateTimeOffset? Since { get; init; } = QueueScene.Work;
+
+    /// <summary>The process of the run it is a step of, if any.</summary>
+    public int? StepOf { get; init; }
 
     /// <summary>Whether whoever started it has gone.</summary>
     public bool CallerGone { get; set; }

@@ -18,20 +18,27 @@ internal static class WaitingLine
     /// <param name="lockName">The lock.</param>
     public static string End(string lockName) => $"took the {lockName} lock";
 
-    /// <summary>The line: its place, the first holder, how many labelled runs are ahead, and why others overtook it.</summary>
+    /// <summary>The line: its place, the first holder, or the run that keeps the slot, how many labelled runs are ahead, and why others overtook it.</summary>
     /// <param name="machineLock">The lock.</param>
     /// <param name="own">The waiting run.</param>
     /// <param name="ahead">Those before it, holders first.</param>
-    /// <param name="holding">The first one's command.</param>
+    /// <param name="kept">The runs between two steps that keep a slot before it.</param>
+    /// <param name="holding">The command of the first of <paramref name="ahead"/>.</param>
     /// <param name="zone">Where the reader is.</param>
-    public static string Of(MachineLock machineLock, Turn own, IReadOnlyList<RunAhead> ahead, string holding, TimeZoneInfo zone)
+    public static string Of(MachineLock machineLock, Turn own, IReadOnlyList<RunAhead> ahead, IReadOnlyList<Turn> kept, string holding, TimeZoneInfo zone)
     {
         var turns = ahead.Select(run => run.Turn).OfType<Turn>().ToList();
-        var labelled = turns.Count(turn => turn.Labelled);
+        var labelled = turns.Concat(kept).Count(turn => turn.Labelled);
         var waiting = ahead.Skip(machineLock.Slots).Select(run => run.Turn).OfType<Turn>().Where(turn => turn is { Kind: TurnKind.Sweep, Started: false });
-        var overtook = turns.Where(turn => turn.Arrived > own.Arrived).Union(waiting).Count(turn => turn.Labelled == own.Labelled && turn.Kind != own.Kind);
-        var place = $"{Start(machineLock.Name)}, behind {Number(ahead.Count)}, held by process {Number(ahead[0].ProcessId)}: {holding}";
-        return string.Join("; ", ((string?[])[place, Labelled(labelled), Overtaken(own, overtook, zone)]).OfType<string>());
+        var later = turns.Where(turn => turn.Arrived > own.Arrived).ToList();
+        var overtook = later.Union(waiting).Count(turn => turn.Labelled == own.Labelled && turn.WorkSince == own.WorkSince && turn.Kind != own.Kind);
+        var earlierWork = later.Exists(turn => turn.Labelled == own.Labelled && turn.WorkSince < own.WorkSince);
+        var by = ahead.Count < machineLock.Slots
+            ? $"kept between two steps of process {Number(Ticket.IdOf(kept[0].Owner))} in {kept[0].Directory}"
+            : $"held by process {Number(ahead[0].ProcessId)}: {holding}";
+        var place = $"{Start(machineLock.Name)}, behind {Number(ahead.Count + kept.Count)}, {by}";
+        return string.Join(
+            "; ", ((string?[])[place, Labelled(labelled), earlierWork ? "work that started earlier goes first" : null, Overtaken(own, overtook, zone)]).OfType<string>());
     }
 
     private static string? Labelled(int count) => count == 0 ? null : $"with {SkipsQueueLabel.Name} ahead: {Number(count)}";

@@ -44,17 +44,26 @@ internal sealed record MachineLock(string Name, int Slots)
 /// <param name="CallerGone">Whether whoever wanted the run has gone, so that a waiting one leaves the queue.</param>
 /// <param name="Directory">Where the run was started, for whoever reads the queue.</param>
 internal sealed record LockSeams(
-    IProcessTable Processes, Func<CancellationToken, Task<LabelReading>> ReadLabel, TimeProvider Clock, TextWriter Say, Func<bool> CallerGone, string Directory);
+    IProcessTable Processes, Func<CancellationToken, Task<LabelReading>> ReadLabel, TimeProvider Clock, TextWriter Say, Func<bool> CallerGone, string Directory)
+{
+    /// <summary>The run's <see cref="Turn.Since"/>, or <c>null</c> to count from its arrival.</summary>
+    public DateTimeOffset? Since { get; init; }
+
+    /// <summary>The run's <see cref="Turn.StepOf"/>.</summary>
+    public int? StepOf { get; init; }
+}
 
 /// <summary>
 /// Runs work once it has <paramref name="machineLock"/>, in the order of <see cref="TurnOrder"/>.
 /// </summary>
 /// <remarks>
 /// A run takes the next ticket and starts once fewer live tickets than the lock has slots come before its own, the rule
-/// of <c>scripts/with-lock.sh</c>. To go ahead, waiting runs trade the owners of their tickets: a trade never adds,
-/// removes or renumbers a ticket, and leaves alone the first live ones, as many as there are slots, those of runs
-/// that say they have started, since another run may count more slots, and those of callers from older worktrees, which
-/// say nothing about themselves.
+/// of <c>scripts/with-lock.sh</c>. It also stays out for each run between two steps that goes before it
+/// (<see cref="ExpectAsync"/>), which only delays a start. To go ahead, waiting runs trade the owners of their tickets:
+/// a trade never adds, removes or renumbers a ticket, and leaves alone those of runs that say they have started, since
+/// another run may count more slots, and those of callers from older worktrees that say nothing about themselves. Of the
+/// first live ones, as many as there are slots, it trades only those of runs that say their work's time: only their
+/// word that they wait is sure.
 /// </remarks>
 /// <param name="machineLock">The lock.</param>
 /// <param name="gitDirectory">The git directory of those who share the lock: the common one, or a checkout's own.</param>
@@ -75,8 +84,20 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
     /// <param name="seams">What the tool runs against.</param>
     /// <param name="callerGone">Whether whoever wanted the run has gone.</param>
     /// <param name="ct">A signal.</param>
-    public static async Task<LockQueue> OpenAsync(MachineLock machineLock, ToolSeams seams, Func<bool> callerGone, CancellationToken ct)
-        => new(machineLock, await GitOf(seams).CommonDirectoryAsync(ct), SeamsOf(seams, callerGone));
+    public static Task<LockQueue> OpenAsync(MachineLock machineLock, ToolSeams seams, Func<bool> callerGone, CancellationToken ct)
+        => OpenAsync(machineLock, seams, callerGone, null, ct);
+
+    /// <summary>As the other, for a step of a run that expects its turns (<see cref="ExpectAsync"/>).</summary>
+    /// <param name="machineLock">The lock.</param>
+    /// <param name="seams">What the tool runs against.</param>
+    /// <param name="callerGone">Whether whoever wanted the run has gone.</param>
+    /// <param name="stepOf">The process id of that run.</param>
+    /// <param name="ct">A signal.</param>
+    public static async Task<LockQueue> OpenAsync(MachineLock machineLock, ToolSeams seams, Func<bool> callerGone, int? stepOf, CancellationToken ct)
+        => new(
+            machineLock,
+            await GitOf(seams).CommonDirectoryAsync(ct),
+            SeamsOf(seams, callerGone) with { Since = await new WorkPlace(GitOf(seams), seams.Clock, seams.Say).SinceAsync(ct), StepOf = stepOf });
 
     /// <summary>The queue of the runs of one checkout, kept in its own git directory, which no other worktree shares.</summary>
     /// <param name="name">What the runs take turns at.</param>
@@ -115,8 +136,7 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
         var own = (await seams.Processes.RunningAsync([], ct))[seams.Processes.Own];
         try
         {
-            var arrived = new Turn(own, kind, seams.Clock.GetUtcNow(), false) { Directory = seams.Directory };
-            var turn = await new QueueWait(machineLock, directory, seams, Poll, arrived, command).EndAsync(ct);
+            var turn = await new QueueWait(machineLock, directory, seams, Poll, Arriving(own, kind), command).EndAsync(ct);
             return await work(
                 step => NoteAsync(turn with { Step = step }, command),
                 ct);
@@ -128,6 +148,59 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
                 directory.Remove(ticket);
             directory.Forget(own);
         }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/>, whose steps ask for the lock one after another, each from a process this one starts
+    /// (<see cref="Turn.StepOf"/>). Between two steps it keeps a slot from the runs it goes before.
+    /// </summary>
+    /// <param name="work">The work.</param>
+    /// <param name="ct">A signal, for the work to take.</param>
+    public async Task<int> ExpectAsync(Func<CancellationToken, Task<int>> work, CancellationToken ct)
+    {
+        var run = Arriving((await seams.Processes.RunningAsync([], ct))[seams.Processes.Own], TurnKind.Sweep);
+        await SayExpectingAsync(run, ct);
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var label = FollowLabelAsync(run, ended.Token);
+        try
+        {
+            return await work(ct);
+        }
+        finally
+        {
+            await ended.CancelAsync();
+            await label.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            using var alone = await directory.EnterAsync(seams.Clock, CancellationToken.None);
+            directory.EndExpecting(run.Owner);
+        }
+    }
+
+    /// <summary>Reads the label of an expecting run every <see cref="SkipsQueueLabel.Interval"/>, and says when it changed.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="ct">Ends it.</param>
+    private async Task FollowLabelAsync(Turn run, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            run = run with { Labelled = (await seams.ReadLabel(ct)).Labelled };
+            await SayExpectingAsync(run, ct);
+            await Task.Delay(SkipsQueueLabel.Interval, seams.Clock, ct);
+        }
+    }
+
+    private async Task SayExpectingAsync(Turn run, CancellationToken ct)
+    {
+        using var alone = await directory.EnterAsync(seams.Clock, ct);
+        directory.Expect(run);
+    }
+
+    /// <summary>A run as it comes to the queue.</summary>
+    /// <param name="owner">Its process.</param>
+    /// <param name="kind">Its kind.</param>
+    private Turn Arriving(string owner, TurnKind kind)
+    {
+        var now = seams.Clock.GetUtcNow();
+        return new Turn(owner, kind, now, false) { Directory = seams.Directory, Since = seams.Since ?? now, StepOf = seams.StepOf };
     }
 
     /// <summary>Writes what a run does now. A step that cannot be written within <see cref="NoteLimit"/> is only said: the work goes on.</summary>

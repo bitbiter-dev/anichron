@@ -1,5 +1,6 @@
 using Anichron.Tools.Processes;
 using Anichron.Tools.Stryker.Runs;
+using Anichron.Tools.Tests.Unit.Processes;
 using Anichron.Tools.Tests.Unit.Stryker;
 using Anichron.Tools.Tests.Unit.Stryker.Runs;
 using Anichron.Tools.UiMutation;
@@ -14,6 +15,7 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
     private readonly FakeActions actions = new();
     private readonly FakeScripts scripts = new();
     private readonly StringWriter output = new();
+    private readonly ExpectedTurns expecting = new();
     private readonly StringWriter log = new();
     private readonly RecordedCheckout recorded;
 
@@ -48,7 +50,7 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
         => Dispatched.RunAsync(
             "ui-mutation",
             token => UiMutationCommand.RunAsync(
-                arguments, new UiMutationSeams(repository, actions, scripts, recorded.Recorder(MutationRun.Ui)), output, log, token),
+                arguments, new UiMutationSeams(repository, actions, scripts, recorded.Recorder(MutationRun.Ui), expecting.RunAsync), output, log, token),
             log,
             ct);
 
@@ -1190,5 +1192,18 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
 
         Output.Should().Be("baseline=missing\nfull=true\nmeasure=false\n");
         Log.Should().Be("no usable ui-mutation-pr-tree and no baseline from master\n");
+    }
+
+    [Fact]
+    public async Task AChangedRun_KeepsItsPassesTurnsTogether_AndAPrintedPlanNone()
+    {
+        ChangedSinceALocalBaseline();
+
+        await RunAsync("changed", "--base", "base", "--print");
+        expecting.Works.Should().Be(0);
+        await RunAsync("changed", "--base", "base");
+
+        expecting.Works.Should().Be(1);
+        scripts.Runs.Should().ContainSingle();
     }
 }

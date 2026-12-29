@@ -62,14 +62,16 @@ public sealed class SlotsBoardTests
         {
             Remote = new LockState(
                 new MachineLock("remote", 2),
-                [new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)), true), new QueuedRun("mutation --all", null, false), new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false)]),
+                [new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)), true), new QueuedRun("mutation --all", null, false), new QueuedRun("later", Waiting(null, TimeSpan.FromSeconds(9)) with { Since = Now }, false), new QueuedRun("earlier", Waiting(null, TimeSpan.FromSeconds(7)) with { Since = Now.AddHours(-1) }, false), new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false)]),
         })
             .Should().Equal(
-                "HEAVY  2 of 3 in use, 3 waiting",
+                "HEAVY  2 of 3 in use, 5 waiting",
                 "  ● verify e2e           this machine",
                 "  ● mutation        1-a  for 0m 09s  remote",
                 "  ○ dotnet test          this machine",
                 "  ○ ui-mutation          waiting 0m 08s  either  skips-queue",
+                "  ○ earlier              waiting 0m 07s  either",
+                "  ○ later                waiting 0m 09s  either",
                 "  ○ mutation --all       either");
 
     [Fact]

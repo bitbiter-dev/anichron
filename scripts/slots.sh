@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/slots.sh [--watch | --skips-queue]
+# Usage: scripts/slots.sh [--watch | --skips-queue | --since]
 #
 # Shows the machine's `heavy`, `light` and `land` locks: how many slots each
 # has, which runs hold them (●), and which wait (○), in the order they are
@@ -11,14 +11,18 @@
 # The runner keeps them in the queue anichron-locks/remote.queue, in the format of
 # Anichron.Tools.Processes.LockDirectory: a ticket, a .command and a .turn file
 # each, changed only while it holds the lock on remote.lock. It serves those that
-# --skips-queue says go first before the others.
+# --skips-queue says go first before the others, and among each those whose work
+# started earlier, as --since says, which it writes as Since in the .turn file.
 # --watch shows it again every few seconds, until Ctrl-C. It takes no slot and
 # asks GitHub nothing: Anichron.Tools.Slots (src/Anichron.Tools), run by
 # scripts/tools.sh.
 # --skips-queue shows no board: it asks GitHub whether the checked-out branch's
 # work has the label skips-queue, and exits 0 when it has, otherwise 1.
+# --since shows none either: it prints when that work first asked for a slot, in
+# UTC to the second, and makes it now when it had not; nothing on master or a
+# detached HEAD, where a run counts from its arrival.
 #
-# Exit 0: shown. Exit 1: git or the tool's build failed, or a slot
+# Exit 0: shown or printed. Exit 1: git or the tool's build failed, or a slot
 # setting is no number. Exit 2: usage.
 # A signal's code: scripts/tools.sh.
 set -euo pipefail

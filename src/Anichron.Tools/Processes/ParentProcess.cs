@@ -15,5 +15,5 @@ internal static partial class ParentProcess
     /// <summary>Its id, or another process's once it has gone.</summary>
     [LibraryImport("libc", EntryPoint = "getppid")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-    private static partial int Id();
+    public static partial int Id();
 }

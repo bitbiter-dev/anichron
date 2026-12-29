@@ -17,9 +17,6 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
     private string label = LabelReading.Ordinary.Says;
     private DateTimeOffset nextReading;
 
-    /// <summary>The time between reads of a label that was read.</summary>
-    private static TimeSpan LabelInterval => TimeSpan.FromSeconds(60);
-
     /// <summary>Waits until the run starts, and returns it as it then stands in the queue.</summary>
     /// <param name="ct">A signal.</param>
     public async Task<Turn> EndAsync(CancellationToken ct)
@@ -59,7 +56,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         if (seams.Clock.GetUtcNow() < nextReading)
             return;
         var reading = await seams.ReadLabel(ct);
-        nextReading = seams.Clock.GetUtcNow() + (reading.Answered ? LabelInterval : poll);
+        nextReading = seams.Clock.GetUtcNow() + (reading.Answered ? SkipsQueueLabel.Interval : poll);
         if (reading.Says != label)
             await SayAsync(reading.Says + reading.Reason);
         label = reading.Says;
@@ -74,11 +71,12 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         directory.Write(own, command);
         if (!directory.Tickets().Any(IsOwn))
             directory.Take(own.Owner);
-        var live = await RemoveGoneAsync(ct);
-        Trade([.. live.Skip(machineLock.Slots)]);
+        var (live, expecting) = await RemoveGoneAsync(ct);
+        Trade(live);
 
         var ahead = directory.Tickets().TakeWhile(ticket => !IsOwn(ticket)).ToList();
-        if (ahead.Count < machineLock.Slots)
+        var kept = KeptAhead(live, expecting);
+        if (ahead.Count + kept.Count < machineLock.Slots)
         {
             own = own with { Started = true, StartedAt = seams.Clock.GetUtcNow() };
             directory.Write(own, command);
@@ -89,20 +87,39 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
             machineLock,
             own,
             [.. ahead.Select(ticket => new RunAhead(ticket.ProcessId, directory.TurnOf(ticket.Owner)))],
-            directory.CommandOf(ahead[0].Owner),
+            kept,
+            ahead.Select(ticket => directory.CommandOf(ticket.Owner)).FirstOrDefault(""),
             seams.Clock.LocalTimeZone);
     }
 
-    /// <summary>Removes the tickets of processes that have gone and the run's own second one, and returns the rest.</summary>
+    /// <summary>
+    /// The expecting runs between two steps that go before this one: each keeps a slot. One whose step has a ticket, this
+    /// run's own included, is counted by that ticket.
+    /// </summary>
+    /// <param name="live">The live tickets.</param>
+    /// <param name="expecting">The live expecting runs.</param>
+    private IReadOnlyList<Turn> KeptAhead(IEnumerable<Ticket> live, IEnumerable<Turn> expecting)
+    {
+        var inStep = live.Select(ticket => directory.TurnOf(ticket.Owner)?.StepOf).ToHashSet();
+        var between = expecting.Where(run => !inStep.Contains(Ticket.IdOf(run.Owner)));
+        return [.. TurnOrder.Sort([own, .. between], seams.Clock.GetUtcNow()).TakeWhile(run => run != own)];
+    }
+
+    /// <summary>
+    /// Removes the tickets and expectations of processes that have gone and the run's own second ticket, and returns
+    /// the rest.
+    /// </summary>
     /// <param name="ct">A signal.</param>
-    private async Task<IReadOnlyList<Ticket>> RemoveGoneAsync(CancellationToken ct)
+    private async Task<(IReadOnlyList<Ticket> Tickets, IReadOnlyList<Turn> Expecting)> RemoveGoneAsync(CancellationToken ct)
     {
         var tickets = directory.Tickets();
-        var running = await seams.Processes.RunningAsync(tickets.Select(ticket => ticket.ProcessId), ct);
+        var expecting = directory.Expecting();
+        var running = await seams.Processes.RunningAsync(
+            [.. tickets.Select(ticket => ticket.ProcessId), .. expecting.Select(run => Ticket.IdOf(run.Owner))], ct);
         var live = new List<Ticket>();
         foreach (var ticket in tickets)
         {
-            if (running.GetValueOrDefault(ticket.ProcessId) != ticket.Owner)
+            if (!Runs(ticket.Owner))
                 await SkipAsync(ticket, running.ContainsKey(ticket.ProcessId));
             else if (IsOwn(ticket) && live.Exists(IsOwn))
                 directory.Remove(ticket);
@@ -110,7 +127,11 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
                 live.Add(ticket);
         }
 
-        return live;
+        foreach (var gone in expecting.Where(run => !Runs(run.Owner)))
+            directory.EndExpecting(gone.Owner);
+        return (live, [.. expecting.Where(run => Runs(run.Owner))]);
+
+        bool Runs(string owner) => running.GetValueOrDefault(Ticket.IdOf(owner)) == owner;
     }
 
     /// <summary>Removes the ticket of a process that has gone.</summary>
@@ -124,13 +145,19 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         return SayAsync($"skipped process {ticket.Owner.Split('@')[0]} in the {machineLock.Name} queue, which has exited");
     }
 
-    /// <summary>Gives the tickets of those of <paramref name="waiting"/> that say they wait to the same runs, in their order.</summary>
-    /// <param name="waiting">The live tickets after the first ones, as many as there are slots.</param>
-    private void Trade(IReadOnlyList<Ticket> waiting)
+    /// <summary>
+    /// Gives the tickets of those of <paramref name="live"/> that say they wait to the same runs, in their order. Among
+    /// the first ones, as many as there are slots, only a run that says its work's time is known to wait when it says so.
+    /// </summary>
+    /// <param name="live">The live tickets.</param>
+    private void Trade(IReadOnlyList<Ticket> live)
     {
-        var traded = waiting.Select(ticket => (Ticket: ticket, Turn: directory.TurnOf(ticket.Owner))).Where(run => run.Turn is { Started: false }).ToList();
+        var traded = live
+            .Select((ticket, place) => (Ticket: ticket, Turn: directory.TurnOf(ticket.Owner), First: place < machineLock.Slots))
+            .Where(run => run.Turn is { Started: false } turn && (!run.First || turn.Since is not null))
+            .ToList();
         var order = TurnOrder.Sort(traded.Select(run => run.Turn!), seams.Clock.GetUtcNow());
-        foreach (var ((ticket, _), turn) in traded.Zip(order).Where(pair => pair.First.Ticket.Owner != pair.Second.Owner))
+        foreach (var ((ticket, _, _), turn) in traded.Zip(order).Where(pair => pair.First.Ticket.Owner != pair.Second.Owner))
             directory.Give(ticket, turn.Owner);
     }
 

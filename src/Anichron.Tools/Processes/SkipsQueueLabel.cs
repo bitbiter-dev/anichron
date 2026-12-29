@@ -41,6 +41,9 @@ internal sealed partial class SkipsQueueLabel(GitCli git, GhCli gh, TimeProvider
         + "pullRequests(states: OPEN, headRefName: $branch, first: 100) { nodes { number isCrossRepository "
         + "labels(first: 100) { nodes { name } } closingIssuesReferences(first: 100) { nodes { number } } } } } }";
 
+    /// <summary>The time between reads of a label that was read.</summary>
+    public static TimeSpan Interval => TimeSpan.FromSeconds(60);
+
     private static TimeSpan Limit => TimeSpan.FromSeconds(10);
 
     /// <summary>Reads it. Only <paramref name="ct"/> makes it throw.</summary>
