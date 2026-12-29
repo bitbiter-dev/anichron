@@ -53,7 +53,7 @@ export function colourBars(cover: HTMLElement | null) {
   tag.name = 'theme-color';
   tag.setAttribute('media', 'all');
   tag.content = getComputedStyle(cover as HTMLElement).backgroundColor;
-  tag.dataset.coversPage = '';
+  tag.toggleAttribute('data-covers-page');
   document.head.prepend(tag);
   return () => {
     tag.remove();
