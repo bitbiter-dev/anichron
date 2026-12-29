@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { coversPage } from '../covers-page';
 import type { LiveState } from '../playback';
 import { useSwipe } from '../use-swipe';
 import { useZonePress } from '../use-zone-press';
@@ -61,10 +62,10 @@ export function Viewer({ sequence, chrome, children, ...shown }: ViewerProps) {
           data-viewer
           className="absolute inset-0 overflow-hidden"
         >
-          <m.div style={swipe.fill} className="absolute inset-0 bg-player" />
+          <div ref={coversPage} className="absolute inset-0 bg-player" />
           <ViewerTrack ref={track} style={swipe.track} {...shown} />
           <Zones gestures={gestures} />
-          {chrome({ track: swipe.track.x, card: cardOf, dims: swipe.dims })}
+          {chrome({ track: swipe.track.x, card: cardOf, dims: swipe.dims, cuts: swipe.cuts })}
         </m.div>
         {children}
       </MotionConfig>

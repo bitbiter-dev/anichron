@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Day, YearGroup } from '../../api/flashbacks';
 import { BurstDetails } from './BurstDetails';
 import { CloseButton } from '../../shared/ui/CloseButton';
+import { coversPage } from '../../shared/covers-page';
 import { dayQuery, interactionOf, localDate, seenMutation, storyTitle, yearsAgo } from './day';
 import type { DayView } from './day-view';
 import { Failed } from '../../shared/ui/Failed';
@@ -81,7 +82,7 @@ interface ShownFallbackProps extends Omit<FallbackProps, 'state' | 'hidden'> {
 
 function ShownFallback({ failure, failed, close, retry }: ShownFallbackProps) {
   return (
-    <div className="absolute inset-0 bg-player">
+    <div ref={coversPage} className="absolute inset-0 bg-player">
       {failure && (
         <div ref={failed} className="p-4 pt-16">
           <Failed message={failure} onRetry={retry} />
