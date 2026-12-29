@@ -7,7 +7,7 @@
 # waited with the label skips-queue says so; a landing under way says its step,
 # and its PR once known. A run from an older worktree says less.
 # With `git config anichron.remoteSlots <number>`, the runs of the clone's own
-# mutation runner (scripts/mutation-hand-over.sh) are counted with the heavy ones.
+# mutation runner (scripts/mutation-hand-over.sh) are a lock of their own, `remote`.
 # The runner keeps them in the queue anichron-locks/remote.queue, in the format of
 # Anichron.Tools.Processes.LockDirectory: a ticket, a .command and a .turn file
 # each, changed only while it holds the lock on remote.lock. It serves those that
