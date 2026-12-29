@@ -50,6 +50,7 @@ public sealed class VerificationTableOfTheRepositoryTests
     [Theory]
     [InlineData("src/Anichron.Core/Domain/User.cs", "mutation-setup", "build", "test", "schema", "openapi", "format")]
     [InlineData("src/Anichron.Tools/Lines.cs", "mutation-setup", "build", "test", "format")]
+    [InlineData("src/Directory.Build.props", "build", "test", "schema", "openapi", "format", "script-tests")]
     [InlineData("LICENSE")]
     [InlineData("docs/architecture/ingestion.md", "docs", "dod")]
     public void AFile_SelectsWhatJudgesIt(string file, params string[] checks)

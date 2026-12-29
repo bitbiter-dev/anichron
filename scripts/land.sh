@@ -20,12 +20,13 @@
 # failed or stopped by a signal; before the merge, a signal's code
 # (scripts/tools.sh).
 #
-# The tool is built outside the worktree it removes (scripts/tools-build.sh),
-# then run once to refuse before queueing and once to take its turn and land.
+# The tool's build lies outside the worktree it removes and is kept while this
+# process runs (scripts/tools-build.sh). It runs once to refuse before queueing
+# and once, under this pid, to take its turn and land.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/.."
-tool=$("$here/tools-build.sh")
+tool=$("$here/tools-build.sh" $$)
 dotnet "$tool" land --preflight "$@"
 exec dotnet "$tool" land "$@"

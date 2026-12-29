@@ -17,9 +17,8 @@
 # Exit: the command's status; 2 on a usage error.
 set -euo pipefail
 
-identity() { printf '%s@%s' "$1" "$(LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' _)"; }
-
-alive() { [ "$(identity "${1%%@*}")" = "$1" ]; }
+# shellcheck source=processes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/processes.sh"
 
 # The queue's tickets, oldest first.
 tickets() { ls "$queue" | { grep -E '^[0-9]+$' || true; } | sort -n; }
@@ -87,14 +86,8 @@ main() {
   done
   [ -z "$announced" ] || echo "with-lock: took the $name lock" >&2
 
-  local child status=0
-  "$@" &
-  child=$!
-  trap 'kill -TERM "$child" 2>/dev/null || true' TERM HUP INT
-  while kill -0 "$child" 2>/dev/null; do
-    wait "$child" || true
-  done
-  wait "$child" || status=$?
+  local status=0
+  relay "$@" || status=$?
   exit "$status"
 }
 
