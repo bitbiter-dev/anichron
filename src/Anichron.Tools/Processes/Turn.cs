@@ -23,7 +23,7 @@ internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived,
     /// <summary>When it took the lock; <c>null</c> while it waits, or for a run from an older worktree.</summary>
     public DateTimeOffset? StartedAt { get; init; }
 
-    /// <summary>Where it runs; <c>null</c> for a run from an older worktree.</summary>
+    /// <summary>Where it was started; <c>null</c> for a run from an older worktree.</summary>
     public string? Directory { get; init; }
 
     /// <summary>What it does now, when its work says so (<see cref="NoteStep"/>).</summary>
@@ -32,7 +32,7 @@ internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived,
     public DateTimeOffset OvertakenUntil => Arrived + TurnOrder.SweepLimit;
 }
 
-/// <summary>Says what a run that holds a lock does now, for whoever reads the queue.</summary>
+/// <summary>Says what a run that holds a lock does now, for whoever reads the queue; never fails the work.</summary>
 /// <param name="step">What it does.</param>
 internal delegate Task NoteStep(string step);
 

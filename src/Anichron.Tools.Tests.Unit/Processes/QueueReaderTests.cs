@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit.Processes;
@@ -69,6 +70,16 @@ public sealed class QueueReaderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ARunAtTheFrontThatHasNotStarted_Waits()
+    {
+        var holder = await heavy.JoinAsync("holder");
+        await heavy.JoinAsync("waiting");
+        await holder.FinishAsync();
+
+        (await ReadAsync()).Should().ContainSingle().Which.Holds.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ATicketWhoseProcessHasGone_IsLeftOut_AndStays()
     {
         var gone = heavy.JoinOlder();
@@ -99,5 +110,48 @@ public sealed class QueueReaderTests : IAsyncDisposable
         seen!.Command.Should().Be("landing");
         seen.Turn.Should().BeEquivalentTo(new { Step = "second step", Started = true, StartedAt = heavy.Now });
         (await ReadAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AStepThatCannotBeWritten_IsSaid_AndTheWorkGoesOn()
+    {
+        var turn = heavy.Turn(out var run);
+
+        var code = await turn(
+            async (note, _) =>
+            {
+                var file = Path.Combine(heavy.Folder, $"{run.Own}.turn");
+                File.Delete(file);
+                Directory.CreateDirectory(file);
+                await note("a step");
+                Directory.Delete(file);
+                return 3;
+            },
+            TestContext.Current.CancellationToken);
+
+        code.Should().Be(3);
+        run.Lines.Should().ContainSingle().Which.Should().StartWith("the heavy queue does not show the step \"a step\": ");
+    }
+
+    [Fact]
+    public async Task AStep_WaitsFiveSecondsForTheQueue_AndTheWorkGoesOn()
+    {
+        var turn = heavy.Turn(out var run);
+        var ended = Task.FromResult(0);
+
+        await QueueScene.StepAsync(() => ended = turn(
+            async (note, ct) =>
+            {
+                using var held = await heavy.Directory.EnterAsync(heavy.Clock, ct);
+                await note("a step");
+                return 3;
+            },
+            TestContext.Current.CancellationToken));
+
+        await heavy.AdvanceAsync(4.9);
+        ended.IsCompleted.Should().BeFalse();
+        await heavy.AdvanceAsync(0.1);
+        (await ended.WaitAsync(Timeline.DefaultSilenceLimit, CancellationToken.None)).Should().Be(3);
+        run.Lines.Should().ContainSingle();
     }
 }

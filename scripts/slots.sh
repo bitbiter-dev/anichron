@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Usage: scripts/slots.sh [--watch]
+# Usage: scripts/slots.sh [--watch | --skips-queue]
 #
 # Shows the machine's `heavy`, `light` and `land` locks: how many slots each
 # has, which runs hold them (●), and which wait (○), in the order they are
-# served, with each run's worktree and how long it has held or waited. A
-# landing says its PR and step. A run from an older worktree says less.
+# served, with each run's worktree and how long it has held or waited. One that
+# waited with the label skips-queue says so; a landing under way says its step,
+# and its PR once known. A run from an older worktree says less.
+# With `git config anichron.remoteSlots <number>`, the runs of the clone's own
+# mutation runner (scripts/mutation-hand-over.sh) are counted with the heavy ones.
 # --watch shows it again every few seconds, until Ctrl-C. It takes no slot and
 # asks GitHub nothing: Anichron.Tools.Slots (src/Anichron.Tools), run by
 # scripts/tools.sh.
+# --skips-queue shows no board: it asks GitHub whether the checked-out branch's
+# work has the label skips-queue, and exits 0 when it has, otherwise 1.
 #
-# Exit 0: shown. Exit 1: git or the tool's build failed. Exit 2: usage.
+# Exit 0: shown. Exit 1: git or the tool's build failed, or a slot
+# setting is no number. Exit 2: usage.
 # A signal's code: scripts/tools.sh.
 set -euo pipefail
 

@@ -10,6 +10,15 @@ internal sealed record MachineLock(string Name, int Slots)
     /// <summary>One landing at a time (<c>scripts/land.sh</c>).</summary>
     public static MachineLock Land => new("land", 1);
 
+    /// <summary>
+    /// The slots of the clone's own mutation runner, none unless its git config sets some. The runner keeps their queue
+    /// itself (<c>scripts/mutation-hand-over.sh</c>).
+    /// </summary>
+    /// <param name="git">Reads the setting.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">The setting is no whole number of at least 1.</exception>
+    public static Task<MachineLock> RemoteAsync(GitCli git, CancellationToken ct) => ConfiguredAsync(git, "remote", "anichron.remoteSlots", 0, ct);
+
     /// <summary>The lock <paramref name="name"/>, held by as many runs at once as the clone's git config sets.</summary>
     /// <param name="git">Reads the setting, which every worktree of the clone shares.</param>
     /// <param name="name">The lock.</param>
@@ -57,6 +66,8 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
     /// <summary>The time between a waiting run's looks.</summary>
     public TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(10);
 
+    private static TimeSpan NoteLimit => TimeSpan.FromSeconds(5);
+
     public static string LocksIn(string gitDirectory) => Path.Combine(gitDirectory, "anichron-locks");
 
     /// <summary>The queue of <paramref name="machineLock"/> for the checkout the tool was started in.</summary>
@@ -94,7 +105,7 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
     public Task<int> RunAsync(TurnKind kind, string command, Func<CancellationToken, Task<int>> work, CancellationToken ct)
         => RunAsync(kind, command, (_, token) => work(token), ct);
 
-    /// <summary>As the other overload, for work that says what it does as it goes.</summary>
+    /// <summary>As <see cref="RunAsync(TurnKind, string, Func{CancellationToken, Task{int}}, CancellationToken)"/>, for work that says what it does as it goes.</summary>
     /// <param name="kind">How long the work takes.</param>
     /// <param name="command">What others waiting read it as.</param>
     /// <param name="work">The work.</param>
@@ -107,11 +118,7 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
             var arrived = new Turn(own, kind, seams.Clock.GetUtcNow(), false) { Directory = seams.Directory };
             var turn = await new QueueWait(machineLock, directory, seams, Poll, arrived, command).EndAsync(ct);
             return await work(
-                async step =>
-                {
-                    using var alone = await directory.EnterAsync(seams.Clock, CancellationToken.None);
-                    directory.Write(turn with { Step = step }, command);
-                },
+                step => NoteAsync(turn with { Step = step }, command),
                 ct);
         }
         finally
@@ -120,6 +127,23 @@ internal sealed class LockQueue(MachineLock machineLock, string gitDirectory, Lo
             foreach (var ticket in directory.Tickets().Where(ticket => ticket.Owner == own))
                 directory.Remove(ticket);
             directory.Forget(own);
+        }
+    }
+
+    /// <summary>Writes what a run does now. A step that cannot be written within <see cref="NoteLimit"/> is only said: the work goes on.</summary>
+    /// <param name="turn">The run, with its step.</param>
+    /// <param name="command">Its command.</param>
+    private async Task NoteAsync(Turn turn, string command)
+    {
+        using var limit = new CancellationTokenSource(NoteLimit, seams.Clock);
+        try
+        {
+            using var alone = await directory.EnterAsync(seams.Clock, limit.Token);
+            directory.Write(turn, command);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            await seams.Say.WriteLineAsync($"the {machineLock.Name} queue does not show the step \"{turn.Step}\": {e.Message}");
         }
     }
 }

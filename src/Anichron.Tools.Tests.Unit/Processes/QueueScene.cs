@@ -88,11 +88,16 @@ internal sealed class QueueScene(MachineLock machineLock) : IAsyncDisposable
     }
 
     /// <summary>A landing's turn in this queue, as a process of its own.</summary>
-    public InLandTurn Turn()
+    public InLandTurn Turn() => Turn(out _);
+
+    /// <summary>A landing's turn in this queue, as <paramref name="run"/>.</summary>
+    /// <param name="run">Its process.</param>
+    public InLandTurn Turn(out SceneRun run)
     {
-        var run = new SceneRun(NewProcess(), Running, () => { });
-        runs.Add(run);
-        return (work, ct) => new LockQueue(machineLock, common.Path, SeamsOf(run)).RunAsync(TurnKind.Short, "landing", work, ct);
+        var own = new SceneRun(NewProcess(), Running, () => { });
+        runs.Add(own);
+        run = own;
+        return (work, ct) => new LockQueue(machineLock, common.Path, SeamsOf(own)).RunAsync(TurnKind.Short, "landing", work, ct);
     }
 
     /// <summary>Where a run was started.</summary>

@@ -14,17 +14,24 @@ public sealed class SlotsToolTests : IAsyncDisposable
     private readonly StringWriter output = new();
     private readonly IConsole console = Substitute.For<IConsole>();
     private readonly ScriptedRunner runner;
+    private string remoteSlots = "";
+    private int labelledIssue = 5;
 
     public SlotsToolTests()
     {
         console.Width.Returns(80);
-        runner = new ScriptedRunner(call => ScriptedRunner.Ok(call.Arguments[^1] switch
-        {
-            "anichron.heavySlots" => "3\n",
-            "anichron.lightSlots" => "4\n",
-            _ => $"{land.Common}\n",
-        }));
+        runner = new ScriptedRunner(Answer);
     }
+
+    private ProcessResult Answer(ScriptedRunner.Call call) => call.Arguments[^1] switch
+    {
+        "anichron.heavySlots" => ScriptedRunner.Ok("3\n"),
+        "anichron.lightSlots" => ScriptedRunner.Ok("4\n"),
+        "anichron.remoteSlots" => remoteSlots.Length > 0 ? ScriptedRunner.Ok(remoteSlots) : new ProcessResult(1, "", ""),
+        "HEAD" => ScriptedRunner.Ok("feat/5-board\n"),
+        _ when call.FileName == "gh" => ScriptedRunner.Ok($$$$$"""{"data":{"repository":{"issues":{"nodes":[{"number":{{{{{labelledIssue}}}}}}]},"pullRequests":{"nodes":[]}}}}"""),
+        _ => ScriptedRunner.Ok($"{land.Common}\n"),
+    };
 
     public async ValueTask DisposeAsync()
     {
@@ -77,6 +84,33 @@ public sealed class SlotsToolTests : IAsyncDisposable
         (await watch).Should().Be(Dispatched.SignalCode);
     }
 
+    [Fact]
+    public async Task ARunnersSlots_AreShownWithTheHeavyOnes_AndItsOwnQueueIsRead()
+    {
+        remoteSlots = "2\n";
+        Directory.CreateDirectory(Path.Combine(LockQueue.LocksIn(land.Common), "remote.queue"));
+        var owner = land.NewProcess();
+        var remote = new LockDirectory(LockQueue.LocksIn(land.Common), "remote");
+        remote.Take(owner);
+        remote.Write(new Turn(owner, TurnKind.Short, land.Now, false), "mutation");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        output.ToString().Should().StartWith("\nHEAVY  0 of 5 in use, 1 waiting\n  ○ mutation    waiting 0m 00s  either\n\nLIGHT");
+    }
+
+    [Theory]
+    [InlineData(5, 0, "goes first: issue #5 has the label skips-queue")]
+    [InlineData(6, 1, "counts as ordinary work: no issue or PR of it has the label skips-queue")]
+    public async Task WhetherTheWorkSkipsTheQueue_IsSaid_AndIsTheExitCode(int labelled, int exitCode, string says)
+    {
+        labelledIssue = labelled;
+
+        (await RunAsync(TestContext.Current.CancellationToken, "--skips-queue")).Should().Be(exitCode);
+
+        output.ToString().Should().Be(says + Environment.NewLine);
+    }
+
     [Theory]
     [InlineData("now")]
     [InlineData("--watch", "now")]
@@ -84,7 +118,7 @@ public sealed class SlotsToolTests : IAsyncDisposable
     {
         var run = () => RunAsync(TestContext.Current.CancellationToken, arguments);
 
-        (await run.Should().ThrowAsync<ToolStopException>().WithMessage("usage: scripts/slots.sh [--watch]")).Which.ExitCode.Should().Be(2);
+        (await run.Should().ThrowAsync<ToolStopException>().WithMessage("usage: scripts/slots.sh [--watch | --skips-queue]")).Which.ExitCode.Should().Be(2);
         output.ToString().Should().BeEmpty();
     }
 }

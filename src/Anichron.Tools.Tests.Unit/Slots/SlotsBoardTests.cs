@@ -27,7 +27,7 @@ public sealed class SlotsBoardTests
                 new MachineLock("light", 1),
                 [
                     new QueuedRun("verify build", Holding("/repo/.claude/worktrees/34-a", TimeSpan.FromSeconds(4)), true),
-                    new QueuedRun("verify format", Waiting("/repo", TimeSpan.FromMinutes(59), labelled: true), false),
+                    new QueuedRun("verify format", Waiting("/repo", TimeSpan.FromSeconds(3599.6), labelled: true), false),
                     new QueuedRun("verify test", Waiting("/repo/.claude/worktrees/56-b", TimeSpan.FromMinutes(125)), false),
                 ]),
             new LockState(MachineLock.Land, []))
@@ -37,7 +37,7 @@ public sealed class SlotsBoardTests
                 "",
                 "LIGHT  1 of 1 in use, 2 waiting",
                 "  ● verify build   34-a          for 0m 04s",
-                "  ○ verify format  /repo         waiting 59m 00s  skips-queue",
+                "  ○ verify format  /repo         waiting 59m 59s  skips-queue",
                 "  ○ verify test    56-b          waiting 2h 05m",
                 "",
                 "LAND  0 of 1 in use, 0 waiting");
@@ -55,6 +55,21 @@ public sealed class SlotsBoardTests
                 "LAND  1 of 1 in use, 1 waiting",
                 "  ● PR #7: waiting for CI  1-a  for 1h 00m",
                 "  ○ scripts/land.sh        2-b");
+
+    [Fact]
+    public void TheRunnersRuns_AreCountedWithTheHeavyOnes_HoldersFirst()
+        => Lines(new LockState(HeavyLock.Of(1), [new QueuedRun("verify e2e", null, true), new QueuedRun("dotnet test", null, false)])
+        {
+            Remote = new LockState(
+                new MachineLock("remote", 2),
+                [new QueuedRun("mutation", Holding("/r/.claude/worktrees/1-a", TimeSpan.FromSeconds(9)), true), new QueuedRun("ui-mutation", Waiting(null, TimeSpan.FromSeconds(8), labelled: true), false)]),
+        })
+            .Should().Equal(
+                "HEAVY  2 of 3 in use, 2 waiting",
+                "  ● verify e2e        this machine",
+                "  ● mutation     1-a  for 0m 09s  remote",
+                "  ○ dotnet test       this machine",
+                "  ○ ui-mutation       waiting 0m 08s  either  skips-queue");
 
     [Fact]
     public void AHolderFromAnOlderWorktree_SaysWhenItArrived()
