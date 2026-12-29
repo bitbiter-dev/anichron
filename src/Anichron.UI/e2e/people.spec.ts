@@ -45,22 +45,25 @@ test('a folder is added to a person, disabled, enabled and removed', async ({ pa
   await expectAccessible(page);
 
   const swipe = async () => {
+    await expect(action('remove')).not.toBeInViewport();
     const { x, y, width, height } = await boxOf(row);
     await page.mouse.move(x + width - 20, y + height / 2);
     await page.mouse.down();
     await page.mouse.move(x + 20, y + height / 2, { steps: 10 });
     await page.mouse.up();
+    await expect(action('remove')).toBeInViewport({ ratio: 1 });
   };
   const action = (name: 'disable' | 'enable' | 'remove') =>
     row.getByRole('button', { name: text(`storage.actions.${name}`) });
-  const confirm = (name: 'disable' | 'remove') =>
-    page
-      .getByRole('alertdialog', { name: text(`storage.confirm.${name}.title`, { path }) })
-      .getByRole('button', { name: text(`storage.confirm.${name}.action`) })
-      .click();
+  const confirm = async (name: 'disable' | 'remove') => {
+    const question = page.getByRole('alertdialog', {
+      name: text(`storage.confirm.${name}.title`, { path }),
+    });
+    await question.getByRole('button', { name: text(`storage.confirm.${name}.action`) }).click();
+    await expect(question).toHaveCount(0);
+  };
 
   await swipe();
-  await expect(action('remove')).toBeInViewport({ ratio: 1 });
   const band = await boxOf(row);
   for (const name of ['disable', 'remove'] as const) {
     const button = await boxOf(action(name));
