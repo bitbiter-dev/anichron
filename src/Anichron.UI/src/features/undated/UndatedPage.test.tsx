@@ -81,7 +81,7 @@ describe('finding the screen', () => {
 });
 
 describe('the title line', () => {
-  it('shows the title, its info button right after it and the count at its end, with no title in the top bar', async () => {
+  it('shows the title, its info button right after it and the count at its end, with no top bar', async () => {
     server.use(onePage(undated(1), undated(2)));
     const { container } = renderApp('/undated');
 
@@ -91,7 +91,7 @@ describe('the title line', () => {
     });
     expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'What is this?' }));
     expect(title.parentElement?.lastElementChild).toHaveClass('tabular-nums');
-    expect(within(screen.getByRole('banner')).queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -394,7 +394,6 @@ describe('only looking', () => {
     server.use(onePage(...three()));
     await openUndated();
 
-    expect(within(screen.getByRole('banner')).queryAllByRole('button')).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
   });
 

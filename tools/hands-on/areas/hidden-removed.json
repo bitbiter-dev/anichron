@@ -17,10 +17,10 @@
     },
     {
       "do": "In Hidden, tap Select and drag across thumbnails past the screen's edge, then scroll by touch.",
-      "refs": ["#634", "#1362", "#1367"],
+      "refs": ["#634", "#1362", "#1367", "#1528"],
       "checks": [
         { "id": "hidden-removed.drag-scrolls", "see": "The page scrolls with the drag, and every thumbnail passed is selected." },
-        { "id": "hidden-removed.drag-scrolls-up", "see": "Upwards it scrolls from just below Select all and Cancel, which stay in view." },
+        { "id": "hidden-removed.drag-scrolls-up", "see": "Upwards it scrolls from just below Select all and Cancel, which stay at the top of the screen with nothing above them." },
         { "id": "hidden-removed.drag-touch-scroll", "see": "Touch scrolling doesn't fight the selection." }
       ]
     },

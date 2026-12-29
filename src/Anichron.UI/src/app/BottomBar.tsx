@@ -14,17 +14,21 @@ import { useTabSwipe } from './use-tab-swipe';
 
 export function BottomBar() {
   const { t } = useTranslation();
-  const { hidden, show } = useHidesOnScroll();
+  const { hidden, attach, show } = useHidesOnScroll();
   const barItems = useBarItems();
   const slot = useBarSlot();
   const { tap, pill } = useTabSwipe(barItems);
   return (
     <nav
-      data-hidden={hidden || undefined}
+      ref={attach}
       data-slot={slot !== undefined || undefined}
-      className="pointer-events-none fixed slot-row bottom-(--bottom-bar-bottom) flex items-center transition-transform duration-(--duration-base) data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
+      className="pointer-events-none fixed slot-row bottom-(--bottom-bar-bottom) flex items-center"
     >
-      <Pill {...pill} className="pointer-events-auto slot-row-pill">
+      <Pill
+        {...pill}
+        away={hidden}
+        className="pointer-events-auto slot-row-pill data-hidden:translate-y-[calc(100%+var(--bottom-bar-bottom)+0.25rem)]"
+      >
         {barItems.map(({ to, search, label, icon: Icon, current }) => (
           <TabLink
             key={to}
@@ -39,7 +43,7 @@ export function BottomBar() {
         ))}
       </Pill>
       <div className="pointer-events-auto ml-auto shrink-0">
-        <SlotButton slot={slot} show={show} />
+        <SlotButton slot={slot} />
       </div>
     </nav>
   );
@@ -65,13 +69,12 @@ export function Tab({ current, icon: Icon, ...props }: TabProps) {
 
 const TabLink = createLink(Tab);
 
-function SlotButton({ slot, show }: { slot: BarSlot; show: () => void }) {
-  if (typeof slot === 'object')
-    return <ParentButton key="return" parent={slot.parent} show={show} />;
-  return slot && <AccountButton key="account" show={show} />;
+function SlotButton({ slot }: { slot: BarSlot }) {
+  if (typeof slot === 'object') return <ParentButton key="return" parent={slot.parent} />;
+  return slot && <AccountButton key="account" />;
 }
 
-function ParentButton({ parent, show }: { parent: string; show: () => void }) {
+function ParentButton({ parent }: { parent: string }) {
   const { t } = useTranslation();
   const { back } = useRouter().options.context;
   return (
@@ -80,7 +83,6 @@ function ParentButton({ parent, show }: { parent: string; show: () => void }) {
       onPress={() => {
         back.to(parent);
       }}
-      onFocus={show}
     />
   );
 }

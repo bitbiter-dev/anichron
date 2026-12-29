@@ -30,7 +30,7 @@
       "do": "Scroll Home.",
       "refs": ["#523", "#656"],
       "checks": [
-        { "id": "home.scroll", "see": "It scrolls smoothly, and the top bar turns to glass once content passes under it." }
+        { "id": "home.scroll", "see": "It scrolls smoothly." }
       ]
     },
     {

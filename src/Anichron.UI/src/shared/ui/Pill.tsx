@@ -16,14 +16,16 @@ const knobStyles =
 interface PillProps extends Omit<ComponentProps<'div'>, 'className'> {
   knob: CSSProperties | undefined;
   dragging?: true;
+  away?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-export function Pill({ knob, dragging, className, children, ...gesture }: PillProps) {
+export function Pill({ knob, dragging, away, className, children, ...gesture }: PillProps) {
   return (
     <div
       data-testid="tab-pill"
+      data-hidden={away || undefined}
       className={pillStyles({ className })}
       style={{ '--tabs': Children.count(children) } as CSSProperties}
     >

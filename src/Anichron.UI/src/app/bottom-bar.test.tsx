@@ -129,6 +129,18 @@ describe('the lit bottom-bar tab', () => {
   });
 });
 
+describe('the top bar', () => {
+  const titled = ['/settings/password', '/settings/animations'];
+
+  it.each(screens)('shows on $path only when it holds a title', async (shown) => {
+    await open(shown);
+
+    expect(screen.queryAllByRole('banner').map((banner) => banner.textContent)).toEqual(
+      titled.includes(shown.path) ? [shown.title] : [],
+    );
+  });
+});
+
 type Router = ReturnType<typeof renderApp>['router'];
 
 const tab = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name });

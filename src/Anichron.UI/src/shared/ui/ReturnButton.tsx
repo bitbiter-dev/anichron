@@ -20,16 +20,14 @@ export const slotButton = tv({
 interface ReturnButtonProps {
   label: string;
   onPress: () => void;
-  onFocus?: () => void;
   on?: 'page' | 'player';
 }
 
-export function ReturnButton({ label, onPress, onFocus, on }: ReturnButtonProps) {
+export function ReturnButton({ label, onPress, on }: ReturnButtonProps) {
   return (
     <Button
       aria-label={label}
       onPress={onPress}
-      onFocus={onFocus}
       className={(state) => slotButton({ ...state, on })}
     >
       <Undo2 aria-hidden className={barIcon} />

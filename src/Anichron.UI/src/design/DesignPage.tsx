@@ -827,7 +827,7 @@ function Components({ theme }: { theme: Theme }) {
           <TemporaryPasswordDemo />
         </State>
         <State name="at the bottom, the account sheet">
-          <AccountButton show={nothing} />
+          <AccountButton />
         </State>
       </States>
       <States title="Action bar">

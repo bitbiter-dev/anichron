@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { act } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openAccount } from '../test/account';
 import { axeResults } from '../test/axe';
 import { refreshSucceeds } from '../test/handlers/auth';
@@ -22,7 +22,7 @@ describe('the bottom bar', () => {
   it('leads from Home to Today and Settings, with Today marked as the current page', async () => {
     const { container } = await openHome();
 
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
     const bar = within(screen.getByRole('navigation'));
     expect(bar.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       'Today',
@@ -59,9 +59,20 @@ function scrollTo(y: number) {
 
 const bar = () => screen.getByRole('navigation');
 
-describe('the bottom bar while scrolling', () => {
+function barTakes(height: number) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.tagName === 'NAV'
+      ? new DOMRect(0, innerHeight - height, 320, 52)
+      : new DOMRect(0, 0, 0, 0);
+  });
+}
+
+describe('the tab pill while scrolling', () => {
   beforeEach(() => {
     pageHeight(3000);
+    barTakes(64);
   });
 
   it('stays for a scroll down of up to 8 px, and hides past it', async () => {
@@ -69,10 +80,10 @@ describe('the bottom bar while scrolling', () => {
 
     scrollTo(5);
     scrollTo(8);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
 
     scrollTo(9);
-    expect(bar()).toHaveAttribute('data-hidden');
+    expect(tabPill()).toHaveAttribute('data-hidden');
   });
 
   it('stays hidden while the page keeps scrolling down, or stays where it is', async () => {
@@ -81,7 +92,7 @@ describe('the bottom bar while scrolling', () => {
     scrollTo(100);
     scrollTo(102);
     scrollTo(102);
-    expect(bar()).toHaveAttribute('data-hidden');
+    expect(tabPill()).toHaveAttribute('data-hidden');
   });
 
   it('comes back on any scroll up, and hides again past 8 px down from there', async () => {
@@ -89,12 +100,12 @@ describe('the bottom bar while scrolling', () => {
     scrollTo(500);
 
     scrollTo(499);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
 
     scrollTo(507);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
     scrollTo(508);
-    expect(bar()).toHaveAttribute('data-hidden');
+    expect(tabPill()).toHaveAttribute('data-hidden');
   });
 
   it('shows at the top, even after bouncing past it', async () => {
@@ -102,11 +113,11 @@ describe('the bottom bar while scrolling', () => {
     scrollTo(-30);
     scrollTo(-10);
     scrollTo(0);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
 
     scrollTo(500);
     scrollTo(0);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
   });
 
   it('stays hidden while the page bounces back from past its bottom', async () => {
@@ -115,7 +126,7 @@ describe('the bottom bar while scrolling', () => {
     scrollTo(2232);
     scrollTo(2260);
     scrollTo(2240);
-    expect(bar()).toHaveAttribute('data-hidden');
+    expect(tabPill()).toHaveAttribute('data-hidden');
   });
 
   it('stays on a page too short to scroll', async () => {
@@ -123,7 +134,39 @@ describe('the bottom bar while scrolling', () => {
     await openHome();
 
     scrollTo(40);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
+  });
+
+  it('stays on a page that scrolls by less than the height the bar takes up', async () => {
+    pageHeight(768 + 63);
+    await openHome();
+
+    scrollTo(63);
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
+  });
+
+  it('hides on a page that scrolls by just the height the bar takes up', async () => {
+    pageHeight(768 + 64);
+    await openHome();
+
+    scrollTo(64);
+    expect(tabPill()).toHaveAttribute('data-hidden');
+  });
+
+  it('leaves the account button and the return button where they are', async () => {
+    const { router } = await openHome();
+    await openSettings(router);
+    scrollTo(500);
+    expect(tabPill()).toHaveAttribute('data-hidden');
+    const account = within(bar()).getByRole('button', { name: 'Account' });
+    expect(account.closest('[data-hidden]')).toBeNull();
+
+    scrollTo(0);
+    await openChangePassword(router);
+    scrollTo(500);
+    expect(tabPill()).toHaveAttribute('data-hidden');
+    const back = within(bar()).getByRole('button', { name: 'Back' });
+    expect(back.closest('[data-hidden]')).toBeNull();
   });
 
   it('reappears when keyboard focus enters it', async () => {
@@ -135,12 +178,12 @@ describe('the bottom bar while scrolling', () => {
         screen.getByRole('link', { name: 'Today' }).focus();
       });
     });
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
 
     scrollTo(505);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
     scrollTo(509);
-    expect(bar()).toHaveAttribute('data-hidden');
+    expect(tabPill()).toHaveAttribute('data-hidden');
   });
 
   it('counts from where Home was left scrolled', async () => {
@@ -148,9 +191,9 @@ describe('the bottom bar while scrolling', () => {
     await openHome();
 
     scrollTo(308);
-    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(tabPill()).not.toHaveAttribute('data-hidden');
     scrollTo(309);
-    expect(bar()).toHaveAttribute('data-hidden');
+    expect(tabPill()).toHaveAttribute('data-hidden');
   });
 });
 
@@ -261,19 +304,5 @@ describe('the return button', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     expect(router.state.location.state.__TSR_index).toBe(index - 1);
-  });
-
-  it('brings the hidden bottom bar back when keyboard focus enters it', async () => {
-    pageHeight(3000);
-    const { router } = await openHome();
-    await openChangePassword(router);
-    scrollTo(500);
-    expect(bar()).toHaveAttribute('data-hidden');
-
-    act(() => {
-      returnButton().focus();
-    });
-
-    expect(bar()).not.toHaveAttribute('data-hidden');
   });
 });

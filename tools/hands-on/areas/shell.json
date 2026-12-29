@@ -168,8 +168,43 @@
       "devices": ["iphone-app", "android-app"],
       "refs": ["#500"],
       "checks": [
-        { "id": "shell.safe-area-bottom", "see": "The bottom bar sits above the home indicator or Android's gesture bar." },
-        { "id": "shell.safe-area-top", "see": "The top bar clears the notch, Dynamic Island or status bar." }
+        { "id": "shell.safe-area-bottom", "see": "The bottom bar sits above the home indicator or Android's gesture bar." }
+      ]
+    },
+    {
+      "do": "Open Change password in the installed app.",
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#500", "#1528"],
+      "checks": [
+        { "id": "shell.safe-area-top", "see": "The top bar's title clears the notch, Dynamic Island or status bar." }
+      ]
+    },
+    {
+      "do": "Open Hidden in the installed app, scroll down, then tap Select.",
+      "setup": [["hide", "mira", "25"]],
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#1528"],
+      "checks": [
+        { "id": "shell.status-strip", "see": "A plain strip stays behind the status bar, and no picture runs under the clock." },
+        { "id": "shell.status-strip-select", "see": "Select all and Cancel sit right below that strip, with nothing glassy above or behind them." }
+      ]
+    },
+    {
+      "do": "Scroll down and up on Settings, then in Hidden.",
+      "setup": [["hide", "mira", "25"]],
+      "devices": ["iphone-safari", "iphone-app", "android-chrome"],
+      "refs": ["#1528"],
+      "checks": [
+        { "id": "shell.slot-stays", "see": "The tab pill slides away and comes back, while the person button and the return button stay where they are." }
+      ]
+    },
+    {
+      "do": "Open Hidden with only two memories in it, and try to scroll down.",
+      "setup": [["unhide", "mira"], ["hide", "mira", "2"]],
+      "devices": ["iphone-safari", "iphone-app"],
+      "refs": ["#1528"],
+      "checks": [
+        { "id": "shell.short-page-stays", "see": "Nothing in the bottom bar moves." }
       ]
     },
     {
