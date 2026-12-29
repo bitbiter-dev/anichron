@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { admin, createAccount, mediaUser, signInPage } from './accounts';
-import { today } from './story';
+import { admin, createAccount, mediaDay, mediaUser, signInPage } from './accounts';
+import { button, story, today } from './story';
 import { surface } from './surfaces';
 import { homeHeadline } from '../src/test/home';
 import { expect, test, type Capture } from './test';
@@ -225,6 +225,61 @@ for (const { path, title, credentials, links } of [
       await page.mouse.up();
     }
     await expect(page).toHaveURL(path);
+  });
+}
+
+test('a story opened by its address draws a ring only after a key press', async ({ page }) => {
+  await page.clock.install({ time: today });
+  await signInPage(page, mediaUser);
+  await page.goto(`/day/${mediaDay}`);
+  await expect(button(page, text('viewer.pause'))).toBeFocused();
+  expect(await ringShows(story(page))).toBe(false);
+
+  await tabTo(page, button(page, text('viewer.pause')));
+  expect(await ringShows(button(page, text('viewer.pause')))).toBe(true);
+
+  await page.keyboard.press('Space');
+  expect(await ringShows(button(page, text('viewer.play')))).toBe(true);
+  await page.keyboard.press('Enter');
+  expect(await ringShows(button(page, text('viewer.pause')))).toBe(true);
+});
+
+test('focus with no key press draws a ring on a text field alone', async ({ page }) => {
+  await page.goto('/login');
+  const [field, , submit] = controls(page) as [Locator, Locator, Locator];
+
+  await field.focus();
+  expect(await ring(field)).toBe(`solid 2px 2px ${ink}`);
+  await submit.focus();
+  expect(await ring(submit)).toMatch(/^none /);
+});
+
+for (const { path, shape, control } of [
+  {
+    path: '/settings',
+    shape: 'a row',
+    control: (page: Page) => page.getByRole('combobox', { name: text('settings.language') }),
+  },
+  {
+    path: '/undated',
+    shape: 'a tile',
+    control: (page: Page) =>
+      page.getByRole('button', {
+        name: anyText('undated.memory', { kind: text('story.photo'), modified: blank }),
+      }),
+  },
+]) {
+  test(`the ring of ${shape} goes at a press without a key`, async ({ page }) => {
+    await signInPage(page, mediaUser);
+    await page.goto(path);
+    const main = page.getByRole('main');
+    await tabTo(page, control(page));
+    expect(await ringShows(main)).toBe(true);
+
+    await main.dispatchEvent('click');
+
+    await expect(control(page)).toBeFocused();
+    expect(await ringShows(main)).toBe(false);
   });
 }
 

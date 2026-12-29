@@ -13,6 +13,7 @@ import {
   yearGroup,
 } from '../../test/handlers/flashbacks';
 import { renderApp } from '../../test/render-app';
+import { ringsIn } from '../../test/rings';
 import { secondFinger } from '../../test/second-finger';
 import { server } from '../../test/server';
 import { advance, user } from '../../test/time';
@@ -41,7 +42,7 @@ beforeEach(() => {
 const day = (name: string) => screen.findByRole('link', { name: `${name}, not seen yet` });
 const story = () => screen.getByRole('dialog');
 const button = (name: string) => within(story()).getByRole('button', { name });
-const rings = () => [...story().querySelectorAll('[class*="focus-ring"]')];
+const rings = () => ringsIn(story());
 
 async function opened() {
   await screen.findByRole('dialog');
@@ -159,32 +160,6 @@ describe('a touch the browser sends no click for', () => {
       expect(rings()).toEqual([control]);
     },
   );
-
-  it('leaves the ring to the keyboard when a script clicks after a key', async () => {
-    await openByTouch();
-    await user().keyboard('{Tab}');
-
-    fireEvent.click(button('Next'), { detail: 0 });
-    act(() => {
-      button('Next').focus();
-    });
-
-    expect(rings()).toEqual([button('Next')]);
-  });
-});
-
-describe('a story opened without a touch', () => {
-  it('shows the ring on a button a script clicks', async () => {
-    renderApp('/day/2026-11-08');
-    await opened();
-
-    fireEvent.click(button('Next'), { detail: 0 });
-    act(() => {
-      button('Next').focus();
-    });
-
-    expect(rings()).toEqual([button('Next')]);
-  });
 });
 
 describe('two fingers on two stories', () => {
