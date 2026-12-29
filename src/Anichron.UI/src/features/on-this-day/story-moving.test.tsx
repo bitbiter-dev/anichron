@@ -717,5 +717,6 @@ describe('a second finger in a story', () => {
     await advance(100);
 
     expect(showing()).toBe(preview(ids.a2021));
+    fireEvent.pointerCancel(window, firstFinger);
   });
 });
