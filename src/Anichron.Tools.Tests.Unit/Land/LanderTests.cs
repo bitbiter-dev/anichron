@@ -1071,8 +1071,7 @@ public sealed class LanderTests : IAsyncDisposable
             "land: gh pr view failed; trying again every 0s",
             "land: gh pr view still failing; giving up",
             "land: gh pr ready still failing; giving up",
-            "land: PR #7 could not be made a draft again",
-            "land: not merged, PR #7 is a draft again. land.sh was stopped by a signal.");
+            "land: not merged, PR #7 could not be made a draft again. land.sh was stopped by a signal.");
         Lines.Count(line => line == "error connecting to api.github.com").Should().Be(6, "the second view comes at the stop deadline, and the draft and each workflow's runs are tried once");
     }
 
@@ -1495,13 +1494,15 @@ public sealed class LanderTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AChangeGitCannotList_StopsWithWhatGitSaid()
+    public async Task AChangeGitCannotList_StopsWithWhatGitSaidAndLeavesThePrAsItIs()
     {
         git.ChangeUnlisted = true;
 
         (await LandAsync()).Should().Be(1);
 
-        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. git rev-list failed: fatal: bad revision");
+        Lines.Should().EndWith("land: git rev-list failed: fatal: bad revision");
+        events.Should().NotContain(["view", "draft"]);
+        Cancelled.Should().BeEmpty();
     }
 
     [Fact]
@@ -1721,8 +1722,7 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync()).Should().Be(1);
 
         Lines.Should().ContainInOrder(
-            "land: PR #7 could not be made a draft again",
-            "land: not merged, PR #7 is a draft again. gh run list failed, and not for want of reaching GitHub (see above).");
+            "land: not merged, PR #7 could not be made a draft again. gh run list failed, and not for want of reaching GitHub (see above).");
         Lines.Count(line => line == "HTTP 401: Bad credentials").Should().Be(5);
         Lines.Should().Contain("land: the ci runs could not be listed; cancel PR #7's unfinished runs by hand");
     }

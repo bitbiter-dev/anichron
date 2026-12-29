@@ -303,6 +303,17 @@ public sealed class MediaMetadataTests
         (IptcDay(directories), MakeOf(directories), XmpDay(directories)).Should().Be(("20261030", "One", Day));
     }
 
+    [Theory]
+    [InlineData("MeSa")]
+    [InlineData("AgHg")]
+    public void Read_PhotoshopBlockOfAnotherSignature_IsPassed(string signature)
+    {
+        byte[] other = [.. Encoding.ASCII.GetBytes(signature), .. PngParts.Photoshop(1028, Even(IptcDated("20200101")))[4..]];
+
+        IptcDay(Read(WholeJpeg(PhotoshopSegment(other, other, PngParts.Photoshop(1028, Even(IptcDated("20261030"))))))).Should().Be("20261030");
+        Read(WholeJpeg(PhotoshopSegment(other))).Should().BeEmpty();
+    }
+
     [Fact]
     public void Read_App13OfAnotherKind_IsLeftOut()
         => Read(WholeJpeg(Segment(0xED, [.. "Photoshop 2.5\0"u8, .. PngParts.Photoshop(1060, Even(XmpDated(Day)))]))).Should().BeEmpty();
@@ -586,15 +597,38 @@ public sealed class MediaMetadataTests
             .Which.Should().BeOfType<HeicImagePropertiesDirectory>();
 
     [Theory]
-    [InlineData(HeifItemList.ItemLimit, 1)]
-    [InlineData(1, HeifItemList.ItemLimit)]
+    [InlineData(HeifItemTable.ItemLimit, 1)]
+    [InlineData(1, HeifItemTable.ItemLimit)]
     public void Read_HeifWithAsManyItemsAsItsDecoderReads_IsRead(int listings, int locations)
         => XmpDay(Read(HeifItems.File([new("mime", XmpDated(Day))], listings: listings, locations: locations))).Should().Be(Day);
 
     [Theory]
-    [InlineData(HeifItemList.ItemLimit + 1, 1)]
-    [InlineData(1, HeifItemList.ItemLimit + 1)]
+    [InlineData(HeifItemTable.ItemLimit + 1, 1)]
+    [InlineData(1, HeifItemTable.ItemLimit + 1)]
     public void Read_HeifWithMoreItemsThanItsDecoderReads_IsRefused(int listings, int locations)
         => FluentActions.Invoking(() => Read(HeifItems.File([new("mime", XmpDated(Day))], listings: listings, locations: locations)))
             .Should().Throw<UnreadableImageException>().WithMessage("The HEIF lists more than the 1000 items its decoder reads.");
+
+    [Fact]
+    public void Read_HeifWithAMetaBoxTooShortForItsVersion_KeepsWhatTheOtherHolds()
+        => XmpDay(Read([.. HeifItems.File([new("mime", XmpDated(Day))]), .. Box("meta"), .. Box("mdat", new byte[16])])).Should().Be(Day);
+
+    [Fact]
+    public void Read_HeifPlaceThatCannotBeRead_KeepsTheOnesBeforeIt()
+    {
+        var day = XmpDated(Day);
+        var list = FullBox("iinf", 0, 0, UInt16(1), FullBox("infe", 2, 0, UInt16(1), UInt16(0), "mime"u8.ToArray(), [0]));
+        var file = Box("ftyp", "heic"u8.ToArray(), new byte[4], "mif1heic"u8.ToArray());
+        XmpDay(Read(Whole(Whole(0).Length - day.Length))).Should().Be(Day);
+
+        byte[] Whole(int at)
+        {
+            return
+            [
+                .. file,
+                .. FullBox("meta", 0, 0, list, FullBox("iloc", 0, 0, UInt16(0x4400), UInt16(2), UInt16(1), UInt16(0), UInt16(1), UInt32((uint)at), UInt32((uint)day.Length))),
+                .. day,
+            ];
+        }
+    }
 }

@@ -106,6 +106,30 @@ public sealed class ArchitectureRulesTests
         => Violators(ArchitectureRules.ReadsNoFileSystem(Only(planted))).Should().BeEmpty();
 
     [Theory]
+    [InlineData(typeof(PlantedTypes.ReadsAWholeFilesMetadata))]
+    [InlineData(typeof(PlantedTypes.ReadsAnExifBlock))]
+    [InlineData(typeof(PlantedTypes.ReadsPhotoshopBlocks))]
+    [InlineData(typeof(PlantedTypes.WalksAQuickTimeFile))]
+    [InlineData(typeof(PlantedTypes.HandlesAVideosChunks))]
+    public void ATypeThatReadsAMetadataFormat_BreaksMetadataIsReadInOnePlace(Type planted)
+        => Violators(ArchitectureRules.ReadsNoMetadataFormat(Only(planted))).Should().Equal(planted.FullName);
+
+    [Theory]
+    [InlineData(typeof(PlantedTypes.ParsesAnXmpBuffer))]
+    [InlineData(typeof(PlantedTypes.ParsesAnXmpText))]
+    public void ATypeThatParsesXmp_BreaksMetadataIsReadInOnePlace(Type planted)
+        => Violators(ArchitectureRules.ParsesNoXmp(Only(planted))).Should().Equal(planted.FullName);
+
+    [Fact]
+    public void ATypeThatTakesReadMetadata_KeepsMetadataIsReadInOnePlace()
+    {
+        var planted = Only(typeof(PlantedTypes.TakesReadMetadata));
+
+        Violators(ArchitectureRules.ReadsNoMetadataFormat(planted)).Should().BeEmpty();
+        Violators(ArchitectureRules.ParsesNoXmp(planted)).Should().BeEmpty();
+    }
+
+    [Theory]
     [InlineData(typeof(PlantedTypes.AddsABurst))]
     [InlineData(typeof(PlantedTypes.TakesTheMediaRepository))]
     [InlineData(typeof(PlantedTypes.TakesTheConcreteMediaRepository))]

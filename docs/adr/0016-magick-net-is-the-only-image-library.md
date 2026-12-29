@@ -27,7 +27,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
 
 - **An allow-list by bytes:** `MagickImageDecoder` picks the format from the magic bytes (`KindOf`) and reads with that explicit format. AVIF stills (major brand `avif`) are read as `MagickFormat.Avif`. Anything else, an animated AVIF (`avis`) and every vector or script format included, is `UnreadableImageException` before a coder sees it.
 - **A pixel budget:** a picture whose header declares more than `MagickImageDecoder.PixelBudget` is `UnreadableImageException` before it is decoded. Sizes the header ping misses count too: a HEIF's coded size (`HeifCodedSize`) and composed canvas (`HeifCanvasSize`), and a TIFF's tile size (`TiffDirectory`).
-  - What could hide a size is refused the same way, before the ping: a HEIF with no coded size, a composed canvas that cannot be found or more items than libheif reads (`HeifItemList.ItemLimit`), and a TIFF with more samples per pixel than `TiffDirectory.SampleLimit`.
+  - What could hide a size is refused the same way, before the ping: a HEIF with no coded size, a composed canvas that cannot be found or more items than libheif reads (`HeifItemTable.ItemLimit`), and a TIFF with more samples per pixel than `TiffDirectory.SampleLimit`.
   - A TIFF's largest tile or strip is bounded in bytes too (`TiffDirectory.ByteBudget`), so large samples cannot multiply it. Magick holds a tile as wide as the picture, so it counts so. libtiff replaces some invalid tags with a default, so an invalid one counts as the largest value.
   - A JPEG's scans times its pixels stay under `ImageCompleteness.ScanBudget`, which leaves room for an ordinary progressive JPEG at the full pixel budget.
   - A scan counts whole blocks, so a frame smaller than its blocks counts what libjpeg decodes.
@@ -45,10 +45,11 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A HEIF with a `mini` box is `UnreadableImageException` before the ping (`HeifMetadata`): libheif reads its picture and metadata from that box, and the Worker's readers only from `meta`.
   - `EmbeddedMetadata` reads the orientation from what was taken out or a TIFF's own tag, and a colour profile that only a Photoshop block holds. It owns their precedence, except that of a PNG's own texts (`PngMetadata`). Of several texts, segments or blocks that say the same, it reads one.
   - A GIF keeps one colour profile, the last before its picture (`GifMetadata`).
-  - A PNG text over `PngMetadata.TextLimit` counts as missing, and is inflated no further.
+  - A PNG text over `PngMetadata.TextLimit` counts as missing, a capture date in it too, and is inflated no further.
 - **Metadata is read in one place:** ingestion and burst detection read a file through `MediaMetadata` (`metadata-is-read-in-one-place`), which uses none of the library's whole-file readers (`metadata-is-read-part-by-part`).
   - Of a picture it reads only the fields the Worker uses, each once: the first of several wins, and for XMP and IPTC the first that holds a date (in a GIF, the first XMP that names one). A new field joins the allow-list in `ExifFields` or `PictureDirectories`.
-  - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemList.ItemLimit`.
+  - `XmpPacket` reads a packet as UTF-8 and a date as plain text: a date in a UTF-16 packet, or given as an `rdf:value`, is not read.
+  - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemTable.ItemLimit`.
   - Of a QuickTime or MP4 video `QuickTimeMetadata` reads only the fields the Worker uses: the first header of each kind, of its tracks the first with a size, and Canon's EXIF by the same allow-list.
   - An AVI's headers and date come from MetadataExtractor's `AviRiffHandler`. No XMP of a video is read, because no date comes from it.
   - A picture is read by what its bytes are. One that holds a video, or a format off the list, has no metadata.

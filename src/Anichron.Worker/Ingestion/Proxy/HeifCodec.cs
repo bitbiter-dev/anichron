@@ -14,7 +14,7 @@ internal static class HeifCodec
     {
         var types = new HashSet<string?>();
         foreach (var meta in IsoBox.ContentsOf(file, "meta"u8))
-            types.UnionWith(HeifItemList.Read(IsoBox.AfterVersion(meta)).Select(item => item?.Type));
+            types.UnionWith(HeifItemTable.Read(IsoBox.AfterVersion(meta)).Items.Select(item => item?.Type));
         types.ExceptWith(NotCoded);
         return types.SetEquals(["hvc1"]);
     }

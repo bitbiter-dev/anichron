@@ -30,15 +30,29 @@ internal readonly ref struct PhotoshopResources
 
     public ReadOnlySpan<byte> Xmp { get; }
 
-    /// <summary>Takes the first resource off <paramref name="blocks"/>; false when it is cut or none is left.</summary>
+    /// <summary>Takes the first resource off <paramref name="blocks"/>, past the blocks of another signature; false when it is cut or none is left.</summary>
     /// <param name="blocks">The blocks, left at the one after.</param>
     /// <param name="id">What the resource is.</param>
     /// <param name="data">What it holds.</param>
     internal static bool TryTake(scoped ref ReadOnlySpan<byte> blocks, out ushort id, out ReadOnlySpan<byte> data)
     {
+        bool isResource;
+        do
+        {
+            isResource = blocks.StartsWith("8BIM"u8);
+            if (!TryTakeBlock(ref blocks, out id, out data))
+                return false;
+        }
+        while (!isResource);
+
+        return true;
+    }
+
+    private static bool TryTakeBlock(scoped ref ReadOnlySpan<byte> blocks, out ushort id, out ReadOnlySpan<byte> data)
+    {
         id = 0;
         data = default;
-        if (!blocks.StartsWith("8BIM"u8) || blocks.Length < smallestBlock)
+        if (blocks.Length < smallestBlock)
             return false;
 
         id = BinaryPrimitives.ReadUInt16BigEndian(blocks[4..]);
