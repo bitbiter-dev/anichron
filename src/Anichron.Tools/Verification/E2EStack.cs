@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 
 namespace Anichron.Tools.Verification;
 
@@ -128,14 +128,28 @@ internal sealed class E2EStack(ToolSeams seams)
             return;
         }
 
-        foreach (var project in JsonNode.Parse(listed.StandardOutput)!.AsArray())
+        List<ListedStack?>? stacks;
+        try
         {
-            var stray = project!["Name"]!.GetValue<string>();
-            var file = project["ConfigFiles"]!.GetValue<string>();
-            if (stray == NameOf(file.Replace($"/{composeFile}", "", StringComparison.Ordinal)) && !File.Exists(file))
+            stacks = JsonSerializer.Deserialize<List<ListedStack?>>(listed.StandardOutput, ListedJson);
+        }
+        catch (JsonException e)
+        {
+            await SayAsync($"cannot read the list of other checkouts' stacks: {e.Message}");
+            return;
+        }
+
+        foreach (var (stray, file) in (stacks ?? []).OfType<ListedStack>())
+        {
+            var checkout = file.Replace($"/{composeFile}", "", StringComparison.Ordinal);
+            if (stray == NameOf(checkout) && !Directory.Exists(checkout))
                 await RemoveOnceAsync($"removing {stray}, whose checkout is gone", stray, []);
         }
     }
+
+    private static JsonSerializerOptions ListedJson => new() { RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true };
+
+    private sealed record ListedStack(string Name, string ConfigFiles);
 
     /// <summary>
     /// Removes the stack, its volumes and its images; what is not there counts as removed. No signal stops it, but a

@@ -2,7 +2,6 @@ import type { HistoryLocation, RouterHistory } from '@tanstack/react-router';
 import type { Claim, Downloads } from '../../api/media';
 import { createChanges } from '../../shared/listen';
 import type { Box, Size } from '../../shared/pop';
-import type { Dims } from '../../shared/viewer';
 
 export interface Tap {
   date: string;
@@ -21,13 +20,14 @@ export interface Picture {
 
 export interface Leaving {
   measure: () => Box;
-  dims: () => Dims;
+  dims: () => number;
+  cuts: () => boolean;
   picture: () => Picture;
 }
 
 export interface Closing {
   from: Box;
-  dims: Dims;
+  dims: number;
   to?: Tap;
   image: string | null;
   picture: Size;
@@ -91,7 +91,7 @@ export function createTransitions(history: RouterHistory, downloads: Downloads) 
   }
 
   function moved({ pathname }: HistoryLocation) {
-    if (phase?.name === 'open' && pathname === '/') close(phase);
+    if (phase?.name === 'open' && pathname === '/' && !phase.leaving.cuts()) close(phase);
     else if (!stays(pathname)) {
       landed = undefined;
       become();

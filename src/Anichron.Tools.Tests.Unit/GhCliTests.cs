@@ -1,3 +1,4 @@
+using Anichron.Testing.Time;
 using Anichron.Tools.Processes;
 
 namespace Anichron.Tools.Tests.Unit;
@@ -210,4 +211,40 @@ public sealed class GhCliTests
     [InlineData("GraphQL: Pull request is not mergeable")]
     [InlineData("Something went wrong while executing your query")]
     public void AnyOtherFailure_IsReachable(string error) => GhCli.IsUnreachable(error).Should().BeFalse();
+
+    [Fact]
+    public async Task ACallPastItsLimit_IsEndedAndCountsAsUnreachable()
+    {
+        await using var timeline = new Timeline();
+        var ended = false;
+        runner.RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Worktree, Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var never = new TaskCompletionSource<ProcessResult>();
+            var ct = call.ArgAt<CancellationToken>(3);
+            ct.Register(() => ended = never.TrySetCanceled(ct));
+            return never.Task;
+        });
+        var asking = new GhCli(runner, Worktree, new CallLimit(TimeSpan.FromSeconds(120), timeline.Clock)).RunAsync(["pr", "view", "7"], Ct);
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(119));
+        ended.Should().BeFalse();
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        ended.Should().BeTrue();
+        var failure = (await FluentActions.Awaiting(() => asking.WaitAsync(Timeline.DefaultSilenceLimit, Ct)).Should().ThrowAsync<GitHubException>()).Which;
+        failure.Message.Should().Be("gh pr view failed: no answer within 120s");
+        failure.Unreachable.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ASignalWithinTheLimit_IsNoAnswerOfGitHub()
+    {
+        await using var timeline = new Timeline();
+        runner.RunAsync("gh", Arg.Any<IReadOnlyList<string>>(), Worktree, Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromCanceled<ProcessResult>(call.ArgAt<CancellationToken>(3)));
+        var limited = new GhCli(runner, Worktree, new CallLimit(TimeSpan.FromSeconds(120), timeline.Clock));
+
+        await FluentActions.Awaiting(() => limited.RunAsync(["pr", "view", "7"], new CancellationToken(canceled: true)))
+            .Should().ThrowAsync<OperationCanceledException>();
+    }
 }

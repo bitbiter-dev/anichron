@@ -14,7 +14,7 @@ A file that records no date is **undated**. It never appears in On This Day or a
 
 - **Sources, first one wins as a whole:**
   - Photos: EXIF `DateTimeOriginal` (+ `OffsetTimeOriginal`), then XMP `photoshop:DateCreated`, then IPTC `DateCreated` (+ `TimeCreated`).
-  - Videos: Apple's QuickTime creation date, then AVI `DateTimeOriginal`, then the movie header's `Created`.
+  - Videos: Apple's QuickTime creation date (an item list's `©day` only without one), then AVI `DateTimeOriginal`, then the movie header's `Created`.
   - An absent or unparseable source falls through. An unparseable offset is dropped and the time kept.
   - Apple creation dates are parsed by MetadataExtractor. One without an offset falls through like any unparseable source.
 - **The zone comes from the GPS position**, looked up offline (GeoTimeZone). Without a position the zone is unknown, never guessed.

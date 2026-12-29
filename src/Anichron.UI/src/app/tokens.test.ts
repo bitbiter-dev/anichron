@@ -7,6 +7,7 @@ import {
   type Theme,
 } from '../shared/ui/contrast';
 import { glassDefault, opacityRange } from '../shared/glass';
+import { linkStyles } from '../shared/ui/Row';
 import tokens from '../shared/ui/tokens.css?raw';
 
 const colours = (theme: Theme) => themeColours(tokens)[theme];
@@ -227,6 +228,12 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
         expect(on(foreground, ['var(--band-stripe)', ...band])).toBeGreaterThanOrEqual(4.5);
       },
     );
+
+    it('reads a link on the band and on its striped rows', () => {
+      const link = /text-([\w-]+)/.exec(linkStyles())?.[1] ?? '';
+      for (const layers of [band, ['var(--band-stripe)', ...band]])
+        expect(on(link, layers)).toBeGreaterThanOrEqual(4.5);
+    });
 
     it('reads accent-on-backdrop on the tint itself', () => {
       expect(on('accent-on-backdrop', tint)).toBeGreaterThanOrEqual(4.5);

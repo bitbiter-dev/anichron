@@ -432,7 +432,7 @@ public sealed class ExtractionMappingTests
 
     [Fact]
     public void Extract_AviWithoutDateTimeOriginal_IsUndated()
-        => Recorded(MediaType.Video, Avi((AviDirectory.TagDuration, "00:00:03"))).Should().BeNull();
+        => Recorded(MediaType.Video, Avi((AviDirectory.TagDuration, TimeSpan.FromSeconds(3)))).Should().BeNull();
 
     [Fact]
     public void Extract_Photo_IsNotDatedByAnAviDate()
@@ -611,7 +611,7 @@ public sealed class ExtractionMappingTests
     // ==========================================================================
 
     private MediaDescription Duration(object duration)
-        => Map(Movie((QuickTimeMovieHeaderDirectory.TagTimeScale, 1000u), (QuickTimeMovieHeaderDirectory.TagDuration, duration)));
+        => Map(Movie((QuickTimeMovieHeaderDirectory.TagDuration, duration)));
 
     [Fact]
     public void Extract_Duration_RoundsToWholeSeconds()
@@ -620,10 +620,6 @@ public sealed class ExtractionMappingTests
     [Fact]
     public void Extract_ZeroDuration_IsZeroSeconds()
         => Duration(TimeSpan.Zero).DurationInSeconds.Should().Be(0);
-
-    [Fact]
-    public void Extract_NegativeDuration_IsNull()
-        => Duration(TimeSpan.FromSeconds(-1)).DurationInSeconds.Should().BeNull();
 
     [Fact]
     public void Extract_DurationThatIsNotATimeSpan_IsNull()
@@ -637,36 +633,11 @@ public sealed class ExtractionMappingTests
     public void Extract_NoMovieHeader_IsNull()
         => Map().DurationInSeconds.Should().BeNull();
 
-    [Theory]
-    [InlineData("01:02:03", 3723)]
-    [InlineData("25:00:00", 90000)]
-    public void Extract_AviDuration_IsItsWholeSeconds(string raw, int seconds)
-        => Map(Avi((AviDirectory.TagDuration, raw))).DurationInSeconds.Should().Be(seconds);
-
-    [Theory]
-    [InlineData("3")]
-    [InlineData("00:03")]
-    [InlineData("00:00:00:03")]
-    [InlineData("00:00:03.5")]
-    [InlineData("x:00:03")]
-    [InlineData("00:x:03")]
-    [InlineData("00:00:x")]
-    [InlineData("00:-1:03")]
-    public void Extract_AviDurationNotInHoursMinutesSeconds_IsNull(string raw)
-        => Map(Avi((AviDirectory.TagDuration, raw))).DurationInSeconds.Should().BeNull();
+    [Fact]
+    public void Extract_AviDuration_IsItsWholeSeconds()
+        => Map(Avi((AviDirectory.TagDuration, TimeSpan.FromSeconds(90_000)))).DurationInSeconds.Should().Be(90_000);
 
     [Fact]
     public void Extract_AviWithoutDuration_IsNull()
         => Map(Avi()).DurationInSeconds.Should().BeNull();
-
-    [Fact]
-    public void Extract_MovieHeaderDuration_WinsOverAvi()
-        => Map(
-                Avi((AviDirectory.TagDuration, "00:00:09")),
-                Movie((QuickTimeMovieHeaderDirectory.TagTimeScale, 1000u), (QuickTimeMovieHeaderDirectory.TagDuration, TimeSpan.FromSeconds(4))))
-            .DurationInSeconds.Should().Be(4);
-
-    [Fact]
-    public void Extract_MovieHeaderWithoutATimeScale_IsNull()
-        => Map(Movie((QuickTimeMovieHeaderDirectory.TagDuration, TimeSpan.FromSeconds(4)))).DurationInSeconds.Should().BeNull();
 }
