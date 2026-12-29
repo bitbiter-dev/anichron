@@ -43,6 +43,7 @@ internal static class ArchitectureRules
     public const string OnlyApiWritesSignInFailures = "only-api-writes-sign-in-failures";
     public const string MagickStaysInItsCodecs = "magick-stays-in-its-codecs";
     public const string MetadataIsReadInOnePlace = "metadata-is-read-in-one-place";
+    public const string MetadataIsReadPartByPart = "metadata-is-read-part-by-part";
     public const string OnlyProfileServiceSetsSettings = "only-profile-service-sets-settings";
     public const string OnlySeenInStorageStampsSeen = "only-seen-in-storage-stamps-seen";
     public const string OnlyArrivalStampsArrived = "only-arrival-stamps-arrived";
@@ -121,6 +122,7 @@ internal static class ArchitectureRules
     private const string MagickCodecs =
         @"^Anichron\.Worker\.(Ingestion\.Proxy\.(MagickImageDecoder|UprightImage|MagickImageProcessor)|CompactPreviews\.MagickCompactPreviewEncoder)(\+.*)?$";
     private const string MetadataReader = @"^Anichron\.Worker\.Ingestion\.Extraction\.MediaMetadata(\+.*)?$";
+    private const string WholeFileReaders = @"^MetadataExtractor\.(.+\.)?(?!IJpegSegmentMetadataReader$)[^.]*(MetadataReader|XmpReader)$";
 
     public static IReadOnlyList<ArchitectureRule> All { get; } =
     [
@@ -216,6 +218,9 @@ internal static class ArchitectureRules
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(MetadataReader)
                 .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(@"^MetadataExtractor\.(.+\.)?[^.]*(MetadataReader|XmpReader)$")),
+        new(MetadataIsReadPartByPart,
+            Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
+                .Should().NotDependOnAnyTypesThat().HaveFullNameMatching(WholeFileReaders)),
         new(OnlyProfileServiceSetsSettings,
             Types().That().ResideInAssembly(ApiAssembly, CoreAssembly, InfrastructureAssembly, WorkerAssembly)
                 .And().DoNotHaveFullNameMatching(ProfileService)
