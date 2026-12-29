@@ -145,7 +145,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold pauses and hides the controls only in the story, whose sequence has `pausing`; elsewhere it does nothing.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
-  - `ViewerControls`' `fixed` stays put as the track moves and hides with the controls. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
+  - `ViewerControls`' `fixed` stays put as the track moves. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
   - A burst's frames show their place as dots in `fixed`, a sliding window of them in a long burst (`burst-dots.ts`), and return to the story through the slot.
   - `ViewerTop` keeps its buttons at the top and centres a title of one or two lines on them; Removed's three lines centre their first on them. The pills sit in a row below.
   - The chrome slot gets the track's position, the card and its dimming (`dims`). The story moves its top and fades its bar with the track, and reads both others for its closing (`use-story-chrome.ts`); while it pops, the whole story stays hidden behind the stand-in (`hiddenWhileGrowing`, `use-entrance.ts`).

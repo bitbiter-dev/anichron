@@ -5506,6 +5506,8 @@ describe('a burst', () => {
     await pointer.pointer({ keys: '[/MouseLeft]', target: detailsButton('Next') });
     await advance(100);
     expect(counter()).toHaveTextContent('1 / 3');
+    expect(dots()).toBeVisible();
+    expect(detailsButton('Close')).toBeVisible();
   });
 
   describe('its history entry', () => {
