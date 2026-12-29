@@ -35,7 +35,6 @@ public sealed class UserEndpointsTests
             isAdmin: false,
             mustChangePassword: false);
         dbUser.Language = "de-CH";
-        dbUser.StoryOpeningEnabled = false;
         dbUser.StoryReactionsEnabled = true;
         dbUser.StoryYearChangeEnabled = false;
         dbUser.Glass = new Glass(12, 0.45m);
@@ -49,7 +48,7 @@ public sealed class UserEndpointsTests
 
         var ok = result.Should()
             .BeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok<UserProfileResponse>>().Subject;
-        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", false, true, false,
+        ok.Value.Should().Be(new UserProfileResponse(userId, "alice", "alice@example.com", false, false, hasStorageConfig, "de-CH", true, false,
             new GlassValue(12, 0.45m)));
     }
 
@@ -236,8 +235,6 @@ public sealed class UserEndpointsTests
     }
 
     [Theory]
-    [InlineData("opening", true)]
-    [InlineData("opening", false)]
     [InlineData("reactions", true)]
     [InlineData("reactions", false)]
     [InlineData("year-change", true)]
@@ -246,7 +243,6 @@ public sealed class UserEndpointsTests
     {
         var userId = Guid.NewGuid();
         var profiles = Substitute.For<IProfileService>();
-        profiles.SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
         profiles.SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
         profiles.SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>()).Returns(true);
         await using var app = await AuthenticatedTestApp.StartAsync(api => api.MapUserEndpoints(), services => services.AddSingleton(profiles));
@@ -257,7 +253,6 @@ public sealed class UserEndpointsTests
         using var response = await app.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await profiles.Received(path == "opening" ? 1 : 0).SetOpeningAsync(userId, enabled, Arg.Any<CancellationToken>());
         await profiles.Received(path == "reactions" ? 1 : 0).SetReactionsAsync(userId, enabled, Arg.Any<CancellationToken>());
         await profiles.Received(path == "year-change" ? 1 : 0).SetYearChangeAsync(userId, enabled, Arg.Any<CancellationToken>());
     }

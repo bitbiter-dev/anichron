@@ -122,7 +122,12 @@ function drag(path: string, from: number, to: number) {
   fireEvent.pointerUp(slider, at(to));
 }
 
-const at = (clientX: number, clientY = 200) => ({ clientX, clientY, pointerId: 1 });
+const at = (clientX: number, clientY = 200) => ({
+  clientX,
+  clientY,
+  pointerId: 1,
+  buttons: 1,
+});
 
 async function tabInto(path: string) {
   for (let step = 0; step < 100 && !rowOf(path).contains(document.activeElement); step++)
@@ -467,6 +472,19 @@ describe("a folder's actions", () => {
     expect(slider).not.toHaveAttribute('data-dragging');
     expect(offsetOf('/')).toBe('translateX(0px)');
     fireEvent.pointerMove(slider, { ...mouse, clientX: 20 });
+    expect(offsetOf('/')).toBe('translateX(0px)');
+  });
+
+  it('stay where they are under a mouse that was released outside the row', async () => {
+    serve([ofMira(1, '/data/originals/mira')]);
+    await open();
+    const slider = sliderOf('/');
+
+    fireEvent.pointerDown(slider, at(300));
+    fireEvent.pointerMove(slider, { ...at(200), buttons: 0 });
+    expect(slider).not.toHaveAttribute('data-dragging');
+    fireEvent.pointerMove(slider, at(150));
+
     expect(offsetOf('/')).toBe('translateX(0px)');
   });
 

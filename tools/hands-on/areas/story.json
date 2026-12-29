@@ -10,7 +10,22 @@
   "blocking": true,
   "steps": [
     {
-      "do": "Hold a photo in a story, then release it, and do the same with a burst.",
+      "do": "Open /day/ with the date of the `photo-formats` case from the address bar, touching nothing after.",
+      "devices": ["iphone-safari", "android-chrome"],
+      "refs": ["#1532"],
+      "checks": [
+        { "id": "story.no-ring-by-address", "see": "No focus ring shows, on the pause button or the sides." }
+      ]
+    },
+    {
+      "do": "Open a story by touch, tap, hold and swipe through it, and close and reopen it.",
+      "refs": ["#1361", "#1532"],
+      "checks": [
+        { "id": "story.no-ring-by-touch", "see": "No focus ring shows at any moment." }
+      ]
+    },
+    {
+      "do": "Hold a photo in a story, then release it, and do the same with a burst's cover in the story.",
       "refs": ["#535", "#626"],
       "checks": [
         { "id": "story.hold-pauses", "see": "While held it pauses and the controls hide." },
@@ -130,13 +145,6 @@
       ]
     },
     {
-      "do": "Turn Opening off in Settings, Animations, then open a story from Today's card, pull it down and let go.",
-      "refs": ["#973", "#1365"],
-      "checks": [
-        { "id": "story.off-pull-down", "see": "It vanishes from where it was, never showing at full size again." }
-      ]
-    },
-    {
       "do": "Open a story from Today's card, pull it down and let go.",
       "refs": ["#973", "#1365", "#1526"],
       "checks": [
@@ -157,12 +165,6 @@
       "checks": [
         { "id": "story.black-behind-toolbar", "see": "The area below the story and behind Safari's toolbar is black." },
         { "id": "story.toolbar-theme-back", "see": "Once the story is closed, that area has the page's light colour again." }
-      ]
-    },
-    {
-      "do": "Turn Opening off in Settings, Animations, then open a story from Today's card and close it.",
-      "checks": [
-        { "id": "story.off-opening-fades", "see": "The story fades in and out, and Home's picture never hides.", "refs": ["#972", "#973", "#974", "#1365"] }
       ]
     },
     {
@@ -187,15 +189,9 @@
       "refs": ["#535"],
       "checks": [
         { "id": "story.screen-reader-points", "see": "The five points hold.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"] },
+        { "id": "story.screen-reader-one-marker", "see": "A control pressed shows one marker around it, and no second ring in the app's text colour.", "needs": "screen-reader", "devices": ["iphone-safari", "android-chrome"], "refs": ["#1532"] },
         { "id": "story.screen-reader-memory", "see": "Each memory's kind, year and place are read.", "needs": "screen-reader", "devices": ["iphone-safari"] },
         { "id": "story.screen-reader-year", "see": "Moving into another year is announced.", "needs": "screen-reader", "devices": ["iphone-safari"] }
-      ]
-    },
-    {
-      "do": "Open a story and look at its labels.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "checks": [
-        { "id": "story.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
       ]
     }
   ]

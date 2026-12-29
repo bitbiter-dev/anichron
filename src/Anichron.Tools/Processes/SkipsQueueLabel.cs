@@ -14,9 +14,8 @@ internal sealed record LabelReading(bool Labelled, bool Answered, string Says, s
     /// <summary>No issue or PR of the run has the label; also what a run counts as before it asks.</summary>
     public static LabelReading Ordinary => new(false, true, $"counts as ordinary work: no issue or PR of it has the label {SkipsQueueLabel.Name}");
 
-    /// <summary>The time until the label is read again.</summary>
-    /// <param name="unanswered">That time after a read that got no answer.</param>
-    public TimeSpan NextAfter(TimeSpan unanswered) => Answered ? TimeSpan.FromSeconds(60) : unanswered;
+    /// <summary>The time until the label is read again, however often the run looks at its queue.</summary>
+    public TimeSpan NextAfter => TimeSpan.FromSeconds(Answered ? 60 : 10);
 
     /// <summary>The run has neither an issue nor a PR.</summary>
     public static LabelReading Nameless => new(false, true, "counts as ordinary work: its branch has no open PR and names no issue");

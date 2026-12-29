@@ -1,9 +1,8 @@
 import { useRouter } from '@tanstack/react-router';
 import { type MouseEvent, useSyncExternalStore } from 'react';
-import type { User } from '../../api/session';
-import { animationsOf } from '../../shared/animations';
 import { opensElsewhere } from '../../shared/opens-elsewhere';
 import { hasArea, pictureOf, placedOf } from '../../shared/pop';
+import { reducesMotion } from '../../shared/reduced-motion';
 
 export function useOpening(date: string, year: number) {
   const { transitions } = useRouter().options.context;
@@ -24,7 +23,7 @@ export function useThumbnail(date: string, year: number) {
 }
 
 export function useTap(date: string, year: number, image: string | null) {
-  const { api, transitions } = useRouter().options.context;
+  const { transitions } = useRouter().options.context;
   return (event: MouseEvent) => {
     if (opensElsewhere(event)) return;
     const thumbnail = event.currentTarget.querySelector('[data-thumbnail]') as Element;
@@ -39,7 +38,7 @@ export function useTap(date: string, year: number, image: string | null) {
           thumbnail.querySelector('img'),
         box,
       ),
-      pops: hasArea(box) && animationsOf(api.session.user() as User).opening,
+      pops: hasArea(box) && !reducesMotion(),
       measure: () => (thumbnail.isConnected ? placedOf(thumbnail) : null),
     });
   };

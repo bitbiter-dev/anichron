@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
-import { admin, createAccount, mediaUser, signInPage } from './accounts';
-import { today } from './story';
+import { admin, createAccount, mediaDay, mediaUser, signInPage } from './accounts';
+import { tabPill } from './layout';
+import { button, story, today } from './story';
 import { surface } from './surfaces';
 import { homeHeadline } from '../src/test/home';
 import { expect, test, type Capture } from './test';
@@ -48,6 +49,53 @@ test('the login screen follows the system colour scheme at once', async ({ page 
   await expect.poll(() => style(body, 'background-color')).toBe(surface.light);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(() => style(body, 'background-color')).toBe(surface.dark);
+});
+
+test('the glass is solid when the user asks for less transparency', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium emulates prefers-reduced-transparency.');
+  await page.clock.install({ time: today });
+  await signInPage(page, mediaUser);
+  const seesThrough = (glass: Locator) =>
+    glass.evaluate((element) => {
+      const { backgroundColor, backdropFilter } = getComputedStyle(element);
+      const context = new OffscreenCanvas(1, 1).getContext('2d');
+      if (!context) throw new Error('It has no canvas.');
+      context.fillStyle = backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[3] !== 255 || backdropFilter !== 'none';
+    });
+  const devtools = await page.context().newCDPSession(page);
+  const reduce = (value: 'reduce' | '') =>
+    devtools.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value }],
+    });
+  const expectSolidOnlyWhenAsked = async (glass: Locator[]) => {
+    for (const [value, through] of [
+      ['', true],
+      ['reduce', false],
+    ] as const) {
+      await reduce(value);
+      for (const one of glass) await expect.poll(() => seesThrough(one)).toBe(through);
+    }
+    await reduce('');
+  };
+
+  await expectSolidOnlyWhenAsked([
+    tabPill(page),
+    page.getByTestId('tab-knob'),
+    page.getByRole('list', { name: text('onThisDay.recentDays') }),
+  ]);
+
+  await page.goto('/settings/animations');
+  const card = page.getByRole('main').locator('section').first();
+  await expect(card).toBeVisible();
+  await expectSolidOnlyWhenAsked([
+    card,
+    page.getByRole('navigation').getByRole('button', { name: text('shell.back') }),
+  ]);
 });
 
 test('the login screen stops its motion when the user asks for less', async ({ page }) => {
@@ -225,6 +273,61 @@ for (const { path, title, credentials, links } of [
       await page.mouse.up();
     }
     await expect(page).toHaveURL(path);
+  });
+}
+
+test('a story opened by its address draws a ring only after a key press', async ({ page }) => {
+  await page.clock.install({ time: today });
+  await signInPage(page, mediaUser);
+  await page.goto(`/day/${mediaDay}`);
+  await expect(button(page, text('viewer.pause'))).toBeFocused();
+  expect(await ringShows(story(page))).toBe(false);
+
+  await tabTo(page, button(page, text('viewer.pause')));
+  expect(await ringShows(button(page, text('viewer.pause')))).toBe(true);
+
+  await page.keyboard.press('Space');
+  expect(await ringShows(button(page, text('viewer.play')))).toBe(true);
+  await page.keyboard.press('Enter');
+  expect(await ringShows(button(page, text('viewer.pause')))).toBe(true);
+});
+
+test('focus with no key press draws a ring on a text field alone', async ({ page }) => {
+  await page.goto('/login');
+  const [field, , submit] = controls(page) as [Locator, Locator, Locator];
+
+  await field.focus();
+  expect(await ring(field)).toBe(`solid 2px 2px ${ink}`);
+  await submit.focus();
+  expect(await ring(submit)).toMatch(/^none /);
+});
+
+for (const { path, shape, control } of [
+  {
+    path: '/settings',
+    shape: 'a row',
+    control: (page: Page) => page.getByRole('combobox', { name: text('settings.language') }),
+  },
+  {
+    path: '/undated',
+    shape: 'a tile',
+    control: (page: Page) =>
+      page.getByRole('button', {
+        name: anyText('undated.memory', { kind: text('story.photo'), modified: blank }),
+      }),
+  },
+]) {
+  test(`the ring of ${shape} goes at a press without a key`, async ({ page }) => {
+    await signInPage(page, mediaUser);
+    await page.goto(path);
+    const main = page.getByRole('main');
+    await tabTo(page, control(page));
+    expect(await ringShows(main)).toBe(true);
+
+    await main.dispatchEvent('click');
+
+    await expect(control(page)).toBeFocused();
+    expect(await ringShows(main)).toBe(false);
   });
 }
 

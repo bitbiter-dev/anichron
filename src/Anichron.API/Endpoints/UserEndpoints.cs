@@ -33,7 +33,6 @@ public static partial class UserEndpoints
              .Produces(StatusCodes.Status204NoContent)
              .ProducesValidationProblem()
              .Produces(StatusCodes.Status404NotFound);
-        group.MapSetEnabled(ApiPaths.Users.Opening, static (profiles, userId, enabled, ct) => profiles.SetOpeningAsync(userId, enabled, ct));
         group.MapSetEnabled(ApiPaths.Users.Reactions, static (profiles, userId, enabled, ct) => profiles.SetReactionsAsync(userId, enabled, ct));
         group.MapSetEnabled(ApiPaths.Users.YearChange, static (profiles, userId, enabled, ct) => profiles.SetYearChangeAsync(userId, enabled, ct));
         group.MapPut(ApiPaths.Users.Glass, SetGlassAsync)
@@ -117,7 +116,7 @@ public sealed record ChangePasswordRequest(
     [property: MaxLength(AppDefaults.Credential.MaxLength)] string NewPassword);
 public sealed record UserProfileResponse(
     Guid Id, string Username, string Email, bool IsAdmin, bool MustChangePassword, bool HasStorageConfig, string? Language,
-    bool StoryOpeningEnabled, bool StoryReactionsEnabled, bool StoryYearChangeEnabled, GlassValue? Glass);
+    bool StoryReactionsEnabled, bool StoryYearChangeEnabled, GlassValue? Glass);
 public sealed record SetLanguageRequest([property: MaxLength(User.LanguageMaxLength)] string? Language);
 public sealed record SetEnabledRequest([property: JsonRequired] bool Enabled);
 internal delegate Task<bool> SetEnabled(IProfileService profiles, Guid userId, bool enabled, CancellationToken ct);

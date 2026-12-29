@@ -40,7 +40,7 @@ function ControlsRow({ attach, selecting, className = '', children }: ControlsRo
     <div
       ref={attach}
       data-selecting={selecting || undefined}
-      className={`z-1 -mx-4 flex min-h-(--select-row-height) items-center justify-end data-selecting:sticky data-selecting:top-(--select-row-top) data-selecting:bg-surface ${className}`}
+      className={`z-1 -mx-4 flex min-h-(--select-row-height) items-center justify-end data-selecting:sticky data-selecting:top-(--select-row-top) data-selecting:bg-surface max-zoomed:flex-wrap ${className}`}
     >
       {children}
     </div>

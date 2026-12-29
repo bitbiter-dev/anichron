@@ -1,16 +1,20 @@
+import { useObjectRef } from 'react-aria';
 import {
   Label,
   Slider as AriaSlider,
   SliderOutput,
+  type SliderState,
   SliderThumb,
-  SliderTrack,
+  SliderTrackContext,
+  useSlottedContext,
 } from 'react-aria-components';
 import { filled, shownValue } from './slider-values';
 import { usePinned } from './pinned';
 import { focusVariant, tv } from './tv';
+import { useThumbDrag } from './use-thumb-drag';
 
 const sliderThumbStyles = tv({
-  base: 'top-1/2 size-6 rounded-full bg-surface-raised shadow-(--elevation-resting)',
+  base: 'top-1/2 size-6 before:absolute before:-inset-2.5 rounded-full bg-surface-raised shadow-(--elevation-resting)',
   variants: { ...focusVariant },
 });
 
@@ -33,26 +37,34 @@ interface SliderProps {
 }
 
 export function Slider({ label, valueLabel, ...props }: SliderProps) {
-  const pin = usePinned('slider-thumb');
   return (
     <AriaSlider {...props} className={sliderStyles}>
-      <Label className="text-small font-medium">{label}</Label>
-      <SliderOutput className="text-small text-fg-muted tabular-nums">
-        {({ state }) => shownValue(state, valueLabel)}
-      </SliderOutput>
-      <SliderTrack className="relative col-span-2 h-11 w-full">
-        {({ state }) => (
-          <>
-            <span className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-border" />
-            <span
-              data-testid="slider-fill"
-              className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
-              style={filled(state.getThumbPercent(0))}
-            />
-            <SliderThumb className={(state) => sliderThumbStyles(pin(state))} />
-          </>
-        )}
-      </SliderTrack>
+      {({ state }) => (
+        <>
+          <Label className="text-small font-medium">{label}</Label>
+          <SliderOutput className="text-small text-fg-muted tabular-nums">
+            {shownValue(state, valueLabel)}
+          </SliderOutput>
+          <Track state={state} />
+        </>
+      )}
     </AriaSlider>
+  );
+}
+
+function Track({ state }: { state: SliderState }) {
+  const pin = usePinned('slider-thumb');
+  const trackRef = useObjectRef(useSlottedContext(SliderTrackContext)?.ref);
+  const drag = useThumbDrag(state, trackRef);
+  return (
+    <div ref={trackRef} className="relative col-span-2 h-11 w-full">
+      <span className="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-border" />
+      <span
+        data-testid="slider-fill"
+        className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
+        style={filled(state.getThumbPercent(0))}
+      />
+      <SliderThumb {...drag} className={(state) => sliderThumbStyles(pin(state))} />
+    </div>
   );
 }

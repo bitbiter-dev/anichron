@@ -22,8 +22,8 @@ namespace Anichron.Tools.Land;
 /// <item>Removes the worktree and the local branch.</item>
 /// </list>
 /// <para>
-/// Every <c>gh</c> call that cannot reach GitHub is tried again every poll (<see cref="GitHubCalls.RetryAsync"/>): until it
-/// answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
+/// Every <c>gh</c> call that cannot reach GitHub, or has no answer within <see cref="LandSettings.Call"/>, is tried
+/// again every poll (<see cref="GitHubCalls.RetryAsync"/>): until it answers, the merge call within <see cref="LandSettings.MergeWindow"/> (a refusal while the PR is BLOCKED or UNKNOWN
 /// too), and the calls that put the PR back within <see cref="LandingStop.StopBudget"/>. A wait for CI or the required checks ends
 /// at <see cref="LandSettings.Timeout"/>, not counting time asleep or with <c>gh</c> failing (<see cref="Deadline"/>).
 /// Anything else stops it and puts the PR back to draft, except when its head passed every required check and both
@@ -309,22 +309,15 @@ internal sealed class Lander(
 
     private async Task<MergeCall> MergeOnceAsync(CancellationToken ct)
     {
-        using var call = new CancellationTokenSource(TimeSpan.FromSeconds(settings.MergeCall), clock);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, call.Token);
         try
         {
-            await gitHub.MergeAsync(number, sha, either.Token);
+            await gitHub.MergeAsync(number, sha, ct);
             return MergeCall.Merged;
         }
         catch (GitHubException e)
         {
             await calls.ShowAsync(e.Error);
             return e.Unreachable ? MergeCall.Unreachable : MergeCall.Refused;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            await calls.SayAsync($"gh pr merge did not return within {settings.MergeCall}s");
-            return MergeCall.Unreachable;
         }
     }
 

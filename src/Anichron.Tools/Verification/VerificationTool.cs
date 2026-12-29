@@ -46,7 +46,7 @@ internal static class VerificationTool
         var failed = 0;
         foreach (var call in calls)
         {
-            var exitCode = (await runner.CheckAsync(name, call, null, ct)).ExitCode!.Value;
+            var exitCode = (await runner.EndAsync(runner.Start(name, call, null, ct))).ExitCode!.Value;
             failed = failed == 0 ? exitCode : failed;
         }
 

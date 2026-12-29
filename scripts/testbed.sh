@@ -628,27 +628,27 @@ normal() {
   say "normal mode"
 }
 
-# sql <name> [value] < statement: runs the statement on the testbed's database, its arguments bound as
-# :'name' and :'value'; prints the row it selects.
+# sql <name> <value> <statement>...: runs the statement the files of scripts/testbed-sql/ make up together on the
+# testbed's database, its arguments bound as :'name' and :'value'; prints the row it selects.
 sql() {
-  compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$1" -v value="${2:-}"
+  local name="$1" value="$2"
+  shift 2
+  (cd "$root/scripts/testbed-sql" && cat "${@/%/.sql}") |
+    compose exec -T anichron-db psql -X -q -v ON_ERROR_STOP=1 -tA -F ' ' -U anichron_device -d anichron -v name="$name" -v value="$value"
 }
 
-# change <name> <message when nothing matches> [value] < statement: the statement selects how many rows it
-# matched and how many it changed; prints the second.
+# change <name> <message when nothing matches> <statement>: the statement selects how many rows it matched and how
+# many it changed; prints the second.
 change() {
   local matched changed
-  read -r matched changed < <(sql "$1" "${3:-}") || die "cannot reach the testbed's database"
+  read -r matched changed < <(sql "$1" '' "$3") || die "cannot reach the testbed's database"
   [ "${matched:-0}" -gt 0 ] || die "$2"
   printf '%s\n' "$changed"
 }
 
 unlock() {
   local cleared
-  read -r cleared < <(sql '' <<'SQL'
-WITH cleared AS (DELETE FROM "SignInFailures" RETURNING 1) SELECT count(*) FROM cleared;
-SQL
-  ) || die "cannot reach the testbed's database"
+  read -r cleared < <(sql '' '' unlock) || die "cannot reach the testbed's database"
   say "cleared the wrong sign-in tries of $cleared names"
 }
 
@@ -659,61 +659,25 @@ above_0() {
 
 unsee() {
   local days
-  days="$(change "$1" "no user $1" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
-unseen AS (DELETE FROM "SeenDays" s USING u WHERE s."UserId" = u."Id" RETURNING 1)
-SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM unseen);
-SQL
-  )"
+  days="$(change "$1" "no user $1" unsee)"
   say "$days of $1's days are unseen again"
 }
 
 unvisit() {
   local lists
-  lists="$(change "$1" "no user $1" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
-forgotten AS (DELETE FROM "LibraryVisits" v USING u WHERE v."UserId" = u."Id" RETURNING 1)
-SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM forgotten);
-SQL
-  )"
+  lists="$(change "$1" "no user $1" unvisit)"
   say "forgot $1's visits of $lists lists"
 }
 
 default_settings() {
-  change "$1" "no user $1" >/dev/null <<'SQL'
-WITH changed AS (
-  UPDATE "Users" SET "Language" = NULL, "Glass_Blur" = NULL, "Glass_Opacity" = NULL,
-    "StoryOpeningEnabled" = TRUE, "StoryReactionsEnabled" = TRUE, "StoryYearChangeEnabled" = TRUE
-  WHERE "Username" = lower(trim(:'name'))
-  RETURNING 1)
-SELECT count(*), count(*) FROM changed;
-SQL
+  change "$1" "no user $1" default-settings >/dev/null
   say "$1 has the default settings"
 }
 
 hide() {
   above_0 "$2"
   local users shown hidden
-  read -r users shown hidden < <(sql "$1" "$2" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
-shown AS (
-  SELECT a."Id", a."FilePath", u."Id" AS "UserId"
-  FROM u
-  JOIN "StorageConfigs" c ON c."UserId" = u."Id" AND NOT c."IsDisabled"
-  JOIN "MediaAssets" a ON a."StorageConfigId" = c."Id"
-  WHERE NOT a."IsSoftDeleted" AND NOT a."IsLivePhotoVideo" AND a."BurstId" IS NULL
-    AND a."FilePath" NOT LIKE 'features/%'
-    AND NOT EXISTS (
-      SELECT 1 FROM "Interactions" i WHERE i."AssetId" = a."Id" AND i."UserId" = u."Id" AND i."HiddenAt" IS NOT NULL)),
-hidden AS (
-  INSERT INTO "Interactions" ("Id", "UserId", "AssetId", "IsStarred", "IsLiked", "HiddenAt", "ViewCount")
-  SELECT gen_random_uuid(), "UserId", "Id", FALSE, FALSE, now(), 0
-  FROM (SELECT * FROM shown WHERE (SELECT count(*) FROM shown) >= :'value'::int ORDER BY "FilePath" LIMIT :'value'::int) s
-  ON CONFLICT ("UserId", "AssetId") DO UPDATE SET "HiddenAt" = excluded."HiddenAt"
-  RETURNING 1)
-SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM shown), (SELECT count(*) FROM hidden);
-SQL
-  ) || die "cannot reach the testbed's database"
+  read -r users shown hidden < <(sql "$1" "$2" hide interactions) || die "cannot reach the testbed's database"
   [ "$users" -gt 0 ] || die "no user $1"
   [ "$hidden" -gt 0 ] || die "$1 has only $shown memories to hide"
   say "hid $hidden of $1's memories"
@@ -721,15 +685,7 @@ SQL
 
 unhide() {
   local shown
-  shown="$(change "$1" "no user $1" <<'SQL'
-WITH u AS (SELECT "Id" FROM "Users" WHERE "Username" = lower(trim(:'name'))),
-shown AS (
-  UPDATE "Interactions" i SET "HiddenAt" = NULL
-  FROM u WHERE i."UserId" = u."Id" AND i."HiddenAt" IS NOT NULL
-  RETURNING 1)
-SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM shown);
-SQL
-  )"
+  shown="$(change "$1" "no user $1" unhide)"
   say "$shown of $1's hidden memories are shown again"
 }
 
@@ -738,20 +694,7 @@ before_state() {
   local paths wanted found
   paths="$(jq -c '([.hide[] | {(.): "hide"}] + [.star[] | {(.): "star"}]) | add // {}' <<<"$1")"
   [ "$paths" != '{}' ] || return 0
-  read -r wanted found < <(sql mira "$paths" <<'SQL'
-WITH wanted AS (SELECT key AS "FilePath", value AS "State" FROM jsonb_each_text(:'value'::jsonb)),
-done AS (
-  INSERT INTO "Interactions" ("Id", "UserId", "AssetId", "IsStarred", "IsLiked", "HiddenAt", "ViewCount")
-  SELECT gen_random_uuid(), u."Id", a."Id", w."State" = 'star', FALSE, CASE WHEN w."State" = 'hide' THEN now() END, 0
-  FROM wanted w
-  JOIN "MediaAssets" a ON a."FilePath" = w."FilePath" AND NOT a."IsSoftDeleted"
-  JOIN "StorageConfigs" c ON c."Id" = a."StorageConfigId" AND NOT c."IsDisabled"
-  JOIN "Users" u ON u."Id" = c."UserId" AND u."Username" = :'name'
-  ON CONFLICT ("UserId", "AssetId") DO UPDATE SET "IsStarred" = excluded."IsStarred", "HiddenAt" = excluded."HiddenAt"
-  RETURNING 1)
-SELECT (SELECT count(*) FROM wanted), (SELECT count(*) FROM done);
-SQL
-  ) || die "cannot reach the testbed's database"
+  read -r _ wanted found < <(sql mira "$paths" before-state interactions) || die "cannot reach the testbed's database"
   [ "$wanted" = "$found" ] || die "only $found of the scenario's $wanted files are in mira's library: run scripts/testbed.sh crawl"
 }
 
@@ -802,13 +745,7 @@ passphrases() {
 }
 
 failed_run() {
-  change failed "no work item has succeeded yet" >/dev/null <<'SQL'
-WITH failed AS (
-  UPDATE "WorkItems" SET "Status" = 'Failed', "Error" = 'A made-up failure, for the hands-on checks'
-  WHERE "Id" = (SELECT "Id" FROM "WorkItems" WHERE "Status" = 'Succeeded' ORDER BY "FinishedAt" DESC LIMIT 1)
-  RETURNING 1)
-SELECT count(*), count(*) FROM failed;
-SQL
+  change failed "no work item has succeeded yet" failed-run >/dev/null
   say "the last succeeded work item now shows as failed"
 }
 
