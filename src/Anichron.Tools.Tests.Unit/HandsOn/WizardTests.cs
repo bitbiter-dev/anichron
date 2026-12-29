@@ -48,7 +48,7 @@ public sealed class WizardTests : IAsyncDisposable
         var settings = new HandsOnSettings(checks, reports, Path.Combine(root, "home"), tick);
         scripted = new ScriptedKeys(keys);
         var seams = new WizardSeams(scripted, writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, Substitute.For<IHandsOnGitHub>(), timeline.Clock, display);
-        var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, new WizardRequest { Named = named }, ct), writer, signal);
+        var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, new RunRequest(named), ct), writer, signal);
         output = writer.ToString();
         return status;
     }
@@ -503,7 +503,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("phone-resume"), Resume() + "q");
 
         testbed.Calls.Should().Equal("status", "phone");
-        output.Should().Contain("  $ scripts/testbed.sh phone\n\nSession");
+        output.Should().Contain("  $ scripts/testbed.sh phone\nEnter go on  q stop> \n\nSession");
     }
 
     [Fact]
@@ -535,7 +535,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Fast = true;
         testbed.Knobs["Worker__WorkLeaseSeconds"] = "15";
 
-        await RunAsync(Reports("knobs-resume"), Resume() + "sq");
+        await RunAsync(Reports("knobs-resume"), Resume(preflight: "s") + "q");
 
         output.Should().Contain("fast mode: JWT__ACCESSTOKENMINUTES=1, Worker__WorkLeaseSeconds=15\n").And.Contain("keep fast mode> s\n  $ scripts/testbed.sh phone\n");
         testbed.Changes.Should().BeEmpty();
@@ -568,7 +568,7 @@ public sealed class WizardTests : IAsyncDisposable
         testbed.Fast = true;
         using var stop = new CancellationTokenSource();
 
-        (await RunSignalledAsync(Reports("resume-signal"), null, stop.Token, Resume(), (Action)stop.Cancel, "s")).Should().Be(Dispatched.SignalCode);
+        (await RunSignalledAsync(Reports("resume-signal"), null, stop.Token, $"{Phone}\n1\n\n", (Action)stop.Cancel, "s")).Should().Be(Dispatched.SignalCode);
 
         output.Should().Contain($"s keep fast mode> \nRun scripts/hands-on.sh again to resume {file}.\n");
     }
@@ -1359,7 +1359,7 @@ public sealed class WizardTests : IAsyncDisposable
         await RunAsync(Reports("split"), NewRun() + "\nr\nfseen\n\nq");
 
         output.Should().Contain("See  ▸ Check A.  blocking\n       Check A2.\n")
-            .And.Contain("See    Check A.  blocking  ok\n     ▸ Check A2.\n$ scripts/testbed.sh expire-session mira\nexpired 1 of mira's sessions\nEnter ok  f finding  s skip  r run again  b last answer  a areas  d details  q stop> f");
+            .And.Contain("See    Check A.  blocking  ok\n     ▸ Check A2.\n$ scripts/testbed.sh fast\n$ scripts/testbed.sh expire-session mira\nexpired 1 of mira's sessions\nEnter ok  f finding  s skip  r run again  b last answer  a areas  d details  q stop> f");
         testbed.Changes.Should().Be("fast,expire-session mira,normal,unlock");
         var phone = Path.Combine(Reports("split"), "phone");
         Answers(Report(phone)).Should().Be("session.a2 finding,session.a ok");
@@ -1374,7 +1374,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         await RunAsync(Reports("split-skip"), NewRun() + "\ns\nr\nq");
 
-        output.Should().Contain("     ▸ Check A2.\nr run  s skip  b last answer  a areas  d details  q stop> r");
+        output.Should().Contain("     ▸ Check A2.\n$ scripts/testbed.sh fast\nr run  s skip  b last answer  a areas  d details  q stop> r");
         Answers(NewReport("split-skip")).Should().Be("session.a skip,session.a2 ok");
     }
 
@@ -1660,7 +1660,7 @@ public sealed class WizardTests : IAsyncDisposable
         Read(Path.Combine(phone, stem, "session.b.log")).Should().NotContain("expire-session");
         output.Should().Contain("Areas (numbers, Enter for all)? OS and version? Browser and version (or the app)? ")
             .And.Contain("\nSession (area 1 of 2)\n░░░░░░░░░░░░░░░░░░░░  0 ok, 0 finding, 0 skip\n\nSigning in and out.\nStart in: Signed out\nEnter start  s skip area  a areas  q stop> \n")
-            .And.Contain("\n\nSession 1/2 · run 1/4\n░░░░░░░░░░░░░░░░░░░░  0 ok, 0 finding, 0 skip\n\nDo   Do A.\n     r runs: scripts/testbed.sh expire-session mira\n\nSee  ▸ Check A.  blocking\nr run  s skip  a areas  d details  q stop> r\n")
+            .And.Contain("\n\nSession 1/2 · run 1/4\n░░░░░░░░░░░░░░░░░░░░  0 ok, 0 finding, 0 skip\n\nDo   Do A.\n     r runs: scripts/testbed.sh expire-session mira\n\nSee  ▸ Check A.  blocking\n$ scripts/testbed.sh fast\nr run  s skip  a areas  d details  q stop> r\n")
             .And.Contain("expired 1 of mira's sessions\nEnter ok  f finding  s skip  r run again  a areas  d details  q stop> f\n  Esc goes back; what you typed stays\nWhat is wrong? Images (drag them in, Enter when done; they move beside the report)? ")
             .And.Contain("\nSession 2/2 · run 2/4\n█████░░░░░░░░░░░░░░░  0 ok, 1 finding, 0 skip · about 1 min left\n")
             .And.Contain("Enter ok  f finding  = same as  s skip  t timer  b last answer  a areas  d details  q stop> s\n  Esc goes back; what you typed stays\nWhy (optional)? \nSession\n██████████░░░░░░░░░░  0 ok, 1 finding, 1 skip · about 1 min left\n\nTap around: Sign in and out.\nAnything else?\nf finding  = same as  Enter done  b last answer  a areas  q stop> f\n")
@@ -2229,6 +2229,7 @@ public sealed class WizardTests : IAsyncDisposable
             "     expire-session mira",
             "",
             "See  ▸ Check A.  blocking",
+            "$ scripts/testbed.sh fast",
             "r run  s skip  a areas  d details",
             "q stop> r",
             "  $ scripts/testbed.sh expire-session mi",
@@ -2236,6 +2237,116 @@ public sealed class WizardTests : IAsyncDisposable
             "expired 1 of mira's sessions",
             "Enter ok  f finding  s skip  r run again",
             "a areas  d details  q stop>");
+    }
+
+    [Fact]
+    public async Task OnATerminal_WhatTheSetupsPrinted_StandsUnderTheStepTheySetUp()
+    {
+        display = new Display(new Ink(false), () => 80);
+        Variant(c =>
+        {
+            c.Areas["session"]!["setup"] = JsonNode.Parse("""[["expire-session", "alice"]]""");
+            c.StepsOf("session")[0]!["setup"] = JsonNode.Parse("""[["expire-session", "nora"]]""");
+        });
+
+        await RunAsync(Reports("setup-shown"), NewRun() + "\ndr");
+        ShownLast().Should().ContainInOrder(
+            "See  ▸ Check A.  blocking",
+            "$ scripts/testbed.sh expire-session alice",
+            "expired 1 of alice's sessions",
+            "$ scripts/testbed.sh expire-session nora",
+            "expired 1 of nora's sessions",
+            "expired 1 of mira's sessions");
+
+        await RunAsync(Reports("setup-gone"), NewRun() + "\nr\n");
+        ShownLast().Should().Contain("See  ▸ Check B.").And.NotContain(row => row.StartsWith("expired", StringComparison.Ordinal));
+    }
+
+    private IReadOnlyList<string> ShownLast()
+    {
+        var screen = new Screen(80);
+        screen.Write(output[..output.IndexOf("\nStopped", StringComparison.Ordinal)]);
+        return [.. screen.Rows];
+    }
+
+    [Fact]
+    public async Task Q_AfterAResumesPreflight_StopsTheRun_AndSaysHowToResume()
+    {
+        await RunAsync(Reports("resume-read"), NewRun() + "q");
+
+        await RunAsync(Reports("resume-read"), $"{Phone}\n1\n\nq");
+
+        output.Should().Contain("Enter go on  q stop> q\n\nStopped. Run scripts/hands-on.sh again to resume ").And.NotContain("Session (area");
+    }
+
+    [Theory]
+    [InlineData("b")]
+    [InlineData("aF1\n")]
+    [InlineData("a1\n2\n")]
+    public async Task AnAnswerWhoseCheckIsGone_IsShownAsItWasRecorded(string keys)
+    {
+        await RunAsync(Reports("left"), NewRun() + "\nrftorn\n\nq");
+        Variant(c => c.StepsOf("session").RemoveAt(0));
+
+        await RunAsync(Reports("left"), Resume() + keys + "dq");
+
+        output.Should().Contain("\nSession · no longer asked\n")
+            .And.Contain("\nDo   Do A.\n\nSee  ▸ Check A.  blocking\n\nAnswered: finding F1: torn\n")
+            .And.Contain("\nid: session.a\nrefs: #1\n");
+    }
+
+    [Fact]
+    public async Task AnAnswerWhoseCheckIsGone_IsListedAfterTheOthers_AndCountsForNoCheck()
+    {
+        await RunAsync(Reports("left-list"), NewRun() + "\nr\n\nfmore\n\nq");
+        Variant(c => c.StepsOf("session").RemoveAt(0));
+
+        await RunAsync(Reports("left-list"), Resume() + "a1\nq");
+
+        output.Should().Contain("\n  1  Session  1 of 1\n")
+            .And.Contain("\n  1  Check B.  ok\n  2  Anything else?  finding F1: more\n  3  Check A.  ok\n")
+            .And.NotContain("\n  3  session", "an area the run still asks has one section");
+    }
+
+    [Fact]
+    public async Task AnAnswerWhoseCheckIsGone_CanBeChanged()
+    {
+        await RunAsync(Reports("left-change"), NewRun() + "\nr\nq");
+        Variant(c => c.StepsOf("session").RemoveAt(0));
+
+        await RunAsync(Reports("left-change"), Resume() + "bftorn\n\nq");
+
+        var result = Report(Path.Combine(Reports("left-change"), "phone"))["results"]!.AsArray().Should().ContainSingle().Which!;
+        Without(result, "shownAt", "log", "knobs", "build", "answeredAt").Should().Be(
+            /*lang=json,strict*/ """{"id":"session.a","area":"session","do":"Do A.","see":"Check A.","blocking":true,"refs":["#1"],"answer":"finding","finding":"torn","number":1}""");
+    }
+
+    [Theory]
+    [InlineData("dark", "Dark appearance, Home")]
+    [InlineData("gone", "Home")]
+    public async Task AnAnswerUnderACondition_IsListedUnderIt_OrInItsAreaWhenTheConditionIsGone(string needs, string section)
+    {
+        Variant(c => c.StepsOf("home").Add(HandsOnFixture.Step("home.dark", needs: "dark")));
+        await UnfinishedAsync("left-condition", results: $$"""{"id":"home.old","area":"home","do":"Do old.","see":"Old.","needs":"{{needs}}","answer":"ok","answeredAt":"2026-01-01T00:01:00Z"}""");
+
+        await RunAsync(Reports("left-condition"), Resume() + "bfpale\n\nq");
+
+        output.Should().Contain($"\n{section} · no longer asked\n");
+        ((string)Report(Path.Combine(Reports("left-condition"), "phone"))["results"]![0]!["needs"]!).Should().Be(needs);
+    }
+
+    [Fact]
+    public async Task AnswersWhoseAreaIsGone_AreListedInASectionOfTheirOwn_AfterTheOthers()
+    {
+        const string lost = /*lang=json,strict*/ """{"id":"lost.a","area":"lost","do":"Do lost.","see":"Lost.","answer":"ok","answeredAt":"2026-01-01T00:01:00Z"}""";
+        const string more = /*lang=json,strict*/ """{"id":"lost.anything-else","area":"lost","do":"Tap.","see":"Anything else?","answer":"finding","finding":"odd","number":1,"answeredAt":"2026-01-01T00:02:00Z"}""";
+        await UnfinishedAsync("left-area", results: $"{more},{lost}");
+
+        await RunAsync(Reports("left-area"), Resume() + "a3\n1\nbq");
+
+        output.Should().Contain("\n  2  Home  0 of 2\n  3  lost  0 of 0\n     finding F1: odd\n")
+            .And.Contain("\n  1  Anything else?  finding F1: odd\n  2  Lost.  ok\n")
+            .And.Contain("\nlost · no longer asked\n");
     }
 
     [Fact]

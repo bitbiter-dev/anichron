@@ -618,6 +618,21 @@ describe('a swipe that comes back to its tab', () => {
 });
 
 describe('the tab pill', () => {
+  it('shows an icon and no text on each tab', async () => {
+    await open(today);
+
+    const tabs = within(screen.getByRole('navigation')).getAllByRole('link');
+    expect(tabs.map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Today',
+      'Settings',
+      'Admin',
+    ]);
+    for (const link of tabs) {
+      expect(link).toHaveTextContent(/^$/);
+      expect(link.querySelector('svg')).toBeVisible();
+    }
+  });
+
   it('starts no dragging of the tab links', async () => {
     await open(today);
 

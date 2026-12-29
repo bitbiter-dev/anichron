@@ -126,13 +126,13 @@ internal static partial class Report
             ? list.IndexOf(issue.Number) + 1
             : (int?)null;
         int? rank = release is { } key ? releases.IndexOf(key) + 1 : null;
-        return new Classified(issue, status, reason, blocking, rank, order, state);
+        return new Classified(issue, status, reason, blocking, rank, order);
     }
 
     private static (Status Status, string Reason) Verdict(OpenIssue issue, Snapshot snapshot, List<string> state)
     {
         var labels = issue.Labels;
-        var human = labels.Contains("ready-for-human");
+        var human = labels.Contains(LabelScripts.Human);
         var ready = human || labels.Contains(LabelScripts.Ready);
         if (labels.Contains(idea))
             return (Status.Idea, idea);
@@ -140,17 +140,17 @@ internal static partial class Report
             return (Status.Parent, $"open sub-issues {Numbers(issue.OpenChildren)}");
         if (state.Count > 1)
             return (Status.Relabel, $"state labels {string.Join(", ", state)}");
-        if (labels.Contains("needs-info"))
-            return (Status.Info, "needs-info");
+        if (labels.Contains(LabelScripts.Info))
+            return (Status.Info, LabelScripts.Info);
         if (!ready && IssueThread.OpenQuestions(issue.Comments))
             return (Status.Grilling, "open questions unanswered");
         if (!ready && IssueThread.OpenObjection(issue.Comments))
             return (Status.Grilling, "open objection");
-        if (state.Contains("needs-triage"))
-            return (Status.Grilling, "needs-triage");
+        if (state.Contains(LabelScripts.Triage))
+            return (Status.Grilling, LabelScripts.Triage);
         if (state.Count == 0)
             return (Status.Relabel, "no state label");
-        if (labels.Contains("needs-design"))
+        if (labels.Contains(LabelScripts.Design))
             return Design(issue);
         if (!ready)
             return (Status.Relabel, $"unknown state label {state[0]}");
@@ -276,7 +276,19 @@ internal static partial class Report
 
     private static string Numbers(IEnumerable<int> issues) => string.Join(", ", issues.Order().Select(number => $"#{number}"));
 
-    private static string ShownLabels(Classified item) => string.Join(", ", item.Issue.Labels.Except(item.State));
+    /// <summary>The issue's labels but the state label its status already says.</summary>
+    /// <param name="item">The issue.</param>
+    private static string ShownLabels(Classified item) => string.Join(", ", item.Issue.Labels.Where(label => label != SaidBy(item.Status)));
+
+    private static string? SaidBy(Status status) => status switch
+    {
+        Status.Ready => LabelScripts.Ready,
+        Status.Design => LabelScripts.Design,
+        Status.Grilling => LabelScripts.Triage,
+        Status.Human => LabelScripts.Human,
+        Status.Info => LabelScripts.Info,
+        _ => null,
+    };
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal);
 
@@ -299,5 +311,5 @@ internal static partial class Report
     private sealed record Section(string? Name, Shown Shown, Func<Pools, List<Classified>> Items, Func<List<Classified>, string> Print);
 
     private sealed record Classified(
-        OpenIssue Issue, Status Status, string Reason, IReadOnlyList<int> Blocking, int? ReleaseRank, int? Order, IReadOnlyList<string> State);
+        OpenIssue Issue, Status Status, string Reason, IReadOnlyList<int> Blocking, int? ReleaseRank, int? Order);
 }

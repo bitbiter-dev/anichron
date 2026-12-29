@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository.
 
 ```bash
 # Git LFS stores every binary file (.gitattributes). --skip-repo: Husky's hooks call git lfs.
-brew install git-lfs yq        # yq: the scripts and the Tools tests read workflow YAML with it
+brew install git-lfs yq shellcheck actionlint   # yq: the scripts and the Tools tests read workflow YAML with it
 git lfs install --skip-repo
 git lfs pull                    # only if you cloned before the line above
 
@@ -45,7 +45,7 @@ scripts/slots.sh --watch                                 # who holds and waits f
 
 - `scripts/verification.json` holds the checks, their slots, and the files that select them. A new kind of file needs an area there.
 - Without a check it judges the change since `origin/master`, uncommitted files included. It names integration and E2E tests a change may need, and never runs them.
-- A light check waits for one of `anichron.lightSlots`, a heavy one for one of `anichron.heavySlots` (git config). A light check on named files or filtered tests waits for nothing.
+- A light check waits for one of `anichron.lightSlots`, a heavy one for one of `anichron.heavySlots` (git config). A light check on named files or filtered tests waits for nothing; one on a folder waits.
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
 - The integration tests run only with `-p:TestSuite=Integration`, which `verify.sh integration` sets.
 - A project that runs zero tests fails the run (exit 8), so a filter (`--filter-method`, `--filter-class`) goes with a named project.
@@ -54,7 +54,7 @@ scripts/slots.sh --watch                                 # who holds and waits f
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
-- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds and CI's mutation runs; the full format check runs in `scripts/verify.sh` and CI.
+- The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds, CI's mutation runs and `scripts/tools-build.sh`; the full format check runs in `scripts/verify.sh` and CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
 - While working, run the tests you touch by name; before the PR, the whole `scripts/verify.sh`. No hook runs integration or mutation tests; run those yourself when your change needs them.
 

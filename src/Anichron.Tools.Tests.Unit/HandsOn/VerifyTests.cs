@@ -63,7 +63,7 @@ public sealed class VerifyTests : IAsyncDisposable
         var settings = new HandsOnSettings(checks, Path.Combine(root, "reports"), root, null);
         var seams = new WizardSeams(
             new ScriptedKeys(keys), writer, new PrefixedWriter(writer, "hands-on: "), testbed, git, gitHub, timeline.Clock, Display.Log);
-        var request = new WizardRequest { Verify = new VerifyRequest(report, all) };
+        var request = new VerifyRequest(report, all);
         var status = await Dispatched.RunAsync("hands-on", ct => Wizard.RunAsync(settings, seams, request, ct), writer, TestContext.Current.CancellationToken);
         output = writer.ToString();
         return status;
@@ -302,6 +302,21 @@ public sealed class VerifyTests : IAsyncDisposable
         ((string)ResultOf(Written(), "home.a")["reason"]!).Should().Be("area skipped");
         await RunAsync(path, false, $"{NoBaseline}q");
         output.Should().Contain("Asked again: 1 of 1 findings");
+    }
+
+    [Fact]
+    public async Task AnIssueCorrectedAfterASkippedVerification_IsTheFindings()
+    {
+        gitHub.Issues[4] = new FindingIssue(4, "Wrong", FindingIssueState.Closed, ["fix"]);
+        gitHub.Issues[5] = new FindingIssue(5, "Right", FindingIssueState.Closed, ["fix"]);
+        var path = Write(Run, Finding("home.a", "late", ",\"issue\":4"));
+        await RunAsync(path, false, $"{NoBaseline}\n{Details}\nsno time\n");
+        ResultOf(Written(), "home.a")["issue"].Should().BeNull("nothing was recorded on the skip");
+        RunReport.Load(path).Record("home.a", At, 5, null);
+
+        await RunAsync(path, false, $"{NoBaseline}\n{Details}\nq");
+
+        output.Should().Contain("Issue  #5, closed: Right\n");
     }
 
     [Fact]

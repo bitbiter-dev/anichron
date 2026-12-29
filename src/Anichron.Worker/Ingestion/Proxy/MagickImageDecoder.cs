@@ -150,12 +150,12 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static Kind KindOf(byte[] original) => original switch
     {
-        [0xFF, 0xD8, ..] => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip),
+        _ when JpegSegment.IsJpeg(original) => new(MagickFormat.Jpeg, 9, ImageCompleteness.EnsureJpeg, Strip: JpegMetadata.Strip),
         [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => new(MagickFormat.Png, 12, ImageCompleteness.EnsurePng, Strip: PngMetadata.Strip),
         [(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'7' or (byte)'9', (byte)'a', ..] => new(MagickFormat.Gif, 6, ImageCompleteness.EnsureGif, Strip: GifMetadata.Strip),
         [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..]
             => new(MagickFormat.WebP, 9, ImageCompleteness.EnsureWebp, Strip: WebpMetadata.Strip),
-        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffDirectory.TilePixels, TiffDirectory.LargestBlock, TiffMetadata.Strip),
+        _ when TiffDirectory.IsTiff(original) => new(MagickFormat.Tiff, 10, ImageCompleteness.EnsureTiff, TiffPixels, TiffDirectory.LargestBlock, TiffMetadata.Strip),
         [(byte)'B', (byte)'M', ..] when !BmpHeader.HoldsAnotherPicture(original) => new(MagickFormat.Bmp, 9, ImageCompleteness.EnsureBmp),
         _ when IsHeicStill(original) => Heif(MagickFormat.Heic),
         _ when IsAvifStill(original) => Heif(MagickFormat.Avif),
@@ -164,6 +164,9 @@ internal sealed partial class MagickImageDecoder(PictureMemory memory) : IUprigh
 
     private static Kind Heif(MagickFormat format)
         => new(format, 26, ImageCompleteness.EnsureHeif, HeifPixels, Strip: HeifMetadata.Strip, HevcBytesPerPixel: 13);
+
+    private static ulong TiffPixels(ReadOnlySpan<byte> tiff)
+        => Math.Max(TiffDirectory.TilePixels(tiff), TiffJpegs.Of(tiff).LargestFrame);
 
     private static ulong HeifPixels(ReadOnlySpan<byte> heif)
         => Math.Max(HeifCodedSize.LargestPixels(heif), HeifCanvasSize.LargestPixels(heif));
