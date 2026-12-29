@@ -5,10 +5,11 @@ namespace Anichron.Tools.Verification;
 /// <summary>One check of a run.</summary>
 /// <param name="Name">The check, with its test project where it has one.</param>
 /// <param name="Slot">What it waited for.</param>
-/// <param name="Waited">How long, in seconds.</param>
+/// <param name="Asked">When it asked for that.</param>
+/// <param name="Waited">How long it waited, in seconds.</param>
 /// <param name="Seconds">How long it ran after that.</param>
 /// <param name="ExitCode">Its command's exit code, or <c>null</c> when a signal ended it.</param>
-internal sealed record CheckRun(string Name, Slot Slot, double Waited, double Seconds, int? ExitCode)
+internal sealed record CheckRun(string Name, Slot Slot, DateTimeOffset Asked, double Waited, double Seconds, int? ExitCode)
 {
     [JsonIgnore]
     public bool Passed => ExitCode == 0;
@@ -20,7 +21,7 @@ internal sealed record CheckRun(string Name, Slot Slot, double Waited, double Se
 /// <param name="Commit">The commit.</param>
 /// <param name="Uncommitted">Whether files were not committed.</param>
 /// <param name="Whole">Whether it was the whole run and not a named check.</param>
-/// <param name="Checks">The checks that began to wait or run, in order.</param>
+/// <param name="Checks">The checks that began to wait or run, in the order they ended.</param>
 /// <param name="Skipped">The checks left out because the one they follow failed.</param>
 /// <param name="Unknown">The changed files that lie in no area.</param>
 /// <param name="ExitCode">The run's exit code, or <c>null</c> when a signal ended it.</param>

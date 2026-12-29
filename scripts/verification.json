@@ -8,7 +8,7 @@
     { "name": "compose", "command": ["scripts/compose-guard.sh"], "slot": "none", "calls": [["scripts/compose-guard.sh"]] },
     { "name": "hands-on", "command": ["scripts/hands-on.sh", "check"], "slot": "none", "calls": [["scripts/hands-on.sh", "check"]] },
     { "name": "dod", "command": ["scripts/dod.sh", "check"], "slot": "none", "calls": [["scripts/dod.sh", "check"]] },
-    { "name": "mutation-setup", "command": ["scripts/mutation-guard.sh"], "slot": "none", "calls": [["scripts/mutation-guard.sh"]] },
+    { "name": "mutation-setup", "command": ["scripts/mutation-guard.sh"], "waitsFor": "build", "slot": "none", "calls": [["scripts/mutation-guard.sh"]] },
     { "name": "ui-mutation-setup", "command": ["scripts/ui-mutation-guard.sh"], "slot": "none", "calls": [["scripts/ui-mutation-guard.sh"]] },
     {
       "name": "shellcheck",
@@ -50,6 +50,7 @@
       "fix": [],
       "files": ["--include"],
       "targets": "files",
+      "waitsFor": "build",
       "slot": "light",
       "calls": [["dotnet", "format"]]
     },
@@ -94,6 +95,7 @@
       "name": "script-tests",
       "command": ["bash", "-c", "[ $# -gt 0 ] || exec scripts/script-tests.sh; for test; do bash \"$test\" || exit; done", "script-tests"],
       "targets": "files",
+      "waitsFor": "build",
       "slot": "light",
       "calls": [["scripts/script-tests.sh"], ["scripts/*.test.sh"]]
     },

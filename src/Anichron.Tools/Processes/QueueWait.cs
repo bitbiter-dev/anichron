@@ -7,10 +7,9 @@ namespace Anichron.Tools.Processes;
 /// <param name="machineLock">The lock.</param>
 /// <param name="directory">Its queue.</param>
 /// <param name="seams">What it runs against.</param>
-/// <param name="poll">The time between looks.</param>
 /// <param name="arrived">The run as it joins.</param>
 /// <param name="command">Its command.</param>
-internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory, LockSeams seams, TimeSpan poll, Turn arrived, string command)
+internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory, LockSeams seams, Turn arrived, string command)
 {
     private Turn own = arrived;
     private string? place;
@@ -26,7 +25,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
             var before = own;
             await ReadLabelWhenDueAsync(ct);
             if (own == before)
-                await Task.Delay(TurnOrder.NextLook(own, poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
+                await Task.Delay(TurnOrder.NextLook(own, machineLock.Poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
         }
 
         if (place is not null)
@@ -56,7 +55,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         if (seams.Clock.GetUtcNow() < nextReading)
             return;
         var reading = await seams.ReadLabel(ct);
-        nextReading = seams.Clock.GetUtcNow() + reading.NextAfter(poll);
+        nextReading = seams.Clock.GetUtcNow() + reading.NextAfter;
         if (reading.Says != label)
             await SayAsync(reading.Says + reading.Reason);
         label = reading.Says;

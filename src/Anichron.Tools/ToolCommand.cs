@@ -3,6 +3,7 @@ using Anichron.Tools.Dod;
 using Anichron.Tools.HandsOn;
 using Anichron.Tools.HeavyTurn;
 using Anichron.Tools.Land;
+using Anichron.Tools.LightTurn;
 using Anichron.Tools.MarkReady;
 using Anichron.Tools.Mutation;
 using Anichron.Tools.MutationRuns;
@@ -59,6 +60,7 @@ internal static class ToolCommand
             ("verify", VerificationTool.RunAsync),
             ("slots", SlotsTool.RunAsync),
             (HeavyLock.Tool, HeavyTurnTool.RunAsync),
+            (LightLock.Tool, LightTurnTool.RunAsync),
         ];
 
     /// <summary>

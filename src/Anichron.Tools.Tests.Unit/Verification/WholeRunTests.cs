@@ -13,6 +13,8 @@ public sealed class WholeRunTests : IAsyncLifetime
             { "name": "test", "command": ["dotnet", "test"], "all": ["--solution", "src"], "targets": "project", "after": "build", "slot": "light", "calls": [] },
             { "name": "schema", "command": ["derive"], "after": "build", "slot": "none", "calls": [] },
             { "name": "lint", "command": ["eslint"], "slot": "light", "calls": [] },
+            { "name": "format", "command": ["dotnet", "format"], "waitsFor": "build", "slot": "light", "calls": [] },
+            { "name": "publish", "command": ["publish"], "after": "schema", "slot": "none", "calls": [] },
             { "name": "docs", "command": ["docs-guard"], "slot": "none", "calls": [] },
             { "name": "integration", "command": ["dotnet", "integration"], "slot": "heavy", "calls": [] },
             { "name": "e2e", "command": ["playwright"], "slot": "heavy", "calls": [] }
@@ -22,6 +24,8 @@ public sealed class WholeRunTests : IAsyncLifetime
             { "name": "build settings", "paths": ["^src/[^/]+$"], "checks": ["build"], "tests": ["*"] },
             { "name": "ui", "paths": ["^ui/"], "checks": ["lint"], "mentions": ["e2e"] },
             { "name": "stories", "paths": ["^ui/stories/"], "checks": ["lint"], "mentions": ["e2e"] },
+            { "name": "formatted", "paths": ["^formatted/"], "checks": ["format"] },
+            { "name": "published", "paths": ["^published/"], "checks": ["publish"] },
             { "name": "docs", "paths": ["\\.md$"], "checks": ["docs"] },
             { "name": "lock script", "paths": ["^lock\\.sh$"], "checks": [], "tests": ["Tools.Tests.Unit"] },
             { "name": "nothing to check", "paths": ["^LICENSE$", "\\.json$"], "checks": [] }
@@ -59,7 +63,7 @@ public sealed class WholeRunTests : IAsyncLifetime
     private string Output => scene.Output.ToString();
 
     [Fact]
-    public async Task ACheckWithoutASlot_RunsBeforeTheOthers_AndEachPassIsOneLine()
+    public async Task ALightCheck_RunsInATurnProcess_AndEachPassIsOneLine()
     {
         scene.Write("ui/stories/a.ts");
         scene.Write("README.md");
@@ -71,14 +75,14 @@ public sealed class WholeRunTests : IAsyncLifetime
 
         (await scene.VerifyAsync()).Should().Be(0);
 
-        scene.Ran.Should().Equal("[] .: docs-guard", "[light] .: eslint");
+        scene.Ran.Should().Equal("[light-turn verify lint] .: eslint", "[] .: docs-guard");
         Output.Should().Be(
             """
             lint: ui, stories
             docs: docs
             not run: e2e (ui, stories); CI runs it, and scripts/verify.sh e2e does here
-            passed docs (0 s)
             passed lint (3 s)
+            passed docs (0 s)
             2 of 2 passed
 
             """);
@@ -96,9 +100,9 @@ public sealed class WholeRunTests : IAsyncLifetime
         (await scene.VerifyAsync()).Should().Be(0);
 
         scene.Ran.Should().Equal(
-            "[light] .: dotnet build src",
-            "[light] .: dotnet test --project src/Core.Tests.Unit --no-build",
-            "[light] .: dotnet test --project src/Worker.Tests.Unit --no-build",
+            "[light-turn verify build] .: dotnet build src",
+            "[light-turn verify test Core.Tests.Unit] .: dotnet test --project src/Core.Tests.Unit --no-build",
+            "[light-turn verify test Worker.Tests.Unit] .: dotnet test --project src/Worker.Tests.Unit --no-build",
             "[] .: derive");
         Output.Should().StartWith("build: C#\ntest Core.Tests.Unit, Worker.Tests.Unit: C#\nschema: C#\n");
     }
@@ -132,7 +136,7 @@ public sealed class WholeRunTests : IAsyncLifetime
 
         await scene.VerifyAsync();
 
-        scene.Ran.Should().Equal("[light] .: dotnet build src", "[light] .: dotnet test --project src/Tools.Tests.Unit --no-build");
+        scene.Ran.Should().Equal("[light-turn verify build] .: dotnet build src", "[light-turn verify test Tools.Tests.Unit] .: dotnet test --project src/Tools.Tests.Unit --no-build");
     }
 
     [Fact]
@@ -145,13 +149,13 @@ public sealed class WholeRunTests : IAsyncLifetime
 
         (await scene.VerifyAsync()).Should().Be(1);
 
-        scene.Ran.Should().Equal("[light] .: dotnet build src", "[light] .: eslint");
+        scene.Ran.Should().Equal("[light-turn verify build] .: dotnet build src", "[light-turn verify lint] .: eslint");
         Output.Should().EndWith(
             """
             FAILED build (0 s), exit 1:
             CS0103 in A.cs
-            skipped test Tools.Tests.Unit: build failed
-            skipped schema: build failed
+            skipped test Tools.Tests.Unit: build did not pass
+            skipped schema: build did not pass
             FAILED lint (0 s), exit 2:
             no-var in a.ts
             0 of 4 passed
@@ -160,6 +164,172 @@ public sealed class WholeRunTests : IAsyncLifetime
 
             """);
     }
+
+    [Fact]
+    public async Task ChecksThatDependOnNothing_RunAtTheSameTime_AndAreSaidAsTheyEnd()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("README.md");
+        scene.Write("formatted/a.cs");
+        var (lint, format, docs) = (scene.Hold("eslint"), scene.Hold("dotnet format"), scene.Hold("docs-guard"));
+
+        var run = scene.StartAsync();
+        await Task.WhenAll(lint.StartedAsync(), format.StartedAsync(), docs.StartedAsync());
+        await docs.EndAsync();
+        await format.EndAsync();
+        await lint.EndAsync();
+
+        (await run).Should().Be(0);
+        Output.Should().EndWith("passed docs (0 s)\npassed format (0 s)\npassed lint (0 s)\n3 of 3 passed\n");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ACheckThatWaitsForTheBuild_StartsOnceThatHasEnded_PassedOrNot(int buildsExitCode)
+    {
+        scene.Write("lock.sh");
+        scene.Write("formatted/a.cs");
+        scene.Write("README.md");
+        var (build, docs) = (scene.Hold("dotnet build src"), scene.Hold("docs-guard"));
+
+        var run = scene.StartAsync();
+        await docs.StartedAsync();
+        scene.Ran.Should().Equal("[light-turn verify build] .: dotnet build src", "[] .: docs-guard");
+        await docs.EndAsync();
+        scene.Ran.Should().HaveCount(2);
+        await build.EndAsync(buildsExitCode);
+
+        (await run).Should().Be(buildsExitCode);
+        scene.Ran.Skip(2).Where(ran => !ran.Contains("dotnet test", StringComparison.Ordinal)).Should().Equal("[light-turn verify format] .: dotnet format");
+    }
+
+    [Fact]
+    public async Task ACheckAfterASkippedOne_IsSkippedToo()
+    {
+        scene.Write("src/Core/A.cs");
+        scene.Write("published/a");
+        scene.Answers["dotnet build src"] = () => Printed("", 1);
+
+        await scene.VerifyAsync();
+
+        scene.Ran.Should().Equal("[light-turn verify build] .: dotnet build src");
+        Output.Should().Contain("skipped schema: build did not pass\nskipped publish: schema did not pass\n0 of 5 passed\nfailed: build\n");
+    }
+
+    [Fact]
+    public async Task TwoFailuresThatOverlap_ArePrintedWhole_AndListedInTheTablesOrder()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("README.md");
+        var (lint, docs) = (scene.Hold("eslint"), scene.Hold("docs-guard"));
+
+        var run = scene.StartAsync();
+        await lint.PrintsAsync("lint 1\n");
+        await docs.PrintsAsync("docs 1\n");
+        await lint.PrintsAsync("lint 2");
+        await docs.PrintsAsync("docs 2\n");
+        await docs.EndAsync(3);
+        await lint.EndAsync(2);
+
+        (await run).Should().Be(1);
+        Output.Should().EndWith(
+            """
+            FAILED docs (0 s), exit 3:
+            docs 1
+            docs 2
+            FAILED lint (0 s), exit 2:
+            lint 1
+            lint 2
+            0 of 2 passed
+            failed: lint, docs
+
+            """);
+    }
+
+    [Fact]
+    public async Task ATurnsLines_AreSaidAtOnceWithTheChecksName_AndGiveTheTimeItWaited()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("formatted/a.cs");
+        var (lint, format) = (scene.Hold("eslint"), scene.Hold("dotnet format"));
+
+        var run = scene.StartAsync();
+        await format.StartedAsync();
+        await lint.PrintsAsync("light-turn: skipped process 7 in the light queue, which has exited\n");
+        await format.PrintsAsync("light-turn: waiting for the light lock, be");
+        scene.Takes(1);
+        await format.PrintsAsync("hind 1, held by process 8: verify lint\n");
+        scene.Log.ToString().Should().Be(
+            """
+            verify: lint: skipped process 7 in the light queue, which has exited
+            verify: format: waiting for the light lock, behind 1, held by process 8: verify lint
+
+            """);
+        scene.Takes(3);
+        await lint.PrintsAsync("a warning\nlight-turn: a line of the check\n");
+        await lint.EndAsync(1);
+        await format.PrintsAsync("light-turn: took the light lock\nlight-turn: a line of the check\n");
+        scene.Takes(2);
+        await format.EndAsync(1);
+
+        (await run).Should().Be(1);
+        scene.Log.ToString().Should().EndWith("verify: format: took the light lock\n").And.NotContain("a line of the check");
+        Output.Should().Contain(
+            """
+            FAILED lint (4 s), exit 1:
+            a warning
+            light-turn: a line of the check
+            FAILED format (2 s), exit 1:
+            light-turn: a line of the check
+
+            """);
+        var checks = Record()["checks"]!.AsArray();
+        checks.Select(check => $"{check!["name"]} {check["waited"]} {check["seconds"]}").Should().Equal("lint 0 4", "format 4 2");
+        checks.Select(check => check!["asked"]!.GetValue<DateTimeOffset>()).Should().AllBeEquivalentTo(scene.Clock.GetUtcNow() - TimeSpan.FromSeconds(6));
+    }
+
+    [Fact]
+    public async Task ASignal_StopsEveryCheck_AndTheRunWaitsForAllAndRecordsThem()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("lock.sh");
+        scene.Write("README.md");
+        var (build, lint, docs) = (scene.Hold("dotnet build src", outlastsTheSignal: true), scene.Hold("eslint"), scene.Hold("docs-guard"));
+        var run = scene.StartAsync();
+        await Task.WhenAll(build.StartedAsync(), lint.StartedAsync(), docs.StartedAsync());
+        await lint.PrintsAsync("light-turn: waiting for the light lock, behind 1, held by process 8: verify build\n");
+        scene.Takes(5);
+
+        await scene.SignalAsync();
+        await build.SignalledAsync();
+        run.IsCompleted.Should().BeFalse();
+        await build.EndAsync();
+
+        (await run).Should().Be(Dispatched.SignalCode);
+        Record()["exitCode"].Should().BeNull();
+        Record()["checks"]!.AsArray().Select(check => $"{check!["name"]} {check["waited"]} {check["seconds"]} {check["exitCode"]}")
+            .Should().BeEquivalentTo("build 0 5 ", "lint 5 0 ", "docs 0 5 ");
+        scene.Ran.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task ACheckThatBreaksTheRun_StopsTheOthers_AndTheRunIsRecorded()
+    {
+        scene.Write("ui/a.ts");
+        scene.Write("README.md");
+        var (lint, docs) = (scene.Hold("eslint"), scene.Hold("docs-guard"));
+        var run = scene.StartAsync();
+        await Task.WhenAll(lint.StartedAsync(), docs.StartedAsync());
+
+        await docs.FailAsync(new IOException("no more processes"));
+
+        await FluentActions.Awaiting(() => run.WaitAsync(CancellationToken.None)).Should().ThrowAsync<IOException>();
+        await lint.SignalledAsync();
+        Record()["checks"]!.AsArray().Select(check => check!["name"]!.GetValue<string>()).Should().Equal("docs", "lint");
+    }
+
+    private JsonNode Record() => JsonNode.Parse(File.ReadAllText(Directory.EnumerateFiles(scene.Records).Should().ContainSingle().Which))!;
 
     [Fact]
     public async Task AFileInNoArea_FailsTheRunAndIsNamed_AfterTheOtherChecks()
@@ -184,7 +354,7 @@ public sealed class WholeRunTests : IAsyncLifetime
 
         await scene.VerifyAsync();
 
-        scene.Ran.Should().Equal("[light] .: eslint");
+        scene.Ran.Should().Equal("[light-turn verify lint] .: eslint");
     }
 
     [Fact]
@@ -232,7 +402,7 @@ public sealed class WholeRunTests : IAsyncLifetime
 
         await scene.VerifyAsync();
 
-        var record = JsonNode.Parse(await File.ReadAllTextAsync(Directory.EnumerateFiles(scene.Records).Single(), TestContext.Current.CancellationToken))!;
+        var record = Record();
         record["whole"]!.GetValue<bool>().Should().BeTrue();
         record["checks"]!.AsArray().Select(check => check!["name"]!.GetValue<string>()).Should().Equal("build");
         record["skipped"]!.ToJsonString().Should().Be("""["test Tools.Tests.Unit","schema"]""");

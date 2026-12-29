@@ -1,18 +1,15 @@
 using Anichron.Tools.Processes;
-using System.ComponentModel;
 using System.Globalization;
 
 namespace Anichron.Tools.Verification;
 
-/// <summary>Runs checks one at a time, each in its slot, and records them as one run. A failed record is said and changes nothing.</summary>
+/// <summary>Runs checks, each in its slot, and records them as one run. A failed record is said and changes nothing.</summary>
 /// <param name="git">The checkout.</param>
 /// <param name="seams">What the tool runs against, in the checkout.</param>
 internal sealed class CheckRunner(GitCli git, ToolSeams seams)
 {
-    /// <summary>What a shell exits with when it cannot find a command.</summary>
-    private const int notStarted = 127;
-
     private readonly List<CheckRun> checks = [];
+    private readonly TextWriter turnsSay = TextWriter.Synchronized(seams.Say);
     private readonly Func<bool> callerGone = ParentProcess.WatchGone();
 
     /// <summary>The checks the run left out.</summary>
@@ -21,7 +18,7 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
     /// <summary>The changed files the run found no area for.</summary>
     public List<string> Unknown { get; } = [];
 
-    /// <summary>Runs <paramref name="run"/>, whose checks go through <see cref="CheckAsync"/>, records them, and returns its exit code.</summary>
+    /// <summary>Runs <paramref name="run"/>, whose checks go through <see cref="Start"/> and <see cref="EndAsync"/>, records them, and returns its exit code.</summary>
     /// <param name="whole">Whether it is the whole run.</param>
     /// <param name="run">The run.</param>
     /// <param name="ct">A signal; the run is recorded as far as it came.</param>
@@ -50,51 +47,55 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         }
     }
 
-    /// <summary>Runs a check once it has its slot.</summary>
+    /// <summary>
+    /// Starts a check, which runs once it has its slot. One with an <paramref name="output"/> waits for a light slot in a
+    /// process of its own, so that several can wait at once.
+    /// </summary>
     /// <param name="name">What the record calls it.</param>
     /// <param name="call">The check.</param>
     /// <param name="output">Where its output goes, or <c>null</c> for this process's own.</param>
     /// <param name="ct">A signal.</param>
-    public async Task<CheckRun> CheckAsync(string name, CheckCall call, TextWriter? output, CancellationToken ct)
+    /// <returns>The check, for <see cref="EndAsync"/>.</returns>
+    public RunningCheck Start(string name, CheckCall call, TextWriter? output, CancellationToken ct)
     {
-        var asked = seams.Clock.GetTimestamp();
-        long? started = null;
-        int? exitCode = null;
-        CheckRun ended;
-        try
+        return new RunningCheck(name, call.Slot, seams.Clock, check => (output, call.Slot) switch
         {
-            exitCode = call.Stack
-                ? await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, callerGone, ct), _ => InSlotAsync())
-                : await InSlotAsync();
-        }
-        finally
+            (not null, Slot.Light) => InTurnProcessAsync(check, output),
+            _ when call.Stack => InStackAsync(check),
+            _ => InSlotAsync(check),
+        });
+
+        async Task<int> InTurnProcessAsync(RunningCheck check, TextWriter rest)
         {
-            var now = seams.Clock.GetTimestamp();
-            ended = new CheckRun(name, call.Slot, Seconds(asked, started ?? now), Seconds(started ?? now, now), exitCode);
-            checks.Add(ended);
+            await using var turn = new TurnOutput(name, check, turnsSay, rest);
+            check.Starts();
+            var exitCode = await LightLock.RunAsync(seams.Runner, TextOf(name), call.Command, call.Directory, turn, ct);
+            turn.End();
+            return exitCode;
         }
 
-        return ended;
+        async Task<int> InStackAsync(RunningCheck check)
+            => await InTurnAsync(await LockQueue.OpenInCheckoutAsync(name, seams, callerGone, ct), _ => InSlotAsync(check));
 
-        async Task<int> InSlotAsync() => call.Slot switch
+        async Task<int> InSlotAsync(RunningCheck check) => call.Slot switch
         {
-            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, callerGone, ct), StartAsync),
-            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, callerGone, ct), StartAsync),
-            _ => await StartAsync(ct),
+            Slot.Light => await InTurnAsync(await LockQueue.OpenAsync(await LightLock.LockAsync(git, ct), seams, callerGone, ct), token => StartAsync(check, token)),
+            Slot.Heavy => await InTurnAsync(await LockQueue.OpenAsync(await HeavyLock.LockAsync(git, ct), seams, callerGone, ct), token => StartAsync(check, token)),
+            _ => await StartAsync(check, ct),
         };
 
-        Task<int> InTurnAsync(LockQueue queue, Func<CancellationToken, Task<int>> work) => queue.RunAsync(TurnKind.Short, $"verify {name}", work, ct);
+        Task<int> InTurnAsync(LockQueue queue, Func<CancellationToken, Task<int>> work) => queue.RunAsync(TurnKind.Short, TextOf(name), work, ct);
 
-        Task<int> StartAsync(CancellationToken token)
+        Task<int> StartAsync(RunningCheck check, CancellationToken token)
         {
-            started = seams.Clock.GetTimestamp();
+            check.Starts();
             return call.Stack ? new E2EStack(seams).RunAsync(RunAsync, token) : RunAsync(new Dictionary<string, string>(), token);
         }
 
-        async Task<int> RunAsync(IReadOnlyDictionary<string, string> environment, CancellationToken token)
+        Task<int> RunAsync(IReadOnlyDictionary<string, string> environment, CancellationToken token)
         {
             string[] arguments = [.. call.Command.Skip(1)];
-            return await StartingAsync(call.Command[0], output ?? seams.Say, () => (output, call.Slot) switch
+            return CommandStart.RunAsync(call.Command[0], output ?? seams.Say, () => (output, call.Slot) switch
             {
                 (not null, _) => seams.Runner.StreamAsync(call.Command[0], arguments, call.Directory, environment, output, token),
                 (_, Slot.Own) => seams.Runner.RunUntilItStopsAsync(call.Command[0], arguments, call.Directory, environment, null, token),
@@ -103,23 +104,23 @@ internal sealed class CheckRunner(GitCli git, ToolSeams seams)
         }
     }
 
-    /// <summary>Runs a program, or says that it cannot be started.</summary>
-    /// <param name="program">Its name.</param>
-    /// <param name="output">Where that is said.</param>
-    /// <param name="run">Runs it.</param>
-    /// <returns>Its exit code, or a shell's for a command it cannot find.</returns>
-    internal static async Task<int> StartingAsync(string program, TextWriter output, Func<Task<int>> run)
+    /// <summary>Waits until a check has ended, records it, and returns the record.</summary>
+    /// <param name="check">The check.</param>
+    public async Task<CheckRun> EndAsync(RunningCheck check)
     {
         try
         {
-            return await run();
+            await check.UntilEndedAsync();
         }
-        catch (Win32Exception error)
+        finally
         {
-            await output.WriteLineAsync($"cannot start {program}: {error.Message}".AsMemory(), CancellationToken.None);
-            return notStarted;
+            checks.Add(check.Record());
         }
+
+        return checks[^1];
     }
 
-    private double Seconds(long from, long to) => Math.Round(seams.Clock.GetElapsedTime(from, to).TotalSeconds, 1);
+    /// <summary>What others waiting for its slot read a check as.</summary>
+    /// <param name="name">The check.</param>
+    private static string TextOf(string name) => $"verify {name}";
 }

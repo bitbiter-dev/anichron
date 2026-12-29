@@ -1,3 +1,4 @@
+using Anichron.Tools.Processes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -177,7 +178,7 @@ internal sealed class E2EStack(ToolSeams seams)
     /// <param name="output">Where its output goes.</param>
     /// <param name="ct">Asks it to stop.</param>
     private Task<int> DockerAsync(IReadOnlyList<string> arguments, TextWriter output, CancellationToken ct)
-        => CheckRunner.StartingAsync(docker, output, () => seams.Runner.RunUntilItStopsAsync(docker, arguments, root, Names, output, ct));
+        => CommandStart.RunAsync(docker, output, () => seams.Runner.RunUntilItStopsAsync(docker, arguments, root, Names, output, ct));
 
     private async Task<int> FailedAsync(string what, int exitCode, string output)
     {

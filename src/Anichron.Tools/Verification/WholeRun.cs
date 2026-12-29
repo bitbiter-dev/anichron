@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Anichron.Tools.Verification;
 
-/// <summary>Every check a change selects: says what it picked, runs each, and ends with the failures.</summary>
+/// <summary>Every check a change selects: says what it picked, runs them side by side, and ends with the failures.</summary>
 /// <param name="table">The checks and areas.</param>
 /// <param name="root">The checkout.</param>
 /// <param name="changed">The changed files.</param>
@@ -10,7 +10,10 @@ namespace Anichron.Tools.Verification;
 /// <param name="seams">What the tool runs against.</param>
 internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyList<string> changed, CheckRunner runner, ToolSeams seams)
 {
-    /// <summary>Runs the checks, those without a slot first, and returns 0, or 1 when one failed or a file lies in no area.</summary>
+    private readonly List<Planned> failed = [];
+    private readonly List<Planned> skipped = [];
+
+    /// <summary>Runs the checks and returns 0, or 1 when one failed or a file lies in no area.</summary>
     /// <param name="ct">A signal.</param>
     public async Task<int> RunAsync(CancellationToken ct)
     {
@@ -18,43 +21,95 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
         var tests = UnitTests.Of(table, root, changed);
         await SayPickedAsync(selection, tests);
 
-        var failed = new List<string>();
         runner.Unknown.AddRange(selection.Unknown);
         var planned = Plan(selection, tests);
-        foreach (var (name, check, call) in planned)
-        {
-            if (check.After is { } first && failed.Contains(first))
-            {
-                runner.Skipped.Add(name);
-                await SayAsync($"skipped {name}: {first} failed");
-                continue;
-            }
-
-            await using var output = new StringWriter();
-            var ended = await runner.CheckAsync(name, call, output, ct);
-            var took = string.Create(CultureInfo.InvariantCulture, $"{name} ({ended.Seconds} s)");
-            await SayAsync(ended.Passed ? $"passed {took}" : $"{seams.Ink.Error("FAILED")} {took}, exit {ended.ExitCode}:\n{output.ToString().TrimEnd()}");
-            if (!ended.Passed)
-                failed.Add(name);
-        }
+        await RunAllAsync(planned, ct);
 
         if (planned.Count > 0)
-            await SayAsync($"{planned.Count - failed.Count - runner.Skipped.Count} of {planned.Count} passed");
+            await SayAsync($"{planned.Count - failed.Count - skipped.Count} of {planned.Count} passed");
         if (failed.Count > 0)
-            await SayAsync($"failed: {string.Join(", ", failed)}");
-        if (runner.Skipped.Count > 0)
-            await SayAsync($"skipped: {string.Join(", ", runner.Skipped)}");
+            await SayAsync($"failed: {NamesOf(failed)}");
+        if (skipped.Count > 0)
+            await SayAsync($"skipped: {NamesOf(skipped)}");
         foreach (var file in selection.Unknown)
             await SayAsync($"failed: {file} is in no area of {VerificationTable.File}");
         return failed.Count + selection.Unknown.Count > 0 ? 1 : 0;
+
+        string NamesOf(List<Planned> some) => string.Join(", ", planned.Where(some.Contains).Select(check => check.Name));
     }
 
-    private IReadOnlyList<(string Name, Check Check, CheckCall Call)> Plan(Selection selection, IReadOnlyList<string> tests)
+    /// <summary>
+    /// Starts each check once those it names have ended, and takes the results as they come; it alone prints and records.
+    /// How many run at once is the queue's to say. A signal or an exception stops the running ones, and it waits for them.
+    /// </summary>
+    /// <param name="planned">The checks.</param>
+    /// <param name="ct">A signal.</param>
+    private async Task RunAllAsync(IEnumerable<Planned> planned, CancellationToken ct)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var left = planned.ToList();
+        var running = new List<Started>();
+        try
+        {
+            await StartReadyAsync();
+            while (running.Count > 0)
+            {
+                await Task.WhenAny(running.Select(check => check.Running.UntilEndedAsync()));
+                var ended = running.Find(check => check.Running.HasEnded)!;
+                running.Remove(ended);
+                await EndAsync(ended);
+                await StartReadyAsync();
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            foreach (var check in running)
+                await ((Task)runner.EndAsync(check.Running)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        async Task StartReadyAsync()
+        {
+            while (left.Find(check => !check.Check.Earlier.Any(IsPending)) is { } ready)
+            {
+                left.Remove(ready);
+                await StartOrSkipAsync(ready);
+            }
+        }
+
+        bool IsPending(string name) => left.Exists(check => check.Check.Name == name) || running.Exists(check => check.Planned.Check.Name == name);
+
+        async Task StartOrSkipAsync(Planned check)
+        {
+            if (check.Check.After is { } first && failed.Concat(skipped).Any(other => other.Check.Name == first))
+            {
+                skipped.Add(check);
+                runner.Skipped.Add(check.Name);
+                await SayAsync($"skipped {check.Name}: {first} did not pass");
+                return;
+            }
+
+            var output = new StringWriter();
+            running.Add(new Started(check, output, runner.Start(check.Name, check.Call, output, stop.Token)));
+        }
+    }
+
+    /// <summary>Records and prints a check that has ended, in one piece.</summary>
+    /// <param name="check">The check.</param>
+    private async Task EndAsync(Started check)
+    {
+        var ended = await runner.EndAsync(check.Running);
+        var took = string.Create(CultureInfo.InvariantCulture, $"{ended.Name} ({ended.Seconds} s)");
+        await SayAsync(ended.Passed ? $"passed {took}" : $"{seams.Ink.Error("FAILED")} {took}, exit {ended.ExitCode}:\n{check.Output.ToString().TrimEnd()}");
+        if (!ended.Passed)
+            failed.Add(check.Planned);
+    }
+
+    private IReadOnlyList<Planned> Plan(Selection selection, IReadOnlyList<string> tests)
         => [.. selection.Checks.Select(picked => table.Named(picked.Name))
             .SelectMany(check => check.Name == UnitTests.Check
-                ? tests.Select(project => ($"{check.Name} {project}", check, CheckCall.Of(check, false, [project], ["--no-build"], root, root)))
-                : [(check.Name, check, CheckCall.Of(check, false, [], [], root, root))])
-            .OrderBy(planned => planned.check is { Slot: Slot.None, After: null } ? 0 : 1)];
+                ? tests.Select(project => new Planned($"{check.Name} {project}", check, CheckCall.Of(check, false, [project], ["--no-build"], root, root)))
+                : [new Planned(check.Name, check, CheckCall.Of(check, false, [], [], root, root))])];
 
     private async Task SayPickedAsync(Selection selection, IReadOnlyList<string> tests)
     {
@@ -70,4 +125,16 @@ internal sealed class WholeRun(VerificationTable table, string root, IReadOnlyLi
     }
 
     private Task SayAsync(string line) => seams.Output.WriteLineAsync(line);
+
+    /// <summary>A check of the run, or its part for one test project.</summary>
+    /// <param name="Name">What the run calls it.</param>
+    /// <param name="Check">The check.</param>
+    /// <param name="Call">How it is called.</param>
+    private sealed record Planned(string Name, Check Check, CheckCall Call);
+
+    /// <summary>A check that was started.</summary>
+    /// <param name="Planned">The check.</param>
+    /// <param name="Output">What it has printed.</param>
+    /// <param name="Running">Its run.</param>
+    private sealed record Started(Planned Planned, StringWriter Output, RunningCheck Running);
 }
