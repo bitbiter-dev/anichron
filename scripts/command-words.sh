@@ -149,7 +149,7 @@ each_command() {
     }
 
     # A character that is an operator in a command, where the shell reads none.
-    function other(c) {
+    function literal_operator(c) {
       if (inside[shell] == "test") { add(c); return }
       end_word()
       if (c == ")" && inside[shell] == "pattern") inside[shell] = ""
@@ -167,7 +167,7 @@ each_command() {
       else if (c == "$" && ch[i + 1] == "\047") { i++; add(""); open("ansi") }
       else if (c == " " || c == "\t") end_word()
       else if (c == "#" && !started[shell]) i = len
-      else if (inside[shell] != "" && index(";&|()<>", c) && !(index("<>", c) && ch[i + 1] == "(")) other(c)
+      else if (inside[shell] != "" && index(";&|()<>", c) && !(index("<>", c) && ch[i + 1] == "(")) literal_operator(c)
       else if (c == "(" && word[shell] ~ /^[A-Za-z_][A-Za-z0-9_]*(\[.*\])?\+?=$/) { array[shell] = word[shell]; drop_word(); inside[shell] = "array" }
       else if (c == "<" || c == ">") redirect(c)
       else if (c == "&" && ch[i + 1] == ">") { end_word(); i++; redirect(">") }

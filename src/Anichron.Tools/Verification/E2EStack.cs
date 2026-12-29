@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Verification;
 
@@ -12,10 +11,11 @@ internal delegate Task<int> OnStack(IReadOnlyDictionary<string, string> environm
 
 /// <summary>
 /// The stack of <c>src/docker-compose.e2e.yml</c> on images built from the checkout, up for one run of a check. The
-/// caller holds the checkout's own lock, so whatever already has the stack's name is a leftover.
+/// caller holds the checkout's own lock, so whatever already has the stack's name is a leftover. A stack of a
+/// checkout that is gone is one too.
 /// </summary>
 /// <param name="seams">What the tool runs against, its working directory the checkout.</param>
-internal sealed partial class E2EStack(ToolSeams seams)
+internal sealed class E2EStack(ToolSeams seams)
 {
     private const string docker = "docker";
     private const string composeFile = "src/docker-compose.e2e.yml";
@@ -53,8 +53,8 @@ internal sealed partial class E2EStack(ToolSeams seams)
         if (cleared != 0)
             return cleared;
 
-        ct.ThrowIfCancellationRequested();
         await RemoveStrayStacksAsync(ct);
+        ct.ThrowIfCancellationRequested();
         int exitCode;
         var removed = 0;
         try
@@ -131,7 +131,8 @@ internal sealed partial class E2EStack(ToolSeams seams)
         foreach (var project in JsonNode.Parse(listed.StandardOutput)!.AsArray())
         {
             var stray = project!["Name"]!.GetValue<string>();
-            if (StackName().IsMatch(stray) && !project["ConfigFiles"]!.GetValue<string>().Split(',').Any(File.Exists))
+            var file = project["ConfigFiles"]!.GetValue<string>();
+            if (stray == NameOf(file.Replace($"/{composeFile}", "", StringComparison.Ordinal)) && !File.Exists(file))
                 await RemoveOnceAsync($"removing {stray}, whose checkout is gone", stray, []);
         }
     }
@@ -187,7 +188,4 @@ internal sealed partial class E2EStack(ToolSeams seams)
     private Task SayAsync(string line) => seams.Say.WriteLineAsync(line);
 
     private static string[] Images(string project) => [$"anichron-api:{project}", $"anichron-worker:{project}"];
-
-    [GeneratedRegex("^anichron-e2e-[0-9a-f]{12}$")]
-    private static partial Regex StackName();
 }

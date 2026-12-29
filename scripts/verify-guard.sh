@@ -29,7 +29,8 @@
 # That is a limit, not a way around it: such a script calls scripts/verify.sh too.
 #
 # Claude Code lets a call through when the hook takes longer than its timeout in
-# .claude/settings.json, so nothing here starts a process for each command.
+# .claude/settings.json, so nothing here starts a process for each command, but
+# for one that `bash -c` or eval runs.
 #
 # Exit 0: allowed, or input it cannot read. Exit 2: blocked, or bash is too old for
 # the hook, the reason on stderr.
@@ -175,7 +176,7 @@ skip_flags() {
 xargs_values='@(*([0rtopx])[adEIJLnPRSs]|-arg-file|-delimiter|-max-args|-max-chars|-max-procs|-process-slot-var)'
 declare -A runner_values=(
   [npm]='@([cLmpw]|-_auth|-access|-allow-@(directory|file|git|remote|scripts)|-also|-audit-level|-auth-type|-before|-ca|-cache|-cache-@(max|min)|-cafile|-call|-cert|-cidr|-cpu|-depth|-diff|-diff-@(dst-prefix|src-prefix|unified)|-editor|-expires|-fetch-*|-git|-globalconfig|-heading|-https-proxy|-include|-init[-.]*|-install-strategy|-key|-libc|-local-address|-location|-lockfile-version|-loglevel|-logs-*|-maxsockets|-message|-min-release-age*|-node-gyp|-node-options|-noproxy|-omit|-only|-os|-otp|-pack-destination|-package|-preid|-proxy|-registry|-replace-registry-host|-sbom-*|-scope|-script-shell|-shell|-tag|-tag-version-prefix|-umask|-user-agent|-userconfig|-viewer|-which|-workspace)'
-  [pnpm]='@(F|-allow-build|-changed-files-ignore-pattern|-cpu|-env-file|-fetch-*|-filter|-filter-prod|-http-proxy|-https-proxy|-libc|-lockfile-dir|-loglevel|-network-concurrency|-no-proxy|-node-linker|-npmrc-auth-file|-os|-package|-pnpr-server|-registry|-reporter|-state-dir|-store-dir|-test-pattern|-user-agent|-userconfig|-workspace-concurrency|-workspace-packages)'
+  [pnpm]='@(F|-allow-build|-changed-files-ignore-pattern|-cpu|-env-file|-fetch-*|-filter|-filter-prod|-http-proxy|-https-proxy|-libc|-loglevel|-*-dir|-network-concurrency|-no-proxy|-node-linker|-npmrc-auth-file|-os|-package|-pnpr-server|-registry|-reporter|-test-pattern|-user-agent|-userconfig|-workspace-concurrency|-workspace-packages)'
 )
 
 # skip_runner_flags: the same for the flags of pnpm and npm, and sets judged to the

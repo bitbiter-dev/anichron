@@ -175,6 +175,7 @@ expect_blocked 'after nice with a long flag' ' scripts/verify.sh build ' 'nice -
 expect_blocked 'after exec with a name' ' scripts/verify.sh build ' 'exec -a x dotnet build'
 expect_blocked 'npm with a value before the script' ' scripts/verify.sh ui-test ' 'npm --cache /tmp test'
 expect_blocked 'pnpm with one' ' scripts/verify.sh ui-test ' 'pnpm --store-dir /tmp test'
+expect_blocked 'pnpm with another directory' ' scripts/verify.sh ui-test ' 'pnpm --dir src/Anichron.UI --modules-dir x test'
 expect_blocked 'pnpm with one after run' ' scripts/verify.sh ui-lint ' 'pnpm run --registry http://localhost lint'
 expect_blocked 'npm with a flag that takes none' ' scripts/verify.sh ui-test ' 'npm --silent test'
 expect_blocked 'npm it' ' scripts/verify.sh ui-test ' 'npm it'
@@ -211,14 +212,19 @@ expect_blocked 'after an array' ' scripts/verify.sh build ' $'x=(a\nb) dotnet bu
 
 expect_blocked 'the version flag of another tool' ' scripts/verify.sh build ' 'dotnet build -v q'
 
+# expect_within <ms> <name> <command>: the CPU time the hook takes to read it.
+expect_within() {
+  local took
+  took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$3" >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
+  if [ "$took" -lt "$1" ]; then pass "$2"; else fail "$2" "under $1 ms of CPU time" "$took ms"; fi
+}
+
 long=$(printf 'echo "a line of text, number %s"\n' {1..2000})
 expect_blocked 'after 60,000 characters' ' scripts/verify.sh build ' "$long"$'\ndotnet build'
-took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$long"$'\ndotnet build' >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
-if [ "$took" -lt 2500 ]; then pass 'and well inside its limit'; else fail 'and well inside its limit' 'under 2500 ms of CPU time' "$took ms"; fi
+expect_within 2500 'and well inside its limit' "$long"$'\ndotnet build'
 
 many=$(printf '(cd src && ls)\n%.0s' {1..500})
-took=$({ LC_ALL=C TIMEFORMAT='%U %S'; time hook "$many"$'\ndotnet restore' >/dev/null 2>&1; } 2>&1 | awk '{ print int(($1 + $2) * 1000) }')
-if [ "$took" -lt 1000 ]; then pass '500 cds are well inside it too'; else fail '500 cds are well inside it too' 'under 1000 ms of CPU time' "$took ms"; fi
+expect_within 1000 '500 cds are well inside it too' "$many"$'\ndotnet restore'
 
 cp -R "$repo" "$tmp/older-table"
 echo '{"checks": []}' >"$tmp/older-table/scripts/verification.json"

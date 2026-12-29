@@ -255,15 +255,16 @@ public sealed class E2EStackTests : IAsyncLifetime
     [Fact]
     public async Task AStackWhoseCheckoutIsGone_IsRemovedByItsName()
     {
-        var there = Path.Combine(scene.Checkout, "there.yml");
-        scene.Write("there.yml");
+        const string file = "src/docker-compose.e2e.yml";
+        scene.Write($"a, b/{file}");
+        var there = Path.Combine(scene.Checkout, "a, b");
         scene.Answers[others] = () => ScriptedRunner.Ok(
             $$"""
             [
-              {"Name": "anichron-e2e-0a7c7706752e", "Status": "exited(1)", "ConfigFiles": "/gone/src/docker-compose.e2e.yml"},
-              {"Name": "anichron-e2e-1b8c3c6c4a8c", "Status": "running(4)", "ConfigFiles": "/gone/a.yml,{{there}}"},
-              {"Name": "anichron-e2e-mine", "Status": "running(1)", "ConfigFiles": "/gone/a.yml"},
-              {"Name": "my-anichron-e2e-0a7c7706752e", "Status": "running(1)", "ConfigFiles": "/gone/a.yml"}
+              {"Name": "anichron-e2e-0a7c7706752e", "Status": "exited(1)", "ConfigFiles": "/Users/mira/anichron/{{file}}"},
+              {"Name": "{{E2EStack.NameOf(there)}}", "Status": "running(4)", "ConfigFiles": "{{there}}/{{file}}"},
+              {"Name": "anichron-e2e-mine", "Status": "running(1)", "ConfigFiles": "/Users/mira/anichron/{{file}}"},
+              {"Name": "anichron-e2e-1b8c3c6c4a8c", "Status": "running(1)", "ConfigFiles": "/Users/mira/anichron/{{file}}"}
             ]
             """);
 
@@ -275,6 +276,19 @@ public sealed class E2EStackTests : IAsyncLifetime
             Under("until it stops: docker image rm --force anichron-api:anichron-e2e-0a7c7706752e anichron-worker:anichron-e2e-0a7c7706752e"),
             Under(buildApi));
         scene.Log.ToString().Should().Contain("verify: removing anichron-e2e-0a7c7706752e, whose checkout is gone\n");
+    }
+
+    [Fact]
+    public async Task ASignalWhileAnotherStackIsRemoved_EndsTheRunBeforeItBuilds()
+    {
+        const string stray = "anichron-e2e-0a7c7706752e";
+        scene.Answers[others] = () => ScriptedRunner.Ok(
+            $$"""[{"Name": "{{stray}}", "Status": "exited(1)", "ConfigFiles": "/Users/mira/anichron/src/docker-compose.e2e.yml"}]""");
+        scene.Answers[$"until it stops: docker image rm --force anichron-api:{stray} anichron-worker:{stray}"] = scene.CutShort(() => { });
+
+        (await scene.VerifyAsync("e2e")).Should().Be(Dispatched.SignalCode);
+
+        scene.Ran[^1].Should().EndWith($"docker image rm --force anichron-api:{stray} anichron-worker:{stray}");
     }
 
     [Fact]
