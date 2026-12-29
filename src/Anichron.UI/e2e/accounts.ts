@@ -3,6 +3,7 @@ import type { components } from '../src/api/generated/v1';
 import {
   expect,
   type APIRequestContext,
+  type Browser,
   type Page,
   type PlaywrightWorkerArgs,
   type TestInfo,
@@ -102,6 +103,44 @@ export async function signInPage(page: Page, credentials: Credentials) {
   await expect(page.getByRole('heading', homeHeading)).toBeVisible();
 }
 
+export async function inAnotherBrowser(browser: Browser, look: (page: Page) => Promise<void>) {
+  const context = await browser.newContext();
+  try {
+    await look(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
+
+export async function submitPasswordChange(page: Page, current: string, next: string) {
+  await page.getByLabel(text('password.current'), { exact: true }).fill(current);
+  await page.getByLabel(text('password.new'), { exact: true }).fill(next);
+  await page.getByLabel(text('password.confirm'), { exact: true }).fill(next);
+  await page.getByRole('button', { name: text('password.submit'), exact: true }).click();
+}
+
+async function openAccount(page: Page) {
+  await page.getByRole('link', { name: text('shell.settings') }).click();
+  await page.getByRole('button', { name: text('settings.account') }).click();
+}
+
+export const loginHeading = { level: 1, name: text('login.title') } as const;
+
+export const sessionRenewed = (page: Page) =>
+  page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/refresh');
+
+export async function signOutPage(page: Page) {
+  await openAccount(page);
+  await page.getByRole('button', { name: text('signOut') }).click();
+}
+
+export async function changePasswordPage(page: Page, account: Account, next: string) {
+  await openAccount(page);
+  await page.getByRole('link', { name: text('settings.changePassword'), exact: true }).click();
+  await submitPasswordChange(page, account.password, next);
+  await expect(page.getByRole('heading', homeHeading)).toBeVisible();
+}
+
 export async function changePassword(
   request: APIRequestContext,
   token: string,
@@ -175,11 +214,15 @@ async function replaceTemporaryPassword(
   await changePassword(request, token, temporaryPassword, password);
 }
 
-export async function disable(request: APIRequestContext, account: Account) {
+export async function setAccess(
+  request: APIRequestContext,
+  account: Account,
+  access: { isAdmin?: boolean; isDisabled?: boolean },
+) {
   const adminToken = await signIn(request, admin.username, admin.password);
   const response = await request.patch(`/api/v1/users/${account.id}`, {
     headers: bearer(adminToken),
-    data: { isAdmin: null, isDisabled: true },
+    data: { isAdmin: null, isDisabled: null, ...access },
   });
   expect(response.status(), await response.text()).toBe(200);
 }

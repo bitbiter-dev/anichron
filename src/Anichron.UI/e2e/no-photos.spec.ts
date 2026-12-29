@@ -1,5 +1,5 @@
 import { expectAccessible } from './accessibility';
-import { apiContext, createAccount, fillInSignIn, type Account } from './accounts';
+import { apiContext, createAccount, fillInSignIn, signOutPage, type Account } from './accounts';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
 import { text } from './locale';
@@ -26,9 +26,7 @@ test('Today says no photos are set up, to each user without them', async ({ page
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.getByRole('link', { name: text('shell.settings') }).click();
-  await page.getByRole('button', { name: text('settings.account') }).click();
-  await page.getByRole('button', { name: text('signOut') }).click();
+  await signOutPage(page);
   await expect(page).toHaveURL('/login');
   await fillInSignIn(page, second);
 
