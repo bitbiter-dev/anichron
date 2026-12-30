@@ -356,6 +356,34 @@ public sealed class MagickImageDecoderTests
         => ShouldBeRefusedAsync(PaddedStrips(10_000, 899_998),
             "Decoding the TIFF goes through 9000000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
 
+    // A 16 pixels wide light grey picture whose tiles, 16 rows each, are all the same PackBits runs of 128 pixels.
+    private static byte[] WideTiles(int tiles, int tileWidth)
+    {
+        byte[] tile = [.. Enumerable.Repeat<byte[]>([0x81, 200], tileWidth * 16 / 128).SelectMany(run => run)];
+        return TiffFiles.WithData(false, tile, start =>
+        [
+            new(TiffFiles.Width, TiffFiles.Short, 16), new(TiffFiles.Length, TiffFiles.Long, (uint)tiles * 16), new(TiffFiles.Bits, TiffFiles.Short, 8),
+            new(TiffFiles.Compression, TiffFiles.Short, 32773), new(TiffFiles.Photometric, TiffFiles.Short, 1), new(TiffFiles.Samples, TiffFiles.Short, 1),
+            new(TiffFiles.TileWidth, TiffFiles.Long, (uint)tileWidth), new(TiffFiles.TileLength, TiffFiles.Short, 16),
+            new(TiffFiles.TileOffsets, TiffFiles.Long, [.. Enumerable.Repeat(start, tiles)]),
+            new(TiffFiles.TileByteCounts, TiffFiles.Long, [.. Enumerable.Repeat((uint)tile.Length, tiles)]),
+        ]);
+    }
+
+    [Fact]
+    public async Task DecodeAsync_TiffWhoseTilesAreWiderThanThePictureWithinTheBound_DecodesAsync()
+    {
+        using var image = await DecodeAsync(WideTiles(4, 1024));
+
+        image.Size.Should().Be(new PixelSize(16, 64));
+        ShouldBeClose(TestImages.ColourAt(image.Pixels, 15, 63), 200, 200, 200);
+    }
+
+    [Fact]
+    public Task DecodeAsync_TiffWhoseTilesHoldTooManyPixels_ThrowsUnreadableWithoutDecodingAsync()
+        => ShouldBeRefusedAsync(WideTiles(5_000, 64_000),
+            "Decoding the TIFF goes through 5120000000 pixels or bytes, more than the 5000000000 the Worker decodes.");
+
     [Theory]
     [InlineData("Read error on strip 5; got 5868 bytes, expected 7800. `TIFFFillStrip' @ error/tiff.c/TIFFErrors/571", true)]
     [InlineData("Requested memory size for StripArray of 80000 is greater than filesize 5868. Memory not allocated. `allocChoppedUpStripArrays' @ error/tiff.c/TIFFErrors/571", true)]

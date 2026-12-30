@@ -87,8 +87,24 @@ internal static class TiffDirectory
         var length = Largest(tiff, tileLength);
         var isTiled = width is not null || length is not null;
         var pixels = isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff);
-        var bytesPerSample = ((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8;
-        return new(pixels, (UInt128)pixels * (Largest(tiff, SamplesPerPixel) ?? 1) * bytesPerSample);
+        return new(pixels, pixels * BytesPerPixel(tiff));
+    }
+
+    private static UInt128 BytesPerPixel(ReadOnlySpan<byte> tiff)
+        => (UInt128)(Largest(tiff, SamplesPerPixel) ?? 1) * (((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8);
+
+    /// <summary>
+    /// The bytes that come out of all tiles of the picture, each decoded whole however little of it the picture covers; 0 when it has none.
+    /// Separate planes have a tile for each sample, so they come to the same.
+    /// </summary>
+    /// <param name="tiff">The whole file.</param>
+    public static UInt128 TileBytes(ReadOnlySpan<byte> tiff)
+    {
+        if (!IsTiled(tiff))
+            return 0;
+
+        var (count, pixels) = BlocksOfAPlane(tiff);
+        return count * pixels * BytesPerPixel(tiff);
     }
 
     /// <summary>The orientation the first directory gives; null when it gives none or the bytes are no TIFF.</summary>
@@ -101,7 +117,7 @@ internal static class TiffDirectory
     /// <param name="tiff">The whole file.</param>
     public static UInt128 TilesEnd(ReadOnlySpan<byte> tiff)
     {
-        if (FirstEntry(tiff, tileWidth).IsEmpty && FirstEntry(tiff, tileLength).IsEmpty)
+        if (!IsTiled(tiff))
             return 0;
 
         var blocks = Blocks(tiff);
@@ -111,6 +127,8 @@ internal static class TiffDirectory
 
         return end;
     }
+
+    private static bool IsTiled(ReadOnlySpan<byte> tiff) => !FirstEntry(tiff, tileWidth).IsEmpty || !FirstEntry(tiff, tileLength).IsEmpty;
 
     /// <summary>The tiles the picture has; libtiff ignores any its directory lists after them.</summary>
     /// <param name="tiff">The whole file.</param>

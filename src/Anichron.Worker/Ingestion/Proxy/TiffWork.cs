@@ -2,7 +2,8 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 /// <summary>What decoding a TIFF's strips or tiles goes through.</summary>
 /// <param name="Total">
-/// The bytes gone through in every strip or tile, those that share their bytes included; for a JPEG the pixels decoded when they are more.
+/// The bytes gone through in every strip or tile, those that share their bytes included; for a JPEG the pixels decoded when they are more,
+/// and for tiles the bytes that come out of them when those are more.
 /// </param>
 /// <param name="LargestFrame">The pixels of the largest JPEG, which libjpeg can hold whole however small its strip is.</param>
 /// <param name="CoefficientBytes">The most libjpeg holds of one JPEG beside its pixels (<see cref="JpegScans.CoefficientBytes"/>).</param>
@@ -17,7 +18,13 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame = 0, 
     /// <summary>Adds up the strips or tiles the first directory lists.</summary>
     /// <param name="tiff">The whole file.</param>
     /// <exception cref="UnreadableImageException">The JPEGs overlap so much that reading them would take longer than the file.</exception>
-    public static TiffWork Of(ReadOnlySpan<byte> tiff) => TiffDirectory.First(tiff, TiffDirectory.Compression) switch
+    public static TiffWork Of(ReadOnlySpan<byte> tiff)
+    {
+        var work = OfBlocks(tiff);
+        return work with { Total = UInt128.Max(work.Total, TiffDirectory.TileBytes(tiff)) };
+    }
+
+    private static TiffWork OfBlocks(ReadOnlySpan<byte> tiff) => TiffDirectory.First(tiff, TiffDirectory.Compression) switch
     {
         jpeg => OfJpegs(tiff),
         oldStyleJpeg => new(OfOldStyleJpeg(tiff)),
