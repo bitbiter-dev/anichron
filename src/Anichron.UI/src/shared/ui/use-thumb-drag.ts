@@ -52,7 +52,7 @@ export function useThumbDrag(
     const last = heldBy(event);
     if (!last) return;
     held.current = undefined;
-    if (last.dragging) cancelDrag(state, last.value);
+    cancelDrag(state, last.value);
   }
 
   return {
