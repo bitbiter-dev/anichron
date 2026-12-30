@@ -421,8 +421,7 @@ public sealed class LockQueueTests : IAsyncDisposable
     [Fact]
     public async Task ATicketNumberThatIsTaken_IsPassedOver()
     {
-        Directory.CreateDirectory(Path.Combine(heavy.Folder, "0000000008"));
-        await File.WriteAllTextAsync(Path.Combine(heavy.Folder, "0000000007"), "", TestContext.Current.CancellationToken);
+        TakeWithoutATicket(8, 1);
 
         var run = await heavy.JoinAsync("run");
 
