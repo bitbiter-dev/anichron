@@ -29,7 +29,7 @@
       "refs": ["#972"],
       "blocking": false,
       "checks": [
-        { "id": "video.mute-button-glass", "see": "It is in the action pill's grey glass." },
+        { "id": "video.mute-button-glass", "see": "It is in the action pill's dark grey glass, with the same crisp edge." },
         { "id": "video.mute-button-crossfades", "see": "Its icon crossfades with a slight scale." }
       ]
     },

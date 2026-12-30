@@ -96,12 +96,11 @@ function paintIn(text: string): Paint {
 }
 
 function calculated(text: string) {
-  const [, left, operator, right, unit] = parsed<[string, string, string, string]>(
-    /^([\d.]+) ([*/]) ([\d.]+)(%?)$/,
+  const [, left, right, unit] = parsed<[string, string, string]>(
+    /^([\d.]+) \* ([\d.]+)(%?)$/,
     text,
   );
-  const value = operator === '*' ? Number(left) * Number(right) : Number(left) / Number(right);
-  return `${String(value)}${unit}`;
+  return `${String(Number(left) * Number(right))}${unit}`;
 }
 
 function called(name: string, text: string, theme: Theme, declared: Map<string, string>): string {
@@ -117,10 +116,6 @@ function called(name: string, text: string, theme: Theme, declared: Map<string, 
       return { light: first, dark: second }[theme];
     case 'calc':
       return calculated(first);
-    case 'min':
-      return String(
-        Math.min(...parts.map((part) => Number(part.includes('/') ? calculated(part) : part))),
-      );
     case 'rgb': {
       const [, red, green, blue, alpha = '1'] = parsed<[string, string, string, string?]>(
         /^(\d+) (\d+) (\d+)(?: \/ ([\d.]+))?$/,

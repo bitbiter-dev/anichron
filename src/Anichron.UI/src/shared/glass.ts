@@ -16,7 +16,7 @@ export type { Glass };
 export type GlassChoice = ReturnType<typeof createGlassChoice>;
 
 export function glassDefault(): Glass {
-  return { blur: 10, opacity: 0.3 };
+  return { blur: 2, opacity: 0.65 };
 }
 
 export function blurRange() {
@@ -32,10 +32,18 @@ export function opacityRange() {
   };
 }
 
-export function applyGlass({ blur, opacity }: Glass) {
+function setGlass(name: 'glass' | 'glass-default', { blur, opacity }: Glass) {
   const { style } = document.documentElement;
-  style.setProperty('--glass-blur', `${String(blur)}px`);
-  style.setProperty('--glass-opacity', String(opacity));
+  style.setProperty(`--${name}-blur`, `${String(blur)}px`);
+  style.setProperty(`--${name}-opacity`, String(opacity));
+}
+
+export function applyGlassDefault() {
+  setGlass('glass-default', glassDefault());
+}
+
+export function applyGlass(glass: Glass) {
+  setGlass('glass', glass);
 }
 
 export function createGlassChoice({ session }: { session: Session }, settings: Settings) {

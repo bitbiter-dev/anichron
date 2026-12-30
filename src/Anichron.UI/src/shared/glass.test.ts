@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '../api/session';
-import { createGlassChoice } from './glass';
+import { applyGlassDefault, createGlassChoice } from './glass';
 import { createChanges } from './listen';
 import type { Settings } from './settings';
 
@@ -21,5 +21,18 @@ describe('the glass choice', () => {
     change();
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('the default glass', () => {
+  it("is on the page under its own names, leaving the user's glass to what follows it", () => {
+    const { style } = document.documentElement;
+
+    applyGlassDefault();
+
+    expect(style.getPropertyValue('--glass-default-blur')).toBe('2px');
+    expect(style.getPropertyValue('--glass-default-opacity')).toBe('0.65');
+    expect(style.getPropertyValue('--glass-blur')).toBe('');
+    expect(style.getPropertyValue('--glass-opacity')).toBe('');
   });
 });

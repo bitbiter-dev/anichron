@@ -905,13 +905,13 @@ describe('the glass row', () => {
   it('starts on the default when the account never chose, and the chrome follows it', async () => {
     const { container } = await openSettings();
 
-    expect(slider('Blur')).toHaveValue('10');
-    expect(slider('Opacity')).toHaveValue('0.3');
-    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '30%');
-    expect(screen.getByText('10 px')).toBeVisible();
-    expect(screen.getByText('30%')).toBeVisible();
-    expect(chrome('--glass-blur')).toBe('10px');
-    expect(chrome('--glass-opacity')).toBe('0.3');
+    expect(slider('Blur')).toHaveValue('2');
+    expect(slider('Opacity')).toHaveValue('0.65');
+    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '65%');
+    expect(screen.getByText('2 px')).toBeVisible();
+    expect(screen.getByText('65%')).toBeVisible();
+    expect(chrome('--glass-blur')).toBe('2px');
+    expect(chrome('--glass-opacity')).toBe('0.65');
     expect(screen.getByTestId('glass-preview')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -963,11 +963,11 @@ describe('the glass row', () => {
     await user().keyboard('{ArrowRight}');
 
     await waitFor(() => {
-      expect(saved).toEqual([{ blur: 10, opacity: 0.35 }]);
+      expect(saved).toEqual([{ blur: 2, opacity: 0.7 }]);
     });
-    expect(chrome('--glass-opacity')).toBe('0.35');
+    expect(chrome('--glass-opacity')).toBe('0.7');
     await waitFor(() => {
-      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '35%');
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '70%');
     });
   });
 
@@ -996,12 +996,12 @@ describe('the glass row', () => {
 
     slider('Blur').focus();
     await user().keyboard('{ArrowRight}');
-    expect(chrome('--glass-blur')).toBe('11px');
+    expect(chrome('--glass-blur')).toBe('3px');
     save.release();
     await advance(0);
 
-    expect(chrome('--glass-blur')).toBe('11px');
-    expect(slider('Blur')).toHaveValue('11');
+    expect(chrome('--glass-blur')).toBe('3px');
+    expect(slider('Blur')).toHaveValue('3');
   });
 
   it('keeps a newer drag when an earlier save lands', async () => {
@@ -1032,9 +1032,9 @@ describe('the glass row', () => {
     await waitFor(() => {
       expect(saved).toEqual([null]);
     });
-    expect(chrome('--glass-blur')).toBe('10px');
-    expect(chrome('--glass-opacity')).toBe('0.3');
-    expect(slider('Blur')).toHaveValue('10');
+    expect(chrome('--glass-blur')).toBe('2px');
+    expect(chrome('--glass-opacity')).toBe('0.65');
+    expect(slider('Blur')).toHaveValue('2');
   });
 
   it('resets in the accent that reads on the backdrop', async () => {
@@ -1066,7 +1066,7 @@ describe('the glass row', () => {
     server.use(
       refreshSucceeds(),
       glassSaves(),
-      profileAnswers({ glass: { blur: 11, opacity: 0.3 } }),
+      profileAnswers({ glass: { blur: 3, opacity: 0.65 } }),
     );
     const here = renderApp('/settings', { tabs: tabs.tab() });
     await within(here.container).findByRole('radiogroup', { name: 'Theme' });
@@ -1077,7 +1077,7 @@ describe('the glass row', () => {
     await user().keyboard('{ArrowRight}');
 
     await waitFor(() => {
-      expect(slider('Blur', there.container)).toHaveValue('11');
+      expect(slider('Blur', there.container)).toHaveValue('3');
     });
   });
 

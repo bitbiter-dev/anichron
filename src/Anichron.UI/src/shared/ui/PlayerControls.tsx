@@ -40,7 +40,7 @@ export function LiveButton({ shown, live, play }: LiveButtonProps) {
         <span className={badgeFace(state)}>
           <span
             aria-hidden
-            className="pointer-events-none absolute -inset-px hidden live-ring rounded-full group-data-[live=loading]:block"
+            className="pointer-events-none absolute inset-0 hidden live-ring rounded-full group-data-[live=loading]:block"
           />
           <LivePhotoIcon className="size-4 group-data-[live=playing]:animate-live-blink motion-reduce:group-data-[live=playing]:opacity-50" />
           {t('story.live')}

@@ -109,9 +109,9 @@
     {
       "do": "Drag Glass's Blur and Opacity.",
       "devices": ["iphone-safari", "android-chrome", "laptop"],
-      "refs": ["#970", "#1007"],
+      "refs": ["#970", "#1007", "#1530"],
       "checks": [
-        { "id": "settings.glass-follows", "see": "The preview, the bottom bar and Settings' bands follow while dragging." }
+        { "id": "settings.glass-follows", "see": "The preview and the bottom bar follow while dragging, and Settings' bands stay as they are." }
       ]
     },
     {
