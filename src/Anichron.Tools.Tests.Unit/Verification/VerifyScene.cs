@@ -161,7 +161,7 @@ internal sealed class VerifyScene : IAsyncDisposable
         if (Held.TryGetValue(line, out var held))
             return await held.RunAsync(output, ct);
         var result = Answer(fileName, line);
-        await TextWriter.Synchronized(output).WriteAsync(result.StandardOutput.AsMemory(), ct);
+        await TextWriter.Synchronized(output).WriteAsync(result.StandardOutput.AsMemory(), CancellationToken.None);
         return result.ExitCode;
     }
 

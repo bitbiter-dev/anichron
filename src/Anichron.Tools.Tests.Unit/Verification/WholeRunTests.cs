@@ -319,6 +319,18 @@ public sealed class WholeRunTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ASignalThatEndsACheckToo_StopsTheRun_AndIsNoFailureOfTheCheck()
+    {
+        scene.Write("README.md");
+        scene.Answers["docs-guard"] = scene.CutShort(() => { });
+
+        (await scene.VerifyAsync()).Should().Be(Dispatched.SignalCode);
+
+        Output.Should().Be("docs: docs\n");
+        scene.Log.ToString().Should().Be("verify: stopped by a signal\n");
+    }
+
+    [Fact]
     public async Task AFailuresOnlyLine_IsPrinted_ThoughNothingEndsIt()
     {
         scene.Write("ui/a.ts");
