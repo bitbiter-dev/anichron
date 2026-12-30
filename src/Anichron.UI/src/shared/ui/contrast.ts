@@ -96,11 +96,8 @@ function paintIn(text: string): Paint {
 }
 
 function calculated(text: string) {
-  const [, left, right, unit] = parsed<[string, string, string]>(
-    /^([\d.]+) \* ([\d.]+)(%?)$/,
-    text,
-  );
-  return `${String(Number(left) * Number(right))}${unit}`;
+  const [, left, right] = parsed<[string, string]>(/^([\d.]+) \* ([\d.]+)%$/, text);
+  return `${String(Number(left) * Number(right))}%`;
 }
 
 function called(name: string, text: string, theme: Theme, declared: Map<string, string>): string {
