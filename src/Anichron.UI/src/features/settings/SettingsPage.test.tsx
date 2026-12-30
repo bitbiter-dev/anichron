@@ -985,9 +985,7 @@ describe('the glass row', () => {
   });
 
   it('saves once on release, on the step', async () => {
-    const saved: unknown[] = [];
-    server.use(glassSaves((glass) => saved.push(glass)));
-    await openSettings();
+    const saved = await openGlass();
 
     slider('Opacity').focus();
     await user().keyboard('{ArrowRight}');
@@ -1141,6 +1139,35 @@ describe('the glass row', () => {
       save.release();
       await advance(0);
       expect(slider('Blur')).toHaveValue('11');
+    });
+
+    it('keeps a drag of one slider out of what the other does', async () => {
+      const saved = await openGlass();
+      const blur = thumbOf('Blur');
+      const opacity = thumbOf('Opacity');
+      const second = (clientX: number) => ({ ...at(clientX), pointerId: 2 });
+      vi.spyOn(opacity, 'setPointerCapture').mockReturnValue();
+
+      fireEvent.pointerDown(blur, at(120));
+      fireEvent.pointerMove(blur, at(170));
+      fireEvent.pointerDown(opacity, second(80));
+      fireEvent.pointerMove(opacity, second(140));
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '50%');
+      fireEvent.pointerCancel(opacity, second(140));
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '30%');
+      expect(slider('Blur')).toHaveValue('15');
+
+      fireEvent.pointerDown(opacity, second(80));
+      fireEvent.pointerMove(opacity, second(140));
+      fireEvent.pointerUp(opacity, second(140));
+      expect(slider('Blur')).toHaveValue('15');
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '50%');
+      fireEvent.pointerCancel(blur, at(170));
+      await advance(0);
+
+      expect(slider('Blur')).toHaveValue('10');
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '50%');
+      expect(saved).toEqual([{ blur: 10, opacity: 0.5 }]);
     });
 
     it.each([

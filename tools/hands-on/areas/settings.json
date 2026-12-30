@@ -179,7 +179,7 @@
       ]
     },
     {
-      "do": "Go to Glass's Blur and Opacity, swipe up and down on each, then leave Settings and open it again.",
+      "do": "Go to Glass's Blur and Opacity, swipe up and down on each, then close the tab and open Settings in a new one.",
       "devices": ["iphone-safari"],
       "refs": ["#970", "#1554"],
       "checks": [
