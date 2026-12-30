@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for tools-build.sh, on a repository of two worktrees and a fake dotnet.
-# Run: scripts/tools-build.test.sh
+# Run: scripts/verify.sh script-tests scripts/tools-build.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -149,6 +149,13 @@ echo 'mkdir src/.artifacts; mkdir src/Anichron.Tools/StrykerOutput/run' >"$work/
 before=$(count)
 path=$(build)
 assert_eq 'a build that makes src/.artifacts, beside a mutation run, is kept' "$path $((before + 1))" "$(build) $(count)"
+
+echo twice >"$project/Program.cs"
+echo "scripts/tools-build.sh --locked $$ >'$work/beside'" >"$work/during"
+path=$(build)
+assert_eq 'a build that finds its key taken once it is done uses that one' "$(cat "$work/beside")" "$path"
+assert_eq 'and leaves nothing of its own in it' '' "$(find "$(dirname "$path")" -mindepth 1 -name 'building.*')"
+assert_eq 'and the next call gets it too' "$path" "$(build)"
 
 echo broken >"$project/Program.cs"
 echo 'echo "error CS0001"; exit 1' >"$work/during"

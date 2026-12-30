@@ -69,7 +69,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     [Theory]
     [InlineData("fix/1364-one-undo-toast")]
     [InlineData("1364-one-undo-toast")]
-    [InlineData("1364")]
+    [InlineData("fix/1360-1364-two-undo-toasts")]
     public Task ALabelledIssueTheBranchNames_GoesFirst_BeforeItHasAPr(string name)
     {
         branch = name;
@@ -80,7 +80,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
 
     [Theory]
     [InlineData("fix/1364-one-undo-toast")]
-    [InlineData("13640")]
+    [InlineData("fix/13640-undo")]
     public Task ANumberThatIsNoLabelledIssue_IsOrdinary(string name)
     {
         branch = name;
@@ -92,6 +92,7 @@ public sealed class SkipsQueueLabelTests : IAsyncDisposable
     [Theory]
     [InlineData("floor-xcode-27")]
     [InlineData("fix/floor/27")]
+    [InlineData("27")]
     public Task ABranchThatNamesNoIssueAndHasNoPr_SaysSo(string name)
     {
         branch = name;

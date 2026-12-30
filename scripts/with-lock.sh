@@ -4,14 +4,14 @@
 # Runs <command> holding the machine-wide lock <name>, shared by every worktree
 # of this repository and handed out in the order callers arrive, to one at a
 # time. Each caller takes the next ticket in a queue under the common git dir: a
-# symlink naming its PID and start time (in the C locale), beside a <pid>.command file naming its
+# symlink naming its PID and start time (in the C locale and UTC), beside a <pid>.command file naming its
 # command. It waits while a live ticket is ahead of it, saying its place and the
 # first holder whenever they change and when the wait ends, and removes the
 # tickets of processes that have gone. Its own ticket goes when it exits, so a
 # caller that runs again joins the back. TERM, HUP and INT go to the command,
 # and the lock is released only once it has exited.
-# The locks `heavy` and `land` are the tools' (Anichron.Tools.Processes.LockQueue),
-# in queues of the same format.
+# The locks `light`, `heavy` and `land` are the tools'
+# (Anichron.Tools.Processes.LockQueue), in queues of the same format.
 # WITH_LOCK_POLL_SECONDS is the wait between checks (default 10).
 #
 # Exit: the command's status; 2 on a usage error.

@@ -67,7 +67,8 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
     private async Task<string?> LookAsync(CancellationToken ct)
     {
         using var alone = await directory.EnterAsync(seams.Clock, ct);
-        own = own with { Labelled = own.Labelled || directory.Expecting().Any(run => run.Labelled && Ticket.IdOf(run.Owner) == own.StepOf) };
+        if (directory.Expecting().FirstOrDefault(run => Ticket.IdOf(run.Owner) == own.StepOf) is { } whole)
+            own = own with { Labelled = own.Labelled || whole.Labelled, Since = whole.Since ?? own.Since };
         directory.Write(own, command);
         if (!directory.Tickets().Any(IsOwn))
             directory.Take(own.Owner);

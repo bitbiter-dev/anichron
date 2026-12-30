@@ -1,3 +1,7 @@
+using Anichron.Testing.Time;
+using Anichron.Tools.Processes;
+using Anichron.Tools.Tests.Unit.Processes;
+
 namespace Anichron.Tools.Tests.Unit;
 
 /// <summary><see cref="GitCli"/>'s calls on origin: fetching and merging master, the remote branch and pushing.</summary>
@@ -58,6 +62,87 @@ public sealed class GitCliMasterTests : IAsyncLifetime
         (await git.HeadAsync(Ct)).Should().Be(before);
         (await git.IsDirtyAsync([], Ct)).Should().BeFalse();
         log.ToString().Should().Contain("CONFLICT (content): Merge conflict in shared.txt");
+    }
+
+    [Fact]
+    public async Task MergeMaster_ASignal_AbortsTheMerge()
+    {
+        using var signal = new CancellationTokenSource();
+        var runner = new ScriptedRunner(call =>
+        {
+            if (!call.Arguments.Contains("--no-edit"))
+                return ScriptedRunner.Ok("/repo\n");
+            signal.Cancel();
+            throw new OperationCanceledException(signal.Token);
+        });
+
+        await FluentActions.Awaiting(() => new GitCli(runner, "/repo", log).MergeMasterAsync(signal.Token)).Should().ThrowAsync<OperationCanceledException>();
+
+        runner.Calls[^1].Line.Should().Be("git -c core.quotePath=false merge --abort");
+    }
+
+    [Fact]
+    public async Task MergeMaster_ThatSucceeds_AbortsNothing()
+    {
+        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok("/repo\n"));
+
+        (await new GitCli(runner, "/repo", log).MergeMasterAsync(Ct)).Should().BeTrue();
+
+        runner.Calls[^1].Line.Should().Be("git -c core.quotePath=false merge --quiet --no-edit origin/master");
+    }
+
+    private static async Task<T> PastTheLimitAsync<T>(TextWriter log, Func<GitCli, Task<T>> call)
+    {
+        await using var timeline = new Timeline();
+        var ended = false;
+        var runner = Substitute.For<IProcessRunner>();
+        runner.RunAsync("git", Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(started =>
+        {
+            if (started.ArgAt<IReadOnlyList<string>>(1).Contains("--show-toplevel"))
+                return Task.FromResult(ScriptedRunner.Ok("/repo\n"));
+            var never = new TaskCompletionSource<ProcessResult>();
+            var ct = started.ArgAt<CancellationToken>(3);
+            ct.Register(() => ended = never.TrySetCanceled(ct));
+            return never.Task;
+        });
+        var calling = call(new GitCli(runner, "/repo", log, new CallLimit(TimeSpan.FromSeconds(600), timeline.Clock)));
+
+        timeline.Clock.Advance(TimeSpan.FromSeconds(599));
+        ended.Should().BeFalse();
+        timeline.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        ended.Should().BeTrue();
+        return await calling.WaitAsync(Timeline.DefaultSilenceLimit, Ct);
+    }
+
+    [Theory]
+    [InlineData("fetch")]
+    [InlineData("push")]
+    [InlineData("prune")]
+    public async Task ACallOnOriginPastItsLimit_IsEndedAndFails(string call)
+    {
+        (await PastTheLimitAsync(log, late => call switch
+        {
+            "fetch" => late.FetchMasterAsync(Ct),
+            "push" => late.PushAsync("feature", Ct),
+            _ => late.PruneAsync("/repo", Ct),
+        })).Should().BeFalse();
+
+        log.ToString().Should().Be($"git {(call == "prune" ? "fetch" : call)}: no answer within 600s\n");
+    }
+
+    [Fact]
+    public async Task RemoteHead_PastItsLimit_Throws()
+        => (await FluentActions.Awaiting(() => PastTheLimitAsync(log, late => late.RemoteHeadAsync("feature", Ct))).Should().ThrowAsync<GitException>())
+            .Which.Message.Should().Be("git ls-remote failed: git ls-remote: no answer within 600s");
+
+    [Fact]
+    public async Task ASignalWithinTheLimit_IsNoFailureOfOrigin()
+    {
+        await using var timeline = new Timeline();
+        var limited = new GitCli(new ScriptedRunner(_ => ScriptedRunner.Ok("")), "/repo", log, new CallLimit(TimeSpan.FromSeconds(600), timeline.Clock));
+
+        await FluentActions.Awaiting(() => limited.PruneAsync("/repo", new CancellationToken(canceled: true))).Should().ThrowAsync<OperationCanceledException>();
     }
 
     [Fact]

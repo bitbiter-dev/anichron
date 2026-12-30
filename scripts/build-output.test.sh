@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for where src/Directory.Build.props puts a build's output.
-# Run: scripts/build-output.test.sh
+# Run: scripts/verify.sh script-tests scripts/build-output.test.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

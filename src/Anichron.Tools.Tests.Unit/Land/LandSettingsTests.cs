@@ -6,11 +6,11 @@ public sealed class LandSettingsTests
 {
     [Fact]
     public void Unset_TakesTheDefaults()
-        => LandSettings.From(_ => null).Should().Be(new LandSettings(30, 7200, 300, 120));
+        => LandSettings.From(_ => null).Should().Be(new LandSettings(30, 7200, 300, 120, 600));
 
     [Fact]
     public void Empty_TakesTheDefaults()
-        => LandSettings.From(_ => "").Should().Be(new LandSettings(30, 7200, 300, 120));
+        => LandSettings.From(_ => "").Should().Be(new LandSettings(30, 7200, 300, 120, 600));
 
     [Fact]
     public void Set_TakesTheValuesTheTimeoutInMinutes()
@@ -21,9 +21,10 @@ public sealed class LandSettingsTests
             ["LAND_TIMEOUT_MINUTES"] = "2",
             ["LAND_MERGE_SECONDS"] = "3",
             ["LAND_CALL_SECONDS"] = "4",
+            ["LAND_GIT_SECONDS"] = "5",
         };
 
-        LandSettings.From(values.GetValueOrDefault).Should().Be(new LandSettings(1, 120, 3, 4));
+        LandSettings.From(values.GetValueOrDefault).Should().Be(new LandSettings(1, 120, 3, 4, 5));
     }
 
     [Theory]

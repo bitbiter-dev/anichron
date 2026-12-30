@@ -68,6 +68,8 @@ refuses fix/1545-2026-12-29-dated
 refuses worktree-1545-slug
 refuses mastery
 
+assert_fails 'the message says a number in the slug counts as an issue' 'Start the slug with no number' git checkout -b fix/slug
+
 echo 'each command that creates a branch'
 assert_passes 'git switch -c, a good name' git switch -c fix/1-switched
 assert_fails 'git switch -c, a bad name' 'git branch -m fix/switched' git switch -c fix/switched
