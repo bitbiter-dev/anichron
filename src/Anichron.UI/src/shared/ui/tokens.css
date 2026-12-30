@@ -66,8 +66,8 @@
   );
   --glass-blur: var(--glass-default-blur);
   --glass-opacity: var(--glass-default-opacity);
-  --glass-saturation: saturate(1.4);
-  --float-backdrop: blur(var(--glass-blur)) var(--glass-saturation);
+  --glass-saturation: 1.4;
+  --float-backdrop: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   --float-fill: color-mix(
     in srgb,
     var(--color-float) calc(var(--glass-opacity) * 100%),
@@ -94,7 +94,7 @@
   --glow-accent: light-dark(var(--color-backdrop-accent), var(--tint-accent));
   --glow-cool: light-dark(var(--color-backdrop-cool), var(--tint-cool));
   --glow-warm: light-dark(var(--color-backdrop-warm), var(--tint-warm));
-  --player-backdrop: blur(var(--glass-default-blur)) var(--glass-saturation);
+  --player-backdrop: blur(var(--glass-default-blur)) saturate(var(--glass-saturation));
   --player-fill: color-mix(
     in srgb,
     var(--color-player-glass) calc(var(--glass-default-opacity) * 100%),

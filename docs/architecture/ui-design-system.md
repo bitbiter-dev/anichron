@@ -32,7 +32,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
   - **Panels** (`glass-card`, `glass-band`, and `glass-bar` for its blur) are fixed: `--panel-fill` and `--panel-backdrop`.
   - **Floating glass** (`glass-float`) follows the user's Glass through `--glass-blur` and `--glass-opacity`, which `<html>` carries (`src/shared/glass.ts`). Unset, they take the default, `--glass-default-*`.
   - **The player's glass** (`player-glass`) always takes the default, on its own darker grey (`--player-fill`), so white text stays readable over a white picture.
-  - Both share one crisp edge, `--shadow-float`, with no setting; the player takes its dark side.
+  - Floating glass and the player's share one crisp edge, `--shadow-float`, with no setting; the player takes its dark side.
 - `glass-band` is the app's one band: full width, the cards' glass fill (`--panel-fill`), lit along its top (`--shadow-band`), without hairlines in dark. Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
 - In dark, raised glass is lighter than the page. Text on the floating glass over a page stays readable at every opacity a user can choose.
 - **Elevation** is one scale, `--elevation-resting`, `-raised` and `-floating` (`tokens.css`): thumbs, knobs and bands rest, cards are raised, and bubbles (`--shadow-bubble`) float. The floating glass casts its own, in `--shadow-float`.
@@ -196,7 +196,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, every glass over the page, the player's over black and white, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, panels and floating glass over the page and its glows, the player's glass over black and white, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
   - `contrast.ts` evaluates the tokens' own declarations, with the glass opacities as the app sets them, an `oklch()` clipped to sRGB.
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`tools/hands-on/README.md`, "A test or a check") cover these points:

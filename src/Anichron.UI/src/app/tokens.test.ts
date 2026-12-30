@@ -265,15 +265,10 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     );
   });
 
-  it("keeps the player's glass whatever the user's opacity", () => {
-    const glass = ['var(--player-fill)', colourVar('on-player')];
-    const { minValue, maxValue } = opacityRange();
-    expect(shown(theme, glass, minValue)).toBe(shown(theme, glass));
-    expect(shown(theme, glass, maxValue)).toBe(shown(theme, glass));
-  });
-
-  it("keeps a panel's glass whatever the user's opacity", () => {
-    const glass = ['var(--panel-fill)', page()];
+  it.each([
+    ["the player's glass", ['var(--player-fill)', colourVar('on-player')]],
+    ["a panel's glass", ['var(--panel-fill)', page()]],
+  ])("keeps %s whatever the user's opacity", (_, glass) => {
     const { minValue, maxValue } = opacityRange();
     expect(shown(theme, glass, minValue)).toBe(shown(theme, glass));
     expect(shown(theme, glass, maxValue)).toBe(shown(theme, glass));

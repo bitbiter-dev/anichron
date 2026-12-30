@@ -27,11 +27,7 @@
     );
 }
 
-@utility glass-card {
-  background: var(--panel-fill);
-  backdrop-filter: var(--panel-backdrop);
-  box-shadow: var(--shadow-glass);
-
+@utility glass-fallback {
   @supports not (backdrop-filter: blur(1px)) {
     background: var(--glass-solid);
   }
@@ -42,19 +38,18 @@
   }
 }
 
+@utility glass-card {
+  background: var(--panel-fill);
+  backdrop-filter: var(--panel-backdrop);
+  box-shadow: var(--shadow-glass);
+  @apply glass-fallback;
+}
+
 @utility glass-float {
   background: var(--float-fill);
   backdrop-filter: var(--float-backdrop);
   box-shadow: var(--shadow-float);
-
-  @supports not (backdrop-filter: blur(1px)) {
-    background: var(--glass-solid);
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    background: var(--glass-solid);
-    backdrop-filter: none;
-  }
+  @apply glass-fallback;
 }
 
 @utility glass-band {
