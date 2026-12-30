@@ -69,7 +69,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
 - **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`). Settings and the admin hub are hub pages (`HubPage.tsx`): a screen-reader-only `h1` over the backdrop, under a `Headline`, the greeting or the library's size.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.
-  - A route with no screen names its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.
+  - A route whose screen names no parent can name its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.
 - **The knob** (`shared/ui/knob-place.ts`, drawn by `Pill`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. It is a neutral tint (`knob`); every tab's icon is `fg`, and the knob alone marks the place.
   - The segmented control's knob is placed the same way: a raised neutral (`segment`) on the sunken track, its word semibold in `fg`.
   - A sideways drag on the bottom bar's pill (`src/app/tab-swipe.ts`) moves it with the finger. The release settles it under the nearest tab, or the next one on a flick, and goes there as a tap would.
