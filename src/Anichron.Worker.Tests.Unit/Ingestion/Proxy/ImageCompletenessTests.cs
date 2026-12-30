@@ -838,7 +838,6 @@ public sealed class ImageCompletenessTests
     [Theory]
     [InlineData(1)]
     [InlineData(5)]
-    [InlineData(OldStyleJpeg)]
     [InlineData(Jpeg)]
     [InlineData(8)]
     [InlineData(32773)]
@@ -851,6 +850,16 @@ public sealed class ImageCompletenessTests
         CheckTiff(WideTiles(4_999 * 16, entry)).Should().NotThrow();
         CheckTiff(WideTiles(5_000 * 16, entry)).Should().NotThrow();
         ShouldGoThroughTooMuch(WideTiles((5_000 * 16) + 1, entry), 5_001_000_000);
+    }
+
+    [Fact]
+    public void EnsureTiff_TilesOfAnOldStyleJpegWithoutASampleCount_CountThreeSamples()
+    {
+        var entry = new Entry(Compression, Short, OldStyleJpeg);
+
+        CheckTiff(WideTiles(1_666 * 16, entry)).Should().NotThrow();
+        ShouldGoThroughTooMuch(WideTiles((1_666 * 16) + 1, entry), 5_001_000_000);
+        CheckTiff(WideTiles(5_000 * 16, entry, new(Samples, Short, 1))).Should().NotThrow();
     }
 
     [Fact]
@@ -878,7 +887,7 @@ public sealed class ImageCompletenessTests
     [InlineData(8, 5_000, 5_001_000_000)]
     [InlineData(16, 2_500, 5_002_000_000)]
     [InlineData(32, 1_250, 5_004_000_000)]
-    public void EnsureTiff_TilesOfLargeSamples_CountTheirBytes(uint bits, uint tiles, long work)
+    public void EnsureTiff_TilesOfAnySampleSize_CountWholeBytes(uint bits, uint tiles, long work)
     {
         var entry = new Entry(Bits, Short, bits);
 
