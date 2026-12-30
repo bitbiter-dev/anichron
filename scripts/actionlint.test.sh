@@ -38,7 +38,7 @@ echo "arguments: $*"
 echo "shellcheck: $SHELLCHECK_OPTS"
 [ -d .git ] && find .github -type f | sort
 cat .github/workflows/ci.yml .github/workflows/other.yaml
-exit 3
+exit "${LINT_STATUS:-3}"
 EOF
 chmod +x "$work/bin/actionlint"
 export PATH="$work/bin:$PATH" TMPDIR="$work/tmp"
@@ -60,6 +60,26 @@ assert_lacks 'one it knows is not' "actionlint doesn't know actions/checkout" "$
 assert_lacks 'no pin is left, in a .yaml workflow either' "$sha" "$out"
 assert_contains 'the local actions and the settings are there, and nothing else' \
   $'.github/actionlint.yaml\n.github/actions/lfs/action.yml\n.github/workflows/ci.yml\n.github/workflows/other.yaml\n      -' "$out"
+
+echo "a use it can't read"
+
+ci="$work/repo/.github/workflows/ci.yml"
+lint_with() { printf '%s\n' "$before" "$1" >"$ci"; LINT_STATUS="${2:-0}" "$work/repo/scripts/actionlint.sh" 2>&1; }
+out=$(LINT_STATUS=0 "$work/repo/scripts/actionlint.sh" 2>&1); status=$?
+assert_eq 'pins and local actions pass' 0 "$status"
+assert_lacks 'and none is named' 'not written as' "$out"
+for use in "- uses: 'actions/checkout@$sha' # v6.1.0" "- uses: \"actions/checkout@$sha\" # v6.1.0" "- uses: actions/checkout@$sha  # v6.1.0" \
+  "- uses:  actions/checkout@$sha # v6.1.0" "- uses: actions/checkout@$sha # 6.1.0" "- uses: actions/checkout@$sha" '- uses: actions/checkout@v6' \
+  "- { uses: actions/checkout@v6 }" "- 'uses': actions/checkout@v6" "  uses: actions/checkout@v6"; do
+  out=$(lint_with "      $use"); status=$?
+  assert_eq "\`$use\` fails" 1 "$status"
+  assert_contains 'and is named with its place' ".github/workflows/ci.yml:5:      $use  <- not written as" "$out"
+done
+out=$(lint_with '      - uses: actions/checkout@v6' 4); status=$?
+assert_eq "actionlint's own failure keeps its exit code" 4 "$status"
+out=$(lint_with '      # uses: actions/checkout@v6'); status=$?
+assert_eq 'a comment is no use' 0 "$status"
+printf '%s\n' "$before" >"$ci"
 
 echo "what it leaves"
 

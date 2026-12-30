@@ -247,6 +247,55 @@ expect_blocked 'after a case in a substitution' ' scripts/verify.sh build ' 'x=$
 expect_blocked 'in a substitution in an array' ' scripts/verify.sh build ' 'x=(a $(dotnet build))'
 expect_blocked 'after an array' ' scripts/verify.sh build ' $'x=(a\nb) dotnet build'
 
+expect_blocked 'several commands given to pnpm exec' ' scripts/verify.sh ui-test ' 'pnpm exec -c "cd . && vitest run"'
+expect_blocked 'the same as several words' ' scripts/verify.sh ui-lint ' 'pnpm exec --shell-mode echo x ";" eslint .'
+expect_blocked 'the same with the flag first' "$other/scripts/verify.sh ui-lint " "pnpm --dir $other/src/Anichron.UI -c exec 'ls; eslint .'"
+expect_blocked 'several given to pnpm dlx' ' scripts/verify.sh ui-lint ' 'pnpm dlx -c "echo x; eslint ."'
+expect_blocked 'one given to pnpm exec' ' scripts/verify.sh ui-test ' 'pnpm exec -c "vitest run"'
+
+expect_blocked 'after a pushd' "$repo/scripts/verify.sh build " "pushd $repo/src && dotnet build" "$tmp"
+expect_blocked 'after a pushd and back' ' scripts/verify.sh build ' "pushd $tmp; ls; popd; dotnet build"
+expect_blocked 'after two and back' "$other/scripts/verify.sh build " "pushd $other/src; pushd $tmp; popd; dotnet build"
+expect_blocked 'after a pushd that swaps' ' scripts/verify.sh build ' "pushd $tmp; pushd; dotnet build"
+expect_blocked 'after a pushd in a subshell, and back out' ' scripts/verify.sh build ' "(pushd $tmp); dotnet build"
+expect_blocked 'after a pushd before a pipe' ' scripts/verify.sh build ' "pushd $tmp | cat; dotnet build"
+expect_blocked 'after popd with nothing to go back to' ' scripts/verify.sh build ' 'popd; dotnet build'
+expect_blocked 'after pushd -n' ' scripts/verify.sh build ' "pushd -n $tmp; dotnet build"
+expect_blocked 'after builtin cd' "$repo/scripts/verify.sh build " "builtin cd $repo/src && dotnet build" "$tmp"
+expect_blocked 'after env -C' "$repo/scripts/verify.sh build " "env -C $repo/src dotnet build" "$tmp"
+expect_blocked 'after env --chdir=' "$other/scripts/verify.sh build " "env --chdir=$other/src A=1 dotnet build"
+expect_blocked 'after env -C and -S' "$other/scripts/verify.sh build " "env -iC $other/src -S 'dotnet build'"
+expect_blocked 'after a command with env -C' ' scripts/verify.sh build ' "env -C $tmp ls; dotnet build"
+
+for run in 'dotnet tool exec' 'dotnet tool execute' 'dotnet dnx' dnx; do
+  expect_blocked "Stryker through $run" ' scripts/verify.sh mutation ' "$run dotnet-stryker"
+  expect_blocked "the same with flags and a version" ' scripts/verify.sh mutation ' "$run --yes --source x Dotnet-Stryker@4.8.1 -- --open-report"
+  expect_blocked "the same with the version after it" ' scripts/verify.sh mutation ' "$run dotnet-stryker --version 4.8.1"
+done
+expect_blocked 'dnx in the message' 'Not directly: `dnx dotnet-stryker`' 'dnx dotnet-stryker'
+expect_blocked 'Stryker as a local tool with a flag' ' scripts/verify.sh mutation ' 'dotnet tool run --allow-roll-forward dotnet-stryker'
+
+expect_blocked 'a build with diagnostics' ' scripts/verify.sh build ' 'dotnet -d build'
+expect_blocked 'a build on another runtime' ' scripts/verify.sh build ' 'dotnet --roll-forward Major build'
+expect_blocked 'a watched test' ' scripts/verify.sh test ' 'dotnet watch test'
+expect_blocked 'a watched test of one project' "$other/scripts/verify.sh test " "dotnet watch --project $other/src/Anichron.Core.Tests.Unit --quiet -- test"
+expect_blocked 'a watched test in the message' 'Not directly: `dotnet watch --quiet test`' 'dotnet watch --quiet test'
+expect_blocked 'a watched test project' ' scripts/verify.sh test ' 'dotnet watch --project src/Anichron.Core.Tests.Unit run'
+expect_blocked 'the same without run' ' scripts/verify.sh test ' 'dotnet watch --project src/Anichron.Core.Tests.Unit'
+
+expect_blocked 'the tests of node after a flag' ' scripts/verify.sh ui-tooling-tests ' 'node --test-reporter spec --test lint/guards.test.ts'
+expect_blocked 'the same after one with =' ' scripts/verify.sh ui-tooling-tests ' 'node --test-reporter=spec --no-warnings --test'
+
+expect_blocked 'after a cd in a function' ' scripts/verify.sh build ' "f() { cd $tmp; }; dotnet build"
+expect_blocked 'after one in a function with the keyword' ' scripts/verify.sh build ' "function f { cd $tmp; ls; }; dotnet build"
+expect_blocked 'after one in a function with both' ' scripts/verify.sh build ' "function f() { cd $tmp; }"$'\n''dotnet build'
+expect_blocked 'after one in a function over lines' ' scripts/verify.sh build ' "f()"$'\n'"{"$'\n'"cd $tmp"$'\n'"}"$'\n''dotnet build'
+expect_blocked 'after one in a function whose body is a condition' ' scripts/verify.sh build ' "f() if ls; then cd $tmp; fi; dotnet build"
+expect_blocked 'in the other branch of one with a cd' ' scripts/verify.sh build ' "if ls; then cd $tmp; else dotnet build; fi"
+expect_blocked 'in a later branch' ' scripts/verify.sh build ' "if ls; then cd $tmp; elif dotnet build; then ls; fi"
+expect_blocked 'in the other branch after a cd in the condition' "$other/scripts/verify.sh build " "if cd $other/src; then cd $tmp; else dotnet build; fi"
+expect_blocked 'after a condition within the branch' ' scripts/verify.sh build ' "if ls; then if ls; then cd $tmp; fi; else dotnet build; fi"
+
 expect_blocked 'the version flag of another tool' ' scripts/verify.sh build ' 'dotnet build -v q'
 
 # expect_within <ms> <name> <command>: the CPU time the hook takes to read it.
@@ -286,6 +335,12 @@ for verb in create start restart run; do
   expect_blocked "the E2E stack with $verb" ' scripts/verify.sh e2e ' "$stack $verb anichron-migrate"
   expect_blocked "the same with docker-compose" ' scripts/verify.sh e2e ' "docker-compose -f src/docker-compose.e2e.yml $verb anichron-migrate"
 done
+
+expect_blocked 'the E2E stack in another context' ' scripts/verify.sh e2e ' 'docker --context x compose -f src/docker-compose.e2e.yml up'
+expect_blocked 'the E2E stack with flags of docker' ' scripts/verify.sh e2e ' 'docker -D --log-level=debug -H tcp://x compose -f src/docker-compose.e2e.yml up'
+expect_blocked 'the E2E stack by COMPOSE_FILE' ' scripts/verify.sh e2e ' 'COMPOSE_FILE=src/docker-compose.e2e.yml docker compose up'
+expect_blocked 'the same among others, through env' "$other/scripts/verify.sh e2e " "env COMPOSE_FILE=$tmp/loose.yml:$other/src/docker-compose.e2e.yml docker-compose -p mine up -d"
+expect_blocked 'it in the message' 'Not directly: `docker compose up`' 'COMPOSE_FILE=src/docker-compose.e2e.yml docker compose up'
 
 for verb in 'logs anichron-api' ps 'down --volumes'; do expect_allowed "the E2E stack with $verb" "$stack $verb"; done
 expect_allowed 'the development stack' 'docker compose -f src/docker-compose.yml up'
@@ -340,6 +395,21 @@ expect_allowed 'another command given to npx' 'npx -p typescript -c "ls"'
 expect_allowed 'where a tool is' 'command -v shellcheck'
 expect_allowed 'an output directory after a flag with a value, from outside' "dotnet build --output $repo/src" "$tmp"
 expect_allowed 'reading a script' 'cat scripts/mutation-changed.sh'
+expect_allowed 'a pushd elsewhere' "pushd $tmp && dotnet build"
+expect_allowed 'a builtin cd elsewhere' "builtin cd $tmp && dotnet build"
+expect_allowed 'env -C elsewhere' "env -C $tmp dotnet build"
+expect_allowed 'env --chdir elsewhere' "env -i --chdir $tmp dotnet build"
+expect_allowed 'a pushd elsewhere in a subshell' "(pushd $tmp; dotnet build)"
+expect_allowed 'a cd elsewhere in a function with its call' "f() { cd $tmp; dotnet build; }"
+expect_allowed 'a cd elsewhere in the branch of its call' "if ls; then cd $tmp; dotnet build; else ls; fi"
+expect_allowed 'a cd elsewhere in a condition' "if cd $tmp; then dotnet build; fi"
+expect_allowed 'a cd elsewhere after a subshell in a condition' "if (ls); then cd $tmp; fi; dotnet build"
+expect_allowed 'another command given to pnpm exec' 'pnpm exec -c "ls; echo eslint"'
+expect_allowed 'another tool through dnx' 'dnx dotnet-ef migrations list'
+expect_allowed 'a watched host' 'dotnet watch --project src/Anichron.API run'
+expect_allowed 'the development stack in another context' 'docker --context x compose -f src/docker-compose.yml up'
+expect_allowed 'the development stack with -f over COMPOSE_FILE' 'COMPOSE_FILE=src/docker-compose.e2e.yml docker compose -f src/docker-compose.yml up'
+expect_allowed 'a script node runs with --test' 'node build.mjs --test'
 
 mkdir "$tmp/old-bash"
 cp "$here"/{verify-guard,issue-label-guard,dod-reviewer-bash,graph-hint,command-words,state-labels}.sh "$here/verification.json" "$tmp/old-bash/"

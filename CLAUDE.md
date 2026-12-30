@@ -278,7 +278,7 @@ Grep stays the tool for text, config and anything that is not a symbol.
 
 ## Landing work
 
-Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine into CI. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
+Drafts run no CI, and `scripts/land.sh` gives one PR at a time on this machine the landing turn; a failed run goes on to its end beside the next PR's. After implementing, don't pause for the maintainer, except for a look check (`docs/architecture/ui-design-system.md`, "Reviewing the look", which also says when, tests and all):
 
 1. Run `scripts/verify.sh` until it passes, walk the Definition of Done (`.claude/docs/definition-of-done.md`), and commit.
 2. Start `scripts/verify.sh mutation` and `scripts/verify.sh ui-mutation` in the background; each skips when its area is unchanged. The backend one runs only the unit tests of the projects it mutates, so it is no full unit-suite run; CI's is, and needs no local one.
@@ -293,7 +293,7 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
    - A DoD verdict you dispute goes through the DoD's "Overturning a verdict"; one that still stands stops the work there.
 5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
-   - **Exit 4:** start each `gh run watch` it printed in the background. Once it exits, fix everything that failed in one round and land again, not earlier.
+   - **Exit 4:** start each `gh run watch` it printed in the background. Once every one has exited, fix everything that failed in one round and land again, not earlier.
 6. Once merged, delete the issue's entry from its milestone's order; never mark it done or closed (`.claude/docs/design-process.md`, "Milestone orders").
 
 - Work that must not wait for the locks: ask the maintainer for `skips-queue` (`docs/agents/triage-labels.md`, "Skipping the queue").

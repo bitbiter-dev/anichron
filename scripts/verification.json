@@ -213,8 +213,8 @@
     },
     { "name": "scripts the API tests read", "paths": ["^scripts/migrate-passphrase\\.sh$"], "checks": [], "tests": ["Anichron.API.Tests.Unit"] },
     {
-      "name": "scripts the Tools tests read",
-      "paths": ["^scripts/(with-lock\\.sh|processes\\.sh|verification\\.json)$"],
+      "name": "files the Tools tests read",
+      "paths": ["^scripts/(with-lock\\.sh|processes\\.sh|verification\\.json)$", "^\\.claude/docs/dod-triggers\\.json$"],
       "checks": [],
       "tests": ["Anichron.Tools.Tests.Unit"]
     },

@@ -76,4 +76,10 @@ assert_eq 'a directory without tests exits 2' 2 "$status"
 out=$("$script" --nope 2>&1); status=$?
 assert_eq 'an unknown option exits 2' 2 "$status"
 
+for file in "$here"/*.test.sh; do
+  name=${file##*/}
+  header=$(sed -n '2,/^[^#]/p' "$file")
+  assert_contains "the header of $name says how to run it" "Run: scripts/verify.sh script-tests scripts/$name"$'\n' "$header"$'\n'
+done
+
 finish_tests
