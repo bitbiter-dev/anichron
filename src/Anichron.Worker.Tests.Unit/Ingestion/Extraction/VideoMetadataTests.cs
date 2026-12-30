@@ -220,6 +220,32 @@ public sealed class VideoMetadataTests
     public void Read_ItemListWithADateBesideApples_IsDatedByApples(string _, byte[] file)
         => Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
 
+    public static TheoryData<string, byte[]> VideosWithADateThatDoesNotParse
+    {
+        get
+        {
+            const string good = "2026-10-30T19:10:45+13:00";
+            const string bad = "yesterday";
+            static byte[] Keyed(params string[] dates) => Box("meta", Handler("mdta"), Keys(CreationDateKey), Box("ilst", [.. dates.Select(date => Item(1, date))]));
+            static byte[] Listed(params string[] dates) => Box("udta", Box("meta", Handler("mdir"), Box("ilst", [.. dates.Select(date => Box("\u00a9day", Data(date)))])));
+            return new()
+            {
+                { "Apple's, before a listed one", QuickTime(Keyed(bad), Listed(good)) },
+                { "Apple's, after a listed one", QuickTime(Listed(good), Keyed(bad)) },
+                { "Apple's second", QuickTime(Keyed(good, bad)) },
+                { "Apple's first", QuickTime(Keyed(bad, good)) },
+                { "Apple's second, before a listed one", QuickTime(Keyed(good, bad), Listed("2001-01-01T00:00:00+01:00")) },
+                { "a listed one, after Apple's", QuickTime(Keyed(good), Listed(bad)) },
+                { "a listed one, after another", QuickTime(Listed(good, bad)) },
+            };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(VideosWithADateThatDoesNotParse))]
+    public void Read_DateThatDoesNotParse_LeavesTheOneThatDoes(string _, byte[] file)
+        => Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
+
     [Fact]
     public void Read_ItemListWithALocationAfterApplesDate_IsThePosition()
         => PositionOf(QuickTime(
@@ -363,4 +389,51 @@ public sealed class VideoMetadataTests
     [Fact]
     public void Read_AviWithSound_TakesTheVideosLength()
         => SecondsOf(StreamHeader("vids", 1, 25, 100), StreamHeader("auds", 1, 48_000, 480_000)).Should().Be(4);
+
+    private static byte[] AviOfSize(uint declared, params byte[][] chunks)
+    {
+        var file = Avi(chunks);
+        BitConverter.GetBytes(declared).CopyTo(file, 4);
+        return file;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1u << 31)]
+    [InlineData(uint.MaxValue)]
+    [InlineData(int.MaxValue)]
+    public void Read_AviWhoseSizeIsNotItsOwn_IsReadToItsEnd(uint declared)
+    {
+        var file = AviOfSize(declared, WebpParts.Chunk("strh", StreamHeader("vids", 1, 25, 100)), WebpParts.Chunk("IDIT", Utf8("MON SEP 10 20:52:00 2012")));
+
+        ThrownExceptions.CountIn<Exception>(() => Read(file)).Should().Be(0);
+        Extracted(file).Description.DurationInSeconds.Should().Be(4);
+        Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2012, 9, 10, 20, 52, 0), null));
+    }
+
+    [Fact]
+    public void Read_AviWithBytesAfterItsSize_LeavesThemOut()
+    {
+        var first = WebpParts.Chunk("strh", StreamHeader("vids", 1, 25, 100));
+
+        Extracted(AviOfSize((uint)(4 + first.Length), first, WebpParts.Chunk("strh", StreamHeader("vids", 1, 25, 200)))).Description.DurationInSeconds.Should().Be(4);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3_000_000_000)]
+    public void Read_AviOfThreeGigabytes_HasItsLength(uint declared)
+    {
+        var file = AviOfSize(declared, WebpParts.Chunk("strh", StreamHeader("vids", 1, 25, 100)), WebpParts.Chunk("movi", new byte[8]));
+
+        Extracted(MediaMetadata.Read(new LongStream(file, 3_000_000_000), MediaType.Video)).Description.DurationInSeconds.Should().Be(4);
+    }
+
+    /// <summary>A stream that says it is longer than the bytes it holds.</summary>
+    /// <param name="bytes">What it holds.</param>
+    /// <param name="length">What it says.</param>
+    private sealed class LongStream(byte[] bytes, long length) : MemoryStream(bytes)
+    {
+        public override long Length => length;
+    }
 }

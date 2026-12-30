@@ -183,13 +183,25 @@ internal sealed class QuickTimeMetadata
         if (data.TypeString != "data" || Header(data, dataHeaderLength).GetUInt32() != utf8Text || TextOf(data) is not { } text)
             return;
 
-        var isDate = tag == QuickTimeMetadataHeaderDirectory.TagCreationDate;
-        if (isDate && !isKeyed && hasKeyedDate)
+        if (tag == QuickTimeMetadataHeaderDirectory.TagCreationDate)
+            SetDate(text, isKeyed);
+        else
+            items.Set(tag, text);
+    }
+
+    /// <summary>Takes a date in place of the one before it only when it parses, and never an item list's in place of a keyed one that does.</summary>
+    /// <param name="text">The date.</param>
+    /// <param name="isKeyed">Whether a key names it.</param>
+    private void SetDate(StringValue text, bool isKeyed)
+    {
+        var date = new QuickTimeMetadataHeaderDirectory();
+        date.Set(QuickTimeMetadataHeaderDirectory.TagCreationDate, text);
+        var parses = RecordedDates.AppleClockTime(date) is not null;
+        if (items.ContainsTag(QuickTimeMetadataHeaderDirectory.TagCreationDate) && (!parses || (hasKeyedDate && !isKeyed)))
             return;
 
-        if (isDate && isKeyed)
-            hasKeyedDate = true;
-        items.Set(tag, text);
+        hasKeyedDate = parses && isKeyed;
+        items.Set(QuickTimeMetadataHeaderDirectory.TagCreationDate, text);
     }
 
     private void ReadCanonBlock(AtomCallbackArgs atom)

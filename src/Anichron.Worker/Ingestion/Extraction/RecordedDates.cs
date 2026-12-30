@@ -42,6 +42,13 @@ internal static partial class RecordedDates
     public static RecordedDate? Of(IReadOnlyList<Directory> directories, MediaType mediaType, ILogger logger)
         => SourcesOf(mediaType).Select(source => source(directories, logger)).FirstOrDefault(date => date is not null);
 
+    /// <summary>The creation date of a video's metadata items, or null when it does not parse.</summary>
+    /// <param name="metadata">The items.</param>
+    internal static RecordedDate? AppleClockTime(QuickTimeMetadataHeaderDirectory metadata)
+        => metadata.TryGetDateTimeOffset(QuickTimeMetadataHeaderDirectory.TagCreationDate, out var at)
+            ? new RecordedDate.ClockTime(LocalDateTime.FromDateTime(at.DateTime), Offset.FromTimeSpan(at.Offset))
+            : null;
+
     private static Source[] SourcesOf(MediaType mediaType)
         => mediaType == MediaType.Video
             ? [AppleCreationDate, AviOriginal, MovieHeaderCreated]
@@ -54,9 +61,7 @@ internal static partial class RecordedDates
         if (raw is null)
             return null;
 
-        return metadata!.TryGetDateTimeOffset(QuickTimeMetadataHeaderDirectory.TagCreationDate, out var at)
-            ? new RecordedDate.ClockTime(LocalDateTime.FromDateTime(at.DateTime), Offset.FromTimeSpan(at.Offset))
-            : Unparseable("Apple", raw, logger);
+        return AppleClockTime(metadata!) ?? Unparseable("Apple", raw, logger);
     }
 
     private static RecordedDate? ExifOriginal(IReadOnlyList<Directory> directories, ILogger logger)
