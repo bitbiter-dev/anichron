@@ -43,8 +43,8 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
         return new LivePhotoLinkResult(items, claimedPaths);
     }
 
-    /// <summary>The video of each photo that has one, a video going to one photo only: of names that differ only in case, a
-    /// pair spelled alike before the others, then one whose extensions are in the same case, then the first in ordinal order.</summary>
+    /// <summary>The video of each photo that has one, a video going to one photo only: of names that differ only in case
+    /// or format, a pair spelled alike before the others, then one whose extensions are in the same case, then the first in ordinal order.</summary>
     /// <param name="photoPaths">The folder's photos.</param>
     /// <param name="videoPaths">The folder's videos.</param>
     private Dictionary<string, string> Pair(IEnumerable<string> photoPaths, IEnumerable<string> videoPaths)

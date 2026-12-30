@@ -14,7 +14,7 @@
 # and a tool's path. A `cd`, pushd or popd counts in the subshell it runs in, and
 # not beyond a pipeline or a list that `&` puts in the background, a group or a
 # loop in one included, nor beyond the function or the branch of an `if` it
-# stands in; the last branch counts after the `if`. A directory named through a
+# stands in; after the `if`, the last branch with a cd counts. A directory named through a
 # variable or a substitution, other than a leading $HOME, counts for nothing, and
 # one that is not there yet belongs to the checkout around it. A search, a quoted
 # text, --help, a tool's version flag and `bash -n` pass.
@@ -149,9 +149,9 @@ enter_subshell() {
 
 # The groups, loops and conditions open in each subshell (depth), and for each, by
 # subshell and depth: the directory it began in, the one its list began in, the
-# one the branches of an `if` begin in, and whether its cds end with it, since it
+# one the branches of an `if` begin in, the one an earlier branch ended in, and whether its cds end with it, since it
 # reads a pipe or is the body of a function.
-declare -A depth=() group_dirs=() group_lists=() branch_dirs=() group_apart=()
+declare -A depth=() group_dirs=() group_lists=() branch_dirs=() left_dirs=() group_apart=()
 
 # Whether the last command was the `name` of `name() `, so that a body follows.
 defines=false
@@ -168,14 +168,16 @@ open_groups() {
     case "$1" in
       do|'!'|time) ;;
       then) branch_dirs[$at]=$dir ;;
-      else|elif) dir=${branch_dirs[$at]:-$dir}; dirs[$subshell]=$dir list_dirs[$subshell]=$dir ;;
+      else|elif)
+        [ "$dir" = "${branch_dirs[$at]:-$dir}" ] || left_dirs[$at]=$dir
+        dir=${branch_dirs[$at]:-$dir}; dirs[$subshell]=$dir list_dirs[$subshell]=$dir ;;
       function) shift; apart=true ;;
       '{'|if|while|until|for|select)
         depth[$subshell]=$((${depth[$subshell]:-0} + 1))
         at=$subshell,${depth[$subshell]}
         group_dirs[$at]=$dir group_lists[$at]=${list_dirs[$subshell]} group_apart[$at]=$apart
         apart=$piped
-        list_dirs[$subshell]=$dir ;;
+        list_dirs[$subshell]=$dir branch_dirs[$at]='' left_dirs[$at]='' ;;
       *) return 0 ;;
     esac
     shift
@@ -190,6 +192,7 @@ close_groups() {
     at=$subshell,${depth[$subshell]}
     depth[$subshell]=$((${depth[$subshell]} - 1))
     list_dirs[$subshell]=${group_lists[$at]}
+    if [ -n "${left_dirs[$at]}" ] && [ "${dirs[$subshell]}" = "${branch_dirs[$at]}" ]; then dirs[$subshell]=${left_dirs[$at]}; fi
     if $detached || ${group_apart[$at]}; then dirs[$subshell]=${group_dirs[$at]}; fi
     shift
   done
@@ -274,7 +277,7 @@ skip_runner_flags() {
       'pnpm --dir='*|'npm --prefix='*) named=${words[0]#*=} ;;
       'npm --call='*|'npm -c='*) called=${words[0]#*=} ;;
       'npm --call'|'npm -c') called=${words[1]:-}; words=("${words[@]:1}") ;;
-      'pnpm -c'|'pnpm --shell-mode') in_shell=true ;;
+      'pnpm -c'|'pnpm -rc'|'pnpm -cr'|'pnpm --shell-mode') in_shell=true ;;
       'pnpm --dir'|'npm --prefix'|*' -C') named=${words[1]:-}; words=("${words[@]:1}") ;;
       *)
         # shellcheck disable=SC2053
@@ -300,12 +303,18 @@ names_no_target() {
 # skip_tool_flags: drops the flags of `dotnet tool exec` or `dotnet tool run`
 # before the tool, its version, and the case of its name.
 skip_tool_flags() {
+  local i
   skip_flags '@(-v|--verbosity|--version|--configfile|--source|--add-source|--tool-manifest)'
   [ "${#words[@]}" -gt 0 ] || return 0
   words[0]=${words[0],,}
   words[0]=${words[0]%%@*}
-  [[ "${words[1]:-}" == --version && "${words[2]:--}" != -* ]] && words=("${words[0]}" "${words[@]:3}")
-  return 0
+  for ((i = 1; i < ${#words[@]}; i++)); do
+    if [ "${words[$i]}" = -- ]; then return 0; fi
+    if [[ "${words[$i]}" == --version && "${words[$((i + 1))]:--}" != -* ]]; then
+      words=("${words[@]:0:$i}" "${words[@]:$((i + 2))}")
+      return 0
+    fi
+  done
 }
 
 # read_dotnet: brings the command that dotnet runs to the front of words: past the
@@ -344,7 +353,7 @@ read_node() {
     case "${words[$i]}" in
       --test) line="node --test ${words[*]:$((i + 1))}"; return 0 ;;
       --test-force-exit|--test-only|--test-update-snapshots) ;;
-      -r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--env-file-if-exists|--watch-path|--test-*) [[ "${words[$i]}" == *=* ]] || i=$((i + 1)) ;;
+      -r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--env-file-if-exists|--watch-path|--input-type|--test-*) [[ "${words[$i]}" == *=* ]] || i=$((i + 1)) ;;
     esac
     i=$((i + 1))
   done
@@ -402,7 +411,7 @@ guard() {
 }
 
 judge() {
-  local dir=$dir compose_files='' in_shell=false
+  local dir=$dir compose_files=${compose_files:-} in_shell=false
   local words=("$@") judged='' fix='' elsewhere=false accepts='' called='' lines=() line='' shown='' i word root path runner folder verify found
 
   while [ "${#words[@]}" -gt 0 ]; do

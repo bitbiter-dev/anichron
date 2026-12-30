@@ -70,13 +70,17 @@ assert_eq 'pins and local actions pass' 0 "$status"
 assert_lacks 'and none is named' 'not written as' "$out"
 for use in "- uses: 'actions/checkout@$sha' # v6.1.0" "- uses: \"actions/checkout@$sha\" # v6.1.0" "- uses: actions/checkout@$sha  # v6.1.0" \
   "- uses:  actions/checkout@$sha # v6.1.0" "- uses: actions/checkout@$sha # 6.1.0" "- uses: actions/checkout@$sha" '- uses: actions/checkout@v6' \
-  "- { uses: actions/checkout@v6 }" "- 'uses': actions/checkout@v6" "  uses: actions/checkout@v6"; do
+  "- { uses: actions/checkout@v6 }" "- { name: x, uses: actions/checkout@v6 }" "- 'uses': actions/checkout@v6" "  uses: actions/checkout@v6"; do
   out=$(lint_with "      $use"); status=$?
   assert_eq "\`$use\` fails" 1 "$status"
   assert_contains 'and is named with its place' ".github/workflows/ci.yml:5:      $use  <- not written as" "$out"
 done
 out=$(lint_with '      - uses: actions/checkout@v6' 4); status=$?
 assert_eq "actionlint's own failure keeps its exit code" 4 "$status"
+for use in '- uses: ./.github/actions/lfs # why' '- uses: "./.github/actions/lfs"' '- run: echo "one, uses: two"'; do
+  out=$(lint_with "      $use"); status=$?
+  assert_eq "\`$use\` passes" 0 "$status"
+done
 out=$(lint_with '      # uses: actions/checkout@v6'); status=$?
 assert_eq 'a comment is no use' 0 "$status"
 printf '%s\n' "$before" >"$ci"

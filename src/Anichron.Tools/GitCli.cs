@@ -200,8 +200,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         var merged = false;
         try
         {
-            string[] arguments = ["-c", "core.quotePath=false", "merge", "--quiet", "--no-edit", originMaster];
-            merged = await runner.RunUntilItStopsAsync("git", arguments, await TopLevelAsync(ct), new Dictionary<string, string>(), log, ct) == 0;
+            merged = await runner.RunUntilItStopsAsync("git", WithPlainPaths(["merge", "--quiet", "--no-edit", originMaster]), await TopLevelAsync(ct), new Dictionary<string, string>(), log, ct) == 0;
             return merged;
         }
         finally
@@ -379,7 +378,9 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         => await RunInAsync(await TopLevelAsync(ct), arguments, ct);
 
     private Task<ProcessResult> RunInAsync(string directory, IReadOnlyList<string> arguments, CancellationToken ct)
-        => runner.RunAsync("git", ["-c", "core.quotePath=false", .. arguments], directory, ct);
+        => runner.RunAsync("git", WithPlainPaths(arguments), directory, ct);
+
+    private static string[] WithPlainPaths(IReadOnlyList<string> arguments) => ["-c", "core.quotePath=false", .. arguments];
 
     /// <summary>A call on origin; past the limit, one that failed.</summary>
     /// <param name="directory">Where git runs.</param>

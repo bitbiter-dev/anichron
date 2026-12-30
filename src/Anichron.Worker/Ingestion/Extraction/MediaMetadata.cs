@@ -175,9 +175,9 @@ internal static class MediaMetadata
     /// <param name="isMotorolaByteOrder">The byte order.</param>
     private class HeldPartsReader(Stream stream, bool isMotorolaByteOrder = true) : SequentialStreamReader(stream, isMotorolaByteOrder)
     {
-        private readonly Stream file = stream;
+        protected Stream File { get; } = stream;
 
-        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new HeldPartsReader(file, isMotorolaByteOrder);
+        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new HeldPartsReader(File, isMotorolaByteOrder);
 
         public override byte[] GetBytes(int count)
         {
@@ -210,9 +210,7 @@ internal static class MediaMetadata
     /// <param name="isMotorolaByteOrder">The byte order.</param>
     private sealed class AviReader(Stream stream, bool isMotorolaByteOrder = true) : HeldPartsReader(stream, isMotorolaByteOrder)
     {
-        private readonly Stream file = stream;
-
-        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new AviReader(file, isMotorolaByteOrder);
+        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new AviReader(File, isMotorolaByteOrder);
 
         public override void GetBytes(Span<byte> bytes)
         {
@@ -221,7 +219,7 @@ internal static class MediaMetadata
             if (!isSize)
                 return;
 
-            var held = Math.Min(file.Length - riffHeaderLength, int.MaxValue);
+            var held = Math.Min(File.Length - riffHeaderLength, int.MaxValue);
             var declared = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
             BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)(declared == 0 ? held : Math.Min(declared, held)));
         }

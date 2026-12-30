@@ -253,6 +253,8 @@ expect_blocked 'the same with the flag first' "$other/scripts/verify.sh ui-lint 
 expect_blocked 'several given to pnpm dlx' ' scripts/verify.sh ui-lint ' 'pnpm dlx -c "echo x; eslint ."'
 expect_blocked 'one given to pnpm exec' ' scripts/verify.sh ui-test ' 'pnpm exec -c "vitest run"'
 
+expect_blocked 'one given to pnpm exec in every package' ' scripts/verify.sh ui-lint ' 'pnpm -rc exec "echo x; eslint ."'
+
 expect_blocked 'after a pushd' "$repo/scripts/verify.sh build " "pushd $repo/src && dotnet build" "$tmp"
 expect_blocked 'after a pushd and back' ' scripts/verify.sh build ' "pushd $tmp; ls; popd; dotnet build"
 expect_blocked 'after two and back' "$other/scripts/verify.sh build " "pushd $other/src; pushd $tmp; popd; dotnet build"
@@ -272,6 +274,7 @@ for run in 'dotnet tool exec' 'dotnet tool execute' 'dotnet dnx' dnx; do
   expect_blocked "the same with flags and a version" ' scripts/verify.sh mutation ' "$run --yes --source x Dotnet-Stryker@4.8.1 -- --open-report"
   expect_blocked "the same with the version after it" ' scripts/verify.sh mutation ' "$run dotnet-stryker --version 4.8.1"
 done
+expect_blocked 'Stryker through dnx with flags and a version after it' ' scripts/verify.sh mutation ' 'dnx dotnet-stryker --yes --source x --version 4.8.1'
 expect_blocked 'dnx in the message' 'Not directly: `dnx dotnet-stryker`' 'dnx dotnet-stryker'
 expect_blocked 'Stryker as a local tool with a flag' ' scripts/verify.sh mutation ' 'dotnet tool run --allow-roll-forward dotnet-stryker'
 
@@ -284,6 +287,7 @@ expect_blocked 'a watched test project' ' scripts/verify.sh test ' 'dotnet watch
 expect_blocked 'the same without run' ' scripts/verify.sh test ' 'dotnet watch --project src/Anichron.Core.Tests.Unit'
 
 expect_blocked 'the tests of node after a flag' ' scripts/verify.sh ui-tooling-tests ' 'node --test-reporter spec --test lint/guards.test.ts'
+expect_blocked 'the same after an input type' ' scripts/verify.sh ui-tooling-tests ' 'node --input-type module --test lint'
 expect_blocked 'the same after one with =' ' scripts/verify.sh ui-tooling-tests ' 'node --test-reporter=spec --no-warnings --test'
 
 expect_blocked 'after a cd in a function' ' scripts/verify.sh build ' "f() { cd $tmp; }; dotnet build"
@@ -294,6 +298,8 @@ expect_blocked 'after one in a function whose body is a condition' ' scripts/ver
 expect_blocked 'in the other branch of one with a cd' ' scripts/verify.sh build ' "if ls; then cd $tmp; else dotnet build; fi"
 expect_blocked 'in a later branch' ' scripts/verify.sh build ' "if ls; then cd $tmp; elif dotnet build; then ls; fi"
 expect_blocked 'in the other branch after a cd in the condition' "$other/scripts/verify.sh build " "if cd $other/src; then cd $tmp; else dotnet build; fi"
+expect_blocked 'after a condition with a cd here in a branch before the last' "$repo/scripts/verify.sh build " "if ls; then cd $repo/src; else ls; fi; dotnet build" "$tmp"
+expect_blocked 'after a condition that follows one with a cd' "$other/scripts/verify.sh build " "if ls; then cd $tmp; else ls; fi; cd $other/src; if ls; then ls; else ls; fi; dotnet build"
 expect_blocked 'after a condition within the branch' ' scripts/verify.sh build ' "if ls; then if ls; then cd $tmp; fi; else dotnet build; fi"
 
 expect_blocked 'the version flag of another tool' ' scripts/verify.sh build ' 'dotnet build -v q'
@@ -340,6 +346,7 @@ expect_blocked 'the E2E stack in another context' ' scripts/verify.sh e2e ' 'doc
 expect_blocked 'the E2E stack with flags of docker' ' scripts/verify.sh e2e ' 'docker -D --log-level=debug -H tcp://x compose -f src/docker-compose.e2e.yml up'
 expect_blocked 'the E2E stack by COMPOSE_FILE' ' scripts/verify.sh e2e ' 'COMPOSE_FILE=src/docker-compose.e2e.yml docker compose up'
 expect_blocked 'the same among others, through env' "$other/scripts/verify.sh e2e " "env COMPOSE_FILE=$tmp/loose.yml:$other/src/docker-compose.e2e.yml docker-compose -p mine up -d"
+expect_blocked 'the same through bash -c' ' scripts/verify.sh e2e ' "COMPOSE_FILE=src/docker-compose.e2e.yml bash -c 'docker compose up'"
 expect_blocked 'it in the message' 'Not directly: `docker compose up`' 'COMPOSE_FILE=src/docker-compose.e2e.yml docker compose up'
 
 for verb in 'logs anichron-api' ps 'down --volumes'; do expect_allowed "the E2E stack with $verb" "$stack $verb"; done
@@ -402,6 +409,7 @@ expect_allowed 'env --chdir elsewhere' "env -i --chdir $tmp dotnet build"
 expect_allowed 'a pushd elsewhere in a subshell' "(pushd $tmp; dotnet build)"
 expect_allowed 'a cd elsewhere in a function with its call' "f() { cd $tmp; dotnet build; }"
 expect_allowed 'a cd elsewhere in the branch of its call' "if ls; then cd $tmp; dotnet build; else ls; fi"
+expect_allowed 'a cd elsewhere in a branch before the last' "if ls; then cd $tmp; else exit 1; fi; dotnet build"
 expect_allowed 'a cd elsewhere in a condition' "if cd $tmp; then dotnet build; fi"
 expect_allowed 'a cd elsewhere after a subshell in a condition' "if (ls); then cd $tmp; fi; dotnet build"
 expect_allowed 'another command given to pnpm exec' 'pnpm exec -c "ls; echo eslint"'

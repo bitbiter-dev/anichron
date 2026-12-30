@@ -25,8 +25,8 @@ pin='([^ @]+)@[0-9a-f]{40} # v([0-9]+)(\..*)?$'
 
 # unread: each `uses:` that is neither local nor such a pin, with its place.
 unread() {
-  (cd "$copy" && grep -nE "^[[:space:]]*(-[[:space:]]+)?([{][[:space:]]*)?[\"']?uses[\"']?[[:space:]]*:" "${workflows[@]#"$copy/"}" /dev/null) \
-    | grep -vE "uses: (\./[^ ]*\$|$pin)" || true
+  (cd "$copy" && grep -nE "^([[:space:]]*(-[[:space:]]+)?|[^#\"']*[{]([^#]*,)?[[:space:]]*)[\"']?uses[\"']?[[:space:]]*:" "${workflows[@]#"$copy/"}" /dev/null) \
+    | grep -vE "uses: ([\"']?\./|$pin)" || true
 }
 
 # pinned: each pinned action and its major, once.
