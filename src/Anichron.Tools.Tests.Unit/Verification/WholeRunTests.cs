@@ -176,7 +176,9 @@ public sealed class WholeRunTests : IAsyncLifetime
         var run = scene.StartAsync();
         await Task.WhenAll(lint.StartedAsync(), format.StartedAsync(), docs.StartedAsync());
         await docs.EndAsync();
+        await scene.SaysAsync("passed docs");
         await format.EndAsync();
+        await scene.SaysAsync("passed format");
         await lint.EndAsync();
 
         (await run).Should().Be(0);
@@ -230,6 +232,7 @@ public sealed class WholeRunTests : IAsyncLifetime
         await lint.PrintsAsync("lint 2");
         await docs.PrintsAsync("docs 2\n");
         await docs.EndAsync(3);
+        await scene.SaysAsync("FAILED docs");
         await lint.EndAsync(2);
 
         (await run).Should().Be(1);
