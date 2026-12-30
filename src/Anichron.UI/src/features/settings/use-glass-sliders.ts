@@ -26,6 +26,7 @@ export function useGlassSliders() {
       onChangeEnd: (blur: number) => {
         void glass.choose({ ...glass.applied(), blur });
       },
+      onChangeCancel: glass.cancelPreview,
     },
     opacity: {
       label: t('settings.glass.opacity'),
@@ -38,6 +39,7 @@ export function useGlassSliders() {
       onChangeEnd: (opacity: number) => {
         void glass.choose({ ...glass.applied(), opacity });
       },
+      onChangeCancel: glass.cancelPreview,
     },
   };
 }

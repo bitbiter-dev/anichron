@@ -42,12 +42,13 @@ export function createGlassChoice({ session }: { session: Session }, settings: S
   const unset = glassDefault();
   const changes = createChanges();
   let previewing: Glass | null = null;
+  let saving: Glass | null = null;
   const show = (glass: Glass | null) => {
     previewing = glass;
     changes.notify();
   };
   const saved = () => session.user()?.glass ?? null;
-  const applied = () => previewing ?? saved() ?? unset;
+  const applied = () => previewing ?? saving ?? saved() ?? unset;
   const subscribe = (listener: () => void) => {
     const stops = [changes.subscribe(listener), session.onChange(listener)];
     return () => {
@@ -60,11 +61,17 @@ export function createGlassChoice({ session }: { session: Session }, settings: S
     preview: (glass: Glass) => {
       show(glass);
     },
+    cancelPreview: () => {
+      show(null);
+    },
     choose: async (glass: Glass | null) => {
       const chosen = glass ?? unset;
-      show(chosen);
+      saving = chosen;
+      show(null);
       await settings.choose('glass', glass, 'settings.glass.notSaved');
-      if (previewing === chosen) show(null);
+      if (saving !== chosen) return;
+      saving = null;
+      changes.notify();
     },
     subscribe,
     watch: () =>

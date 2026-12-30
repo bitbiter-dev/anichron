@@ -179,12 +179,13 @@
       ]
     },
     {
-      "do": "Go to Glass's Blur and Opacity, and swipe up and down on each.",
+      "do": "Go to Glass's Blur and Opacity, swipe up and down on each, then leave Settings and open it again.",
       "devices": ["iphone-safari"],
-      "refs": ["#970"],
+      "refs": ["#970", "#1554"],
       "checks": [
         { "id": "settings.screen-reader-slider", "see": "Each reads as a slider with its label and value.", "needs": "screen-reader" },
-        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" }
+        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" },
+        { "id": "settings.screen-reader-slider-kept", "see": "Each still has the value it was left at.", "needs": "screen-reader" }
       ]
     },
     {
