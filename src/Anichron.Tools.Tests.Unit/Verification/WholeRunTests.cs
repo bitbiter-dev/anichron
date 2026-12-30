@@ -199,6 +199,7 @@ public sealed class WholeRunTests : IAsyncLifetime
         await docs.StartedAsync();
         scene.Ran.Should().Equal("[light-turn verify build] .: dotnet build src", "[] .: docs-guard");
         await docs.EndAsync();
+        await scene.SaysAsync("passed docs");
         scene.Ran.Should().HaveCount(2);
         await build.EndAsync(buildsExitCode);
 

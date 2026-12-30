@@ -26,7 +26,7 @@ internal sealed class HeldCheck
         return exitCode;
     }
 
-    /// <summary>Waits until its process has started; its output. The run may still be starting other checks.</summary>
+    /// <summary>Waits until its process has started; its output.</summary>
     public Task<TextWriter> StartedAsync() => started.Task.WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
 
     /// <summary>Waits until it was asked to stop.</summary>
@@ -41,8 +41,9 @@ internal sealed class HeldCheck
     }
 
     /// <summary>
-    /// Ends it, on a thread without a synchronization context, so that a run that already waits for its checks has done all it
-    /// then does once this returns. One still starting them takes the end later: <see cref="VerifyScene.SaysAsync"/> waits for that.
+    /// Ends it, on a thread without a synchronization context, so that a run that already waits for its checks has said this one
+    /// and started those that waited for it once this returns. A run still starting its checks does so later:
+    /// <see cref="VerifyScene.SaysAsync"/> waits until it has said this one. Only the run's own task tells that the run has ended.
     /// </summary>
     /// <param name="exitCode">Its exit code.</param>
     public async Task EndAsync(int exitCode = 0)

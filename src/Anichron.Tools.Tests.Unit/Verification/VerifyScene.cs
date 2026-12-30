@@ -193,7 +193,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     {
         private readonly Lock gate = new();
         private readonly List<string> lines = [];
-        private readonly List<(string Start, TaskCompletionSource Said)> awaited = [];
+        private readonly List<(string Start, TaskCompletionSource Reached)> awaited = [];
 
         public override void WriteLine(string? value)
         {
@@ -201,8 +201,8 @@ internal sealed class VerifyScene : IAsyncDisposable
             lock (gate)
             {
                 lines.Add(value ?? "");
-                foreach (var (_, line) in awaited.Where(wait => lines[^1].StartsWith(wait.Start, StringComparison.Ordinal)))
-                    line.TrySetResult();
+                foreach (var (_, reached) in awaited.Where(wait => lines[^1].StartsWith(wait.Start, StringComparison.Ordinal)))
+                    reached.TrySetResult();
             }
         }
 
@@ -212,9 +212,9 @@ internal sealed class VerifyScene : IAsyncDisposable
             {
                 if (lines.Exists(line => line.StartsWith(start, StringComparison.Ordinal)))
                     return Task.CompletedTask;
-                var line = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                awaited.Add((start, line));
-                return line.Task;
+                var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                awaited.Add((start, reached));
+                return reached.Task;
             }
         }
     }
