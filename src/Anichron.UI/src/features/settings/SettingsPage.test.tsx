@@ -6,7 +6,13 @@ import { axeResults } from '../../test/axe';
 import { motions } from '../../test/reduced-motion';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
-import { glassFails, glassSaves, profileAnswers, sessionWith } from '../../test/handlers/profile';
+import {
+  glassFails,
+  glassSaves,
+  languageSaves,
+  profileAnswers,
+  sessionWith,
+} from '../../test/handlers/profile';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { paintsBlurhashes } from '../../test/canvas';
 import { hiddenAnswers } from '../../test/handlers/hidden';
@@ -380,6 +386,17 @@ describe('the theme choice', () => {
     expect(root()).toHaveAttribute('data-theme', 'dark');
   });
 
+  it('is saved once when a screen reader changes it, with no key or pointer', async () => {
+    const { theme } = await openSettings();
+    const store = vi.spyOn(Storage.prototype, 'setItem');
+
+    fireEvent.click(theme('Dark'));
+    await advance(0);
+
+    expect(store.mock.calls).toEqual([['anichron.theme', 'dark']]);
+    expect(theme('Dark')).toBeChecked();
+  });
+
   it('forgets a remembered choice on System', async () => {
     const first = await openSettings();
     fireEvent.click(first.theme('Light'));
@@ -462,6 +479,22 @@ describe('the theme choice', () => {
 
     expect(theme('Light')).toBeChecked();
     expect(root()).toHaveAttribute('data-theme', 'light');
+  });
+});
+
+describe('the language choice', () => {
+  it('is saved once when a screen reader changes it, with no key or pointer', async () => {
+    const saved: unknown[] = [];
+    server.use(languageSaves((language) => saved.push(language)));
+    await openSettings();
+    const select = screen.getByRole('combobox', { name: 'Language' });
+
+    fireEvent.input(select, { target: { value: 'de' } });
+    fireEvent.change(select);
+    await advance(0);
+
+    expect(await screen.findByRole('combobox', { name: 'Sprache' })).toHaveValue('de');
+    expect(saved).toEqual(['de']);
   });
 });
 
@@ -1347,6 +1380,20 @@ describe('the glass row', () => {
     expect(chrome('--glass-blur')).toBe('10px');
     expect(chrome('--glass-opacity')).toBe('0.3');
     expect(slider('Blur')).toHaveValue('10');
+  });
+
+  it('resets a slider still being dragged too', async () => {
+    const saved = await openGlass();
+
+    fireEvent.pointerDown(thumbOf('Blur'), at(120));
+    fireEvent.pointerMove(thumbOf('Blur'), at(170));
+    expect(slider('Blur')).toHaveValue('15');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+    await advance(0);
+
+    expect(slider('Blur')).toHaveValue('10');
+    expect(chrome('--glass-blur')).toBe('10px');
+    expect(saved).toEqual([null]);
   });
 
   it('resets in the accent that reads on the backdrop', async () => {
