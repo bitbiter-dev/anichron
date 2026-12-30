@@ -38,6 +38,9 @@ internal sealed class LockDirectory(string locks, string name)
     /// <param name="name">The lock.</param>
     public static string QueueIn(string locks, string name) => Path.Combine(locks, $"{name}.queue");
 
+    /// <summary>How many numbers a run tries for its ticket.</summary>
+    private static int Tries => 100;
+
     private static TimeSpan Retry => TimeSpan.FromMilliseconds(50);
 
     /// <summary>Waits until no other process is in the queue's critical section, which the kernel ends with its process.</summary>
@@ -70,11 +73,17 @@ internal sealed class LockDirectory(string locks, string name)
 
     /// <summary>Takes the ticket after the last one, or a later one when an older caller takes that first.</summary>
     /// <param name="owner">Its owner.</param>
+    /// <exception cref="ToolStopException">None of the next <see cref="Tries"/> numbers is free.</exception>
     public void Take(string owner)
     {
-        var number = Numbered().Select(entry => entry.Number).DefaultIfEmpty().Max() + 1;
-        while (!TryTake(number, owner))
-            number++;
+        var first = Numbered().Select(entry => entry.Number).DefaultIfEmpty().Max() + 1;
+        for (var number = first; number < first + Tries; number++)
+        {
+            if (TryTake(number, owner))
+                return;
+        }
+
+        throw new ToolStopException($"no ticket is free in {queue}: tried {Tries} numbers from {first}");
     }
 
     /// <summary>Gives <paramref name="ticket"/> to <paramref name="owner"/> in one step.</summary>

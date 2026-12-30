@@ -553,4 +553,36 @@ public sealed class LockQueueTests : IAsyncDisposable
         run.Works.Should().BeTrue();
         run.Lines.Should().Contain("counts as ordinary work: its label skips-queue could not be read: no answer within 10 seconds");
     }
+
+    [Fact]
+    public void ATicket_TakesTheLastOfAHundredNumbers_WhenTheOthersAreTaken()
+    {
+        TakeWithoutATicket(5, 99);
+
+        heavy.Directory.Take("owner");
+
+        heavy.Directory.Tickets().Should().Equal(new Ticket(104, "owner"));
+    }
+
+    [Fact]
+    public void ATicket_IsGivenUp_WhenAHundredNumbersAreTaken()
+    {
+        TakeWithoutATicket(5, 100);
+
+        var take = () => heavy.Directory.Take("owner");
+
+        take.Should().Throw<ToolStopException>().WithMessage($"no ticket is free in {heavy.Folder}: tried 100 numbers from 5");
+        heavy.Directory.Tickets().Should().BeEmpty();
+    }
+
+    /// <summary>Has numbers taken that no ticket shows, as when older callers take them after the queue was read.</summary>
+    /// <param name="first">The first, after a file with the number before it.</param>
+    /// <param name="count">How many.</param>
+    private void TakeWithoutATicket(int first, int count)
+    {
+        Directory.CreateDirectory(heavy.Folder);
+        File.WriteAllText(Path.Combine(heavy.Folder, $"{first - 1:D10}"), "");
+        foreach (var number in Enumerable.Range(first, count))
+            Directory.CreateDirectory(Path.Combine(heavy.Folder, $"{number:D10}"));
+    }
 }
