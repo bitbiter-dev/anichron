@@ -75,6 +75,10 @@ export function useSwipeRow(
         };
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        if (event.buttons === 0) {
+          end(event);
+          return;
+        }
         const current = track.current;
         if (current?.pointerId !== event.pointerId) return;
         const dx = event.clientX - current.x;

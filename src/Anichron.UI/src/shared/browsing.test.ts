@@ -272,23 +272,6 @@ it('ignores the end of a video it moved on from', () => {
   expect(browsing.state().ended).toBe(false);
 });
 
-it('takes no hold while dragged, and lets go of one once dragged', () => {
-  const browsing = browse([video('a')]);
-  browsing.hold();
-  expect(browsing.state()).toMatchObject({ held: true, playsMedia: false });
-
-  browsing.drag();
-  expect(browsing.state().held).toBe(false);
-  browsing.hold();
-  expect(browsing.state().held).toBe(false);
-  browsing.dragEnd();
-  browsing.hold();
-  expect(browsing.state().held).toBe(true);
-  browsing.release();
-
-  expect(browsing.state().held).toBe(false);
-});
-
 it('toggles sound only on a memory with sound', () => {
   const browsing = browse([photo('a'), video('b')]);
 

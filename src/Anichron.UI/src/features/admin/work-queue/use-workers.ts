@@ -19,7 +19,10 @@ interface WorkerLook {
 
 function looks(): Record<WorkerState, WorkerLook> {
   return {
-    working: { Icon: Activity, title: 'motion-safe:animate-pulse motion-reduce:text-accent' },
+    working: {
+      Icon: Activity,
+      title: 'motion-safe:animate-pulse motion-reduce:text-accent-on-backdrop',
+    },
     idle: { Icon: Pause, sleeping: true },
     offline: { Icon: Unplug, badge: 'text-fg-muted' },
   };

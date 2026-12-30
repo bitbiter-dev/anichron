@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 # The script runs from a copy, so its testbed/ is $work/repo/testbed, never the real one.
 mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/repo/tools/media" "$work/bin"
 touch "$work/repo/tools/media/testbed.py"
-cp "$here/testbed.sh" "$here/testbed-nas.sh" "$work/repo/scripts/"
+cp -R "$here/testbed.sh" "$here/testbed-nas.sh" "$here/testbed-sql" "$work/repo/scripts/"
 script="$work/repo/scripts/testbed.sh"
 testbed="$work/repo/testbed"
 
@@ -488,7 +488,7 @@ for setting in $settings; do
     Language) want='"Language" = NULL' ;;
     Glass) want='"Glass_Blur" = NULL, "Glass_Opacity" = NULL' ;;
     Story*Enabled) want="\"$setting\" = TRUE" ;;
-    *) fail "default-settings resets $setting" 'its reset in testbed.sh and its default here' 'neither'; continue ;;
+    *) fail "default-settings resets $setting" 'its reset in default-settings.sql and its default here' 'neither'; continue ;;
   esac
   assert_psql "default-settings resets $setting" "$want"
 done
@@ -664,7 +664,7 @@ assert_eq 'and crawls once' 1 "$(grep -c '^/admin/work-items$' "$work/calls")"
 not_called 'psql' && pass 'a scenario with no Before state writes no row' || fail 'a scenario with no Before state writes no row' 'no psql' "$(cat "$work/calls")"
 
 echo '{"changed": true, "hide": ["features/a.jpg"], "star": ["features/b.jpg"]}' > "$work/prepare-out"
-echo '2 2' > "$work/psql-out"
+echo '1 2 2' > "$work/psql-out"
 run move
 assert_eq 'a scenario run again succeeds' 0 "$status"
 before "$crawl_call" 'psql' && before 'psql' "$move_call" \
@@ -673,7 +673,7 @@ before "$crawl_call" 'psql' && before 'psql' "$move_call" \
 assert_eq 'and crawls twice for the reset, once for what it did' 3 "$(grep -c '^/admin/work-items$' "$work/calls")"
 called 'name=mira -v value={"features/a.jpg":"hide","features/b.jpg":"star"}' && pass 'the paths reach psql as a value' \
   || fail 'the paths reach psql as a value' 'value={...}' "$(cat "$work/calls")"
-echo '2 1' > "$work/psql-out"
+echo '1 2 1' > "$work/psql-out"
 run move
 assert_eq 'a Before path that is no asset fails' 1 "$status"
 not_called "$move_call" && pass 'and the scenario does not run' || fail 'and the scenario does not run' "no $move_call" "$(cat "$work/calls")"
@@ -830,7 +830,7 @@ rm "$work/crawl-incomplete" "$share/.anichron-seeded"
 cp "$work/env-before" "$testbed/.env"
 echo 'JWT_SECRET=kept' >> "$testbed/.env"
 
-printf 'config-1 0\n10 4\n' > "$work/next-queue"
+printf 'config-1 0\n1 10 4\n' > "$work/next-queue"
 run nas "$work/nasdir/"
 assert_eq 'nas on a soft NFS mount succeeds' 0 "$status"
 assert_eq 'and writes the canonical folder to testbed/.env, keeping the rest' \
@@ -847,7 +847,7 @@ assert_file 'and marks it seeded' "$share/.anichron-seeded"
 called 'curl POST /admin/work-items' && pass "and crawls nora's library, which no crawl has read whole" \
   || fail "and crawls nora's library, which no crawl has read whole" 'POST /admin/work-items' "$(cat "$work/calls")"
 assert_contains 'naming her' "crawling nora's library" "$out"
-assert_psql 'and likes, stars and hides her memories on strides' 'n % 5 = 1, n % 3 = 0, CASE WHEN n % 7 = 2 THEN now() END'
+assert_psql 'and likes, stars and hides her memories on strides' 'n % 5 = 1 AS "IsStarred", n % 3 = 0 AS "IsLiked", CASE WHEN n % 7 = 2 THEN now() END'
 assert_psql 'as an upsert' 'ON CONFLICT ("UserId", "AssetId") DO UPDATE'
 assert_psql 'leaving Live Photo videos out' 'NOT a."IsLivePhotoVideo"'
 assert_out 'and says how many' "liked, starred or hid 4 of nora's memories"
@@ -867,7 +867,7 @@ grep -qF 'INSERT INTO "Interactions"' "$work/psql-in" && fail 'and marks nothing
 called "$psql_call name=nora -v value=/data/originals/nas/nora" && pass "having asked for nora's config at her root" \
   || fail "having asked for nora's config at her root" 'value=/data/originals/nas/nora' "$(cat "$work/calls")"
 
-printf 'config-2 0\n10 4\n' > "$work/next-queue"
+printf 'config-2 0\n1 10 4\n' > "$work/next-queue"
 run
 called 'curl POST /admin/work-items' && pass 'a new database, whose config is another, has nora crawled again' \
   || fail 'a new database, whose config is another, has nora crawled again' 'POST /admin/work-items' "$(cat "$work/calls")"

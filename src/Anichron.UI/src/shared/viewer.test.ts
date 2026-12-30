@@ -8,12 +8,8 @@ function sequence(close = vi.fn(), has: Sequence['has'] = () => true) {
     previous: vi.fn(),
     next: vi.fn(),
     middle: vi.fn(),
-    hold: vi.fn(),
-    release: vi.fn(),
     toggleSound: vi.fn(),
     close,
-    drag: vi.fn(),
-    dragEnd: vi.fn(),
     has,
     keysBlocked: () => false,
   } satisfies Sequence;
@@ -92,14 +88,14 @@ it('closes on a pull down with no memory on either side', () => {
 });
 
 it('stops a drag of the track alone, never a pull', () => {
-  const pulled = sequence();
-  const gestures = createGestures(pulled);
+  const pausing = { hold: vi.fn(), release: vi.fn(), drag: vi.fn(), dragEnd: vi.fn() };
+  const gestures = createGestures({ ...sequence(), pausing });
 
   gestures.drag({ x: 0, y: 100 });
   gestures.dragEnd({ x: 0, y: 100 }, { x: 0, y: 0 }, 768);
 
-  expect(pulled.drag).not.toHaveBeenCalled();
-  expect(pulled.dragEnd).not.toHaveBeenCalled();
+  expect(pausing.drag).not.toHaveBeenCalled();
+  expect(pausing.dragEnd).not.toHaveBeenCalled();
 });
 
 it('holds the track back only towards a side with no memory', () => {

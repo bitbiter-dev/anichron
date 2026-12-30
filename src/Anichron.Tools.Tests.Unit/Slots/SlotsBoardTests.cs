@@ -81,6 +81,19 @@ public sealed class SlotsBoardTests
             .Should().Equal("HEAVY  1 of 1 in use, 0 waiting", "  ● dotnet test    arrived 1m 00s ago");
 
     [Fact]
+    public void ARunBetweenTwoSteps_IsListedWithItsWorktree_AndCountedApart()
+        => Lines(new LockState(
+            HeavyLock.Of(1),
+            [
+                new QueuedRun("", Waiting("/r/.claude/worktrees/16-low", TimeSpan.FromHours(2)), false) { Kept = true },
+                new QueuedRun("verify e2e", Waiting("/r/.claude/worktrees/27-burst", TimeSpan.FromSeconds(61)), false),
+            ]))
+            .Should().Equal(
+                "HEAVY  0 of 1 in use, 1 kept, 1 waiting",
+                "  ◌ kept between two steps  16-low",
+                "  ○ verify e2e              27-burst  waiting 1m 01s");
+
+    [Fact]
     public void ALongCommand_IsCut_WithoutItsScriptsDirectory_WhichNamesTheWorktree()
     {
         var command = $"/repo/.claude/worktrees/3-c/scripts/stryker-sweep.sh --project {new string('x', 33)}";
@@ -93,7 +106,7 @@ public sealed class SlotsBoardTests
     }
 
     [Fact]
-    public void OnATerminal_LocksAreStrong_HoldersGreen_AndWaitingRunsDim()
-        => Lines(new Ink(true), new LockState(HeavyLock.Of(1), [new QueuedRun("a", null, true), new QueuedRun("b", null, false)]))
-            .Should().Equal("\u001b[1mHEAVY\u001b[0m  1 of 1 in use, 1 waiting", "  \u001b[32m●\u001b[0m a", "  \u001b[2m○\u001b[0m b");
+    public void OnATerminal_LocksAreStrong_HoldersGreen_AndTheOthersDim()
+        => Lines(new Ink(true), new LockState(HeavyLock.Of(1), [new QueuedRun("a", null, true), new QueuedRun("", null, false) { Kept = true }, new QueuedRun("b", null, false)]))
+            .Should().Equal("\u001b[1mHEAVY\u001b[0m  1 of 1 in use, 1 kept, 1 waiting", "  \u001b[32m●\u001b[0m a", "  \u001b[2m◌\u001b[0m kept between two steps", "  \u001b[2m○\u001b[0m b");
 }

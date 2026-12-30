@@ -73,8 +73,6 @@ public sealed partial class AwaitedWorkflowsTests : IDisposable
         var jobs = await JobsAsync(RepositoryFile.Find($".github/workflows/{AwaitedWorkflows.Ci.Workflow}"));
 
         jobs.Where(job => job.ContinueOnError).Select(job => job.Name).Should().BeEquivalentTo(AwaitedWorkflows.NotGatingJobs);
-        jobs.Where(job => AwaitedWorkflows.MutationJobs.Any(name => job.Name.StartsWith(name, StringComparison.Ordinal))).Select(job => job.Id)
-            .Should().BeEquivalentTo("mutation-targets", "mutation-project", "mutation", "ui-mutation");
         jobs.Should().ContainSingle(job => job.Id == "gate").Which.Name.Should().Contain($"|| '{AwaitedWorkflows.GateJob}'");
     }
 

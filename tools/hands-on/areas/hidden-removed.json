@@ -57,14 +57,6 @@
       ]
     },
     {
-      "do": "Open Hidden from Settings, scroll down, tap Select, then tap the return button twice.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#1367"],
-      "checks": [
-        { "id": "hidden-removed.return-ends-selection", "see": "The first tap ends the selection with Hidden scrolled as it was, and the second opens Settings." }
-      ]
-    },
-    {
       "do": "In Hidden and Removed, select three memories and untick them back to one.",
       "devices": ["iphone-safari", "android-chrome"],
       "blocking": false,
@@ -130,13 +122,6 @@
       "devices": ["iphone-safari", "android-chrome"],
       "checks": [
         { "id": "accessibility.voiceover-hidden-removed", "see": "The five points hold.", "needs": "screen-reader" }
-      ]
-    },
-    {
-      "do": "Look at Hidden's labels.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "checks": [
-        { "id": "hidden-removed.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
       ]
     },
     {

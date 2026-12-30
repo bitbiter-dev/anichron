@@ -22,7 +22,7 @@ export function useBrowsing(
 ) {
   const { media } = useRouter().options.context.api;
   const { downloads } = media;
-  const [{ browsing, player, subscribe }] = useState(() => {
+  const [{ browsing, player, subscribe, subscribeToList }] = useState(() => {
     const browsing = createBrowsing(
       memories,
       start,
@@ -39,7 +39,7 @@ export function useBrowsing(
         keepsClaim.claim.keep(keepsClaim.keeps(browsing.state(), browsing.memories()));
     };
     const finger = createFirstFinger();
-    const subscribe = (listed: readonly MemoryMedia[], listener: () => void) => {
+    const subscribe = (listener: () => void) => {
       const stops = [
         listenToInput(browsing, finger),
         browsing.subscribe(() => {
@@ -49,20 +49,21 @@ export function useBrowsing(
         }),
         downloads.subscribe(player.sync),
       ];
-      browsing.list(listed);
-      keep();
       return () => {
         for (const stop of stops) stop();
         if (keepsClaim) keepsClaim.claim.withdraw();
       };
     };
-    return { browsing, player, subscribe };
+    const subscribeToList = (listed: readonly MemoryMedia[]) => {
+      browsing.list(listed);
+      keep();
+      return () => undefined;
+    };
+    return { browsing, player, subscribe, subscribeToList };
   });
-  const listening = useCallback(
-    (listener: () => void) => subscribe(memories, listener),
-    [subscribe, memories],
-  );
-  const state = useSyncExternalStore(listening, browsing.state);
+  const listing = useCallback(() => subscribeToList(memories), [subscribeToList, memories]);
+  const state = useSyncExternalStore(subscribe, browsing.state);
+  useSyncExternalStore(listing, browsing.state);
   const arrived = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const index = Math.min(state.index, memories.length - 1);
   const memory = memories[index] as MemoryMedia;
@@ -105,7 +106,6 @@ export function useBrowsing(
         play: browsing.replay,
       },
       sound: { shown: kind.sound, label: soundLabel(state.muted), toggle: browsing.toggleSound },
-      controls: state.held ? 'hidden' : 'visible',
       circle: circleOf({ ...state, pauses }),
     },
   } as const;

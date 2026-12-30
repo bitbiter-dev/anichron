@@ -426,22 +426,30 @@ describe.each(screens)(
       });
     });
 
-    it('moves no scroll as it starts and ends, while leaving the screen does', async () => {
-      await openFromSettings();
-      await browserTraversal();
-      const scrollTo = vi.spyOn(window, 'scrollTo');
+    it.each([
+      ['a browser back', browserBack],
+      ['the return button', () => user().click(returnButton())],
+    ])(
+      'moves no scroll as it starts and ends with %s, while leaving the screen with it does',
+      async (_, back) => {
+        await openFromSettings();
+        await browserTraversal();
+        const scrollTo = vi.spyOn(window, 'scrollTo');
 
-      await startSelecting();
-      await browserTraversal();
-      await browserBack();
-      expect(scrollTo).not.toHaveBeenCalled();
+        await startSelecting();
+        await browserTraversal();
+        await back();
+        await browserTraversal();
+        notSelecting();
+        expect(scrollTo).not.toHaveBeenCalled();
 
-      await browserBack();
-      await settings();
-      await waitFor(() => {
-        expect(scrollTo).toHaveBeenCalled();
-      });
-    });
+        await back();
+        await settings();
+        await waitFor(() => {
+          expect(scrollTo).toHaveBeenCalled();
+        });
+      },
+    );
 
     it('scrolls the screen a tab goes to while it is on', async () => {
       await openFromSettings();

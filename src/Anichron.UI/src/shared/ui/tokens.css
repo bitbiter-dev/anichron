@@ -365,6 +365,8 @@
 }
 
 @theme {
+  --breakpoint-zoomed: 16rem;
+
   --color-*: initial;
   --color-surface: light-dark(var(--neutral-50), var(--neutral-950));
   --color-surface-raised: light-dark(var(--neutral-0), var(--neutral-850));

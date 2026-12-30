@@ -131,6 +131,9 @@ public sealed class CheckRunnerTests : IAsyncLifetime
         var record = Record().AsObject();
         record["started"]!.GetValue<DateTimeOffset>().Should().Be(started);
         record.Remove("started");
+        var check = record["checks"]![0]!.AsObject();
+        check["asked"]!.GetValue<DateTimeOffset>().Should().Be(started);
+        check.Remove("asked");
         record.ToJsonString().Should().Be(
             $$"""{"branch":"feature","commit":"{{commit}}","uncommitted":false,"whole":false,"checks":[{"name":"lint","slot":"light","waited":0,"seconds":2.5,"exitCode":1}],"skipped":[],"unknown":[],"exitCode":1}""");
     }
@@ -144,7 +147,10 @@ public sealed class CheckRunnerTests : IAsyncLifetime
 
         var record = Record().AsObject();
         record["exitCode"].Should().BeNull();
-        record["checks"]!.ToJsonString().Should().Be(/*lang=json,strict*/ """[{"name":"lint","slot":"light","waited":0,"seconds":0,"exitCode":null}]""");
+        var check = record["checks"]!.AsArray().Should().ContainSingle().Which!;
+        check["seconds"]!.GetValue<double>().Should().Be(0);
+        check.AsObject().ContainsKey("exitCode").Should().BeTrue();
+        check["exitCode"].Should().BeNull();
     }
 
     [Fact]

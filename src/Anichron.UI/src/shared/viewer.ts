@@ -15,12 +15,15 @@ type Press = () => void;
 
 export type Keys = Partial<Record<string, readonly [Press, Press | undefined]>>;
 
-export type SequencePress = Tap | 'hold' | 'release' | 'toggleSound' | 'close' | 'drag' | 'dragEnd';
+export type SequencePress = Tap | 'toggleSound' | 'close';
+
+export type PausingPress = 'hold' | 'release' | 'drag' | 'dragEnd';
 
 export type Sequence = Record<SequencePress, Press> & {
   has: (step: Step) => boolean;
   keysBlocked: () => boolean;
   keys?: Keys;
+  pausing?: Record<PausingPress, Press>;
 };
 
 type Axis = NonNullable<ReturnType<typeof axisOf>>;
@@ -45,11 +48,12 @@ export function listenToInput(sequence: Sequence, finger: FirstFinger) {
     const press = keyOf(sequence, event as KeyboardEvent);
     if (press && !sequence.keysBlocked()) press();
   };
+  const release = () => sequence.pausing?.release();
   const stops = [
     listen(document, 'keydown', onKey),
     finger.attach(),
-    finger.listen('pointerup', sequence.release),
-    finger.listen('pointercancel', sequence.release),
+    finger.listen('pointerup', release),
+    finger.listen('pointercancel', release),
   ];
   return () => {
     for (const stop of stops) stop();
@@ -73,7 +77,7 @@ export function createGestures(sequence: Sequence) {
   const guard = createTapGuard();
   let axis: Axis | null = null;
   return {
-    hold: sequence.hold,
+    hold: () => sequence.pausing?.hold(),
     pressStart: guard.pressStart,
     dragStart: guard.dragStart,
     tap: (move: Tap) => () => {
@@ -82,7 +86,7 @@ export function createGestures(sequence: Sequence) {
     drag: (offset: Point) => {
       if (axis) return axis;
       axis = axisOf(offset.x, offset.y);
-      if (axis === 'x') sequence.drag();
+      if (axis === 'x') sequence.pausing?.drag();
       return axis;
     },
     trackOffset: (x: number) => {
@@ -98,7 +102,7 @@ export function createGestures(sequence: Sequence) {
       axis = null;
       const move = releaseOf(ended, offset, velocity, height, sequence.has);
       if (move) sequence[move]();
-      if (ended === 'x') sequence.dragEnd();
+      if (ended === 'x') sequence.pausing?.dragEnd();
       return move;
     },
   };

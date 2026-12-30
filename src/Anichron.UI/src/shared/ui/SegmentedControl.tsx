@@ -4,7 +4,7 @@ import { usePinned } from './pinned';
 import { focusVariantOf, tv } from './tv';
 
 const segmentStyles = tv({
-  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors duration-(--duration-base) ease-(--ease-knob)',
+  base: 'relative flex min-h-11 flex-1 cursor-default items-center justify-center rounded-full px-3 text-small font-medium text-fg-muted transition-colors max-zoomed:px-0 duration-(--duration-base) ease-(--ease-knob)',
   variants: {
     isHovered: { true: 'text-fg' },
     isSelected: { true: 'font-semibold text-fg' },
@@ -67,7 +67,7 @@ export function SegmentedControl<T extends string>({
 function Segment<T extends string>({ option }: { option: Option<T> }) {
   const pin = usePinned('segment', option.value);
   return (
-    <RadioField value={option.value} className="flex flex-1">
+    <RadioField value={option.value} className="flex flex-1 max-zoomed:min-w-0">
       <RadioButton className={(state) => segmentStyles(pin(state))}>{option.label}</RadioButton>
     </RadioField>
   );

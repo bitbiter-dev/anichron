@@ -36,7 +36,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Wells** are sunken: the segmented track (`track-well`), text fields (`field-well`, outline kept) and an empty shelf (`shelf-well`).
 - A primary button is a slight dome with a close neutral shadow (`dome`), never a glow.
 - A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier (`EarlierButton`, `features/on-this-day/EarlierButton.tsx`). The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
-- The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
+- The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own. Safari doesn't support that query, so on an iPhone only Glass's sliders make the glass solid.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
 - `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`). It starts plain, so no edge shows where it meets the status bar; accent text on it is `accent-on-backdrop`.
@@ -64,7 +64,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - **The return button:** a screen with a parent (from `staticData.screen` in `router.tsx`) shows it, round, in the bar's slot, not as a top-bar back control.
 - A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
-- On the narrowest phones the tabs narrow, so three tabs still clear the slot (`--tab-width`, `bars.css`).
+- On the narrowest screens, a zoomed phone's included, the tabs narrow, so three tabs still clear the slot (`--tab-width`, `bars.css`).
+- **At a page zoom of 200%** a phone is narrower than the `zoomed` breakpoint (`tokens.css`): a row whose labels no longer fit drops its padding, wraps or stacks (`max-zoomed:`).
 - **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
 - **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`). Settings and the admin hub are hub pages (`HubPage.tsx`): a screen-reader-only `h1` over the backdrop, under a `Headline`, the greeting or the library's size.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.
@@ -81,7 +82,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - A burst's frames are a history entry of the story's route, its `burst` search param, which the story follows (`frames-entry.ts`). They close by the rule with the story as parent. Entering the route drops the param (`dropFrames`), and so does a forward to a burst the story has moved past.
 - A bottom-bar tab follows the same rule with its tab as the target (`use-tab-go.ts`, a tap or a swipe), except a tap or a swipe from Home, which pushes so Home stays below. A tap on a tab whose own path is the current screen does nothing. Paths compare without search; a replace keeps Today's last search.
 - On wide screens the same layout is centred at a readable width (`Shell.tsx`).
-- **One finger at a time:** in a Viewer, on a list one can select in, on a swipe row and on Home's thumbnail links, no other finger counts while the first is down (`src/shared/first-finger.ts`).
+- **One finger at a time:** in a Viewer, on a list one can select in, on a swipe row and on Home's thumbnail links, no other finger counts while the first is down (`src/shared/first-finger.ts`). A slider's thumb follows only the finger that took it.
 - **A long press** selects no text, lifts no link or picture to drag, and shows no preview, callout or menu, except in text fields and `pre`: `src/app/base.css`, guarded by `selection` in `eslint.config.js`. Android's touch menu is stopped outside them in `src/app/long-press.ts`; a mouse keeps its own.
 
 ## Motion and focus
@@ -110,7 +111,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Today's card and the recent days' circles show the centre of their picture (`thumbnail-crop`, `--crop-thumbnail`).
 - A story opened by a tap on one pops out of it once its day has loaded: a stand-in (`PopFrame.tsx`, `src/shared/pop.ts`) moves its box from the pressed thumbnail to the screen, its picture from the crop to contained, while the story stays hidden; its controls and first memory's time wait for the landing.
 - Closing moves the stand-in back to the thumbnail's pressed size, its picture to the crop. The thumbnail hides from the pop until the landing, then springs back (`press-inner`, `data-landing`). One store per app (`features/on-this-day/transitions.ts`) owns the steps.
-- A story opened without a tap, a tap the story did not ask for, a closing whose thumbnail left the page, and every story with Opening off or under reduced motion fade in and out. One of these pulled down fades from where it was let go, as dimmed as the pull left it (`dims` in `use-swipe.ts`).
+- A story opened without a tap, a tap the story did not ask for, a closing whose thumbnail left the page, and every story under reduced motion fade in and out. One of these pulled down fades from where it was let go, as dimmed as the pull left it (`dims` in `use-swipe.ts`).
   - Under reduced motion a pull cuts instead (`cuts`); Close, Escape and back still fade.
 - A story's move to another year group, except by a swipe, pushes the new one in from its side (`Push.tsx`, `shove.ts`) while a frozen, `inert` copy of the last frame slides out. Until it lands the clock, any video and every move wait (`turn` in `story.ts`); Close and Escape still close.
 - The bottom bar never moves: the push fades the old memory's bar out where it is and the new one's in, and a swipe toward another year group fades it by the track's distance (`barOpacity` beside the story's `StorySequence.crosses`, `navigation.ts`).
@@ -120,8 +121,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Only a press plays one, never a change from data, and a press on the same button while it plays is turned down.
 - Hide pulls the viewer's picture (`data-hides` in `ViewerTrack.tsx`) down a curved funnel into the eye, which blinks as it arrives (`funnel` in `reactions.ts`). The memory leaves and Undo shows only once it finishes; until then the clock and any video wait (`hiding` in `story.ts`), a second press does nothing, and a closed story hides nothing. Burst frames do the same.
   - The funnel is cut from the picture as contained in the screen, not from the screen, and every corner is rounded (`pictureSizeOf`, `rowsOf`). A picture that ends above the eye is stretched down into it (`stretch`).
-- Whether the pop, the year push and the flourishes play is `src/shared/animations.ts`: not under reduced motion or with the user's Opening, Year change or Star, like and hide off (Settings → Animations). Off, Star and Like only change colour and Hide acts at once.
-- The Animations page previews each in a box over a sample picture: the same `Push`, which has no bar (`shove.ts` pushes without one), the same stand-in, popping from a pressed sample circle, and a sample pill playing star, like and hide in turn (`ReactionSample`).
+- The pop plays unless motion is reduced (`use-opening.ts`). Whether the year push and the flourishes play is `src/shared/animations.ts`: not under reduced motion or with the user's Year change or Star, like and hide off (Settings → Animations). Off, Star and Like only change colour and Hide acts at once.
+- The Animations page previews both in a box over a sample picture: the same `Push`, which has no bar (`shove.ts` pushes without one), between two pictures named Year A and Year B, and a sample pill playing star, like and hide in turn (`ReactionSample`).
 - The burst pill sits under the title in Live's place, shows the Layers icon, Burst with the frame count and a chevron, and opens the burst.
 - The Live and burst pills and the years-ago line stay visible through a hold that hides the other controls.
 - The Live pill shows a turning `player-accent` arc while its video loads (`live-ring`), faded in after `--delay-live-ring` so a quick load shows none, and pulses its icon while it plays (`live-blink`). Under reduced motion the arc stands still and the icon dims.
@@ -148,10 +149,10 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - The region (`toast-region`, `bars.css`) sits above the bottom bar, or above the control a screen marks `data-floating` (`bars.css`).
   - Each toast has a width of its own (`toast-width`, `bars.css`), wider on a desktop screen. Its text is on the left, and its action is in the text colour, underlined. The Viewer's region takes the dark scheme, because the player is black in both themes.
 - **Viewer** (`Viewer.tsx`, its track `ViewerTrack.tsx`, `src/shared/viewer.ts`): the full-screen player of a list of memories (`GLOSSARY.md`).
-  - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold hides the controls.
+  - It owns the pull to close, the tap zones and long-press, the keys, the top area (Live and the burst pill), Sound, and the action pill, absent where the mode has no action. A hold pauses and hides the controls only in the story, whose sequence has `pausing`; elsewhere it does nothing.
   - A sideways swipe drags a track of the previous, current and next memory; the drag locks on its first axis. One `<video>` rides over the current memory, and the neighbours are `inert`.
   - A mode supplies a `Sequence` and any extra key, and composes the slots: each neighbour (`ViewerStill`) and the chrome (`ViewerTop`, `ViewerControls`). The story's sequence is `navigation.ts`.
-  - `ViewerControls`' `fixed` stays put as the track moves and hides with the controls. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
+  - `ViewerControls`' `fixed` stays put as the track moves. Its `slot` puts a button at the right end of the action pill's row, by the bar's slot rule (`slot-row`).
   - A burst's frames show their place as dots in `fixed`, a sliding window of them in a long burst (`burst-dots.ts`), and return to the story through the slot.
   - `ViewerTop` keeps its buttons at the top and centres a title of one or two lines on them; Removed's three lines centre their first on them. The pills sit in a row below.
   - The chrome slot gets the track's position, the card, its dimming (`dims`) and whether its closing cuts (`cuts`). The story moves its top and fades its bar with the track, and reads the others for its closing (`use-story-chrome.ts`); while it pops, the whole story stays hidden behind the stand-in (`hiddenWhileGrowing`, `use-entrance.ts`).
@@ -185,6 +186,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.
 - Sliders (`Slider.tsx`): a labelled React Aria slider with its value beside the label, controlled: it reports every step and, apart, the release.
+  - A pointer moves it only by a sideways drag of its thumb (`use-thumb-drag.ts`); the track takes none, and a swipe up or down scrolls the page. A drag the browser cancels goes back to where it began. The keys and screen readers go through React Aria's input.
 - The glass preview (`GlassPreview.tsx`): the pill, its knob and a toast over a bundled sample picture, in the live glass.
 - Skeletons (`Skeleton.tsx`): an `aria-hidden` block in the `skeleton` colour. A screen composes its own skeleton beside the view it stands in for, and marks the region it fills `aria-busy`.
 - Each component ships with its first caller.

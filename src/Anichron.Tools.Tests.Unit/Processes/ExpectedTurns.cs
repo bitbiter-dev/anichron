@@ -11,6 +11,9 @@ internal sealed class ExpectedTurns
     /// <summary>Whether one runs now.</summary>
     public bool Expecting { get; private set; }
 
+    /// <summary>Called once the work has ended.</summary>
+    public Action Ended { get; set; } = () => { };
+
     public async Task<int> RunAsync(Func<CancellationToken, Task<int>> work, CancellationToken ct)
     {
         Works++;
@@ -22,6 +25,7 @@ internal sealed class ExpectedTurns
         finally
         {
             Expecting = false;
+            Ended();
         }
     }
 }

@@ -195,7 +195,7 @@ test("hiding a burst's cover makes its earliest unhidden frame the cover", async
   expect((await burstFrames(request)).cover).toBe(before.cover);
 });
 
-test('a selection started by a long press and ended by going back leaves the scroll where it is, its controls in view', async ({
+test('a selection started by a long press and ended by going back or by the return button leaves the scroll where it is, its controls in view', async ({
   page,
   request,
 }) => {
@@ -243,6 +243,28 @@ test('a selection started by a long press and ended by going back leaves the scr
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     await expect(page).toHaveURL('/hidden');
     expect(await scrollY()).toBe(scrolled);
+
+    await last.hover({ scroll: 'none' });
+    await page.mouse.down();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
+    await page.mouse.up();
+    await page.evaluate(() => {
+      window.scrollBy(0, -10);
+    });
+    const returnButton = page
+      .getByRole('navigation')
+      .getByRole('button', { name: text('shell.back') });
+    await expect(returnButton).toBeInViewport({ ratio: 1 });
+    const scrolledUp = await scrollY();
+    expect(scrolledUp).toBe(scrolled - 10);
+
+    await returnButton.click();
+
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page).toHaveURL('/hidden');
+    expect(await scrollY()).toBe(scrolledUp);
+    await returnButton.click();
+    await expect(page).toHaveURL('/settings');
   });
 });
 

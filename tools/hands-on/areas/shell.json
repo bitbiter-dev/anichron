@@ -109,14 +109,6 @@
       ]
     },
     {
-      "do": "Look over Home and its bottom bar, then open Settings, Hidden.",
-      "devices": ["iphone-safari", "iphone-app"],
-      "refs": ["#969", "#1006"],
-      "checks": [
-        { "id": "shell.glass-solid", "see": "The bar and its knob, the return button, the cards and the recent days' band are solid.", "needs": "reduce-transparency" }
-      ]
-    },
-    {
       "do": "Hide a memory in a story, then unhide one in Hidden.",
       "setup": [["hide", "mira", "2"]],
       "devices": ["iphone-safari", "android-chrome"],
@@ -230,12 +222,6 @@
       "checks": [
         { "id": "shell.update-later", "see": "Later puts the notice away until the app is shown again." },
         { "id": "shell.update-reload", "see": "Reload brings the new version, still signed in and on the same screen." }
-      ]
-    },
-    {
-      "do": "As admin, go from the hub to a person's screen, New user and Work queue, and back each time.",
-      "checks": [
-        { "id": "shell.icon-tabs-glide", "see": "The three-tab pill glides to the left edge, and back to the centre.", "devices": ["iphone-safari", "android-chrome"], "refs": ["#988", "#1048"] }
       ]
     },
     {

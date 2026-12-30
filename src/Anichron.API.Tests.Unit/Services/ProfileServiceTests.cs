@@ -61,33 +61,6 @@ public sealed class ProfileServiceTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task SetOpeningAsync_UserFound_StoresTheChoiceAndSaves(bool before, bool after)
-    {
-        var user = TestUsers.New(id: Guid.NewGuid());
-        user.StoryOpeningEnabled = before;
-        users.FindByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => user.StoryOpeningEnabled == after ? 1 : throw new InvalidOperationException("Saved before the change."));
-
-        var found = await CreateTestee().SetOpeningAsync(user.Id, after, CancellationToken.None);
-
-        found.Should().BeTrue();
-        user.StoryOpeningEnabled.Should().Be(after);
-        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task SetOpeningAsync_UserGone_SavesNothing()
-    {
-        var found = await CreateTestee().SetOpeningAsync(Guid.NewGuid(), false, CancellationToken.None);
-
-        found.Should().BeFalse();
-        await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
     public async Task SetReactionsAsync_UserFound_StoresTheChoiceAndSaves(bool before, bool after)
     {
         var user = TestUsers.New(id: Guid.NewGuid());

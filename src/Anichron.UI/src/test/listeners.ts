@@ -1,3 +1,6 @@
+import { flushSync } from 'react-dom';
+import { onTestFinished } from 'vitest';
+
 type AddedListener = readonly [
   EventTarget,
   string,
@@ -36,4 +39,14 @@ export function listenersAddedBy<T>(make: () => T) {
   } finally {
     for (const restore of originals) restore();
   }
+}
+
+export function rendersBetweenListeners(type: string) {
+  const render = () => {
+    flushSync(() => undefined);
+  };
+  window.addEventListener(type, render);
+  onTestFinished(() => {
+    window.removeEventListener(type, render);
+  });
 }
