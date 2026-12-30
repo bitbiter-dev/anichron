@@ -11,15 +11,20 @@
 }
 
 @utility settings-backdrop {
-  background: linear-gradient(
-    135deg,
-    var(--tint-accent) var(--gradient-start),
-    var(--color-surface) 22%,
-    var(--tint-cool) 42%,
-    var(--color-surface) 62%,
-    var(--tint-warm) 82%,
-    var(--color-surface) 100%
-  );
+  background:
+    linear-gradient(
+      var(--color-surface) calc(env(safe-area-inset-top) + var(--gradient-start)),
+      transparent calc(env(safe-area-inset-top) + 8rem)
+    ),
+    linear-gradient(
+      135deg,
+      var(--tint-accent) var(--gradient-start),
+      var(--color-surface) 22%,
+      var(--tint-cool) 42%,
+      var(--color-surface) 62%,
+      var(--tint-warm) 82%,
+      var(--color-surface) 100%
+    );
 }
 
 @utility glass-card {

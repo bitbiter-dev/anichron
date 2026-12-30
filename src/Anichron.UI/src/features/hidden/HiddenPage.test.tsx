@@ -1321,33 +1321,7 @@ function many(count: number) {
   );
 }
 
-const rowSpace = () => selectRow().parentElement as HTMLElement;
-
 describe('selecting hidden memories', () => {
-  it('pins its row to the screen while it sticks and a selection is on', async () => {
-    server.use(onePage(...firstFive()));
-    await openHidden();
-    await startSelecting();
-    expect(selectRow()).not.toHaveAttribute('data-stuck');
-    rowSpace().style.top = '59px';
-    const place = vi.spyOn(rowSpace(), 'getBoundingClientRect');
-    const scrolledTo = (top: number) => {
-      place.mockReturnValue(new DOMRect(0, top, 300, 44));
-      fireEvent.scroll(window);
-    };
-
-    scrolledTo(60);
-    expect(selectRow()).not.toHaveAttribute('data-stuck');
-    scrolledTo(59.5);
-    expect(selectRow()).toHaveAttribute('data-stuck', 'true');
-    scrolledTo(120);
-    expect(selectRow()).not.toHaveAttribute('data-stuck');
-
-    scrolledTo(59);
-    await user().click(within(selectRow()).getByRole('button', { name: 'Cancel' }));
-    expect(selectRow()).not.toHaveAttribute('data-stuck');
-  });
-
   it('turns on from Select in the row above the list, where Select all joins and Cancel takes its place, with no top bar', async () => {
     server.use(onePage(...firstFive()));
     const { container } = await openHidden();
@@ -1393,13 +1367,13 @@ describe('selecting hidden memories', () => {
     await openHidden();
     await advance(10_000);
     await startSelecting();
-    expect(rowSpace().className).toContain(' -mb-[');
+    expect(selectRow().className).toContain(' -mb-[');
 
     await user().click(box(1));
     await unhideSelected();
 
     expect(screen.getByText("Couldn't load more hidden memories.")).toBeVisible();
-    expect(rowSpace().className).not.toContain('-mb-[');
+    expect(selectRow().className).not.toContain('-mb-[');
     answer.release();
     expect(await toast('1 memory unhidden')).toBeVisible();
   });

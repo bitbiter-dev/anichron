@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useChangedSinceMount } from '../changed';
 import type { Selecting } from '../use-selecting';
-import { useStuck } from '../use-stuck';
 import { ActionBar } from './ActionBar';
 import { Button } from './Button';
 
@@ -37,20 +36,13 @@ interface ControlsRowProps {
 }
 
 function ControlsRow({ attach, selecting, className = '', children }: ControlsRowProps) {
-  const { stuck, attach: watch } = useStuck(selecting);
   return (
     <div
-      ref={watch}
+      ref={attach}
       data-selecting={selecting || undefined}
-      className={`group/row z-1 -mx-4 h-(--select-row-height) data-selecting:sticky data-selecting:top-(--select-row-top) ${className}`}
+      className={`z-1 -mx-4 flex min-h-(--select-row-height) items-center justify-end data-selecting:sticky data-selecting:top-(--select-row-top) data-selecting:bg-surface ${className}`}
     >
-      <div
-        ref={attach}
-        data-stuck={stuck}
-        className="mx-auto flex h-full max-w-(--shell-width) items-center justify-end group-data-selecting/row:bg-surface data-stuck:fixed data-stuck:inset-x-0 data-stuck:top-(--select-row-top) data-stuck:h-(--select-row-height)"
-      >
-        {children}
-      </div>
+      {children}
     </div>
   );
 }

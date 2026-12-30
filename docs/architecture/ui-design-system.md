@@ -39,7 +39,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
-- `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`); accent text on it is `accent-on-backdrop`.
+- `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`). It starts plain, so no edge shows where it meets the status bar; accent text on it is `accent-on-backdrop`.
 - `bubble` is the solid fill of a speech bubble or a popover over the page (`InfoButton.tsx`, the account dialog), with `--shadow-bubble`.
 - `no-scrollbar` hides a row's scroll bar; Shift and the wheel still scroll it sideways. `photo-scrim` and `photo-caption` keep white text readable on a photo.
 
@@ -59,7 +59,7 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 
 - **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), centred on the screen. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
 - **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, and reserves its height at the end of the page.
-- **It never hides or moves on scroll,** so what floats above it stays put too.
+- **It never hides or moves on scroll,** so what floats above it stays put too. The page doesn't bounce at its ends (`overscroll-behavior-y`, `base.css`): iOS carries fixed and sticky bars along with a bounce.
 - **The top bar** shows only on a screen whose `staticData.screen` has a `title`, which it holds. A `screen` without one, Home's included, has just a plain strip behind the status bar (`StatusStrip.tsx`), so no picture runs under the clock.
 - **The return button:** a screen with a parent (from `staticData.screen` in `router.tsx`) shows it, round, in the bar's slot, not as a top-bar back control.
 - A bottom bar destination has no parent.
@@ -74,7 +74,6 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
   - A sideways drag on the bottom bar's pill (`src/app/tab-swipe.ts`) moves it with the finger. The release settles it under the nearest tab, or the next one on a flick, and goes there as a tap would.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
 - **Selection controls** (`SelectControls.tsx`): text buttons at the right of a row right above the thumbnails; in Hidden the row lies over the first section heading's line. While selecting it sticks at the top, below the status bar (`--select-row-top`, `bars.css`), on the page colour, which covers that heading, still read by a screen reader, and the thumbnails passing below.
-  - Once stuck it is `fixed` (`use-stuck.ts`), so iOS's overscroll at the end of the page can't carry it away.
   - Over a list the selection emptied, the row holds only Cancel.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it goes to the screen's first entry and replaces that with the parent. So the return button, Android's back button and Safari's edge swipe agree.
   - Entries with one pathname are one screen.
