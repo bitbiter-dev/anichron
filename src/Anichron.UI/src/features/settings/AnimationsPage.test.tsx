@@ -155,6 +155,26 @@ describe('the animations page', () => {
   });
 });
 
+describe('a switch a screen reader flips, with no key or pointer', () => {
+  it.each([
+    ['Year change', yearChangeSaves],
+    ['Star, like and hide', reactionsSaves],
+  ])('saves %s once', async (name, saves) => {
+    const saved: boolean[] = [];
+    server.use(saves((enabled) => saved.push(enabled)));
+    await openAnimations();
+    const effect = screen.getByRole('switch', { name });
+
+    fireEvent.click(effect);
+    await waitFor(() => {
+      expect(effect).not.toBeChecked();
+    });
+    await advance(0);
+
+    expect(saved).toEqual([false]);
+  });
+});
+
 describe('the way back to Settings', () => {
   const summary = async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
