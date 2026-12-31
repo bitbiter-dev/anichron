@@ -40,7 +40,11 @@ internal sealed class HeldCheck
         await output.WriteAsync(text);
     }
 
-    /// <summary>Ends it, on a thread without a synchronization context, so that the run has done all it then does once this returns.</summary>
+    /// <summary>
+    /// Ends it, on a thread without a synchronization context, so that a run that already waits for its checks has said this one
+    /// and started those that waited for it once this returns. A run still starting its checks does so later:
+    /// <see cref="VerifyScene.SaysAsync"/> waits until it has said this one. Only the run's own task tells that the run has ended.
+    /// </summary>
     /// <param name="exitCode">Its exit code.</param>
     public async Task EndAsync(int exitCode = 0)
     {
