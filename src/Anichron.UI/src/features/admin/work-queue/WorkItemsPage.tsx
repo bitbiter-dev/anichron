@@ -21,7 +21,7 @@ export function WorkItemsPage() {
   const sections = useSections(link.item);
   const queue = useQueue(sections.show);
   return (
-    <main className="flex flex-col gap-8 p-4">
+    <main className="flex flex-col gap-8 p-4 pt-8">
       <Backdrop />
       <div className="flex flex-col gap-1">
         <div className="flex min-h-11 items-center gap-3">

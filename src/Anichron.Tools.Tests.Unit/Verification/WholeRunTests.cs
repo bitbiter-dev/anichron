@@ -176,7 +176,9 @@ public sealed class WholeRunTests : IAsyncLifetime
         var run = scene.StartAsync();
         await Task.WhenAll(lint.StartedAsync(), format.StartedAsync(), docs.StartedAsync());
         await docs.EndAsync();
+        await scene.SaysAsync("passed docs");
         await format.EndAsync();
+        await scene.SaysAsync("passed format");
         await lint.EndAsync();
 
         (await run).Should().Be(0);
@@ -197,6 +199,7 @@ public sealed class WholeRunTests : IAsyncLifetime
         await docs.StartedAsync();
         scene.Ran.Should().Equal("[light-turn verify build] .: dotnet build src", "[] .: docs-guard");
         await docs.EndAsync();
+        await scene.SaysAsync("passed docs");
         scene.Ran.Should().HaveCount(2);
         await build.EndAsync(buildsExitCode);
 
@@ -230,6 +233,7 @@ public sealed class WholeRunTests : IAsyncLifetime
         await lint.PrintsAsync("lint 2");
         await docs.PrintsAsync("docs 2\n");
         await docs.EndAsync(3);
+        await scene.SaysAsync("FAILED docs");
         await lint.EndAsync(2);
 
         (await run).Should().Be(1);
@@ -312,6 +316,18 @@ public sealed class WholeRunTests : IAsyncLifetime
             .Should().BeEquivalentTo("build 0 5 ", "lint 5 0 ", "docs 0 5 ");
         scene.Ran.Should().HaveCount(3);
         scene.Log.ToString().Should().NotContain("has gone");
+    }
+
+    [Fact]
+    public async Task ASignalThatEndsACheckToo_StopsTheRun_AndIsNoFailureOfTheCheck()
+    {
+        scene.Write("README.md");
+        scene.Answers["docs-guard"] = scene.CutShort(() => { });
+
+        (await scene.VerifyAsync()).Should().Be(Dispatched.SignalCode);
+
+        Output.Should().Be("docs: docs\n");
+        scene.Log.ToString().Should().Be("verify: stopped by a signal\n");
     }
 
     [Fact]

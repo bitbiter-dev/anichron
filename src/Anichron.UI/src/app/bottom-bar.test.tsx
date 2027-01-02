@@ -129,6 +129,30 @@ describe('the lit bottom-bar tab', () => {
   });
 });
 
+const titled = ['/settings/password', '/settings/animations'];
+
+describe('the plain strip behind the status bar', () => {
+  const hubs = ['/settings', '/admin'];
+
+  it.each(screens)('shows on $path unless it is a hub or has a top bar', async (shown) => {
+    await open(shown);
+
+    expect(screen.queryAllByTestId('status-strip')).toHaveLength(
+      [...titled, ...hubs].includes(shown.path) ? 0 : 1,
+    );
+  });
+});
+
+describe('the top bar', () => {
+  it.each(screens)('shows on $path only when it holds a title', async (shown) => {
+    await open(shown);
+
+    expect(screen.queryAllByRole('banner').map((banner) => banner.textContent)).toEqual(
+      titled.includes(shown.path) ? [shown.title] : [],
+    );
+  });
+});
+
 type Router = ReturnType<typeof renderApp>['router'];
 
 const tab = (name: string) => within(screen.getByRole('navigation')).getByRole('link', { name });

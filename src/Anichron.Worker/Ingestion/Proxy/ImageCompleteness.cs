@@ -6,7 +6,7 @@ internal static class ImageCompleteness
 {
     /// <summary>
     /// The most pixels a file's JPEG scans may go through: twice the ten scans encoders write by default, at the whole pixel budget.
-    /// Also the most bytes a TIFF's strips or tiles may, which is more than an array can hold of a file.
+    /// Also the most bytes that may go into a TIFF's strips or tiles, which is more than an array can hold of a file, or come out of its tiles.
     /// </summary>
     internal const ulong ScanBudget = 20 * MagickImageDecoder.PixelBudget;
 
@@ -69,7 +69,7 @@ internal static class ImageCompleteness
 
     /// <summary>
     /// Checks where the tiles end, not the strips: a strip that is cut short makes libtiff fail, a tile only comes out black.
-    /// Checks how much there is to go through in both, because strips or tiles can share their bytes.
+    /// Checks how much there is to go through in both, because strips or tiles can share their bytes and a tile can be far larger than the picture.
     /// </summary>
     /// <param name="tiff">The whole file.</param>
     /// <exception cref="IncompleteImageException">A tile's data ends after the file does.</exception>

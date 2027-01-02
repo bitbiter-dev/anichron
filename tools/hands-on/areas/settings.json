@@ -118,7 +118,7 @@
       "devices": ["iphone-safari", "iphone-app"],
       "refs": ["#587", "#1007"],
       "checks": [
-        { "id": "settings.overscroll", "see": "The faint backdrop stays behind the page, never a gap of plain colour." }
+        { "id": "settings.overscroll", "see": "The faint backdrop stays behind the page and fades in from plain at the top, with no line below the status bar." }
       ]
     },
     {
@@ -179,12 +179,13 @@
       ]
     },
     {
-      "do": "Go to Glass's Blur and Opacity, and swipe up and down on each.",
+      "do": "Go to Glass's Blur and Opacity, swipe up and down on each, then close the tab and open Settings in a new one.",
       "devices": ["iphone-safari"],
-      "refs": ["#970"],
+      "refs": ["#970", "#1554"],
       "checks": [
         { "id": "settings.screen-reader-slider", "see": "Each reads as a slider with its label and value.", "needs": "screen-reader" },
-        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" }
+        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" },
+        { "id": "settings.screen-reader-slider-kept", "see": "Each still has the value it was left at.", "needs": "screen-reader" }
       ]
     },
     {

@@ -39,7 +39,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own. Safari doesn't support that query, so on an iPhone only Glass's sliders make the glass solid.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
-- `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`); accent text on it is `accent-on-backdrop`.
+- `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`). It starts plain, so no edge shows where it meets the status bar; accent text on it is `accent-on-backdrop`.
 - `bubble` is the solid fill of a speech bubble or a popover over the page (`InfoButton.tsx`, the account dialog), with `--shadow-bubble`.
 - `no-scrollbar` hides a row's scroll bar; Shift and the wheel still scroll it sideways. `photo-scrim` and `photo-caption` keep white text readable on a photo.
 
@@ -58,22 +58,23 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the forced password change stay outside it.
 
 - **Every screen** has the bottom bar: a floating glass pill on `env(safe-area-inset-bottom)`, or just above the edge without one (the viewport extends under the safe areas, `index.html`), as wide as its equal icon-only tabs (links named by their labels, marked with `aria-current`), centred on the screen. Its items are listed once, in `bar-items.ts`; Admin shows only to an admin.
-- **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, glides into the bar's place while it hides, with the bar's duration, and reserves its height at the end of the page.
-- **Hiding:** `use-hides-on-scroll.ts` hides the bar past a short scroll down and shows it on any scroll up, at the top, on a page that cannot scroll, and when focus enters it.
-- **Every screen below Home but Settings and the admin hub** has the top bar, holding its title unless the screen draws its own. A screen with a parent (from `staticData.screen` in `router.tsx`) shows a round return button in the bar's slot, not a top-bar back control.
+- **The bottom bar's space is its own:** nothing floats on it. A screen's floating actions go in an `ActionBar` (`ActionBar.tsx`): it sits at `--above-bottom-bar` (`above-bottom-bar`, `src/app/bars.css`), a gap above the bar, and reserves its height at the end of the page.
+- **It never hides or moves on scroll,** so what floats above it stays put too. The page doesn't bounce at its ends (`overscroll-behavior-y`, `base.css`): iOS carries fixed and sticky bars along with a bounce.
+- **The top bar** shows only on a screen whose `staticData.screen` has a `title`, which it holds. A `screen` without one, Home's included, has just a plain strip behind the status bar (`StatusStrip.tsx`), so no picture runs under the clock.
+- **The return button:** a screen with a parent (from `staticData.screen` in `router.tsx`) shows it, round, in the bar's slot, not as a top-bar back control.
 - A bottom bar destination has no parent.
 - **The bar's slot** (`bar-slot.ts`): the return button, or what a route names as `staticData.slot`. Settings names `account`: a round button (`AccountButton.tsx`) opening a bottom dialog with Change password and Sign out.
 - On the narrowest screens, a zoomed phone's included, the tabs narrow, so three tabs still clear the slot (`--tab-width`, `bars.css`).
 - **At a page zoom of 200%** a phone is narrower than the `zoomed` breakpoint (`tokens.css`): a row whose labels no longer fit drops its padding, wraps or stacks (`max-zoomed:`).
 - **The slot's place** (`slot-row`, `bars.css`): the right end of a row capped beside the pill, on a phone at the screen's right edge. Where the centred pill would come within the floating gap of the slot, it sits at the row's left end instead, gliding between the two (`slot-row-pill`).
-- **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`), and the top bar shows none. Settings and the admin hub are hub pages (`HubPage.tsx`): a screen-reader-only `h1` over the backdrop, under a `Headline`, the greeting or the library's size.
+- **Titles in the page:** a screen whose `staticData.screen` has no `title` draws its own (`ListTitle.tsx`). Settings and the admin hub are hub pages (`HubPage.tsx`): a screen-reader-only `h1` over the backdrop, under a `Headline`, the greeting or the library's size.
 - **The lit tab** (`lit-tab.ts`): the nearest bottom bar destination up the screen's chain of parents, the screen itself included, sits on the knob and is marked as the current page.
-  - A route with no screen names its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.
+  - A route whose screen names no parent can name its tab as `staticData.area` (the story); any other route lights its own path when that is a tab, and none otherwise.
 - **The knob** (`shared/ui/knob-place.ts`, drawn by `Pill`): one element behind the tabs, under the lit one, absent when none is lit. It slides over `--duration-base`, so it jumps under reduced motion. It is a neutral tint (`knob`); every tab's icon is `fg`, and the knob alone marks the place.
   - The segmented control's knob is placed the same way: a raised neutral (`segment`) on the sunken track, its word semibold in `fg`.
   - A sideways drag on the bottom bar's pill (`src/app/tab-swipe.ts`) moves it with the finger. The release settles it under the nearest tab, or the next one on a flick, and goes there as a tap would.
 - **The top bar's look:** flat and full-width, fixed with its height kept in the flow, running up under the status bar. At rest it is the page colour, like the `theme-color`; once content scrolls under it (`use-scrolled.ts`), it is nearly solid glass (`glass-bar`, `--glass-bar-opacity`).
-- **Selection controls** (`SelectControls.tsx`): text buttons at the right of a row right above the thumbnails, not in the top bar; in Hidden the row lies over the first section heading's line. While selecting it stays under the top bar (`--select-row-top`, `bars.css`) on the page colour, which covers that heading, still read by a screen reader, and the thumbnails passing below.
+- **Selection controls** (`SelectControls.tsx`): text buttons at the right of a row right above the thumbnails; in Hidden the row lies over the first section heading's line. While selecting it sticks at the top, below the status bar (`--select-row-top`, `bars.css`), on the page colour, which covers that heading, still read by a screen reader, and the thumbnails passing below.
   - Over a list the selection emptied, the row holds only Cancel.
 - **Back rule** (`back.ts`): when the previous history entry is the parent, back goes back in history; otherwise it goes to the screen's first entry and replaces that with the parent. So the return button, Android's back button and Safari's edge swipe agree.
   - Entries with one pathname are one screen.
@@ -184,8 +185,9 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 - List titles (`ListTitle.tsx`): the `h1`, an info button and the count at the end. An empty list says so alone, centred (`EmptyList.tsx`).
 - Action failures (`actionFailure`, `src/shared/messages.ts`): a failed action's message, keyed like a form's: the screen's own `ErrorCode` map, the shared one, then the screen's fallback.
 - Switches (`Switch.tsx`): a row with its label and a track, controlled: it shows the value its caller passes and only reports a flip.
-- Sliders (`Slider.tsx`): a labelled React Aria slider with its value beside the label, controlled: it reports every step and, apart, the release.
-  - A pointer moves it only by a sideways drag of its thumb (`use-thumb-drag.ts`); the track takes none, and a swipe up or down scrolls the page. A drag the browser cancels goes back to where it began. The keys and screen readers go through React Aria's input.
+- Sliders (`Slider.tsx`): a labelled React Aria slider with its value beside the label, controlled: it reports every step and, apart, the release or the cancel.
+  - A pointer moves it only by a sideways drag of its thumb (`use-thumb-drag.ts`); the track takes none, and a swipe up or down scrolls the page. A drag the browser cancels goes back to where it began, and its caller saves nothing.
+  - The keys and screen readers go through React Aria's input, and each step ends as a release does (`endsEachInputChange` in `slider-values.ts` for a screen reader's, which presses no key).
 - The glass preview (`GlassPreview.tsx`): the pill, its knob and a toast over a bundled sample picture, in the live glass.
 - Skeletons (`Skeleton.tsx`): an `aria-hidden` block in the `skeleton` colour. A screen composes its own skeleton beside the view it stands in for, and marks the region it fills `aria-busy`.
 - Each component ships with its first caller.

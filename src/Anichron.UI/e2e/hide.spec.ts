@@ -223,12 +223,18 @@ test('a selection started by a long press and ended by going back or by the retu
 
     await expect(control(text('cancel'))).toBeInViewport({ ratio: 1 });
     await expect(control(text('select.selectAll'))).toBeInViewport({ ratio: 1 });
-    const topBar = page.getByRole('banner');
-    for (const name of [text('cancel'), text('select.selectAll')]) {
-      const gap = await gapBetween(topBar, control(name));
-      expect(gap).toBeGreaterThanOrEqual(0);
-      expect(gap).toBeLessThan((await edgesOf(control(name))).height);
-    }
+    await expect(page.getByRole('banner')).toHaveCount(0);
+    for (const name of [text('cancel'), text('select.selectAll')])
+      expect((await edgesOf(control(name))).top).toBeCloseTo(0, 0);
+    await expect(page.getByRole('button', { name: text('shell.back') })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(tabPill(page)).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        gapBetween(selectionBar(page), page.getByRole('button', { name: text('shell.back') })),
+      )
+      .toBeCloseTo(floatingGap, 0);
     expect(await scrollY()).toBe(scrolled);
     await expectAccessible(page);
 

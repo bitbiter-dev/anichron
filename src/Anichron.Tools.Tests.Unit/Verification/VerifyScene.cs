@@ -13,6 +13,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     private readonly Timeline timeline = new();
     private readonly GitRepositories repositories;
     private readonly CheckProcesses processes;
+    private readonly SaidLines said = new() { NewLine = "\n" };
 
     private VerifyScene(GitRepositories repositories)
     {
@@ -35,7 +36,7 @@ internal sealed class VerifyScene : IAsyncDisposable
     /// <summary>The checks, by command line, that run until the test ends them.</summary>
     private Dictionary<string, HeldCheck> Held { get; } = [];
 
-    public StringWriter Output { get; } = new() { NewLine = "\n" };
+    public StringWriter Output => said;
 
     public StringWriter Log { get; } = new() { NewLine = "\n" };
 
@@ -82,6 +83,10 @@ internal sealed class VerifyScene : IAsyncDisposable
 
     /// <summary>Starts a whole run, which goes on while the test holds its checks.</summary>
     public Task<int> StartAsync() => Task.Run(() => VerifyAsync(), CancellationToken.None).WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
+
+    /// <summary>Waits until the run has said a line, or returns at once if it has.</summary>
+    /// <param name="start">What the line starts with.</param>
+    public Task SaysAsync(string start) => said.UntilAsync(start).WaitAsync(Timeline.DefaultSilenceLimit, TestContext.Current.CancellationToken);
 
     /// <summary>Moves the clock on, as a check that takes time does.</summary>
     /// <param name="seconds">How long.</param>
@@ -156,7 +161,7 @@ internal sealed class VerifyScene : IAsyncDisposable
         if (Held.TryGetValue(line, out var held))
             return await held.RunAsync(output, ct);
         var result = Answer(fileName, line);
-        await TextWriter.Synchronized(output).WriteAsync(result.StandardOutput.AsMemory(), ct);
+        await TextWriter.Synchronized(output).WriteAsync(result.StandardOutput.AsMemory(), CancellationToken.None);
         return result.ExitCode;
     }
 
@@ -183,6 +188,36 @@ internal sealed class VerifyScene : IAsyncDisposable
     }
 
     public static Func<ProcessResult> Missing => () => throw new Win32Exception(2);
+
+    private sealed class SaidLines : StringWriter
+    {
+        private readonly Lock gate = new();
+        private readonly List<string> lines = [];
+        private readonly List<(string Start, TaskCompletionSource Reached)> awaited = [];
+
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            lock (gate)
+            {
+                lines.Add(value ?? "");
+                foreach (var (_, reached) in awaited.Where(wait => lines[^1].StartsWith(wait.Start, StringComparison.Ordinal)))
+                    reached.TrySetResult();
+            }
+        }
+
+        public Task UntilAsync(string start)
+        {
+            lock (gate)
+            {
+                if (lines.Exists(line => line.StartsWith(start, StringComparison.Ordinal)))
+                    return Task.CompletedTask;
+                var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                awaited.Add((start, reached));
+                return reached.Task;
+            }
+        }
+    }
 
     private sealed class Terminal(VerifyScene scene) : TextWriter
     {
