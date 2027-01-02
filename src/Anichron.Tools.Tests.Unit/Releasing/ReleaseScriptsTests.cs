@@ -75,6 +75,15 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
         output.ToString().Should().Be("shown\n");
     }
 
+    [Fact]
+    public async Task TheScenarios_DoNotRunWithoutBothImages()
+    {
+        await FluentActions.Awaiting(() => scripts.CheckScenariosAsync(new PublishedImages("sha-abc", "mira/anichron-api@sha256:1"), Ct))
+            .Should().ThrowAsync<InvalidOperationException>();
+
+        runner.Calls.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(0, true)]
     [InlineData(1, false)]
