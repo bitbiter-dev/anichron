@@ -27,7 +27,9 @@ internal sealed record ReviewedChange(IReadOnlyList<ListedCommit> Commits, IRead
 /// <param name="log">Where git's and the scripts' messages go.</param>
 internal sealed class GitCli(IProcessRunner runner, string workingDirectory, TextWriter log)
 {
-    private const string originMaster = "origin/master";
+    /// <summary>What names the master this checkout last fetched.</summary>
+    public const string OriginMaster = "origin/master";
+
     private string? root;
 
     public async Task<string> TopLevelAsync(CancellationToken ct)
@@ -104,7 +106,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
     public async Task<int?> CommitsBehindMasterAsync(string revision, CancellationToken ct)
     {
-        var result = await GitAsync(["rev-list", "--count", $"{revision}..{originMaster}"], ct);
+        var result = await GitAsync(["rev-list", "--count", $"{revision}..{OriginMaster}"], ct);
         return result.ExitCode == 0 && int.TryParse(result.StandardOutput, CultureInfo.InvariantCulture, out var count) ? count : null;
     }
 
@@ -194,7 +196,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
     public async Task<bool> MergeMasterAsync(CancellationToken ct)
     {
-        if (await ShownAsync(["merge", "--quiet", "--no-edit", originMaster], ct))
+        if (await ShownAsync(["merge", "--quiet", "--no-edit", OriginMaster], ct))
             return true;
         await GitAsync(["merge", "--abort"], CancellationToken.None);
         return false;
@@ -203,7 +205,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     public async Task<bool> MergesReviewedAsync(CancellationToken ct)
     {
         var top = await TopLevelAsync(ct);
-        return await ShownAsync(await runner.RunAsync(Path.Combine(top, "scripts", "merge-review.sh"), ["--check", originMaster], top, ct));
+        return await ShownAsync(await runner.RunAsync(Path.Combine(top, "scripts", "merge-review.sh"), ["--check", OriginMaster], top, ct));
     }
 
     public async Task<string?> RemoteHeadAsync(string branch, CancellationToken ct)
@@ -217,13 +219,13 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <summary>Whether <paramref name="sha"/> is on origin/master.</summary>
     /// <param name="sha">The commit.</param>
     /// <param name="ct">A signal.</param>
-    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, originMaster, ct);
+    public Task<bool> IsOnMasterAsync(string sha, CancellationToken ct) => IsAncestorAsync(sha, OriginMaster, ct);
 
     /// <summary>origin/master's last commits, newest first.</summary>
     /// <param name="count">At most how many.</param>
     /// <param name="ct">A signal.</param>
     public Task<IReadOnlyList<ListedCommit>> MasterCommitsAsync(int count, CancellationToken ct)
-        => CommitsAsync(["--first-parent", $"--max-count={count.ToString(CultureInfo.InvariantCulture)}", originMaster], ct);
+        => CommitsAsync(["--first-parent", $"--max-count={count.ToString(CultureInfo.InvariantCulture)}", OriginMaster], ct);
 
     /// <summary>origin's tags that match <paramref name="pattern"/>, each with the commit it tags.</summary>
     /// <param name="pattern">Such as <c>v*</c>.</param>
@@ -330,7 +332,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <exception cref="MergeReviewException">The script failed, after showing why.</exception>
     public async Task<ReviewedChange> ChangeSinceAsync(string sha, CancellationToken ct)
     {
-        var commits = await CommitsAsync(["--reverse", "--no-merges", $"{sha}..HEAD", "--not", originMaster], ct);
+        var commits = await CommitsAsync(["--reverse", "--no-merges", $"{sha}..HEAD", "--not", OriginMaster], ct);
         var script = Path.Combine(await MainCheckoutAsync(ct), "scripts", "merge-review.sh");
         var review = await runner.RunAsync(script, ["--resolved", sha], await TopLevelAsync(ct), ct);
         await log.WriteAsync(review.StandardError.AsMemory(), ct);

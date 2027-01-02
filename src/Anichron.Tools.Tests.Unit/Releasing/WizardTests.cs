@@ -370,6 +370,36 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task TheFirstBeta_IsRefused_WhileABlockingHandsOnCheckIsOpen()
+    {
+        repository.OpenChecks[Sha(2)] = "0 of 1 passed.\n";
+
+        (await RunAsync(SecondVersion, Preselected)).Should().Be(1);
+
+        output.Should().EndWith(
+            $"""
+            Checking whether v1.0.0-beta.1 can be released:
+              - not every blocking hands-on check has passed on every device (below)
+
+            0 of 1 passed.
+
+            release-wizard: v1.0.0-beta.1 can't be released yet (above). Solve that and run this again, or close {Url} to give it up
+
+            """);
+        repository.Changes.Should().Equal("open Release v1.0.0-beta.1");
+    }
+
+    [Fact]
+    public async Task AnotherRelease_NeedsNoHandsOnStatus()
+    {
+        repository.OpenChecks[Sha(2)] = "0 of 1 passed.\n";
+
+        await RunAsync(FirstVersion, Preselected);
+
+        output.Should().Contain("version is free\n").And.NotContain("blocking hands-on check has");
+    }
+
+    [Fact]
     public async Task OpenGateIssues_AreListed_AndTakeAReason_KeptInTheIssue()
     {
         repository.OpenIssues["alpha"] = [new(12, "Broken door"), new(13, "Loose hinge")];

@@ -19,7 +19,7 @@
       "do": "On scratch's screen, swipe the folder left slowly, by a flick, and by a flick that stops before letting go.",
       "setup": [["scratch-folder"]],
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#1011", "#1076", "#1282"],
+      "refs": ["#1011", "#1076", "#1282", "#1516"],
       "checks": [
         { "id": "admin.swipe-settles", "see": "It follows the finger and settles open past half or on a flick, and shut otherwise." },
         { "id": "admin.swipe-stopped-flick", "see": "The flick that stops before letting go leaves it shut." },

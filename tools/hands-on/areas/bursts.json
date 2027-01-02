@@ -17,7 +17,7 @@
     {
       "do": "In the `burst` case's day, tap the burst's pill and swipe through the frames.",
       "checks": [
-        { "id": "bursts.frames-dots-stay", "see": "The dots stay put while the picture moves, the lit one changing as a swipe is let go.", "refs": ["#756", "#964"] }
+        { "id": "bursts.frames-dots-stay", "see": "The dots stay put while the picture moves, the lit one changing as a swipe is let go.", "refs": ["#756", "#964", "#1527"] }
       ]
     },
     {
@@ -46,7 +46,7 @@
     },
     {
       "do": "Drag a burst's frames down and let go.",
-      "refs": ["#756"],
+      "refs": ["#756", "#1526"],
       "checks": [
         { "id": "bursts.pull-down-shows-story", "see": "The story shows behind the frames, never black." },
         { "id": "bursts.pull-down-closes", "see": "Letting go closes the frames." }

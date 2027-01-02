@@ -42,9 +42,12 @@ internal sealed class Prerequisites(Prompts prompts, ReleaseSeams seams)
         var answer = await seams.Scripts.ImagesAsync(commit, release.Record.Version().Images, ct);
         if (answer.Images is null)
             problems.Add(answer.Problem);
+        var open = release.Record.Version().IsFirstBeta ? await seams.Scripts.OpenChecksAsync(commit, ct) : null;
+        if (open is not null)
+            problems.Add("not every blocking hands-on check has passed on every device (below)");
         if (problems.Count > 0 || answer.Images is not { } images)
         {
-            await prompts.SayAsync(string.Concat(problems.Select(problem => $"  - {seams.Ink.Error(problem)}\n")));
+            await prompts.SayAsync(string.Concat(problems.Select(problem => $"  - {seams.Ink.Error(problem)}\n")) + (open is null ? "" : $"\n{open}\n"));
             throw new ToolStopException($"{tag} can't be released yet (above). Solve that and run this again, or close {release.Url} to give it up");
         }
 

@@ -109,6 +109,9 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
     /// <summary>The commits each revision has.</summary>
     public Dictionary<string, string[]> Commits { get; } = [];
 
+    /// <summary>The checks' files each revision has.</summary>
+    public Dictionary<string, CommittedChecks> Checks { get; } = [];
+
     /// <summary>Runs as a fetch, which may ask at the terminal, does.</summary>
     public Action OnFetch { get; set; } = () => { };
 
@@ -132,6 +135,13 @@ internal sealed class FakeHandsOnGit : IHandsOnGit
         await Task.Yield();
         Calls.Add($"has {revision} {commit}");
         return Commits.TryGetValue(revision, out var commits) && commits.Contains(commit);
+    }
+
+    public async Task<CommittedChecks?> ChecksAtAsync(string revision, CancellationToken ct)
+    {
+        await Task.Yield();
+        Calls.Add($"checks {revision}");
+        return Checks.GetValueOrDefault(revision);
     }
 }
 

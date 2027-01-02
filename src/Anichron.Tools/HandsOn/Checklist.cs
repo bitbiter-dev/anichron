@@ -4,7 +4,12 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="Devices">The devices, in the index's order.</param>
 /// <param name="Conditions">The device conditions, in the index's order.</param>
 /// <param name="Areas">The areas, in the index's order.</param>
-internal sealed record Checklist(IReadOnlyList<Device> Devices, IReadOnlyList<Condition> Conditions, IReadOnlyList<Area> Areas);
+internal sealed record Checklist(IReadOnlyList<Device> Devices, IReadOnlyList<Condition> Conditions, IReadOnlyList<Area> Areas)
+{
+    public IEnumerable<Check> Checks => Areas.SelectMany(area => area.Checks);
+
+    public Check? Find(string checkId) => Checks.FirstOrDefault(check => check.Id == checkId);
+}
 
 internal sealed record Device(string Id, string Name);
 
@@ -69,6 +74,14 @@ internal sealed record Check(string Id, string Do, string See, bool Blocking)
 
     /// <summary>It names why it can't be made fast, and is never asked.</summary>
     public bool NotCovered { get; init; }
+
+    /// <summary>Whether a device is asked it.</summary>
+    /// <param name="deviceId">The device.</param>
+    public bool IsAskedOn(string deviceId) => !NotCovered && Devices.Contains(deviceId);
+
+    /// <summary>Whether it must pass on a device before the beta.</summary>
+    /// <param name="deviceId">The device.</param>
+    public bool IsBlockingOn(string deviceId) => Blocking && IsAskedOn(deviceId);
 
     /// <summary>The finding it asks again; <c>null</c> on a run's own check.</summary>
     public SortedFinding? Verifies { get; init; }

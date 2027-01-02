@@ -33,7 +33,7 @@
     },
     {
       "do": "In Hidden's viewer, drag a memory with one finger and touch and swipe with a second one meanwhile.",
-      "refs": ["#613", "#1362"],
+      "refs": ["#613", "#1362", "#1527"],
       "checks": [
         { "id": "hidden-removed.viewer-second-finger", "see": "The second finger does nothing." }
       ]

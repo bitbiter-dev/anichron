@@ -243,6 +243,10 @@ internal sealed class RunReport(string path, JsonObject document)
 
     public JsonNode? Build => document["build"];
 
+    /// <summary>The build a result was answered on: its own, <c>null</c> when that was unreadable, or the report's when it records none.</summary>
+    /// <param name="result">One of its results.</param>
+    public JsonNode? BuildOf(Result result) => result.Json.ContainsKey("build") ? result.Build : Build;
+
     public bool IsFinished => document["finished"] is not null;
 
     public IEnumerable<Result> Results => ResultArray.Select(result => new Result(result!.AsObject()));

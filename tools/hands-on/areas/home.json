@@ -47,7 +47,7 @@
       "refs": ["#1361"],
       "checks": [
         { "id": "home.two-fingers-first", "see": "Only the first day pressed opens." },
-        { "id": "home.two-fingers-no-ring", "see": "No ring shows in its story, nor after a hold or two fingers on its tap zones." }
+        { "id": "home.two-fingers-no-ring", "see": "No ring shows in its story, nor after a hold or two fingers on its tap zones.", "refs": ["#1361", "#1532"] }
       ]
     },
     {

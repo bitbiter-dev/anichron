@@ -26,7 +26,7 @@
     },
     {
       "do": "Hold a photo in a story, then release it, and do the same with a burst's cover in the story.",
-      "refs": ["#535", "#626"],
+      "refs": ["#535", "#626", "#1527"],
       "checks": [
         { "id": "story.hold-pauses", "see": "While held it pauses and the controls hide." },
         { "id": "story.hold-no-menu", "see": "No callout, text selection or system menu shows." },
@@ -70,7 +70,7 @@
     },
     {
       "do": "In a burst's frames, drag one a little and rest there, tap, hold and swipe with a second finger, then lift the first and tap.",
-      "refs": ["#1362"],
+      "refs": ["#1362", "#1527"],
       "checks": [
         { "id": "story.second-finger-frames", "see": "The second finger does nothing, and the tap after the first is lifted works." }
       ]

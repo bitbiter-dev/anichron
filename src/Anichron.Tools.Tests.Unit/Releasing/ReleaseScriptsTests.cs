@@ -62,6 +62,29 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(0, null)]
+    [InlineData(3, "1 of 2 passed.\n")]
+    public async Task OpenChecks_AreTheHandsOnStatus_UnlessAllPassed(int exitCode, string? open)
+    {
+        answer = new ProcessResult(exitCode, "1 of 2 passed.\n", "");
+
+        (await scripts.OpenChecksAsync("abc", Ct)).Should().Be(open);
+
+        runner.Calls.Should().ContainSingle().Which.Line.Should().Be("/repo/scripts/hands-on.sh status abc");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AHandsOnStatusThatFails_Stops(int exitCode)
+    {
+        answer = new ProcessResult(exitCode, "", "git has no commit abc\n");
+
+        await FluentActions.Awaiting(() => scripts.OpenChecksAsync("abc", Ct))
+            .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/hands-on.sh status failed: git has no commit abc");
+    }
+
+    [Theory]
     [InlineData(0, true)]
     [InlineData(1, false)]
     public async Task TheStackAndTheSignature_ShowWhatTheirScriptsPrint(int exitCode, bool succeeded)

@@ -137,6 +137,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 | sw-fallback-rule | Changes the server's fallback rule or `src/app/app-shell.ts` routing | The other half of the pair | `docs/architecture/ui-serving.md`, "Service worker" | diff |
 | look-confirmed | Changes a look the design page shows, a new base component included | The maintainer's current `## Look` PR comment | `docs/architecture/ui-design-system.md`, "Reviewing the look" | judgement |
 | ui-behaviour-covered | Changes UI behaviour, or adds a hands-on check | What covers each changed behaviour and its feature's main path, and no added check for what a test can read | `tools/hands-on/README.md`, "A test or a check" | judgement |
+| hands-on-outdated | Changes what a hands-on check looks at, in the UI or behind it | The number added to the `refs` of each such check, or that no check looks at the change | `tools/hands-on/README.md`, "An outdated answer" | judgement |
 
 ### Feature documentation
 

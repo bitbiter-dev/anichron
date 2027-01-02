@@ -29,6 +29,14 @@ internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWri
             : throw new ToolStopException($"scripts/hands-on.sh floor failed: {result.StandardError.TrimEnd()}");
     }
 
+    public async Task<string?> OpenChecksAsync(string commit, CancellationToken ct)
+        => await runner.RunAsync(Script("hands-on.sh"), ["status", commit], root, ct) switch
+        {
+            { ExitCode: 0 } => null,
+            { ExitCode: 3 } open => open.StandardOutput,
+            var failed => throw new ToolStopException($"scripts/hands-on.sh status failed: {failed.StandardError.TrimEnd()}"),
+        };
+
     public Task<bool> StartStackAsync(string imageTag, CancellationToken ct) => ShownAsync("release-stack.sh", ["start", imageTag], ct);
 
     public Task<bool> StopStackAsync(CancellationToken ct) => ShownAsync("release-stack.sh", ["stop"], ct);
