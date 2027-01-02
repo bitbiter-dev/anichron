@@ -23,6 +23,9 @@
 #   - every project that opts out of IsMutationTarget has a `!**/<Name>/**`
 #     entry in that list, and every such whole-project entry names a project
 #     that opts out (scripts/mutation-targets.sh);
+#   - no project that ships is mutated weekly only (IsMutatedWeeklyOnly, ADR
+#     0028): one with a Dockerfile, or one such a project references, directly
+#     or not;
 #   - no workflow, script or C# of src/Anichron.Tools but its
 #     Stryker/ProjectReports.cs spells a project report's artifact name
 #     (mutation-part-); the rest take it from the plan's `artifact` or
@@ -42,11 +45,12 @@ if [ ! -r "$config" ] || [ -z "$adr" ]; then
   exit 2
 fi
 
-if ! kinds=$("$here/mutation-targets.sh" --kinds "$root/src"); then
+if ! kinds=$("$here/mutation-targets.sh" "$root/src"); then
   echo "cannot list the mutation target projects under $root/src" >&2
   exit 2
 fi
-targets=$(sed -n 's/^target //p' <<<"$kinds")
+weekly=$(sed -n 's/^weekly //p' <<<"$kinds")
+targets=$(sed -nE 's/^(target|weekly) //p' <<<"$kinds")
 opted_out=$(sed -n 's/^opted-out //p' <<<"$kinds")
 
 violations=()
@@ -144,6 +148,31 @@ while IFS= read -r project; do
   grep -qxF -- "${project%%/*}" <<<"$whole_projects" \
     && violations+=("stryker-config.json excludes all of ${project%%/*}, a mutation target; set IsMutationTarget to false in $project instead")
 done <<<"$targets"
+
+shipped=()
+pending=()
+for dockerfile in "$root"/src/*/Dockerfile; do
+  [ ! -e "$dockerfile" ] || pending+=("$(basename "$(dirname "$dockerfile")")")
+done
+while [ "${#pending[@]}" -gt 0 ]; do
+  folder="${pending[0]}"
+  pending=("${pending[@]:1}")
+  [[ " ${shipped[*]} " != *" $folder "* ]] || continue
+  shipped+=("$folder")
+  while IFS= read -r reference; do
+    pending+=("$reference")
+  done < <(grep -ohE '<ProjectReference[^>]*Include="[^"]+"' "$root/src/$folder"/*.csproj 2>/dev/null \
+    | sed -E 's/.*Include="([^"]*[\\/])?([^\\/"]+)\.csproj"$/\2/')
+done
+
+while IFS= read -r project; do
+  [ -n "$project" ] || continue
+  if [ "${#shipped[@]}" -eq 0 ]; then
+    violations+=("$project is mutated weekly only, but no src/*/Dockerfile tells which projects ship")
+  elif [[ " ${shipped[*]} " == *" ${project%%/*} "* ]]; then
+    violations+=("$project ships, so every change to it is mutated; remove its IsMutatedWeeklyOnly")
+  fi
+done <<<"$weekly"
 
 while IFS= read -r file; do
   [ -n "$file" ] || continue

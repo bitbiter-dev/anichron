@@ -260,6 +260,17 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AWeeklySweep_IsRecordedWithItsReason()
+    {
+        await ws.AddToolingAsync();
+
+        await ws.RunAsync("--weekly");
+
+        ws.Recorded.Run.Steps.Select(step => (step.Project, step.Kind, step.Whole)).Should().Equal(
+            ("Tooling", "unit tests", null), ("Tooling", "mutation", "asked for with --weekly"));
+    }
+
+    [Fact]
     public async Task TheFullSweep_NeedsNoMergeBase()
     {
         (await ws.RunAsync("--all")).ExitCode.Should().Be(0);

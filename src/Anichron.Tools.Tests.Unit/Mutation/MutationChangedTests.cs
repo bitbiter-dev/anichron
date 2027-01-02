@@ -487,6 +487,157 @@ public sealed class MutationChangedTests : IAsyncLifetime
         ws.TargetListings.Should().Be(1);
     }
 
+    // Weekly-only projects
+
+    [Theory]
+    [InlineData("Tooling/Hammer.cs")]
+    [InlineData("Tooling/Tooling.csproj")]
+    [InlineData("Tooling/packages.lock.json")]
+    [InlineData("Tooling.Tests.Unit/HammerTests.cs")]
+    [InlineData("Tooling.Tests.Unit/OrphanTests.cs")]
+    [InlineData("Tooling.Tests.Unit/Fakes.cs")]
+    [InlineData("Tooling.Tests.Unit/packages.lock.json")]
+    [InlineData("UI/tooling.json")]
+    public async Task AChangeToAWeeklyOnlyProject_PlansNothing_AndSaysWhy(string path)
+    {
+        await ws.AddToolingAsync();
+        await EditAsync(path, "<Project />");
+
+        var plan = await ws.PlanAsync();
+        var run = await ws.RunAsync("--base", "base");
+
+        plan.Output.Should().Be(nothing + "\n");
+        plan.Error.Should().Be($"{MutationWorkspace.LeftOut}{path}\nnothing to mutate under src/ since base\n");
+        run.Should().Be(new Outcome(0, plan.Error, ""));
+        ws.Runs.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Tooling/Hammer.cs")]
+    [InlineData("Tooling.Tests.Unit/OrphanTests.cs")]
+    public async Task ADeletedFileOfAWeeklyOnlyProject_PlansNothing_AndIsNamed(string path)
+    {
+        await ws.AddToolingAsync();
+        ws.Delete($"src/{path}");
+
+        var plan = await ws.PlanAsync();
+
+        plan.Output.Should().Be(nothing + "\n");
+        plan.Error.Should().StartWith(MutationWorkspace.LeftOut + path + "\n");
+    }
+
+    [Fact]
+    public async Task AChangeToAWeeklyOnlyProjectAndAnother_MutatesOnlyTheOther()
+    {
+        await ws.AddToolingAsync();
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("Tooling/Hammer.cs", "class Hammer { int h; }");
+        await EditAsync("Tooling/Anvil.cs", "class Anvil {}");
+
+        var plan = await ws.PlanAsync();
+
+        plan.Output.TrimEnd('\n').Should().Be(Changed(Scoped("App", "App/Foo.cs")));
+        plan.Error.Should().Be(MutationWorkspace.LeftOut + "Tooling/Anvil.cs Tooling/Hammer.cs\n");
+    }
+
+    [Fact]
+    public async Task AChangeThatRunsEveryTarget_LeavesOutTheWeeklyOnlyOnes()
+    {
+        await ws.AddToolingAsync();
+        await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
+
+        var plan = await ws.PlanAsync();
+
+        plan.Output.TrimEnd('\n').Should().Be(Full("changed outside every mutation target project: Lib/Kit.cs"));
+        plan.Error.Should().Be(
+            "running every mutation target project but the weekly-only ones: changed outside every mutation target project: Lib/Kit.cs\n");
+    }
+
+    [Fact]
+    public async Task EveryOtherTargetRunWhole_IsTheFullScope()
+    {
+        await ws.AddToolingAsync();
+        foreach (var project in (string[])["App", "Other", "Third"])
+            await EditAsync($"{project}/notes.md", "x");
+
+        (await PlannedAsync()).Should().StartWith("""{"scope":"full",""");
+    }
+
+    [Fact]
+    public async Task ASourceFileOfAWeeklyOnlyProjectPassedByHand_IsMutatedBesideTheChanges()
+    {
+        await ws.AddToolingAsync();
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        await EditAsync("Tooling/Hammer.cs", "class Hammer { int h; }");
+        await EditAsync("Tooling.Tests.Unit/HammerTests.cs", "class HammerTests {}");
+
+        var outcome = await ws.RunAsync("--base", "base", "Tooling/Hammer.cs");
+
+        outcome.Output.Should().StartWith(MutationWorkspace.LeftOut + "Tooling.Tests.Unit/HammerTests.cs\n");
+        StrykerRuns.Select(run => string.Join(' ', run.Arguments!.Take(4))).Should().Equal(
+            "--project App.csproj -m **/App/Foo.cs", "--project Tooling.csproj -m **/Tooling/Hammer.cs");
+        ws.Runs.Take(2).Should().Equal(UnitTestsOf("App"), UnitTestsOf("Tooling"));
+    }
+
+    [Fact]
+    public async Task ASourceFileOfAWeeklyOnlyProjectPassedByHand_RunsItsProjectToo_WhenEveryTargetRuns()
+    {
+        await ws.AddToolingAsync();
+        await EditAsync("Lib/Kit.cs", "class Kit { int k; }");
+
+        var outcome = await ws.PrintAsync("Tooling/Hammer.cs");
+
+        outcome.Error.Should().StartWith("running every mutation target project: ");
+        outcome.Lines.Where(line => line.EndsWith(".csproj", StringComparison.Ordinal))
+            .Should().Equal("App.csproj", "Other.csproj", "Third.csproj", "Tooling.csproj");
+    }
+
+    [Fact]
+    public async Task Weekly_RunsTheWeeklyOnlyProjectsWhole_AfterTheirUnitTests()
+    {
+        await ws.AddToolingAsync();
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+
+        var outcome = await ws.RunAsync("--weekly");
+
+        outcome.ExitCode.Should().Be(0);
+        outcome.Error.Should().Be("running every weekly-only project: asked for with --weekly\n");
+        ws.Runs.Should().HaveCount(2).And.HaveElementAt(0, UnitTestsOf("Tooling"));
+        ws.Runs[1].Arguments.Should().Equal("--project", "Tooling.csproj", "-m", "!**/Migrations/**", "-m", "!**/App/Program.cs");
+    }
+
+    [Fact]
+    public async Task Weekly_WithoutAWeeklyOnlyProject_ExitsTwo()
+    {
+        var outcome = await ws.RunAsync("--weekly");
+
+        outcome.ExitCode.Should().Be(2);
+        outcome.Error.Should().Be("mutation-changed: no project is mutated weekly only\n");
+    }
+
+    [Theory]
+    [InlineData("--all")]
+    [InlineData("--print")]
+    [InlineData("--matrix")]
+    [InlineData("App/Foo.cs")]
+    public async Task Weekly_TakesOnlyABase(string argument)
+    {
+        var outcome = await ws.RunAsync("--weekly", argument);
+
+        outcome.ExitCode.Should().Be(2);
+        outcome.Error.Should().Be("mutation-changed: --weekly takes only --base\n");
+    }
+
+    [Fact]
+    public async Task All_PlansTheWeeklyOnlyProjectsToo()
+    {
+        await ws.AddToolingAsync();
+
+        const string reason = "asked for with --all";
+        (await ws.PlanAsync("--all")).Output.TrimEnd('\n').Should().Be(
+            $$"""{"scope":"full","projects":[{{Whole("App", reason)}},{{Whole("Other", reason)}},{{Whole("Third", reason)}},{{Whole("Tooling", reason)}}]}""");
+    }
+
     // The plan
 
     [Fact]

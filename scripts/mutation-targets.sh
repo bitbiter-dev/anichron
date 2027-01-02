@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Usage: scripts/mutation-targets.sh [--kinds] [src-dir]
+# Usage: scripts/mutation-targets.sh [src-dir]
 #
-# Lists the projects of <src-dir>/Anichron.slnx (default: src/) that Stryker
-# mutates, one csproj path relative to <src-dir> per line. A project is a
-# target when MSBuild evaluates IsMutationTarget to true (Directory.Build.props
-# sets it for every non-test project). --kinds also lists the non-test projects
-# that set it to false, each line `<kind> <path>`, the kind `target` or
-# `opted-out`. One MSBuild process evaluates every project.
+# Lists the non-test projects of <src-dir>/Anichron.slnx (default: src/), sorted,
+# one `<kind> <csproj path relative to src-dir>` per line, as one MSBuild process
+# evaluates them:
+#   target     Stryker mutates it for every change (IsMutationTarget, which
+#              Directory.Build.props sets for every non-test project);
+#   weekly     a target that also sets IsMutatedWeeklyOnly: only the weekly full
+#              run and a sweep someone asks for mutate it (ADR 0028);
+#   opted-out  IsMutationTarget is not true.
 #
 # Exit 0: listed (possibly nothing). Exit 2: the solution cannot be read or a
 # project cannot be evaluated.
 set -euo pipefail
 
-mode=targets
 src=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --kinds) mode=kinds; shift ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) src="$1"; shift ;;
   esac
@@ -52,7 +52,7 @@ trap 'rm -rf "$traversal"' EXIT
   </Target>
   <Target Name="MutationKind" Returns="@(MutationKind)">
     <ItemGroup>
-      <MutationKind Include="$(MSBuildProjectFullPath)" IsMutationTarget="$(IsMutationTarget)" IsTestCodeProject="$(IsTestCodeProject)" />
+      <MutationKind Include="$(MSBuildProjectFullPath)" IsMutationTarget="$(IsMutationTarget)" IsMutatedWeeklyOnly="$(IsMutatedWeeklyOnly)" IsTestCodeProject="$(IsTestCodeProject)" />
     </ItemGroup>
   </Target>
 </Project>
@@ -62,14 +62,12 @@ XML
 if ! result=$(dotnet msbuild "$traversal/kinds.proj" -t:MutationKinds -getTargetResult:MutationKinds -nologo 2>"$traversal/errors") \
   || ! kinds=$(jq -r --arg src "$src/" '.TargetResults.MutationKinds.Items[]
       | (.Identity | ltrimstr($src)) as $project
-      | if (.IsMutationTarget | ascii_downcase) == "true" then "target \($project)"
+      | if (.IsMutationTarget | ascii_downcase) == "true" then
+          (if (.IsMutatedWeeklyOnly | ascii_downcase) == "true" then "weekly" else "target" end) + " \($project)"
         elif (.IsTestCodeProject | ascii_downcase) != "true" then "opted-out \($project)"
         else empty end' <<<"$result" 2>/dev/null); then
   echo "cannot evaluate the projects of $solution: $result$(cat "$traversal/errors")" >&2
   exit 2
 fi
 
-case "$mode" in
-  targets) sed -n 's/^target //p' <<<"$kinds" | LC_ALL=C sort ;;
-  kinds) LC_ALL=C sort -k2 <<<"$kinds" | sed '/^$/d' ;;
-esac
+LC_ALL=C sort -k2 <<<"$kinds" | sed '/^$/d'

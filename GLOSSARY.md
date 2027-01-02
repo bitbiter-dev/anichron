@@ -304,6 +304,10 @@ _Avoid_: Timeout kill, slow kill
 A mutant whose run ended in an error rather than a test result (Stryker's `RuntimeError`; in the backend, a crashed test host). It may be a detection or a broken run, so the mutation gate refuses it, naming it. The backend retests it once, alone, in the same run, and one that errors again fails its project's run; in the UI a later run re-tests it instead of reusing it.
 _Avoid_: Crashed kill, runtime kill
 
+**Weekly-only project**:
+A mutation target that only the weekly full run and a sweep someone asks for mutate; a change to it starts no mutation run. Only a project that does not ship may be one.
+_Avoid_: Ungated project, excluded project
+
 **Mutation retest**:
 A local backend mutation run over only the files in which an earlier run left a mutant undetected, the source files changed since and those whose kills a changed test support file can weaken. It is not the scoped run it rests on, and its result names what it left out. An errored mutant's retest is another thing: it is part of the run that found it.
 _Avoid_: Rerun, incremental run, partial run

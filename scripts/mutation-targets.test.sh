@@ -20,6 +20,8 @@ project Alpha '<IsMutationTarget>True</IsMutationTarget>'
 project Alpha.Tests.Unit '<IsTestCodeProject>True</IsTestCodeProject>'
 project Helpers '<IsMutationTarget>false</IsMutationTarget>'
 project Unset ''
+project Tooling '<IsMutationTarget>true</IsMutationTarget><IsMutatedWeeklyOnly>True</IsMutatedWeeklyOnly>'
+project Idle '<IsMutationTarget>false</IsMutationTarget><IsMutatedWeeklyOnly>true</IsMutatedWeeklyOnly>'
 cat > "$src/Anichron.slnx" <<'XML'
 <Solution>
   <Folder Name="/Solution Items/">
@@ -30,27 +32,25 @@ cat > "$src/Anichron.slnx" <<'XML'
   <Project Path="Alpha.Tests.Unit/Alpha.Tests.Unit.csproj" />
   <Project Path="Helpers/Helpers.csproj" />
   <Project Path="Unset/Unset.csproj" />
+  <Project Path="Tooling/Tooling.csproj" />
+  <Project Path="Idle/Idle.csproj" />
 </Solution>
 XML
 
 echo 'mutation-targets.sh'
 
 out=$("$script" "$src" 2>&1); status=$?
-assert_eq 'lists the projects that evaluate IsMutationTarget to true, sorted' \
-  "$(printf 'Alpha/Alpha.csproj\nZeta/Zeta.csproj')" "$out"
+assert_eq 'lists the non-test projects, each with its kind, sorted' \
+  "$(printf 'target Alpha/Alpha.csproj\nopted-out Helpers/Helpers.csproj\nopted-out Idle/Idle.csproj\nweekly Tooling/Tooling.csproj\nopted-out Unset/Unset.csproj\ntarget Zeta/Zeta.csproj')" "$out"
 assert_eq 'exits 0' 0 "$status"
-
-out=$("$script" --kinds "$src" 2>&1)
-assert_eq '--kinds lists the targets and the non-test projects that are not, each with its kind' \
-  "$(printf 'target Alpha/Alpha.csproj\nopted-out Helpers/Helpers.csproj\nopted-out Unset/Unset.csproj\ntarget Zeta/Zeta.csproj')" "$out"
 
 calls="$work/calls"
 fake_bin="$work/bin"
 mkdir -p "$fake_bin"
 printf '#!/usr/bin/env bash\necho "${DOTNET_CLI_USE_MSBUILD_SERVER:-unset} $1" >>"%s"\nexec %q "$@"\n' "$calls" "$(command -v dotnet)" >"$fake_bin/dotnet"
 chmod +x "$fake_bin/dotnet"
-PATH="$fake_bin:$PATH" "$script" --kinds "$src" >/dev/null 2>&1
-assert_eq '--kinds evaluates every project in one MSBuild process, without the MSBuild server' \
+PATH="$fake_bin:$PATH" "$script" "$src" >/dev/null 2>&1
+assert_eq 'evaluates every project in one MSBuild process, without the MSBuild server' \
   '0 msbuild' "$(cat "$calls")"
 
 printf '<Project>\n' > "$src/Helpers/Helpers.csproj"

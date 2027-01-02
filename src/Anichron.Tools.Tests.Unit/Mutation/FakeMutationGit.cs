@@ -5,8 +5,8 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 
 /// <summary>
 /// A repository at <paramref name="root"/> whose merge-base with <c>base</c> is <see cref="MergeBase"/>. Its changes
-/// are set by hand. It reads the first pathspec, <c>src</c> or <c>src/*.cs</c>, else only <c>:(literal)</c> and <c>:(glob)</c> ones, and the
-/// <c>:(exclude,glob)</c> ones, and records them all. Every file on disk outside <c>bin</c> and <c>obj</c> is tracked.
+/// are set by hand. It reads the first pathspec, <c>src</c> or <c>src/*.cs</c>, else only <c>:(literal)</c> and <c>:(glob)</c> ones
+/// (plain paths too in <see cref="MutationSetup.InputsOf(string, IEnumerable{string})"/>'s), and the <c>:(exclude,glob)</c> ones, and records them all. Every file on disk outside <c>bin</c> and <c>obj</c> is tracked.
 /// </summary>
 /// <param name="root">Its top level.</param>
 internal sealed class FakeMutationGit(string root) : IMutationGit
@@ -55,11 +55,12 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
         {
             "src" => path => path.StartsWith("src/", StringComparison.Ordinal),
             "src/*.cs" => path => path.StartsWith("src/", StringComparison.Ordinal) && path.EndsWith(".cs", StringComparison.Ordinal),
+            ".config/dotnet-tools.json" => path => pathspecs.Any(pathspec => Names(pathspec, path)),
             [':', '(', 'l', ..] => path => pathspecs.Contains(literal + path),
             [':', '(', 'g', ..] => path => pathspecs.Any(pathspec => Glob(pathspec[glob.Length..]).IsMatch(path)),
             var other => throw new InvalidOperationException($"unexpected pathspec {other}"),
         };
-        if (pathspecs[0] is not ("src" or "src/*.cs")
+        if (pathspecs[0] is not ("src" or "src/*.cs" or ".config/dotnet-tools.json")
             && !pathspecs.All(pathspec => pathspec.StartsWith(literal, StringComparison.Ordinal) || pathspec.StartsWith(glob, StringComparison.Ordinal)))
         {
             throw new InvalidOperationException($"unexpected pathspecs {string.Join(' ', pathspecs)}");
@@ -108,4 +109,10 @@ internal sealed class FakeMutationGit(string root) : IMutationGit
         commit.Should().Be(MergeBase);
         return Task.FromResult(AtBase.GetValueOrDefault(path));
     }
+
+    private static bool Names(string pathspec, string path)
+        => pathspec == path
+            || pathspec == literal + path
+            || path.StartsWith(pathspec + "/", StringComparison.Ordinal)
+            || (pathspec.StartsWith(glob, StringComparison.Ordinal) && Glob(pathspec[glob.Length..]).IsMatch(path));
 }
