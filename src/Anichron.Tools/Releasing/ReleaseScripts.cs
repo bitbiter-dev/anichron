@@ -29,6 +29,12 @@ internal sealed class ReleaseScripts(IProcessRunner runner, string root, TextWri
             : throw new ToolStopException($"scripts/hands-on.sh floor failed: {result.StandardError.TrimEnd()}");
     }
 
+    public async Task<bool> CheckScenariosAsync(PublishedImages images, CancellationToken ct)
+    {
+        string Named(string name) => images.Digests.Split(", ").Single(image => image.Contains($"/{name}@", StringComparison.Ordinal));
+        return await runner.RunUntilItStopsAsync(Script("testbed.sh"), ["check", Named("anichron-api"), Named("anichron-worker")], root, new Dictionary<string, string>(), output, ct) == 0;
+    }
+
     public Task<bool> StartStackAsync(string imageTag, CancellationToken ct) => ShownAsync("release-stack.sh", ["start", imageTag], ct);
 
     public Task<bool> StopStackAsync(CancellationToken ct) => ShownAsync("release-stack.sh", ["stop"], ct);

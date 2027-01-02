@@ -154,6 +154,11 @@ internal interface IReleaseScripts
     /// <exception cref="ToolStopException">It failed.</exception>
     Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct);
 
+    /// <summary><c>testbed.sh check</c>, its output shown as it comes; whether every scenario left what it declares.</summary>
+    /// <param name="images">The images it runs on.</param>
+    /// <param name="ct">A signal; the script then removes what it made.</param>
+    Task<bool> CheckScenariosAsync(PublishedImages images, CancellationToken ct);
+
     /// <summary><c>release-stack.sh start</c>, its output shown as it comes; whether the stack is up.</summary>
     /// <param name="imageTag">The images' tag.</param>
     /// <param name="ct">A signal.</param>

@@ -22,7 +22,7 @@
 # Exit: 0 every scenario is as declared; 1 the differences, each under its
 # scenario's name, or the step that failed, then the stack's log; 2 usage.
 
-: "${testbed:?set by scripts/testbed.sh}" "${media:?}"
+: "${testbed:?set by scripts/testbed.sh}" "${knobs:?}" "${crawled:?}" "${base:?}" "${mira_passphrase:?}" "${crawl_result=}"
 check_started=false
 
 # check_done: removes the stack and the folder; on a failure, prints the stack's log first.

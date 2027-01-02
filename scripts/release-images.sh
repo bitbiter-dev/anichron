@@ -5,7 +5,7 @@
 # repository in <workflow>'s docker-publish matrix (default:
 # .github/workflows/ci.yml), the namespace's <repo>:sha-<hash>, the hash cut
 # to the meta step's DOCKER_METADATA_SHORT_SHA_LENGTH. Prints one line per
-# image: its repository, its sha- tag and its digest, separated by tabs.
+# image: <namespace>/<repo>, its sha- tag and its digest, separated by tabs.
 #
 # With --version, the image's exact version tag must also be free, or already
 # on that digest. One that can't be read, for a reason other than not being
@@ -49,7 +49,7 @@ mapfile -t repos < <(cut -f1 <<<"$images")
 found=()
 for repo in "${repos[@]}"; do
   digest=$("$root/scripts/image-digest.sh" "$namespace/$repo:$tag") || exit 1
-  found+=("$repo"$'\t'"$tag"$'\t'"$digest")
+  found+=("$namespace/$repo"$'\t'"$tag"$'\t'"$digest")
   [ -n "$version" ] || continue
   existing=$("$root/scripts/image-digest.sh" "$namespace/$repo:$version" 2>&1) || {
     [ "$?" -eq 3 ] || die "$existing"

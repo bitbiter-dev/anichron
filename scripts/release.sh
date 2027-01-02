@@ -68,8 +68,8 @@ while IFS=$'\t' read -r repo _ digest; do digests[$repo]="$digest"; done <<<"$im
 for repo in "${repos[@]}"; do
   digest="${digests[$repo]}"
   for tag_name in "${tags[@]}"; do
-    target="$namespace/$repo:$tag_name"
-    docker buildx imagetools create -t "$target" "$namespace/$repo@$digest" >&2 || die "cannot tag $target"
+    target="$repo:$tag_name"
+    docker buildx imagetools create -t "$target" "$repo@$digest" >&2 || die "cannot tag $target"
     landed=$("$root/scripts/image-digest.sh" "$target") || die "cannot read $target back"
     [ "$landed" = "$digest" ] || die "$target points to $landed, not $digest"
     say "$target is $digest"

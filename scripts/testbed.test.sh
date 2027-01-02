@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 # The script runs from a copy, so its testbed/ is $work/repo/testbed, never the real one.
 mkdir -p "$work/repo/scripts" "$work/repo/testbed" "$work/repo/tools/media" "$work/bin"
 touch "$work/repo/tools/media/testbed.py"
-cp -R "$here/testbed.sh" "$here/testbed-nas.sh" "$here/testbed-sql" "$work/repo/scripts/"
+cp -R "$here/testbed.sh" "$here/testbed-nas.sh" "$here/testbed-check.sh" "$here/testbed-sql" "$work/repo/scripts/"
 script="$work/repo/scripts/testbed.sh"
 testbed="$work/repo/testbed"
 
@@ -24,7 +24,9 @@ testbed="$work/repo/testbed"
 # A run that owns the proxies records its image in $work/own-image.
 # With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
-# The generator's `scenarios` prints $work/scenarios-out, when given.
+# The generator's `scenarios` prints $work/scenarios-out, when given. Its `judge` keeps the snapshots it was given in
+# $work/judged/<scenario>/ and prints $work/judge-<scenario>; with $work/judge-breaks, it fails.
+# `up` records its project, folder, Worker image and knobs in $work/check-env, when TESTBED_DIR is set.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
 env_of() { cat "$work/\$1-env" 2>/dev/null | jq -Rnc '[inputs]'; }
@@ -37,6 +39,12 @@ case "\$args" in
   *' start --wait anichron-api '*) rm -f "$work/api-stopped" ;;
   *' /tools/testbed.py cases '*) echo '["undated", "scenario-move"]' ;;
   *' /tools/testbed.py scenarios '*) cat "$work/scenarios-out" 2>/dev/null || echo '["move", "restore"]' ;;
+  *' /tools/testbed.py generate --scenarios '*) mkdir "\$TESTBED_DIR/mira" ;;
+  *' /tools/testbed.py runs '*) echo '[{"name":"move","date":"2026-09-10","crawls":1},{"name":"swap","date":"2026-09-26","crawls":2}]' ;;
+  *' /tools/testbed.py judge '*)
+    [ ! -f "$work/judge-breaks" ] || exit 1
+    name="\${*: -1}"; mkdir -p "$work/judged/\$name"; cp "\$TESTBED_DIR/.check/"*.json "$work/judged/\$name/"
+    cat "$work/judge-\$name" 2>/dev/null || true ;;
   *' /tools/testbed.py prepare '*) [ ! -f "$work/prepare-fails" ] || exit 1; cat "$work/prepare-out" 2>/dev/null || echo '{"changed": false, "hide": [], "star": []}' ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
@@ -47,6 +55,7 @@ case "\$args" in
   *' run '*' anichron-worker -c '*) echo "\${DEVICE_API_IMAGE:-unset}" > "$work/own-image" ;;
   *' up '*)
     printf '%s %s\n' "\${DEVICE_API_IMAGE:-unset}" "\${DEVICE_PORT:-unset}" > "$work/up-env"
+    [ -z "\${TESTBED_DIR:-}" ] || printf '%s\n' "\$COMPOSE_PROJECT_NAME" "\$TESTBED_DIR" "\$DEVICE_WORKER_IMAGE" "\$(stat -c %a "\$TESTBED_DIR" 2>/dev/null || stat -f %Lp "\$TESTBED_DIR")" "\$(cat "\$TESTBED_DIR/knobs.env")" > "$work/check-env"
     [ ! -f "$work/up-fails" ] || exit 1 ;;
   *' psql '*)
     cat >> "$work/psql-in"
@@ -100,12 +109,20 @@ chmod +x "$work/bin/findmnt"
 # $work/finished-out, or $work/finished-out-2 for the page after it; with $work/no-login, nobody signs in,
 # and with $work/alice-changed, alice only with her temporary password, until she changes it. With $work/scratch-user there is a
 # user scratch, whose deletion answers 409 once per line of $work/scratch-running and then removes the user.
+# mira's day shows m1, Hidden h1 and, on its next page, h2, and Removed r1, which has no thumbnail; the thumbnail of
+# the id in $work/unserved is not served. The n-th crawl ingested n files.
 # A health check records its arguments in $work/health-calls, and fails with $work/unhealthy present.
 cat > "$work/bin/curl" <<FAKE
 #!/usr/bin/env bash
 method="\$3" url="\${*: -1}" code=200
 printf '%s\n' curl "\$method" "\${url#*/api/v1}" '' >> "$work/calls"
+thumbnail() { echo "{\"id\":\"\$1\",\"proxies\":{\"thumbnail\":\"proxies/\$1/thumbnail?v=1\"}}"; }
 case "\$method \$url" in
+  *'/proxies/'*) [[ "\$url" != *"/\$(cat "$work/unserved" 2>/dev/null || echo none)/"* ]] || exit 22; exit 0 ;;
+  *'/flashbacks/on-this-day?date='*) body="{\"years\":[{\"assets\":[\$(thumbnail m1)]}]}" ;;
+  *'/assets/hidden') body="{\"items\":[{\"asset\":\$(thumbnail h1)}],\"next\":\"a+b\"}" ;;
+  *'/assets/hidden?after=a%2Bb') body="{\"items\":[{\"asset\":\$(thumbnail h2)}],\"next\":null}" ;;
+  *'/assets/soft-deleted') body='{"items":[{"id":"r1","reason":"Missing","proxies":{"thumbnail":null}}],"next":null}' ;;
   *'/healthz') echo "\$*" >> "$work/health-calls"; [ ! -f "$work/unhealthy" ] || exit 22; exit 0 ;;
   *'/auth/login/mobile') body='{"accessToken":"token"}'; [ ! -f "$work/no-login" ] || { body='{}' code=401; }
     [ ! -f "$work/alice-changed" ] || [[ "\$*" != *'"alice"'* || "\$*" == *temporary* ]] || { body='{}' code=401; } ;;
@@ -129,7 +146,8 @@ case "\$method \$url" in
   *'group=Finished'*'after='*) body="\$(cat "$work/finished-out-2")" ;;
   *'group=Finished'*) body="\$(cat "$work/finished-out" 2>/dev/null || echo '{"items":[],"next":null}')" ;;
   *'/admin/work-items')
-    body='{"id":"w","status":"Succeeded"}'; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}'
+    echo >> "$work/crawls"; n="\$(wc -l < "$work/crawls" | tr -d ' ')"
+    body="{\"id\":\"w\",\"status\":\"Succeeded\",\"result\":{\"ingested\":\$n}}"; [ -f "$work/crawl-fails" ] && body='{"id":"w","status":"Failed"}'
     [ -f "$work/crawl-incomplete" ] && body='{"id":"w","status":"Succeeded","result":{"reconciliation":{"skippedBecause":"IncompleteWalk"}}}' ;;
   *) body='{}' ;;
 esac
@@ -1118,5 +1136,84 @@ run unlock now
 assert_eq 'a command with more arguments than its arity is a usage error' 2 "$status"
 run hide mira
 assert_ran 'a command with fewer arguments than its arity is a usage error' 2 'usage: scripts/testbed.sh hide <user> <count>' "$status" "$out"
+
+echo "check"
+
+# check: runs the check on two images, its folder made in $work/tmp; queues the database's answers: the mark that
+# before_state makes, per scenario, and mira's assets for the snapshots.
+check() {
+  rm -rf "$work/judged" "$work/check-env" "$work/crawls" "$work/tmp"
+  mkdir "$work/tmp"
+  : > "$work/psql-queue"
+  echo '1 [{"id":"m1"}]' > "$work/psql-out"
+  TMPDIR="$work/tmp" run check api:x worker:x
+}
+judged() { jq -c "$3" "$work/judged/$1/$2.json"; }
+
+kept="$(find "$testbed" -type f -exec shasum {} + | sort)"
+check
+assert_ran 'a check whose scenarios left what they declare passes' 0 'all 2 scenarios left what they declare' "$status" "$out"
+mapfile -t check_env < "$work/check-env"
+assert_contains 'it is a compose project of its own' 'anichron-testbed-check-' "${check_env[0]}"
+assert_contains 'on a folder of its own' "$work/tmp/testbed-check." "${check_env[1]}"
+assert_eq 'on the given images, a free port and an API folder the containers may read' 'api:x 0 worker:x 755' "$(cat "$work/up-env") ${check_env[2]} ${check_env[3]}"
+assert_eq 'its Worker looks for work every second' 'Worker__WorkPollIntervalSeconds=1' "${check_env[4]}"
+called 'testbed.py generate --scenarios' && pass "it makes only the scenarios' files" || fail "it makes only the scenarios' files" 'generate --scenarios' "$(cat "$work/calls")"
+before 'testbed.py prepare move' 'testbed.py scenario move' && before 'testbed.py scenario move' 'testbed.py judge move' \
+  && before 'testbed.py judge move' 'testbed.py scenario swap' \
+  && pass 'each scenario runs as its command does, and is judged before the next' \
+  || fail 'each scenario runs as its command does, and is judged before the next' 'prepare, scenario, judge' "$(cat "$work/calls")"
+assert_eq 'the first snapshot comes after the first crawl' 1 "$(judged swap first .crawl.ingested)"
+assert_eq "a scenario is compared with its crawl and the one before" '1 2' "$(judged move before .crawl.ingested) $(judged move now .crawl.ingested)"
+assert_eq 'one that takes two crawls with its second and its first' '3 4' "$(judged swap before .crawl.ingested) $(judged swap now .crawl.ingested)"
+assert_eq "a snapshot holds the database's assets, each list whole, and nothing unserved" \
+  '[["m1"],["m1"],["h1","h2"],["r1"],[]]' "$(judged move now '[(.assets, .day, .hidden, .removed | map(.id)), .unserved]')"
+called 'GET /flashbacks/on-this-day?date=2026-09-26' && pass "it opens each scenario's day" || fail "it opens each scenario's day" 'the day 2026-09-26' "$(cat "$work/calls")"
+# cleaned <label>: the last check removed its containers, volumes and folder.
+cleaned() {
+  called 'down --volumes --remove-orphans' && pass "$1 removes its containers and volumes" \
+    || fail "$1 removes its containers and volumes" 'down --volumes' "$(cat "$work/calls")"
+  assert_eq "$1 removes its folder" '' "$(ls -A "$work/tmp")"
+}
+cleaned 'a check that passes'
+assert_eq 'it leaves testbed/ as it was' "$kept" "$(find "$testbed" -type f -exec shasum {} + | sort)"
+assert_no_path 'and serves nothing over Tailscale' "$work/tailscale-calls"
+not_called 'logs --no-color' && pass 'and prints no log' || fail 'and prints no log' 'no logs' "$(cat "$work/calls")"
+
+echo h2 > "$work/unserved"
+check
+assert_eq 'a thumbnail the API does not serve is in the snapshot' '["h2"]' "$(judged move now .unserved)"
+rm "$work/unserved"
+
+printf 'move: one\nmove: two\n' > "$work/judge-move"
+check
+assert_ran 'a difference fails the check, under its scenario'"'"'s name' 1 $'declare:\nmove: one\nmove: two' "$status" "$out"
+called 'testbed.py judge swap' && pass 'and the next scenarios still run' || fail 'and the next scenarios still run' 'judge swap' "$(cat "$work/calls")"
+called 'logs --no-color' && pass "and prints the stack's log" || fail "and prints the stack's log" 'logs' "$(cat "$work/calls")"
+cleaned 'a check with a difference'
+rm "$work/judge-move"
+
+touch "$work/judge-breaks"
+check
+assert_ran 'a comparison that fails is no pass' 1 'cannot compare what move left' "$status" "$out"
+rm "$work/judge-breaks"
+
+touch "$work/crawl-fails"
+check
+assert_ran 'a crawl that fails ends the check' 1 'crawl w Failed' "$status" "$out"
+not_called 'testbed.py scenario' && pass 'before any scenario' || fail 'before any scenario' 'no scenario' "$(cat "$work/calls")"
+cleaned 'a check whose crawl fails'
+rm "$work/crawl-fails"
+
+touch "$work/up-fails"
+check
+assert_ran 'containers that do not start fail the check' 1 'the containers did not start' "$status" "$out"
+cleaned 'a check that did not start'
+rm "$work/up-fails"
+
+run check api:x
+assert_ran 'a check without its Worker image is a usage error' 2 'usage: scripts/testbed.sh check <api-image> <worker-image>' "$status" "$out"
+run --help
+assert_contains '--help describes the check' 'check <api-image> <worker-image>' "${out#*<scenario>}"
 
 finish_tests
