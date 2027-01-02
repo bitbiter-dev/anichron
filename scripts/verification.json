@@ -237,6 +237,7 @@
       "name": "what the integration tests run",
       "paths": [
         "^src/Anichron\\.Tests\\.Integration/",
+        "^src/Anichron\\.API/(ApiEndpoints\\.cs$|Endpoints/)",
         "^src/Anichron\\.Worker/Dockerfile$",
         "^scripts/testbed-sql/",
         "^src/Anichron\\.Core/Migrations/",

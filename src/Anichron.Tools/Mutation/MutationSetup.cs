@@ -27,12 +27,17 @@ internal sealed partial record MutationSetup(
     public IReadOnlyList<string> InputsOf(string src, string folder)
         => [".config/dotnet-tools.json", "global.json", "scripts/stryker-sweep.sh", $":(glob){MutationOptions.Src}*",
             .. ProjectReferences.BuiltFrom(src, [folder, TestSubjects.TestsOf(folder)]).Select(built => MutationOptions.Src + built),
-            .. TestInputs.Where(input => input.Value.Contains(folder)).Select(input => Pathspec(input.Key))];
+            .. IncludedByTestsOf([folder])];
 
     /// <summary>What the runs of all of <paramref name="folders"/>' projects are built from.</summary>
     /// <param name="src">The checkout's <c>src/</c>.</param>
     /// <param name="folders">The projects' folders.</param>
     public IReadOnlyList<string> InputsOf(string src, IEnumerable<string> folders) => [.. folders.SelectMany(folder => InputsOf(src, folder)).Distinct()];
+
+    /// <summary>The git pathspecs of what the unit tests of <paramref name="folders"/>' projects include.</summary>
+    /// <param name="folders">The projects' folders.</param>
+    public IReadOnlyList<string> IncludedByTestsOf(IReadOnlyList<string> folders)
+        => [.. TestInputs.Where(input => input.Value.Any(folders.Contains)).Select(input => Pathspec(input.Key))];
 
     /// <summary>Stryker's arguments to mutate everything but <paramref name="files"/> and <see cref="Exclusions"/>.</summary>
     /// <param name="files">Relative to <c>src/</c>.</param>

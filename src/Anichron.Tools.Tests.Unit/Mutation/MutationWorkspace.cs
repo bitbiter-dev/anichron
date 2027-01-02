@@ -13,6 +13,9 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// </summary>
 internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
 {
+    /// <summary>How the line that names what is left to the weekly run begins.</summary>
+    public const string LeftOut = "not mutated (only the weekly full run does, or a run asked for with --weekly or by source file): ";
+
     private int recordings;
     private readonly ScratchDirectory directory = new(Path.GetTempPath(), "mutation-changed-");
 
@@ -37,6 +40,9 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
 
     /// <summary>What <c>scripts/mutation-targets.sh</c> prints.</summary>
     public string Targets { get; set; } = "App/App.csproj\nOther/Other.csproj\nThird/Third.csproj\n";
+
+    /// <summary>The weekly-only targets it prints.</summary>
+    public IReadOnlyList<string> WeeklyOnly { get; private set; } = [];
 
     /// <summary>What <c>scripts/mutation-targets.sh</c> exits with.</summary>
     public int TargetsExitCode { get; set; }
@@ -143,12 +149,27 @@ internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
     public static string Packages(string alpha, string beta)
         => $"<Project>\n  <ItemGroup>\n    <PackageVersion Include=\"Alpha\" Version=\"{alpha}\" />\n    <PackageVersion Include=\"Beta\" {beta} />\n  </ItemGroup>\n</Project>\n";
 
-    public Task<IReadOnlyList<string>> TargetsAsync(string root, CancellationToken ct)
+    /// <summary>Adds Tooling, a weekly-only target, and its test project, which includes a file of the UI's.</summary>
+    public async Task AddToolingAsync()
+    {
+        WeeklyOnly = ["Tooling/Tooling.csproj"];
+        await ProjectAsync("Tooling", "<IsMutatedWeeklyOnly>true</IsMutatedWeeklyOnly>");
+        await WriteAsync(
+            "src/Tooling.Tests.Unit/Tooling.Tests.Unit.csproj", "<Project>\n  <ItemGroup><None Include=\"../UI/tooling.json\" /></ItemGroup>\n</Project>\n");
+        await WriteAsync("src/Tooling/Hammer.cs", "class Hammer {}\n");
+        var solution = Path.Combine(Src, "Anichron.slnx");
+        await File.WriteAllTextAsync(solution, (await File.ReadAllTextAsync(solution)).Replace(
+            "</Solution>",
+            "  <Project Path=\"Tooling/Tooling.csproj\" />\n  <Project Path=\"Tooling.Tests.Unit/Tooling.Tests.Unit.csproj\" />\n</Solution>",
+            StringComparison.Ordinal));
+    }
+
+    public Task<TargetProjects> TargetsAsync(string root, CancellationToken ct)
     {
         root.Should().Be(Root);
         TargetListings++;
         return TargetsExitCode == 0
-            ? Task.FromResult<IReadOnlyList<string>>(Targets.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            ? Task.FromResult(new TargetProjects(Targets.Split('\n', StringSplitOptions.RemoveEmptyEntries), WeeklyOnly))
             : throw new ToolStopException("cannot evaluate", 2);
     }
 
