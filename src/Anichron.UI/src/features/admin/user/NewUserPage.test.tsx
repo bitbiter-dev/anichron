@@ -327,7 +327,9 @@ describe('the temporary password dialog', () => {
     await screen.findByRole('dialog', { name: 'User created' });
 
     await user().keyboard('{Escape}');
+    await advance(500);
     await user().click(document.body);
+    await advance(500);
 
     expect(dialog()).toBeVisible();
     expect(passwordField()).toHaveValue(temporaryPassword);

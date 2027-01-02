@@ -7,10 +7,9 @@ namespace Anichron.Tools.Processes;
 /// <param name="machineLock">The lock.</param>
 /// <param name="directory">Its queue.</param>
 /// <param name="seams">What it runs against.</param>
-/// <param name="poll">The time between looks.</param>
 /// <param name="arrived">The run as it joins.</param>
 /// <param name="command">Its command.</param>
-internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory, LockSeams seams, TimeSpan poll, Turn arrived, string command)
+internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory, LockSeams seams, Turn arrived, string command)
 {
     private Turn own = arrived;
     private string? place;
@@ -26,7 +25,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
             var before = own;
             await ReadLabelWhenDueAsync(ct);
             if (own == before)
-                await Task.Delay(TurnOrder.NextLook(own, poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
+                await Task.Delay(TurnOrder.NextLook(own, machineLock.Poll, seams.Clock.GetUtcNow()), seams.Clock, ct);
         }
 
         if (place is not null)
@@ -36,7 +35,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
 
     /// <summary>Whether the run starts now; otherwise says its place, when it changed.</summary>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">Nobody waits for the run any more.</exception>
+    /// <exception cref="ToolStopException">Nobody waits for the run any more, or no ticket is free.</exception>
     private async Task<bool> StartsAsync(CancellationToken ct)
     {
         if (seams.CallerGone())
@@ -56,7 +55,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         if (seams.Clock.GetUtcNow() < nextReading)
             return;
         var reading = await seams.ReadLabel(ct);
-        nextReading = seams.Clock.GetUtcNow() + reading.NextAfter(poll);
+        nextReading = seams.Clock.GetUtcNow() + reading.NextAfter;
         if (reading.Says != label)
             await SayAsync(reading.Says + reading.Reason);
         label = reading.Says;
@@ -93,15 +92,14 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
     }
 
     /// <summary>
-    /// The expecting runs between two steps that go before this one: each keeps a slot. One whose step has a ticket, this
-    /// run's own included, is counted by that ticket.
+    /// The expecting runs between two steps that go before this one: each keeps a slot. This run's own ticket counts as
+    /// its expecting run's step.
     /// </summary>
     /// <param name="live">The live tickets.</param>
     /// <param name="expecting">The live expecting runs.</param>
     private IReadOnlyList<Turn> KeptAhead(IEnumerable<Ticket> live, IEnumerable<Turn> expecting)
     {
-        var inStep = live.Select(ticket => directory.TurnOf(ticket.Owner)?.StepOf).ToHashSet();
-        var between = expecting.Where(run => !inStep.Contains(Ticket.IdOf(run.Owner)));
+        var between = TurnOrder.BetweenSteps(live.Select(ticket => directory.TurnOf(ticket.Owner)), expecting);
         return [.. TurnOrder.Sort([own, .. between], seams.Clock.GetUtcNow()).TakeWhile(run => run != own)];
     }
 
@@ -119,7 +117,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
         var live = new List<Ticket>();
         foreach (var ticket in tickets)
         {
-            if (!Runs(ticket.Owner))
+            if (!Ticket.Runs(ticket.Owner, running))
                 await SkipAsync(ticket, running.ContainsKey(ticket.ProcessId));
             else if (IsOwn(ticket) && live.Exists(IsOwn))
                 directory.Remove(ticket);
@@ -127,11 +125,9 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
                 live.Add(ticket);
         }
 
-        foreach (var gone in expecting.Where(run => !Runs(run.Owner)))
+        foreach (var gone in expecting.Where(run => !Ticket.Runs(run.Owner, running)))
             directory.EndExpecting(gone.Owner);
-        return (live, [.. expecting.Where(run => Runs(run.Owner))]);
-
-        bool Runs(string owner) => running.GetValueOrDefault(Ticket.IdOf(owner)) == owner;
+        return (live, [.. expecting.Where(run => Ticket.Runs(run.Owner, running))]);
     }
 
     /// <summary>Removes the ticket of a process that has gone.</summary>

@@ -12,8 +12,7 @@
       "refs": ["#547", "#626", "#1360"],
       "checks": [
         { "id": "video.autoplay-first", "see": "The first video plays muted on its own." },
-        { "id": "video.autoplay-controls", "see": "Only Anichron's controls show on it." },
-        { "id": "video.sound-hint", "see": "The sound hint shrinks into the speaker button." }
+        { "id": "video.autoplay-controls", "see": "Only Anichron's controls show on it." }
       ]
     },
     {

@@ -10,6 +10,7 @@ Status: accepted (decided on #633)
   - It is created once per mount, in a `useState` initialiser, and read through `useSyncExternalStore`.
   - Its `subscribe` starts only the work its state needs and stops it on the last unsubscribe.
   - A value from render (a count, a cursor) reaches it through a `subscribe` keyed on that value, never by writing the store during render.
+  - A `subscribe` keyed on a value listens to no input: a render while an event is delivered replaces its listeners, and they miss that event. Input belongs in a `subscribe` that stays for the mount.
   - The latest query state comes from its own observer on the same query (`InfiniteQueryObserver`), read when an event fires.
 
 ## Why

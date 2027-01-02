@@ -8,6 +8,7 @@ export type StorySequence = Sequence & { crosses: Crosses };
 export function storySequence(story: Story): StorySequence {
   return {
     ...story,
+    pausing: story,
     has: (step) => {
       const { before, upcoming } = story.state();
       return step === 'next' ? upcoming.length > 0 : before !== null;

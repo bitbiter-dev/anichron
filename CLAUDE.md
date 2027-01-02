@@ -43,8 +43,8 @@ scripts/slots.sh --watch                                 # who holds and waits f
 
 **Start every verification through `scripts/verify.sh`**, never the tool behind it: builds, tests, formatters, linters, guards, mutation and E2E runs. Each check gets its slot, so agents don't overload the machine. A hook (`scripts/verify-guard.sh`) blocks a direct call and names the replacement; a script you write calls `verify.sh` too.
 
-- `scripts/verification.json` holds the checks, their slots, and the files that select them. A new kind of file needs an area there.
-- Without a check it judges the change since `origin/master`, uncommitted files included. It names integration and E2E tests a change may need, and never runs them.
+- `scripts/verification.json` holds the checks, their slots, the ones they wait for, and the files that select them. A new kind of file needs an area there.
+- Without a check it judges the change since `origin/master`, uncommitted files included, and runs independent checks side by side as far as slots are free. It names integration and E2E tests a change may need, and never runs them.
 - A light check waits for one of `anichron.lightSlots`, a heavy one for one of `anichron.heavySlots` (git config). A light check on named files or filtered tests waits for nothing; one on a folder waits.
 - `global.json` runs `dotnet test` on Microsoft.Testing.Platform (ADR 0001) and sets the lowest SDK, rolling forward to the newest feature band (`rollForward`). CI's `setup-dotnet` steps read it.
 - The integration tests run only with `-p:TestSuite=Integration`, which `verify.sh integration` sets.
@@ -53,6 +53,7 @@ scripts/slots.sh --watch                                 # who holds and waits f
 **The git hooks and CI are the gates; don't run the hooks by hand.**
 
 - `pre-commit`: `scripts/tool-versions.sh` (`dotnet-ef` in `.config/dotnet-tools.json` must match `Microsoft.EntityFrameworkCore`; bump them together), `scripts/node-pins.sh` (the Node pins, ADR 0024), `scripts/lfs-pointers.sh` (a new binary type goes in `.gitattributes`), `scripts/docs-guard.sh`, `scripts/merge-review.sh --staged` (a merge commit changes nothing its sides didn't), and `dotnet format whitespace` on the staged C# files.
+- `post-checkout`: `git lfs post-checkout`, then `scripts/branch-name-guard.sh`. Name a branch `<type>/<issue>-<slug>`, or `<type>/no-issue-<slug>` for work without an issue; `/next-work` reads the number.
 - `pre-push`: only `git lfs pre-push`. CI builds and tests.
 - The build enforces style and analyzer rules (`EnforceCodeStyleInBuild`), except in the image builds, CI's mutation runs and `scripts/tools-build.sh`; the full format check runs in `scripts/verify.sh` and CI.
 - A commit in a worktree runs the main checkout's `task-runner.json` (`core.hooksPath` is absolute), so a hook change takes effect once it is on `master`.
@@ -292,10 +293,11 @@ Drafts run no CI, and `scripts/land.sh` puts one PR at a time on this machine in
    - After resolving a conflict with master, run `scripts/merge-review.sh` and check every hunk it prints against both sides. `land.sh` stops on a conflict and gives up its turn, so do this outside its lock.
    - A DoD verdict you dispute goes through the DoD's "Overturning a verdict"; one that still stands stops the work there.
 5. Run `scripts/land.sh` in the background from the main checkout, `(cd .claude/worktrees/<name> && scripts/land.sh); echo "exit $?"`: it removes its worktree, and a shell left there hides the exit code. Its header gives each exit code. Don't watch it with Monitor: on its exit notification, report the outcome and the reason. On a failure, fix the cause and run it again.
+   - **Exit 4:** start each `gh run watch` it printed in the background. Once it exits, fix everything that failed in one round and land again, not earlier.
 6. Once merged, delete the issue's entry from its milestone's order; never mark it done or closed (`.claude/docs/design-process.md`, "Milestone orders").
 
 - Work that must not wait for the locks: ask the maintainer for `skips-queue` (`docs/agents/triage-labels.md`, "Skipping the queue").
-- Don't poll CI, cancel another PR's run, or delete the remote branch (GitHub does on merge).
+- Don't poll CI (exit 4's `gh run watch` is the exception), cancel another PR's run, or delete the remote branch (GitHub does on merge).
 - On a CI failure, read the failed job's summary and `gh run view <id> --log-failed`, not the whole log.
 
 ## Engineering process (objection, first caller, design note)

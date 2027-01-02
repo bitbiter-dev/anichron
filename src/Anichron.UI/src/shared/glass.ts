@@ -49,30 +49,43 @@ export function applyGlass(glass: Glass) {
 export function createGlassChoice({ session }: { session: Session }, settings: Settings) {
   const unset = glassDefault();
   const changes = createChanges();
-  let previewing: Glass | null = null;
-  const show = (glass: Glass | null) => {
-    previewing = glass;
-    changes.notify();
-  };
+  const previews = new Map<keyof Glass, number>();
+  let saving: Glass | null = null;
   const saved = () => session.user()?.glass ?? null;
-  const applied = () => previewing ?? saved() ?? unset;
+  const chosen = () => saving ?? saved() ?? unset;
+  const applied = (): Glass => ({ ...chosen(), ...Object.fromEntries(previews) });
   const subscribe = (listener: () => void) => {
     const stops = [changes.subscribe(listener), session.onChange(listener)];
     return () => {
       for (const stop of stops) stop();
     };
   };
+  const choose = async (glass: Glass | null) => {
+    const choice = glass ?? unset;
+    saving = choice;
+    changes.notify();
+    await settings.choose('glass', glass, 'settings.glass.notSaved');
+    if (saving !== choice) return;
+    saving = null;
+    changes.notify();
+  };
   return {
-    saved,
     applied,
-    preview: (glass: Glass) => {
-      show(glass);
+    preview: (part: keyof Glass, value: number) => {
+      previews.set(part, value);
+      changes.notify();
     },
-    choose: async (glass: Glass | null) => {
-      const chosen = glass ?? unset;
-      show(chosen);
-      await settings.choose('glass', glass, 'settings.glass.notSaved');
-      if (previewing === chosen) show(null);
+    cancelPreview: (part: keyof Glass) => {
+      previews.delete(part);
+      changes.notify();
+    },
+    choose: (part: keyof Glass, value: number) => {
+      previews.delete(part);
+      return choose({ ...chosen(), [part]: value });
+    },
+    reset: () => {
+      previews.clear();
+      return choose(null);
     },
     subscribe,
     watch: () =>

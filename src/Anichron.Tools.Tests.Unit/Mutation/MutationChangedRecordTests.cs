@@ -305,4 +305,26 @@ public sealed class MutationChangedRecordTests : IAsyncLifetime
         ws.Turns.Works.Should().Be(1);
         steps.Should().Equal(true, true);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task ARun_EndsItsTurnsOnceItIsRecorded_BeforeItDeletesItsTemporaryDirectory(int exitCode)
+    {
+        await EditAsync("App/Foo.cs", "class Foo { int x; }");
+        ws.StrykerExitCodes["App.csproj"] = exitCode;
+        var existed = false;
+        int? recorded = null;
+        ws.Turns.Ended = () =>
+        {
+            existed = Directory.Exists(ws.Runs[^1].Temporary);
+            recorded = ws.Recorded.Runs.Should().ContainSingle().Which.ExitCode;
+        };
+
+        await ws.RunAsync("--base", "base");
+
+        existed.Should().BeTrue();
+        recorded.Should().Be(exitCode);
+        Directory.Exists(Path.GetDirectoryName(ws.Runs[^1].Temporary)).Should().BeFalse();
+    }
 }

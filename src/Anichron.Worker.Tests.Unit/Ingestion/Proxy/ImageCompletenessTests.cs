@@ -826,4 +826,88 @@ public sealed class ImageCompletenessTests
     public void EnsureTiff_OldStyleJpegWhoseStreamStartsAtZero_HasNone()
         => CheckTiff(SharedBlocks(MostBlocks, BlockLength, new(Compression, Short, OldStyleJpeg), new(JpegStream, Long, 0), new(JpegStreamLength, Long, 1000)))
             .Should().NotThrow();
+
+    // ==========================================================================
+    // What comes out of a TIFF's tiles
+    // ==========================================================================
+
+    // A picture 16 pixels wide in tiles of 62,500x16, a million pixels each.
+    private static byte[] WideTiles(uint length, params Entry[] entries)
+        => Tiff(false, [new(Width, Short, 16), new(Length, Long, length), new(TileWidth, Long, 62_500), new(TileLength, Short, 16), .. entries]);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(Jpeg)]
+    [InlineData(8)]
+    [InlineData(32773)]
+    [InlineData(34925)]
+    [InlineData(50000)]
+    public void EnsureTiff_TilesWiderThanThePicture_CountWholeWhateverTheCompression(uint compression)
+    {
+        var entry = new Entry(Compression, Short, compression);
+
+        CheckTiff(WideTiles(4_999 * 16, entry)).Should().NotThrow();
+        CheckTiff(WideTiles(5_000 * 16, entry)).Should().NotThrow();
+        ShouldGoThroughTooMuch(WideTiles((5_000 * 16) + 1, entry), 5_001_000_000);
+    }
+
+    [Fact]
+    public void EnsureTiff_TilesOfAnOldStyleJpegWithoutASampleCount_CountThreeSamples()
+    {
+        var entry = new Entry(Compression, Short, OldStyleJpeg);
+
+        CheckTiff(WideTiles(1_666 * 16, entry)).Should().NotThrow();
+        ShouldGoThroughTooMuch(WideTiles((1_666 * 16) + 1, entry), 5_001_000_000);
+        CheckTiff(WideTiles(5_000 * 16, entry, new(Samples, Short, 1))).Should().NotThrow();
+    }
+
+    [Fact]
+    public void EnsureTiff_TilesTallerThanThePicture_CountWhole()
+    {
+        static byte[] Tall(uint width) => Tiff(false, new(Width, Long, width), new(Length, Short, 16), new(TileWidth, Short, 16), new(TileLength, Long, 62_500));
+
+        CheckTiff(Tall(5_000 * 16)).Should().NotThrow();
+        ShouldGoThroughTooMuch(Tall((5_000 * 16) + 1), 5_001_000_000);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void EnsureTiff_TilesOfSeveralSamples_CountEachSampleInOnePlaneOrSeveral(uint planarConfiguration)
+    {
+        Entry[] entries = [new(Compression, Short, 8), new(Samples, Short, 5), new(PlanarConfiguration, Short, planarConfiguration)];
+
+        CheckTiff(WideTiles(1_000 * 16, entries)).Should().NotThrow();
+        ShouldGoThroughTooMuch(WideTiles((1_000 * 16) + 1, entries), 5_005_000_000);
+    }
+
+    [Theory]
+    [InlineData(1, 5_000, 5_001_000_000)]
+    [InlineData(8, 5_000, 5_001_000_000)]
+    [InlineData(16, 2_500, 5_002_000_000)]
+    [InlineData(32, 1_250, 5_004_000_000)]
+    public void EnsureTiff_TilesOfAnySampleSize_CountWholeBytes(uint bits, uint tiles, long work)
+    {
+        var entry = new Entry(Bits, Short, bits);
+
+        CheckTiff(WideTiles(tiles * 16, entry)).Should().NotThrow();
+        ShouldGoThroughTooMuch(WideTiles((tiles * 16) + 1, entry), work);
+    }
+
+    // 15,800x15,800 pixels in 62 tiles each way.
+    [Theory]
+    [InlineData(1, 16)]
+    [InlineData(4, 8)]
+    [InlineData(4, 16)]
+    [InlineData(5, 16)]
+    [InlineData(4, 32)]
+    public void EnsureTiff_OrdinaryTilesOfTheWholePixelBudget_Pass(uint samples, uint bits)
+        => CheckTiff(Tiff(false,
+            new(Width, Short, 15_800), new(Length, Short, 15_800), new(Bits, Short, Times((int)samples, bits)), new(Compression, Short, 8),
+            new(Samples, Short, samples), new(TileWidth, Short, 256), new(TileLength, Short, 256))).Should().NotThrow();
+
+    [Fact]
+    public void EnsureTiff_StripsOfAPictureOverTheBound_AreLeftToThePixelBudget()
+        => CheckTiff(Tiff(false, new(Width, Long, 100_000), new(Length, Long, 100_000), new(RowsPerStrip, Short, 1))).Should().NotThrow();
 }

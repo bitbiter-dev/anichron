@@ -62,7 +62,7 @@
     {
       "do": "As mira, open Settings, Animations, and tap each replay button.",
       "checks": [
-        { "id": "browser-floor.animations", "see": "The three switches show, and each preview plays." },
+        { "id": "browser-floor.animations", "see": "Both switches show, and each preview plays." },
         { "id": "browser-floor.animations-dark", "see": "It looks right in dark too.", "needs": "dark" }
       ]
     },

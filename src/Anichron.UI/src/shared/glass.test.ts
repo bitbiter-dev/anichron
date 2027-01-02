@@ -17,7 +17,7 @@ describe('the glass choice', () => {
     const listener = vi.fn();
 
     glass.subscribe(listener)();
-    glass.preview({ blur: 3, opacity: 0.5 });
+    glass.preview('blur', 3);
     change();
 
     expect(listener).not.toHaveBeenCalled();

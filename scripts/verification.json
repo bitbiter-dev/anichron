@@ -8,7 +8,7 @@
     { "name": "compose", "command": ["scripts/compose-guard.sh"], "slot": "none", "calls": [["scripts/compose-guard.sh"]] },
     { "name": "hands-on", "command": ["scripts/hands-on.sh", "check"], "slot": "none", "calls": [["scripts/hands-on.sh", "check"]] },
     { "name": "dod", "command": ["scripts/dod.sh", "check"], "slot": "none", "calls": [["scripts/dod.sh", "check"]] },
-    { "name": "mutation-setup", "command": ["scripts/mutation-guard.sh"], "slot": "none", "calls": [["scripts/mutation-guard.sh"]] },
+    { "name": "mutation-setup", "command": ["scripts/mutation-guard.sh"], "waitsFor": "build", "slot": "none", "calls": [["scripts/mutation-guard.sh"]] },
     { "name": "ui-mutation-setup", "command": ["scripts/ui-mutation-guard.sh"], "slot": "none", "calls": [["scripts/ui-mutation-guard.sh"]] },
     {
       "name": "shellcheck",
@@ -50,6 +50,7 @@
       "fix": [],
       "files": ["--include"],
       "targets": "files",
+      "waitsFor": "build",
       "slot": "light",
       "calls": [["dotnet", "format"]]
     },
@@ -94,6 +95,7 @@
       "name": "script-tests",
       "command": ["bash", "-c", "[ $# -gt 0 ] || exec scripts/script-tests.sh; for test; do bash \"$test\" || exit; done", "script-tests"],
       "targets": "files",
+      "waitsFor": "build",
       "slot": "light",
       "calls": [["scripts/script-tests.sh"], ["scripts/*.test.sh"]]
     },
@@ -148,7 +150,7 @@
     },
     { "name": "how the Tools run StrykerJS", "paths": ["^src/Anichron\\.Tools/UiMutation/"], "checks": ["ui-mutation-setup"] },
     { "name": "C# the script tests read", "paths": ["^src/Anichron\\.Core/Domain/IUserSettings\\.cs$", "\\.csproj$"], "checks": ["script-tests"] },
-    { "name": "git hooks", "paths": ["^\\.husky/"], "checks": ["mutation-setup", "ui-mutation-setup"] },
+    { "name": "git hooks", "paths": ["^\\.husky/"], "checks": ["script-tests", "mutation-setup", "ui-mutation-setup"] },
     {
       "name": "C# the generated documents come from",
       "paths": ["^src/Anichron\\.(API|Core|Infrastructure|OpenApiGenerator)/"],
@@ -192,7 +194,18 @@
       "tests": ["Anichron.Infrastructure.Tests.Unit"]
     },
     { "name": "UI mutation scope", "paths": ["^docs/adr/0014-"], "checks": ["ui-mutation-setup"] },
-    { "name": "what the Definition of Done check reads", "paths": ["^\\.claude/docs/dod-triggers\\.json$", "^src/Anichron\\.Tools/Dod/", "^\\.github/workflows/", "^\\.husky/"], "checks": ["dod"] },
+    {
+      "name": "what the Definition of Done check reads",
+      "paths": [
+        "^\\.claude/docs/dod-triggers\\.json$",
+        "^\\.(github/(workflows|actions)|husky)/",
+        "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
+        "^src/Anichron\\.(Tools(\\.Tests\\.Unit)?|Architecture\\.Tests\\.Unit)/",
+        "^src/Anichron\\.UI/(lint|stryker|patches)/",
+        "^src/Anichron\\.UI/[^/]+\\.(js|cjs|json)$"
+      ],
+      "checks": ["dod"]
+    },
     {
       "name": "scripts",
       "paths": ["^scripts/"],
@@ -224,6 +237,7 @@
       "paths": [
         "^src/Anichron\\.Tests\\.Integration/",
         "^src/Anichron\\.Worker/Dockerfile$",
+        "^scripts/testbed-sql/",
         "^src/Anichron\\.Core/Migrations/",
         "^src/Anichron\\.Infrastructure/Data/",
         "^src/docker-compose\\.yml$"

@@ -31,7 +31,8 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - A TIFF's largest tile or strip is bounded in bytes too (`TiffDirectory.ByteBudget`), so large samples cannot multiply it. Magick holds a tile as wide as the picture, so it counts so. libtiff replaces some invalid tags with a default, so an invalid one counts as the largest value.
   - A JPEG's scans times its pixels stay under `ImageCompleteness.ScanBudget`, which leaves room for an ordinary progressive JPEG at the full pixel budget.
   - A scan counts whole blocks, so a frame smaller than its blocks counts what libjpeg decodes.
-  - A TIFF's strips and tiles share that one budget (`TiffWork`): each counts the bytes a decoder goes through, whatever the compression, and bytes that several share count each time. A JPEG counts the pixels decoded when they are more. JPEGs that overlap to more than the file's length are refused, so the check stays linear.
+  - A TIFF's strips and tiles share that one budget (`TiffWork`): each counts the bytes that go into a decoder, whatever the compression, and bytes that several share count each time. A JPEG counts the pixels decoded when they are more. JPEGs that overlap to more than the file's length are refused, so the check stays linear.
+  - Tiles count the bytes that come out of them when those are more (`TiffDirectory.DecodedTileBytes`): a decoder writes every tile whole, however little of it the picture covers. The picture itself bounds what comes out of strips.
   - An old-style JPEG with separate planes counts what libtiff decodes again for each strip, in pixels or bytes, the JPEG beside its strips included. The largest frame of the other JPEGs in a TIFF counts as a hidden size, because libjpeg can hold it whole however small its strip is.
   - A BMP that holds a whole JPEG or PNG (`BmpHeader`) is off the allow-list, because the header ping itself would decode it.
   - An animated WebP is cut to its first frame before Magick sees it (`WebpAnimation`), because its decoder holds every frame. That frame ends at its own bitstream: libwebp also reads frames nested after it.
@@ -53,7 +54,7 @@ The Worker decodes, resizes and encodes every photo and video poster with Magick
   - Of a HEIF's `Exif` and `mime` items it reads the first in the file, and it refuses one with more items than `HeifItemTable.ItemLimit`.
   - Of a QuickTime or MP4 video `QuickTimeMetadata` reads only the fields the Worker uses: the first header of each kind, of its tracks the first with a size, and Canon's EXIF by the same allow-list.
   - A chunk of an AVI, WebP or PNG that would end after the file is refused before any memory is taken for it. A PNG with one is a broken file; an AVI or WebP keeps what came before it.
-  - An AVI's headers and date come from MetadataExtractor's `AviRiffHandler`. No XMP of a video is read, because no date comes from it.
+  - An AVI's size and date come from MetadataExtractor's `AviRiffHandler`; its length comes from the stream header's own numbers. No XMP of a video is read, because no date comes from it.
   - A picture is read by what its bytes are. One that holds a video, or a format off the list, has no metadata.
 - **A cut file fails:** Magick only warns on early end-of-data, so `ImageCompleteness` checks every format whose end it can see. Read warnings are ignored.
   - A TIFF's tiles are checked (`ImageCompleteness.EnsureTiff`), because Magick drops libtiff's error on a cut tile and leaves it black.

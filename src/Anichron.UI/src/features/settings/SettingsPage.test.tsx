@@ -6,7 +6,13 @@ import { axeResults } from '../../test/axe';
 import { motions } from '../../test/reduced-motion';
 import { adminSession, logoutSucceeds, refreshSucceeds } from '../../test/handlers/auth';
 import { everyoneHasMemories, hold } from '../../test/handlers/flashbacks';
-import { glassFails, glassSaves, profileAnswers, sessionWith } from '../../test/handlers/profile';
+import {
+  glassFails,
+  glassSaves,
+  languageSaves,
+  profileAnswers,
+  sessionWith,
+} from '../../test/handlers/profile';
 import { perSchemeThemeColourTags, surfaceColour, themeColourTags } from '../../test/index-head';
 import { paintsBlurhashes } from '../../test/canvas';
 import { hiddenAnswers } from '../../test/handlers/hidden';
@@ -20,9 +26,9 @@ import { advance, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
 import { reduceTransparency } from '../../test/reduced-transparency';
 
-async function openSettings() {
+async function openSettings(options?: Parameters<typeof renderApp>[1]) {
   server.use(refreshSucceeds());
-  const rendered = renderApp('/settings');
+  const rendered = renderApp('/settings', options);
   const themes = await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
   return { ...rendered, theme: (name: string) => within(themes).getByRole('radio', { name }) };
 }
@@ -380,6 +386,17 @@ describe('the theme choice', () => {
     expect(root()).toHaveAttribute('data-theme', 'dark');
   });
 
+  it('is saved once when a screen reader changes it, with no key or pointer', async () => {
+    const { theme } = await openSettings();
+    const store = vi.spyOn(Storage.prototype, 'setItem');
+
+    fireEvent.click(theme('Dark'));
+    await advance(0);
+
+    expect(store.mock.calls).toEqual([['anichron.theme', 'dark']]);
+    expect(theme('Dark')).toBeChecked();
+  });
+
   it('forgets a remembered choice on System', async () => {
     const first = await openSettings();
     fireEvent.click(first.theme('Light'));
@@ -462,6 +479,22 @@ describe('the theme choice', () => {
 
     expect(theme('Light')).toBeChecked();
     expect(root()).toHaveAttribute('data-theme', 'light');
+  });
+});
+
+describe('the language choice', () => {
+  it('is saved once when a screen reader changes it, with no key or pointer', async () => {
+    const saved: unknown[] = [];
+    server.use(languageSaves((language) => saved.push(language)));
+    await openSettings();
+    const select = screen.getByRole('combobox', { name: 'Language' });
+
+    fireEvent.input(select, { target: { value: 'de' } });
+    fireEvent.change(select);
+    await advance(0);
+
+    expect(await screen.findByRole('combobox', { name: 'Sprache' })).toHaveValue('de');
+    expect(saved).toEqual(['de']);
   });
 });
 
@@ -871,7 +904,6 @@ describe('the animations row', () => {
     server.use(
       refreshSucceeds(
         sessionWith({
-          storyOpeningEnabled: false,
           storyReactionsEnabled: false,
           storyYearChangeEnabled: false,
         }),
@@ -884,10 +916,8 @@ describe('the animations row', () => {
   });
 
   it.each([
-    { storyOpeningEnabled: false, storyReactionsEnabled: false, storyYearChangeEnabled: true },
-    { storyOpeningEnabled: false, storyReactionsEnabled: true, storyYearChangeEnabled: false },
-    { storyOpeningEnabled: true, storyReactionsEnabled: false, storyYearChangeEnabled: false },
-    { storyOpeningEnabled: true, storyReactionsEnabled: true, storyYearChangeEnabled: false },
+    { storyReactionsEnabled: false, storyYearChangeEnabled: true },
+    { storyReactionsEnabled: true, storyYearChangeEnabled: false },
   ])('says some are on when the account has only some on: %o', async (choices) => {
     server.use(refreshSucceeds(sessionWith(choices)));
     renderApp('/settings');
@@ -901,6 +931,20 @@ describe('the glass row', () => {
   const slider = (name: string, container: HTMLElement = document.body) =>
     within(container).getByRole('slider', { name });
   const chrome = (property: string) => root().style.getPropertyValue(property);
+  const thumbOf = (name: string) => slider(name).parentElement?.parentElement as HTMLElement;
+  const trackOf = (name: string) => thumbOf(name).parentElement as HTMLElement;
+  const at = (clientX: number, clientY = 200) => ({ clientX, clientY, pointerId: 1 });
+
+  async function openGlass(options?: Parameters<typeof renderApp>[1]) {
+    const saved: unknown[] = [];
+    server.use(glassSaves((glass) => saved.push(glass)));
+    await openSettings(options);
+    for (const name of ['Blur', 'Opacity'])
+      vi.spyOn(trackOf(name), 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 20, width: 240, height: 44 }),
+      );
+    return saved;
+  }
 
   it('starts on the default when the account never chose, and the chrome follows it', async () => {
     const { container } = await openSettings();
@@ -939,25 +983,42 @@ describe('the glass row', () => {
   });
 
   it('previews a drag on the chrome without saving', async () => {
-    const saved: unknown[] = [];
-    server.use(glassSaves((glass) => saved.push(glass)));
-    await openSettings();
+    const saved = await openGlass();
 
-    fireEvent.change(slider('Blur'), { target: { value: '17' } });
+    fireEvent.pointerDown(thumbOf('Blur'), at(120));
+    fireEvent.pointerMove(thumbOf('Blur'), at(190));
 
     expect(chrome('--glass-blur')).toBe('17px');
+    expect(chrome('--glass-opacity')).toBe('0.3');
     expect(slider('Blur')).toHaveValue('17');
-    fireEvent.change(slider('Opacity'), { target: { value: '0.6' } });
-    expect(chrome('--glass-opacity')).toBe('0.6');
-    expect(chrome('--glass-blur')).toBe('17px');
     await advance(0);
     expect(saved).toEqual([]);
   });
 
+  it('saves each step of a screen reader once, though it presses no key', async () => {
+    const saved = await openGlass();
+
+    fireEvent.input(slider('Blur'), { target: { value: '11' } });
+    fireEvent.change(slider('Blur'));
+    expect(chrome('--glass-blur')).toBe('11px');
+    await waitFor(() => {
+      expect(saved).toEqual([{ blur: 11, opacity: 0.3 }]);
+    });
+    fireEvent.input(slider('Opacity'), { target: { value: '0.35' } });
+    fireEvent.change(slider('Opacity'));
+    await advance(0);
+
+    expect(saved).toEqual([
+      { blur: 11, opacity: 0.3 },
+      { blur: 11, opacity: 0.35 },
+    ]);
+    expect(slider('Blur')).toHaveValue('11');
+    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '35%');
+    expect(thumbOf('Blur')).not.toHaveAttribute('data-dragging');
+  });
+
   it('saves once on release, on the step', async () => {
-    const saved: unknown[] = [];
-    server.use(glassSaves((glass) => saved.push(glass)));
-    await openSettings();
+    const saved = await openGlass();
 
     slider('Opacity').focus();
     await user().keyboard('{ArrowRight}');
@@ -968,6 +1029,267 @@ describe('the glass row', () => {
     expect(chrome('--glass-opacity')).toBe('0.7');
     await waitFor(() => {
       expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '70%');
+    });
+  });
+
+  describe('under a finger', () => {
+    it('follows a sideways drag of the thumb and saves once on release', async () => {
+      const saved = await openGlass();
+      const thumb = thumbOf('Blur');
+      const capture = vi.spyOn(thumb, 'setPointerCapture');
+
+      fireEvent.pointerDown(thumb, at(120));
+      expect(capture).toHaveBeenCalledWith(1);
+      fireEvent.pointerMove(thumb, at(150, 204));
+      expect(slider('Blur')).toHaveValue('13');
+      expect(chrome('--glass-blur')).toBe('13px');
+      expect(thumb).toHaveAttribute('data-dragging');
+      fireEvent.pointerMove(thumb, at(100, 260));
+      expect(slider('Blur')).toHaveValue('8');
+      await advance(0);
+      expect(saved).toEqual([]);
+      fireEvent.pointerUp(thumb, at(100, 260));
+
+      expect(thumb).not.toHaveAttribute('data-dragging');
+      expect(slider('Blur')).toHaveFocus();
+      await waitFor(() => {
+        expect(saved).toEqual([{ blur: 8, opacity: 0.3 }]);
+      });
+      fireEvent.pointerMove(thumb, at(200));
+      expect(slider('Blur')).toHaveValue('8');
+    });
+
+    it.each([
+      [-500, '0'],
+      [900, '24'],
+    ])('stops at the end of the track when dragged to %i', async (x, value) => {
+      await openGlass();
+
+      fireEvent.pointerDown(thumbOf('Blur'), at(120));
+      fireEvent.pointerMove(thumbOf('Blur'), at(x));
+
+      expect(slider('Blur')).toHaveValue(value);
+    });
+
+    it('changes nothing on a tap or a drag on the track', async () => {
+      const saved = await openGlass();
+      const track = trackOf('Blur');
+
+      fireEvent.pointerDown(track, at(220));
+      fireEvent.mouseDown(track, at(220));
+      fireEvent.touchStart(track, { changedTouches: [{ identifier: 1, ...at(220) }] });
+      fireEvent.pointerMove(track, at(60));
+      fireEvent.pointerUp(track, at(60));
+      fireEvent.mouseUp(track, at(60));
+      await advance(0);
+
+      expect(slider('Blur')).toHaveValue('10');
+      expect(saved).toEqual([]);
+      expect(track.style.touchAction).toBe('');
+    });
+
+    it('leaves a swipe up or down on the thumb to the page', async () => {
+      const saved = await openGlass();
+      const thumb = thumbOf('Blur');
+      expect(thumb.style.touchAction).toBe('pan-y');
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(129, 205));
+      expect(slider('Blur')).toHaveValue('10');
+      fireEvent.pointerMove(thumb, at(129, 212));
+      fireEvent.pointerMove(thumb, at(200, 212));
+      fireEvent.pointerCancel(thumb, at(200, 212));
+      await advance(0);
+
+      expect(slider('Blur')).toHaveValue('10');
+      expect(slider('Blur')).not.toHaveFocus();
+      expect(saved).toEqual([]);
+    });
+
+    it('forgets a thumb whose touch the browser took for scrolling', async () => {
+      await openGlass();
+      const thumb = thumbOf('Blur');
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerCancel(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(200));
+
+      expect(slider('Blur')).toHaveValue('10');
+      expect(slider('Blur')).not.toHaveFocus();
+    });
+
+    it.each([
+      ['takes the touch for scrolling', fireEvent.pointerCancel],
+      ['loses the pointer', fireEvent.lostPointerCapture],
+    ])('goes back to where a drag began when the browser %s', async (_, interrupt) => {
+      const saved = await openGlass();
+      const thumb = thumbOf('Blur');
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(150));
+      interrupt(thumb, at(150));
+
+      expect(thumb).not.toHaveAttribute('data-dragging');
+      expect(slider('Blur')).toHaveValue('10');
+      expect(chrome('--glass-blur')).toBe('10px');
+      await advance(0);
+      expect(saved).toEqual([]);
+      fireEvent.pointerMove(thumb, at(200));
+      expect(slider('Blur')).toHaveValue('10');
+    });
+
+    it('saves the next drag after a cancelled one', async () => {
+      const saved = await openGlass();
+      const thumb = thumbOf('Blur');
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(150));
+      fireEvent.pointerCancel(thumb, at(150));
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(140));
+      fireEvent.pointerUp(thumb, at(140));
+
+      await waitFor(() => {
+        expect(saved).toEqual([{ blur: 12, opacity: 0.3 }]);
+      });
+    });
+
+    it('goes back to a value still being saved when the browser cancels a drag', async () => {
+      const save = hold();
+      await openGlass();
+      server.use(glassSaves(undefined, save.until));
+      const thumb = thumbOf('Blur');
+
+      slider('Blur').focus();
+      await user().keyboard('{ArrowRight}');
+      fireEvent.pointerDown(thumb, at(130));
+      fireEvent.pointerMove(thumb, at(180));
+      expect(slider('Blur')).toHaveValue('16');
+      fireEvent.pointerCancel(thumb, at(180));
+
+      expect(slider('Blur')).toHaveValue('11');
+      expect(chrome('--glass-blur')).toBe('11px');
+      save.release();
+      await advance(0);
+      expect(slider('Blur')).toHaveValue('11');
+    });
+
+    it('keeps a drag of one slider out of what the other does', async () => {
+      const saved = await openGlass();
+      const blur = thumbOf('Blur');
+      const opacity = thumbOf('Opacity');
+      const second = (clientX: number) => ({ ...at(clientX), pointerId: 2 });
+      vi.spyOn(opacity, 'setPointerCapture').mockReturnValue();
+
+      fireEvent.pointerDown(blur, at(120));
+      fireEvent.pointerMove(blur, at(170));
+      fireEvent.pointerDown(opacity, second(80));
+      fireEvent.pointerMove(opacity, second(140));
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '50%');
+      fireEvent.pointerCancel(opacity, second(140));
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '30%');
+      expect(slider('Blur')).toHaveValue('15');
+
+      fireEvent.pointerDown(opacity, second(80));
+      fireEvent.pointerMove(opacity, second(140));
+      fireEvent.pointerUp(opacity, second(140));
+      expect(slider('Blur')).toHaveValue('15');
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '50%');
+      fireEvent.pointerCancel(blur, at(170));
+      await advance(0);
+
+      expect(slider('Blur')).toHaveValue('10');
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '50%');
+      expect(saved).toEqual([{ blur: 10, opacity: 0.5 }]);
+    });
+
+    it.each([
+      ['drag', 150],
+      ['touch that never became a drag', 120],
+    ])('still follows another tab after a reset and a cancelled %s', async (_, x) => {
+      const tabs = sharedTabs();
+      const saved = await openGlass({ tabs: tabs.tab() });
+      server.use(profileAnswers({ glass: { blur: 4, opacity: 0.85 } }));
+      const thumb = thumbOf('Blur');
+      slider('Blur').focus();
+      await user().keyboard('{ArrowRight}');
+      await user().click(screen.getByRole('button', { name: 'Reset to default' }));
+      await waitFor(() => {
+        expect(saved).toEqual([{ blur: 11, opacity: 0.3 }, null]);
+      });
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(x));
+      fireEvent.pointerCancel(thumb, at(x));
+      expect(slider('Blur')).toHaveValue('10');
+      tabs.tab().announce('settings-changed');
+
+      await waitFor(() => {
+        expect(slider('Blur')).toHaveValue('4');
+      });
+      expect(chrome('--glass-opacity')).toBe('0.85');
+      expect(saved).toHaveLength(2);
+    });
+
+    it('focuses on a press of the thumb, and saves nothing', async () => {
+      const saved = await openGlass();
+      const thumb = thumbOf('Blur');
+
+      fireEvent.touchStart(thumb, { changedTouches: [{ identifier: 1, ...at(120) }] });
+      fireEvent.touchEnd(thumb, { changedTouches: [{ identifier: 1, ...at(120) }] });
+      fireEvent.pointerDown(thumb, at(120));
+      expect(fireEvent.mouseDown(thumb, at(120))).toBe(false);
+      expect(thumb).not.toHaveAttribute('data-dragging');
+      fireEvent.pointerUp(thumb, at(120));
+      fireEvent.mouseUp(thumb, at(120));
+      await advance(0);
+
+      expect(slider('Blur')).toHaveFocus();
+      expect(slider('Blur')).toHaveValue('10');
+      expect(saved).toEqual([]);
+    });
+
+    it('follows only the finger that started the drag', async () => {
+      await openGlass();
+      const thumb = thumbOf('Blur');
+      const second = { ...at(240), pointerId: 2 };
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerDown(thumb, second);
+      fireEvent.pointerMove(thumb, { ...second, clientX: 20 });
+      expect(slider('Blur')).toHaveValue('10');
+      fireEvent.pointerUp(thumb, second);
+      expect(slider('Blur')).not.toHaveFocus();
+      fireEvent.pointerCancel(thumb, second);
+      fireEvent.pointerMove(thumb, at(150));
+
+      expect(slider('Blur')).toHaveValue('13');
+    });
+
+    it.each([
+      ['another button', { button: 2 }],
+      ['a Control-click', { ctrlKey: true }],
+    ])('ignores %s on the thumb', async (_, how) => {
+      await openGlass();
+      const thumb = thumbOf('Blur');
+
+      fireEvent.pointerDown(thumb, { ...at(120), ...how });
+      fireEvent.pointerMove(thumb, at(150));
+
+      expect(slider('Blur')).toHaveValue('10');
+    });
+
+    it('stays put when it is disabled', async () => {
+      reduceTransparency();
+      await openGlass();
+      const thumb = thumbOf('Blur');
+
+      fireEvent.pointerDown(thumb, at(120));
+      fireEvent.pointerMove(thumb, at(150));
+      fireEvent.pointerUp(thumb, at(150));
+
+      expect(slider('Blur')).toHaveValue('10');
+      expect(thumb).not.toHaveAttribute('data-dragging');
     });
   });
 
@@ -1006,16 +1328,39 @@ describe('the glass row', () => {
 
   it('keeps a newer drag when an earlier save lands', async () => {
     const save = hold();
+    await openGlass();
     server.use(glassSaves(undefined, save.until));
-    await openSettings();
 
     slider('Blur').focus();
     await user().keyboard('{ArrowRight}');
-    fireEvent.change(slider('Blur'), { target: { value: '20' } });
+    fireEvent.pointerDown(thumbOf('Blur'), at(130));
+    fireEvent.pointerMove(thumbOf('Blur'), at(220));
     save.release();
     await advance(0);
 
     expect(chrome('--glass-blur')).toBe('20px');
+  });
+
+  it('keeps a newer choice still being saved when an earlier save lands', async () => {
+    const first = hold();
+    const second = hold();
+    await openSettings();
+    slider('Blur').focus();
+
+    server.use(glassSaves(undefined, first.until));
+    await user().keyboard('{ArrowRight}');
+    await advance(0);
+    server.use(glassSaves(undefined, second.until));
+    await user().keyboard('{ArrowRight}');
+    await advance(0);
+    first.release();
+    await advance(0);
+    expect(slider('Blur')).toHaveValue('12');
+    second.release();
+    await advance(0);
+
+    expect(slider('Blur')).toHaveValue('12');
+    expect(chrome('--glass-blur')).toBe('12px');
   });
 
   it('resets to the default by saving nothing', async () => {
@@ -1035,6 +1380,20 @@ describe('the glass row', () => {
     expect(chrome('--glass-blur')).toBe('2px');
     expect(chrome('--glass-opacity')).toBe('0.65');
     expect(slider('Blur')).toHaveValue('2');
+  });
+
+  it('resets a slider still being dragged too', async () => {
+    const saved = await openGlass();
+
+    fireEvent.pointerDown(thumbOf('Blur'), at(120));
+    fireEvent.pointerMove(thumbOf('Blur'), at(170));
+    expect(slider('Blur')).toHaveValue('15');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+    await advance(0);
+
+    expect(slider('Blur')).toHaveValue('10');
+    expect(chrome('--glass-blur')).toBe('10px');
+    expect(saved).toEqual([null]);
   });
 
   it('resets in the accent that reads on the backdrop', async () => {

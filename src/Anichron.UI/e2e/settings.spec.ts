@@ -57,12 +57,38 @@ test('language, animations and Glass set in one browser show in another, signed 
     const animations = other.getByRole('link', { name: germanText('settings.animations.title') });
     await expect(animations).toHaveAccessibleDescription(germanText('settings.animations.some'));
     await animations.click();
-    const switchOf = (effect: 'opening' | 'yearChange' | 'reactions') =>
+    const switchOf = (effect: 'yearChange' | 'reactions') =>
       other.getByRole('switch', { name: germanText(`settings.animations.${effect}`) });
     await expect(switchOf('yearChange')).not.toBeChecked();
-    await expect(switchOf('opening')).toBeChecked();
     await expect(switchOf('reactions')).toBeChecked();
   });
+});
+
+test('Blur moves by its thumb, never by its track', async ({ page, request }) => {
+  await signInPage(page, await createAccount(request));
+  await page.goto('/settings');
+  const blur = page.getByRole('slider', { name: text('settings.glass.blur') });
+  const before = await blur.inputValue();
+  const thumb = page.locator('[data-rac]').filter({ has: blur }).last();
+  const track = thumb.locator('..');
+  await track.scrollIntoViewIfNeeded();
+  expect(await thumb.evaluate((element) => getComputedStyle(element).touchAction)).toBe('pan-y');
+  expect(await track.evaluate((element) => getComputedStyle(element).touchAction)).toBe('auto');
+
+  const { x, y, width, height } = await boxOf(track);
+  const middle = y + height / 2;
+  await page.mouse.move(x + width - 4, middle);
+  await page.mouse.down();
+  await page.mouse.move(x + width - 60, middle, { steps: 4 });
+  await page.mouse.up();
+  await expect(blur).toHaveValue(before);
+
+  const grip = await boxOf(thumb);
+  await page.mouse.move(grip.x + grip.width / 2, middle);
+  await page.mouse.down();
+  await page.mouse.move(x + width, middle, { steps: 8 });
+  await expect(blur).toHaveValue((await blur.getAttribute('max')) ?? '');
+  await save(page, 'glass', () => page.mouse.up());
 });
 
 test('the library stacks lead in a row, each with its name and count below its photos', async ({

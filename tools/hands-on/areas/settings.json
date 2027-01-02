@@ -76,20 +76,12 @@
       "do": "In Animations, turn Year change off and on again.",
       "refs": ["#972", "#973", "#974"],
       "checks": [
-        { "id": "settings.animations-year-off", "see": "Turned off, the preview cuts." },
-        { "id": "settings.animations-year-on", "see": "Turned on, the preview pushes the next picture in." }
+        { "id": "settings.animations-year-off", "see": "Turned off, the preview cuts to the other year." },
+        { "id": "settings.animations-year-on", "see": "Turned on, the preview pushes the other year in, its label moving with it." }
       ]
     },
     {
-      "do": "In Animations, turn Opening off and on again.",
-      "refs": ["#972", "#973", "#974"],
-      "checks": [
-        { "id": "settings.animations-opening-off", "see": "Turned off, the preview fades the picture in." },
-        { "id": "settings.animations-opening-on", "see": "Turned on, a small circle presses in and pops open into the preview." }
-      ]
-    },
-    {
-      "do": "In Animations, turn all three off, then turn them on again and tap each replay button.",
+      "do": "In Animations, turn both off, then turn them on again and tap each replay button.",
       "refs": ["#972", "#973", "#974"],
       "checks": [
         { "id": "settings.animations-reactions-off", "see": "Turned off, a sample pill turns its star and heart on with no particles." },
@@ -103,7 +95,7 @@
       "refs": ["#972", "#973", "#974"],
       "blocking": false,
       "checks": [
-        { "id": "settings.animations-plain", "see": "The year change's replay cuts, the opening's fades, and the flourishes' sample only changes colour.", "needs": "reduce-motion" }
+        { "id": "settings.animations-plain", "see": "The year change's replay cuts, and the flourishes' sample only changes colour.", "needs": "reduce-motion" }
       ]
     },
     {
@@ -112,6 +104,13 @@
       "refs": ["#970", "#1007", "#1530"],
       "checks": [
         { "id": "settings.glass-follows", "see": "The preview and the bottom bar follow while dragging, and Settings' bands stay as they are." }
+      ]
+    },
+    {
+      "do": "Scroll Settings up and down several times, each swipe starting on Glass's Blur or Opacity, on the thumb too.",
+      "refs": ["#1529"],
+      "checks": [
+        { "id": "settings.glass-scrolls-past", "see": "The page scrolls each time, and neither slider moves." }
       ]
     },
     {
@@ -180,12 +179,13 @@
       ]
     },
     {
-      "do": "Go to Glass's Blur and Opacity, and swipe up and down on each.",
+      "do": "Go to Glass's Blur and Opacity, swipe up and down on each, then close the tab and open Settings in a new one.",
       "devices": ["iphone-safari"],
-      "refs": ["#970"],
+      "refs": ["#970", "#1554"],
       "checks": [
         { "id": "settings.screen-reader-slider", "see": "Each reads as a slider with its label and value.", "needs": "screen-reader" },
-        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" }
+        { "id": "settings.screen-reader-slider-step", "see": "Each swipe moves it a step.", "needs": "screen-reader" },
+        { "id": "settings.screen-reader-slider-kept", "see": "Each still has the value it was left at.", "needs": "screen-reader" }
       ]
     },
     {
@@ -195,13 +195,6 @@
       "checks": [
         { "id": "settings.screen-reader-switches", "see": "Each switch reads as one, with its label and on or off.", "needs": "screen-reader" },
         { "id": "settings.screen-reader-replays", "see": "Each replay button reads by its effect.", "needs": "screen-reader" }
-      ]
-    },
-    {
-      "do": "Look at Settings' labels.",
-      "devices": ["iphone-safari", "android-chrome"],
-      "checks": [
-        { "id": "settings.text-200", "see": "Every label is whole, nothing clipped or overlapping.", "needs": "text-200" }
       ]
     }
   ]

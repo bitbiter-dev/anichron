@@ -2,25 +2,28 @@ namespace Anichron.Worker.Ingestion.Proxy;
 
 /// <summary>What decoding a TIFF's strips or tiles goes through.</summary>
 /// <param name="Total">
-/// The bytes gone through in every strip or tile, those that share their bytes included; for a JPEG the pixels decoded when they are more.
+/// The bytes gone through in every strip or tile, those that share their bytes included; for a JPEG the pixels decoded when they are more,
+/// and for tiles the bytes that come out of them when those are more.
 /// </param>
 /// <param name="LargestFrame">The pixels of the largest JPEG, which libjpeg can hold whole however small its strip is.</param>
 /// <param name="CoefficientBytes">The most libjpeg holds of one JPEG beside its pixels (<see cref="JpegScans.CoefficientBytes"/>).</param>
 internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame = 0, ulong CoefficientBytes = 0)
 {
-    private const ulong oldStyleJpeg = 6;
     private const ulong jpeg = 7;
 
-    /// <summary>The samples libtiff takes an old-style JPEG to have when its directory does not say.</summary>
-    private const ulong oldStyleSamples = 3;
-
-    /// <summary>Adds up the strips or tiles the first directory lists.</summary>
+    /// <summary>Adds up the strips or tiles the first directory lists, or what comes out of the tiles when that is more.</summary>
     /// <param name="tiff">The whole file.</param>
     /// <exception cref="UnreadableImageException">The JPEGs overlap so much that reading them would take longer than the file.</exception>
-    public static TiffWork Of(ReadOnlySpan<byte> tiff) => TiffDirectory.First(tiff, TiffDirectory.Compression) switch
+    public static TiffWork Of(ReadOnlySpan<byte> tiff)
+    {
+        var work = OfBlocks(tiff);
+        return work with { Total = UInt128.Max(work.Total, TiffDirectory.DecodedTileBytes(tiff)) };
+    }
+
+    private static TiffWork OfBlocks(ReadOnlySpan<byte> tiff) => TiffDirectory.First(tiff, TiffDirectory.Compression) switch
     {
         jpeg => OfJpegs(tiff),
-        oldStyleJpeg => new(OfOldStyleJpeg(tiff)),
+        TiffDirectory.OldStyleJpeg => new(OfOldStyleJpeg(tiff)),
         _ => new(OfBytes(tiff)),
     };
 
@@ -107,7 +110,7 @@ internal readonly record struct TiffWork(UInt128 Total, ulong LargestFrame = 0, 
     private static ulong OldStylePlanes(ReadOnlySpan<byte> tiff)
         => TiffDirectory.First(tiff, TiffDirectory.PlanarConfiguration) != TiffDirectory.SeparatePlanes || TiffDirectory.ListsOneStrip(tiff)
             ? 1
-            : TiffDirectory.First(tiff, TiffDirectory.SamplesPerPixel) ?? oldStyleSamples;
+            : TiffDirectory.First(tiff, TiffDirectory.SamplesPerPixel) ?? TiffDirectory.OldStyleSamples;
 
     /// <summary>The bytes of the strips or tiles, each counted for itself and again for every later one of its plane.</summary>
     /// <param name="tiff">The whole file.</param>
