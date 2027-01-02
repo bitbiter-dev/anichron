@@ -24,7 +24,7 @@ export function OnThisDayPage() {
   const today = useToday();
   return (
     <>
-      <main className="flex flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+      <main className="flex flex-col gap-4 p-4 pt-6">
         <h1 className="text-display font-bold tracking-tight">
           {t('onThisDay.headline', {
             date: utcDay(today),
