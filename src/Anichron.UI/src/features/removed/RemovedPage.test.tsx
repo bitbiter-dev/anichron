@@ -105,7 +105,7 @@ describe('finding the screen', () => {
 });
 
 describe('the title line', () => {
-  it('shows the title, its info button right after it and the count at its end, with no title in the top bar', async () => {
+  it('shows the title, its info button right after it and the count at its end, with no top bar', async () => {
     server.use(onePage(removed(1), removed(2)));
     const { container } = renderApp('/removed');
 
@@ -115,7 +115,7 @@ describe('the title line', () => {
     });
     expect(title.nextElementSibling).toBe(screen.getByRole('button', { name: 'What is this?' }));
     expect(title.parentElement?.lastElementChild).toHaveClass('tabular-nums');
-    expect(within(screen.getByRole('banner')).queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
   });
 
@@ -631,7 +631,7 @@ async function forgetSelected() {
 }
 
 describe('selecting', () => {
-  it('turns on from Select in the row above the list, where Select all joins and Cancel takes its place, with nothing in the top bar', async () => {
+  it('turns on from Select in the row above the list, where Select all joins and Cancel takes its place, with no top bar', async () => {
     server.use(onePage(removed(1), removed(2)));
     const { container } = await openRemoved();
 
@@ -642,7 +642,7 @@ describe('selecting', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Select all', 'Cancel']);
-    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('banner')).toBeNull();
     expect(checkbox(1)).not.toBeChecked();
     expect(selectionBar()).toBeNull();
     expect(await axeResults(container)).toHaveNoViolations();
