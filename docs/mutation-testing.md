@@ -135,7 +135,7 @@ Every run of either script on this machine records what it did, so a change to t
 - **Phases** come from the lines the step prints: `SweepPhases` for the backend, `StrykerLog.Phases` for the UI. After a Stryker upgrade that rewords one, its time counts to the phase before it.
 - **A failed initial test run** of the UI is kept as `InitialRunFailure`; the report lists each with the machine's load.
 - **The machine's state** (`Machine`) is read without root. What a platform does not offer stays empty.
-- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationSetup.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it. `Uncommitted` names the files of every target project that differed from the run's commit.
+- **`Inputs`** is a fingerprint of a step's scope and the files it is built from (`MutationSetup.InputsOf`), so a repeat after a pass shows. A file a test opens by its path (`RepositoryFile`) is not in it. `Uncommitted` names the files of every target project but the weekly-only ones that differed from the run's commit.
 - **A retest and a narrowed run read the record** ("The retest", "The scoped local run"); nothing else depends on it.
 - Recording never changes a run's result: what fails is said and left out. CI's runs, `--print` and `--matrix` record nothing.
 
