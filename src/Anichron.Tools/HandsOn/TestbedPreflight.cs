@@ -14,6 +14,10 @@ internal static class TestbedBuild
         => string.Join(", ", Services.Select(service => $"{service.Key} {(RevisionOf(build, service.Key) is { } revision ? string.Concat(revision.Take(7)) : "none")}"));
 
     public static string? RevisionOf(JsonNode? build, string service) => (string?)build?[service]?["revision"];
+
+    /// <summary>The revision of each service; <c>null</c> for one that is not known.</summary>
+    /// <param name="build">The build.</param>
+    public static IReadOnlyList<string?> RevisionsOf(JsonNode? build) => [.. Services.Select(service => RevisionOf(build, service.Key))];
 }
 
 /// <summary>

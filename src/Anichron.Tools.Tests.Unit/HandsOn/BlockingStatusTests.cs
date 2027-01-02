@@ -3,15 +3,15 @@ using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
 
-public sealed class GateStatusTests : IDisposable
+public sealed class BlockingStatusTests : IDisposable
 {
     private const string Now = "c2";
     private const string Before = "c1";
 
-    private readonly ScratchDirectory folder = new(Path.GetTempPath(), "gate-status-");
+    private readonly ScratchDirectory folder = new(Path.GetTempPath(), "blocking-status-");
     private readonly FakeHandsOnGit git = new();
 
-    public GateStatusTests()
+    public BlockingStatusTests()
     {
         git.Checks[Before] = HandsOnFixture.Files().AtCommit(Before);
         git.Checks[Now] = HandsOnFixture.Files().AtCommit(Now);
@@ -31,8 +31,8 @@ public sealed class GateStatusTests : IDisposable
             $$"""{"os":"secret os","browser":"secret browser","build":{{build}},"finished":"2026-01-01T00:00:00Z","results":[{{string.Join(',', results)}}]}""");
     }
 
-    private Task<GateStatus> ReadAsync(string revision = Now)
-        => GateStatus.ReadAsync(revision, new ReportFolder(folder.Path), new CheckArchive(git), TestContext.Current.CancellationToken);
+    private Task<BlockingStatus> ReadAsync(string revision = Now)
+        => BlockingStatus.ReadAsync(revision, new ReportFolder(folder.Path), new CheckArchive(git), TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task EachDevice_HasItsPassedCount_AndItsOtherBlockingChecksByState()

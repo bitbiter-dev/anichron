@@ -76,13 +76,13 @@ This is the rule for how UI behaviour is covered; every other doc points here. I
 
 ## An outdated answer
 
-An `ok`, or a finding dropped, no longer counts once what its check looks at has changed since the build it was given on. `History` in `src/Anichron.Tools/HandsOn/` decides it from the check's text and its `refs`, so:
+An `ok`, or a dropped answer, no longer counts once what its check looks at has changed since the build it was given on. `History` in `src/Anichron.Tools/HandsOn/` decides it from the check's text, its condition (`needs`) and its `refs`. An answer whose build is unknown, or whose build's checks can't be read, is outdated too. So:
 
 - **A PR that changes what a check looks at adds its issue's number to that check's `refs`**, also when the check's text stays the same. It adds its own number when it has no issue, or when the issue is already there.
 - An area's `refs` don't reach a step or a check with its own: add the number to each of those.
 - A side effect nobody noticed and a dependency bump expire nothing.
 
-`scripts/hands-on.sh status [<commit>]` prints, for each device, how many blocking checks passed and the ids of the others: an open finding, outdated or unanswered. It holds nothing else of a report, so it may be posted on #503: `scripts/hands-on.sh status | gh issue comment 503 --body-file -`. `scripts/release-wizard.sh` refuses the first beta while it lists any. A run since the last report asks the same checks, and the ones that don't block.
+`scripts/hands-on.sh status [<commit>]` prints, for each device, how many blocking checks passed and the ids of the others: an open finding, outdated or unanswered. It holds nothing else of a report, so it may be posted on #503: `scripts/hands-on.sh status | gh issue comment 503 --body-file -`. What it means for a release: `docs/releasing.md`, "Prerequisites". A run since the last report asks the same checks, and the ones that don't block.
 
 ## Reports
 

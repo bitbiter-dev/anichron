@@ -142,7 +142,7 @@ internal sealed class FindingSorter(IHandsOnGitHub gitHub, IHandsOnGit git, Json
 
     private async Task<bool> IsBuiltAsync(IReadOnlyList<string> fixes, CancellationToken ct)
     {
-        foreach (var revision in TestbedBuild.Services.Select(service => TestbedBuild.RevisionOf(build, service.Key)))
+        foreach (var revision in TestbedBuild.RevisionsOf(build))
         {
             foreach (var commit in fixes)
             {

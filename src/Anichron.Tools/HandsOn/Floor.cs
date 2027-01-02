@@ -52,7 +52,7 @@ internal static class Floor
 
     private static string? CommitOf(JsonNode? build)
     {
-        var revisions = TestbedBuild.Services.Select(service => TestbedBuild.RevisionOf(build, service.Key)).Distinct().ToList();
+        var revisions = TestbedBuild.RevisionsOf(build).Distinct().ToList();
         return revisions is [{ Length: > 0 } commit] ? commit : null;
     }
 }

@@ -33,7 +33,7 @@ internal static class HandsOnCommand
 
     /// <summary>
     /// Runs the wizard, over the named checks alone with <c>ask</c> or a report's findings with <c>verify</c>; or validates
-    /// the checks with <c>check</c>, prints <see cref="Floor.Read"/> with <c>floor</c> or a <see cref="GateStatus"/> with <c>status</c>, or writes a finding's issue on its
+    /// the checks with <c>check</c>, prints <see cref="Floor.Read"/> with <c>floor</c> or a <see cref="BlockingStatus"/> with <c>status</c>, or writes a finding's issue on its
     /// result with <c>record</c>. Returns the exit code.
     /// </summary>
     /// <param name="arguments">What <c>scripts/hands-on.sh</c> was given.</param>
@@ -93,7 +93,7 @@ internal static class HandsOnCommand
 
     private static async Task<int> StatusAsync(string commit, HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
     {
-        var status = await GateStatus.ReadAsync(commit, new ReportFolder(settings.Reports), new CheckArchive(seams.Git), ct);
+        var status = await BlockingStatus.ReadAsync(commit, new ReportFolder(settings.Reports), new CheckArchive(seams.Git), ct);
         await seams.Output.WriteAsync(status.Text.AsMemory(), ct);
         return status.HasPassed ? 0 : openChecks;
     }

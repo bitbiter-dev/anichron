@@ -68,7 +68,7 @@ internal static partial class Checks
         return Valid(index, areas, commands, cases);
     }
 
-    /// <summary>Reads the checks of a commit, once they break no rule but the testbed's, which that commit's CI held them to.</summary>
+    /// <summary>Reads the checks of a commit, once they break no rule but the testbed's, which it leaves out.</summary>
     /// <param name="files">The commit's files.</param>
     /// <exception cref="ToolStopException">A file could not be read, or names each rule they break.</exception>
     public static Checklist Read(CommittedChecks files)

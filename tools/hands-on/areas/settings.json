@@ -13,11 +13,11 @@
       "do": "Look over Settings, Hidden's empty shelf included.",
       "setup": [["unhide", "mira"]],
       "checks": [
-        { "id": "settings.backdrop", "see": "In light, it sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.backdrop", "see": "In light, it sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007", "#1528"] },
         { "id": "settings.band", "see": "In light, Appearance sits on one glassy band, full width, with no lines inside and no scroll bar.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
         { "id": "settings.empty-shelf", "see": "The empty shelf looks pressed into the page.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
         { "id": "settings.raised-knob", "see": "Theme's chosen word sits on a raised knob in a sunken track.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
-        { "id": "settings.backdrop-dark", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.backdrop-dark", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007", "#1528"] },
         { "id": "settings.band-dark", "see": "The bands are lighter than the page.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007", "#1282"] },
         { "id": "settings.depth-dark", "see": "The empty shelf looks pressed in, and Theme's knob raised in a sunken track.", "needs": "dark", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false }
       ]

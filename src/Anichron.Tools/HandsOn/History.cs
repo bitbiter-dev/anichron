@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-
 namespace Anichron.Tools.HandsOn;
 
 /// <summary>What a device's finished reports say of a check.</summary>
@@ -28,15 +26,24 @@ internal sealed class History
 
     /// <summary>
     /// Takes the finished ones of <paramref name="reports"/>, the latest answer of each check by when it was given. A finding
-    /// skipped when it was asked again answers nothing, unless it was dropped there.
+    /// skipped when it was asked again answers nothing, unless it was dropped there; one still there is settled once the finding
+    /// it verifies is dropped.
     /// </summary>
     /// <param name="reports">A device's reports, oldest first, which decides between answers given at one time.</param>
     /// <param name="archive">The checks each build had.</param>
     /// <param name="ct">A signal.</param>
     public static async Task<History> ReadAsync(IEnumerable<RunReport> reports, CheckArchive archive, CancellationToken ct)
     {
-        var latest = reports.Where(report => report.IsFinished)
-            .SelectMany(report => report.Results.Select(result => new Answered(result, RevisionsOf(report.BuildOf(result)))))
+        var all = reports.ToList();
+        var dropped = all.SelectMany(report => report.Results)
+            .Where(result => result.Dropped is not null)
+            .Select(result => (result.Id, result.AnsweredAt))
+            .ToHashSet();
+        var latest = all.Where(report => report.IsFinished)
+            .SelectMany(report => report.Results.Select(result => new Answered(result, TestbedBuild.RevisionsOf(report.BuildOf(result)))
+            {
+                IsDropped = result.Dropped is not null || (result.Verifies is { } verified && dropped.Contains((result.Id, verified))),
+            }))
             .Where(answer => answer.Result.Verifies is null || answer.Result.Answer != AnswerKinds.Skip || answer.Result.Dropped is not null)
             .OrderBy(answer => answer.Result.AnsweredAt, StringComparer.Ordinal)
             .GroupBy(answer => answer.Result.Id)
@@ -46,8 +53,6 @@ internal sealed class History
             builds[revision] = (await archive.AtAsync(revision, ct))?.Checklist;
         return new History(latest, builds);
     }
-
-    private static IReadOnlyList<string?> RevisionsOf(JsonNode? build) => [.. TestbedBuild.Services.Select(service => TestbedBuild.RevisionOf(build, service.Key))];
 
     /// <summary>What the latest answer to a check says of it.</summary>
     /// <param name="check">The check as it is judged now.</param>
@@ -70,8 +75,11 @@ internal sealed class History
     /// <param name="Revisions">The commits of the API and the Worker; <c>null</c> for one that is not known.</param>
     private sealed record Answered(Result Result, IReadOnlyList<string?> Revisions)
     {
+        /// <summary>Whether it, or the finding it verifies, was dropped.</summary>
+        public required bool IsDropped { get; init; }
+
         /// <summary>Whether it leaves nothing to do, until its check or what that looks at changes.</summary>
-        public bool IsSettled => Result.Answer == AnswerKinds.Ok || Result.Dropped is not null;
+        public bool IsSettled => Result.Answer == AnswerKinds.Ok || IsDropped;
     }
 }
 

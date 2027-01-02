@@ -35,8 +35,7 @@ internal sealed class RunPlanner(IReadOnlyList<string>? named, PlanTools tools) 
 
     private List<Device> DevicesOf(IReadOnlyList<string> checkIds)
     {
-        var checks = checkIds.Select(id => checklist.Areas.SelectMany(area => area.Checks).FirstOrDefault(check => check.Id == id)
-            ?? throw new ToolStopException($"there is no check {id}")).ToList();
+        var checks = checkIds.Select(id => checklist.Find(id) ?? throw new ToolStopException($"there is no check {id}")).ToList();
         if (checks.Find(check => check.NotCovered) is { } never)
             throw new ToolStopException($"{never.Id} is never asked: its notCovered says why");
         var devices = checklist.Devices.Where(device => checks.TrueForAll(check => check.Devices.Contains(device.Id))).ToList();
@@ -55,9 +54,6 @@ internal sealed class RunPlanner(IReadOnlyList<string>? named, PlanTools tools) 
         return (Resumable, selection);
     }
 
-    /// <summary>The device's history, read after the preflight, whose fetch may bring a build's commit.</summary>
-    /// <param name="device">The device.</param>
-    /// <param name="ct">A signal.</param>
     private Task<History> HistoryAsync(Device device, CancellationToken ct) => History.ReadAsync(tools.Reports.Of(device.Id), archive, ct);
 
     private async Task<Selection> PickSelectionAsync(Device device, History history, CancellationToken ct)
@@ -82,7 +78,7 @@ internal sealed class RunPlanner(IReadOnlyList<string>? named, PlanTools tools) 
         var areas = report.Areas?.Intersect(checklist.Areas.Select(area => area.Id)).ToList();
         if (areas is { Count: 0 })
             throw new ToolStopException($"{report.Path} has no area the checklist still has");
-        if (report.Checks?.Intersect(checklist.Areas.SelectMany(area => area.Checks).Select(check => check.Id)).Any() == false)
+        if (report.Checks?.Intersect(checklist.Checks.Select(check => check.Id)).Any() == false)
             throw new ToolStopException($"{report.Path} has no check the checklist still has");
         Resumable = report;
         await prompts.SayAsync($"Resuming {report.Path} ({scope.Name}{(areas is null ? "" : $"; {string.Join(", ", areas)}")}).\n");

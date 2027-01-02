@@ -9,9 +9,9 @@ namespace Anichron.Tools.HandsOn;
 /// </summary>
 /// <param name="Text">The status as Markdown.</param>
 /// <param name="HasPassed">Whether every blocking check passed on every device that is asked it.</param>
-internal sealed record GateStatus(string Text, bool HasPassed)
+internal sealed record BlockingStatus(string Text, bool HasPassed)
 {
-    private static IReadOnlyList<(CheckState State, string Name)> Open
+    private static IReadOnlyList<(CheckState State, string Name)> Groups
         => [(CheckState.Finding, "Open finding"), (CheckState.Outdated, "Outdated"), (CheckState.Unanswered, "Unanswered")];
 
     /// <summary>Reads the status.</summary>
@@ -20,7 +20,7 @@ internal sealed record GateStatus(string Text, bool HasPassed)
     /// <param name="archive">The checks of the commit and of each answer's build.</param>
     /// <param name="ct">A signal.</param>
     /// <exception cref="ToolStopException">git doesn't have the commit, or its checks can't be read.</exception>
-    public static async Task<GateStatus> ReadAsync(string revision, ReportFolder reports, CheckArchive archive, CancellationToken ct)
+    public static async Task<BlockingStatus> ReadAsync(string revision, ReportFolder reports, CheckArchive archive, CancellationToken ct)
     {
         var (commit, checklist, problem) = await archive.AtAsync(revision, ct) ?? throw new ToolStopException($"git has no commit {revision}");
         if (checklist is null)
@@ -35,11 +35,11 @@ internal sealed record GateStatus(string Text, bool HasPassed)
             var passed = checks[CheckState.Passed].Count();
             hasPassed &= passed == total;
             text.Append(CultureInfo.InvariantCulture, $"\n### {device.Name}\n\n{passed} of {total} passed.\n");
-            var open = Open.Where(state => checks.Contains(state.State))
+            var others = Groups.Where(state => checks.Contains(state.State))
                 .Select(state => $"- **{state.Name}** ({checks[state.State].Count()}): {string.Join(", ", checks[state.State])}\n");
-            text.Append(passed == total ? "" : $"\n{string.Concat(open)}");
+            text.Append(passed == total ? "" : $"\n{string.Concat(others)}");
         }
 
-        return new GateStatus(text.ToString(), hasPassed);
+        return new BlockingStatus(text.ToString(), hasPassed);
     }
 }

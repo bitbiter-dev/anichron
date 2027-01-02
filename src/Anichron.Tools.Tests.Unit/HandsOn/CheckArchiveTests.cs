@@ -45,6 +45,15 @@ public sealed class CheckArchiveTests
         (await AtAsync("c1"))!.Checklist!.Find("home.new")!.Cases.Should().Equal("gone");
     }
 
+    [Fact]
+    public async Task AnAreaFileThatCannotBeParsed_IsNamed()
+    {
+        var files = HandsOnFixture.Files().AtCommit("c1");
+        git.Checks["c1"] = files with { Areas = new Dictionary<string, string>(files.Areas) { ["home"] = "{" } };
+
+        (await AtAsync("c1"))!.Problem.Should().StartWith("areas/home.json cannot be read: ");
+    }
+
     [Theory]
     [InlineData("""[["fast", 1]]""")]
     [InlineData("[[]]")]

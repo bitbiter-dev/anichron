@@ -17,14 +17,29 @@ public sealed class HistoryTests
 
     private static Checklist Checklist(params IReadOnlyList<Area> areas) => new([], [Condition("x"), Condition("y")], areas);
 
-    private static string Result(string id, string answer, string? action = null, string? see = null, string? at = null)
-        => new JsonObject { ["id"] = id, ["do"] = action ?? $"Do {id}", ["see"] = see ?? $"See {id}", ["answer"] = answer, ["answeredAt"] = at }.ToJsonString();
+    private static string Result(
+        string id, string answer, string? action = null, string? see = null, string? at = null, string? needs = null, string? dropped = null, string? verifies = null, JsonObject? build = null)
+    {
+        var result = new JsonObject
+        {
+            ["id"] = id,
+            ["do"] = action ?? $"Do {id}",
+            ["see"] = see ?? $"See {id}",
+            ["answer"] = answer,
+            ["answeredAt"] = at,
+            ["needs"] = needs,
+            ["dropped"] = dropped,
+            ["verifies"] = verifies,
+        };
+        if (build is not null)
+            result["build"] = build;
+        return result.ToJsonString();
+    }
 
-    private static string On(string? api, string? worker, string id = "a.1")
-        => new JsonObject { ["id"] = id, ["do"] = $"Do {id}", ["see"] = $"See {id}", ["answer"] = "ok", ["build"] = Build(api, worker) }.ToJsonString();
+    private static string On(string? api, string? worker, string id = "a.1") => Result(id, "ok", build: Build(api, worker));
 
     private static string Dropped(string id, string answer, string? verifies = null, string? at = null)
-        => new JsonObject { ["id"] = id, ["do"] = $"Do {id}", ["see"] = $"See {id}", ["answer"] = answer, ["dropped"] = "as designed", ["verifies"] = verifies, ["answeredAt"] = at }.ToJsonString();
+        => Result(id, answer, at: at, dropped: "as designed", verifies: verifies);
 
     private static JsonObject Build(string? api, string? worker)
         => new() { ["api"] = new JsonObject { ["revision"] = api }, ["worker"] = new JsonObject { ["revision"] = worker } };
@@ -91,7 +106,7 @@ public sealed class HistoryTests
     public async Task SinceLast_TakesAFixedFindingAsPassed_AStillThereOneAsAnIssue_AndASkippedOneAsUnasked()
     {
         static string Verified(string id, string answer)
-            => new JsonObject { ["id"] = id, ["do"] = $"Do {id}", ["see"] = $"See {id}", ["answer"] = answer, ["verifies"] = "2026-01-01T00:00:01Z", ["answeredAt"] = "2026-01-02T00:00:00Z" }.ToJsonString();
+            => Result(id, answer, at: "2026-01-02T00:00:00Z", verifies: "2026-01-01T00:00:01Z");
 
         Asked(
             await SelectAsync(
@@ -122,7 +137,7 @@ public sealed class HistoryTests
     public async Task SinceLast_AsksACheckMovedToAnotherConditionSinceItsLatestAnswer()
     {
         static string Under(string id, string needs)
-            => new JsonObject { ["id"] = id, ["do"] = $"Do {id}", ["see"] = $"See {id}", ["answer"] = "ok", ["needs"] = needs }.ToJsonString();
+            => Result(id, "ok", needs: needs);
 
         Asked(
             await SelectAsync("since-last", Report(true, Under("a.same", "x"), Under("a.other", "x"), Under("a.none", "x"), Result("a.gained", "ok"))),
@@ -192,6 +207,27 @@ public sealed class HistoryTests
                 Report(true, Dropped("a.1", "skip", "2026-01-01T00:00:01Z", "2026-01-02T00:00:00Z"))),
             Phone("a.1"))
             .Should().BeEmpty();
+
+    [Fact]
+    public async Task AFindingStillThereWhenVerified_IsSettledOnceTheFindingItVerifiesIsDropped()
+        => Asked(
+            await SelectAsync(
+                "since-last",
+                Report(true, Dropped("a.dropped", "finding", at: "2026-01-01T00:00:01Z"), Result("a.open", "finding", at: "2026-01-01T00:00:01Z"), Dropped("a.earlier", "finding", at: "2025-12-01T00:00:00Z")),
+                Report(true, StillThere("a.dropped"), StillThere("a.open"), StillThere("a.earlier"))),
+            Phone("a.dropped"),
+            Phone("a.open"),
+            Phone("a.earlier"))
+            .Should().Equal(["a.open", "a.earlier"], "a drop settles only the finding it was recorded on");
+
+    private static string StillThere(string id) => Result(id, "finding", at: "2026-01-02T00:00:00Z", verifies: "2026-01-01T00:00:01Z");
+
+    [Fact]
+    public async Task ANewFinding_IsNotSettledByADropRecordedOnAnEarlierAnswerWithoutATime()
+        => Asked(
+            await SelectAsync("since-last", Report(true, Dropped("a.1", "finding")), Report(true, Result("a.1", "finding", at: "2026-01-02T00:00:00Z"))),
+            Phone("a.1"))
+            .Should().Equal("a.1");
 
     [Fact]
     public async Task ARevision_IsReadOnce()

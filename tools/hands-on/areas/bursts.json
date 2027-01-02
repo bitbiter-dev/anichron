@@ -46,9 +46,9 @@
     },
     {
       "do": "Drag a burst's frames down and let go.",
-      "refs": ["#756", "#1526"],
+      "refs": ["#756"],
       "checks": [
-        { "id": "bursts.pull-down-shows-story", "see": "The story shows behind the frames, never black." },
+        { "id": "bursts.pull-down-shows-story", "see": "The story shows behind the frames, never black.", "refs": ["#756", "#1526"] },
         { "id": "bursts.pull-down-closes", "see": "Letting go closes the frames." }
       ]
     },
