@@ -138,6 +138,44 @@ printf '| `App/**` | 4 |\n' >>"$work/repo/docs/adr/0005-scope.md"
 check 'excluding a whole target project fails' 1 \
   'stryker-config.json excludes all of App, a mutation target; set IsMutationTarget to false in App/App.csproj instead'
 
+weekly_project() {
+  mkdir -p "$work/repo/src/$1"
+  printf '<Project>\n  <PropertyGroup><IsMutationTarget>true</IsMutationTarget>\n  <IsMutatedWeeklyOnly>true</IsMutatedWeeklyOnly></PropertyGroup>\n</Project>\n' >"$work/repo/src/$1/$1.csproj"
+  sed -i.bak "s|</Solution>|  <Project Path=\"$1/$1.csproj\" /></Solution>|" "$work/repo/src/Anichron.slnx"
+}
+references() {
+  printf '<Project>\n  <PropertyGroup><IsMutationTarget>true</IsMutationTarget></PropertyGroup>\n  <ItemGroup><ProjectReference Include="%s" /></ItemGroup>\n</Project>\n' "$2" >"$work/repo/src/$1/$1.csproj"
+}
+
+tree
+weekly_project Tooling
+touch "$work/repo/src/App/Dockerfile"
+check 'a weekly-only project that does not ship passes' 0 'matches its rules'
+
+tree
+weekly_project Host
+touch "$work/repo/src/Host/Dockerfile"
+check 'a weekly-only project with an image of its own fails' 1 'Host/Host.csproj ships'
+
+tree
+weekly_project Core
+mkdir -p "$work/repo/src/Middle"
+references App '..\Middle\Middle.csproj'
+references Middle '../Core/Core.csproj'
+touch "$work/repo/src/App/Dockerfile"
+check 'a weekly-only project a shipped one references through another fails' 1 'Core/Core.csproj ships'
+
+tree
+weekly_project Tooling
+check 'a weekly-only project fails when nothing says what ships' 1 'no src/*/Dockerfile tells which projects ship'
+
+tree
+weekly_project Tooling
+touch "$work/repo/src/App/Dockerfile"
+sed -i.bak 's|"!\*\*/Shared/\*\*"|"!**/Shared/**", "!**/Tooling/**"|' "$work/repo/src/stryker-config.json"
+printf '| `Tooling/**` | 4 |\n' >>"$work/repo/docs/adr/0005-scope.md"
+check 'excluding a whole weekly-only project fails' 1 'stryker-config.json excludes all of Tooling, a mutation target'
+
 tree
 rm "$work/repo/src/Anichron.slnx"
 check 'an unreadable solution exits 2' 2 'cannot list the mutation target projects'

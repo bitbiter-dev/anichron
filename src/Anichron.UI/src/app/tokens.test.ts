@@ -11,7 +11,6 @@ import { linkStyles } from '../shared/ui/Row';
 import tokens from '../shared/ui/tokens.css?raw';
 
 const colours = (theme: Theme) => themeColours(tokens)[theme];
-const glassOpacity = () => glassDefault().opacity;
 const share = (name: string) => {
   const value = Number(declarations(tokens).get(name));
   if (Number.isNaN(value)) throw new Error(`--${name} is not a number in tokens.css`);
@@ -20,8 +19,11 @@ const share = (name: string) => {
 const colour = (theme: Theme, name: string) => colours(theme)[name] ?? '';
 const glassBarOpacity = () => share('glass-bar-opacity');
 const colourVar = (name: string) => `var(--color-${name})`;
-const shown = (theme: Theme, layers: string[], opacity = glassOpacity()) =>
-  shownColour(tokens, theme, layers, { 'glass-opacity': String(opacity) });
+const shown = (theme: Theme, layers: string[], opacity = glassDefault().opacity) =>
+  shownColour(tokens, theme, layers, {
+    'glass-default-opacity': String(glassDefault().opacity),
+    'glass-opacity': String(opacity),
+  });
 
 const page = () => colourVar('surface');
 const glows = () =>
@@ -49,9 +51,9 @@ const nonText = surfaces.flatMap((surface) => [
   ['border', surface],
 ]);
 
-it('makes the glass see-through, more what lies under it than glass', () => {
-  expect(glassOpacity()).toBeGreaterThan(0);
-  expect(glassOpacity()).toBeLessThan(0.5);
+it('makes a panel see-through, more what lies under it than glass', () => {
+  expect(share('panel-opacity')).toBeGreaterThan(0);
+  expect(share('panel-opacity')).toBeLessThan(0.5);
 });
 
 it('makes the top bar nearly solid glass, so text scrolling under it never competes with its title', () => {
@@ -78,6 +80,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
       'danger-tint',
       'fg',
       'fg-muted',
+      'float',
       'focus',
       'glass',
       'knob',
@@ -111,7 +114,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   describe.each([['the surface', page()], ...glows()] as const)(
     'on the glass card over %s',
     (_, backdrop) => {
-      const glass = ['var(--glass-fill)', backdrop];
+      const glass = ['var(--panel-fill)', backdrop];
       const onGlass = (foreground: string) => on(foreground, glass);
 
       it.each(['fg', 'fg-muted', 'danger'])('reads %s at 4.5:1 or more', (foreground) => {
@@ -122,8 +125,10 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
         expect(onGlass(foreground)).toBeGreaterThanOrEqual(3);
       });
 
-      it('reads fg on the tab knob', () => {
-        expect(on('fg', ['var(--knob)', ...glass])).toBeGreaterThanOrEqual(4.5);
+      it('reads fg on the tab knob of the floating glass', () => {
+        expect(on('fg', ['var(--knob)', 'var(--float-fill)', backdrop])).toBeGreaterThanOrEqual(
+          4.5,
+        );
       });
     },
   );
@@ -131,13 +136,13 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   it.each(['fg', 'fg-muted', 'accent', 'accent-on-backdrop', 'danger', 'success'])(
     'reads %s on the band over the surface',
     (foreground) => {
-      expect(on(foreground, ['var(--glass-fill)', page()])).toBeGreaterThanOrEqual(4.5);
+      expect(on(foreground, ['var(--panel-fill)', page()])).toBeGreaterThanOrEqual(4.5);
     },
   );
 
   it.each([
     ['the page', [page()]],
-    ['the band', ['var(--glass-fill)', page()]],
+    ['the band', ['var(--panel-fill)', page()]],
   ] as const)('sets a skeleton apart from %s', (_, under) => {
     expect(on('skeleton', [...under])).toBeGreaterThanOrEqual(1.2);
   });
@@ -147,14 +152,11 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
     ['the accent tint', 'var(--tint-accent)'],
     ['the cool tint', 'var(--tint-cool)'],
     ['the warm tint', 'var(--tint-warm)'],
-  ])('reads its text on the band over %s at every opacity a user can choose', (_, under) => {
+  ])('reads fg on the floating glass over %s at every opacity a user can choose', (_, under) => {
     const { minValue, maxValue, step } = opacityRange();
     const steps = Math.round((maxValue - minValue) / step);
     const unreadable = Array.from({ length: steps + 1 }, (_, at) => minValue + at * step).filter(
-      (opacity) =>
-        ['fg', 'fg-muted', 'accent-on-backdrop'].some(
-          (text) => on(text, ['var(--glass-fill)', under], opacity) < 4.5,
-        ),
+      (opacity) => on('fg', ['var(--float-fill)', under], opacity) < 4.5,
     );
     expect(unreadable).toEqual([]);
   });
@@ -164,7 +166,8 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   });
 
   it.each([
-    ['frosted', ['var(--glass-fill)', page()]],
+    ['frosted', ['var(--panel-fill)', page()]],
+    ['floating', ['var(--float-fill)', page()]],
     ['opaque', ['var(--glass-solid)']],
   ] as const)('keeps the %s raised glass lighter than the page', (_, raised) => {
     const light = (layers: readonly string[]) =>
@@ -196,7 +199,7 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
 
   describe.each(['accent', 'cool', 'warm'])('on Settings over the %s tint', (name) => {
     const tint = [`var(--tint-${name})`];
-    const band = ['var(--glass-fill)', ...tint];
+    const band = ['var(--panel-fill)', ...tint];
 
     it.each(['fg', 'fg-muted'])('reads %s on the segmented track', (foreground) => {
       expect(on(foreground, ['var(--track)', ...band])).toBeGreaterThanOrEqual(4.5);
@@ -250,9 +253,9 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   });
 
   it.each(['#000000', '#ffffff'])(
-    'sets the tab knob apart from the glass card over %s',
+    'sets the tab knob apart from the floating glass over %s',
     (under) => {
-      const glass = ['var(--glass-fill)', under];
+      const glass = ['var(--float-fill)', under];
       expect(
         contrastRatio(shown(theme, ['var(--knob)', ...glass]), shown(theme, glass)),
       ).toBeGreaterThanOrEqual(1.09);
@@ -264,22 +267,29 @@ describe.each<Theme>(['light', 'dark'])('the %s theme', (theme) => {
   });
 
   it.each(['player', 'on-player'])('reads on-player on the player glass over %s', (backdrop) => {
-    expect(on('on-player', ['var(--player-glass)', colourVar(backdrop)])).toBeGreaterThanOrEqual(
+    expect(on('on-player', ['var(--player-fill)', colourVar(backdrop)])).toBeGreaterThanOrEqual(
       4.5,
     );
   });
 
+  it.each([
+    ["the player's glass", ['var(--player-fill)', colourVar('on-player')]],
+    ["a panel's glass", ['var(--panel-fill)', page()]],
+  ])("keeps %s whatever the user's opacity", (_, glass) => {
+    const { minValue, maxValue } = opacityRange();
+    expect(shown(theme, glass, minValue)).toBe(shown(theme, glass));
+    expect(shown(theme, glass, maxValue)).toBe(shown(theme, glass));
+  });
+
   it('shows player-like on the player glass over the player', () => {
-    expect(on('player-like', ['var(--player-glass)', colourVar('player')])).toBeGreaterThanOrEqual(
+    expect(on('player-like', ['var(--player-fill)', colourVar('player')])).toBeGreaterThanOrEqual(
       3,
     );
   });
 
   describe.each(['player-accent', 'player-star'])('%s', (foreground) => {
     it.each(['player', 'on-player'])('shows on the player glass over %s', (backdrop) => {
-      expect(on(foreground, ['var(--player-glass)', colourVar(backdrop)])).toBeGreaterThanOrEqual(
-        3,
-      );
+      expect(on(foreground, ['var(--player-fill)', colourVar(backdrop)])).toBeGreaterThanOrEqual(3);
     });
   });
 

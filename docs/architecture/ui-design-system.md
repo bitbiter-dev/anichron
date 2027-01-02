@@ -18,7 +18,7 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 
 - Photo-first: warm neutral grey chrome and one accent, lagoon (`accent`), for primary actions, selection and the unseen badge. It is tonal: deep with white text on it in light, bright with dark text on it in dark (`on-accent`).
 - About 12 px radius, pill buttons, touch targets of at least 44 px.
-- The Viewer is black in both themes. Its Live and burst pills, memory actions and sound button sit on grey frosted glass (`player-glass`). The sound button is the return button's round shape, centred on the action pill's line; its icons crossfade with a slight scale.
+- The Viewer is black in both themes. Its Live and burst pills, memory actions and sound button sit on dark grey glass (`player-glass`). The sound button is the return button's round shape, centred on the action pill's line; its icons crossfade with a slight scale.
   - Safari colours its bars from the page's background or the `theme-color`, by version. So both are black while a Viewer covers the page (`colourBars` in `src/shared/theme.ts`, `base.css`).
 - A standalone screen (sign-in, `CentredPage`) puts a frosted glass card over a backdrop of colour glows. Fields and buttons on it stay solid. Without blur support the card falls back to a solid surface.
 
@@ -28,15 +28,19 @@ The tokens, themes and base components every screen of `Anichron.UI` is built fr
 - **Semantic tokens** are the only ones registered with Tailwind (`surface`, `fg`, `accent`, `danger`, `focus`, `player`, …). Tailwind's default palette is cleared, so an off-palette class generates nothing.
 - Radius and type size follow the same split. Spacing keeps Tailwind's scale.
 - A new kind of colour starts as a semantic token with a value for each theme.
-- Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` or `glass-float` directly are the `glass` exemption in `eslint.config.js`. `glass-card` reads its blur and opacity from `--glass-blur` and `--glass-opacity`, `glass-bar` the blur alone. `<html>` carries both, from the user's Glass or the default in `src/shared/glass.ts`.
-- `glass-band` is the app's one band: full width, the cards' glass fill (`--glass-fill`), lit along its top (`--shadow-band`), without hairlines in dark. Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
-- In dark, raised glass is lighter than the page. `--glass-tone` keeps that lift constant at every opacity from `--glass-lift` up; below it the lift is weaker. Text on it stays readable at each.
-- **Elevation** is one scale, `--elevation-resting`, `-raised` and `-floating` (`tokens.css`): thumbs, knobs and bands rest, cards are raised, and the bottom bar, toasts, round glass buttons (`glass-float`) and bubbles (`--shadow-bubble`) float.
+- Glass is one set of utilities in `src/app/glass.css`, built only from tokens; the files that may use `glass-card` or `glass-float` directly are the `glass` exemption in `eslint.config.js`.
+  - **Panels** (`glass-card`, `glass-band`, and `glass-bar` for its blur) are fixed: `--panel-fill` and `--panel-backdrop`.
+  - **Floating glass** (`glass-float`) follows the user's Glass through `--glass-blur` and `--glass-opacity`, which `<html>` carries (`src/shared/glass.ts`). Unset, they take the default, `--glass-default-*`.
+  - **The player's glass** (`player-glass`) always takes the default, on its own darker grey (`--player-fill`), so white text stays readable over a white picture.
+  - Floating glass and the player's share one crisp edge, `--shadow-float`, with no setting; the player takes its dark side.
+- `glass-band` is the app's one band: full width, the cards' glass fill (`--panel-fill`), lit along its top (`--shadow-band`), without hairlines in dark. Home's recent days and every `Band` sit on it; `band-stripe` tints a striped band's every other row.
+- In dark, raised glass is lighter than the page. Text on the floating glass over a page stays readable at every opacity a user can choose.
+- **Elevation** is one scale, `--elevation-resting`, `-raised` and `-floating` (`tokens.css`): thumbs, knobs and bands rest, cards are raised, and bubbles (`--shadow-bubble`) float. The floating glass casts its own, in `--shadow-float`.
 - **Lifted photos** are only Today's card and the recent days' circles (`photo-card`, `photo-circle`, `src/app/base.css`). The shadow takes the picture's colour from its blurhash (`photoTint`, `src/shared/blurhash.ts`) and crossfades with the picture.
 - **Wells** are sunken: the segmented track (`track-well`), text fields (`field-well`, outline kept) and an empty shelf (`shelf-well`).
 - A primary button is a slight dome with a close neutral shadow (`dome`), never a glow.
 - A round control on glass is `glassButton` (`CloseButton.tsx`): the recent days' Earlier (`EarlierButton`, `features/on-this-day/EarlierButton.tsx`). The bar's slot buttons take the pill's height (`slotButton`, `ReturnButton.tsx`), and every return button is `ReturnButton`, in the app's glass or the player's.
-- The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own. Safari doesn't support that query, so on an iPhone only Glass's sliders make the glass solid.
+- The cards, bars, band and knob are opaque (`--glass-solid`, the top bar `surface`) under `prefers-reduced-transparency` or without `backdrop-filter`; `player-glass` keeps its own. Safari doesn't support that query, so on an iPhone only Glass's sliders make the floating glass more solid, and nothing does the panels.
 - The focus ring and its shapes are the `focus-ring*` utilities in `src/app/focus.css`. The press-in is `pressVariant` (`tv.ts`) over the `press` transition in `src/app/press.css`, or `press-inner` for a picture pressed by the link around it.
 - `badge` (`src/app/base.css`) is the unseen badge: `accent` with a gloss, cut out in `--badge-ring` over `surface`. `glass-band` sets `--badge-ring` to its own colour, so the cut-out matches whatever the badge sits on.
 - `settings-backdrop` (`glass.css`) is the faint diagonal of the three backdrop tints over the surface, behind Settings and every admin screen (`Backdrop.tsx`). It starts plain, so no edge shows where it meets the status bar; accent text on it is `accent-on-backdrop`.
@@ -195,8 +199,8 @@ The signed-in frame, a layout route in `src/app/` (`Shell.tsx`). Login and the f
 ## Checks
 
 - **Seam 2:** a component is tested through its screen, with axe, and its keyboard use through `user()` (`src/test/time.ts`). jsdom has no colour scheme, so contrast is checked elsewhere.
-- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, glass over the page and its glows, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
-  - `contrast.ts` evaluates the tokens' own declarations, with `--glass-opacity` as the app sets it, an `oklch()` clipped to sRGB.
+- **Contrast:** `src/app/tokens.test.ts` checks every semantic foreground and background pair in each theme, panels and floating glass over the page and its glows, the player's glass over black and white, the band over the surface and over Settings' tints, the bubble, and a skeleton against the page and the band; glass over pictures is checked by eye on the design page.
+  - `contrast.ts` evaluates the tokens' own declarations, with the glass opacities as the app sets them, an `oklch()` clipped to sRGB.
 - **E2E:** axe in both schemes; `e2e/look.spec.ts` checks the theme switch, reduced motion, the focus ring and touch targets, and captures screenshots.
 - **VoiceOver**: a screen's hands-on checks (`tools/hands-on/README.md`, "A test or a check") cover these points:
   1. Every control announces its role, name and state.

@@ -81,7 +81,7 @@
       "area": "gate",
       "inArea": true,
       "paths": ["ApiDocumentTests\\.cs$"],
-      "lines": [{ "pattern": "architecture-exceptions|Stryker disable all" }]
+      "lines": [{ "pattern": "architecture-exceptions|Stryker disable all|IsMutationTarget|IsMutatedWeeklyOnly" }]
     },
     "equivalent-only": {
       "area": "gate",

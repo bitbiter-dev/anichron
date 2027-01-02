@@ -26,8 +26,11 @@ import { advance, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
 import { reduceTransparency } from '../../test/reduced-transparency';
 
-async function openSettings(options?: Parameters<typeof renderApp>[1]) {
-  server.use(refreshSucceeds());
+async function openSettings(
+  options?: Parameters<typeof renderApp>[1],
+  session?: Parameters<typeof refreshSucceeds>[0],
+) {
+  server.use(refreshSucceeds(session));
   const rendered = renderApp('/settings', options);
   const themes = await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
   return { ...rendered, theme: (name: string) => within(themes).getByRole('radio', { name }) };
@@ -938,7 +941,7 @@ describe('the glass row', () => {
   async function openGlass(options?: Parameters<typeof renderApp>[1]) {
     const saved: unknown[] = [];
     server.use(glassSaves((glass) => saved.push(glass)));
-    await openSettings(options);
+    await openSettings(options, sessionWith({ glass: { blur: 10, opacity: 0.3 } }));
     for (const name of ['Blur', 'Opacity'])
       vi.spyOn(trackOf(name), 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 20, width: 240, height: 44 }),
@@ -949,13 +952,13 @@ describe('the glass row', () => {
   it('starts on the default when the account never chose, and the chrome follows it', async () => {
     const { container } = await openSettings();
 
-    expect(slider('Blur')).toHaveValue('10');
-    expect(slider('Opacity')).toHaveValue('0.3');
-    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '30%');
-    expect(screen.getByText('10 px')).toBeVisible();
-    expect(screen.getByText('30%')).toBeVisible();
-    expect(chrome('--glass-blur')).toBe('10px');
-    expect(chrome('--glass-opacity')).toBe('0.3');
+    expect(slider('Blur')).toHaveValue('2');
+    expect(slider('Opacity')).toHaveValue('0.65');
+    expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '65%');
+    expect(screen.getByText('2 px')).toBeVisible();
+    expect(screen.getByText('65%')).toBeVisible();
+    expect(chrome('--glass-blur')).toBe('2px');
+    expect(chrome('--glass-opacity')).toBe('0.65');
     expect(screen.getByTestId('glass-preview')).toBeVisible();
     expect(await axeResults(container)).toHaveNoViolations();
   });
@@ -1221,7 +1224,7 @@ describe('the glass row', () => {
       fireEvent.pointerDown(thumb, at(120));
       fireEvent.pointerMove(thumb, at(x));
       fireEvent.pointerCancel(thumb, at(x));
-      expect(slider('Blur')).toHaveValue('10');
+      expect(slider('Blur')).toHaveValue('2');
       tabs.tab().announce('settings-changed');
 
       await waitFor(() => {
@@ -1318,12 +1321,12 @@ describe('the glass row', () => {
 
     slider('Blur').focus();
     await user().keyboard('{ArrowRight}');
-    expect(chrome('--glass-blur')).toBe('11px');
+    expect(chrome('--glass-blur')).toBe('3px');
     save.release();
     await advance(0);
 
-    expect(chrome('--glass-blur')).toBe('11px');
-    expect(slider('Blur')).toHaveValue('11');
+    expect(chrome('--glass-blur')).toBe('3px');
+    expect(slider('Blur')).toHaveValue('3');
   });
 
   it('keeps a newer drag when an earlier save lands', async () => {
@@ -1355,12 +1358,12 @@ describe('the glass row', () => {
     await advance(0);
     first.release();
     await advance(0);
-    expect(slider('Blur')).toHaveValue('12');
+    expect(slider('Blur')).toHaveValue('4');
     second.release();
     await advance(0);
 
-    expect(slider('Blur')).toHaveValue('12');
-    expect(chrome('--glass-blur')).toBe('12px');
+    expect(slider('Blur')).toHaveValue('4');
+    expect(chrome('--glass-blur')).toBe('4px');
   });
 
   it('resets to the default by saving nothing', async () => {
@@ -1377,9 +1380,24 @@ describe('the glass row', () => {
     await waitFor(() => {
       expect(saved).toEqual([null]);
     });
-    expect(chrome('--glass-blur')).toBe('10px');
-    expect(chrome('--glass-opacity')).toBe('0.3');
-    expect(slider('Blur')).toHaveValue('10');
+    expect(chrome('--glass-blur')).toBe('2px');
+    expect(chrome('--glass-opacity')).toBe('0.65');
+    expect(slider('Blur')).toHaveValue('2');
+  });
+
+  it('shows the default from the press on, while the reset is still being saved', async () => {
+    const save = hold();
+    await openGlass();
+    server.use(glassSaves(undefined, save.until));
+
+    await user().click(screen.getByRole('button', { name: 'Reset to default' }));
+
+    expect(slider('Blur')).toHaveValue('2');
+    expect(chrome('--glass-blur')).toBe('2px');
+    expect(chrome('--glass-opacity')).toBe('0.65');
+    save.release();
+    await advance(0);
+    expect(slider('Blur')).toHaveValue('2');
   });
 
   it('resets a slider still being dragged too', async () => {
@@ -1391,8 +1409,8 @@ describe('the glass row', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
     await advance(0);
 
-    expect(slider('Blur')).toHaveValue('10');
-    expect(chrome('--glass-blur')).toBe('10px');
+    expect(slider('Blur')).toHaveValue('2');
+    expect(chrome('--glass-blur')).toBe('2px');
     expect(saved).toEqual([null]);
   });
 
@@ -1425,7 +1443,7 @@ describe('the glass row', () => {
     server.use(
       refreshSucceeds(),
       glassSaves(),
-      profileAnswers({ glass: { blur: 11, opacity: 0.3 } }),
+      profileAnswers({ glass: { blur: 3, opacity: 0.65 } }),
     );
     const here = renderApp('/settings', { tabs: tabs.tab() });
     await within(here.container).findByRole('radiogroup', { name: 'Theme' });
@@ -1436,7 +1454,7 @@ describe('the glass row', () => {
     await user().keyboard('{ArrowRight}');
 
     await waitFor(() => {
-      expect(slider('Blur', there.container)).toHaveValue('11');
+      expect(slider('Blur', there.container)).toHaveValue('3');
     });
   });
 

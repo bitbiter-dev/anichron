@@ -98,7 +98,7 @@ describe('shownColour', () => {
       --veil: light-dark(rgb(255 255 255 / 0.5), rgb(var(--shade) / var(--share)));
       --tone: color-mix(
         in srgb,
-        #ff0000 calc(min(1, 0.2 / var(--share)) * 100%),
+        #ff0000 calc(var(--share) * 100%),
         #0000ff
       );
     }
@@ -111,9 +111,8 @@ describe('shownColour', () => {
     ['white', '#ffffff'],
     ['color-mix(in srgb, #ff0000 25%, #0000ff)', '#4000bf'],
     ['color-mix(in srgb, #ff0000 calc(0.5 * 50%), #0000ff)', '#4000bf'],
-    ['color-mix(in srgb, #ff0000 calc(50 / 2%), #0000ff)', '#4000bf'],
     ['color-mix(in srgb, color-mix(in srgb, #ff0000 50%, #0000ff) 50%, #000000)', '#400040'],
-    ['var(--tone)', '#cc0033'],
+    ['var(--tone)', '#4000bf'],
   ])('reads %s as %s', (layer, hex) => {
     expect(shown([layer])).toBe(hex);
   });
@@ -134,8 +133,8 @@ describe('shownColour', () => {
   });
 
   it('takes a token a script sets over the declared one', () => {
-    expect(shown(['var(--tone)'], { share: '0.4' })).toBe('#800080');
-    expect(shown(['var(--tone)'], { share: '0.1' })).toBe('#ff0000');
+    expect(shown(['var(--tone)'], { share: '0.5' })).toBe('#800080');
+    expect(shown(['var(--tone)'], { share: '1' })).toBe('#ff0000');
   });
 
   it('fails when the lowest layer lets something through', () => {

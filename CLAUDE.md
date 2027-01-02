@@ -64,7 +64,7 @@ scripts/slots.sh --watch                                 # who holds and waits f
 **Unit or integration?**
 
 - Integration (`Anichron.Tests.Integration`) only for behaviour that needs real PostgreSQL: `ExecuteUpdate`/`ExecuteDelete`, transactions, advisory locks, row locking, constraint and partial-index enforcement.
-- Two other integration checks: real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster, and what a proxy keeps of its source; and Linux real-filesystem behaviour (`Originals/`, `ProxyDisks/`, `LinuxFact`), how the Worker opens originals and measures the proxy disk.
+- Three other integration checks: the privacy of every route (`Privacy/`); real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster, and what a proxy keeps of its source; and Linux real-filesystem behaviour (`Originals/`, `ProxyDisks/`, `LinuxFact`), how the Worker opens originals and measures the proxy disk.
 - Everything else is unit, a query's SQL shape included (`ToQueryString()` on `AnichronDbContexts.NpgsqlModel()`).
 - Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated, connected as the hosts' runtime role) or `CreateDatabaseAsync` (empty, as the owner). Only a test of the migration or the role takes `CreateMigratedDatabaseAsOwnerAsync`.
 - Members covered only there keep their `// Stryker disable all` and ADR 0005 row.
@@ -89,10 +89,12 @@ scripts/slots.sh --watch                                 # who holds and waits f
 scripts/verify.sh mutation                         # changed files only, one Stryker run per project
 scripts/verify.sh mutation -- --retest             # after fixing survivors: their files and what changed since
 scripts/verify.sh mutation -- --all                # full sweep, every target project
+scripts/verify.sh mutation -- --weekly             # the weekly-only projects (the tooling), whole
 scripts/mutation-runs.sh                           # where the time of the recorded local runs went
 ```
 
 - ⚠️ **Never run `dotnet stryker` directly**: `scripts/mutation-changed.sh`, behind the check, runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
+- **`Anichron.Tools` is mutated only weekly** (ADR 0028): a change to it starts no mutation run. Running it on demand: `docs/mutation-testing.md`, "Weekly-only projects".
 - `scripts/mutation-guard.sh` (CI) enforces the setup: its rules are in its header. When it fails, fix the setup, not the guard.
 
 #### Surviving mutants: test first, exclude only when equivalent
@@ -153,13 +155,14 @@ Mutants that flip between runs:
 | `Anichron.API` | ASP.NET Core Minimal APIs under `/api/v1/`, the only web project (`libraries-are-not-web`). Owns identity, auth and admin writes; read-only for media. |
 | `Anichron.Worker` | `BackgroundService`s: crawling, metadata, transcoding, proxies, bursts, reconciliation, and the work queue's executor and scheduler. |
 | `Anichron.UI` | React + TypeScript SPA (Vite), served by the API image on the same origin (ADR 0012, `ui-serving.md`). |
-| `Anichron.Tools` | Helper tooling, one namespace per tool, each reaching only the shared ones (`tools-keep-to-themselves`), under the mutation gate. Its scripts run it through `scripts/tools.sh`, which reuses the build of unchanged sources, kept outside every worktree (`scripts/tools-build.sh`). Stands alone (`tools-stand-alone`). |
+| `Anichron.Tools` | Helper tooling, one namespace per tool, each reaching only the shared ones (`tools-keep-to-themselves`), mutated only weekly (ADR 0028). Its scripts run it through `scripts/tools.sh`, which reuses the build of unchanged sources, kept outside every worktree (`scripts/tools-build.sh`). Stands alone (`tools-stand-alone`). |
 
 **API surface.**
 
 - `AddApiSurface` + `MapApiEndpoints` define the HTTP surface; `Program.cs` adds host operations around it.
 - `Anichron.OpenApiGenerator` composes only the surface and writes `docs/openapi/v1.json` (`scripts/derive.sh openapi`, checked by CI).
 - Every route declares its responses (`ApiDocumentTests` pins them) and takes its requirements through `RequireUser`, `RequireAdmin` and `RequireRateLimit`. One that declares none needs a signed-in user (the fallback policy); a signed-out route says `AllowAnonymous`.
+- A new route gets an attempt per caller in `RouteAttempts` (`Anichron.Tests.Integration/Privacy/`); an unlisted one fails by name.
 - An endpoint takes its caller as an `AccessToken` parameter, never from the principal (`only-security-reads-the-principal`).
 - Every API error is Problem Details (`UseApiProblems`), its code a constant in `ErrorCodes`. An unreachable database answers `503` with `Retry-After`.
 

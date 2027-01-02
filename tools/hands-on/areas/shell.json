@@ -102,10 +102,10 @@
     {
       "do": "Scroll Home so pictures pass under the bottom bar.",
       "devices": ["iphone-safari", "iphone-app", "android-chrome"],
-      "refs": ["#969", "#1006", "#1528"],
+      "refs": ["#969", "#1006", "#1528", "#1530"],
       "checks": [
-        { "id": "shell.glass-blurs", "see": "In light, they show through the bar, blurred, and its top edge is lit." },
-        { "id": "shell.glass-blurs-dark", "see": "They show through the bar, blurred, and its top edge is lit.", "needs": "dark" }
+        { "id": "shell.glass-blurs", "see": "In light, their shapes stay recognisable through the bar, its tint is white, and a thin crisp edge sets it off." },
+        { "id": "shell.glass-blurs-dark", "see": "Their shapes stay recognisable through the bar, its tint is dark, and a thin crisp edge sets it off.", "needs": "dark" }
       ]
     },
     {

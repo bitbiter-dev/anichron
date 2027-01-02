@@ -22,6 +22,11 @@ namespace Anichron.Tools.Mutation;
 /// with it. A rename is a deletion and a new file.
 /// </para>
 /// <para>
+/// A weekly-only project (<see cref="TargetProjects.WeeklyOnly"/>) is no target here: a change to it or to what only
+/// its tests read is named and plans nothing. It is mutated only when asked for: by a source file passed by hand, whole
+/// by <c>--weekly</c>, and by <c>--all</c>.
+/// </para>
+/// <para>
 /// <see cref="SweepRunner"/> runs the plan, after the unit tests of the projects it mutates. <c>--all</c> runs every
 /// target project whole, after the whole unit suite.
 /// </para>
@@ -65,10 +70,11 @@ internal sealed class MutationChanged(
     private MutationOptions options = null!;
     private string root = null!;
     private MutationSetup setup = null!;
-    private IReadOnlyList<string>? targets;
+    private TargetProjects? targets;
     private string? planned;
     private string mergeBase = null!;
     private readonly SortedSet<string> files = [with(StringComparer.Ordinal)];
+    private readonly SortedSet<string> weekly = [with(StringComparer.Ordinal)];
 
     private string Src => Path.Combine(root, "src");
 
@@ -92,7 +98,14 @@ internal sealed class MutationChanged(
         {
             return options.Mode == MutationMode.Print || (options.Mode == MutationMode.Run && options.Explicit.Count > 0)
                 ? throw new ToolStopException("--all takes neither --print nor source files", 2)
-                : await FullAsync(MutationStep.AskedForAll, ct);
+                : await FullAsync("mutation target project", (await TargetsAsync(ct)).All(), MutationStep.AskedForAll, ct);
+        }
+
+        if (options.Weekly)
+        {
+            return (await TargetsAsync(ct)).WeeklyOnly is [_, ..] listed
+                ? await FullAsync("weekly-only project", listed, MutationStep.AskedForWeekly, ct)
+                : throw new ToolStopException("no project is mutated weekly only", 2);
         }
 
         mergeBase = planned ?? throw options.NoMergeBase;
@@ -105,7 +118,9 @@ internal sealed class MutationChanged(
         foreach (var path in sources.Select(path => path[src.Length..]))
         {
             var project = TestSubjects.ProjectOf(path);
-            if (project is null)
+            if ((await TargetsAsync(ct)).IsWeeklyOnly(path))
+                weekly.Add(path);
+            else if (project is null)
                 files.Add(path);
             else if (!await IsTargetAsync(project, ct))
                 outsideTests.Add(path);
@@ -146,11 +161,16 @@ internal sealed class MutationChanged(
         if (outsideTests.Count > 0)
             await LineAsync(Notes, $"not mutated (tests of no mutation target project): {Joined(outsideTests)}");
 
+        weekly.ExceptWith(files);
+        if (weekly.Count > 0)
+            await LineAsync(Notes, TargetProjects.LeftOut(weekly));
+
         var narrowed = narrowings.SelectMany(narrowing => narrowing.Lines());
         if (files.Count == 0 && unmapped.Count == 0 && reasons.Count == 0 && whole.Count == 0)
             return await EmptyAsync([.. narrowed, $"nothing to mutate under src/ since {options.Base}"]);
 
-        var projects = await TargetsAsync(ct);
+        var (everyChange, weeklyOnly) = await TargetsAsync(ct);
+        string[] projects = [.. everyChange, .. weeklyOnly.Where(project => FilesOf(project).Any())];
         var runs = projects
             .Where(project => whole.ContainsKey(MutationSetup.FolderOf(project))
                 || files.Any(file => In(MutationSetup.FolderOf(project), file)))
@@ -160,7 +180,10 @@ internal sealed class MutationChanged(
             reasons.Add($"changed outside every mutation target project: {Joined(outside)}");
 
         if (reasons.Count > 0)
-            return await FullAsync(string.Join("; ", reasons), ct);
+        {
+            var but = projects.Length < everyChange.Count + weeklyOnly.Count ? " but the weekly-only ones" : "";
+            return await FullAsync($"mutation target project{but}", projects, string.Join("; ", reasons), ct);
+        }
 
         var sinceRuns = projects
             .Where(project => unmapped.Exists(path => TestSubjects.ProjectOf(path) == MutationSetup.FolderOf(project)))
@@ -175,7 +198,7 @@ internal sealed class MutationChanged(
         return options.Mode switch
         {
             MutationMode.Print => await PrintAsync(runs.Select(project => SweepOf(project).Args)),
-            MutationMode.Matrix => await MatrixAsync(runs, sinceRuns, projects.Count, ct),
+            MutationMode.Matrix => await MatrixAsync(runs, sinceRuns, everyChange.Count, ct),
             _ => await RunProjectsAsync([.. runs.Select(SweepOf)], ct),
         };
     }
@@ -234,6 +257,12 @@ internal sealed class MutationChanged(
     /// <param name="ct">A signal.</param>
     private async Task ClassifyAsync(string path, List<string> paths, List<string> beyond, CancellationToken ct)
     {
+        if ((await TargetsAsync(ct)).IsWeeklyOnly(path))
+        {
+            weekly.Add(path);
+            return;
+        }
+
         var folder = MutationSetup.FolderOf(path);
         var project = TestSubjects.ProjectOf(path);
         var csharp = path.EndsWith(".cs", StringComparison.Ordinal);
@@ -275,7 +304,8 @@ internal sealed class MutationChanged(
     }
 
     /// <summary>
-    /// Runs whole each target project whose unit tests include a changed file, <c>since.ignore-changes-in</c> or not.
+    /// Runs whole each target project whose unit tests include a changed file, <c>since.ignore-changes-in</c> or not. One
+    /// only a weekly-only project's tests include is left to the weekly run.
     /// </summary>
     /// <param name="ct">A signal.</param>
     private async Task RunReadersAsync(CancellationToken ct)
@@ -288,6 +318,8 @@ internal sealed class MutationChanged(
                 {
                     if (await IsTargetAsync(project, ct))
                         RunWhole(project, path[src.Length..]);
+                    else if ((await TargetsAsync(ct)).IsWeeklyOnly(project))
+                        weekly.Add(path[src.Length..]);
                 }
             }
         }
@@ -341,16 +373,15 @@ internal sealed class MutationChanged(
         return was is not null && File.Exists(now) && MutationSetup.VersionsOnly(was, await File.ReadAllTextAsync(now, ct));
     }
 
-    private async Task<IReadOnlyList<string>> TargetsAsync(CancellationToken ct)
+    private async Task<TargetProjects> TargetsAsync(CancellationToken ct)
         => targets ??= await scripts.ListedAsync(root, ct);
 
     private async Task<bool> IsTargetAsync(string folder, CancellationToken ct)
-        => (await TargetsAsync(ct)).Any(project => MutationSetup.FolderOf(project) == folder);
+        => (await TargetsAsync(ct)).EveryChange.Any(project => MutationSetup.FolderOf(project) == folder);
 
-    private async Task<int> FullAsync(string reason, CancellationToken ct)
+    private async Task<int> FullAsync(string every, IReadOnlyList<string> projects, string reason, CancellationToken ct)
     {
-        await LineAsync(error, $"running every mutation target project: {reason}");
-        var projects = await TargetsAsync(ct);
+        await LineAsync(error, $"running every {every}: {reason}");
         return options.Mode switch
         {
             MutationMode.Print => await PrintAsync(projects.Select(project => Sweep.OfAll(project, setup, reason).Args)),
@@ -403,5 +434,5 @@ internal sealed class MutationChanged(
 
     private async Task<int> RunProjectsAsync(IReadOnlyList<Sweep> sweeps, CancellationToken ct)
         => (await runner.RunAsync(
-            new SweepPlan(root, setup, [.. (await TargetsAsync(ct)).Select(MutationSetup.FolderOf)], sweeps, options.All ? null : [.. sweeps.Select(sweep => sweep.Folder)], planned), ct)).ExitCode;
+            new SweepPlan(root, setup, [.. (await TargetsAsync(ct)).EveryChange.Select(MutationSetup.FolderOf)], sweeps, options.All ? null : [.. sweeps.Select(sweep => sweep.Folder)], planned), ct)).ExitCode;
 }
