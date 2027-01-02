@@ -25,11 +25,9 @@
 # - `detached` is true when it is part of a pipeline, so that it runs in a shell of
 #   its own.
 #
-# Fails, without a call, when the command was not read to its end: awk's last output
-# is a marker, and its exit status counts for nothing, since bash can forget it.
+# Fails, without a call, when the command was not read to its end.
 #
-# block_unread: what a hook that blocks runs when each_command fails. Says so on
-# stderr and exits 2.
+# block_unread: says on stderr that the hook could not read the command, and exits 2.
 #
 # Limits: backticks are ordinary text, and `((` always starts arithmetic. In
 # `$[...]` and an array index, `<<` starts a heredoc.
