@@ -31,6 +31,9 @@ internal sealed record Ticket(long Number, string Owner)
 /// <param name="name">The lock.</param>
 internal sealed class LockDirectory(string locks, string name)
 {
+    /// <summary>How many numbers a run tries for its ticket.</summary>
+    private const int numbersTried = 100;
+
     private readonly string queue = QueueIn(locks, name);
 
     /// <summary>The directory of a lock's tickets.</summary>
@@ -70,11 +73,17 @@ internal sealed class LockDirectory(string locks, string name)
 
     /// <summary>Takes the ticket after the last one, or a later one when an older caller takes that first.</summary>
     /// <param name="owner">Its owner.</param>
+    /// <exception cref="ToolStopException">None of the next <see cref="numbersTried"/> numbers is free.</exception>
     public void Take(string owner)
     {
-        var number = Numbered().Select(entry => entry.Number).DefaultIfEmpty().Max() + 1;
-        while (!TryTake(number, owner))
-            number++;
+        var first = Numbered().Select(entry => entry.Number).DefaultIfEmpty().Max() + 1;
+        for (var number = first; number < first + numbersTried; number++)
+        {
+            if (TryTake(number, owner))
+                return;
+        }
+
+        throw new ToolStopException($"no ticket is free in {queue}: tried {numbersTried} numbers from {first}");
     }
 
     /// <summary>Gives <paramref name="ticket"/> to <paramref name="owner"/> in one step.</summary>
