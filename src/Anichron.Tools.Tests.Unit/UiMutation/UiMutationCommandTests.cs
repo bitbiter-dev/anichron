@@ -92,6 +92,7 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
     [InlineData("shard", "1")]
     [InlineData("merge", "plan", "shards")]
     [InlineData("gate")]
+    [InlineData("red")]
     [InlineData("changed-ran", "0")]
     [InlineData("shard-ran", "0")]
     public async Task AnUnknownCommandOrArguments_IsAUsageError(params string[] arguments)
@@ -107,7 +108,7 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
     {
         (await RunAsync("artifacts", "--pr", "42")).Should().Be(0);
 
-        Output.Should().Be("incremental=ui-mutation-incremental\npr=ui-mutation-pr-tree\nplan=ui-mutation-plan\nshard=ui-mutation-shard-\nrun=ui-mutation-run-42\n");
+        Output.Should().Be("incremental=ui-mutation-incremental\nred=ui-mutation-red\npr=ui-mutation-pr-tree\nplan=ui-mutation-plan\nshard=ui-mutation-shard-\nrun=ui-mutation-run-42\n");
     }
 
     [Theory]
@@ -1205,5 +1206,108 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
 
         expecting.Works.Should().Be(1);
         scripts.Runs.Should().ContainSingle();
+    }
+
+    /// <summary>The red baseline as <c>promote</c> places it, measured on <c>base</c>; no UI file changed since.</summary>
+    private void PlacedRedBaseline() => checkout.Baseline(UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 1)).ToJsonString(), commit: "base");
+
+    [Fact]
+    public async Task ARunFromTheRedBaseline_RunsThoughNoUiFileChanged()
+    {
+        PlacedRedBaseline();
+        var green = UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 1), UiReports.Mutant("src/a.ts", "Killed", 2));
+        Passes((green, 0));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(0);
+
+        Ran.Should().BeEmpty();
+        Log.Should().BeEmpty();
+        JsonNode.DeepEquals(Written, green).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Survived", 1)]
+    [InlineData("RuntimeError", 0)]
+    [InlineData("NoCoverage", 0)]
+    public async Task ARunFromTheRedBaselineThatLeavesAMutantUndetected_FailsNamingItAndKeepsItsResult(string status, int stryker)
+    {
+        PlacedRedBaseline();
+        var red = UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 1), UiReports.Mutant("src/a.ts", status, 2));
+        Passes((red, stryker));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(1);
+
+        Log.Should().Be($"mutants left undetected:\n  src/a.ts:2 BooleanLiteral: {status}\n");
+        JsonNode.DeepEquals(Written, red).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ARunFromTheRedBaselineWhoseRerunDetectsWhatTheFirstPassDidNot_Passes()
+    {
+        PlacedRedBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/a.ts", 2), UiReports.Mutant("src/a.ts", "Survived", 3)), 1),
+            (UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 2), UiReports.Mutant("src/a.ts", "Killed", 3)), 0));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(0);
+
+        Log.Should().NotContain("undetected");
+    }
+
+    [Fact]
+    public async Task ARunFromTheRedBaselineWhoseWallClockTimeoutRemains_FailsNamingIt()
+    {
+        PlacedRedBaseline();
+        var timedOut = UiReports.Of("src/**/*.ts", WallClock("src/a.ts", 2));
+        Passes((timedOut, 0), (timedOut, 0));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(1);
+
+        Log.Should().EndWith("mutants left undetected:\n  src/a.ts:2 BooleanLiteral: Timeout\n");
+    }
+
+    [Fact]
+    public async Task ARunFromTheRedBaselineThatDidNotFinish_Fails()
+    {
+        PlacedRedBaseline();
+        Passes((UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 1), UiReports.Mutant("src/a.ts", "Pending", 2)), 0));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(1);
+
+        Log.Should().Contain("has 1 pending mutant(s)");
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(3, 3)]
+    public async Task ARunFromTheRedBaselineThatWroteNoResult_FailsAndLeavesNoFileToPublish(int stryker, int exitCode)
+    {
+        PlacedRedBaseline();
+        Passes((null, stryker));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(exitCode);
+
+        checkout.Reports.Exists.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Survived", "red=true\n")]
+    [InlineData("Killed", "red=false\n")]
+    [InlineData("Pending", "red=false\n")]
+    public async Task Red_SaysWhetherTheReportIsARedBaseline(string status, string said)
+    {
+        Wrote(UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", status, 1)).ToJsonString());
+
+        (await RunAsync("red", checkout.Reports.Report)).Should().Be(0);
+
+        Output.Should().Be(said);
+    }
+
+    [Fact]
+    public async Task Red_OfNoReport_IsFalse()
+    {
+        (await RunAsync("red", checkout.Reports.Report)).Should().Be(0);
+
+        Output.Should().Be("red=false\n");
     }
 }

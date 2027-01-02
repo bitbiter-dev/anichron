@@ -5,10 +5,11 @@
 # incremental mode, from the baseline in src/Anichron.UI/reports/, or nothing
 # when no UI file changed since the merge-base with <ref> (default
 # origin/master). --all runs every mutant and writes a fresh baseline; --print
-# prints the Stryker arguments instead of running them. What a run seeds, runs
-# and records: Anichron.Tools.UiMutation.UiMutationCommand, whose every other
-# command workflows call through `scripts/tools.sh ui-mutation`. See
-# docs/mutation-testing.md, "The UI".
+# prints the Stryker arguments instead of running them. --red is for a master
+# push only: its run starts from the red baseline (GLOSSARY.md). What a run
+# seeds, runs and records: Anichron.Tools.UiMutation.UiMutationCommand, whose
+# every other command workflows call through `scripts/tools.sh ui-mutation`.
+# See docs/mutation-testing.md, "The UI".
 #
 # Exit 0: nothing to mutate, printed, or the run passed. Exit 1: refused, an
 # unreadable runner setting, or the tool did not build. Exit 2: usage, or no merge-base with <ref>.

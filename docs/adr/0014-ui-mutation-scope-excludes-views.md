@@ -72,7 +72,8 @@ A mutant run fails the passed tests of the file an unhandled error came from, as
 - A view that needs a branch, computed value or timer gets a hook in `.ts`.
 - An equivalent mutant is rewritten away before it is suppressed.
 - The setup is guarded like the backend's; the rules are in the header of `scripts/ui-mutation-guard.sh`, the wrapped runner and its hints file included.
-- Pull requests run incrementally against their own newest run, else master's baseline, which every master push publishes (`docs/mutation-testing.md`, "The UI"). A mutant keeps its result while its code and covering tests are unchanged.
+- Pull requests run incrementally against their own newest run, else master's baseline, which every green master push publishes (`docs/mutation-testing.md`, "The UI"). A mutant keeps its result while its code and covering tests are unchanged.
 - A PR run and a full sweep split into as many shards of whole files as the shard cap needs, and the gate reads their merged report, never a shard's own score (`docs/mutation-testing.md`, "The UI"). `--mutate` narrows only a shard, to whole files in scope, and a wall-clock timeout's re-run, to its span; a master push's incremental run stays single.
 - A changed measurement setup stays incremental in the PR; the master push re-measures every mutant. Each PR run's artifact names the commit and setup it measured (`docs/mutation-testing.md`, "The UI"). What that cannot see, the weekly full run catches (`docs/mutation-testing.md`, "The UI").
+- A sweep that leaves a mutant undetected keeps its result as the red baseline (`GLOSSARY.md`). Master stays red until nothing is undetected, and a pull request that fixes the survivor may not prove it in its own CI.
 - `src/shared/ui/tv.ts` may build at module scope: views call `tv(...)` at import, so its mutants are static however it is written.

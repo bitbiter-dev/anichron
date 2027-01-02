@@ -314,4 +314,15 @@ public sealed class SeederTests : IDisposable
 
         Directory.Exists(actions.DownloadedInto.Should().ContainSingle().Which).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ARedBaseline_NeverSeedsAPullRequestOrALocalRun()
+    {
+        repository.Commit("green").Commit("red", depth: 2);
+        actions.Master("green", /*lang=json,strict*/ "{\"from\":\"green\"}");
+        actions.Red("red", /*lang=json,strict*/ "{\"from\":\"red\"}");
+
+        (await seeder.SeedAsync(null)).Should().Be(new Seed(SeedSource.Master, "green"));
+        (await seeder.SeedAsync(7)).Should().Be(new Seed(SeedSource.Master, "green"));
+    }
 }

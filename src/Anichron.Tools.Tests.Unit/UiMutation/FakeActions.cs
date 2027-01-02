@@ -33,8 +33,14 @@ internal sealed class FakeActions : IActions
     public List<string> DownloadedInto { get; } = [];
 
     public Artifact Master(string sha, string? report, string? setup = null, string branch = "master")
+        => OfMaster(ArtifactNames.Incremental, sha, report, setup, branch);
+
+    public Artifact Red(string sha, string? report, string branch = "master")
+        => OfMaster(ArtifactNames.Red, sha, report, null, branch);
+
+    private Artifact OfMaster(string name, string sha, string? report, string? setup, string branch)
     {
-        var artifact = Add(ArtifactNames.Incremental, new ArtifactRun(nextId + 1000, branch, sha), null);
+        var artifact = Add(name, new ArtifactRun(nextId + 1000, branch, sha), null);
         if (report is not null)
             Contents[artifact.Id] = (report, null, setup);
         return artifact;

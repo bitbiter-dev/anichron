@@ -186,4 +186,129 @@ public sealed class PromoterTests : IDisposable
 
         Reason.Should().Be($"no usable {Name} and no baseline from master");
     }
+
+    private static string Report(params (string File, System.Text.Json.Nodes.JsonObject Mutant)[] mutants) => UiReports.Of("src/**/*.ts", mutants).ToJsonString();
+
+    /// <summary>A red baseline at <paramref name="sha"/>, <paramref name="depth"/> commits deep, under HEAD's setup.</summary>
+    /// <param name="sha">Its commit.</param>
+    /// <param name="depth">Its depth; master's baseline at <c>first</c> is 1 deep.</param>
+    private void Red(string sha = "red", int depth = 2)
+    {
+        repository.Commit(sha, depth);
+        repository.Fingerprints[sha] = "fingerprint-head";
+        actions.Red(sha, Report(UiReports.Mutant("src/a.ts", "Killed", 1), UiReports.Mutant("src/a.ts", "Survived", 2)));
+    }
+
+    [Fact]
+    public async Task ARedBaseline_IsStartedFromWithoutItsUndetectedMutantsThoughNoUiFileChanged()
+    {
+        actions.Master("first", "{}");
+        Red();
+
+        (await PromoteAsync()).Should().Be("commit=red\nbaseline=red\nfull=false\nmeasure=true\n");
+
+        Tools.Stryker.StrykerReport.Read(checkout.Reports.Report).Statuses.Should().Equal(new Dictionary<string, string> { ["src/a.ts#1"] = "Killed" });
+        checkout.Reports.Commit.Should().Be("red");
+        Reason.Should().Be("master's red baseline at red left mutants undetected; they are re-tested with what changed since");
+    }
+
+    [Fact]
+    public async Task ARedBaselineWithNoGreenOne_IsStartedFrom()
+    {
+        Red();
+
+        (await PromoteAsync()).Should().StartWith("commit=red\nbaseline=red\n");
+    }
+
+    [Fact]
+    public async Task TheRedBaselineOfTheNewestAncestor_IsStartedFrom()
+    {
+        Red("older", depth: 2);
+        Red("newer", depth: 3);
+        Red("ahead", depth: 4);
+        repository.Commit("ahead", depth: 4, ancestor: false);
+
+        (await PromoteAsync()).Should().StartWith("commit=newer\n");
+    }
+
+    [Fact]
+    public async Task APullRequestsFile_IsNotPromotedOverTheRedBaseline()
+    {
+        PullRequestArtifact(/*lang=json,strict*/ "{\"from\":\"pr\"}");
+        Red();
+
+        (await PromoteAsync()).Should().StartWith("commit=red\nbaseline=red\n");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AGreenBaselineAtTheRedOnesCommitOrANewerOne_Wins(int greenDepth)
+    {
+        repository.Commit("first", greenDepth);
+        actions.Master("first", /*lang=json,strict*/ "{\"from\":\"master\"}");
+        Red(greenDepth == 1 ? "first" : "red", depth: 1);
+
+        (await PromoteAsync()).Should().Be("baseline=carried\nfull=false\nmeasure=false\n");
+
+        checkout.Read("reports/stryker-incremental.json").Should().Be(/*lang=json,strict*/ "{\"from\":\"master\"}");
+    }
+
+    [Fact]
+    public async Task ARedBaselineUnderAnotherSetup_IsPassedOver()
+    {
+        Red();
+        repository.Fingerprints["red"] = "fingerprint-red";
+
+        (await PromoteAsync()).Should().Be("baseline=missing\nfull=true\nmeasure=false\n");
+
+        actions.Downloads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task APushThatChangesTheSetupOnceMore_IsReMeasuredNotStartedFromTheRedBaseline()
+    {
+        repository.Fingerprints["HEAD^"] = "fingerprint-parent";
+        Red();
+
+        (await PromoteAsync()).Should().Be("baseline=remeasure\nfull=true\nmeasure=false\n");
+    }
+
+    [Fact]
+    public async Task ARedBaselineThatCannotBeFetched_IsReMeasuredAndNoPullRequestsFilePromoted()
+    {
+        PullRequestArtifact(/*lang=json,strict*/ "{\"from\":\"pr\"}");
+        repository.Commit("red", 2);
+        repository.Fingerprints["red"] = "fingerprint-head";
+        actions.Red("red", null);
+
+        (await PromoteAsync()).Should().Be("baseline=remeasure\nfull=true\nmeasure=false\n");
+
+        checkout.Reports.Exists.Should().BeFalse();
+        Reason.Should().Be("cannot fetch master's red baseline at red; a full run re-measures every mutant");
+    }
+
+    [Fact]
+    public async Task ARedListingThatFails_IsReMeasuredAndNoPullRequestsFilePromoted()
+    {
+        PullRequestArtifact(/*lang=json,strict*/ "{\"from\":\"pr\"}");
+        actions.FailingListings.Add(ArtifactNames.Red);
+
+        (await PromoteAsync()).Should().Be("baseline=remeasure\nfull=true\nmeasure=false\n");
+
+        Reason.Should().Be("cannot list master's red baselines; a full run re-measures every mutant");
+    }
+
+    [Fact]
+    public async Task ARedArtifactOfAnotherBranchOrAnExpiredOne_IsNoRedBaseline()
+    {
+        repository.Commit("topic", 3).Commit("expired", 3);
+        repository.Fingerprints["topic"] = "fingerprint-head";
+        repository.Fingerprints["expired"] = "fingerprint-head";
+        actions.Red("topic", "{}", branch: "topic");
+        actions.Add(ArtifactNames.Red, new ArtifactRun(77, "master", "expired"), null, expired: true);
+        actions.Master("first", "{}");
+
+        (await PromoteAsync()).Should().StartWith("baseline=carried");
+    }
 }

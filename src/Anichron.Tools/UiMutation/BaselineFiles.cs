@@ -86,11 +86,16 @@ internal sealed class BaselineFiles(string directory)
     }
 
     /// <summary>Removes the report's errored mutants (<see cref="Tally.IsErrored"/>), so the next run re-tests them.</summary>
-    public void DropErrored()
+    public void DropErrored() => Drop(mutant => Tally.IsErrored(StrykerReport.Status(mutant)));
+
+    /// <summary>Removes the report's undetected mutants (<see cref="Undetected"/>), so the next run re-tests them.</summary>
+    public void DropUndetected() => Drop(Undetected.Is);
+
+    private void Drop(Predicate<JsonNode> dropped)
     {
         var report = JsonNode.Parse(File.ReadAllText(Report))!;
         foreach (var mutants in report["files"]?.AsObject().Select(file => file.Value!["mutants"]!.AsArray()) ?? [])
-            mutants.RemoveAll(mutant => Tally.IsErrored(StrykerReport.Status(mutant!)));
+            mutants.RemoveAll(mutant => dropped(mutant!));
         File.WriteAllText(Report, report.ToJsonString());
     }
 

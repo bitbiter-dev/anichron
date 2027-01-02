@@ -32,11 +32,12 @@
 #   - ui-mutation-split.yml plans with `scripts/tools.sh ui-mutation plan`
 #     --pr "$PR", so the mode is its caller's `pr`. Among its callers'
 #     `with:`, a `pr` is only the pull request's number, a caller passing it
-#     does not `publish`, and the weekly full run passes none;
+#     does not `publish`, the weekly full run passes none, and only ci.yml's
+#     caller without a `pr` passes `keep-red`;
 #   - no workflow, script or C# of the tool but its ArtifactNames.cs spells a
-#     UI mutation artifact's name (incremental, pr, run, plan or shard; a file
-#     such as ui-mutation-plan.json is no artifact); the rest take it from
-#     `scripts/tools.sh ui-mutation artifacts`;
+#     UI mutation artifact's name (incremental, red, pr, run, plan or shard; a
+#     file such as ui-mutation-plan.json is no artifact); the rest take it
+#     from `scripts/tools.sh ui-mutation artifacts`;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
@@ -167,6 +168,9 @@ split_inputs() {
   done
 }
 inputs=$(split_inputs)
+passes_pr() {
+  awk -F'\t' -v f="$1" -v j="$2" '$1 == f && $2 == j && $3 == "pr" { found = 1 } END { exit !found }' <<<"$inputs"
+}
 pr_number='${{ github.event.pull_request.number }}'
 while IFS=$'\t' read -r file job key value; do
   [ -n "$file" ] || continue
@@ -176,15 +180,18 @@ while IFS=$'\t' read -r file job key value; do
   if [ "$key" = pr ] && [ "$file" = "$weekly" ]; then
     violations+=("$weekly: the weekly full run must pass no pr to $(basename "$split")")
   fi
-  if [ "$key" = publish ] && awk -F'\t' -v f="$file" -v j="$job" '$1 == f && $2 == j && $3 == "pr" { found = 1 } END { exit !found }' <<<"$inputs"; then
+  if [ "$key" = publish ] && passes_pr "$file" "$job"; then
     violations+=("$file:$job: publishes a pull request's run as master's baseline")
+  fi
+  if [ "$key" = keep-red ] && { [ "$file" != .github/workflows/ci.yml ] || passes_pr "$file" "$job"; }; then
+    violations+=("$file:$job: keeps a red baseline; only a master push's sweep in ci.yml may")
   fi
 done <<<"$inputs"
 
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != "$names_file" ] \
     && violations+=("$file: spells a UI mutation artifact's name; take it from scripts/tools.sh ui-mutation artifacts")
-done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|pr-|run-|shard-|plan([^.]|$))' .github/workflows/*.yml scripts/*.sh "$tool"/*.cs 2>/dev/null \
+done < <(cd "$root" && grep -lE 'ui-mutation-(incremental|red|pr-|run-|shard-|plan([^.]|$))' .github/workflows/*.yml scripts/*.sh "$tool"/*.cs 2>/dev/null \
   | grep -v '\.test\.sh$' | grep -vxF "$self" || true)
 
 while IFS= read -r file; do

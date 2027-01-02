@@ -3,7 +3,7 @@ namespace Anichron.Tools.UiMutation;
 /// <summary>What a master push publishes as the UI baseline, as CI's <c>ui-baseline</c> job reads it.</summary>
 internal enum Promotion
 {
-    /// <summary>The setup changed: a full run re-measures every mutant.</summary>
+    /// <summary>The setup changed, or a red baseline cannot be listed or fetched: a full run re-measures every mutant.</summary>
     Remeasure = 0,
 
     /// <summary>The pull request's file, measured on HEAD's tree under HEAD's setup.</summary>
@@ -17,6 +17,9 @@ internal enum Promotion
 
     /// <summary>No baseline: a full run makes one.</summary>
     Missing = 4,
+
+    /// <summary>Master's red baseline without its undetected mutants: a run from its commit re-tests them, and what changed since.</summary>
+    Red = 5,
 }
 
 /// <summary>Puts the UI baseline describing HEAD in the reports, for a master push to publish.</summary>
@@ -30,7 +33,7 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
 {
     /// <summary>
     /// Decides and places the baseline, says why on <paramref name="log"/>, and prints <c>baseline=</c>, <c>full=</c>,
-    /// <c>measure=</c> and, for <see cref="Promotion.Stale"/>, <c>commit=</c> to <paramref name="output"/>.
+    /// <c>measure=</c> and, for <see cref="Promotion.Stale"/> and <see cref="Promotion.Red"/>, <c>commit=</c> to <paramref name="output"/>.
     /// </summary>
     /// <param name="output">Where the outputs go, for <c>$GITHUB_OUTPUT</c>.</param>
     /// <param name="log">Where the reason goes.</param>
@@ -42,13 +45,16 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
             await output.WriteLineAsync($"commit={commit}");
         await output.WriteLineAsync($"baseline={promotion.ToString().ToLowerInvariant()}");
         await output.WriteLineAsync($"full={(promotion is Promotion.Remeasure or Promotion.Missing ? "true" : "false")}");
-        await output.WriteLineAsync($"measure={(promotion == Promotion.Stale ? "true" : "false")}");
+        await output.WriteLineAsync($"measure={(promotion is Promotion.Stale or Promotion.Red ? "true" : "false")}");
     }
 
     private async Task<(Promotion Promotion, string Reason, string? Commit)> DecideAsync(TextWriter log)
     {
         if (await repository.HasParentAsync(ct) && await setup.DiffersAsync("HEAD^", "HEAD"))
             return (Promotion.Remeasure, "the push changed the measurement setup; a full run re-measures every mutant", null);
+
+        if (await DecideRedAsync() is { } red)
+            return red;
 
         var name = ArtifactNames.PullRequest(await repository.HeadTreeAsync(ct));
         if (await PromoteAsync(name, log))
@@ -65,6 +71,29 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
         return await repository.DiffersAsync(commit, "HEAD", [UiPaths.UiDirectory], ct)
             ? (Promotion.Stale, $"no usable {name}; master's baseline at {commit} is behind the UI files", commit)
             : (Promotion.Carried, $"no usable {name}; master's baseline at {commit} has the same UI files", null);
+    }
+
+    /// <summary>
+    /// What the red baseline decides, <c>null</c> when none applies under HEAD's setup. One that cannot be listed or
+    /// fetched is re-measured, so that no pull request's file is promoted over it.
+    /// </summary>
+    private async Task<(Promotion Promotion, string Reason, string? Commit)?> DecideRedAsync()
+    {
+        MasterBaseline? red;
+        try
+        {
+            red = await seeder.NewestRedAsync();
+        }
+        catch (GitHubException)
+        {
+            return (Promotion.Remeasure, "cannot list master's red baselines; a full run re-measures every mutant", null);
+        }
+
+        if (red is null || await setup.DiffersAsync(red.Commit, "HEAD"))
+            return null;
+        return await seeder.FromRedAsync(red)
+            ? (Promotion.Red, $"master's red baseline at {red.Commit} left mutants undetected; they are re-tested with what changed since", red.Commit)
+            : (Promotion.Remeasure, $"cannot fetch master's red baseline at {red.Commit}; a full run re-measures every mutant", null);
     }
 
     private async Task<bool> PromoteAsync(string name, TextWriter log)
