@@ -129,22 +129,12 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RefuseNullItems } },
     };
 
-    private async Task<ProcessResult> LimitedAsync(IReadOnlyList<string> arguments, CancellationToken ct)
-    {
-        if (limit is null)
-            return await runner.RunAsync("gh", arguments, workingDirectory, ct);
-
-        using var ended = new CancellationTokenSource(limit.Time, limit.Clock);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, ended.Token);
-        try
-        {
-            return await runner.RunAsync("gh", arguments, workingDirectory, either.Token);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new GitHubException(Command(arguments), $"no answer within {limit.Time.TotalSeconds:0}s", unreachable: true);
-        }
-    }
+    private Task<ProcessResult> LimitedAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+        => CallLimit.RunAsync(
+            limit,
+            token => runner.RunAsync("gh", arguments, workingDirectory, token),
+            late => throw new GitHubException(Command(arguments), late, unreachable: true),
+            ct);
 
     private static void RefuseNullItems(JsonTypeInfo type)
     {
@@ -168,11 +158,6 @@ internal sealed partial class GhCli(IProcessRunner runner, string workingDirecto
         RegexOptions.IgnoreCase)]
     private static partial Regex Unreachable();
 }
-
-/// <summary>How long one <c>gh</c> call may take.</summary>
-/// <param name="Time">The time.</param>
-/// <param name="Clock">Measures it.</param>
-internal sealed record CallLimit(TimeSpan Time, TimeProvider Clock);
 
 /// <summary>A failed <c>gh</c> call; it stops the tool unless the tool handles it.</summary>
 /// <param name="command">Its first two arguments, as messages name it.</param>

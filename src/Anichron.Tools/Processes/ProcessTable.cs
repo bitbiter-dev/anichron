@@ -15,7 +15,7 @@ internal interface IProcessTable
     Task<IReadOnlyDictionary<int, string>> RunningAsync(IEnumerable<int> processIds, CancellationToken ct);
 }
 
-/// <summary><see cref="IProcessTable"/> on <c>ps</c>, in the C locale so that every caller reads one start time alike.</summary>
+/// <summary><see cref="IProcessTable"/> on <c>ps</c>, in the C locale and UTC so that every caller reads one start time alike.</summary>
 /// <param name="runner">Starts it.</param>
 internal sealed partial class ProcessTable(IProcessRunner runner) : IProcessTable
 {
@@ -28,7 +28,7 @@ internal sealed partial class ProcessTable(IProcessRunner runner) : IProcessTabl
     public async Task<IReadOnlyDictionary<int, string>> RunningAsync(IEnumerable<int> processIds, CancellationToken ct)
     {
         var asked = string.Join(',', processIds.Append(Own).Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)));
-        var result = await runner.RunAsync("env", ["LC_ALL=C", "ps", "-o", "pid=,lstart=", "-p", asked], anywhere, ct);
+        var result = await runner.RunAsync("env", ["LC_ALL=C", "TZ=UTC", "ps", "-o", "pid=,lstart=", "-p", asked], anywhere, ct);
         var running = Listed().Matches(result.StandardOutput).ToDictionary(
             line => int.Parse(line.Groups[1].Value, CultureInfo.InvariantCulture),
             line => $"{line.Groups[1].Value}@{Spaces().Replace(line.Groups[2].Value, "_")}");

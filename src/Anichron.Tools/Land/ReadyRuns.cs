@@ -38,7 +38,7 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
             },
             ct);
 
-    /// <summary>Waits for both ready runs, until both succeeded (<c>null</c>), one cannot, or the time is up. After a failed job it still looks <see cref="LandingStop.LateRuns"/> long for a run not listed yet.</summary>
+    /// <summary>Waits for both ready runs, until both succeeded (<c>null</c>), one cannot, or the time is up. After a failed job it still looks <see cref="LandingStop.LateRuns"/> long for a run not listed yet, or until GitHub refuses a call.</summary>
     /// <param name="since">When the PR became ready; an older run is none of them. <c>null</c> when a push alone started them.</param>
     /// <param name="ct">A signal.</param>
     public async Task<StopReason?> AwaitReadyRunsAsync(DateTimeOffset? since, CancellationToken ct)
@@ -53,8 +53,20 @@ internal sealed class ReadyRuns(IGitHub gitHub, GitHubCalls calls, Deadline dead
             return new StopReason(Standing(run => run.Unfinished));
 
         if (MayBeUnlisted)
-            await LookUntilAsync(new Deadline(clock, poll, LandingStop.LateRuns), () => !MayBeUnlisted);
+            await LookForLateRunsAsync();
         return new StopReason.FailedJob(Standing(run => run.Unfinished), [.. ci.StillGoing, .. codeQl.StillGoing]);
+
+        async Task LookForLateRunsAsync()
+        {
+            try
+            {
+                await LookUntilAsync(new Deadline(clock, poll, LandingStop.LateRuns), () => !MayBeUnlisted);
+            }
+            catch (GitHubException)
+            {
+                await SayAsync("the failed job stops the landing all the same");
+            }
+        }
 
         Task<bool> LookUntilAsync(Deadline until, Func<bool> done)
             => until.PollAsync(

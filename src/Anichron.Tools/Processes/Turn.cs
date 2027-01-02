@@ -29,7 +29,7 @@ internal sealed record Turn(string Owner, TurnKind Kind, DateTimeOffset Arrived,
     /// <summary>What it does now, when its work says so (<see cref="NoteStep"/>).</summary>
     public string? Step { get; init; }
 
-    /// <summary>When its work began to use the queues (<see cref="WorkPlace"/>), or its arrival without a place; <c>null</c> for a run from an older worktree.</summary>
+    /// <summary>When its work began to use the queues (<see cref="WorkPlace"/>), or its arrival without a place, that of the whole run for a step (<see cref="StepOf"/>); <c>null</c> for a run from an older worktree.</summary>
     public DateTimeOffset? Since { get; init; }
 
     /// <summary>The process id of the run it is a step of (<see cref="LockQueue.ExpectAsync"/>), if any.</summary>

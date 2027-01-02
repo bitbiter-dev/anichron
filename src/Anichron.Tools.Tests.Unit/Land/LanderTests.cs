@@ -45,7 +45,7 @@ public sealed class LanderTests : IAsyncDisposable
             "land",
             (seams, ct) => LandTool.RunAsync(
                 [],
-                new LandSeams(_ => gitHub, git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), (work, token) => work(NoteAsync, token), seams.Say, log),
+                new LandSeams(_ => gitHub, _ => git, timeline.Clock, name => environment.GetValueOrDefault(name), directory => events.Add($"enter {directory}"), (work, token) => work(NoteAsync, token), seams.Say, log),
                 ct),
             log,
             signal.Token);
@@ -560,6 +560,22 @@ public sealed class LanderTests : IAsyncDisposable
         (await LandAsync(timeoutMinutes: 1)).Should().Be(4);
         Output.Should().Contain("gh run watch 3 ").And.Contain("gh run watch 4 ")
             .And.Contain("CI: failed https://ci/3 (Docs). CodeQL: unfinished https://ci/4");
+        Cancelled.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AFailedJobWhoseOtherRunGitHubRefusesToShow_IsStillTheReason()
+    {
+        gitHub.StillRunning(3, "Changes", ("Docs", "failure"));
+        gitHub.RunsLater["codeql.yml"] = [.. gitHub.Runs["codeql.yml"]];
+        gitHub.Runs["codeql.yml"] = [];
+        gitHub.RefusedRunView = 4;
+
+        (await LandAsync(timeoutMinutes: 1)).Should().Be(4);
+
+        Lines.Should().ContainInOrder("HTTP 403: Forbidden", "land: the failed job stops the landing all the same");
+        Lines.Should().EndWith("land: not merged, PR #7 is a draft again. CI: failed https://ci/3 (Docs). CodeQL: unfinished no-run");
+        Output.Should().Contain("gh run watch 3 ");
         Cancelled.Should().BeEmpty();
     }
 

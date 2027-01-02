@@ -119,6 +119,12 @@ public sealed partial class VerificationTableOfTheRepositoryTests
     public void AFileACheckReads_SelectsThatCheck(string file, string check)
         => Table.Select([file]).Checks.Select(picked => picked.Name).Should().Contain(check);
 
+    [Theory]
+    [InlineData(Definition.TriggersPath)]
+    [InlineData("scripts/processes.sh")]
+    public void AFileTheToolsTestsRead_SelectsThem(string file)
+        => Table.Areas.Where(area => area.Holds(file)).SelectMany(area => area.Tests).Should().Contain("Anichron.Tools.Tests.Unit");
+
     [Fact]
     public void MarkdownUnderSrc_IsNoDocument()
         => Table.Areas.Single(area => area.Name == "documents").Holds("src/Anichron.API/Notes.md").Should().BeFalse();

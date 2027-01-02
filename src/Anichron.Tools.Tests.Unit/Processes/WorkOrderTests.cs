@@ -125,6 +125,33 @@ public sealed class WorkOrderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AStepOfARunWithoutAPlace_CountsFromTheRunsArrival()
+    {
+        var run = await one.ExpectAsync(null);
+        var arrived = one.Now;
+        await one.AdvanceAsync(1);
+        var other = await one.JoinOfAsync("other", one.Now);
+        await one.AdvanceAsync(1);
+
+        var step = await one.JoinOfAsync("step", null, stepOf: run);
+
+        step.Works.Should().BeTrue();
+        one.Owners.Should().Equal(step.Owner, other.Owner);
+        one.Directory.TurnOf(step.Owner)!.Since.Should().Be(arrived);
+    }
+
+    [Fact]
+    public async Task AStepOfARunFromAnOlderWorktree_KeepsItsOwnTime()
+    {
+        var run = await one.ExpectAsync(Earlier);
+        one.Directory.Expect(new Turn(run.Owner, TurnKind.Short, Earlier, false));
+
+        var step = await one.JoinOfAsync("step", Later, stepOf: run);
+
+        one.Directory.TurnOf(step.Owner)!.Since.Should().Be(Later);
+    }
+
+    [Fact]
     public async Task AnEarlierWorksRun_TakesTheSlotALaterRunExpects()
     {
         await one.ExpectAsync(Later);

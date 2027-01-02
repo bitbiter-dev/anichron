@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace Anichron.Tools.Processes;
 
@@ -28,13 +27,12 @@ internal sealed record LabelReading(bool Labelled, bool Answered, string Says, s
 
 /// <summary>
 /// Reads whether the work on the checked-out branch goes ahead of the queue: the branch's open PR, an open issue that PR
-/// closes, or the open issue whose number the branch's name starts with, after an optional <c>&lt;type&gt;/</c>, has
-/// the label. A fork's PR does not count.
+/// closes, or an open issue the branch names (<see cref="IssueNumbers.OfBranch"/>) has the label. A fork's PR does not count.
 /// </summary>
 /// <param name="git">The checkout.</param>
 /// <param name="gh">Asks GitHub, in one call.</param>
 /// <param name="clock">Times the call.</param>
-internal sealed partial class SkipsQueueLabel(GitCli git, GhCli gh, TimeProvider clock)
+internal sealed class SkipsQueueLabel(GitCli git, GhCli gh, TimeProvider clock)
 {
     public const string Name = "skips-queue";
 
@@ -74,20 +72,17 @@ internal sealed partial class SkipsQueueLabel(GitCli git, GhCli gh, TimeProvider
 
     private static LabelReading Read(string branch, Repository repository)
     {
-        var labelled = repository.Issues.Nodes.Select(issue => GhCli.Argument(issue.Number)).ToHashSet();
+        var labelled = repository.Issues.Nodes.Select(issue => issue.Number).ToHashSet();
         var pullRequests = repository.PullRequests.Nodes.Where(pr => !pr.IsCrossRepository).ToList();
-        var named = LeadingNumber().Match(branch).Groups[1].Value;
-        var issues = pullRequests.SelectMany(pr => pr.ClosingIssuesReferences.Nodes).Select(issue => GhCli.Argument(issue.Number)).Append(named);
+        var named = IssueNumbers.OfBranch(branch).ToList();
+        var issues = pullRequests.SelectMany(pr => pr.ClosingIssuesReferences.Nodes).Select(issue => issue.Number).Concat(named);
         var by = pullRequests.Where(pr => pr.Labels.Nodes.Contains(new LabelNode(Name))).Select(pr => $"PR #{GhCli.Argument(pr.Number)}")
-            .Concat(issues.Where(labelled.Contains).Select(issue => $"issue #{issue}"))
+            .Concat(issues.Where(labelled.Contains).Select(issue => $"issue #{GhCli.Argument(issue)}"))
             .FirstOrDefault();
         if (by is not null)
             return LabelReading.By(by);
-        return pullRequests.Count == 0 && named.Length == 0 ? LabelReading.Nameless : LabelReading.Ordinary;
+        return pullRequests.Count == 0 && named.Count == 0 ? LabelReading.Nameless : LabelReading.Ordinary;
     }
-
-    [GeneratedRegex(@"^(?:[^/]+/)?(\d+)")]
-    private static partial Regex LeadingNumber();
 
     private sealed record Answer(Data Data);
 

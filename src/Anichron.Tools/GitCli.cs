@@ -25,7 +25,8 @@ internal sealed record ReviewedChange(IReadOnlyList<ListedCommit> Commits, IRead
 /// <param name="runner">Starts git and the scripts.</param>
 /// <param name="workingDirectory">A directory in the checkout.</param>
 /// <param name="log">Where git's and the scripts' messages go.</param>
-internal sealed class GitCli(IProcessRunner runner, string workingDirectory, TextWriter log)
+/// <param name="limit">How long a call on origin may take before it is ended and counts as failed; <c>null</c> for as long as it takes.</param>
+internal sealed class GitCli(IProcessRunner runner, string workingDirectory, TextWriter log, CallLimit? limit = null)
 {
     /// <summary>What names the master this checkout last fetched.</summary>
     public const string OriginMaster = "origin/master";
@@ -192,14 +193,23 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return Hash(Encoding.UTF8.GetBytes(string.Join('\n', [.. entries, .. appended])))[..16];
     }
 
-    public Task<bool> FetchMasterAsync(CancellationToken ct) => ShownAsync(["fetch", "--quiet", "origin", "master"], ct);
+    public Task<bool> FetchMasterAsync(CancellationToken ct) => ShownByOriginAsync(["fetch", "--quiet", "origin", "master"], ct);
 
+    /// <summary>Merges origin/master, and aborts a merge that failed or that a signal stopped.</summary>
+    /// <param name="ct">A signal, on which git itself removes its lock files.</param>
     public async Task<bool> MergeMasterAsync(CancellationToken ct)
     {
-        if (await ShownAsync(["merge", "--quiet", "--no-edit", OriginMaster], ct))
-            return true;
-        await GitAsync(["merge", "--abort"], CancellationToken.None);
-        return false;
+        var merged = false;
+        try
+        {
+            merged = await runner.RunUntilItStopsAsync("git", WithPlainPaths(["merge", "--quiet", "--no-edit", OriginMaster]), await TopLevelAsync(ct), new Dictionary<string, string>(), log, ct) == 0;
+            return merged;
+        }
+        finally
+        {
+            if (!merged)
+                await GitAsync(["merge", "--abort"], CancellationToken.None);
+        }
     }
 
     public async Task<bool> MergesReviewedAsync(CancellationToken ct)
@@ -210,11 +220,11 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
 
     public async Task<string?> RemoteHeadAsync(string branch, CancellationToken ct)
     {
-        var line = await ReadAsync(["ls-remote", "origin", $"refs/heads/{branch}"], ct);
+        var line = await ReadFromOriginAsync(["ls-remote", "origin", $"refs/heads/{branch}"], ct);
         return line.Length == 0 ? null : line.Split('\t')[0];
     }
 
-    public Task<bool> PushAsync(string branch, CancellationToken ct) => ShownAsync(["push", "--quiet", "--set-upstream", "origin", branch], ct);
+    public Task<bool> PushAsync(string branch, CancellationToken ct) => ShownByOriginAsync(["push", "--quiet", "--set-upstream", "origin", branch], ct);
 
     /// <summary>Whether <paramref name="sha"/> is on origin/master.</summary>
     /// <param name="sha">The commit.</param>
@@ -243,7 +253,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="pattern">Such as <c>refs/arch-review/*</c>.</param>
     /// <param name="ct">A signal.</param>
     public async Task<IReadOnlyDictionary<string, string>> RemoteRefsAsync(string pattern, CancellationToken ct)
-        => Lines(await ReadAsync(["ls-remote", "origin", pattern], ct))
+        => Lines(await ReadFromOriginAsync(["ls-remote", "origin", pattern], ct))
             .Select(line => line.Split('\t'))
             .ToDictionary(line => line[1], line => line[0], StringComparer.Ordinal);
 
@@ -251,7 +261,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="tag">The tag.</param>
     /// <param name="ct">A signal.</param>
     public Task<bool> FetchTagAsync(string tag, CancellationToken ct)
-        => ShownAsync(["fetch", "--quiet", "--no-tags", "origin", $"+refs/tags/{tag}:refs/tags/{tag}"], ct);
+        => ShownByOriginAsync(["fetch", "--quiet", "--no-tags", "origin", $"+refs/tags/{tag}:refs/tags/{tag}"], ct);
 
     /// <summary>What <paramref name="paths"/> changed from one commit to another.</summary>
     /// <param name="from">The first commit or tag.</param>
@@ -294,7 +304,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="ct">A signal.</param>
     public async Task<bool> PushTagAsync(string tag, CancellationToken ct)
     {
-        var result = await GitAsync(["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
+        var result = await OnOriginAsync(await TopLevelAsync(ct), ["push", "--quiet", "origin", $"refs/tags/{tag}:refs/tags/{tag}"], ct);
         return result.ExitCode == 0 || await ShownAsync(result);
     }
 
@@ -303,7 +313,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
     /// <param name="reference">The full ref name.</param>
     /// <param name="ct">A signal.</param>
     public Task<bool> PushRefAsync(string commit, string reference, CancellationToken ct)
-        => ShownAsync(["push", "--quiet", "origin", $"{commit}:{reference}"], ct);
+        => ShownByOriginAsync(["push", "--quiet", "origin", $"{commit}:{reference}"], ct);
 
     public async Task<string> MainCheckoutAsync(CancellationToken ct)
         => (await ReadAsync(["worktree", "list", "--porcelain"], ct)).Split('\n')[0]["worktree ".Length..];
@@ -320,7 +330,7 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         => await ShownAsync(await RunInAsync(mainCheckout, ["branch", "--quiet", "-D", branch], ct));
 
     public async Task<bool> PruneAsync(string mainCheckout, CancellationToken ct)
-        => await ShownAsync(await RunInAsync(mainCheckout, ["fetch", "--quiet", "--prune", "origin"], ct));
+        => await ShownAsync(await OnOriginAsync(mainCheckout, ["fetch", "--quiet", "--prune", "origin"], ct));
 
     /// <summary>
     /// The change reviewed again after <paramref name="sha"/>: each commit after it that is neither a merge nor on
@@ -370,7 +380,17 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         => await RunInAsync(await TopLevelAsync(ct), arguments, ct);
 
     private Task<ProcessResult> RunInAsync(string directory, IReadOnlyList<string> arguments, CancellationToken ct)
-        => runner.RunAsync("git", ["-c", "core.quotePath=false", .. arguments], directory, ct);
+        => runner.RunAsync("git", WithPlainPaths(arguments), directory, ct);
+
+    private static string[] WithPlainPaths(IReadOnlyList<string> arguments) => ["-c", "core.quotePath=false", .. arguments];
+
+    /// <summary>A call on origin; past the limit, one that failed.</summary>
+    /// <param name="directory">Where git runs.</param>
+    /// <param name="arguments">The call.</param>
+    /// <param name="ct">A signal.</param>
+    private Task<ProcessResult> OnOriginAsync(string directory, IReadOnlyList<string> arguments, CancellationToken ct)
+        => CallLimit.RunAsync(
+            limit, token => RunInAsync(directory, arguments, token), late => new ProcessResult(1, "", $"git {arguments[0]}: {late}\n"), ct);
 
     private async Task<bool> SucceedsAsync(IReadOnlyList<string> arguments, CancellationToken ct) => (await GitAsync(arguments, ct)).ExitCode == 0;
 
@@ -383,16 +403,22 @@ internal sealed class GitCli(IProcessRunner runner, string workingDirectory, Tex
         return result.ExitCode == 0;
     }
 
+    private async Task<bool> ShownByOriginAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+        => await ShownAsync(await OnOriginAsync(await TopLevelAsync(ct), arguments, ct));
+
     private async Task<string> ReadAsync(IReadOnlyList<string> arguments, CancellationToken ct)
         => await CheckedAsync(await TopLevelAsync(ct), arguments, ct);
 
+    private async Task<string> ReadFromOriginAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+        => OutputOf(await OnOriginAsync(await TopLevelAsync(ct), arguments, ct), arguments);
+
     private async Task<string> CheckedAsync(string directory, IReadOnlyList<string> arguments, CancellationToken ct)
-    {
-        var result = await RunInAsync(directory, arguments, ct);
-        return result.ExitCode == 0
+        => OutputOf(await RunInAsync(directory, arguments, ct), arguments);
+
+    private static string OutputOf(ProcessResult result, IReadOnlyList<string> arguments)
+        => result.ExitCode == 0
             ? result.StandardOutput
             : throw new GitException($"git {arguments[0]} failed: {result.StandardError.TrimEnd()}");
-    }
 }
 
 /// <summary>A git call that should not fail did; it stops the tool unless the tool handles it.</summary>

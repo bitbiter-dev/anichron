@@ -18,7 +18,7 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
     {
         var files = filesInDirectory.ToLookup(path => MediaFormats.Of(path)?.LivePhoto);
         var photoFiles = files[LivePhotoRole.Photo].ToList();
-        var videosByBaseName = files[LivePhotoRole.Video].ToLookup(BaseNameOf, StringComparer.OrdinalIgnoreCase);
+        var videoOf = Pair(photoFiles, files[LivePhotoRole.Video]);
 
         var items = new List<IngestionItem>(photoFiles.Count);
         var claimedPaths = new HashSet<string>(StringComparer.Ordinal);
@@ -28,7 +28,7 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
             claimedPaths.Add(photoPath);
             var photoRelativePath = fileSystem.Path.GetRelativePath(rootPath, photoPath);
 
-            if (VideoOf(photoPath, videosByBaseName) is { } videoPath)
+            if (videoOf.TryGetValue(photoPath, out var videoPath))
             {
                 var videoRelativePath = fileSystem.Path.GetRelativePath(rootPath, videoPath);
                 items.Add(new LivePhotoPairItem(photoPath, photoRelativePath, videoPath, videoRelativePath));
@@ -43,15 +43,30 @@ internal sealed class LivePhotoLinker(IFileSystem fileSystem) : ILivePhotoLinker
         return new LivePhotoLinkResult(items, claimedPaths);
     }
 
-    /// <summary>The video of a photo: of several whose names differ only in case, one spelled as the photo before the
-    /// others, then the first in ordinal order.</summary>
-    /// <param name="photoPath">The photo.</param>
-    /// <param name="videosByBaseName">The folder's videos.</param>
-    private string? VideoOf(string photoPath, ILookup<string, string> videosByBaseName)
-        => videosByBaseName[BaseNameOf(photoPath)]
-            .OrderByDescending(videoPath => BaseNameOf(videoPath) == BaseNameOf(photoPath))
-            .ThenBy(videoPath => videoPath, StringComparer.Ordinal)
-            .FirstOrDefault();
+    /// <summary>The video of each photo that has one, a video going to one photo only: of names that differ only in case
+    /// or format, a pair spelled alike before the others, then one whose extensions are in the same case, then the first in ordinal order.</summary>
+    /// <param name="photoPaths">The folder's photos.</param>
+    /// <param name="videoPaths">The folder's videos.</param>
+    private Dictionary<string, string> Pair(IEnumerable<string> photoPaths, IEnumerable<string> videoPaths)
+    {
+        var pairs = photoPaths
+            .Join(videoPaths, BaseNameOf, BaseNameOf, (photo, video) => (Photo: photo, Video: video), StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(pair => BaseNameOf(pair.Photo) == BaseNameOf(pair.Video))
+            .ThenByDescending(pair => HasUpperCaseExtension(pair.Photo) == HasUpperCaseExtension(pair.Video))
+            .ThenBy(pair => pair.Photo, StringComparer.Ordinal)
+            .ThenBy(pair => pair.Video, StringComparer.Ordinal);
+        var videoOf = new Dictionary<string, string>();
+        var taken = new HashSet<string>();
+        foreach (var (photo, video) in pairs)
+        {
+            if (!videoOf.ContainsKey(photo) && taken.Add(video))
+                videoOf.Add(photo, video);
+        }
+
+        return videoOf;
+    }
+
+    private bool HasUpperCaseExtension(string path) => char.IsUpper(fileSystem.Path.GetExtension(path)[1]);
 
     private string BaseNameOf(string path) => fileSystem.Path.GetFileNameWithoutExtension(path);
 }

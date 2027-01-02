@@ -132,6 +132,24 @@ public sealed class LivePhotoLinkerTests
         result.ClaimedPaths.Should().BeEquivalentTo("/data/" + photo, "/data/" + paired);
     }
 
+    [Theory]
+    [InlineData(new[] { "IMG.HEIC", "img.heic" }, new[] { "IMG.MOV" }, new[] { "IMG.MOV", null })]
+    [InlineData(new[] { "img.heic", "IMG.HEIC" }, new[] { "IMG.MOV" }, new[] { null, "IMG.MOV" })]
+    [InlineData(new[] { "IMG.HEIC", "img.heic" }, new[] { "img.mov" }, new[] { null, "img.mov" })]
+    [InlineData(new[] { "IMG.HEIC", "img.heic" }, new[] { "img.mov", "IMG.MOV" }, new[] { "IMG.MOV", "img.mov" })]
+    [InlineData(new[] { "IMG.HEIC", "img.heic" }, new[] { "Img.MOV", "img.mov" }, new[] { "Img.MOV", "img.mov" })]
+    [InlineData(new[] { "IMG.HEIC", "IMG.heic" }, new[] { "IMG.mov" }, new[] { null, "IMG.mov" })]
+    [InlineData(new[] { "IMG.HEIC", "IMG.heic" }, new[] { "IMG.mov", "IMG.MOV" }, new[] { "IMG.MOV", "IMG.mov" })]
+    [InlineData(new[] { "IMG.heif", "IMG.heic" }, new[] { "IMG.mov" }, new[] { null, "IMG.mov" })]
+    [InlineData(new[] { "IMG.heic", "IMG.HEIF" }, new[] { "IMG.MOV" }, new[] { null, "IMG.MOV" })]
+    public void Link_PhotosThatShareAVideosName_GivesItToOneByAFixedRule(string[] photos, string[] videos, string?[] paired)
+    {
+        var result = MakeLinker().Link([.. photos.Concat(videos).Select(file => "/data/" + file)], "/data");
+
+        result.Items.Select(item => (item.RelativePath, (item as LivePhotoPairItem)?.MovRelativePath)).Should().Equal(photos.Zip(paired));
+        result.ClaimedPaths.Should().BeEquivalentTo(photos.Concat(paired.OfType<string>()).Select(file => "/data/" + file));
+    }
+
     // ==========================================================================
     // Empty / non-HEIC files
     // ==========================================================================

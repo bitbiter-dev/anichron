@@ -115,6 +115,14 @@ sweep() {
   done
 }
 
+# use_kept <key>: gives up the build in `out` for the one kept under the key.
+use_kept() {
+  rm -rf "$out"
+  out="$builds/$1"
+  mark "$out"
+  touch "$out/ready"
+}
+
 # Runs under the lock; sets `out` to the build.
 build() {
   local key
@@ -123,10 +131,7 @@ build() {
   : >"$out/started"
   key=$(input_key) || key=''
   if [ -n "$key" ] && [ -d "$builds/$key" ]; then
-    rm -rf "$out"
-    out="$builds/$key"
-    mark "$out"
-    touch "$out/ready"
+    use_kept "$key"
     return
   fi
 
@@ -140,9 +145,13 @@ build() {
   fi
   rm -rf "$out/artifacts"
   if [ -n "$key" ] && [ "$(input_key || true)" = "$key" ] && unchanged_since "$out/started"; then
-    : >"$out/ready"
-    mv "$out" "$builds/$key"
-    out="$builds/$key"
+    if [ -d "$builds/$key" ]; then
+      use_kept "$key"
+    else
+      : >"$out/ready"
+      mv "$out" "$builds/$key"
+      out="$builds/$key"
+    fi
   fi
   sweep || true
 }

@@ -3,13 +3,14 @@
 #
 # Called last by .husky/post-checkout. Fails when the branch just checked out names
 # neither its issue nor that it has none, so /next-work can show the issue as in
-# progress before there is a PR (Anichron.Tools.NextWork.Work.BranchIssues reads the
+# progress before there is a PR (Anichron.Tools.IssueNumbers.OfBranch reads the
 # numbers). git has created the branch by then: the message says how to rename it.
 #
 # Passes:
 # - <type>/<issue>-<slug>, with one issue number or more. A slug of digits alone fails:
-#   BranchIssues would not read a last number. So does a date before the slug, which it
-#   leaves out or reads as issues;
+#   OfBranch would not read a last number. So does a date before the slug, which it
+#   leaves out or reads as issues. Start no slug with a number of its own: it passes,
+#   but fix/1543-200-percent-zoom names the issues 1543 and 200;
 # - <type>/no-issue-<slug>;
 # - master, Renovate's branches, and the worktree-agent- branches Claude Code makes for
 #   its subagents;
@@ -31,6 +32,7 @@ if [[ "$branch" =~ $named && ! "$branch" =~ $dated ]]; then exit 0; fi
 
 {
   printf "The branch '%s' is checked out, but its name must be <type>/<issue>-<slug>, or <type>/no-issue-<slug> for work without an issue.\n" "$branch"
+  printf 'Start the slug with no number: it would count as another issue.\n'
   printf 'Rename it before you start: git branch -m %q <type>/<issue>-<slug>\n' "$branch"
 } >&2
 exit 1

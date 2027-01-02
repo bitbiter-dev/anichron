@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # Sourced by scripts/with-lock.sh and scripts/tools-build.sh.
 #
-# A process is named <pid>@<start time in the C locale>, so a reused pid is
+# A process is named <pid>@<start time in the C locale and UTC>, so a reused pid is
 # another process.
 
 # identity <pid>: its name; `<pid>@` when there is no such process.
-identity() { printf '%s@%s' "$1" "$(LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' _)"; }
+identity() { printf '%s@%s' "$1" "$(LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' _)"; }
 
 # alive <name>: that process still runs.
 alive() { [ "$(identity "${1%%@*}")" = "$1" ]; }

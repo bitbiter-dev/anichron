@@ -98,11 +98,11 @@ fi
 mkdir "$work/bin"
 cat >"$work/bin/ps" <<'END'
 #!/bin/sh
-echo "start in ${LC_ALL:-$LANG}"
+echo "start in ${LC_ALL:-$LANG} ${TZ:-local}"
 END
 chmod +x "$work/bin/ps"
-owner() { (export PATH="$work/bin:$PATH" LC_ALL="$1"; locked "$work/repo" land sh -c 'readlink "$1"/[0-9]* | cut -d @ -f 2' sh "$queue"); }
-if [ "$(owner de_DE.UTF-8)" = 'start_in_C' ]; then pass "a ticket's start time is read in the C locale, whatever the caller's"; else fail "a ticket's start time is read in the C locale, whatever the caller's" 'start_in_C' "$(owner de_DE.UTF-8)"; fi
+owner() { (export PATH="$work/bin:$PATH" LC_ALL="$1" TZ="$2"; locked "$work/repo" land sh -c 'readlink "$1"/[0-9]* | cut -d @ -f 2' sh "$queue"); }
+assert_eq "a ticket's start time is read in the C locale and UTC, whatever the caller's" 'start_in_C_UTC' "$(owner de_DE.UTF-8 Europe/Zurich)"
 
 touch "$queue/0000000007"
 out=$(locked "$work/repo" land sh -c 'ls "$1"' sh "$queue" 2>&1); status=$?

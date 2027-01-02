@@ -6,10 +6,12 @@
 # (ADR 0024). A major newer than those it knows is read as the newest it knows,
 # and an action it doesn't know at all is named, since its inputs go unchecked.
 # An input newer than what actionlint knows is listed in .github/actionlint.yaml.
+# A `uses:` that is neither local nor written as ADR 0024's pin, `uses:
+# <action>@<sha> # v<version>`, can't be read so, and fails the run.
 # <workflow> is a path from the checkout's top level; none for every one. The
 # checkout stays as it is.
 #
-# Exit: actionlint's own.
+# Exit: actionlint's own; 1 when it passes and a `uses:` can't be read.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -20,6 +22,12 @@ mkdir "$copy/.git"
 shopt -s nullglob
 workflows=("$copy"/.github/workflows/*.yml "$copy"/.github/workflows/*.yaml)
 pin='([^ @]+)@[0-9a-f]{40} # v([0-9]+)(\..*)?$'
+
+# unread: each `uses:` that is neither local nor such a pin, with its place.
+unread() {
+  (cd "$copy" && grep -nE "^([[:space:]]*(-[[:space:]]+)?|[^#\"']*[{]([^#]*,)?[[:space:]]*)[\"']?uses[\"']?[[:space:]]*:" "${workflows[@]#"$copy/"}" /dev/null) \
+    | grep -vE "uses: ([\"']?\./|$pin)" || true
+}
 
 # pinned: each pinned action and its major, once.
 pinned() {
@@ -41,6 +49,7 @@ known() {
     | sed -nE 's/^.*input "no-such-input" is not defined in action "([^"]+)@v([0-9]+)".*$/\1 \2/p'
 }
 
+strays=$(unread)
 majors=$(known | sort -k1,1 -k2,2nr)
 while read -r action major; do
   read_as=$(awk -v action="$action" -v major="$major" '$1 == action && $2 <= major { print $2; exit }' <<<"$majors")
@@ -55,4 +64,10 @@ while read -r action major; do
   done
 done < <(pinned)
 cd "$copy"
-SHELLCHECK_OPTS=--severity=warning actionlint "$@"
+status=0
+SHELLCHECK_OPTS=--severity=warning actionlint "$@" || status=$?
+if [ -n "$strays" ]; then
+  printf '%s\n' "$strays" | sed 's/$/  <- not written as `uses: <action>@<sha> # v<version>` (ADR 0024): its inputs go unchecked/' >&2
+  [ "$status" -ne 0 ] || status=1
+fi
+exit "$status"

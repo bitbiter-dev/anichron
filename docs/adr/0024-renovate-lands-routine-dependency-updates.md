@@ -35,7 +35,7 @@ Status: accepted (decided and designed on #658)
 
 ## Consequences
 
-- actionlint knows an action's inputs only by tag, so `scripts/actionlint.sh` lints the workflows with each pin read as its major tag, or as the newest major actionlint knows, and names the actions it doesn't know.
+- actionlint knows an action's inputs only by tag, so `scripts/actionlint.sh` lints the workflows with each pin read as its major tag, or as the newest major actionlint knows, names the actions it doesn't know, and fails on a pin it can't read.
 - While a Renovate PR is open, every master push rebases it and starts a full PR run outside the land lock. A collision with a landing agent costs one rerun.
 - A merged Renovate PR that changes the UI measurement setup (`docs/mutation-testing.md`, "The UI"), such as a test-toolchain version, makes that master push re-measure every UI mutant; any other bump stays incremental.
 - Repository auto-merge is on. Only Renovate turns it on for a PR; `land.sh` merges without it.

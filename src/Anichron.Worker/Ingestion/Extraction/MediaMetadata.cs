@@ -21,6 +21,8 @@ internal static class MediaMetadata
 {
     private const int gifHeaderLength = 13;
     private const int largestBmpHeaderLength = 138;
+    private const int riffSizeOffset = 4;
+    private const int riffHeaderLength = 8;
     private const int aviStreamHeaderLength = 36;
     private const int aviScaleOffset = 20;
     private const int aviRateOffset = 24;
@@ -59,7 +61,7 @@ internal static class MediaMetadata
     {
         List<Directory> directories = [];
         var length = new AviDirectory();
-        new RiffReader().ProcessRiff(new HeldPartsReader(stream), new AviChunks(new AviRiffHandler(directories), length));
+        new RiffReader().ProcessRiff(new AviReader(stream), new AviChunks(new AviRiffHandler(directories), length));
         return length.IsEmpty ? directories : [.. directories, length];
     }
 
@@ -171,11 +173,11 @@ internal static class MediaMetadata
     /// <summary>Reads a file from front to back, and refuses a part that would end after the file before it takes memory for it.</summary>
     /// <param name="stream">The file.</param>
     /// <param name="isMotorolaByteOrder">The byte order.</param>
-    private sealed class HeldPartsReader(Stream stream, bool isMotorolaByteOrder = true) : SequentialStreamReader(stream, isMotorolaByteOrder)
+    private class HeldPartsReader(Stream stream, bool isMotorolaByteOrder = true) : SequentialStreamReader(stream, isMotorolaByteOrder)
     {
-        private readonly Stream file = stream;
+        protected Stream File { get; } = stream;
 
-        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new HeldPartsReader(file, isMotorolaByteOrder);
+        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new HeldPartsReader(File, isMotorolaByteOrder);
 
         public override byte[] GetBytes(int count)
         {
@@ -199,6 +201,27 @@ internal static class MediaMetadata
         {
             if (IsCloserToEnd(count))
                 throw new ImageProcessingException($"A part of {count} bytes ends after the file.");
+        }
+    }
+
+    /// <summary>Limits the size an AVI declares to what the file holds, and takes that for one left at zero: the library reads a
+    /// size as a signed number, and no chunk after one that is not above zero.</summary>
+    /// <param name="stream">The file.</param>
+    /// <param name="isMotorolaByteOrder">The byte order.</param>
+    private sealed class AviReader(Stream stream, bool isMotorolaByteOrder = true) : HeldPartsReader(stream, isMotorolaByteOrder)
+    {
+        public override SequentialReader WithByteOrder(bool isMotorolaByteOrder) => new AviReader(File, isMotorolaByteOrder);
+
+        public override void GetBytes(Span<byte> bytes)
+        {
+            var isSize = Position == riffSizeOffset;
+            base.GetBytes(bytes);
+            if (!isSize)
+                return;
+
+            var held = Math.Min(File.Length - riffHeaderLength, int.MaxValue);
+            var declared = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)(declared == 0 ? held : Math.Min(declared, held)));
         }
     }
 

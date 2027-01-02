@@ -9,11 +9,13 @@
 #
 # Reads the command as the shell does (scripts/command-words.sh): through
 # `NAME=value`, env, time, timeout, nice, nohup, exec, xargs, eval, shell
-# keywords, `source`, `bash -c` with the arguments its text reads as `$1` and `$@`
-# (and shifts), and `npx -c`, and through pnpm, npm, npx, pnpx, corepack and a
-# tool's path. A `cd` counts in the subshell it runs in, and not beyond a pipeline
-# or a list that `&` puts in the background, a group or a loop in one included. A
-# directory named through a
+# keywords, `source`, `builtin`, `bash -c` with the arguments its text reads as
+# `$1` and `$@` (and shifts), `npx -c` and `pnpm exec -c`, and
+# through pnpm, npm, npx, pnpx, corepack, dnx, `dotnet tool exec`, `dotnet watch`
+# and a tool's path. A `cd`, pushd or popd counts in the subshell it runs in, and
+# not beyond a pipeline or a list that `&` puts in the background, a group or a
+# loop in one included, nor beyond the function or the branch of an `if` it
+# stands in; after the `if`, the last branch with a cd counts. A directory named through a
 # variable or a substitution, other than a leading $HOME, counts for nothing, and
 # one that is not there yet belongs to the checkout around it. A search, a quoted
 # text, --help, a tool's version flag and `bash -n` pass.
@@ -21,7 +23,10 @@
 # It cannot see:
 # - into a script an agent writes and runs, or feeds to a shell in a heredoc;
 # - into backticks, or a substitution in a heredoc;
-# - what a variable holds: `bash "$test"` in a loop over the script tests;
+# - what a variable holds: `bash "$test"` in a loop over the script tests, or a
+#   COMPOSE_FILE that an earlier command set;
+# - that a called function changes the directory, that a `cd` fails or is skipped
+#   by `&&` or `||`, and which arm of a `case` runs;
 # - the arguments a shell gives itself with `set --`, or a function gets, that a
 #   `shift` runs only on a condition, or the command `"$*"` gives `bash -c`;
 # - `dotnet run` in a test project's own directory, or a test project's built
@@ -91,7 +96,7 @@ find_call() {
 names_a_tool() {
   local first parts=npm
   for first in "${!tools[@]}"; do parts+=$'\n'${first##*[/*]}; done
-  grep -qF -- "$parts" <<<"$1"
+  grep -qiF -- "$parts" <<<"$1"
 }
 
 # checkout_of <absolute path>: the top level of the checkout the path lies in, or
@@ -131,6 +136,9 @@ fold() {
 # one it was in when its current list of commands began.
 declare -A dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir)
 
+# What pushd keeps in each subshell, the newest first, each ended by a newline.
+declare -A stacks=()
+
 # enter_subshell: sets dir to the directory of the subshell the command runs in,
 # which starts where the shell around it is.
 enter_subshell() {
@@ -138,27 +146,41 @@ enter_subshell() {
   while [ -z "${dirs[$at]:-}" ]; do at=${at%.*}; done
   dir=${dirs[$at]}
   dirs[$subshell]=$dir
+  : "${stacks[$subshell]:=${stacks[$at]:-}}"
   : "${list_dirs[$subshell]:=$dir}"
 }
 
 # The groups, loops and conditions open in each subshell (depth), and for each, by
-# subshell and depth: the directory it began in, the one its list began in, and
-# whether it reads a pipe.
-declare -A depth=() group_dirs=() group_lists=() group_piped=()
+# subshell and depth: the directory it began in, the one its list began in, the
+# one the branches of an `if` begin in, the one an earlier branch ended in, and whether its cds end with it, since it
+# reads a pipe or is the body of a function.
+declare -A depth=() group_dirs=() group_lists=() branch_dirs=() left_dirs=() group_apart=()
+
+# Whether the last command was the `name` of `name() `, so that a body follows.
+defines=false
 
 # open_groups <word>...: remembers where the shell is for each group, loop or
-# condition the command starts with.
+# condition the command starts with, and goes back there for another branch.
 open_groups() {
-  local at
+  local at apart=$piped
+  $defines && apart=true
+  defines=false
+  [[ "$operator" == '(' && "${!#}" != @(if|then|elif|else|while|until|do|'!'|'{'|time) ]] && defines=true
   while [ $# -gt 0 ]; do
+    at=$subshell,${depth[$subshell]:-0}
     case "$1" in
-      then|do|else|elif|'!'|time) ;;
-      function) shift ;;
+      do|'!'|time) ;;
+      then) branch_dirs[$at]=$dir ;;
+      else|elif)
+        [ "$dir" = "${branch_dirs[$at]:-$dir}" ] || left_dirs[$at]=$dir
+        dir=${branch_dirs[$at]:-$dir}; dirs[$subshell]=$dir list_dirs[$subshell]=$dir ;;
+      function) shift; apart=true ;;
       '{'|if|while|until|for|select)
         depth[$subshell]=$((${depth[$subshell]:-0} + 1))
         at=$subshell,${depth[$subshell]}
-        group_dirs[$at]=$dir group_lists[$at]=${list_dirs[$subshell]} group_piped[$at]=$piped
-        list_dirs[$subshell]=$dir ;;
+        group_dirs[$at]=$dir group_lists[$at]=${list_dirs[$subshell]} group_apart[$at]=$apart
+        apart=$piped
+        list_dirs[$subshell]=$dir branch_dirs[$at]='' left_dirs[$at]='' ;;
       *) return 0 ;;
     esac
     shift
@@ -166,14 +188,15 @@ open_groups() {
 }
 
 # close_groups <word>...: goes back to the list around each one the command ends, and
-# undoes the cds of one that is part of a pipeline.
+# undoes the cds of one that is part of a pipeline or the body of a function.
 close_groups() {
   local at
   while [[ "${1:-}" == @('}'|fi|done) && "${depth[$subshell]:-0}" -gt 0 ]]; do
     at=$subshell,${depth[$subshell]}
     depth[$subshell]=$((${depth[$subshell]} - 1))
     list_dirs[$subshell]=${group_lists[$at]}
-    if $detached || ${group_piped[$at]}; then dirs[$subshell]=${group_dirs[$at]}; fi
+    if [ -n "${left_dirs[$at]}" ] && [ "${dirs[$subshell]}" = "${branch_dirs[$at]}" ]; then dirs[$subshell]=${left_dirs[$at]}; fi
+    if $detached || ${group_apart[$at]}; then dirs[$subshell]=${group_dirs[$at]}; fi
     shift
   done
 }
@@ -195,6 +218,29 @@ change_dir() {
   fold
   previous_dirs[$subshell]=$dir
   dirs[$subshell]=$path
+}
+
+# push_dir <pushd's argument>...
+push_dir() {
+  local stack=${stacks[$subshell]:-}
+  $detached && return 0
+  while [[ "${1:-}" == -- ]]; do shift; done
+  if [[ "${1:-}" == -n || "${1:-}" == [-+][0-9]* ]]; then return 0; fi
+  if [ $# -eq 0 ]; then
+    [ -n "$stack" ] || return 0
+    set -- "${stack%%$'\n'*}"
+    stack=${stack#*$'\n'}
+  fi
+  stacks[$subshell]=$dir$'\n'$stack
+  change_dir "$1"
+}
+
+# pop_dir <popd's argument>...
+pop_dir() {
+  local stack=${stacks[$subshell]:-}
+  if $detached || [ $# -gt 0 ] || [ -z "$stack" ]; then return 0; fi
+  stacks[$subshell]=${stack#*$'\n'}
+  change_dir "${stack%%$'\n'*}"
 }
 
 # The name and the arguments of the shell the commands run in, as far as known.
@@ -228,7 +274,7 @@ shift_arguments() {
 guard_text() {
   (
     positional=("${@:2}")
-    dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir) depth=()
+    dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir) stacks=() depth=() defines=false
     each_command "$1" guard
   ) || exit
 }
@@ -252,7 +298,8 @@ declare -A runner_values=(
 )
 
 # skip_runner_flags: the same for the flags of pnpm and npm, and sets judged to the
-# directory one names, and called to the command npm's -c gives.
+# directory one names, called to the command npm's -c gives, and in_shell to true
+# for pnpm's -c, which gives the words after it to a shell.
 skip_runner_flags() {
   local named path
   while [[ "${words[0]:-}" == -* ]]; do
@@ -261,6 +308,7 @@ skip_runner_flags() {
       'pnpm --dir='*|'npm --prefix='*) named=${words[0]#*=} ;;
       'npm --call='*|'npm -c='*) called=${words[0]#*=} ;;
       'npm --call'|'npm -c') called=${words[1]:-}; words=("${words[@]:1}") ;;
+      'pnpm -c'|'pnpm -rc'|'pnpm -cr'|'pnpm --shell-mode') in_shell=true ;;
       'pnpm --dir'|'npm --prefix'|*' -C') named=${words[1]:-}; words=("${words[@]:1}") ;;
       *)
         # shellcheck disable=SC2053
@@ -283,12 +331,81 @@ names_no_target() {
   esac
 }
 
+# skip_tool_flags: drops the flags of `dotnet tool exec` or `dotnet tool run`
+# before the tool, its version, and the case of its name.
+skip_tool_flags() {
+  local i
+  skip_flags '@(-v|--verbosity|--version|--configfile|--source|--add-source|--tool-manifest)'
+  [ "${#words[@]}" -gt 0 ] || return 0
+  words[0]=${words[0],,}
+  words[0]=${words[0]%%@*}
+  for ((i = 1; i < ${#words[@]}; i++)); do
+    if [ "${words[$i]}" = -- ]; then return 0; fi
+    if [[ "${words[$i]}" == --version && "${words[$((i + 1))]:--}" != -* ]]; then
+      words=("${words[@]:0:$i}" "${words[@]:$((i + 2))}")
+      return 0
+    fi
+  done
+}
+
+# read_dotnet: brings the command that dotnet runs to the front of words: past the
+# host's flags, out of `dotnet watch` and from a tool it runs.
+read_dotnet() {
+  local flags=()
+  shown=${shown:-${words[*]}}
+  words=("${words[@]:1}")
+  while [[ "${words[0]:-}" == @(-d|--diagnostics|--roll-forward*|--fx-version|--additional*|--depsfile|--runtimeconfig) ]]; do
+    [[ "${words[0]}" == @(-d|--diagnostics|*=*) ]] || words=("${words[@]:1}")
+    words=("${words[@]:1}")
+  done
+  case "${words[*]:0:2}" in
+    'tool exec'|'tool execute'|'tool run') words=("${words[@]:2}"); skip_tool_flags; return 0 ;;
+    dnx|'dnx '*) words=("${words[@]:1}"); skip_tool_flags; return 0 ;;
+    watch|'watch '*)
+      words=("${words[@]:1}")
+      while [[ "${words[0]:-}" == -* ]]; do
+        if [ "${words[0]}" = -- ]; then words=("${words[@]:1}"); break; fi
+        flags+=("${words[0]}")
+        if [[ "${words[0]}" == @(--project|-f|--framework|-c|--configuration|-r|--runtime|-lp|--launch-profile|-e|--environment|-p|--property|-v|--verbosity|-a|--arch|--os|--artifacts-path) && "${#words[@]}" -gt 1 ]]; then
+          flags+=("${words[1]}")
+          words=("${words[@]:1}")
+        fi
+        words=("${words[@]:1}")
+      done
+      words=("${words[0]:-run}" "${flags[@]}" "${words[@]:1}") ;;
+  esac
+  words=(dotnet "${words[@]}")
+}
+
+# read_node: sets line to the test runner's when one of node's flags starts it.
+read_node() {
+  local i=1
+  while [[ "${words[$i]:-}" == -* ]]; do
+    case "${words[$i]}" in
+      --test) line="node --test ${words[*]:$((i + 1))}"; return 0 ;;
+      --test-force-exit|--test-only|--test-update-snapshots) ;;
+      -r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--env-file-if-exists|--watch-path|--input-type|--test-*) [[ "${words[$i]}" == *=* ]] || i=$((i + 1)) ;;
+    esac
+    i=$((i + 1))
+  done
+}
+
+# read_docker: drops docker's own flags before `compose`.
+read_docker() {
+  shown=${words[*]}
+  words=("${words[@]:1}")
+  skip_flags '@(-c|-H|-l|--config|--context|--host|--log-level|--tlscacert|--tlscert|--tlskey)'
+  words=(docker "${words[@]}")
+}
+
 # compose_line <n>: sets line to the first n words, the files a docker compose
-# command names, and its subcommand.
+# command names, or else COMPOSE_FILE, and its subcommand.
 compose_line() {
-  local i=$1
+  local i=$1 file files=() named=false
+  shown=${shown:-${words[*]}}
   line=${words[*]:0:$1}
   while [[ "${words[$i]:-}" == -* ]]; do
+    [[ "${words[$i]}" == @(-f*|--file|--file=*) ]] && named=true
     case "${words[$i]}" in
       -f|--file) i=$((i + 1)); line+=" ${words[$i]:-}" ;;
       --file=*) line+=" ${words[$i]#*=}" ;;
@@ -297,6 +414,12 @@ compose_line() {
     esac
     i=$((i + 1))
   done
+  if ! $named && [ -n "$compose_files" ]; then
+    IFS=: read -ra files <<<"$compose_files"
+    for file in "${files[@]}"; do line+=" $file"; done
+    words=("${words[@]:0:$i}" "${files[@]}" "${words[@]:$i}")
+    i=$((i + ${#files[@]}))
+  fi
   line+=" ${words[$i]:-}"
 }
 
@@ -322,11 +445,13 @@ guard() {
 }
 
 judge() {
+  local dir=$dir compose_files=${compose_files:-} in_shell=false
   local words=("$@") judged='' fix='' elsewhere=false accepts='' called='' lines=() line='' shown='' i word root path runner folder verify found
 
   while [ "${#words[@]}" -gt 0 ]; do
     case "${words[0]}" in
-      [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|nohup|command|-p|--|.|source|corepack) words=("${words[@]:1}") ;;
+      COMPOSE_FILE=*) compose_files=${words[0]#*=}; words=("${words[@]:1}") ;;
+      [A-Za-z_]*=*|if|then|elif|else|while|until|do|'!'|'{'|nohup|command|builtin|-p|--|.|source|corepack) words=("${words[@]:1}") ;;
       function) words=("${words[@]:2}") ;;
       time) words=("${words[@]:1}"); skip_flags '@(-f|-o|--format|--output)' ;;
       exec) words=("${words[@]:1}"); skip_flags '-*([cl])a' ;;
@@ -334,7 +459,16 @@ judge() {
         words=("${words[@]:1}")
         while [[ "${words[0]:-}" == -* ]]; do
           if [[ "${words[0]}" =~ ^(-[0iv]*S|--split-string(=|$))(.*)$ ]]; then guard_text "${BASH_REMATCH[3]} ${words[*]:1}"; return 0; fi
-          [[ "${words[0]}" == @(-a|-C|-P|-u|--argv0|--chdir|--unset) ]] && words=("${words[@]:1}")
+          path=''
+          if [[ "${words[0]}" == @(-*([0iv])C|--chdir) ]]; then
+            path=${words[1]:-}
+            words=("${words[@]:1}")
+          elif [[ "${words[0]}" =~ ^(-[0iv]*C|--chdir=)(.+)$ ]]; then
+            path=${BASH_REMATCH[2]}
+          elif [[ "${words[0]}" == @(-a|-P|-u|--argv0|--unset) ]]; then
+            words=("${words[@]:1}")
+          fi
+          if [ -n "$path" ] && resolve "$path"; then fold; dir=$path; fi
           words=("${words[@]:1}")
         done ;;
       nice) words=("${words[@]:1}"); skip_flags '@(-n|--adjustment)' ;;
@@ -350,6 +484,8 @@ judge() {
 
   case "${words[0]}" in
     cd) change_dir "${words[@]:1}"; return 0 ;;
+    pushd) push_dir "${words[@]:1}"; return 0 ;;
+    popd) pop_dir "${words[@]:1}"; return 0 ;;
     shift) shift_arguments "${words[@]:1}"; return 0 ;;
     eval) guard_text "${words[*]:1}" "${positional[@]}"; return 0 ;;
     bash|sh|zsh)
@@ -385,6 +521,7 @@ judge() {
         exec|x|dlx)
           words=("${words[@]:1}")
           skip_runner_flags
+          $in_shell && called=${words[*]}
           if [ -n "$called" ]; then
             dir=${judged:-$dir}
             guard_text "$called"
@@ -401,8 +538,12 @@ judge() {
           lines+=("pnpm ${words[*]}") ;;
       esac ;;
     dotnet)
-      if [ "${words[*]:1:2}" = 'tool run' ]; then words=("${words[@]:3}"); fi ;;
-    docker) if [ "${words[1]:-}" = compose ]; then compose_line 2; fi ;;
+      read_dotnet ;;
+    dnx) shown=${words[*]}; words=(dotnet "${words[@]}"); read_dotnet ;;
+    node) read_node ;;
+    docker)
+      read_docker
+      if [ "${words[1]:-}" = compose ]; then compose_line 2; fi ;;
     docker-compose) compose_line 1 ;;
     *.sh)
       if resolve "${words[0]}"; then judged=$path; fi
