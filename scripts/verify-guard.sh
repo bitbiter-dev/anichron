@@ -44,8 +44,8 @@
 # .claude/settings.json, so nothing here starts a process for each command, but
 # for one that `bash -c` or eval runs.
 #
-# Exit 0: allowed, or input it cannot read. Exit 2: blocked, or bash is too old for
-# the hook, the reason on stderr.
+# Exit 0: allowed, or malformed hook input. Exit 2: blocked, the command or a text
+# in it could not be read, or bash is too old for the hook; the reason on stderr.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -275,7 +275,7 @@ guard_text() {
   (
     positional=("${@:2}")
     dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir) stacks=() depth=() defines=false
-    each_command "$1" guard
+    each_command "$1" guard || block_unread
   ) || exit
 }
 
@@ -590,5 +590,5 @@ judge() {
 
 load "$here/verification.json"
 names_a_tool "$command" || exit 0
-each_command "$command" guard
+each_command "$command" guard || block_unread
 exit 0
