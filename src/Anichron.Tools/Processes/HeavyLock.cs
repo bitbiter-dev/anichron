@@ -39,7 +39,7 @@ internal static class HeavyLock
     /// </summary>
     /// <param name="runner">Starts it.</param>
     /// <param name="kind">How long the command takes.</param>
-    /// <param name="text">What others waiting read it as. The runner of <c>scripts/mutation-hand-over.sh</c> knows a mutation run's own turn by "stryker" in it.</param>
+    /// <param name="text">What others waiting read it as, a clone's own runner included (<c>scripts/mutation-hand-over.sh</c>).</param>
     /// <param name="command">The program and its arguments.</param>
     /// <param name="workingDirectory">The directory it runs in, in the checkout.</param>
     /// <param name="environment">Variables set for it on top of this process's own.</param>

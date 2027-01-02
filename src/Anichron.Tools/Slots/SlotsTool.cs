@@ -57,7 +57,7 @@ internal static class SlotsTool
     }
 
     /// <summary>
-    /// What the clone's own runner says, or <c>null</c> when it has no program for that. A watch asks it in the
+    /// What the clone's own runner says, or <c>null</c> when the board shows no such runner or it has no program for that. A watch asks it in the
     /// background, so that no board waits for an answer.
     /// </summary>
     /// <param name="watches">Whether the board is shown again and again.</param>
@@ -66,7 +66,7 @@ internal static class SlotsTool
     /// <param name="ct">A signal.</param>
     private static async Task<RunnerStatus?> StatusAsync(bool watches, GitCli git, ToolSeams seams, CancellationToken ct)
     {
-        if (await git.SettingAsync(RunnerStatus.Setting, ct) is not { } program)
+        if ((await MachineLock.RemoteAsync(git, ct)).Slots == 0 || await git.SettingAsync(RunnerStatus.Setting, ct) is not { Length: > 0 } program)
             return null;
         var status = new RunnerStatus(seams.Runner, program, seams.WorkingDirectory, seams.Clock);
         if (watches)

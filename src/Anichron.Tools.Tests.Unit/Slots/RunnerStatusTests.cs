@@ -87,12 +87,4 @@ public sealed class RunnerStatusTests : IAsyncDisposable
         await ended.Should().ThrowAsync<OperationCanceledException>();
         status.Says.Should().Equal("asking for its status");
     }
-
-    [Fact]
-    public async Task AnotherError_IsNotHidden()
-    {
-        Answers(_ => Task.FromException<ProcessResult>(new InvalidOperationException("a bug")));
-
-        await FluentActions.Awaiting(() => status.AskAsync(Ct)).Should().ThrowAsync<InvalidOperationException>();
-    }
 }

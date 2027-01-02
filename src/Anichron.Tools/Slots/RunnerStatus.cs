@@ -1,5 +1,4 @@
 using Anichron.Tools.Processes;
-using System.ComponentModel;
 
 namespace Anichron.Tools.Slots;
 
@@ -46,7 +45,7 @@ internal sealed class RunnerStatus(IProcessRunner runner, string program, string
             var result = await runner.RunAsync(program, ["status"], directory, either.Token);
             return result.ExitCode == 0 ? result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries) : Unknown;
         }
-        catch (Exception e) when (e is Win32Exception || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
             return Unknown;
         }

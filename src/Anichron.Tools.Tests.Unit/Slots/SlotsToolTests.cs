@@ -15,6 +15,7 @@ public sealed class SlotsToolTests : IAsyncDisposable
     private readonly IConsole console = Substitute.For<IConsole>();
     private readonly ScriptedRunner runner;
     private string remoteSlots = "";
+    private string program = "/runner/host";
     private Func<ProcessResult>? status;
     private int labelledIssue = 5;
     private string branch = "feat/5-board";
@@ -30,7 +31,7 @@ public sealed class SlotsToolTests : IAsyncDisposable
         "anichron.heavySlots" => ScriptedRunner.Ok("3\n"),
         "anichron.lightSlots" => ScriptedRunner.Ok("4\n"),
         "anichron.remoteSlots" => remoteSlots.Length > 0 ? ScriptedRunner.Ok(remoteSlots) : new ProcessResult(1, "", ""),
-        "anichron.remoteStatus" => status is null ? new ProcessResult(1, "", "") : ScriptedRunner.Ok("/runner/host\n"),
+        "anichron.remoteStatus" => status is null ? new ProcessResult(1, "", "") : ScriptedRunner.Ok($"{program}\n"),
         "status" when call is { FileName: "/runner/host", WorkingDirectory: "/repo" } => status!(),
         "HEAD" => ScriptedRunner.Ok($"{branch}\n"),
         "branch.feat/5-board.anichronSince" => ScriptedRunner.Ok("2026-12-29T08:30:15Z\n"),
@@ -122,6 +123,21 @@ public sealed class SlotsToolTests : IAsyncDisposable
         await RunAsync(TestContext.Current.CancellationToken);
 
         output.ToString().Should().Contain("\nREMOTE  0 of 2 in use, 0 waiting, host on, box offline\n");
+    }
+
+    [Theory]
+    [InlineData("", "/runner/host")]
+    [InlineData("2\n", "")]
+    public async Task WithoutItsSlotsOrItsProgram_TheRunnerIsNotAsked(string slots, string named)
+    {
+        remoteSlots = slots;
+        program = named;
+        status = () => ScriptedRunner.Ok("host on\n");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        runner.Calls.Should().NotContain(call => call.Arguments.Contains("status"));
+        output.ToString().Should().NotContain("host on").And.NotContain("unknown");
     }
 
     [Fact]

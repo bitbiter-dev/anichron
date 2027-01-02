@@ -22,7 +22,8 @@
 # - into a script an agent writes and runs, or feeds to a shell in a heredoc;
 # - into backticks, or a substitution in a heredoc;
 # - what a variable holds: `bash "$test"` in a loop over the script tests;
-# - the arguments a shell gives itself with `set --`, or a function gets;
+# - the arguments a shell gives itself with `set --`, or a function gets, that a
+#   `shift` runs only on a condition, or the command `"$*"` gives `bash -c`;
 # - `dotnet run` in a test project's own directory, or a test project's built
 #   program;
 # - a tool's own file that node runs: `node node_modules/vitest/vitest.mjs`;
@@ -196,28 +197,37 @@ change_dir() {
   dirs[$subshell]=$path
 }
 
-# The arguments of the shell the commands run in, and whether they are known.
-positional=() positional_known=false
+# The name and the arguments of the shell the commands run in, as far as known.
+positional=()
 
 # expand <word>...: sets expanded to the words, each that is one of the shell's
-# arguments, or all of them, replaced by what it stands for.
+# arguments, or all of them, replaced by what it stands for. One without a known
+# value stays as it is.
 expand() {
-  local word
+  local word from count
   expanded=()
   for word in "$@"; do
+    from='' count=${#positional[@]}
     case "$word" in
-      '$@'|'${@}'|'$*'|'${*}') expanded+=("${positional[@]}") ;;
-      '$'[1-9]|'${'[1-9]'}') word=${word//[!0-9]/}; expanded+=("${positional[@]:word-1:1}") ;;
-      *) expanded+=("$word") ;;
+      '$@'|'${@}'|'$*'|'${*}') from=1 ;;
+      '$'[0-9]|'${'[0-9]'}') from=${word//[!0-9]/} count=1 ;;
+      '${@:'[1-9]'}'|'${*:'[1-9]'}') from=${word//[!0-9]/} ;;
     esac
+    if [ -n "$from" ] && [ "$from" -lt "${#positional[@]}" ]; then expanded+=("${positional[@]:from:count}"); else expanded+=("$word"); fi
   done
 }
 
-# guard_text <command> [<argument>...]: guards a command given as text, in a shell
-# of its own with the arguments.
+# shift_arguments [<n>]
+shift_arguments() {
+  [[ "${1:-1}" =~ ^[0-9]+$ ]] || return 0
+  positional=("${positional[@]:0:1}" "${positional[@]:1+10#${1:-1}}")
+}
+
+# guard_text <command> [<name> [<argument>...]]: guards a command given as text, in
+# a shell of its own with the name and the arguments.
 guard_text() {
   (
-    positional=("${@:2}") positional_known=true
+    positional=("${@:2}")
     dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir) depth=()
     each_command "$1" guard
   ) || exit
@@ -303,7 +313,8 @@ only_tells() {
 guard() {
   local expanded
   enter_subshell
-  if $positional_known; then expand "$@"; set -- "${expanded[@]}"; fi
+  expand "$@"
+  set -- "${expanded[@]}"
   open_groups "$@"
   judge "$@"
   close_groups "$@"
@@ -339,7 +350,7 @@ judge() {
 
   case "${words[0]}" in
     cd) change_dir "${words[@]:1}"; return 0 ;;
-    shift) if [[ "${words[1]:-1}" =~ ^[0-9]+$ ]]; then positional=("${positional[@]:10#${words[1]:-1}}"); fi; return 0 ;;
+    shift) shift_arguments "${words[@]:1}"; return 0 ;;
     eval) guard_text "${words[*]:1}" "${positional[@]}"; return 0 ;;
     bash|sh|zsh)
       i=1
@@ -356,7 +367,7 @@ judge() {
             [[ "$word" == *[oO]* ]] && i=$((i + 1)) ;;
         esac
       done
-      if [ -n "$called" ]; then guard_text "${words[$i]:-}" "${words[@]:$((i + 2))}"; return 0; fi
+      if [ -n "$called" ]; then guard_text "${words[$i]:-}" "${words[@]:$((i + 1))}"; return 0; fi
       words=("${words[@]:$i}") ;;
   esac
   [ "${#words[@]}" -gt 0 ] || return 0
