@@ -26,8 +26,11 @@ import { advance, user } from '../../test/time';
 import { homeHeading } from '../../test/home';
 import { reduceTransparency } from '../../test/reduced-transparency';
 
-async function openSettings(options?: Parameters<typeof renderApp>[1]) {
-  server.use(refreshSucceeds());
+async function openSettings(
+  options?: Parameters<typeof renderApp>[1],
+  session?: Parameters<typeof refreshSucceeds>[0],
+) {
+  server.use(refreshSucceeds(session));
   const rendered = renderApp('/settings', options);
   const themes = await within(rendered.container).findByRole('radiogroup', { name: 'Theme' });
   return { ...rendered, theme: (name: string) => within(themes).getByRole('radio', { name }) };
@@ -938,7 +941,7 @@ describe('the glass row', () => {
   async function openGlass(options?: Parameters<typeof renderApp>[1]) {
     const saved: unknown[] = [];
     server.use(glassSaves((glass) => saved.push(glass)));
-    await openSettings(options);
+    await openSettings(options, sessionWith({ glass: { blur: 10, opacity: 0.3 } }));
     for (const name of ['Blur', 'Opacity'])
       vi.spyOn(trackOf(name), 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 20, width: 240, height: 44 }),
@@ -1024,11 +1027,11 @@ describe('the glass row', () => {
     await user().keyboard('{ArrowRight}');
 
     await waitFor(() => {
-      expect(saved).toEqual([{ blur: 2, opacity: 0.7 }]);
+      expect(saved).toEqual([{ blur: 10, opacity: 0.35 }]);
     });
-    expect(chrome('--glass-opacity')).toBe('0.7');
+    expect(chrome('--glass-opacity')).toBe('0.35');
     await waitFor(() => {
-      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '70%');
+      expect(slider('Opacity')).toHaveAttribute('aria-valuetext', '35%');
     });
   });
 
@@ -1221,7 +1224,7 @@ describe('the glass row', () => {
       fireEvent.pointerDown(thumb, at(120));
       fireEvent.pointerMove(thumb, at(x));
       fireEvent.pointerCancel(thumb, at(x));
-      expect(slider('Blur')).toHaveValue('10');
+      expect(slider('Blur')).toHaveValue('2');
       tabs.tab().announce('settings-changed');
 
       await waitFor(() => {
@@ -1355,12 +1358,12 @@ describe('the glass row', () => {
     await advance(0);
     first.release();
     await advance(0);
-    expect(slider('Blur')).toHaveValue('12');
+    expect(slider('Blur')).toHaveValue('4');
     second.release();
     await advance(0);
 
-    expect(slider('Blur')).toHaveValue('12');
-    expect(chrome('--glass-blur')).toBe('12px');
+    expect(slider('Blur')).toHaveValue('4');
+    expect(chrome('--glass-blur')).toBe('4px');
   });
 
   it('resets to the default by saving nothing', async () => {
@@ -1391,8 +1394,8 @@ describe('the glass row', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
     await advance(0);
 
-    expect(slider('Blur')).toHaveValue('10');
-    expect(chrome('--glass-blur')).toBe('10px');
+    expect(slider('Blur')).toHaveValue('2');
+    expect(chrome('--glass-blur')).toBe('2px');
     expect(saved).toEqual([null]);
   });
 
