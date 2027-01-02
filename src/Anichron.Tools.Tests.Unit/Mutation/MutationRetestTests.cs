@@ -538,6 +538,45 @@ public sealed class MutationRetestTests : IAsyncLifetime
         outcome.Lines.Should().Equal(MutationWorkspace.LeftOut + "UI/tooling.json", "nothing to retest under src/ since base");
     }
 
+    [Theory]
+    [InlineData("Tooling/Hammer.cs")]
+    [InlineData("UI/tooling.json")]
+    public async Task ADeletedFileOnlyAWeeklyOnlyProjectReads_IsNamed(string path)
+    {
+        await ws.AddToolingAsync();
+        await ws.WriteAsync($"src/{path}", "{}");
+        ws.Delete($"src/{path}");
+
+        var outcome = await RetestAsync();
+
+        outcome.ExitCode.Should().Be(0, outcome.Error);
+        outcome.Lines.Should().Equal(MutationWorkspace.LeftOut + path, "nothing to retest under src/ since base");
+    }
+
+    [Fact]
+    public async Task ADeletedInputOfEveryRun_StillNeedsAnEarlierRun()
+    {
+        await ws.AddToolingAsync();
+        await ws.ChangeAsync("src/Tooling/Hammer.cs", "changed");
+        ws.Delete("global.json");
+
+        await RefusesAsync(none);
+    }
+
+    [Fact]
+    public async Task AFileAnotherTargetsTestsIncludeToo_IsNamedForTheWeeklyOnlyProject()
+    {
+        await ws.AddToolingAsync();
+        await ws.WriteAsync("src/App.Tests.Unit/App.Tests.Unit.csproj", "<Project><ItemGroup><None Include=\"../UI/tooling.json\" /></ItemGroup></Project>");
+        await ws.ChangeAsync("src/UI/tooling.json", "{}");
+        Record(WithSurvivor);
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().Equal("**/App/Foo.cs");
+        outcome.Lines[^1].Should().Be(MutationWorkspace.LeftOut + "UI/tooling.json");
+    }
+
     [Fact]
     public async Task ARecordedSurvivorOfAnotherTarget_IsRetested_ThoughTheBranchChangedOnlyAWeeklyOnlyProject()
     {
