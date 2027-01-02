@@ -14,6 +14,11 @@
 # each, changed only while it holds the lock on remote.lock. It serves those that
 # --skips-queue says go first before the others, and among each those whose work
 # started earlier, as --since says, which it writes as Since in the .turn file.
+# With `git config anichron.remoteStatus <absolute path>` too, the board runs that
+# program with the argument `status`, and says each line it prints beside the
+# counts of `remote`, such as whether its machine answers: once, or every half
+# minute with --watch. A failure, or 15 seconds without an answer, reads
+# "status unknown".
 # --watch shows it again every few seconds, until Ctrl-C. It takes no slot and
 # asks GitHub nothing: Anichron.Tools.Slots (src/Anichron.Tools), run by
 # scripts/tools.sh.
