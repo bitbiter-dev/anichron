@@ -230,7 +230,13 @@ export function pinnedEntries() {
       pinned: { part: 'slider-thumb', pin: 'focus' },
       part: { role: 'slider', name: 'Blur' },
       render: () => (
-        <Slider {...blurSlider()} value={10} onChange={nothing} onChangeEnd={nothing} />
+        <Slider
+          {...blurSlider()}
+          value={10}
+          onChange={nothing}
+          onChangeEnd={nothing}
+          onChangeCancel={nothing}
+        />
       ),
     },
     'Toast / focused': {
