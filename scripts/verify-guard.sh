@@ -9,10 +9,11 @@
 #
 # Reads the command as the shell does (scripts/command-words.sh): through
 # `NAME=value`, env, time, timeout, nice, nohup, exec, xargs, eval, shell
-# keywords, `source`, `bash -c` and `npx -c`, and through pnpm, npm, npx, pnpx,
-# corepack and a tool's path. A `cd` counts in the subshell it runs in, and not
-# beyond a pipeline or a list that `&` puts in the background, a group or a loop
-# in one included. A directory named through a
+# keywords, `source`, `bash -c` with the arguments its text reads as `$1` and `$@`
+# (and shifts), and `npx -c`, and through pnpm, npm, npx, pnpx, corepack and a
+# tool's path. A `cd` counts in the subshell it runs in, and not beyond a pipeline
+# or a list that `&` puts in the background, a group or a loop in one included. A
+# directory named through a
 # variable or a substitution, other than a leading $HOME, counts for nothing, and
 # one that is not there yet belongs to the checkout around it. A search, a quoted
 # text, --help, a tool's version flag and `bash -n` pass.
@@ -21,6 +22,8 @@
 # - into a script an agent writes and runs, or feeds to a shell in a heredoc;
 # - into backticks, or a substitution in a heredoc;
 # - what a variable holds: `bash "$test"` in a loop over the script tests;
+# - the arguments a shell gives itself with `set --`, or a function gets, that a
+#   `shift` runs only on a condition, or the command `"$*"` gives `bash -c`;
 # - `dotnet run` in a test project's own directory, or a test project's built
 #   program;
 # - a tool's own file that node runs: `node node_modules/vitest/vitest.mjs`;
@@ -194,9 +197,37 @@ change_dir() {
   dirs[$subshell]=$path
 }
 
-# guard_text <command>: guards a command given as text, in a shell of its own.
+# The name and the arguments of the shell the commands run in, as far as known.
+positional=()
+
+# expand <word>...: sets expanded to the words, each that is one of the shell's
+# arguments, or all of them, replaced by what it stands for. One without a known
+# value stays as it is.
+expand() {
+  local word from count
+  expanded=()
+  for word in "$@"; do
+    from='' count=${#positional[@]}
+    case "$word" in
+      '$@'|'${@}'|'$*'|'${*}') from=1 ;;
+      '$'[0-9]|'${'[0-9]'}') from=${word//[!0-9]/} count=1 ;;
+      '${@:'[1-9]'}'|'${*:'[1-9]'}') from=${word//[!0-9]/} ;;
+    esac
+    if [ -n "$from" ] && [ "$from" -lt "${#positional[@]}" ]; then expanded+=("${positional[@]:from:count}"); else expanded+=("$word"); fi
+  done
+}
+
+# shift_arguments [<n>]
+shift_arguments() {
+  [[ "${1:-1}" =~ ^[0-9]+$ ]] || return 0
+  positional=("${positional[@]:0:1}" "${positional[@]:1+10#${1:-1}}")
+}
+
+# guard_text <command> [<name> [<argument>...]]: guards a command given as text, in
+# a shell of its own with the name and the arguments.
 guard_text() {
   (
+    positional=("${@:2}")
     dirs=([0]=$dir) previous_dirs=() list_dirs=([0]=$dir) depth=()
     each_command "$1" guard
   ) || exit
@@ -280,7 +311,10 @@ only_tells() {
 
 # guard <word>...: judges a command in the directory it runs in.
 guard() {
+  local expanded
   enter_subshell
+  expand "$@"
+  set -- "${expanded[@]}"
   open_groups "$@"
   judge "$@"
   close_groups "$@"
@@ -316,7 +350,8 @@ judge() {
 
   case "${words[0]}" in
     cd) change_dir "${words[@]:1}"; return 0 ;;
-    eval) guard_text "${words[*]:1}"; return 0 ;;
+    shift) shift_arguments "${words[@]:1}"; return 0 ;;
+    eval) guard_text "${words[*]:1}" "${positional[@]}"; return 0 ;;
     bash|sh|zsh)
       i=1
       while [[ "${words[$i]:-}" == [-+]* ]]; do
@@ -332,7 +367,7 @@ judge() {
             [[ "$word" == *[oO]* ]] && i=$((i + 1)) ;;
         esac
       done
-      if [ -n "$called" ]; then guard_text "${words[$i]:-}"; return 0; fi
+      if [ -n "$called" ]; then guard_text "${words[$i]:-}" "${words[@]:$((i + 1))}"; return 0; fi
       words=("${words[@]:$i}") ;;
   esac
   [ "${#words[@]}" -gt 0 ] || return 0

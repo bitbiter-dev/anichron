@@ -45,7 +45,7 @@ public sealed class MutationScriptsTests
         (await new MutationScripts(runner).UnitTestsAsync(Root, project, output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", "short", "dotnet", "test", option, value], "/repo/src", ""));
+            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", "short", $"mutation: dotnet test {option} {value}", "dotnet", "test", option, value], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["ArtifactsPath"] = "/repo/src/.artifacts/mutation" });
         output.ToString().Should().Be("ran");
     }
@@ -61,7 +61,7 @@ public sealed class MutationScriptsTests
         (await new MutationScripts(runner).SweepAsync(Root, whole ? TurnKind.Sweep : TurnKind.Short, ["--project", "App.csproj"], "/tmp/own", "/repo/reports", output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj", "--output", "/repo/reports"], "/repo/src", ""));
+            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "mutation: stryker-sweep.sh --project App.csproj", "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj", "--output", "/repo/reports"], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own", ["ArtifactsPath"] = "/repo/src/.artifacts/mutation" });
         output.ToString().Should().Be("ran");
