@@ -13,9 +13,13 @@ public sealed class MutationScriptsTests
     [Fact]
     public async Task TheTargets_AreTheProjectsTheirScriptListsForSrc()
     {
-        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok("App/App.csproj\n\nOther/Other.csproj\n"));
+        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok(
+            "target App/App.csproj\nopted-out Lib/Lib.csproj\ntarget Other/Other.csproj\nweekly Tooling/Tooling.csproj\n"));
 
-        (await new MutationScripts(runner).TargetsAsync(Root, Ct)).Should().Equal("App/App.csproj", "Other/Other.csproj");
+        var targets = await new MutationScripts(runner).TargetsAsync(Root, Ct);
+
+        targets.EveryChange.Should().Equal("App/App.csproj", "Other/Other.csproj");
+        targets.WeeklyOnly.Should().Equal("Tooling/Tooling.csproj");
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ScriptedRunner.Call("/repo/scripts/mutation-targets.sh", ["/repo/src"], "/repo/src", ""));

@@ -1,11 +1,11 @@
 # Mutation testing
 
-Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with survivors is in CLAUDE.md, "Mutation testing". This file covers how the setup works and why.
+Stryker.NET (backend) and StrykerJS (UI), both gated at 100%, the tooling only weekly ("Weekly-only projects"). How to work with survivors is in CLAUDE.md, "Mutation testing". This file covers how the setup works and why.
 
 ## Running it
 
 - **An agent starts a run with `scripts/verify.sh mutation` or `ui-mutation`,** the script's flags after `--` (CLAUDE.md, "Testing"). Those hold no slot themselves: the scripts below take a heavy one per step, and holding one around them would block a machine that has a single slot.
-- **Full sweep:** `scripts/mutation-changed.sh --all`, every target project whole. Every setting that affects the measurement lives in `src/stryker-config.json` or `scripts/stryker-sweep.sh`, so a local run judges exactly as CI does.
+- **Full sweep:** `scripts/mutation-changed.sh --all`, every target project whole, the weekly-only ones included. Every setting that affects the measurement lives in `src/stryker-config.json` or `scripts/stryker-sweep.sh`, so a local run judges exactly as CI does.
 - **Every run goes through `scripts/stryker-sweep.sh`.** It runs a project against only its own unit test project (ADR 0010), restores first and fails on `Analysis of project … failed`. Without that, Stryker silently leaves the project unmutated and still reports a score for the rest. What it builds: its header.
 - **A local run builds into an output of its own** (`MutationScripts`), so every build, test and format check, an IDE's included, may run beside it in the same worktree.
   - Not a second backend mutation run in that worktree: the two would share the output.
@@ -40,12 +40,20 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%. How to work with s
 - **Why a private `TMPDIR`:** the MTP runner passes the active mutant through `$TMPDIR/stryker-mutant-<n>.txt`. Two runs on one machine overwrite each other's mutant and report false survivors.
 - **Why not `--since` locally:** inside a worktree Stryker joins each changed path to `.git/worktrees/<name>/`, matches no file, tests 0 mutants and exits `0`. `--with-baseline` has the same flaw.
 
+### Weekly-only projects
+
+- **Which:** the targets that set `IsMutatedWeeklyOnly` in their csproj, today the tooling (ADR 0028). `scripts/mutation-targets.sh` lists each target's kind for the plan, CI's included, and for `mutation-guard.sh`, which fails when one that ships is among them.
+- **A change to one,** its tests or a file only they include plans nothing, in CI, locally and in a retest. The output names the paths and says why. A change that runs every target whole leaves them out too.
+- **The weekly full run** mutates them whole, at the same thresholds.
+- **On demand:** `scripts/verify.sh mutation -- --weekly` sweeps them alone, after their unit tests. A source file passed by hand is mutated too, which is the short way to check a survivor's new test.
+- **A retest never covers them,** not even after such a run. It names their changed files and those with a survivor.
+
 ### The retest
 
 `scripts/mutation-changed.sh --retest [--base <ref>]`, after a local run with survivors is fixed. It is a run of its own beside the scoped one (`GLOSSARY.md`, "Mutation retest").
 
 - **What it retests,** and which recorded run it starts from ("The record of local runs"): `MutationRetest`. A merge of master, a rebase onto another commit or another `--base` leaves none.
-- **It refuses** without a usable run, and after a change that can alter any earlier result, such as a project file or a package. `RetestScope` lists what each changed file means.
+- **It refuses** without a usable run (one that swept only weekly-only projects is none), and after a change that can alter any earlier result, such as a project file or a package. `RetestScope` lists what each changed file means.
 - **A changed test support file** is narrowed as in the scoped run, and its result says to what. One it cannot narrow, a deleted one or one that is not C# is left out. A changed test counts together with one the branch changed before.
 - **What it cannot see:** what a narrowed run cannot, and a kill lost in a file it does not retest. Its result names the left-out support files, and the changed tests whose own subject it does not retest, an earlier retest's included.
   - What else can lose such a kill is not named: a changed test whose subject it retests, a changed source file, and a changed file that a test opens by its path.
@@ -165,7 +173,7 @@ Every run of either script on this machine records what it did, so a change to t
 
 `.github/workflows/mutation-divergence.yml` runs weekly on master and on demand, and never gates a merge.
 
-- **Backend:** one job per mutation target, or per shard of a large one ("CI"). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
+- **Backend:** one job per mutation target, a weekly-only one included, or per shard of a large one ("CI"). Each sweeps at CI concurrency, which fails below the thresholds, and runs the divergence check below. A last job merges their reports.
 - **UI:** a full sweep, `.github/workflows/ui-mutation-split.yml`.
 - **Publishing:** coverage, the Pages site and the badges, from the merged report.
 - **Failures:** `scripts/full-run-report.sh` opens "Full run failed: Weekly full run", assigned to the maintainer, or comments on the open one. A passing run closes it.

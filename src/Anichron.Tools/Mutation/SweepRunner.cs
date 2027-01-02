@@ -25,7 +25,7 @@ internal sealed record Sweep(string Project, IReadOnlyList<string> Args, string?
 /// <summary>What <see cref="SweepRunner"/> runs.</summary>
 /// <param name="Root">The checkout's top level.</param>
 /// <param name="Setup">Its setup.</param>
-/// <param name="Targets">The folder of every mutation target project, swept or not.</param>
+/// <param name="Targets">The folder of every target project a change is mutated in, swept or not.</param>
 /// <param name="Sweeps">The Stryker runs.</param>
 /// <param name="Tested">The folders of the projects whose unit tests run first, or <c>null</c> for the whole suite.</param>
 /// <param name="MergeBase">The merge-base it was planned from, if any.</param>

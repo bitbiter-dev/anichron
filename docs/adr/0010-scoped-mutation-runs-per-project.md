@@ -4,7 +4,7 @@ Status: accepted
 
 ## Decision
 
-- Stryker runs over one mutation target project at a time, never over the solution. The targets are the projects where `IsMutationTarget` is `true` (`Directory.Build.props`; `scripts/mutation-targets.sh`).
+- Stryker runs over one mutation target project at a time, never over the solution. The targets are the projects where `IsMutationTarget` is `true` (`Directory.Build.props`; `scripts/mutation-targets.sh`). A weekly-only one is mutated only by the weekly full run and when asked for (ADR 0028).
 - Each run mutates `Anichron.<X>` against only its own unit test project, `Anichron.<X>.Tests.Unit`. `scripts/stryker-sweep.sh` is the only place that sets this up: it runs Stryker from the project's folder with `--test-project` and a solution of only those two projects.
 - CI's pull request runs, the weekly full run and the local runs (`scripts/mutation-changed.sh`, `--all` for the full sweep) all go through it.
 - CI splits a run that mutates more source lines than the limit in `RunShards.cs` into shards of whole files, one job each, every shard still one project against its own tests. A local run is never split.

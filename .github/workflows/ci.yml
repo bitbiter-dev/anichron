@@ -546,7 +546,8 @@ jobs:
   # mutates the files it changed, and runs whole the projects a change a scoped
   # run cannot see reaches (MutationChanged); the target projects come from the
   # IsMutationTarget convention, so a new project is mutated without editing
-  # this file. Only a pull request mutates; the weekly full run sweeps master.
+  # this file. Only a pull request mutates; the weekly full run sweeps master,
+  # and it alone the weekly-only projects (ADR 0028).
   mutation-targets:
     name: Mutation targets
     needs: changes
@@ -671,7 +672,7 @@ jobs:
           PROJECTS: ${{ needs.mutation-targets.outputs.projects }}
         run: |
           if [ "$PROJECTS" = '[]' ]; then
-            echo '### Mutation: no changed backend file to mutate' >> "$GITHUB_STEP_SUMMARY"
+            echo '### Mutation: nothing to mutate; the plan step of Mutation targets says why' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           scripts/tools.sh mutation-report merge-parts "$PROJECTS" parts mutation/reports

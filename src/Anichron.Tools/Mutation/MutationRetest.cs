@@ -19,6 +19,10 @@ namespace Anichron.Tools.Mutation;
 /// files every target project's run is built from (<see cref="SweepPlan.Compared"/>). What each changed file
 /// means for the retest: <see cref="RetestScope"/>.
 /// </para>
+/// <para>
+/// A weekly-only project is never retested; what changed or survived in one is named. A branch that changed nothing
+/// else has nothing to retest and needs no earlier run.
+/// </para>
 /// </remarks>
 /// <param name="git">The repository.</param>
 /// <param name="checkout">Names the branch and where its runs are recorded.</param>
@@ -34,19 +38,26 @@ internal sealed class MutationRetest(
         var src = Path.Combine(root, "src");
         var setup = MutationSetup.Read(src);
         var mergeBase = await git.MergeBaseAsync(options.Base, ct) ?? throw options.NoMergeBase;
-        var recorded = new RunStore(await checkout.CommonDirectoryAsync(ct)).Read().Runs;
-        var earlier = await EarlierAsync(recorded, mergeBase, ct);
         var targets = await scripts.ListedAsync(root, ct);
-        IReadOnlyList<string> folders = [.. targets.Select(MutationSetup.FolderOf)];
+        IReadOnlyList<string> folders = [.. targets.EveryChange.Select(MutationSetup.FolderOf)];
+        var branch = (await git.ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, ct)).Select(path => path[MutationOptions.Src.Length..]).ToList();
+        var weekly = new SortedSet<string>(branch.Where(targets.IsWeeklyOnly), StringComparer.Ordinal);
+        if (weekly.Count > 0 && !branch.Exists(Reaches))
+            return await Lines.WriteAsync(output, TargetProjects.LeftOut(weekly), $"nothing to retest under src/ since {options.Base}");
+
+        var recorded = new RunStore(await checkout.CommonDirectoryAsync(ct)).Read().Runs;
+        var earlier = await EarlierAsync(recorded, mergeBase, folders, ct);
 
         var changed = await git.ChangedAsync(earlier.Commit, setup.InputsOf(src, folders), deleted: true, ct);
-        var undetected = earlier.Steps.SelectMany(step => step.Results).Where(result => result.HasUndetected).Select(result => result.File);
+        var undetected = earlier.Steps.SelectMany(step => step.Results).Where(result => result.HasUndetected).Select(result => result.File).ToList();
+        var left = undetected.FindAll(file => targets.IsWeeklyOnly(InSrc(file)));
+        weekly.UnionWith(left.Select(InSrc));
         var onBranch = await git.ChangedAsync(mergeBase, [$"{MutationOptions.Src}*.cs"], deleted: true, ct);
         var scope = RetestScope.Of(
             root,
             setup,
             folders,
-            [.. changed, .. earlier.Steps.SelectMany(step => step.Uncommitted!), .. undetected],
+            [.. changed, .. earlier.Steps.SelectMany(step => step.Uncommitted!), .. undetected.Except(left)],
             earlier.Retest?.Tests ?? [],
             onBranch,
             new SupportNarrowing(root, recorded));
@@ -58,7 +69,7 @@ internal sealed class MutationRetest(
             earlier.Retest?.Commit ?? earlier.Commit,
             scope.TestsLeftOut,
             [.. scope.Support.Union(earlier.Retest?.Support ?? []).Order(StringComparer.Ordinal)]);
-        var sweeps = targets
+        var sweeps = targets.EveryChange
             .Select(project => Sweep.Of(project, setup, scope.FilesOf(MutationSetup.FolderOf(project))))
             .Where(sweep => sweep.Files.Count > 0)
             .ToList();
@@ -67,17 +78,24 @@ internal sealed class MutationRetest(
             .ToList();
         var retested = scope.Files.Count == 0 ? "retested no file" : $"retested whole: {string.Join(' ', scope.Files)}";
         if (tested.Count == 0)
-            return await Lines.WriteAsync(output, Result(retest, retested, scope.Narrowings));
+            return await Lines.WriteAsync(output, Result(retest, retested, scope.Narrowings, weekly));
 
         var outcome = await runner.RunAsync(new SweepPlan(root, setup, folders, sweeps, tested, mergeBase, retest), ct);
-        await Lines.WriteAsync(output, Result(retest, outcome.Mutated ? retested : "retested no file: unit tests failed", scope.Narrowings));
+        await Lines.WriteAsync(output, Result(retest, outcome.Mutated ? retested : "retested no file: unit tests failed", scope.Narrowings, weekly));
         return outcome.ExitCode;
+
+        bool Reaches(string path)
+            => !path.Contains('/', StringComparison.Ordinal)
+                || (setup.SolutionFolders.Contains(MutationSetup.FolderOf(path)) && !targets.IsWeeklyOnly(path))
+                || setup.TestedWith(path).Any(folders.Contains);
     }
 
-    private async Task<MutationRun> EarlierAsync(IReadOnlyList<MutationRun> recorded, string mergeBase, CancellationToken ct)
+    private static string InSrc(string path) => path.StartsWith(MutationOptions.Src, StringComparison.Ordinal) ? path[MutationOptions.Src.Length..] : path;
+
+    private async Task<MutationRun> EarlierAsync(IReadOnlyList<MutationRun> recorded, string mergeBase, IReadOnlyList<string> folders, CancellationToken ct)
     {
         var branch = await checkout.BranchAsync(ct) ?? throw Refusal("a detached HEAD has no branch to find an earlier run of");
-        foreach (var run in recorded.Reverse().Where(run => run.Stack == MutationRun.Backend && run.Branch == branch && run.MergeBase == mergeBase && Measured(run)))
+        foreach (var run in recorded.Reverse().Where(run => run.Stack == MutationRun.Backend && run.Branch == branch && run.MergeBase == mergeBase && Measured(run, folders)))
         {
             if (await git.HasCommitAsync(run.Commit, ct))
                 return run;
@@ -88,21 +106,23 @@ internal sealed class MutationRetest(
 
     /// <summary>
     /// Whether <paramref name="run"/> ended with a result for every mutant it planned: each planned Stryker run ran, and
-    /// passed or left a mutant undetected, which explains its failure. One whose unit tests failed ran no Stryker.
+    /// passed or left a mutant undetected, which explains its failure. One whose unit tests failed ran no Stryker, and
+    /// one that swept only weekly-only projects says nothing of the others.
     /// </summary>
     /// <param name="run">A recorded run.</param>
-    private static bool Measured(MutationRun run)
+    /// <param name="folders">The folders of the projects a change is mutated in.</param>
+    private static bool Measured(MutationRun run, IReadOnlyList<string> folders)
     {
         var swept = run.Steps.Where(step => step.Kind == MutationStep.Mutation).Select(step => step.Project).ToList();
         return run.ExitCode is not null
-            && swept.Count > 0
+            && swept.Intersect(folders).Any()
             && run.Planned?.SequenceEqual(swept) == true
             && run.Steps.All(step => step.Uncommitted is not null && (step.ExitCode == 0 || step.Results.Any(result => result.HasUndetected)));
     }
 
     private static ToolStopException Refusal(string reason) => new($"cannot retest: {reason}; run scripts/mutation-changed.sh instead");
 
-    private static IEnumerable<string> Result(RetestOf retest, string retested, IEnumerable<Narrowed> narrowings)
+    private static IEnumerable<string> Result(RetestOf retest, string retested, IEnumerable<Narrowed> narrowings, IReadOnlyCollection<string> weekly)
     {
         yield return string.Create(
             CultureInfo.InvariantCulture,
@@ -115,5 +135,7 @@ internal sealed class MutationRetest(
             yield return $"left out, changed tests whose subject was not retested: {string.Join(' ', retest.Tests)}";
         if (retest.Support.Count > 0)
             yield return $"left out, changed test support: {string.Join(' ', retest.Support)}; run scripts/mutation-changed.sh before landing";
+        if (weekly.Count > 0)
+            yield return TargetProjects.LeftOut(weekly);
     }
 }

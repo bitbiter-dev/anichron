@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/mutation-changed.sh [--base <ref>] [--print | --matrix] [--all] [source-file ...]
 #        scripts/mutation-changed.sh --retest [--base <ref>]
+#        scripts/mutation-changed.sh --weekly
 #
 # Runs Stryker over only the C# files changed since the merge-base with <ref>
 # (default origin/master), one run per mutation target project, after the unit
@@ -14,6 +15,10 @@
 # Anichron.Tools.Mutation.MutationChanged. See docs/mutation-testing.md, "The
 # scoped local run".
 #
+# A weekly-only project (scripts/mutation-targets.sh) is mutated only by --all,
+# by --weekly, which runs those projects alone, whole, after their unit tests,
+# and through a source file named here. Its other changes are named and left out.
+#
 # --retest retests only the files in which the branch's last recorded run left a
 # mutant undetected, the source files changed since and those a changed test
 # support file narrows to, and ends with what it left out
@@ -23,8 +28,9 @@
 # failing unit tests, a retest without a usable earlier run or after a change it
 # cannot cover, a failed git call, an unreadable runner setting, or the tool did
 # not build. Exit 2: usage, an unknown base, a missing explicit file, or no
-# target projects. A signal's code: scripts/tools.sh. Otherwise the worst
-# Stryker run's status, or a handed-over run's.
+# target projects (--weekly: no weekly-only one). A signal's code:
+# scripts/tools.sh. Otherwise the worst Stryker run's status, or a handed-over
+# run's.
 #
 # A clone's git config anichron.mutationRunner can hand the run over
 # (scripts/mutation-hand-over.sh).

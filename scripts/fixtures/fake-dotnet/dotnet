@@ -20,6 +20,6 @@ literal() {
 sed -n 's|.*<SolutionProject Include="\([^"]*\)".*|\1|p' "$traversal" | while IFS= read -r project; do
   [ -r "$project" ] || { echo "$project : error MSB1009: Project file does not exist." >&2; exit 1; }
   jq -n --arg identity "$project" --arg target "$(literal IsMutationTarget "$project")" \
-    --arg test "$(literal IsTestCodeProject "$project")" \
-    '{Identity: $identity, IsMutationTarget: $target, IsTestCodeProject: $test}'
+    --arg weekly "$(literal IsMutatedWeeklyOnly "$project")" --arg test "$(literal IsTestCodeProject "$project")" \
+    '{Identity: $identity, IsMutationTarget: $target, IsMutatedWeeklyOnly: $weekly, IsTestCodeProject: $test}'
 done | jq -s '{TargetResults: {MutationKinds: {Result: "Success", Items: .}}}'
