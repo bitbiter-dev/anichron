@@ -119,6 +119,7 @@ function routeTree() {
   const homeRoute = createRoute({
     getParentRoute: () => onThisDayRoute,
     path: '/',
+    staticData: { screen: {} },
   });
 
   const storyRoute = createRoute({
@@ -145,7 +146,7 @@ function routeTree() {
       void context.queryClient.invalidateQueries({ queryKey: recentDaysKey() });
     },
     component: lazyRouteComponent(() => import('../features/on-this-day/StoryPage'), 'StoryPage'),
-    staticData: { area: '/' },
+    staticData: { screen: {}, area: '/' },
   });
 
   const settingsRoute = createRoute({
