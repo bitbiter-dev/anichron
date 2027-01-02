@@ -55,12 +55,21 @@ case " $* " in
     sed "s|\${DOCKERHUB_USERNAME}|$DOCKERHUB_USERNAME|g;s|\${ANICHRON_VERSION}|$ANICHRON_VERSION|g" "$5" | yq -o json 'explode(.)' ;;
   *' logs '*anichron-migrate*)
     [ ! -e "$restored" ] || [ ! -e "$FAKE_STATE/restore-logs-fail" ] || exit 1
+    printf 'info: Migrate[0]\n      Starting.\n'
     if [ -e "$FAKE_STATE/refused" ]; then
       [ ! -e "$FAKE_STATE/logs-fail" ] || exit 1
       cat "$FAKE_STATE/refusal-log"
     elif [ ! -e "$restored" ] || [ -e "$FAKE_STATE/restore-seeds" ]; then
-      echo "Temporary password for admin 'admin': calm-river-stone (change it)"
+      echo "      Temporary password for admin 'admin': calm-river-stone (change it)"
     fi ;;
+  *' logs '*' anichron-api '*|*' logs '*' anichron-worker '*)
+    [ ! -e "$FAKE_STATE/unread" ] || exit 1
+    echo 'info: Host[0]'
+    stack=new
+    ! $old || stack=release
+    [ ! -e "$restored" ] || stack=$stack-restored
+    [ ! -e "$FAKE_STATE/rolled-back" ] || [ -e "$restored" ] || stack=$stack-again
+    [ ! -e "$FAKE_STATE/errs-$stack" ] || printf 'fail: Mira.Scheduler[0]\n      Scheduling failed.\n' ;;
   *' logs '*) echo 'the stack log' ;;
   *' ps -q anichron-db '*)
     if ! $old && [ -e "$FAKE_STATE/db-recreated" ]; then echo db-recreated; else echo db-container; fi ;;
@@ -90,7 +99,7 @@ case " $* " in
     if ! $old; then
       [ ! -e "$FAKE_STATE/migrated" ] || [ ! -e "$FAKE_STATE/up-fails" ] || exit 1
     elif [ -e "$FAKE_STATE/migrated" ] && [ ! -e "$restored" ] && [ ! -e "$FAKE_STATE/old-accepts" ]; then
-      touch "$FAKE_STATE/refused"
+      touch "$FAKE_STATE/refused" "$FAKE_STATE/rolled-back"
       exit 1
     fi ;;
 esac
@@ -140,7 +149,8 @@ library=src/Anichron.UI/e2e/media/mira
 mkdir -p "$repo/scripts" "$repo/src/Anichron.Core/Migrations" "$repo/$library" "$repo/docs" "$repo/.github/workflows"
 echo '*.jpg filter=lfs diff=lfs merge=lfs -text' >"$repo/.gitattributes"
 echo "the release's photo" >"$repo/$library/photo.jpg"
-cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$here/doc-commands.sh" "$repo/scripts/"
+cp "$here/upgrade-check.sh" "$here/migrate-passphrase.sh" "$here/published-images.sh" "$here/release-version.sh" "$here/doc-commands.sh" \
+  "$here/stack-errors.sh" "$here/stack-errors.json" "$repo/scripts/"
 cp "$here/../docs/self-hosting.md" "$repo/docs/"
 yq '.services["anichron-api"].image = "${DOCKERHUB_USERNAME}/mira-api:${ANICHRON_VERSION}"
   | .services["anichron-worker"].image = "${DOCKERHUB_USERNAME}/mira-worker:${ANICHRON_VERSION}"' \
@@ -169,6 +179,9 @@ echo "the checkout's photo" >"$repo/$library/photo.jpg"
 git -C "$repo" add -A
 git_as_mira -C "$repo" commit -q -m 'second migration'
 
+# refuse <text>: what the release's anichron-migrate logs when it refuses the upgraded database.
+refuse() { printf 'fail: Anichron.API.Infrastructure.DatabaseStartupExtensions[0]\n      %s\n' "$1" >"$state/refusal-log"; }
+
 # reset: a release list with a draft newer than v1.0.0-alpha.1, a database
 # holding 1_First, and a migrate and read-back that pass.
 reset() {
@@ -177,9 +190,9 @@ reset() {
   echo '[{"tagName":"v1.1.0","isDraft":true},{"tagName":"v1.0.0-alpha.1","isDraft":false},{"tagName":"v0.9.0","isDraft":false}]' >"$state/releases"
   echo 1_First >"$state/history"
   printf '1_First\n2_Second\n' >"$state/history-after"
-  echo 'Applying migration 2_Second' >"$state/migrate-log"
+  printf 'info: Migrate[0]\n      Applying migration 2_Second\n' >"$state/migrate-log"
   echo 0 >"$state/migrate-status"
-  echo 'The database holds migrations this version of Anichron does not know: 2_Second.' >"$state/refusal-log"
+  refuse 'The database holds migrations this version of Anichron does not know: 2_Second.'
   echo '  1 passed' >"$state/read-back-out"
   echo 0 >"$state/read-back-status"
   echo >"$state/worker-user"
@@ -247,21 +260,25 @@ migrate new-api anichron-upgrade
 own the proxies new-api anichron-upgrade
 up new-api anichron-upgrade
 read-back anichron-upgrade
+stop
 start $old_api anichron-upgrade
 start new-api anichron-upgrade
 up new-api anichron-upgrade
+stop
 down -v anichron-upgrade
 start the database $old_api anichron-upgrade
 load anichron-upgrade
 start $old_api anichron-upgrade
 up $old_api anichron-upgrade
 release read-back anichron-upgrade
+stop
 down anichron-upgrade
 start the database new-api anichron-upgrade-restored
 load anichron-upgrade-restored
 start new-api anichron-upgrade-restored
 up new-api anichron-upgrade-restored
 read-back anichron-upgrade-restored
+stop
 down --volumes --remove-orphans anichron-upgrade
 down --volumes --remove-orphans anichron-upgrade-restored" "$(steps)"
 assert_contains_file 'the dump is kept in --out' 'the dump' "$work/out/anichron.dump"
@@ -456,7 +473,7 @@ assert_ran 'a release that starts on the upgraded database fails' 1 \
 assert_lacks 'an accepted database is not called refused' 'refused' "$(summary)"
 
 reset
-echo 'The database is from another version.' >"$state/refusal-log"
+refuse 'The database is from another version.'
 out=$(check 2>&1); status=$?
 assert_ran "a refusal that does not name the added id fails" 1 'without naming `2_Second` (roll-back.log)' "$status" "$out"
 
@@ -478,12 +495,12 @@ assert_contains_file 'the history after the refusal is kept' '0_Downgraded' "$wo
 
 reset
 echo 1_First >"$state/history-after"
-echo 'No migrations were applied.' >"$state/migrate-log"
+printf 'info: Migrate[0]\n      No migrations were applied.\n' >"$state/migrate-log"
 out=$(check 2>&1); status=$?
 assert_ran 'no added migration passes' 0 '' "$status" "$out"
 assert_contains 'with no added migration the summary says there was nothing to refuse' 'had nothing to refuse' "$(summary)"
 assert_eq 'with no added migration the restores follow the read-back' 'down -v anichron-upgrade' \
-  "$(steps | sed -n '/^read-back anichron-upgrade$/{n;p;}')"
+  "$(steps | sed -n '/^read-back anichron-upgrade$/{n;n;p;}')"
 
 reset
 touch "$state/release-read-back-fails"
@@ -501,6 +518,37 @@ echo '[{"tagName":"v1.0.0-alpha.2","isDraft":false}]' >"$state/releases"
 out=$(check 2>&1); status=$?
 assert_ran 'a release with no read-back fails' 1 'v1.0.0-alpha.2 has no read-back' "$status" "$out"
 git -C "$repo" reset -q --hard HEAD~1
+
+echo "the stacks' logs"
+
+while IFS='|' read -r stack whose; do
+  reset
+  touch "$state/errs-$stack"
+  out=$(check 2>&1); status=$?
+  assert_ran "an error of $whose fails the check" 1 "$whose logged an unexpected error (errors.log)" "$status" "$out"
+  assert_contains 'the summary holds the error, with its service' 'anichron-worker: fail: Mira.Scheduler[0]' "$(summary)"
+  assert_contains 'and the check goes on, for one summary' 'read-back anichron-upgrade-restored' "$(steps)"
+done <<'STACKS'
+release|the release v1.0.0-alpha.1
+new|the new stack
+new-again|the new stack after the roll back
+release-restored|the release v1.0.0-alpha.1, restored,
+new-restored|the new images, restored,
+STACKS
+
+reset
+printf 'fail: Mira.Seeds[0]\n      No interval.\n' >>"$state/migrate-log"
+out=$(check 2>&1); status=$?
+assert_ran 'an error of a migrate that exits 0 fails the check' 1 'the new anichron-migrate logged an unexpected error' "$status" "$out"
+
+reset
+printf 'fail: Mira.Seeds[0]\n      No interval.\n' >>"$state/refusal-log"
+out=$(check 2>&1); status=$?
+assert_ran 'an error beside the refusal fails the check' 1 'the refusal of the release v1.0.0-alpha.1 logged an unexpected error' "$status" "$out"
+
+reset
+touch "$state/unread"
+assert_exit 'logs docker cannot read are not a pass' 2 'the logs of the release v1.0.0-alpha.1 could not be judged' check
 
 echo '--from'
 

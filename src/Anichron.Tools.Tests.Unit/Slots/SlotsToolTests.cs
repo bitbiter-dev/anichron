@@ -15,6 +15,8 @@ public sealed class SlotsToolTests : IAsyncDisposable
     private readonly IConsole console = Substitute.For<IConsole>();
     private readonly ScriptedRunner runner;
     private string remoteSlots = "";
+    private string program = "/runner/host";
+    private Func<ProcessResult>? status;
     private int labelledIssue = 5;
     private string branch = "feat/5-board";
 
@@ -29,6 +31,8 @@ public sealed class SlotsToolTests : IAsyncDisposable
         "anichron.heavySlots" => ScriptedRunner.Ok("3\n"),
         "anichron.lightSlots" => ScriptedRunner.Ok("4\n"),
         "anichron.remoteSlots" => remoteSlots.Length > 0 ? ScriptedRunner.Ok(remoteSlots) : new ProcessResult(1, "", ""),
+        "anichron.remoteStatus" => status is null ? new ProcessResult(1, "", "") : ScriptedRunner.Ok($"{program}\n"),
+        "status" when call is { FileName: "/runner/host", WorkingDirectory: "/repo" } => status!(),
         "HEAD" => ScriptedRunner.Ok($"{branch}\n"),
         "branch.feat/5-board.anichronSince" => ScriptedRunner.Ok("2026-12-29T08:30:15Z\n"),
         _ when call.FileName == "gh" => ScriptedRunner.Ok($$$$$"""{"data":{"repository":{"issues":{"nodes":[{"number":{{{{{labelledIssue}}}}}}]},"pullRequests":{"nodes":[]}}}}"""),
@@ -108,6 +112,52 @@ public sealed class SlotsToolTests : IAsyncDisposable
 
         output.ToString().Should().StartWith(
             "\nHEAVY  0 of 3 in use, 1 waiting\n  ○ verify e2e     waiting 0m 00s\n\nREMOTE  0 of 2 in use, 2 waiting\n  ○ ui-mutation    waiting 0m 00s  skips-queue\n  ○ mutation       waiting 0m 00s\n\nLIGHT");
+    }
+
+    [Fact]
+    public async Task WhatTheRunnerSaysOfItsMachine_StandsBesideItsCounts()
+    {
+        remoteSlots = "2\n";
+        status = () => ScriptedRunner.Ok("host on\nbox offline\n");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        output.ToString().Should().Contain("\nREMOTE  0 of 2 in use, 0 waiting, host on, box offline\n");
+    }
+
+    [Theory]
+    [InlineData("", "/runner/host")]
+    [InlineData("2\n", "")]
+    public async Task WithoutItsSlotsOrItsProgram_TheRunnerIsNotAsked(string slots, string named)
+    {
+        remoteSlots = slots;
+        program = named;
+        status = () => ScriptedRunner.Ok("host on\n");
+
+        await RunAsync(TestContext.Current.CancellationToken);
+
+        runner.Calls.Should().NotContain(call => call.Arguments.Contains("status"));
+        output.ToString().Should().NotContain("host on").And.NotContain("unknown");
+    }
+
+    [Fact]
+    public async Task AWatch_AsksTheRunnerAgainEveryHalfMinute()
+    {
+        remoteSlots = "2\n";
+        var asked = 0;
+        status = () => ScriptedRunner.Ok($"answer {++asked}\n");
+        using var signal = new CancellationTokenSource();
+        var watch = Task.FromResult(0);
+        await QueueScene.StepAsync(() => watch = Dispatched.RunAsync("slots", (_, ct) => RunAsync(ct, "--watch"), TextWriter.Null, signal.Token));
+
+        await land.AdvanceAsync(29.9);
+        asked.Should().Be(1);
+        await land.AdvanceAsync(2.1);
+        asked.Should().Be(2);
+        output.ToString().Should().Contain("0 waiting, answer 1\n").And.Contain("0 waiting, answer 2\n");
+
+        await QueueScene.StepAsync(signal.Cancel);
+        (await watch).Should().Be(Dispatched.SignalCode);
     }
 
     [Theory]

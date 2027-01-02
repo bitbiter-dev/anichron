@@ -14,12 +14,12 @@ public sealed class HeavyLockTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<int> RunAsync(TurnKind kind, TextWriter? output)
-        => HeavyLock.RunAsync(runner, kind, ["dotnet", "test"], "/repo/src", environment, output, Ct);
+        => HeavyLock.RunAsync(runner, kind, "the tests", ["dotnet", "test"], "/repo/src", environment, output, Ct);
 
     private void RanInATurn(string kind)
     {
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("dotnet", [Tools, "heavy-turn", kind, "dotnet", "test"], "/repo/src", ""));
+            new ScriptedRunner.Call("dotnet", [Tools, "heavy-turn", kind, "the tests", "dotnet", "test"], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().BeSameAs(environment);
     }
 
