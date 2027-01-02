@@ -28,6 +28,7 @@ internal sealed class UiScripts(IProcessRunner runner) : IUiScripts
         return await HeavyLock.RunAsync(
             runner,
             turn,
+            $"ui-mutation: {string.Join(' ', ["stryker", "run", .. arguments])}",
             ["sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", .. arguments],
             paths.Ui,
             new Dictionary<string, string> { [SeedVariable] = seed.ToString(CultureInfo.InvariantCulture) },

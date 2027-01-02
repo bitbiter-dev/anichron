@@ -56,18 +56,39 @@ internal static class SlotsTool
         return 0;
     }
 
+    /// <summary>
+    /// What the clone's own runner says, or <c>null</c> when it has no program for that. A watch asks it in the
+    /// background, so that no board waits for an answer.
+    /// </summary>
+    /// <param name="watches">Whether the board is shown again and again.</param>
+    /// <param name="git">Reads the setting.</param>
+    /// <param name="seams">What it runs against.</param>
+    /// <param name="ct">A signal.</param>
+    private static async Task<RunnerStatus?> StatusAsync(bool watches, GitCli git, ToolSeams seams, CancellationToken ct)
+    {
+        if (await git.SettingAsync(RunnerStatus.Setting, ct) is not { } program)
+            return null;
+        var status = new RunnerStatus(seams.Runner, program, seams.WorkingDirectory, seams.Clock);
+        if (watches)
+            _ = status.FollowAsync(ct);
+        else
+            await status.AskAsync(ct);
+        return status;
+    }
+
     private static async Task<int> ShowAsync(
         bool watches, GitCli git, ToolSeams seams, IConsole console, IProcessTable processes, CancellationToken ct)
     {
         var queues = new QueueReader(await git.CommonDirectoryAsync(ct), processes, seams.Clock);
         var display = new Display(seams.Ink, watches && !console.IsOutputRedirected ? () => console.Width : null);
+        var status = await StatusAsync(watches, git, seams, ct);
         while (true)
         {
             var remote = await MachineLock.RemoteAsync(git, ct);
             LockState[] locks =
             [
                 await StateAsync(await HeavyLock.LockAsync(git, ct)),
-                .. remote.Slots == 0 ? Array.Empty<LockState>() : [(await StateAsync(remote)).AsServed(seams.Clock.GetUtcNow())],
+                .. remote.Slots == 0 ? Array.Empty<LockState>() : [(await StateAsync(remote)).AsServed(seams.Clock.GetUtcNow()) with { Status = status?.Says ?? [] }],
                 await StateAsync(await LightLock.LockAsync(git, ct)),
                 await StateAsync(MachineLock.Land),
             ];

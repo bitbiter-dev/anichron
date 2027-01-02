@@ -39,6 +39,7 @@ internal static class HeavyLock
     /// </summary>
     /// <param name="runner">Starts it.</param>
     /// <param name="kind">How long the command takes.</param>
+    /// <param name="text">What others waiting read it as. The runner of <c>scripts/mutation-hand-over.sh</c> knows a mutation run's own turn by "stryker" in it.</param>
     /// <param name="command">The program and its arguments.</param>
     /// <param name="workingDirectory">The directory it runs in, in the checkout.</param>
     /// <param name="environment">Variables set for it on top of this process's own.</param>
@@ -47,13 +48,14 @@ internal static class HeavyLock
     public static Task<int> RunAsync(
         IProcessRunner runner,
         TurnKind kind,
+        string text,
         IReadOnlyList<string> command,
         string workingDirectory,
         IReadOnlyDictionary<string, string> environment,
         TextWriter? output,
         CancellationToken ct)
     {
-        var arguments = TurnTool.Call(Tool, [.. Kinds.Where(known => known.Kind == kind).Select(known => known.Argument), .. command]);
+        var arguments = TurnTool.Call(Tool, [.. Kinds.Where(known => known.Kind == kind).Select(known => known.Argument), text, .. command]);
         return output is null
             ? runner.RunAttachedAsync(TurnTool.Program, arguments, workingDirectory, environment, ct)
             : runner.StreamAsync(TurnTool.Program, arguments, workingDirectory, environment, output, ct);
