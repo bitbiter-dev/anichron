@@ -33,7 +33,7 @@ Made-up media for trying Anichron by hand and for the E2E suite. Every generated
 
 **The scenarios** (`SCENARIOS` in `testbed.py`) each declare what they leave (`Expectation`). `scripts/testbed.sh check <api-image> <worker-image>` runs them all on a throwaway stack and compares; `scripts/testbed-check.sh` says how. CI's `Testbed` job runs it on a change's images, and the release wizard on the published ones.
 
-- A scenario an open bug breaks carries `KnownFailure`, with the bug's issue. Once the bug is fixed the check fails until the mark is removed.
+- A scenario an open bug breaks carries `KnownFailure` (`expectations.py`).
 - A change of what ingestion does to changed files adds or corrects its scenario.
 
 **The case table** (`cases()` in `testbed.py`) is the one home of the feature days: each case names its day, its files, how to make them and its checklist text. The background (`background()`) fills every other month-day around them, each still and burst in a standard ratio (`STANDARD`). On each month's odd-shape day (`odd_days()`), every year's still takes its year's unconventional shape (`odd_shape()`, from `ODD`). When a media feature adds a case: `.claude/docs/design-process.md`, "What every issue carries".

@@ -687,7 +687,7 @@ class Scenario:
     def marked(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """The folder's first files that are hidden and starred once it has run: a scenario that acts on another's folder
         finds them as that one left them."""
-        base = next(s for s in SCENARIOS if s.name == (self.acts_on or self.name))
+        base = scenario_named(self.acts_on or self.name)
         return base.hides, base.stars
 
     def after_line(self) -> str:
@@ -843,15 +843,18 @@ SCENARIOS = [
              None, _restore("subject.jpg"), acts_on="delete"),
     Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete` and `restore`",
              Expectation([Asset("restored/IMG_0500.HEIC", HIDDEN, of="IMG_0500.HEIC", live="restored/IMG_0500.MOV"),
-                          Asset("subject.jpg", HIDDEN), Asset("undated.bmp", removed("Missing"))], Counts(restored=2)),
+                          Asset("restored/IMG_0500.MOV", NOWHERE, of="IMG_0500.MOV"), Asset("subject.jpg", HIDDEN),
+                          Asset("undated.bmp", removed("Missing"))], Counts(restored=2)),
              None, _restore(*LIVE, elsewhere=True), acts_on="delete"),
     Scenario("swap", "Scenario: swap two files", "a and b",
-             Expectation([Asset("a.jpg", shows="b.jpg"), Asset("b.jpg", shows="a.jpg")], crawls=2), _two, _swap),
+             Expectation([Asset("a.jpg", shows="b.jpg"), Asset("b.jpg", shows="a.jpg")], counts=None, crawls=2),
+             _two, _swap),
     Scenario("live-delete-mov", "Scenario: delete a Live Photo's video", "one Live Photo",
              Expectation([Asset("IMG_0500.HEIC"), Asset("IMG_0500.MOV", NOWHERE)], Counts(soft_deleted=1)),
              _live, lambda f, *_: _stash(f"{f}/IMG_0500.MOV")),
     Scenario("live-newer-mov", "Scenario: a newer video for a Live Photo", "one Live Photo, \"first video\"",
              Expectation([Asset("b/IMG_0500.HEIC", of="a/IMG_0500.HEIC", live="b/IMG_0500.MOV"),
+                          Asset("b/IMG_0500.MOV", NOWHERE, of=NEW),
                           Asset("a/IMG_0500.MOV", removed("Superseded"), thumbnail=False)], Counts(soft_deleted=1)),
              partial(_live, prefix="a/"), _newer_mov),
     Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo; nothing"
@@ -868,8 +871,8 @@ SCENARIOS = [
              None, _end_lock, acts_on="incomplete-walk"),
     Scenario("live-first-mov", "Scenario: a Live Photo's first video again", "run `live-newer-mov`",
              Expectation([Asset("a/IMG_0500.HEIC", live="a/IMG_0500.MOV"),
-                          Asset("b/IMG_0500.MOV", removed("Superseded"), of=NEW, thumbnail=False)], crawls=3,
-                         known=KnownFailure(1262, ["a/IMG_0500.HEIC", "b/IMG_0500.MOV"])),
+                          Asset("b/IMG_0500.MOV", removed("Superseded"), of=NEW, thumbnail=False)], counts=None,
+                         crawls=3, known=KnownFailure(1262, ["a/IMG_0500.HEIC", "b/IMG_0500.MOV"])),
              None, _first_mov, acts_on="live-newer-mov"),
 ]
 SEEDS = {s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)}
@@ -887,9 +890,13 @@ def prepare(scenario: Scenario, files: list[File]) -> bool:
     return any(changed) | (prune({f.path for f in files}, set(), (folder,)) > 0)
 
 
+def scenario_named(name: str) -> Scenario:
+    return next(s for s in SCENARIOS if s.name == name)
+
+
 def prepare_named(name: str, zone: ZoneInfo) -> dict:
     """Prepares one scenario; one that acts on another's folder is left alone."""
-    scenario = next(s for s in SCENARIOS if s.name == name)
+    scenario = scenario_named(name)
     changed = bool(scenario.subjects) and prepare(scenario, _subjects(zone)[name])
     return {"changed": changed, "hide": scenario.in_library(scenario.hides), "star": scenario.in_library(scenario.stars)}
 
@@ -913,7 +920,7 @@ def runs(zone: ZoneInfo) -> list[dict]:
 
 
 def judged(name: str) -> list[str]:
-    scenario = next(s for s in SCENARIOS if s.name == name)
+    scenario = scenario_named(name)
     first, before, now = (json.loads((ROOT / SNAPSHOTS / f"{n}.json").read_text()) for n in ("first", "before", "now"))
     return [f"{name}: {difference}" for difference in
             judge(scenario.after, scenario.folder().removeprefix("mira/"), *scenario.marked(), first, before, now)]
@@ -1273,7 +1280,7 @@ def main() -> None:
         for line in judged(args.name):
             print(line)
     if args.command == "scenario":
-        scenario = next(s for s in SCENARIOS if s.name == args.name)
+        scenario = scenario_named(args.name)
         day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
         scenario.act(scenario.folder(), day, SEEDS[scenario.acts_on or scenario.name])
         if scenario.folder() not in kept_folders():

@@ -14,7 +14,7 @@
 #                            the command of its name does, then its further crawls;
 #                         4. after each, reads mira's day, Hidden, Removed and
 #                            the crawl's result from the API, fetches each listed
-#                            item's thumbnail, and reads her assets from the
+#                            item's thumbnail and Live video, and reads her assets from the
 #                            database.
 #                       It never touches testbed/, its containers or
 #                       `tailscale serve`, and removes everything it made on
@@ -24,11 +24,14 @@
 
 : "${testbed:?set by scripts/testbed.sh}" "${knobs:?}" "${crawled:?}" "${base:?}" "${mira_passphrase:?}" "${crawl_result=}"
 check_started=false
+differences=""
 
-# check_done: removes the stack and the folder; on a failure, prints the stack's log first.
+# check_done: removes the stack and the folder; prints the differences first, and on a failure the stack's log.
 check_done() {
   local code=$?
   trap - EXIT
+  trap '' HUP INT TERM
+  [ -z "$differences" ] || printf 'testbed: the scenarios left something else than they declare:\n%s' "$differences" >&2
   if $check_started; then
     [ "$code" -eq 0 ] || compose logs --no-color >&2 || true
     compose down --volumes --remove-orphans >/dev/null 2>&1 || say "could not remove the containers of $COMPOSE_PROJECT_NAME" >&2
@@ -49,13 +52,12 @@ listed() {
   printf '%s\n' "$items"
 }
 
-# unserved <token> <items>: the ids of the items that name a thumbnail the API doesn't serve, as a JSON array.
+# unserved <token> <items>: the thumbnails and Live videos the items name that the API doesn't serve, as a JSON array.
 unserved() {
-  local id url row rows
-  mapfile -t rows < <(jq -r '.[] | select(.proxies.thumbnail) | "\(.id) \(.proxies.thumbnail)"' <<<"$2")
-  for row in "${rows[@]}"; do
-    read -r id url <<<"$row"
-    curl -fsS -o /dev/null -H "Authorization: Bearer $1" "$base/$url" 2>/dev/null || printf '%s\n' "$id"
+  local url urls
+  mapfile -t urls < <(jq -r '.[] | .proxies.thumbnail, .livePhotoVideoUrl | values' <<<"$2")
+  for url in "${urls[@]}"; do
+    curl -fsS -o /dev/null -H "Authorization: Bearer $1" "$base/$url" 2>/dev/null || printf '%s\n' "$url"
   done | jq -Rnc '[inputs]'
 }
 
@@ -75,7 +77,7 @@ snapshot() {
 }
 
 check() {
-  local snapshots runs run name date crawls more found differences="" port
+  local snapshots runs run name date crawls more found port admin
   use_folder "$(mktemp -d "${TMPDIR:-/tmp}/testbed-check.XXXXXXXX")"
   trap check_done EXIT
   trap 'exit 130' HUP INT TERM
@@ -96,7 +98,8 @@ check() {
   port="$(running_port)" || exit
   use_port "$port"
   setup_admin
-  user "$(need_admin)" mira "$mira_passphrase"
+  admin="$(need_admin)" || exit
+  user "$admin" mira "$mira_passphrase"
   crawl
   mira_config >"$crawled"
   read -r _ date _ <<<"${runs[0]}"
@@ -116,9 +119,6 @@ check() {
     mv "$snapshots/now.json" "$snapshots/before.json"
   done
 
-  if [ -n "$differences" ]; then
-    printf 'testbed: the scenarios left something else than they declare:\n%s' "$differences" >&2
-    exit 1
-  fi
+  [ -z "$differences" ] || exit 1
   say "all ${#runs[@]} scenarios left what they declare"
 }

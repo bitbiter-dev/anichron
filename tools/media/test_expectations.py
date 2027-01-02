@@ -96,6 +96,24 @@ class Judging(unittest.TestCase):
         self.same("`p.heic` is without a video, not Live with `p.mov`", "`p.mov` is on its day, not in no list",
                   files=[Asset("p.heic", live="p.mov")], now=now, first=first)
 
+    def test_a_live_photos_video_is_itself_unless_an_entry_says_otherwise(self):
+        first = snapshot(row("p.heic", 1, "P"), row("p.mov", 2, "V"))
+        photo = Asset("p.heic", live="p.mov")
+        now = snapshot(row("p.heic", 1, "P"), row("p.mov", 3, "W"), day=[item(1, live=3)])
+        self.same("`p.mov` is a new asset, not the asset of `p.mov`", "`p.mov` shows new content, not its own content",
+                  files=[photo], now=now, first=first)
+        self.same(files=[photo, Asset("p.mov", NOWHERE, of=NEW)], now=now, first=first)
+        now["assets"][1]["hash"] = "V"
+        self.same("`p.mov` shows `p.mov`'s content, not new content",
+                  files=[photo, Asset("p.mov", NOWHERE, of=NEW)], now=now, first=first)
+        now["unserved"] = ["proxies/id-3/video?v=1"]
+        self.same("`p.heic`'s video is not served", files=[photo, Asset("p.mov", NOWHERE, of=NEW, shows="p.mov")],
+                  now=now, first=first)
+
+    def test_counts_left_out_are_zero(self):
+        now = snapshot(row("a.jpg", 1, "A"), day=[item(1)], crawled=crawl(ingested=1))
+        self.assertEqual(["the crawl: 1 ingested, not 0"], self.judge(Expectation([Asset("a.jpg")]), now))
+
     def test_a_first_files_asset_keeps_the_star_and_hidden_state_the_command_gave_it(self):
         files = [Asset("a.jpg", HIDDEN), Asset("b.jpg", removed("Missing"))]
         now = snapshot(row("a.jpg", 1, "A", hidden=True), row("b.jpg", 2, "B", starred=True), hidden=[item(1)],
@@ -131,7 +149,7 @@ class Judging(unittest.TestCase):
 
     def test_a_listed_item_without_its_thumbnail_differs(self):
         self.same("`a.jpg`'s thumbnail is not served",
-                  now=snapshot(row("a.jpg", 1, "A"), row("b.jpg", 2, "B"), day=[item(1), item(2)], unserved=["id-1"]))
+                  now=snapshot(row("a.jpg", 1, "A"), row("b.jpg", 2, "B"), day=[item(1), item(2)], unserved=["proxies/id-1/thumbnail?v=1"]))
 
     def test_a_file_declared_without_a_thumbnail_has_none(self):
         rows = [row("a.jpg", 1, "A"), row("b.jpg", 2, "B")]

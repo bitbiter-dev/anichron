@@ -76,9 +76,11 @@ public sealed class WizardTests : IAsyncDisposable
 
     private static ReleaseRecord Release(string tag = Alpha2, int commit = 2) => new(tag, Sha(commit), $"change {commit}");
 
-    private static ScenarioPass Ran => new(DateTimeOffset.UnixEpoch, "api@sha256:1");
+    private static ScenarioPass ScenariosPassed => new(DateTimeOffset.UnixEpoch, "api@sha256:1");
 
     private static StackResult Passed => new(DateTimeOffset.UnixEpoch, null, "api@sha256:1");
+
+    private static ReleaseRecord Looked() => Release() with { Scenarios = ScenariosPassed, Stack = Passed };
 
     [Fact]
     public async Task ARelease_GoesFromTheVersionToThePublishedRelease()
@@ -383,7 +385,7 @@ public sealed class WizardTests : IAsyncDisposable
         output.Should().Contain(
             "  alpha issues are still open:\n    #12 Broken door\n    #13 Loose hinge\nYour answer is public, in the release's issue. Enter alone stops.\nWhy release anyway? ");
         repository.LastBody.Should().Contain("- **No open `alpha` issue:** released anyway: It can wait\n  - #12 Broken door\n  - #13 Loose hinge\n");
-        repository.Changes.Should().Contain("scenarios sha-002", "start sha-002");
+        repository.Changes.Should().ContainInOrder("scenarios sha-002", "start sha-002");
     }
 
     [Fact]
@@ -444,7 +446,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         output.Should().Contain("  nobody has finished the hands-on checks for this commit on the floor simulator (scripts/hands-on.sh)\nYour answer is public, in the release's issue. Enter alone stops.\nWhy release anyway? ");
         repository.LastBody.Should().Contain("- **Floor simulator:** no finished report on this commit; released anyway: no simulator yet\n");
-        repository.Changes.Should().Contain("scenarios sha-004", "start sha-004");
+        repository.Changes.Should().ContainInOrder("scenarios sha-004", "start sha-004");
     }
 
     [Fact]
@@ -468,7 +470,7 @@ public sealed class WizardTests : IAsyncDisposable
             Gate = new GateOverride([new(14, "Slow start")], "fine"),
             Floor = new FloorOverride(null, "none yet"),
             PromiseKept = true,
-            Scenarios = Ran,
+            Scenarios = ScenariosPassed,
             Stack = Passed,
         });
 
@@ -484,7 +486,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AnInterruptedRelease_StillStopsAtWhatCannotBeOverridden()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.Gate = null;
 
         (await RunAsync(Sign)).Should().Be(1);
@@ -516,7 +518,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task APublishedRelease_OnlyClosesItsIssue()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed, Note = new UpgradeNote(null) });
+        Interrupted(Looked() with { Note = new UpgradeNote(null) });
         repository.Tags[Alpha2] = Sha(2);
         repository.Draft(Alpha2);
         repository.Releases[Alpha2] = repository.Releases[Alpha2] with { IsDraft = false };
@@ -561,7 +563,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ScenariosThatPassed_RunAgainOnlyOnOtherImages()
     {
-        Interrupted(Release() with { Scenarios = Ran });
+        Interrupted(Release() with { Scenarios = ScenariosPassed });
 
         await RunAsync(Works);
 
@@ -651,7 +653,7 @@ public sealed class WizardTests : IAsyncDisposable
             "touch-id namespaces=\"git\" sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch",
             "hardware namespaces=\"git\" sk-ssh-ed25519@openssh.com AAAAhard mira");
         Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
 
         await RunAsync("1\n", Sign);
 
@@ -664,7 +666,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         Signers("touch-id namespaces=\"git\" sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
         Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.Signatures.Enqueue(false);
 
         await RunAsync(Sign, "\n");
@@ -675,7 +677,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ASignatureThatFails_IsTriedAgain()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.Signatures.Enqueue(false);
 
         await RunAsync(Sign, "\n");
@@ -687,7 +689,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task StoppingBeforeTheSignature_PushesNothing()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
 
         (await RunAsync("q")).Should().Be(0);
 
@@ -697,7 +699,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ASignatureTheWorkflowWouldRefuse_IsNeverPushed()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.Accepts = false;
 
         (await RunAsync(Sign)).Should().Be(1);
@@ -709,7 +711,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task APushThatFails_StopsIt()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.Pushes = false;
 
         (await RunAsync(Sign)).Should().Be(1);
@@ -720,7 +722,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ImagesOverwrittenSinceTheLook_AreLookedAtAgain()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.Digests = "api@sha256:2";
 
         await RunAsync(Works);
@@ -798,7 +800,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ARunFromBeforeTheTag_CountsForNothing()
     {
-        Interrupted(Release() with { Scenarios = Ran, Stack = Passed });
+        Interrupted(Looked());
         repository.OpensDraft = false;
         repository.Runs.Clear();
         repository.Runs.Enqueue(() => Run("completed", "failure", 4));

@@ -25,7 +25,8 @@ testbed="$work/repo/testbed"
 # With $work/ps-fails or $work/port-fails, that compose command fails.
 # Each container's environment is the lines of $work/api-env and $work/worker-env.
 # The generator's `scenarios` prints $work/scenarios-out, when given. Its `judge` keeps the snapshots it was given in
-# $work/judged/<scenario>/ and prints $work/judge-<scenario>; with $work/judge-breaks, it fails.
+# $work/judged/<scenario>/ and prints $work/judge-<scenario>; it fails for the scenario $work/judge-breaks
+# names. With $work/judge-signals, it sends the check TERM, and so does `down`.
 # `up` records its project, folder, Worker image and knobs in $work/check-env, when TESTBED_DIR is set.
 cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
@@ -42,9 +43,12 @@ case "\$args" in
   *' /tools/testbed.py generate --scenarios '*) mkdir "\$TESTBED_DIR/mira" ;;
   *' /tools/testbed.py runs '*) echo '[{"name":"move","date":"2026-09-10","crawls":1},{"name":"swap","date":"2026-09-26","crawls":2}]' ;;
   *' /tools/testbed.py judge '*)
-    [ ! -f "$work/judge-breaks" ] || exit 1
-    name="\${*: -1}"; mkdir -p "$work/judged/\$name"; cp "\$TESTBED_DIR/.check/"*.json "$work/judged/\$name/"
+    name="\${*: -1}"
+    [ ! -f "$work/judge-breaks" ] || ! grep -qx "\$name" "$work/judge-breaks" || exit 1
+    [ ! -f "$work/judge-signals" ] || kill -TERM "\${COMPOSE_PROJECT_NAME##*-}"
+    mkdir -p "$work/judged/\$name"; cp "\$TESTBED_DIR/.check/"*.json "$work/judged/\$name/"
     cat "$work/judge-\$name" 2>/dev/null || true ;;
+  *' down --volumes '*) [ ! -f "$work/judge-signals" ] || kill -TERM "\${COMPOSE_PROJECT_NAME##*-}" ;;
   *' /tools/testbed.py prepare '*) [ ! -f "$work/prepare-fails" ] || exit 1; cat "$work/prepare-out" 2>/dev/null || echo '{"changed": false, "hide": [], "star": []}' ;;
   *' ps -q anichron-worker '*) [ -f "$work/no-api" ] || echo worker-container ;;
   *' ps -q anichron-db '*) [ -f "$work/no-api" ] || echo db-container ;;
@@ -1182,7 +1186,7 @@ not_called 'logs --no-color' && pass 'and prints no log' || fail 'and prints no 
 
 echo h2 > "$work/unserved"
 check
-assert_eq 'a thumbnail the API does not serve is in the snapshot' '["h2"]' "$(judged move now .unserved)"
+assert_eq 'a thumbnail the API does not serve is in the snapshot' '["proxies/h2/thumbnail?v=1"]' "$(judged move now .unserved)"
 rm "$work/unserved"
 
 printf 'move: one\nmove: two\n' > "$work/judge-move"
@@ -1193,10 +1197,23 @@ called 'logs --no-color' && pass "and prints the stack's log" || fail "and print
 cleaned 'a check with a difference'
 rm "$work/judge-move"
 
-touch "$work/judge-breaks"
+echo move > "$work/judge-breaks"
 check
 assert_ran 'a comparison that fails is no pass' 1 'cannot compare what move left' "$status" "$out"
 rm "$work/judge-breaks"
+
+echo 'move: one' > "$work/judge-move"
+echo swap > "$work/judge-breaks"
+check
+assert_ran 'a step that fails later still shows the differences before it' 1 'move: one' "$status" "$out"
+assert_contains 'and what failed' 'cannot compare what swap left' "$out"
+rm "$work/judge-move" "$work/judge-breaks"
+
+touch "$work/judge-signals"
+check
+assert_eq 'a second signal while it cleans up does not stop that' 130 "$status"
+cleaned 'a check stopped by two signals'
+rm "$work/judge-signals"
 
 touch "$work/crawl-fails"
 check

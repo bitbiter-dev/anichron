@@ -202,7 +202,8 @@
         "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
         "^src/Anichron\\.(Tools(\\.Tests\\.Unit)?|Architecture\\.Tests\\.Unit)/",
         "^src/Anichron\\.UI/(lint|stryker|patches)/",
-        "^src/Anichron\\.UI/[^/]+\\.(js|cjs|json)$"
+        "^src/Anichron\\.UI/[^/]+\\.(js|cjs|json)$",
+        "^tools/media/expectations\\.py$"
       ],
       "checks": ["dod"]
     },

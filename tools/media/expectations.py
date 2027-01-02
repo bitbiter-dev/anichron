@@ -3,7 +3,7 @@ comparison with what a stack shows (`scripts/testbed.sh check`). Standard librar
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import NamedTuple, Sequence
 
 NEW = "<new>"
@@ -33,8 +33,8 @@ class Asset:
     """An asset of the scenario's folder, every path as the folder knows it.
 
     `of` is the first file it is the asset of, `shows` the one whose content it shows; either may be NEW. By default
-    both are the file at its own path. `live` is its video, which needs no entry of its own. A video that was one has no
-    thumbnail.
+    both are the file at its own path. `live` is its video, in no list and unchanged unless an entry of its own says
+    otherwise. A video that was one has no thumbnail.
     """
     path: str
     place: Place = ON_ITS_DAY
@@ -71,7 +71,7 @@ class KnownFailure:
 class Expectation:
     """Every asset of the folder after `crawls` crawls, and the last one's counts, None when they are not compared."""
     files: Sequence[Asset]
-    counts: Counts | None = None
+    counts: Counts | None = field(default_factory=Counts)
     crawls: int = 1
     known: KnownFailure | None = None
 
@@ -138,7 +138,7 @@ def judge(expected: Expectation, folder: str, hides: Sequence[str], stars: Seque
     `first` is the snapshot before any scenario, `before` the one whose crawl came before the last one. The folder is as
     mira's library knows it; `hides` and `stars` are the first files the command hid and starred.
     """
-    seen = _Seen(folder, hides, stars, first, now)
+    seen = _Seen(folder, {asset.path for asset in expected.files}, hides, stars, first, now)
     wrong = expected.known.wrong if expected.known else ()
     differences = []
     for asset in expected.files:
@@ -153,17 +153,19 @@ def judge(expected: Expectation, folder: str, hides: Sequence[str], stars: Seque
 class _Seen:
     """A snapshot's assets of one folder, by their path in it."""
 
-    def __init__(self, folder: str, hides: Sequence[str], stars: Sequence[str], first: dict, now: dict) -> None:
-        self.hides, self.stars = hides, stars
+    def __init__(self, folder: str, named: set[str], hides: Sequence[str], stars: Sequence[str], first: dict,
+                 now: dict) -> None:
+        self.named, self.hides, self.stars = named, hides, stars
         self.first = {name: asset for name, asset in _inside(folder, first["assets"])}
         self.names = {asset["id"]: name for name, asset in _inside(folder, now["assets"])}
         self.assets = {asset["id"]: asset for asset in now["assets"]}
         self.left = list(self.names)
         self.unserved = now["unserved"]
-        self.items = {id: item for name in ("day", "hidden", "removed") for item in now[name] for id in [item["id"]]}
+        self.items = {}
         self.places: dict[str, list[Place]] = {}
         for name in ("day", "hidden", "removed"):
             for item in now[name]:
+                self.items[item["id"]] = item
                 self.places.setdefault(item["id"], []).append(Place(name, item.get("reason")))
 
     def compare(self, expected: Asset) -> list[str]:
@@ -177,9 +179,8 @@ class _Seen:
             found += [*self._plays(id, expected), *self._pictured(id, expected)]
         found += self._marked(id)
         differences = [text.replace("{}", expected.path) for text in found]
-        if expected.live and (video := self._take(expected.live, None)):
-            differences += [text.replace("{}", expected.live) for text in
-                            [*self._placed(video, NOWHERE), *self._marked(video)]]
+        if expected.live and expected.live not in self.named:
+            differences += self.compare(Asset(expected.live, NOWHERE))
         return differences
 
     def unnamed(self) -> list[str]:
@@ -215,12 +216,15 @@ class _Seen:
         url = self.items[id].get("livePhotoVideoUrl")
         video = re.search(r"proxies/([^/]+)/", url)[1] if url else None
         name = video and self.names.get(video, video)
-        return [] if name == expected.live else [f"`{{}}` is {_live(name)}, not {_live(expected.live)}"]
+        if name != expected.live:
+            return [f"`{{}}` is {_live(name)}, not {_live(expected.live)}"]
+        return ["`{}`'s video is not served"] if url in self.unserved else []
 
     def _pictured(self, id: str, expected: Asset) -> list[str]:
-        if id in self.unserved:
+        url = self.items[id]["proxies"]["thumbnail"]
+        if url in self.unserved:
             return ["`{}`'s thumbnail is not served"]
-        pictured = self.items[id]["proxies"]["thumbnail"] is not None
+        pictured = url is not None
         return [] if pictured == expected.thumbnail else [f"`{{}}` has {'a' if pictured else 'no'} thumbnail"]
 
     def _marked(self, id: str) -> list[str]:
@@ -251,8 +255,8 @@ def _crawl(wanted: Counts | None, before: dict, now: dict) -> list[str]:
                 found.append(f"{n} {what}, not {count}")
         skipped = swept.get("skippedBecause")
         if skipped != wanted.skipped:
-            say = lambda reason: _skipped(reason) if reason else "missing files looked for"
-            found.append(f"{say(skipped)}, not {say(wanted.skipped).removeprefix('missing files ')}")
+            say = lambda reason: f"skipped because of `{reason}`" if reason else "looked for"
+            found.append(f"missing files {say(skipped)}, not {say(wanted.skipped)}")
         if not (now.get("duplicates") and before.get("duplicates")):
             found.append("no duplicate report")
         elif (copies := now["duplicates"]["copiesWithin"] - before["duplicates"]["copiesWithin"]) != wanted.copies:
