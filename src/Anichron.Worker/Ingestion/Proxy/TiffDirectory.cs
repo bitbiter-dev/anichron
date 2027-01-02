@@ -32,7 +32,7 @@ internal ref struct TiffBlocks(ReadOnlySpan<byte> offsets, uint offsetSize, Read
     }
 }
 
-/// <summary>What the directory of a TIFF's first picture says of its tiles and strips: what the decoder must hold, and where the tiles' data ends.</summary>
+/// <summary>What the directory of a TIFF's first picture says of its tiles and strips: what the decoder must hold, what comes out of the tiles, and where their data ends.</summary>
 internal static class TiffDirectory
 {
     /// <summary>The samples per pixel of a CMYK picture with alpha.</summary>
@@ -50,6 +50,11 @@ internal static class TiffDirectory
     internal const ushort JpegStreamLength = 514;
 
     internal const uint SeparatePlanes = 2;
+    internal const ulong OldStyleJpeg = 6;
+
+    /// <summary>The samples libtiff takes an old-style JPEG to have when its directory does not say.</summary>
+    internal const uint OldStyleSamples = 3;
+
     private const ushort imageWidth = 256;
     private const ushort imageLength = 257;
     private const ushort bitsPerSample = 258;
@@ -85,10 +90,29 @@ internal static class TiffDirectory
     {
         var width = Largest(tiff, tileWidth);
         var length = Largest(tiff, tileLength);
-        var isTiled = width is not null || length is not null;
-        var pixels = isTiled ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff);
-        var bytesPerSample = ((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8;
-        return new(pixels, (UInt128)pixels * (Largest(tiff, SamplesPerPixel) ?? 1) * bytesPerSample);
+        var pixels = IsTiled(tiff) ? TileRowPixels(tiff, width ?? 0, length ?? 0) : StripPixels(tiff);
+        return new(pixels, pixels * BytesPerPixel(tiff));
+    }
+
+    /// <summary>The bytes of a pixel, each sample rounded up to whole ones.</summary>
+    /// <param name="tiff">The whole file.</param>
+    private static UInt128 BytesPerPixel(ReadOnlySpan<byte> tiff)
+        => (UInt128)(Largest(tiff, SamplesPerPixel) ?? DefaultSamples(tiff)) * (((Largest(tiff, bitsPerSample, SampleLimit) ?? 1) + 7ul) / 8);
+
+    private static uint DefaultSamples(ReadOnlySpan<byte> tiff) => First(tiff, Compression) == OldStyleJpeg ? OldStyleSamples : 1;
+
+    /// <summary>
+    /// The bytes that come out of all tiles of the picture, each decoded whole however little of it the picture covers; 0 when it has none.
+    /// Separate planes have a tile for each sample, so they come to the same.
+    /// </summary>
+    /// <param name="tiff">The whole file.</param>
+    public static UInt128 DecodedTileBytes(ReadOnlySpan<byte> tiff)
+    {
+        if (!IsTiled(tiff))
+            return 0;
+
+        var (count, pixels) = BlocksOfAPlane(tiff);
+        return count * pixels * BytesPerPixel(tiff);
     }
 
     /// <summary>The orientation the first directory gives; null when it gives none or the bytes are no TIFF.</summary>
@@ -101,7 +125,7 @@ internal static class TiffDirectory
     /// <param name="tiff">The whole file.</param>
     public static UInt128 TilesEnd(ReadOnlySpan<byte> tiff)
     {
-        if (FirstEntry(tiff, tileWidth).IsEmpty && FirstEntry(tiff, tileLength).IsEmpty)
+        if (!IsTiled(tiff))
             return 0;
 
         var blocks = Blocks(tiff);
@@ -111,6 +135,8 @@ internal static class TiffDirectory
 
         return end;
     }
+
+    private static bool IsTiled(ReadOnlySpan<byte> tiff) => !FirstEntry(tiff, tileWidth).IsEmpty || !FirstEntry(tiff, tileLength).IsEmpty;
 
     /// <summary>The tiles the picture has; libtiff ignores any its directory lists after them.</summary>
     /// <param name="tiff">The whole file.</param>
