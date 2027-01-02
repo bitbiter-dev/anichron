@@ -48,7 +48,7 @@ jobs:
     needs: targets
     # A project, or a shard of a large one (ADR 0010). Both sweeps on one runner;
     # step limits below the job's keep the summary.
-    timeout-minutes: 100
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -77,7 +77,7 @@ jobs:
       - name: Sweep at CI concurrency
         id: default
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 120
         env:
           ARGS: ${{ toJSON(matrix.args) }}
         run: |
@@ -86,7 +86,7 @@ jobs:
 
       - name: Sweep single-threaded
         continue-on-error: true
-        timeout-minutes: 60
+        timeout-minutes: 210
         env:
           ARGS: ${{ toJSON(matrix.args) }}
         run: |
