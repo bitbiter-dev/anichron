@@ -492,8 +492,6 @@ public sealed class MutationRetestTests : IAsyncLifetime
 
     // Weekly-only projects
 
-    private const string leftOut = "not mutated (only the weekly full run does, or a run asked for with --weekly or by source file): ";
-
     [Theory]
     [InlineData]
     [InlineData("src/Tooling.Tests.Unit/HammerTests.cs", "src/UI/view.tsx")]
@@ -507,7 +505,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
 
         outcome.ExitCode.Should().Be(0, outcome.Error);
         outcome.Lines.Should().Equal(
-            leftOut + string.Join(' ', ((string[])["Tooling.Tests.Unit/HammerTests.cs"]).Where(_ => others.Length > 0).Append("Tooling/Hammer.cs")),
+            MutationWorkspace.LeftOut + string.Join(' ', ((string[])["Tooling.Tests.Unit/HammerTests.cs"]).Where(_ => others.Length > 0).Append("Tooling/Hammer.cs")),
             "nothing to retest under src/ since base");
         ws.Runs.Should().BeEmpty();
     }
@@ -517,6 +515,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
     [InlineData("src/App/Foo.cs")]
     [InlineData("src/Lib/Kit.cs")]
     [InlineData("src/UI/app.json")]
+    [InlineData("global.json")]
     public async Task AChangeToWhatAnotherTargetReadsToo_StillNeedsAnEarlierRun(string path)
     {
         await ws.AddToolingAsync();
@@ -525,6 +524,31 @@ public sealed class MutationRetestTests : IAsyncLifetime
         await ws.ChangeAsync(path, "changed");
 
         await RefusesAsync(none);
+    }
+
+    [Fact]
+    public async Task AFileOnlyAWeeklyOnlyProjectsTestsInclude_IsNamed()
+    {
+        await ws.AddToolingAsync();
+        await ws.ChangeAsync("src/UI/tooling.json", "{}");
+
+        var outcome = await RetestAsync();
+
+        outcome.ExitCode.Should().Be(0, outcome.Error);
+        outcome.Lines.Should().Equal(MutationWorkspace.LeftOut + "UI/tooling.json", "nothing to retest under src/ since base");
+    }
+
+    [Fact]
+    public async Task ARecordedSurvivorOfAnotherTarget_IsRetested_ThoughTheBranchChangedOnlyAWeeklyOnlyProject()
+    {
+        await ws.AddToolingAsync();
+        await ws.ChangeAsync("src/Tooling/Hammer.cs", "changed");
+        Record(WithSurvivor);
+
+        var outcome = await RetestAsync();
+
+        Mutated.Should().Equal("**/App/Foo.cs");
+        outcome.Lines[^1].Should().Be(MutationWorkspace.LeftOut + "Tooling/Hammer.cs");
     }
 
     [Fact]
@@ -539,7 +563,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
 
         Mutated.Should().Equal("**/App/Foo.cs");
         Tested.Should().Equal("App");
-        outcome.Lines[^1].Should().Be(leftOut + "Tooling/Anvil.cs Tooling/Hammer.cs");
+        outcome.Lines[^1].Should().Be(MutationWorkspace.LeftOut + "Tooling/Anvil.cs Tooling/Hammer.cs");
     }
 
     [Fact]
@@ -551,7 +575,7 @@ public sealed class MutationRetestTests : IAsyncLifetime
         var outcome = await RetestAsync();
 
         ws.Runs.Should().BeEmpty();
-        outcome.Lines[^1].Should().Be(leftOut + "Tooling/Hammer.cs");
+        outcome.Lines[^1].Should().Be(MutationWorkspace.LeftOut + "Tooling/Hammer.cs");
     }
 
     // The chain

@@ -25,6 +25,10 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
     /// <summary>Where every project lives, as a prefix of a path from the top level.</summary>
     public const string Src = "src/";
 
+    /// <summary><paramref name="path"/> relative to <c>src/</c>, if it is under it.</summary>
+    /// <param name="path">From the top level, or already relative to <c>src/</c>.</param>
+    public static string InSrc(string path) => path.StartsWith(Src, StringComparison.Ordinal) ? path[Src.Length..] : path;
+
     /// <summary>The refusal of a <see cref="Base"/> that shares no commit with HEAD.</summary>
     public ToolStopException NoMergeBase => new($"cannot find a merge-base with '{Base}'; fetch it or pass --base <ref>", 2);
 
@@ -60,7 +64,7 @@ internal sealed record MutationOptions(string Base, MutationMode Mode, bool All,
                 case ['-', ..]:
                     throw new ToolStopException($"unknown option: {argument}", 2);
                 default:
-                    files.Add(argument.StartsWith(Src, StringComparison.Ordinal) ? argument[Src.Length..] : argument);
+                    files.Add(InSrc(argument));
                     break;
             }
         }

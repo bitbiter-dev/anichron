@@ -94,7 +94,7 @@ scripts/mutation-runs.sh                           # where the time of the recor
 ```
 
 - ⚠️ **Never run `dotnet stryker` directly**: `scripts/mutation-changed.sh`, behind the check, runs each project against its own tests (ADR 0010) and isolates its `TMPDIR`; concurrent runs sharing one corrupt each other (`docs/mutation-testing.md`).
-- **`Anichron.Tools` is mutated only weekly** (ADR 0028): a change to it starts no mutation run, in CI or locally, and the output says so. A survivor of the weekly run follows the rules below; check its fix by passing the source file (`docs/mutation-testing.md`, "Weekly-only projects").
+- **`Anichron.Tools` is mutated only weekly** (ADR 0028): a change to it starts no mutation run. Running it on demand: `docs/mutation-testing.md`, "Weekly-only projects".
 - `scripts/mutation-guard.sh` (CI) enforces the setup: its rules are in its header. When it fails, fix the setup, not the guard.
 
 #### Surviving mutants: test first, exclude only when equivalent

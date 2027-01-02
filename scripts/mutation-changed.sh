@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scripts/mutation-changed.sh [--base <ref>] [--print | --matrix] [--all] [source-file ...]
 #        scripts/mutation-changed.sh --retest [--base <ref>]
-#        scripts/mutation-changed.sh --weekly
+#        scripts/mutation-changed.sh --weekly [--base <ref>]
 #
 # Runs Stryker over only the C# files changed since the merge-base with <ref>
 # (default origin/master), one run per mutation target project, after the unit

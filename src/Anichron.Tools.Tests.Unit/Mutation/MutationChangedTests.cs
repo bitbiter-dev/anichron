@@ -489,8 +489,6 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
     // Weekly-only projects
 
-    private const string leftOut = "not mutated (only the weekly full run does, or a run asked for with --weekly or by source file): ";
-
     [Theory]
     [InlineData("Tooling/Hammer.cs")]
     [InlineData("Tooling/Tooling.csproj")]
@@ -509,7 +507,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var run = await ws.RunAsync("--base", "base");
 
         plan.Output.Should().Be(nothing + "\n");
-        plan.Error.Should().Be($"{leftOut}{path}\nnothing to mutate under src/ since base\n");
+        plan.Error.Should().Be($"{MutationWorkspace.LeftOut}{path}\nnothing to mutate under src/ since base\n");
         run.Should().Be(new Outcome(0, plan.Error, ""));
         ws.Runs.Should().BeEmpty();
     }
@@ -525,7 +523,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var plan = await ws.PlanAsync();
 
         plan.Output.Should().Be(nothing + "\n");
-        plan.Error.Should().StartWith(leftOut + path + "\n");
+        plan.Error.Should().StartWith(MutationWorkspace.LeftOut + path + "\n");
     }
 
     [Fact]
@@ -539,7 +537,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
         var plan = await ws.PlanAsync();
 
         plan.Output.TrimEnd('\n').Should().Be(Changed(Scoped("App", "App/Foo.cs")));
-        plan.Error.Should().Be(leftOut + "Tooling/Anvil.cs Tooling/Hammer.cs\n");
+        plan.Error.Should().Be(MutationWorkspace.LeftOut + "Tooling/Anvil.cs Tooling/Hammer.cs\n");
     }
 
     [Fact]
@@ -575,7 +573,7 @@ public sealed class MutationChangedTests : IAsyncLifetime
 
         var outcome = await ws.RunAsync("--base", "base", "Tooling/Hammer.cs");
 
-        outcome.Output.Should().StartWith(leftOut + "Tooling.Tests.Unit/HammerTests.cs\n");
+        outcome.Output.Should().StartWith(MutationWorkspace.LeftOut + "Tooling.Tests.Unit/HammerTests.cs\n");
         StrykerRuns.Select(run => string.Join(' ', run.Arguments!.Take(4))).Should().Equal(
             "--project App.csproj -m **/App/Foo.cs", "--project Tooling.csproj -m **/Tooling/Hammer.cs");
         ws.Runs.Take(2).Should().Equal(UnitTestsOf("App"), UnitTestsOf("Tooling"));

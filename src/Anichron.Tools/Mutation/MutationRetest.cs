@@ -21,7 +21,7 @@ namespace Anichron.Tools.Mutation;
 /// </para>
 /// <para>
 /// A weekly-only project is never retested; what changed or survived in one is named. A branch that changed nothing
-/// else has nothing to retest and needs no earlier run.
+/// else needs no earlier run, and has nothing to retest without one.
 /// </para>
 /// </remarks>
 /// <param name="git">The repository.</param>
@@ -40,18 +40,27 @@ internal sealed class MutationRetest(
         var mergeBase = await git.MergeBaseAsync(options.Base, ct) ?? throw options.NoMergeBase;
         var targets = await scripts.ListedAsync(root, ct);
         IReadOnlyList<string> folders = [.. targets.EveryChange.Select(MutationSetup.FolderOf)];
-        var branch = (await git.ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, ct)).Select(path => path[MutationOptions.Src.Length..]).ToList();
-        var weekly = new SortedSet<string>(branch.Where(targets.IsWeeklyOnly), StringComparer.Ordinal);
-        if (weekly.Count > 0 && !branch.Exists(Reaches))
-            return await Lines.WriteAsync(output, TargetProjects.LeftOut(weekly), $"nothing to retest under src/ since {options.Base}");
+        var inputs = setup.InputsOf(src, folders);
+        var branchChanges = (await git.ChangedAsync(mergeBase, ["src", .. setup.Unread], deleted: true, ct)).Select(MutationOptions.InSrc).ToList();
+        var weekly = new SortedSet<string>(branchChanges.Where(targets.IsWeeklyOnly), StringComparer.Ordinal);
+        if (setup.IncludedByTestsOf([.. targets.WeeklyOnly.Select(MutationSetup.FolderOf)]) is [_, ..] included)
+            weekly.UnionWith((await git.ChangedAsync(mergeBase, included, deleted: true, ct)).Select(MutationOptions.InSrc));
 
+        var branch = await checkout.BranchAsync(ct) ?? throw Refusal("a detached HEAD has no branch to find an earlier run of");
         var recorded = new RunStore(await checkout.CommonDirectoryAsync(ct)).Read().Runs;
-        var earlier = await EarlierAsync(recorded, mergeBase, folders, ct);
+        if (await EarlierAsync(recorded, branch, mergeBase, folders, ct) is not { } earlier)
+        {
+            var mutated = branchChanges.Exists(path => setup.SolutionFolders.Contains(MutationSetup.FolderOf(path)) && !targets.IsWeeklyOnly(path))
+                || (await git.ChangedAsync(mergeBase, inputs, deleted: true, ct)).Count > 0;
+            return weekly.Count == 0 || mutated
+                ? throw Refusal($"no usable earlier run of {branch} from this merge-base is recorded")
+                : await Lines.WriteAsync(output, TargetProjects.LeftOut(weekly), $"nothing to retest under src/ since {options.Base}");
+        }
 
-        var changed = await git.ChangedAsync(earlier.Commit, setup.InputsOf(src, folders), deleted: true, ct);
+        var changed = await git.ChangedAsync(earlier.Commit, inputs, deleted: true, ct);
         var undetected = earlier.Steps.SelectMany(step => step.Results).Where(result => result.HasUndetected).Select(result => result.File).ToList();
-        var left = undetected.FindAll(file => targets.IsWeeklyOnly(InSrc(file)));
-        weekly.UnionWith(left.Select(InSrc));
+        var left = undetected.FindAll(file => targets.IsWeeklyOnly(MutationOptions.InSrc(file)));
+        weekly.UnionWith(left.Select(MutationOptions.InSrc));
         var onBranch = await git.ChangedAsync(mergeBase, [$"{MutationOptions.Src}*.cs"], deleted: true, ct);
         var scope = RetestScope.Of(
             root,
@@ -83,25 +92,17 @@ internal sealed class MutationRetest(
         var outcome = await runner.RunAsync(new SweepPlan(root, setup, folders, sweeps, tested, mergeBase, retest), ct);
         await Lines.WriteAsync(output, Result(retest, outcome.Mutated ? retested : "retested no file: unit tests failed", scope.Narrowings, weekly));
         return outcome.ExitCode;
-
-        bool Reaches(string path)
-            => !path.Contains('/', StringComparison.Ordinal)
-                || (setup.SolutionFolders.Contains(MutationSetup.FolderOf(path)) && !targets.IsWeeklyOnly(path))
-                || setup.TestedWith(path).Any(folders.Contains);
     }
 
-    private static string InSrc(string path) => path.StartsWith(MutationOptions.Src, StringComparison.Ordinal) ? path[MutationOptions.Src.Length..] : path;
-
-    private async Task<MutationRun> EarlierAsync(IReadOnlyList<MutationRun> recorded, string mergeBase, IReadOnlyList<string> folders, CancellationToken ct)
+    private async Task<MutationRun?> EarlierAsync(IReadOnlyList<MutationRun> recorded, string branch, string mergeBase, IReadOnlyList<string> folders, CancellationToken ct)
     {
-        var branch = await checkout.BranchAsync(ct) ?? throw Refusal("a detached HEAD has no branch to find an earlier run of");
         foreach (var run in recorded.Reverse().Where(run => run.Stack == MutationRun.Backend && run.Branch == branch && run.MergeBase == mergeBase && Measured(run, folders)))
         {
             if (await git.HasCommitAsync(run.Commit, ct))
                 return run;
         }
 
-        throw Refusal($"no usable earlier run of {branch} from this merge-base is recorded");
+        return null;
     }
 
     /// <summary>

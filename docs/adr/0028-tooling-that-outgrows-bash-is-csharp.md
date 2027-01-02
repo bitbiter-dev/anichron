@@ -16,7 +16,7 @@ Status: accepted (decided and designed on #1084; the weekly mutation decided on 
 
 - A polling state machine, a Markdown parser and a watchdog in bash are tested only through fake binaries on `PATH` and argument strings; in C# they are tested on plain values and typed fakes.
 - The backend's test infrastructure, analyzers and mutation setup apply unchanged.
-- The tooling never ships, but its mutation runs took more of the machine than those of all the product's backend projects together, and the product's runs waited for them.
+- The tooling never ships, and its mutation runs compete with the product's for the machine.
 - A build named by its inputs is never an older one, whatever the timestamps say, and an unchanged tool starts without a build or its lock.
 
 ## Rejected

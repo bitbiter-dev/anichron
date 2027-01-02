@@ -42,7 +42,7 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%, the tooling only w
 
 ### Weekly-only projects
 
-- **Which:** the targets that set `IsMutatedWeeklyOnly` in their csproj, today the tooling (ADR 0028). `scripts/mutation-targets.sh` lists each target's kind for the plan, CI's included, and for `mutation-guard.sh`, which fails when one that ships is among them.
+- **Which:** the targets that set `IsMutatedWeeklyOnly` in their csproj (ADR 0028). `scripts/mutation-targets.sh` lists each target's kind for the plan, CI's included, and for `mutation-guard.sh`, which fails when one that ships is among them.
 - **A change to one,** its tests or a file only they include plans nothing, in CI, locally and in a retest. The output names the paths and says why. A change that runs every target whole leaves them out too.
 - **The weekly full run** mutates them whole, at the same thresholds.
 - **On demand:** `scripts/verify.sh mutation -- --weekly` sweeps them alone, after their unit tests. A source file passed by hand is mutated too, which is the short way to check a survivor's new test.

@@ -13,6 +13,9 @@ namespace Anichron.Tools.Tests.Unit.Mutation;
 /// </summary>
 internal sealed class MutationWorkspace : IMutationScripts, IAsyncDisposable
 {
+    /// <summary>How the line that names what is left to the weekly run begins.</summary>
+    public const string LeftOut = "not mutated (only the weekly full run does, or a run asked for with --weekly or by source file): ";
+
     private int recordings;
     private readonly ScratchDirectory directory = new(Path.GetTempPath(), "mutation-changed-");
 
