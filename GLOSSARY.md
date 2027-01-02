@@ -153,7 +153,7 @@ The language the UI's text is shown in. A user may choose one for their account;
 _Avoid_: Locale, UI locale, culture
 
 **Glass**:
-The user's setting for how clear or frosted the app's floating bars and panels are; unset follows the default.
+The user's setting for how clear or frosted the app's floating bars, buttons and toasts are, not its panels or the player; unset follows the default.
 _Avoid_: Transparency, frost, blur setting
 
 **Date format**:

@@ -83,13 +83,14 @@ internal sealed class MutationScripts(IProcessRunner runner) : IMutationScripts
     public Task<int> UnitTestsAsync(string root, string? project, TextWriter? output, CancellationToken ct)
     {
         string[] scope = project is null ? ["--solution", "Anichron.slnx"] : ["--project", TestSubjects.TestsOf(project)];
-        return HeavyLock.RunAsync(runner, TurnKind.Short, ["dotnet", "test", .. scope], Src(root), BuildEnvironment(root), output, ct);
+        return HeavyLock.RunAsync(runner, TurnKind.Short, $"mutation: dotnet test {string.Join(' ', scope)}", ["dotnet", "test", .. scope], Src(root), BuildEnvironment(root), output, ct);
     }
 
     public Task<int> SweepAsync(string root, TurnKind turn, IReadOnlyList<string> arguments, string temporary, string reports, TextWriter? output, CancellationToken ct)
         => HeavyLock.RunAsync(
             runner,
             turn,
+            $"mutation: {string.Join(' ', ["stryker-sweep.sh", .. arguments])}",
             [Script(root, "stryker-sweep.sh"), .. arguments, "--output", reports],
             Src(root),
             new Dictionary<string, string>(BuildEnvironment(root)) { ["TMPDIR"] = temporary },

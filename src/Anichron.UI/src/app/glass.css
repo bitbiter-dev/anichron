@@ -27,11 +27,7 @@
     );
 }
 
-@utility glass-card {
-  background: var(--glass-fill);
-  backdrop-filter: var(--glass-backdrop);
-  box-shadow: var(--shadow-glass);
-
+@utility glass-fallback {
   @supports not (backdrop-filter: blur(1px)) {
     background: var(--glass-solid);
   }
@@ -42,15 +38,24 @@
   }
 }
 
+@utility glass-card {
+  background: var(--panel-fill);
+  backdrop-filter: var(--panel-backdrop);
+  box-shadow: var(--shadow-glass);
+  @apply glass-fallback;
+}
+
 @utility glass-float {
-  @apply glass-card;
+  background: var(--float-fill);
+  backdrop-filter: var(--float-backdrop);
   box-shadow: var(--shadow-float);
+  @apply glass-fallback;
 }
 
 @utility glass-band {
-  --badge-ring: var(--glass-fill);
-  background: var(--glass-fill);
-  backdrop-filter: var(--glass-backdrop);
+  --badge-ring: var(--panel-fill);
+  background: var(--panel-fill);
+  backdrop-filter: var(--panel-backdrop);
   box-shadow: var(--shadow-band);
 
   @supports not (backdrop-filter: blur(1px)) {
@@ -116,9 +121,10 @@
 }
 
 @utility player-glass {
-  background: var(--player-glass);
-  backdrop-filter: blur(var(--player-glass-blur));
-  border: 1px solid var(--player-glass-edge);
+  color-scheme: dark;
+  background: var(--player-fill);
+  backdrop-filter: var(--player-backdrop);
+  box-shadow: var(--shadow-float);
 
   @supports not (backdrop-filter: blur(1px)) {
     background: var(--color-player-glass);
@@ -131,7 +137,7 @@
     var(--color-surface) calc(var(--glass-bar-opacity) * 100%),
     transparent
   );
-  backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--panel-backdrop);
   box-shadow: inset 0 -1px 0 var(--glass-edge);
 
   @supports not (backdrop-filter: blur(1px)) {

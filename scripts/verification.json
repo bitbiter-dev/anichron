@@ -231,11 +231,12 @@
       "paths": ["^\\.gitattributes$", "^docs/images/", "^tools/media/(samples|showcase)/", "^src/Anichron\\.UI/(e2e|public|src)/", "/(Fixtures|TestWebRoot)/"],
       "checks": ["lfs-pointers"]
     },
-    { "name": "what the E2E tests run", "paths": ["^src/Anichron\\.(API|Core|Infrastructure|UI|Worker)/", "^src/docker-compose\\.e2e\\.yml$"], "checks": [], "mentions": ["e2e"] },
+    { "name": "what the E2E tests run", "paths": ["^src/Anichron\\.(API|Core|Infrastructure|UI|Worker)/", "^src/docker-compose\\.e2e\\.yml$", "^scripts/stack-errors\\.(sh|json)$"], "checks": [], "mentions": ["e2e"] },
     {
       "name": "what the integration tests run",
       "paths": [
         "^src/Anichron\\.Tests\\.Integration/",
+        "^src/Anichron\\.API/(ApiEndpoints\\.cs$|Endpoints/)",
         "^src/Anichron\\.Worker/Dockerfile$",
         "^scripts/testbed-sql/",
         "^src/Anichron\\.Core/Migrations/",

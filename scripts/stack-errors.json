@@ -1,0 +1,51 @@
+[
+  {
+    "runs": ["roll-back"],
+    "services": ["anichron-migrate"],
+    "category": "Anichron.API.Infrastructure.DatabaseStartupExtensions",
+    "message": "The database holds migrations this version of Anichron does not know: ",
+    "reason": "scripts/upgrade-check.sh starts the release on the database the new images upgraded, and the release must refuse it."
+  },
+  {
+    "runs": ["worker-user"],
+    "services": ["anichron-worker"],
+    "category": "Anichron.Worker.Work.WorkExecutor",
+    "message": "Work item [0-9a-f-]+ \\(Crawl\\) failed\\.\\nSystem\\.UnauthorizedAccessException: The Worker runs as uid 4242, which may not read the storage root /data/originals/refused\\.",
+    "reason": "scripts/worker-user-check.sh crawls a root the Worker may not read, and the crawl must fail."
+  },
+  {
+    "runs": ["e2e"],
+    "services": ["anichron-worker"],
+    "category": "Anichron.Worker.Work.WorkExecutor",
+    "message": "Work item [0-9a-f-]+ \\(Crawl\\) failed\\.\\nSystem\\.IO\\.DirectoryNotFoundException: Could not find a part of the path '/data/originals/user-[0-9a-f]{8}'\\.",
+    "reason": "createAccount (e2e/accounts.ts) and people.spec.ts give an account a folder that does not exist, so its crawl fails; work-items.spec.ts checks that it does."
+  },
+  {
+    "runs": ["e2e"],
+    "services": ["anichron-worker"],
+    "category": "Anichron.Worker.Work.WorkExecutor",
+    "message": "Work item [0-9a-f-]+ \\(BurstDetection\\) failed\\.\\nSystem\\.IO\\.DirectoryNotFoundException: The storage config's root /data/originals/user-[0-9a-f]{8} is missing\\.",
+    "reason": "The burst detection of the same accounts, whose folder does not exist."
+  },
+  {
+    "runs": ["e2e"],
+    "services": ["anichron-api"],
+    "category": "Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler",
+    "message": "Exception occurred while processing message\\.\\nSystem\\.(OperationCanceledException: The operation was canceled|Threading\\.Tasks\\.TaskCanceledException: A task was canceled)\\.\\n[\\s\\S]*at Anichron\\.API\\.Security\\.AccessTokenCheck\\.IsCurrentAsync\\(",
+    "reason": "A test leaves or reloads a page whose requests are still running; the browser drops them while the API looks up the token's user, and ASP.NET Core logs that as an error."
+  },
+  {
+    "runs": ["e2e", "upgrade", "worker-user"],
+    "services": ["anichron-api", "anichron-worker"],
+    "category": "Microsoft.EntityFrameworkCore.Update",
+    "message": "An exception occurred in the database while saving changes for context type 'Anichron\\.Core\\.Data\\.AnichronDbContext'\\.\\nMicrosoft\\.EntityFrameworkCore\\.DbUpdateException: [^\\n]*\\n ---> Npgsql\\.PostgresException \\(0x80004005\\): 23505: duplicate key value violates unique constraint \\\"ix_workitems_dedupkey_queued\\\"",
+    "reason": "A run adds a storage config while the Worker polls every second, so the API and the scheduler queue its first crawl at once. WorkQueue handles the lost race, which EF Core logs first."
+  },
+  {
+    "runs": ["e2e", "upgrade", "worker-user"],
+    "services": ["anichron-api", "anichron-worker"],
+    "category": "Microsoft.EntityFrameworkCore.Database.Command",
+    "message": "Failed executing DbCommand [^\\n]*\\nINSERT INTO \\\"WorkItems\\\" ",
+    "reason": "The insert of the same lost race. Any other failed insert also logs the Microsoft.EntityFrameworkCore.Update error, which only that race's constraint allows."
+  }
+]
