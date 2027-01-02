@@ -35,7 +35,7 @@ internal sealed class QueueWait(MachineLock machineLock, LockDirectory directory
 
     /// <summary>Whether the run starts now; otherwise says its place, when it changed.</summary>
     /// <param name="ct">A signal.</param>
-    /// <exception cref="ToolStopException">Nobody waits for the run any more.</exception>
+    /// <exception cref="ToolStopException">Nobody waits for the run any more, or no ticket is free.</exception>
     private async Task<bool> StartsAsync(CancellationToken ct)
     {
         if (seams.CallerGone())
