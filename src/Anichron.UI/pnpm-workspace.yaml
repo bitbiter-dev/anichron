@@ -6,6 +6,8 @@ peerDependencyRules:
     openapi-typescript>typescript: '6'
 overrides:
   typed-rest-client>qs: 6.17.2
-  minimatch@10: 11.0.19
+  glob@11: 15.0.14
+  js-yaml@4: 4.3.3
+  minimatch@10: 11.0.26
 patchedDependencies:
   '@stryker-mutator/vitest-runner@10.2.0': patches/@stryker-mutator__vitest-runner@10.2.0.patch
