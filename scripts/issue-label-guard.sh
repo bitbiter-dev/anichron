@@ -11,7 +11,8 @@
 # around `issue`, are `gh issue create` counts. A search, a quoted argument or a
 # heredoc line naming the command passes.
 #
-# Exit 0: allowed, or input it cannot read. Exit 2: blocked, the reason on stderr.
+# Exit 0: allowed, malformed hook input, or no state labels to check against. Exit 2:
+# blocked, or the command could not be read; the reason on stderr.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,8 +24,6 @@ input=$(cat)
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
 [[ "$command" == *gh*issue* ]] || exit 0
 
-states=$("$here/state-labels.sh") || exit 0
-
 # skip_flags: moves check's index past the flags before a subcommand, -R and --repo with their value.
 skip_flags() {
   while [[ "${words[$i]:-}" == -* ]]; do
@@ -33,13 +32,14 @@ skip_flags() {
 }
 
 check() {
-  local words=("$@") i=0 value label found=0 idea=false
+  local words=("$@") i=0 value label states found=0 idea=false
   while [ "$i" -lt "${#words[@]}" ] && [[ "${words[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do i=$((i + 1)); done
   [ "${words[$i]:-}" = gh ] || return 0
   i=$((i + 1)); skip_flags
   [ "${words[$i]:-}" = issue ] || return 0
   i=$((i + 1)); skip_flags
   case "${words[$i]:-}" in create|new) ;; *) return 0 ;; esac
+  states=$("$here/state-labels.sh") || return 0
   declare -A labels=()
   i=$((i + 1))
   while [ "$i" -lt "${#words[@]}" ]; do
@@ -64,5 +64,5 @@ check() {
   exit 2
 }
 
-each_command "$command" check
+each_command "$command" check || block_unread
 exit 0

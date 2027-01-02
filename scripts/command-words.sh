@@ -25,7 +25,11 @@
 # - `detached` is true when it is part of a pipeline, so that it runs in a shell of
 #   its own.
 #
-# Fails, without a call, when awk does.
+# Fails, without a call, when the command was not read to its end: awk's last output
+# is a marker, and its exit status counts for nothing, since bash can forget it.
+#
+# block_unread: what a hook that blocks runs when each_command fails. Says so on
+# stderr and exits 2.
 #
 # Limits: backticks are ordinary text, and `((` always starts arithmetic. In
 # `$[...]` and an array index, `<<` starts a heredoc.
@@ -34,11 +38,16 @@ if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404)); then
   return 1
 fi
 
+block_unread() {
+  echo 'The hook could not read the command. Try again.' >&2
+  exit 2
+}
+
 each_command() {
   local each=$2 words=() fields=() field
   local piped=false subshell=0 operator='' detached=false
   # Fields end with \001: `w<word>`, and `c<piped> <subshell> <operator> <detached>`
-  # after a command's last word.
+  # after a command's last word. The last field is the marker `e`.
   mapfile -t -d $'\001' fields < <(printf '%s\n' "$1" | LC_ALL=C awk '
     function open(kind) { mode[++top] = kind }
     function add(text) { word[shell] = word[shell] text; started[shell] = 1 }
@@ -224,8 +233,9 @@ each_command() {
     END {
       end_command(";")
       while (shell) { leave(); end_command(";") }
+      printf "e\001"
     }')
-  wait "$!" || return 1
+  [ "${fields[*]: -1}" = e ] || return 1
   for field in "${fields[@]}"; do
     case "$field" in
       w*) words+=("${field:1}") ;;

@@ -343,6 +343,31 @@ assert_eq 'a command that names no tool is not read word by word' '0:' "$status:
 out=$(PATH="$tmp/tools:$PATH" hook 'ls; dotnet restore' 2>&1)
 assert_contains 'one that names a tool is' 'awk ran' "$out"
 
+# Three broken awks: tools' fails at once, partial's stops after the first command
+# and still exits 0, and inner's fails only on a text that starts with ls.
+real_awk=$(command -v awk)
+mkdir "$tmp/partial" "$tmp/inner"
+printf '#!/bin/sh\n"%s" "$@" | LC_ALL=C tr "\\001" "\\n" | LC_ALL=C sed "/^c/q" | LC_ALL=C tr "\\n" "\\001"\n' "$real_awk" >"$tmp/partial/awk"
+printf '#!/bin/sh\ntext=$(cat)\ncase "$text" in ls*) exit 1 ;; esac\nprintf "%%s\\n" "$text" | "%s" "$@"\n' "$real_awk" >"$tmp/inner/awk"
+chmod +x "$tmp/partial/awk" "$tmp/inner/awk"
+
+# with_awk <tools|partial|inner> <hook> <command>: runs the hook with that awk.
+with_awk() {
+  jq -n --arg c "$3" --arg d "$repo" '{tool_name: "Bash", session_id: "awk", cwd: $d, tool_input: {command: $c}}' |
+    PATH="$tmp/$1:$PATH" TMPDIR="$tmp" "$here/$2.sh"
+}
+unread='could not read the command. Try again'
+for broken in tools partial; do
+  assert_exit "verify-guard.sh blocks what it could not read ($broken)" 2 "$unread" with_awk "$broken" verify-guard 'ls; dotnet build'
+  assert_exit "issue-label-guard.sh blocks it too ($broken)" 2 "$unread" with_awk "$broken" issue-label-guard 'ls; gh issue create --title A'
+  out=$(with_awk "$broken" graph-hint 'grep -rn IProxyStore src; ls' 2>/dev/null); status=$?
+  assert_eq "graph-hint.sh stays silent ($broken)" '0:' "$status:$out"
+done
+for command in 'bash -c "ls; dotnet build"' 'eval "ls; dotnet build"' 'bash -c "eval \"ls; dotnet build\""'; do
+  assert_exit "blocks a text inside that it could not read: $command" 2 "$unread" with_awk inner verify-guard "$command"
+done
+assert_output 'and reads another text with the same awk' 0 '' with_awk inner verify-guard 'bash -c "dotnet restore"'
+
 stack='docker compose -f src/docker-compose.e2e.yml'
 expect_blocked 'starting the E2E stack' ' scripts/verify.sh e2e ' "$stack up --detach --wait"
 expect_blocked 'the same with a project name and --file=' ' scripts/verify.sh e2e ' 'E2E_PORT=8450 docker compose -p mine --file=src/docker-compose.e2e.yml up -d'
