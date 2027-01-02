@@ -17,6 +17,7 @@ public sealed class ReleaseRecordTests
             Gate = new GateOverride([new(12, "a --> b")], "<!-- release-record\n-->\n"),
             PromiseKept = true,
             Floor = new FloorOverride(new FloorReport(Sha(2), ["a"], []), "why"),
+            Scenarios = new ScenarioPass(DateTimeOffset.UnixEpoch, "api@sha256:1"),
             Stack = new StackResult(DateTimeOffset.UnixEpoch, "\n-->\n", "api@sha256:1"),
             Note = new UpgradeNote("`x`"),
         };
@@ -61,6 +62,7 @@ public sealed class ReleaseRecordTests
             - **On master, `CI gate` passed, images published, version free:** not yet
             - **No open `alpha` issue:** not yet
             - **Floor simulator:** not yet
+            - **Testbed scenarios:** not yet
             - **Stack check:** not yet
             - **Upgrade note:** not yet
 

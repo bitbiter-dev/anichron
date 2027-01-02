@@ -61,6 +61,8 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
     /// <summary>Whether pushing a tag opens its draft at once.</summary>
     public bool OpensDraft { get; set; } = true;
 
+    public Queue<bool> ScenarioRuns { get; } = new();
+
     public Queue<bool> Starts { get; } = new();
 
     public Queue<bool> Signatures { get; } = new();
@@ -203,6 +205,12 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
     public Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<FloorReport>>(Floor);
 
     public Task<string?> OpenChecksAsync(string commit, CancellationToken ct) => Task.FromResult(OpenChecks.GetValueOrDefault(commit));
+
+    public Task<bool> CheckScenariosAsync(PublishedImages images, CancellationToken ct)
+    {
+        Changes.Add($"scenarios {images.Tag}");
+        return Task.FromResult(!ScenarioRuns.TryDequeue(out var passed) || passed);
+    }
 
     public Task<bool> StartStackAsync(string imageTag, CancellationToken ct)
     {

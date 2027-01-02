@@ -16,6 +16,9 @@
 #   - the device file's branch run (DEVICE_API_IMAGE set) against its edge run
 #     (unset): the database mounts no volume, and a tmpfs where edge mounts its
 #     volume; the API and Worker share one proxies volume, and not edge's;
+#   - a run of `scripts/testbed.sh check` (TESTBED_DIR and DEVICE_WORKER_IMAGE set
+#     too) binds only its own folder on the API and Worker, and the Worker runs
+#     the given image;
 #   - under the NAS override, the API and Worker keep the testbed's bind and add
 #     a read-only rslave bind at /data/originals/nas, and the Worker restarts;
 #   - the release file is a project of its own, on a port neither other file
@@ -26,8 +29,8 @@
 #     proxies and mount one library, read-only at the Worker's root path.
 #
 # Exit 0: all resolve, publish on loopback only, limit every base service's
-# logs, restrict the hosts, a branch run is throwaway, and the NAS override and
-# the release file are as above.
+# logs, restrict the hosts, a branch run is throwaway, a check keeps to its folder, and
+# the NAS override and the release file are as above.
 # Exit 1: the reasons on stderr.
 set -uo pipefail
 
@@ -39,7 +42,7 @@ release="$dir/docker-compose.release.yml"
 e2e="$dir/docker-compose.e2e.yml"
 problems=()
 
-unset DEVICE_API_IMAGE WORKER_RUN_AS
+unset DEVICE_API_IMAGE DEVICE_WORKER_IMAGE TESTBED_DIR WORKER_RUN_AS
 while read -r name; do
   export "$name=/placeholder"
 done < <(grep -ohE '\$\{[A-Z_]+\}' "$base" "$device" "$nas" "$release" "$e2e" | tr -d '${}' | sort -u)
@@ -61,6 +64,7 @@ config_nas --quiet || problems+=("$(basename "$nas") does not resolve over the d
 
 if [ "${#problems[@]}" -eq 0 ]; then
   main="$(config "$base" --format json)" && edge="$(config "$device" --format json)" && branch="$(DEVICE_API_IMAGE=anichron-api:branch config "$device" --format json)" \
+    && check="$(DEVICE_API_IMAGE=anichron-api:branch DEVICE_WORKER_IMAGE=anichron-worker:branch TESTBED_DIR=/check config "$device" --format json)" \
     && share="$(config_nas --format json)" && last="$(config "$release" --format json)" && e2e_run="$(config "$e2e" --format json)" \
     && run_as="$(WORKER_RUN_AS=1026:100 config "$base" --format json)" \
     || problems+=('the compose files do not resolve as JSON')
@@ -103,6 +107,10 @@ checks='
     ($kept[] | select(. as $t | any($tmpfs[]; . == $t) | not) | "a branch run has no tmpfs at \(.) on the database"),
     (if $api == null or $api != $worker then "a branch run gives the API and Worker different proxies (\($api), \($worker))" else empty end),
     (if $api != null and any($edges[]; . == $api) then "a branch run uses edge'"'"'s proxies volume \($api)" else empty end),
+    (("anichron-api", "anichron-worker") as $s
+      | if [$check.services[$s].volumes[]? | select(.type == "bind") | .source] == ["/check"] then empty
+        else "a check binds another folder than its own on \($s)" end),
+    (if $check.services["anichron-worker"].image != "anichron-worker:branch" then "a check runs another Worker image than the one given" else empty end),
     (["anichron-api", "anichron-worker"][] as $s
       | [$share.services[$s].volumes[]? | select(.type == "bind")] as $binds
       | (if any($binds[]; .target == "/data/originals/nas" and .read_only == true and .bind.propagation == "rslave") | not
@@ -139,7 +147,7 @@ release_checks='
      then "the release file gives the API and Worker different proxies" else empty end)'
 
 if [ "${#problems[@]}" -eq 0 ]; then
-  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson share "$share" --argjson run_as "$run_as" --argjson e2e_run "$e2e_run" "$checks")" || found='the resolved compose files could not be checked'
+  found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson branch "$branch" --argjson check "$check" --argjson share "$share" --argjson run_as "$run_as" --argjson e2e_run "$e2e_run" "$checks")" || found='the resolved compose files could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
   found="$(jq -rn --argjson main "$main" --argjson edge "$edge" --argjson last "$last" "$release_checks")" || found='the resolved release file could not be checked'
   [ -z "$found" ] || mapfile -t -O "${#problems[@]}" problems <<<"$found"
@@ -149,4 +157,4 @@ if [ "${#problems[@]}" -gt 0 ]; then
   printf 'compose-guard: %s\n' "${problems[@]}" >&2
   exit 1
 fi
-echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, restrict the hosts, a branch run is throwaway, the NAS override binds the share, and the release file is the base file on throwaway state'
+echo 'compose-guard: the compose files resolve, publish on loopback only, limit every log, restrict the hosts, a branch run is throwaway, a check keeps to its own folder, the NAS override binds the share, and the release file is the base file on throwaway state'

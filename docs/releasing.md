@@ -26,10 +26,11 @@ After 1.0, the number says what an upgrade asks of a self-hoster. The wizard's v
 scripts/release-wizard.sh
 ```
 
-Run it at a terminal, from an up-to-date checkout of master. It takes the maintainer from the version to the published release: the prerequisites, a look at the images in a throwaway stack, the signed tag, the release workflow and the upgrade note.
+Run it at a terminal, from an up-to-date checkout of master. It takes the maintainer from the version to the published release: the prerequisites, the testbed's scenarios on the published images (`tools/media/README.md`, "The testbed"), a look at the images in a throwaway stack, the signed tag, the release workflow and the upgrade note.
 
 - **Answers and overrides** are kept in the release's own public issue, labelled `release-record`.
-- **Stopping is safe.** The next run goes on with the open issue, and asks for another look at the images only when their `sha-` tag no longer points to the ones looked at. Closing that issue gives the release up.
+- **Stopping is safe.** The next run goes on with the open issue, and repeats the scenarios and the look only when the images' `sha-` tag no longer points to the ones that passed. Closing that issue gives the release up.
+- **Scenarios that don't pass** can't be overridden: fix the cause and release the fix's commit.
 - **Before beta.1**, merge the release prep PR (the README badge and `self-hosting.md`'s "No release exists yet" line) and release its merge commit.
 
 CI's `Upgrade` job migrates the newest published release, drafts skipped (`scripts/upgrade-check.sh`).

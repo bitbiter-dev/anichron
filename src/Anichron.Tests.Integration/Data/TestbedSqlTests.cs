@@ -249,8 +249,8 @@ public sealed class TestbedSqlTests(PostgresServer server)
     [Fact]
     public async Task Count_ListsTheUsersAssetsWithTheirMarksAsync()
     {
-        var a = Photo("a.jpg");
-        var database = await DatabaseAsync(a, Photo("b.jpg", softDeleted: true));
+        var (a, b) = (Photo("a.jpg"), Photo("b.jpg", softDeleted: true));
+        var database = await DatabaseAsync(a, b);
         await AddAsync(database, Interaction(a, starred: true, hidden: true));
 
         var row = await RunAsync(database, "mira", "", "count");
@@ -258,13 +258,15 @@ public sealed class TestbedSqlTests(PostgresServer server)
         row.Should().StartWith("1 [");
         using var assets = JsonDocument.Parse(row[2..]);
         assets.RootElement.EnumerateArray().Select(asset => (
+            asset.GetProperty("id").GetGuid(),
             asset.GetProperty("path").GetString(),
+            asset.GetProperty("hash").GetString(),
             asset.GetProperty("deleted").GetBoolean(),
             asset.GetProperty("liked").GetBoolean(),
             asset.GetProperty("starred").GetBoolean(),
             asset.GetProperty("hidden").GetBoolean())).Should().Equal(
-            ("a.jpg", false, false, true, true),
-            ("b.jpg", true, false, false, false));
+            (a.Id, "a.jpg", a.ContentHash, false, false, true, true),
+            (b.Id, "b.jpg", b.ContentHash, true, false, false, false));
     }
 
     [Fact]
