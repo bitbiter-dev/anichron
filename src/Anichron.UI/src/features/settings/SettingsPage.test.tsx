@@ -1385,6 +1385,21 @@ describe('the glass row', () => {
     expect(slider('Blur')).toHaveValue('2');
   });
 
+  it('shows the default from the press on, while the reset is still being saved', async () => {
+    const save = hold();
+    await openGlass();
+    server.use(glassSaves(undefined, save.until));
+
+    await user().click(screen.getByRole('button', { name: 'Reset to default' }));
+
+    expect(slider('Blur')).toHaveValue('2');
+    expect(chrome('--glass-blur')).toBe('2px');
+    expect(chrome('--glass-opacity')).toBe('0.65');
+    save.release();
+    await advance(0);
+    expect(slider('Blur')).toHaveValue('2');
+  });
+
   it('resets a slider still being dragged too', async () => {
     const saved = await openGlass();
 
