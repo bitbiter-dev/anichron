@@ -35,9 +35,9 @@
 #     does not `publish`, the weekly full run passes none, and only ci.yml's
 #     caller without a `pr` passes `keep-red`;
 #   - no workflow, script or C# of the tool but its ArtifactNames.cs spells a
-#     UI mutation artifact's name (incremental, red, pr, run, plan or shard; a file
-#     such as ui-mutation-plan.json is no artifact); the rest take it from
-#     `scripts/tools.sh ui-mutation artifacts`;
+#     UI mutation artifact's name (incremental, red, pr, run, plan or shard; a
+#     file such as ui-mutation-plan.json is no artifact); the rest take it
+#     from `scripts/tools.sh ui-mutation artifacts`;
 #   - every UI file with a `// Stryker disable` directive is named in ADR 0014.
 #
 # Exit 0: all hold. Exit 1: violations, one per line on stdout. Exit 2: the
