@@ -406,7 +406,21 @@ class Checklist(unittest.TestCase):
         scenarios = self.section(self.checklist(), "Scenarios")
         titles = re.findall(r"^### (.+)$", scenarios, re.MULTILINE)
         self.assertEqual([s.title for s in testbed.SCENARIOS], titles)
-        self.assertIn("- [ ] `scripts/testbed.sh move`, then: the subject is on the same day", scenarios)
+        self.assertIn("- [ ] `scripts/testbed.sh move`, then: `moved/subject.jpg` is on its day: the asset of"
+                      " `subject.jpg`, still starred. Work items, mira's crawl: nothing changed.\n", scenarios)
+
+    def test_a_scenarios_row_names_its_further_crawls(self):
+        scenarios = self.section(self.checklist(), "Scenarios")
+        self.assertIn("- [ ] `scripts/testbed.sh swap` and `scripts/testbed.sh crawl`, then: `a.jpg` is", scenarios)
+        self.assertIn("- [ ] `scripts/testbed.sh live-first-mov` and `scripts/testbed.sh crawl` 2 times, then: ", scenarios)
+
+    def test_a_scenario_on_anothers_folder_finds_what_that_one_hid(self):
+        row = next(line for line in self.section(self.checklist(), "Scenarios").splitlines() if "restore`, then" in line)
+        self.assertIn("`IMG_0500.HEIC` is in Removed as Missing: Live with `IMG_0500.MOV`, still hidden.", row)
+
+    def test_a_known_failures_row_names_its_issue(self):
+        self.assertIn("Known failure (#1262): not yet so for `a/IMG_0500.HEIC`, `b/IMG_0500.MOV`.\n",
+                      self.section(self.checklist(), "Scenarios"))
 
     def test_a_scenarios_before_line_says_what_its_command_hides_and_stars(self):
         scenarios = self.section(self.checklist(), "Scenarios")
@@ -443,7 +457,8 @@ class Commands(InRoot):
     def test_scenarios_prints_their_names(self):
         result = self.run_testbed("scenarios")
         self.assertEqual(["move", "copy", "copy-over", "move-over", "edit", "delete", "restore", "restore-elsewhere",
-                          "swap", "live-delete-mov", "live-newer-mov", "incomplete-walk", "incomplete-walk-end"],
+                          "swap", "live-delete-mov", "live-newer-mov", "incomplete-walk", "incomplete-walk-end",
+                          "live-first-mov"],
                          json.loads(result.stdout))
 
     def test_cases_prints_every_case_id_a_scenarios_included(self):
@@ -456,7 +471,7 @@ class Commands(InRoot):
         code = ("import sys\n"
                 "for name in ('PIL', 'pillow_heif', 'numpy', 'drawing'): sys.modules[name] = None\n"
                 "import testbed\n"
-                "for command in ('cases', 'scenarios'):\n"
+                "for command in ('cases', 'scenarios', 'runs'):\n"
                 "    sys.argv = ['testbed.py', command]\n"
                 "    testbed.main()\n")
         result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=TESTBED.parent)
@@ -572,6 +587,56 @@ class Commands(InRoot):
         result = self.run_testbed("scenario", "nope")
         self.assertEqual(2, result.returncode)
         self.assertIn("(choose from 'move', 'copy',", result.stderr)
+
+    def test_the_first_video_comes_back_only_after_a_newer_one(self):
+        self.subjects("live-newer-mov")
+        folder = "mira/features/scenarios/live-newer-mov"
+        before = self.contents(folder)
+        result = self.run_testbed("scenario", "live-first-mov")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("run `scripts/testbed.sh live-newer-mov` first", result.stderr)
+        self.run_testbed("scenario", "live-newer-mov")
+        self.assertEqual(0, self.run_testbed("scenario", "live-first-mov").returncode)
+        self.assertEqual(before, self.contents(folder))
+
+    def test_runs_prints_each_scenarios_date_this_year_and_its_crawls(self):
+        listed = {run["name"]: run for run in json.loads(self.run_testbed("runs").stdout)}
+        self.assertEqual([s.name for s in testbed.SCENARIOS], list(listed))
+        year = datetime.now(UTC).year
+        self.assertEqual({"name": "move", "date": f"{year}-09-10", "crawls": 1}, listed["move"])
+        self.assertEqual((listed["delete"]["date"], 1), (listed["restore"]["date"], listed["restore"]["crawls"]))
+        self.assertEqual((2, 3), (listed["swap"]["crawls"], listed["live-first-mov"]["crawls"]))
+
+    def test_generate_for_the_scenarios_writes_only_their_files(self):
+        self.assertEqual(0, self.run_testbed("generate", "--scenarios").returncode)
+        files = {str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()}
+        self.assertEqual({f.path for c in testbed.cases(UTC) if c.scenario for f in c.files} | {".recipes.json"}, files)
+
+    def judged(self, starred: bool) -> list[str]:
+        folder, crawl = "features/scenarios/move", {
+            "ingested": 0, "failed": 0, "duplicates": {"copiesWithin": 0},
+            "reconciliation": {"softDeleted": 0, "autoRestored": 0, "skippedBecause": None}}
+        asset = {"id": "1", "hash": "A", "hidden": False}
+        lists = {"hidden": [], "removed": [], "unserved": [], "crawl": crawl}
+        first = {"assets": [{**asset, "path": f"{folder}/subject.jpg", "starred": False}], "day": [], **lists}
+        now = {"assets": [{**asset, "path": f"{folder}/moved/subject.jpg", "starred": starred}], "day": [{"id": "1", "livePhotoVideoUrl": None, "proxies": {"thumbnail": "proxies/1/thumbnail"}}],
+               **lists}
+        (self.root / ".check").mkdir(exist_ok=True)
+        for name, content in (("first", first), ("before", first), ("now", now)):
+            (self.root / ".check" / f"{name}.json").write_text(json.dumps(content))
+        result = self.run_testbed("judge", "move")
+        self.assertEqual(0, result.returncode, result.stderr)
+        return result.stdout.splitlines()
+
+    def test_judge_prints_nothing_when_a_scenario_did_what_it_declares(self):
+        self.assertEqual([], self.judged(starred=True))
+
+    def test_judge_prints_each_difference_under_its_scenarios_name(self):
+        self.assertEqual(["move: `moved/subject.jpg` lost its star"], self.judged(starred=False))
+
+    def test_a_mark_names_only_files_its_scenario_declares(self):
+        for scenario in (s for s in testbed.SCENARIOS if s.after.known):
+            self.assertLessEqual(set(scenario.after.known.wrong), {asset.path for asset in scenario.after.files})
 
 
 

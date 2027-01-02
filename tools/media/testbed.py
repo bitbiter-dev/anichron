@@ -1,15 +1,18 @@
 """Writes the testbed library and its checklist from one case table, and runs its scenarios (README.md).
 
-    python testbed.py generate     the library, in place
+    python testbed.py generate [--scenarios]   the library, in place; or only the scenarios' files, without a checklist
     python testbed.py checklist    CHECKLIST.md only
     python testbed.py cases        the cases' ids, as JSON
     python testbed.py scenarios    the scenarios' names, as JSON
     python testbed.py prepare [<name>]   puts a scenario, or every one that has run, back to its subjects; prints as
                                          JSON whether that changed anything, and the paths its Before state hides and stars
     python testbed.py scenario <name>
+    python testbed.py runs         each scenario's name, its date this year and how many crawls it takes, as JSON
+    python testbed.py judge <name> prints how the snapshots .check/{first,before,now}.json differ from what the
+                                   scenario declares, a line each
     python testbed.py stage-video <share>   a new video, the only file in <share>/.incoming/
 
-`cases` and `scenarios` run on a bare Python.
+`cases`, `scenarios`, `runs` and `judge` run on a bare Python.
 """
 
 import argparse
@@ -30,10 +33,14 @@ from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
 
+from expectations import (HIDDEN, NEW, NOWHERE, Asset, Counts, Expectation, KnownFailure, described, judge,
+                          removed)
+
 ROOT = Path(os.environ.get("TESTBED_ROOT", "/testbed"))
 SAMPLES = Path(__file__).parent / "samples"
 STASH = "stash"
 MARKS = ".scenarios"
+SNAPSHOTS = ".check"
 RECIPES = ".recipes.json"
 LIBRARIES = ("mira", "alice")
 STAGED = ".incoming"
@@ -658,7 +665,7 @@ class Scenario:
     name: str
     title: str
     before: str
-    after: str
+    after: Expectation
     subjects: Callable[[str, date, int], list[File]] | None
     act: Callable[[str, date, int], None]
     acts_on: str | None = None
@@ -677,11 +684,25 @@ class Scenario:
                 for does, names in (("hides", self.hides), ("stars", self.stars)) if names]
         return f"Before: {'; '.join([self.before, *done])}."
 
+    def marked(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The folder's first files that are hidden and starred once it has run: a scenario that acts on another's folder
+        finds them as that one left them."""
+        base = next(s for s in SCENARIOS if s.name == (self.acts_on or self.name))
+        return base.hides, base.stars
+
+    def after_line(self) -> str:
+        return described(self.after, *self.marked())
+
+    def commands(self) -> str:
+        more = self.after.crawls - 1
+        times = {0: "", 1: " and `scripts/testbed.sh crawl`"}.get(more, f" and `scripts/testbed.sh crawl` {more} times")
+        return f"`scripts/testbed.sh {self.name}`{times}"
+
     def case(self, day: date, seed: int) -> Case:
         files = self.subjects(self.folder(), day, seed) if self.subjects else []
         return Case(f"scenario-{self.name}", self.title, files, days=[day], scenario=self.name,
                     group=self.acts_on and f"scenario-{self.acts_on}", see=[
-                        self.before_line(), f"`scripts/testbed.sh {self.name}`, then: {self.after}"])
+                        self.before_line(), f"{self.commands()}, then: {self.after_line()}"])
 
 
 def _mv(source: str, target: str) -> None:
@@ -738,6 +759,14 @@ def _newer_mov(folder: str, day: date, seed: int) -> None:
     write(clip(f"{folder}/b/IMG_0500.MOV", 2, "live-newer-mov", "NEWER video", apple_date=apple(at(day, "12:00:00"))))
 
 
+def _first_mov(folder: str, *_) -> None:
+    newer = [f"{folder}/b/{name}" for name in LIVE]
+    if not all((ROOT / path).exists() for path in newer):
+        sys.exit("No newer video to take away: run `scripts/testbed.sh live-newer-mov` first.")
+    _mv(newer[0], f"{folder}/a/{LIVE[0]}")
+    _stash(newer[1])
+
+
 def _lock(folder: str, *_) -> None:
     (ROOT / f"{folder}/locked").chmod(0)
     if (ROOT / f"{folder}/gone.jpg").exists():
@@ -787,51 +816,61 @@ def _restore(*names: str, elsewhere: bool = False) -> Callable[..., None]:
 
 SCENARIOS = [
     Scenario("move", "Scenario: move", "one subject",
-             "the subject is on the same day, still starred: the move kept its id.",
+             Expectation([Asset("moved/subject.jpg", of="subject.jpg")], Counts()),
              _one, lambda f, *_: _mv(f"{f}/subject.jpg", f"{f}/moved/subject.jpg"), stars=("subject.jpg",)),
     Scenario("copy", "Scenario: copy", "one subject",
-             "still one subject; Work items, mira's crawl: `duplicates` lists its 2 paths.",
+             Expectation([Asset("subject.jpg")], Counts(copies=1)),
              _one, lambda f, *_: _cp(f"{f}/subject.jpg", f"{f}/subject copy.jpg")),
     Scenario("copy-over", "Scenario: copy over another file", "a and b",
-             "only a; Removed shows b as Overwritten.",
+             Expectation([Asset("a.jpg"), Asset("b.jpg", removed("Overwritten"))], Counts(soft_deleted=1, copies=1)),
              _two, lambda f, *_: _cp(f"{f}/a.jpg", f"{f}/b.jpg")),
     Scenario("move-over", "Scenario: move over another file", "a and b",
-             "one memory, b, showing a's picture: b's row keeps its id and takes a's content (the path holder"
-             " wins). Removed shows a's old row as Missing.",
+             Expectation([Asset("b.jpg", shows="a.jpg"), Asset("a.jpg", removed("Missing"))],
+                         Counts(soft_deleted=1)),
              _two, lambda f, *_: _mv(f"{f}/a.jpg", f"{f}/b.jpg")),
     Scenario("edit", "Scenario: edit in place", "one subject",
-             "the subject reads EDITED and is still starred: it kept its id.",
+             Expectation([Asset("subject.jpg", shows=NEW)], Counts(ingested=1)),
              _one, _edit, stars=("subject.jpg",)),
     Scenario("delete", "Scenario: delete", "the subject, the Live Photo and an undated .bmp",
-             "the day shows nothing. Removed shows the subject, the Live Photo (one row, its video folded in) and the"
-             " undated .bmp, all Missing; the .bmp displays.",
+             Expectation([Asset("subject.jpg", removed("Missing")),
+                          Asset("IMG_0500.HEIC", removed("Missing"), live="IMG_0500.MOV"),
+                          Asset("undated.bmp", removed("Missing"))], Counts(soft_deleted=4)),
              _deletes, _delete, hides=("subject.jpg", "IMG_0500.HEIC")),
     Scenario("restore", "Scenario: restore at its path", "run `delete`",
-             "the subject is off Removed and still hidden (Hidden page), at its old path.",
+             Expectation([Asset("subject.jpg", HIDDEN),
+                          Asset("IMG_0500.HEIC", removed("Missing"), live="IMG_0500.MOV"),
+                          Asset("undated.bmp", removed("Missing"))], Counts(restored=1)),
              None, _restore("subject.jpg"), acts_on="delete"),
-    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete`",
-             "the Live Photo is off Removed and still hidden, restored from the `restored` folder.",
+    Scenario("restore-elsewhere", "Scenario: restore elsewhere", "run `delete` and `restore`",
+             Expectation([Asset("restored/IMG_0500.HEIC", HIDDEN, of="IMG_0500.HEIC", live="restored/IMG_0500.MOV"),
+                          Asset("subject.jpg", HIDDEN), Asset("undated.bmp", removed("Missing"))], Counts(restored=2)),
              None, _restore(*LIVE, elsewhere=True), acts_on="delete"),
     Scenario("swap", "Scenario: swap two files", "a and b",
-             "both may be on Removed; after `scripts/testbed.sh crawl`, a and b are both back, contents swapped.",
-             _two, _swap),
+             Expectation([Asset("a.jpg", shows="b.jpg"), Asset("b.jpg", shows="a.jpg")], crawls=2), _two, _swap),
     Scenario("live-delete-mov", "Scenario: delete a Live Photo's video", "one Live Photo",
-             "a plain photo with no Live. Removed doesn't list the video: a Live Photo's video stays behind its photo.",
+             Expectation([Asset("IMG_0500.HEIC"), Asset("IMG_0500.MOV", NOWHERE)], Counts(soft_deleted=1)),
              _live, lambda f, *_: _stash(f"{f}/IMG_0500.MOV")),
     Scenario("live-newer-mov", "Scenario: a newer video for a Live Photo", "one Live Photo, \"first video\"",
-             "holding Live plays \"NEWER video\"; Removed shows the first video as Superseded.",
+             Expectation([Asset("b/IMG_0500.HEIC", of="a/IMG_0500.HEIC", live="b/IMG_0500.MOV"),
+                          Asset("a/IMG_0500.MOV", removed("Superseded"), thumbnail=False)], Counts(soft_deleted=1)),
              partial(_live, prefix="a/"), _newer_mov),
-    Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo",
-             "all 3 still shown: the walk was incomplete, so nothing was swept, here or by any other scenario. Work"
-             " items, mira's crawl: `reconciliation` names `IncompleteWalk`. Run `incomplete-walk-end` before any"
-             " other scenario.",
+    Scenario("incomplete-walk", "Scenario: an unreadable folder", "kept and gone, and the locked folder's photo; nothing"
+             " is swept, here or by any other scenario, until `incomplete-walk-end`",
+             Expectation([Asset("kept.jpg"), Asset("gone.jpg"), Asset("locked/inside.jpg")],
+                         Counts(skipped="IncompleteWalk")),
              lambda f, d, s: [still(f"{f}/kept.jpg", s, at(d, "09:00:00"), "incomplete-walk", "kept"),
                               still(f"{f}/gone.jpg", s + 1, at(d, "10:00:00"), "incomplete-walk", "gone"),
                               still(f"{f}/locked/inside.jpg", s + 2, at(d, "11:00:00"), "incomplete-walk", "locked")],
              _lock),
     Scenario("incomplete-walk-end", "Scenario: the folder readable again", "run `incomplete-walk`",
-             "kept and the locked folder's photo are shown; Removed shows \"gone\" as Missing.",
+             Expectation([Asset("kept.jpg"), Asset("locked/inside.jpg"), Asset("gone.jpg", removed("Missing"))],
+                         Counts(soft_deleted=1)),
              None, _end_lock, acts_on="incomplete-walk"),
+    Scenario("live-first-mov", "Scenario: a Live Photo's first video again", "run `live-newer-mov`",
+             Expectation([Asset("a/IMG_0500.HEIC", live="a/IMG_0500.MOV"),
+                          Asset("b/IMG_0500.MOV", removed("Superseded"), of=NEW, thumbnail=False)], crawls=3,
+                         known=KnownFailure(1262, ["a/IMG_0500.HEIC", "b/IMG_0500.MOV"])),
+             None, _first_mov, acts_on="live-newer-mov"),
 ]
 SEEDS = {s.name: 300 + 10 * n for n, s in enumerate(SCENARIOS)}
 
@@ -865,6 +904,19 @@ def prepare_ran(zone: ZoneInfo) -> dict:
 
 def _subjects(zone: ZoneInfo) -> dict[str | None, list[File]]:
     return {c.scenario: c.files for c in cases(zone)}
+
+
+def runs(zone: ZoneInfo) -> list[dict]:
+    year = datetime.now(zone).year
+    days = {c.scenario: c.days[0] for c in cases(zone) if c.scenario}
+    return [{"name": s.name, "date": f"{year}-{days[s.name]:%m-%d}", "crawls": s.after.crawls} for s in SCENARIOS]
+
+
+def judged(name: str) -> list[str]:
+    scenario = next(s for s in SCENARIOS if s.name == name)
+    first, before, now = (json.loads((ROOT / SNAPSHOTS / f"{n}.json").read_text()) for n in ("first", "before", "now"))
+    return [f"{name}: {difference}" for difference in
+            judge(scenario.after, scenario.folder().removeprefix("mira/"), *scenario.marked(), first, before, now)]
 
 
 # --- background --------------------------------------------------------------------------------------------------
@@ -1048,8 +1100,9 @@ def library(table: list[Case]) -> list[File]:
     return [*features, *background(feature_days(table), reserved_days(table)), *alice_background()]
 
 
-def generate(zone: ZoneInfo) -> None:
-    files = library(cases(zone))
+def generate(zone: ZoneInfo, only_scenarios: bool = False) -> None:
+    table = cases(zone)
+    files = [f for case in table if case.scenario for f in case.files] if only_scenarios else library(table)
     paths = [f.path for f in files]
     duplicates = {p for p in paths if paths.count(p) > 1} if len(set(paths)) != len(paths) else set()
     if duplicates:
@@ -1187,22 +1240,26 @@ def _row(case: Case, year: int) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("generate")
+    generated = commands.add_parser("generate")
+    generated.add_argument("--scenarios", action="store_true")
     commands.add_parser("checklist")
     commands.add_parser("cases")
     commands.add_parser("scenarios")
+    commands.add_parser("runs")
     prepared = commands.add_parser("prepare")
     prepared.add_argument("name", nargs="?", choices=[s.name for s in SCENARIOS])
     run = commands.add_parser("scenario")
     run.add_argument("name", choices=[s.name for s in SCENARIOS])
+    judging = commands.add_parser("judge")
+    judging.add_argument("name", choices=[s.name for s in SCENARIOS])
     staged = commands.add_parser("stage-video")
     staged.add_argument("share", type=Path)
     args = parser.parse_args()
     zone = ZoneInfo(os.environ.get("TZ") or "UTC")
 
     if args.command == "generate":
-        generate(zone)
-    if args.command in ("generate", "checklist"):
+        generate(zone, args.scenarios)
+    if args.command == "checklist" or args.command == "generate" and not args.scenarios:
         (ROOT / "CHECKLIST.md").write_text(checklist(zone))
     if args.command == "cases":
         print(json.dumps([c.id for c in cases(zone)]))
@@ -1210,6 +1267,11 @@ def main() -> None:
         print(json.dumps(prepare_named(args.name, zone) if args.name else prepare_ran(zone)))
     if args.command == "scenarios":
         print(json.dumps([s.name for s in SCENARIOS]))
+    if args.command == "runs":
+        print(json.dumps(runs(zone)))
+    if args.command == "judge":
+        for line in judged(args.name):
+            print(line)
     if args.command == "scenario":
         scenario = next(s for s in SCENARIOS if s.name == args.name)
         day = next(c for c in cases(zone) if c.scenario == scenario.name).days[0]
@@ -1217,7 +1279,7 @@ def main() -> None:
         if scenario.folder() not in kept_folders():
             with (ROOT / MARKS).open("a") as marks:
                 marks.write(f"{scenario.folder()}\n")
-        print(f"{scenario.title}: done. After the crawl: {scenario.after}")
+        print(f"{scenario.title}: done. After {scenario.commands()}: {scenario.after_line()}")
         print(f"Look at /day/{datetime.now(zone).year}-{day:%m-%d} ({scenario.folder()}), Removed and Work items.")
     if args.command == "stage-video":
         target = stage_video(args.share, datetime.now(timezone.utc))
