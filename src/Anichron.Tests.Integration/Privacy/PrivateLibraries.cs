@@ -2,6 +2,7 @@ using Anichron.Core;
 using Anichron.Core.Domain;
 using Anichron.Core.Work;
 using Anichron.Testing.Domain;
+using Anichron.Worker.Ingestion.Proxy;
 using Microsoft.EntityFrameworkCore;
 using System.IO.Abstractions.TestingHelpers;
 
@@ -22,7 +23,7 @@ internal enum TraceKind
 internal sealed record Trace(string Name, TraceKind Kind, string Text);
 
 /// <summary>
-/// Mira's library, with every state an asset can be in, beside Noah's single photo and an admin without one, and the
+/// Mira's library, with every state an asset can be in, beside Noah's two photos and an admin without any, and the
 /// proxies of both libraries.
 /// </summary>
 internal sealed class PrivateLibraries
@@ -59,6 +60,7 @@ internal sealed class PrivateLibraries
             asset.PairedAssetId = IdOf("live video");
         });
         Add("noah's", othersConfig, 2020);
+        Add("noah's undated", othersConfig, year: null);
         TraceId("burst", Burst);
         traces.Add(new Trace("failing", TraceKind.FileName, "mira-failing"));
     }
@@ -142,7 +144,7 @@ internal sealed class PrivateLibraries
         await new EfWorkScheduleIntervalRepository(db).InsertMissingAsync(ct);
     }
 
-    /// <summary>Every row that is Mira's or about Mira's library, as text.</summary>
+    /// <summary>Every row that is Mira's or about Mira's library, as text, but the sign-ins anyone may fail in Mira's name.</summary>
     /// <param name="connectionString">The database, as the runtime role.</param>
     /// <param name="ct">Cancels the read.</param>
     public async Task<IReadOnlyList<string>> OwnersRowsAsync(string connectionString, CancellationToken ct)
@@ -166,6 +168,9 @@ internal sealed class PrivateLibraries
                 WHERE "StorageConfigId" IN (SELECT "Id" FROM configs)
             UNION ALL SELECT 'WorkItems ' || to_jsonb(r)::text FROM "WorkItems" r
                 WHERE "RequestedBy" = {Owner} OR "StorageConfigId" IN (SELECT "Id" FROM configs)
+            UNION ALL SELECT 'ProxyOrphans ' || to_jsonb(r)::text FROM "ProxyOrphans" r
+                WHERE "StorageConfigId" IN (SELECT "Id" FROM configs)
+            UNION ALL SELECT 'WorkerPresences ' || to_jsonb(r)::text FROM "WorkerPresences" r WHERE "UserId" = {Owner}
             UNION ALL SELECT 'RefreshTokens ' || to_jsonb(r)::text FROM "RefreshTokens" r WHERE "UserId" = {Owner}
             ORDER BY 1
             """).ToListAsync(ct);
@@ -177,13 +182,13 @@ internal sealed class PrivateLibraries
 
     private void Add(string name, Guid config, int? year, Action<MediaAsset>? change = null, int minute = 0)
     {
-        var file = $"original-{name.Replace(' ', '-')}";
+        var file = $"original-{name.Replace("'", string.Empty, StringComparison.Ordinal).Replace(' ', '-')}.jpg";
         var asset = new MediaAsset
         {
             Id = Guid.NewGuid(),
             StorageConfigId = config,
-            FilePath = $"2020/{file}.jpg",
-            FileName = $"{file}.jpg",
+            FilePath = $"2020/{file}",
+            FileName = file,
             ContentHash = Guid.NewGuid().ToString("N")[..16],
             MediaType = MediaType.Image,
             Captured = year is { } taken ? Recorded.At(new LocalDateTime(taken, day.Month, day.Day, 12, minute)) : null,
@@ -218,7 +223,7 @@ internal sealed class PrivateLibraries
         => asset.MediaType == MediaType.Video ? [ProxyType.WebVideo] : [ProxyType.Thumbnail, ProxyType.FullPreview];
 
     private static string ProxyPathOf(MediaAsset asset, ProxyType type)
-        => $"{asset.ContentHash[..2]}/{asset.StorageConfigId:N}-{asset.ContentHash}/{type}";
+        => $"{new TwoLevelHexShardStrategy().GetDirectory(asset.StorageConfigId, asset.ContentHash)}/{type}";
 
     private void AddWork(DbSet<WorkItem> items)
         => items.AddRange(

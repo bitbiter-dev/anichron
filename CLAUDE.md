@@ -64,8 +64,7 @@ scripts/slots.sh --watch                                 # who holds and waits f
 **Unit or integration?**
 
 - Integration (`Anichron.Tests.Integration`) only for behaviour that needs real PostgreSQL: `ExecuteUpdate`/`ExecuteDelete`, transactions, advisory locks, row locking, constraint and partial-index enforcement.
-- The privacy of every route (`Privacy/`): the API's own host on a migrated database, tried by the owner, another user, an admin and signed out.
-- Two other integration checks: real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster, and what a proxy keeps of its source; and Linux real-filesystem behaviour (`Originals/`, `ProxyDisks/`, `LinuxFact`), how the Worker opens originals and measures the proxy disk.
+- Three other integration checks: the privacy of every route (`Privacy/`); real ffmpeg in the Worker Dockerfile's `base` stage (`Video/`), the colour of a video proxy and poster, and what a proxy keeps of its source; and Linux real-filesystem behaviour (`Originals/`, `ProxyDisks/`, `LinuxFact`), how the Worker opens originals and measures the proxy disk.
 - Everything else is unit, a query's SQL shape included (`ToQueryString()` on `AnichronDbContexts.NpgsqlModel()`).
 - Each integration test gets its own database: `CreateMigratedDatabaseAsync` (migrated, connected as the hosts' runtime role) or `CreateDatabaseAsync` (empty, as the owner). Only a test of the migration or the role takes `CreateMigratedDatabaseAsOwnerAsync`.
 - Members covered only there keep their `// Stryker disable all` and ADR 0005 row.

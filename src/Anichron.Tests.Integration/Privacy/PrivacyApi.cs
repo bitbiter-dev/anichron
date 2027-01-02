@@ -19,7 +19,7 @@ internal enum OwnersRows
 {
     Untouched = 0,
 
-    /// <summary>Every write that succeeds changes them, so the same request by someone else is a real attempt.</summary>
+    /// <summary>Every write that succeeds changes them.</summary>
     ChangedByEveryWrite = 1,
     NotCompared = 2,
 }
@@ -74,21 +74,13 @@ internal sealed class PrivacyApi : IAsyncDisposable
         {
             using var response = await SendAsync(attempt, caller, ct);
             var answer = $"{response.Headers}{response.Content.Headers}{await BodyAsync(response, ct)}";
-            var traces = Libraries.TracesIn(answer);
-            var sees = traces.Select(trace => trace.Name).Distinct().Order(StringComparer.Ordinal);
-            var want = expected(attempt);
             var after = await Libraries.OwnersRowsAsync(connectionString, ct);
             var changed = !before.SequenceEqual(after);
             var mustChange = rows == OwnersRows.ChangedByEveryWrite && attempt.Method != HttpMethod.Get && response.IsSuccessStatusCode;
 
-            if (response.StatusCode != want.Status)
-                problems.Add($"{attempt.Route} ({attempt.Path}): {response.StatusCode}, not {want.Status}");
-            if (!sees.SequenceEqual(want.Sees.Order(StringComparer.Ordinal)))
-                problems.Add($"{attempt.Route} ({attempt.Path}): sees [{string.Join(", ", sees)}], not [{string.Join(", ", want.Sees)}]");
-            if (!answer.Contains(want.Holds, StringComparison.Ordinal))
-                problems.Add($"{attempt.Route} ({attempt.Path}): lacks {want.Holds}");
-            if (caller == Libraries.Admin && traces.Any(trace => trace.Kind != TraceKind.Hash))
-                problems.Add($"{attempt.Route} ({attempt.Path}): shows an admin more than a hash (ADR 0033)");
+            if (response.StatusCode != expected(attempt).Status)
+                problems.Add($"{attempt.Route} ({attempt.Path}): {response.StatusCode}, not {expected(attempt).Status}");
+            problems.AddRange(ProblemsOf(answer, expected(attempt), caller).Select(problem => $"{attempt.Route} ({attempt.Path}): {problem}"));
             if (rows != OwnersRows.NotCompared && changed != mustChange)
                 problems.Add($"{attempt.Route} ({attempt.Path}): {(changed ? "changed" : "did not change")} the owner's rows");
             before = after;
@@ -98,6 +90,18 @@ internal sealed class PrivacyApi : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => host.DisposeAsync();
+
+    private IEnumerable<string> ProblemsOf(string answer, Answer expected, Guid? caller)
+    {
+        var traces = Libraries.TracesIn(answer);
+        var sees = traces.Select(trace => trace.Name).Distinct().Order(StringComparer.Ordinal).ToList();
+        if (!sees.SequenceEqual(expected.Sees.Order(StringComparer.Ordinal)))
+            yield return $"sees [{string.Join(", ", sees)}], not [{string.Join(", ", expected.Sees)}]";
+        foreach (var missing in expected.Holds.Where(text => !answer.Contains(text, StringComparison.Ordinal)))
+            yield return $"lacks {missing}";
+        if (caller == Libraries.Admin && traces.Any(trace => trace.Kind != TraceKind.Hash))
+            yield return "shows an admin more than a hash (ADR 0033)";
+    }
 
     private async Task<HttpResponseMessage> SendAsync(RouteAttempt attempt, Guid? caller, CancellationToken ct)
     {
@@ -123,7 +127,7 @@ internal sealed class PrivacyApi : IAsyncDisposable
             ? await EveryWorkItemEventAsync(response, ct).WaitAsync(Timeline.DefaultSilenceLimit, ct)
             : await response.Content.ReadAsStringAsync(ct);
 
-    /// <summary>The stream never ends, so it is read until it has sent an event per stored item.</summary>
+    /// <summary>Reads the stream up to one event per stored item.</summary>
     /// <param name="response">The stream's response.</param>
     /// <param name="ct">Cancels the read.</param>
     private async Task<string> EveryWorkItemEventAsync(HttpResponseMessage response, CancellationToken ct)

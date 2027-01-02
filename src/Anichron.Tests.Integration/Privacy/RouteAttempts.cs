@@ -8,8 +8,8 @@ namespace Anichron.Tests.Integration.Privacy;
 /// <param name="Sees">Exactly the assets and bursts the answer gives away.</param>
 internal sealed record Answer(HttpStatusCode Status, params string[] Sees)
 {
-    /// <summary>A text the answer holds, so an empty one is not taken for a private one.</summary>
-    public string Holds { get; init; } = string.Empty;
+    /// <summary>Texts the answer holds.</summary>
+    public IReadOnlyList<string> Holds { get; init; } = [];
 }
 
 /// <summary>One request, aimed at Mira's data wherever the route takes an id, and what each caller gets.</summary>
@@ -29,8 +29,7 @@ internal sealed record RouteAttempt(string Route, string Path)
 internal static class RouteAttempts
 {
     /// <summary>
-    /// Every route, reads before the writes that change what they answer. A new route goes here: a user's in
-    /// <see cref="UserRoutes"/>, an admin's in <see cref="AdminRoutes"/>.
+    /// Every route, reads before the writes that change what they answer.
     /// </summary>
     /// <param name="libraries">The seeded libraries.</param>
     public static IReadOnlyList<RouteAttempt> All(PrivateLibraries libraries)
@@ -60,18 +59,25 @@ internal static class RouteAttempts
             ForUsers("GET /api/v1/users/me", "users/me", HttpStatusCode.OK),
             ForUsers("GET /api/v1/flashbacks/on-this-day", "flashbacks/on-this-day?date=2026-07-04", HttpStatusCode.OK) with
             {
-                Owner = new(HttpStatusCode.OK, "beach", "burst", "burst cover", "live photo", "live video") { Holds = "\"seen\":true" },
-                Other = new(HttpStatusCode.OK, "noah's") { Holds = "\"seen\":false" },
-                Admin = new(HttpStatusCode.OK) { Holds = "\"seen\":false" },
+                Owner = new(HttpStatusCode.OK, "beach", "burst", "burst cover", "live photo", "live video") { Holds = ["\"seen\":true", "\"starred\":true"] },
+                Other = new(HttpStatusCode.OK, "noah's") { Holds = ["\"seen\":false"] },
+                Admin = new(HttpStatusCode.OK) { Holds = ["\"seen\":false"] },
             },
             ForUsers("GET /api/v1/flashbacks/days", "flashbacks/days?before=2026-07-05&since=2026-07-01&limit=7", HttpStatusCode.OK) with
             {
-                Owner = new(HttpStatusCode.OK, "live photo", "live video") { Holds = "\"seen\":true" },
-                Other = new(HttpStatusCode.OK, "noah's") { Holds = "\"seen\":false" },
+                Owner = new(HttpStatusCode.OK, "live photo", "live video") { Holds = ["\"seen\":true"] },
+                Other = new(HttpStatusCode.OK, "noah's") { Holds = ["\"seen\":false"] },
             },
-            ForUsers("GET /api/v1/library", "library", HttpStatusCode.OK, "hidden", "removed", "undated"),
+            ForUsers("GET /api/v1/library", "library", HttpStatusCode.OK) with
+            {
+                Owner = new(HttpStatusCode.OK, "hidden", "removed", "undated") { Holds = ["\"new\":true},\"undated\":", "\"new\":false}}"] },
+                Other = new(HttpStatusCode.OK, "noah's undated") { Holds = ["\"new\":false},\"undated\":", "\"new\":true}}"] },
+            },
             ForUsers("GET /api/v1/assets/hidden", "assets/hidden", HttpStatusCode.OK, "hidden"),
-            ForUsers("GET /api/v1/assets/undated", "assets/undated", HttpStatusCode.OK, "undated"),
+            ForUsers("GET /api/v1/assets/undated", "assets/undated", HttpStatusCode.OK, "undated") with
+            {
+                Other = new(HttpStatusCode.OK, "noah's undated"),
+            },
             ForUsers("GET /api/v1/assets/soft-deleted", "assets/soft-deleted", HttpStatusCode.OK, "removed"),
             ForOwner("GET /api/v1/bursts/{burstId:guid}/assets", $"bursts/{libraries.Burst}/assets", "burst", "burst cover", "burst second"),
             Proxy(libraries, "beach", "thumbnail"),
@@ -89,7 +95,7 @@ internal static class RouteAttempts
             {
                 Body = new { assetIds = libraries.AssetIds, hidden = true },
                 Owner = new(HttpStatusCode.OK, "beach", "burst cover", "burst second", "hidden", "live photo", "live video", "undated"),
-                Other = new(HttpStatusCode.OK, "noah's"),
+                Other = new(HttpStatusCode.OK, "noah's", "noah's undated"),
             },
             ForUsers("POST /api/v1/assets/purges", "assets/purges", HttpStatusCode.Accepted, "removed") with
             {
@@ -124,7 +130,7 @@ internal static class RouteAttempts
             ForAdmin("GET /api/v1/admin/storage-configs", "admin/storage-configs", AboutOwner()),
             ForAdmin("GET /api/v1/admin/work-items", "admin/work-items?group=Finished", AboutOwner()),
             ForAdmin("GET /api/v1/admin/work-items/events", "admin/work-items/events", AboutOwner()),
-            ForAdmin("GET /api/v1/admin/work-items/counts", "admin/work-items/counts", new(HttpStatusCode.OK) { Holds = "\"finished\":2" }),
+            ForAdmin("GET /api/v1/admin/work-items/counts", "admin/work-items/counts", new(HttpStatusCode.OK) { Holds = ["\"finished\":2"] }),
             ForAdmin("GET /api/v1/admin/work-items/{workItemId:guid}", $"admin/work-items/{libraries.Purge}", AboutOwner()),
             ForAdmin("GET /api/v1/admin/workers", "admin/workers", AboutOwner()),
             ForAdmin("GET /api/v1/admin/work-schedules", "admin/work-schedules", AboutOwner()),
@@ -157,7 +163,7 @@ internal static class RouteAttempts
         ];
     }
 
-    private static Answer AboutOwner(HttpStatusCode status = HttpStatusCode.OK) => new(status) { Holds = PrivateLibraries.OwnerName };
+    private static Answer AboutOwner(HttpStatusCode status = HttpStatusCode.OK) => new(status) { Holds = [PrivateLibraries.OwnerName] };
 
     private static RouteAttempt Open(string route, string path, HttpStatusCode status, object? body = null)
         => new(route, path) { Body = body, Owner = new(status), Other = new(status), Admin = new(status), SignedOut = new(status) };
