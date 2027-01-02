@@ -23,6 +23,7 @@ public sealed class E2EStackTests : IAsyncLifetime
     private const string port = $"{compose} port anichron-tls 8443";
     private const string others = "docker compose ls --all --format json";
     private const string logs = $"until it stops: {compose} logs --no-color";
+    private const string judge = "until it stops: scripts/stack-errors.sh e2e -f src/docker-compose.e2e.yml";
     private const string tests = "playwright";
 
     private VerifyScene scene = null!;
@@ -52,7 +53,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e", "e2e/hide.spec.ts", "--", "--project", "firefox-phone")).Should().Be(0);
 
-        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, "playwright ../e2e/hide.spec.ts --project firefox-phone", down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, "playwright ../e2e/hide.spec.ts --project firefox-phone", judge, down, untag);
         File.Exists(LogsFile).Should().BeFalse();
     }
 
@@ -70,6 +71,7 @@ public sealed class E2EStackTests : IAsyncLifetime
         };
         var ran = scene.Ran.Zip(scene.Environments).ToLookup(run => run.First, run => run.Second);
         ran[Under(up)].Should().ContainSingle().Which.Should().BeEquivalentTo(names);
+        ran[Under(judge)].Should().ContainSingle().Which.Should().BeEquivalentTo(names);
         ran[Under(down)].Should().HaveCount(2).And.AllSatisfy(given => given.Should().BeEquivalentTo(names));
         ran[Under(tests)].Should().ContainSingle().Which.Should().BeEquivalentTo(new Dictionary<string, string>(names) { ["E2E_BASE_URL"] = "https://localhost:32768" });
     }
@@ -109,6 +111,7 @@ public sealed class E2EStackTests : IAsyncLifetime
             verify: building anichron-worker:<stack>
             verify: starting the stack <stack>
             verify: running on https://localhost:32768
+            verify: looking for errors in the stack's logs
             verify: removing the stack <stack>
 
             """);
@@ -158,14 +161,30 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(5);
 
-        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, logs, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, judge, logs, down, untag);
         File.Exists(LogsFile).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(5, 5)]
+    public async Task AnErrorInTheStacksLogs_IsPrinted_FailsARunThatPassed_AndLeavesTheLogs(int tested, int exitCode)
+    {
+        scene.Answers[tests] = Fails(tested, "");
+        scene.Answers[judge] = Fails(1, "anichron-worker: fail: Mira.Scheduler[0]\n");
+
+        (await scene.VerifyAsync("e2e")).Should().Be(exitCode);
+
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, judge, logs, down, untag);
+        File.Exists(LogsFile).Should().BeTrue();
+        scene.Log.ToString().Should().Contain("verify: looking for errors in the stack's logs failed, exit 1:\nverify: anichron-worker: fail: Mira.Scheduler[0]\n");
     }
 
     [Theory]
     [InlineData(buildWorker)]
     [InlineData(up)]
     [InlineData(tests)]
+    [InlineData(judge)]
     public async Task AStop_StillRemovesTheStack_InsideTheLocks(string at)
     {
         scene.Answers[at] = scene.Interrupted;
@@ -186,7 +205,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(0);
 
-        scene.Ran.TakeLast(5).Should().Equal(Under(tests), Under(down), Under(untag), Under(down), Under(untag));
+        scene.Ran.TakeLast(5).Should().Equal(Under(judge), Under(down), Under(untag), Under(down), Under(untag));
         scene.Log.ToString().Should().Contain($"verify: removing the stack {scene.Stack} again\n");
     }
 
@@ -300,7 +319,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(0);
 
-        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, judge, down, untag);
         scene.Log.ToString().Should().Contain("verify: listing the stacks of other checkouts failed, exit 1:\nverify: unknown flag\n")
             .And.NotContain("cannot read the list");
     }
@@ -317,7 +336,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(0);
 
-        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, judge, down, untag);
         scene.Log.ToString().Should().Contain("verify: cannot read the list of other checkouts' stacks: ");
     }
 
@@ -330,7 +349,7 @@ public sealed class E2EStackTests : IAsyncLifetime
 
         (await scene.VerifyAsync("e2e")).Should().Be(0);
 
-        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, down, untag);
+        ShouldHaveRun(down, untag, others, buildApi, buildWorker, up, port, tests, judge, down, untag);
     }
 
     [Fact]
