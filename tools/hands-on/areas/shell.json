@@ -115,7 +115,7 @@
       "refs": ["#969", "#988"],
       "checks": [
         { "id": "shell.toast-undo", "see": "Undo is in the text colour, underlined." },
-        { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too." }
+        { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too.", "refs": ["#969", "#988", "#1530"] }
       ]
     },
     {

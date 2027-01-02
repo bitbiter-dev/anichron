@@ -9,7 +9,7 @@
   "steps": [
     {
       "do": "Open the `burst-live` case's day and compare its burst's pill with its Live Photo's.",
-      "refs": ["#756", "#964", "#972", "#1370"],
+      "refs": ["#756", "#964", "#972", "#1370", "#1530"],
       "checks": [
         { "id": "bursts.burst-pill-look", "see": "The burst's pill looks like the Live pill." }
       ]
