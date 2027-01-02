@@ -8,10 +8,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Anichron.API.Tests.Unit\Infrastructure\ApiWebHost.cs" Link="Privacy\ApiWebHost.cs" />
     <Compile Include="..\Anichron.Worker.Tests.Unit\TestDoubles\IngestionParts.cs" Link="Ingestion\IngestionParts.cs" />
     <Compile Include="..\Anichron.Worker.Tests.Unit\TestDoubles\ProxySpaces.cs" Link="Ingestion\ProxySpaces.cs" />
   </ItemGroup>
