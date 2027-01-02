@@ -16,7 +16,7 @@ export type { Glass };
 export type GlassChoice = ReturnType<typeof createGlassChoice>;
 
 export function glassDefault(): Glass {
-  return { blur: 10, opacity: 0.3 };
+  return { blur: 2, opacity: 0.65 };
 }
 
 export function blurRange() {
@@ -32,39 +32,60 @@ export function opacityRange() {
   };
 }
 
-export function applyGlass({ blur, opacity }: Glass) {
+function setGlass(name: 'glass' | 'glass-default', { blur, opacity }: Glass) {
   const { style } = document.documentElement;
-  style.setProperty('--glass-blur', `${String(blur)}px`);
-  style.setProperty('--glass-opacity', String(opacity));
+  style.setProperty(`--${name}-blur`, `${String(blur)}px`);
+  style.setProperty(`--${name}-opacity`, String(opacity));
+}
+
+export function applyGlassDefault() {
+  setGlass('glass-default', glassDefault());
+}
+
+export function applyGlass(glass: Glass) {
+  setGlass('glass', glass);
 }
 
 export function createGlassChoice({ session }: { session: Session }, settings: Settings) {
   const unset = glassDefault();
   const changes = createChanges();
-  let previewing: Glass | null = null;
-  const show = (glass: Glass | null) => {
-    previewing = glass;
-    changes.notify();
-  };
+  const previews = new Map<keyof Glass, number>();
+  let saving: Glass | null = null;
   const saved = () => session.user()?.glass ?? null;
-  const applied = () => previewing ?? saved() ?? unset;
+  const chosen = () => saving ?? saved() ?? unset;
+  const applied = (): Glass => ({ ...chosen(), ...Object.fromEntries(previews) });
   const subscribe = (listener: () => void) => {
     const stops = [changes.subscribe(listener), session.onChange(listener)];
     return () => {
       for (const stop of stops) stop();
     };
   };
+  const choose = async (glass: Glass | null) => {
+    const choice = glass ?? unset;
+    saving = choice;
+    changes.notify();
+    await settings.choose('glass', glass, 'settings.glass.notSaved');
+    if (saving !== choice) return;
+    saving = null;
+    changes.notify();
+  };
   return {
-    saved,
     applied,
-    preview: (glass: Glass) => {
-      show(glass);
+    preview: (part: keyof Glass, value: number) => {
+      previews.set(part, value);
+      changes.notify();
     },
-    choose: async (glass: Glass | null) => {
-      const chosen = glass ?? unset;
-      show(chosen);
-      await settings.choose('glass', glass, 'settings.glass.notSaved');
-      if (previewing === chosen) show(null);
+    cancelPreview: (part: keyof Glass) => {
+      previews.delete(part);
+      changes.notify();
+    },
+    choose: (part: keyof Glass, value: number) => {
+      previews.delete(part);
+      return choose({ ...chosen(), [part]: value });
+    },
+    reset: () => {
+      previews.clear();
+      return choose(null);
     },
     subscribe,
     watch: () =>

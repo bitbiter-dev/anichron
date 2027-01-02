@@ -5,11 +5,12 @@
       "paths": [
         "^scripts/[a-z-]*guard[a-z-]*(\\.test)?\\.sh$",
         "^scripts/(ui-)?(mutation|stryker)-[a-z-]+(\\.test)?\\.(sh|mjs)$",
-        "^scripts/(actionlint|dod|dod-reviewer-bash|command-words|graph|graph-hint|ci-gate|changed-areas|state-labels|merge-review|lfs-pointers|tool-versions|node-pins|land|with-lock|processes|tools-build|hands-on|testbed|testbed-nas|migrate-passphrase|first-sign-in|upgrade-check|worker-user-check|doc-commands|release|release-images|release-signature|release-stack|release-version|release-wizard|published-images|image-digest|keep-published|browser-support|derive|tools|tested-on-pr|script-tests|test-lib|full-run-report|publish-badges|assemble-pages|arch-review|arch-review-due|issue-readiness|mark-ready|next-work|slots|verify)(\\.test)?\\.sh$",
-        "^scripts/(\\.shellcheckrc$|mutation-viewer\\.html$|verification\\.json$|fixtures/|testbed-sql/)",
+        "^scripts/(actionlint|dod|dod-reviewer-bash|command-words|graph|graph-hint|ci-gate|changed-areas|state-labels|merge-review|lfs-pointers|tool-versions|node-pins|land|with-lock|processes|tools-build|hands-on|testbed|testbed-check|testbed-nas|migrate-passphrase|first-sign-in|upgrade-check|worker-user-check|stack-errors|doc-commands|release|release-images|release-signature|release-stack|release-version|release-wizard|published-images|image-digest|keep-published|browser-support|derive|tools|tested-on-pr|script-tests|test-lib|full-run-report|publish-badges|assemble-pages|arch-review|arch-review-due|issue-readiness|mark-ready|next-work|slots|verify)(\\.test)?\\.sh$",
+        "^scripts/(\\.shellcheckrc$|mutation-viewer\\.html$|verification\\.json$|stack-errors\\.json$|fixtures/|testbed-sql/)",
         "^\\.claude/(agents/dod-reviewer\\.md|docs/definition-of-done\\.md|docs/dod-triggers\\.json)$",
         "^\\.github/(workflows|actions)/",
         "^\\.husky/",
+        "^tools/media/expectations\\.py$",
         "^src/(\\.editorconfig|Directory\\.Build\\.(props|targets)|stryker-config\\.json)$",
         "^src/Anichron\\.Tools(\\.Tests\\.Unit)?/",
         "^src/Anichron\\.Architecture\\.Tests\\.Unit/",
@@ -81,7 +82,7 @@
       "area": "gate",
       "inArea": true,
       "paths": ["ApiDocumentTests\\.cs$"],
-      "lines": [{ "pattern": "architecture-exceptions|Stryker disable all" }]
+      "lines": [{ "pattern": "architecture-exceptions|Stryker disable all|IsMutationTarget|IsMutatedWeeklyOnly" }]
     },
     "equivalent-only": {
       "area": "gate",

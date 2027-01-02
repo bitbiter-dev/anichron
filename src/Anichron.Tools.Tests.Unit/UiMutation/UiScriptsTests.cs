@@ -80,7 +80,7 @@ public sealed class UiScriptsTests
 
             fileName.Should().Be("dotnet");
             arguments.Should().Equal(
-                HeavyLockTests.Tools, "heavy-turn", "short", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
+                HeavyLockTests.Tools, "heavy-turn", "short", "ui-mutation: stryker run --mutate src/a b.ts", "sh", "-c", "rm -rf \"$1\" && shift && exec \"$@\"", "sh", sandboxes, "pnpm", "exec", "stryker", "run", "--mutate", "src/a b.ts");
             directory.Should().Be(checkout.Ui);
             environment.Should().Equal(new Dictionary<string, string> { ["ANICHRON_SHUFFLE_SEED"] = "1234567" });
             streamedTo.Should().BeSameAs(output);

@@ -7,6 +7,7 @@ interface Held {
   x: number;
   y: number;
   percent: number;
+  value: number;
   width: number;
   dragging: boolean;
 }
@@ -15,22 +16,43 @@ function keepFromReactAria(event: SyntheticEvent) {
   event.stopPropagation();
 }
 
-export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement | null>) {
+interface Ends {
+  onChangeEnd: (value: number) => void;
+  onChangeCancel: (value: number) => void;
+}
+
+export function useCancellableEnd({ onChangeEnd, onChangeCancel }: Ends) {
+  const cancelling = useRef(false);
+  return {
+    onChangeEnd: (value: number) => {
+      if (!cancelling.current) onChangeEnd(value);
+    },
+    cancelDrag: (state: SliderState, value: number) => {
+      cancelling.current = true;
+      state.setThumbDragging(0, false);
+      cancelling.current = false;
+      onChangeCancel(value);
+    },
+  };
+}
+
+export type CancelDrag = ReturnType<typeof useCancellableEnd>['cancelDrag'];
+
+export function useThumbDrag(
+  state: SliderState,
+  trackRef: RefObject<HTMLElement | null>,
+  cancelDrag: CancelDrag,
+) {
   const held = useRef<Held>(undefined);
 
   const heldBy = (event: PointerEvent) =>
     held.current?.pointerId === event.pointerId ? held.current : undefined;
 
-  function release() {
-    held.current = undefined;
-    state.setThumbDragging(0, false);
-  }
-
   function undo(event: PointerEvent) {
     const last = heldBy(event);
     if (!last) return;
-    state.setThumbPercent(0, last.percent);
-    release();
+    held.current = undefined;
+    cancelDrag(state, last.value);
   }
 
   return {
@@ -49,6 +71,7 @@ export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement
         x: event.clientX,
         y: event.clientY,
         percent: state.getThumbPercent(0),
+        value: state.getThumbValue(0),
         width: (trackRef.current as HTMLElement).getBoundingClientRect().width,
         dragging: false,
       };
@@ -68,7 +91,8 @@ export function useThumbDrag(state: SliderState, trackRef: RefObject<HTMLElement
     },
     onPointerUp: (event: PointerEvent) => {
       if (!heldBy(event)) return;
-      release();
+      held.current = undefined;
+      state.setThumbDragging(0, false);
       state.setFocusedThumb(0);
     },
     onPointerCancel: undo,

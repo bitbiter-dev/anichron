@@ -150,7 +150,7 @@ Every agent objects when it believes the requirement, design or spec is wrong fo
 
 ## Weakening a gate
 
-A gate is a check that fails a PR: a guard script, a lint, analyzer or architecture rule, a pinned test (`ApiDocumentTests`, `lint/guards.test.ts`), a mutation threshold, and the Definition of Done with its trigger table and what reviews against them (the `Dod` tool, the `dod-reviewer`'s definition and its hook).
+A gate is a check that fails a PR: a guard script, a lint, analyzer or architecture rule, a pinned test (`ApiDocumentTests`, `lint/guards.test.ts`), a mutation threshold or which projects every PR mutates, and the Definition of Done with its trigger table and what reviews against them (the `Dod` tool, the `dod-reviewer`'s definition and its hook).
 
 - A PR weakens a gate (removes a check, widens an exemption or allowlist, loosens a pattern or a limit) only when its issue or design note asks for it. Otherwise it objects (above).
 - A PR that moves a check from one gate to another shows that the new gate fails on what the old one failed on.

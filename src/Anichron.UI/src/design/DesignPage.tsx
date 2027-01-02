@@ -808,6 +808,7 @@ function Components({ theme }: { theme: Theme }) {
             isDisabled
             onChange={nothing}
             onChangeEnd={nothing}
+            onChangeCancel={nothing}
           />
         </State>
       </States>
@@ -827,7 +828,7 @@ function Components({ theme }: { theme: Theme }) {
           <TemporaryPasswordDemo />
         </State>
         <State name="at the bottom, the account sheet">
-          <AccountButton show={nothing} />
+          <AccountButton />
         </State>
       </States>
       <States title="Action bar">
@@ -1034,7 +1035,15 @@ function opacitySlider() {
 
 function SliderDemo() {
   const [value, setValue] = useState(10);
-  return <Slider {...blurSlider()} value={value} onChange={setValue} onChangeEnd={nothing} />;
+  return (
+    <Slider
+      {...blurSlider()}
+      value={value}
+      onChange={setValue}
+      onChangeEnd={nothing}
+      onChangeCancel={setValue}
+    />
+  );
 }
 
 function GlassDemo() {
@@ -1043,24 +1052,28 @@ function GlassDemo() {
     setGlass(next);
     applyGlass(next);
   };
+  const chooseBlur = (blur: number) => {
+    choose({ ...glass, blur });
+  };
+  const chooseOpacity = (opacity: number) => {
+    choose({ ...glass, opacity });
+  };
   return (
     <div className="flex w-full flex-col gap-3">
       <GlassPreview />
       <Slider
         {...blurSlider()}
         value={glass.blur}
-        onChange={(blur) => {
-          choose({ ...glass, blur });
-        }}
+        onChange={chooseBlur}
         onChangeEnd={nothing}
+        onChangeCancel={chooseBlur}
       />
       <Slider
         {...opacitySlider()}
         value={glass.opacity}
-        onChange={(opacity) => {
-          choose({ ...glass, opacity });
-        }}
+        onChange={chooseOpacity}
         onChangeEnd={nothing}
+        onChangeCancel={chooseOpacity}
       />
     </div>
   );

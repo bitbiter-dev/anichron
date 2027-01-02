@@ -91,21 +91,21 @@
       ]
     },
     {
-      "do": "Bounce Home's scroll at the top and at the bottom.",
+      "do": "Pull Home past its top, then past its bottom.",
       "devices": ["iphone-safari", "iphone-app"],
       "refs": ["#500"],
       "blocking": false,
       "checks": [
-        { "id": "shell.bounce", "see": "The bottom bar doesn't flicker." }
+        { "id": "shell.bounce", "see": "The page stops at its ends without bouncing, and the bottom bar stays in place." }
       ]
     },
     {
       "do": "Scroll Home so pictures pass under the bottom bar.",
       "devices": ["iphone-safari", "iphone-app", "android-chrome"],
-      "refs": ["#969", "#1006"],
+      "refs": ["#969", "#1006", "#1530"],
       "checks": [
-        { "id": "shell.glass-blurs", "see": "In light, they show through the bar, blurred, and its top edge is lit." },
-        { "id": "shell.glass-blurs-dark", "see": "They show through the bar, blurred, and its top edge is lit.", "needs": "dark" }
+        { "id": "shell.glass-blurs", "see": "In light, their shapes stay recognisable through the bar, its tint is white, and a thin crisp edge sets it off." },
+        { "id": "shell.glass-blurs-dark", "see": "Their shapes stay recognisable through the bar, its tint is dark, and a thin crisp edge sets it off.", "needs": "dark" }
       ]
     },
     {
@@ -161,7 +161,25 @@
       "refs": ["#500"],
       "checks": [
         { "id": "shell.safe-area-bottom", "see": "The bottom bar sits above the home indicator or Android's gesture bar." },
-        { "id": "shell.safe-area-top", "see": "The top bar clears the notch, Dynamic Island or status bar." }
+        { "id": "shell.home-strip", "see": "A plain strip stays behind the status bar, and no picture runs under the clock.", "refs": ["#1528"] }
+      ]
+    },
+    {
+      "do": "Open Change password in the installed app.",
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#500", "#1528"],
+      "checks": [
+        { "id": "shell.safe-area-top", "see": "The top bar's title clears the notch, Dynamic Island or status bar." }
+      ]
+    },
+    {
+      "do": "Open Hidden in the installed app, scroll down, then tap Select.",
+      "setup": [["hide", "mira", "25"]],
+      "devices": ["iphone-app", "android-app"],
+      "refs": ["#1528"],
+      "checks": [
+        { "id": "shell.status-strip", "see": "A plain strip stays behind the status bar, and no picture runs under the clock." },
+        { "id": "shell.status-strip-select", "see": "Select all and Cancel sit right below that strip, with nothing glassy above or behind them." }
       ]
     },
     {

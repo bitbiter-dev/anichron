@@ -8,15 +8,11 @@ import { pillActionStyles } from '../shared/ui/PillAction';
 import { slotButton } from '../shared/ui/ReturnButton';
 import { RouteLink } from '../shared/ui/RouteLink';
 
-export function AccountButton({ show }: { show: () => void }) {
+export function AccountButton() {
   const { t } = useTranslation();
   return (
     <DialogTrigger>
-      <Button
-        aria-label={t('settings.account')}
-        onFocus={show}
-        className={(state) => slotButton(state)}
-      >
+      <Button aria-label={t('settings.account')} className={(state) => slotButton(state)}>
         <UserRound aria-hidden className={barIcon} />
       </Button>
       <AccountDialog />

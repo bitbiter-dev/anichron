@@ -134,6 +134,8 @@ internal sealed class Wizard
         if (keys.Count == 0)
             throw new ToolStopException($"this machine has none of the keys that may sign this commit: {signedTag.NoKey}. Close {release.Url} to give the release up");
         var images = await new Prerequisites(prompts, seams).CheckAsync(release, ct);
+        if (release.Record.Scenarios?.Digests != images.Digests)
+            await ScenariosAsync(release, images, ct);
         if (release.Record.Stack?.Digests != images.Digests)
         {
             if (release.Record.Stack is not null)
@@ -146,6 +148,14 @@ internal sealed class Wizard
         if (await seams.GitHub.RunAsync(release.Record.Tag, ct) is { } earlier)
             await release.KeepAsync(release.Record with { EarlierRun = earlier.DatabaseId }, ct);
         await signedTag.PushAsync(release.Record, keys, ct);
+    }
+
+    private async Task ScenariosAsync(ReleaseIssue release, PublishedImages images, CancellationToken ct)
+    {
+        await prompts.SayAsync($"Running the testbed's scenarios on the images {images.Tag}. This takes a few minutes.\n");
+        if (!await seams.Scripts.CheckScenariosAsync(images, ct))
+            throw new ToolStopException($"the testbed's scenarios didn't pass on the images {images.Tag} (above). Solve that and run this again, or close {release.Url} to give the release up");
+        await release.KeepAsync(release.Record with { Scenarios = new ScenarioPass(seams.Clock.GetUtcNow(), images.Digests) }, ct);
     }
 
     private static async Task FailAsync(ReleaseIssue release, CancellationToken ct)

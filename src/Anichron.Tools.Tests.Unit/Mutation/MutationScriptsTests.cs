@@ -13,9 +13,13 @@ public sealed class MutationScriptsTests
     [Fact]
     public async Task TheTargets_AreTheProjectsTheirScriptListsForSrc()
     {
-        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok("App/App.csproj\n\nOther/Other.csproj\n"));
+        var runner = new ScriptedRunner(_ => ScriptedRunner.Ok(
+            "target App/App.csproj\nopted-out Lib/Lib.csproj\ntarget Other/Other.csproj\nweekly Tooling/Tooling.csproj\n"));
 
-        (await new MutationScripts(runner).TargetsAsync(Root, Ct)).Should().Equal("App/App.csproj", "Other/Other.csproj");
+        var targets = await new MutationScripts(runner).TargetsAsync(Root, Ct);
+
+        targets.EveryChange.Should().Equal("App/App.csproj", "Other/Other.csproj");
+        targets.WeeklyOnly.Should().Equal("Tooling/Tooling.csproj");
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new ScriptedRunner.Call("/repo/scripts/mutation-targets.sh", ["/repo/src"], "/repo/src", ""));
@@ -45,7 +49,7 @@ public sealed class MutationScriptsTests
         (await new MutationScripts(runner).UnitTestsAsync(Root, project, output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", "short", "dotnet", "test", option, value], "/repo/src", ""));
+            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", "short", $"mutation: dotnet test {option} {value}", "dotnet", "test", option, value], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().Equal(new Dictionary<string, string> { ["ArtifactsPath"] = "/repo/src/.artifacts/mutation" });
         output.ToString().Should().Be("ran");
     }
@@ -61,7 +65,7 @@ public sealed class MutationScriptsTests
         (await new MutationScripts(runner).SweepAsync(Root, whole ? TurnKind.Sweep : TurnKind.Short, ["--project", "App.csproj"], "/tmp/own", "/repo/reports", output, Ct)).Should().Be(exitCode);
 
         runner.Calls.Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj", "--output", "/repo/reports"], "/repo/src", ""));
+            new ScriptedRunner.Call("dotnet", [HeavyLockTests.Tools, "heavy-turn", argument, "mutation: stryker-sweep.sh --project App.csproj", "/repo/scripts/stryker-sweep.sh", "--project", "App.csproj", "--output", "/repo/reports"], "/repo/src", ""));
         runner.Environments.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new Dictionary<string, string> { ["TMPDIR"] = "/tmp/own", ["ArtifactsPath"] = "/repo/src/.artifacts/mutation" });
         output.ToString().Should().Be("ran");

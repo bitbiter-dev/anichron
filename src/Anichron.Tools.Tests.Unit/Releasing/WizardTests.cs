@@ -76,7 +76,11 @@ public sealed class WizardTests : IAsyncDisposable
 
     private static ReleaseRecord Release(string tag = Alpha2, int commit = 2) => new(tag, Sha(commit), $"change {commit}");
 
+    private static ScenarioPass ScenariosPassed => new(DateTimeOffset.UnixEpoch, "api@sha256:1");
+
     private static StackResult Passed => new(DateTimeOffset.UnixEpoch, null, "api@sha256:1");
+
+    private static ReleaseRecord Looked() => Release() with { Scenarios = ScenariosPassed, Stack = Passed };
 
     [Fact]
     public async Task ARelease_GoesFromTheVersionToThePublishedRelease()
@@ -84,7 +88,7 @@ public sealed class WizardTests : IAsyncDisposable
         (await RunAsync(FirstVersion, Preselected, Works, Sign, NoNote, Publish)).Should().Be(0);
 
         repository.Changes.Should().Equal(
-            $"open Release {Alpha2}", "start sha-002", "stop", $"sign {Alpha2} {Sha(2)}", $"push {Alpha2}", $"publish {Alpha2}", "close 7");
+            $"open Release {Alpha2}", "scenarios sha-002", "start sha-002", "stop", $"sign {Alpha2} {Sha(2)}", $"push {Alpha2}", $"publish {Alpha2}", "close 7");
         repository.Notes.Should().Be("A dry run of the release path, not for use. Run `edge` until v1.0.0-beta.1.\n\n## What's Changed\n");
         repository.SignedWith.Should().Be(new SigningKey("hardware", Path.Combine(SshFolder, "id_hardware.pub")));
         output.Should().Be(
@@ -106,6 +110,7 @@ public sealed class WizardTests : IAsyncDisposable
             Checking whether {Alpha2} can be released:
               the commit is on master, CI passed, its images are published and the version is free
               every blocking hands-on check passed on the floor simulator
+            Running the testbed's scenarios on the images sha-002. This takes a few minutes.
             Starting a test site from the images sha-002, as a self-hoster runs them. This takes a while.
             Sign in, open a day in June from the recent days, then one of its photos.
             If Safari doesn't keep you signed in, open the URL above in Chrome or Firefox.
@@ -143,6 +148,7 @@ public sealed class WizardTests : IAsyncDisposable
             - **Commit:** {Sha(2)} change 2
             - **On master, `CI gate` passed, images published, version free:** 2026-03-01 10:05 UTC
             - **Floor simulator:** every blocking check passed
+            - **Testbed scenarios:** passed, 2026-03-01 10:05 UTC
             - **Stack check:** passed, 2026-03-01 10:05 UTC
             - **Upgrade note:** none needed
 
@@ -379,7 +385,7 @@ public sealed class WizardTests : IAsyncDisposable
         output.Should().Contain(
             "  alpha issues are still open:\n    #12 Broken door\n    #13 Loose hinge\nYour answer is public, in the release's issue. Enter alone stops.\nWhy release anyway? ");
         repository.LastBody.Should().Contain("- **No open `alpha` issue:** released anyway: It can wait\n  - #12 Broken door\n  - #13 Loose hinge\n");
-        repository.Changes.Should().Contain("start sha-002");
+        repository.Changes.Should().ContainInOrder("scenarios sha-002", "start sha-002");
     }
 
     [Fact]
@@ -440,7 +446,7 @@ public sealed class WizardTests : IAsyncDisposable
 
         output.Should().Contain("  nobody has finished the hands-on checks for this commit on the floor simulator (scripts/hands-on.sh)\nYour answer is public, in the release's issue. Enter alone stops.\nWhy release anyway? ");
         repository.LastBody.Should().Contain("- **Floor simulator:** no finished report on this commit; released anyway: no simulator yet\n");
-        repository.Changes.Should().Contain("start sha-004");
+        repository.Changes.Should().ContainInOrder("scenarios sha-004", "start sha-004");
     }
 
     [Fact]
@@ -464,6 +470,7 @@ public sealed class WizardTests : IAsyncDisposable
             Gate = new GateOverride([new(14, "Slow start")], "fine"),
             Floor = new FloorOverride(null, "none yet"),
             PromiseKept = true,
+            Scenarios = ScenariosPassed,
             Stack = Passed,
         });
 
@@ -479,7 +486,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task AnInterruptedRelease_StillStopsAtWhatCannotBeOverridden()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.Gate = null;
 
         (await RunAsync(Sign)).Should().Be(1);
@@ -511,7 +518,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task APublishedRelease_OnlyClosesItsIssue()
     {
-        Interrupted(Release() with { Stack = Passed, Note = new UpgradeNote(null) });
+        Interrupted(Looked() with { Note = new UpgradeNote(null) });
         repository.Tags[Alpha2] = Sha(2);
         repository.Draft(Alpha2);
         repository.Releases[Alpha2] = repository.Releases[Alpha2] with { IsDraft = false };
@@ -537,13 +544,47 @@ public sealed class WizardTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ScenariosThatDoNotPass_StopBeforeTheLook_AndRunAgainNextTime()
+    {
+        repository.ScenarioRuns.Enqueue(false);
+
+        (await RunAsync(FirstVersion, Preselected)).Should().Be(1);
+
+        output.Should().EndWith($"release-wizard: the testbed's scenarios didn't pass on the images sha-002 (above). Solve that and run this again, or close {Url} to give the release up\n");
+        repository.Changes.Should().Equal($"open Release {Alpha2}", "scenarios sha-002");
+        repository.LastBody.Should().Contain("- **Testbed scenarios:** not yet\n");
+
+        repository.Changes.Clear();
+        await RunAsync(Works);
+
+        repository.Changes.Should().Equal("scenarios sha-002", "start sha-002", "stop");
+    }
+
+    [Fact]
+    public async Task ScenariosThatPassed_RunAgainOnlyOnOtherImages()
+    {
+        Interrupted(Release() with { Scenarios = ScenariosPassed });
+
+        await RunAsync(Works);
+
+        repository.Changes.Should().Equal("start sha-002", "stop");
+
+        repository.Changes.Clear();
+        repository.Digests = "api@sha256:2";
+        await RunAsync(Works);
+
+        repository.Changes.Should().Equal("scenarios sha-002", "start sha-002", "stop");
+        repository.Record.Scenarios!.Digests.Should().Be("api@sha256:2");
+    }
+
+    [Fact]
     public async Task AStackThatDoesNotWork_ClosesTheRelease_AndIsRemoved()
     {
         (await RunAsync(FirstVersion, Preselected, "n", "No photos\n")).Should().Be(1);
 
         output.Should().Contain("Your answer is public, in the release's issue.\nWhat is wrong? ")
             .And.EndWith($"release-wizard: the test site didn't pass, so {Url} is closed. The next run starts a new release\n");
-        repository.Changes.Should().Equal($"open Release {Alpha2}", "start sha-002", "stop", "give up 7");
+        repository.Changes.Should().Equal($"open Release {Alpha2}", "scenarios sha-002", "start sha-002", "stop", "give up 7");
         repository.LastBody.Should().Contain("- **Stack check:** failed, 2026-03-01 10:05 UTC: No photos\n");
     }
 
@@ -589,7 +630,7 @@ public sealed class WizardTests : IAsyncDisposable
         (await RunAsync(FirstVersion, Preselected, "q")).Should().Be(0);
 
         output.Should().Contain("The test site could not be removed. Remove it with scripts/release-stack.sh stop.\n").And.EndWith(Stopped);
-        repository.Changes.Should().Equal($"open Release {Alpha2}", "start sha-002", "stop");
+        repository.Changes.Should().Equal($"open Release {Alpha2}", "scenarios sha-002", "start sha-002", "stop");
         repository.Record.Stack.Should().BeNull();
     }
 
@@ -612,7 +653,7 @@ public sealed class WizardTests : IAsyncDisposable
             "touch-id namespaces=\"git\" sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch",
             "hardware namespaces=\"git\" sk-ssh-ed25519@openssh.com AAAAhard mira");
         Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
 
         await RunAsync("1\n", Sign);
 
@@ -625,7 +666,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         Signers("touch-id namespaces=\"git\" sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
         Key("a_touch", "sk-ecdsa-sha2-nistp256@openssh.com AAAAtouch");
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.Signatures.Enqueue(false);
 
         await RunAsync(Sign, "\n");
@@ -636,7 +677,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ASignatureThatFails_IsTriedAgain()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.Signatures.Enqueue(false);
 
         await RunAsync(Sign, "\n");
@@ -648,7 +689,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task StoppingBeforeTheSignature_PushesNothing()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
 
         (await RunAsync("q")).Should().Be(0);
 
@@ -658,7 +699,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ASignatureTheWorkflowWouldRefuse_IsNeverPushed()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.Accepts = false;
 
         (await RunAsync(Sign)).Should().Be(1);
@@ -670,7 +711,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task APushThatFails_StopsIt()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.Pushes = false;
 
         (await RunAsync(Sign)).Should().Be(1);
@@ -681,12 +722,12 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ImagesOverwrittenSinceTheLook_AreLookedAtAgain()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.Digests = "api@sha256:2";
 
         await RunAsync(Works);
 
-        repository.Changes.Should().Equal("start sha-002", "stop");
+        repository.Changes.Should().Equal("scenarios sha-002", "start sha-002", "stop");
         repository.Record.Stack!.Digests.Should().Be("api@sha256:2");
         output.Should().Contain("The images at sha-002 are no longer the ones you looked at, so look again.\nStarting a test site from the images sha-002");
     }
@@ -759,7 +800,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ARunFromBeforeTheTag_CountsForNothing()
     {
-        Interrupted(Release() with { Stack = Passed });
+        Interrupted(Looked());
         repository.OpensDraft = false;
         repository.Runs.Clear();
         repository.Runs.Enqueue(() => Run("completed", "failure", 4));

@@ -89,6 +89,8 @@
 #                            starts the time again.
 #   outage-end               starts the API; does nothing without an outage.
 #
+# The scenarios' own check (`check`): scripts/testbed-check.sh.
+#
 # The storage-failure drill (`nas`, `count`, `stage-video` and nora's step):
 # scripts/testbed-nas.sh.
 #
@@ -101,12 +103,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-testbed="$root/testbed"
 media="$root/tools/media"
-port="${DEVICE_PORT:-8090}"
-local_url="http://127.0.0.1:$port"
 serve_port=443
-base="$local_url/api/v1"
 image="anichron-media"
 
 compose_vars="$root/src/docker-compose.device.env"
@@ -120,10 +118,6 @@ nas_root=/data/originals/nas
 migrate_tail=30
 # The first request to a new Tailscale name waits for its certificate.
 health_timeout=30
-knobs="$testbed/knobs.env"
-outage_timer="$testbed/.outage"
-# The ids of mira's storage configs, one per database, whose crawl has read what the scenarios last changed.
-crawled="$testbed/.crawled"
 # 0.0007 days: about a minute. The lease and the cancel grace: within WorkerSettings.Validate's bounds.
 fast_knobs=(
   Jwt__AccessTokenMinutes=0.25
@@ -165,10 +159,29 @@ commands=(
   '-     nas <dir>'
   'check count <user>'
   'check stage-video <user>'
+  '-     check <api-image> <worker-image>'
   '-     cases'
   '-     arities [command]...'
   '-     links <case>...'
 )
+
+# use_folder <dir>: works on the testbed in the folder.
+use_folder() {
+  testbed="$1"
+  knobs="$testbed/knobs.env"
+  outage_timer="$testbed/.outage"
+  # The ids of mira's storage configs, one per database, whose crawl has read what the scenarios last changed.
+  crawled="$testbed/.crawled"
+}
+
+# use_port <port>: reaches the API at the loopback port.
+use_port() {
+  local_url="http://127.0.0.1:$1"
+  base="$local_url/api/v1"
+}
+
+use_folder "$root/testbed"
+use_port "${DEVICE_PORT:-8090}"
 
 # nas_dir: the NAS_DIR testbed/.env holds; empty when it holds none.
 nas_dir() {
@@ -443,16 +456,21 @@ mira_config() {
   config_of "$admin" mira
 }
 
-setup() {
+# setup_admin: the admin's passphrase, changed from the temporary one on a new database.
+setup_admin() {
   local admin
   admin="$(admin_login)" || true
   if [ -z "$admin" ]; then
     printf %s "$admin_passphrase" | "$root/scripts/first-sign-in.sh" --env-file "$compose_vars" --env-file "$testbed/.env" \
       "$root/src/docker-compose.device.yml" "$base" || die "the admin's first sign-in failed"
     say "set the admin's passphrase"
-    admin="$(admin_login)" || true
-    [ -n "$admin" ] || die "cannot sign in as the admin"
   fi
+}
+
+setup() {
+  local admin
+  setup_admin
+  admin="$(need_admin)" || exit
   user "$admin" mira "$mira_passphrase"
   user "$admin" alice "$alice_passphrase"
   [ -z "$(nas_dir)" ] || user "$admin" nora "$nora_passphrase"
@@ -479,7 +497,8 @@ serve() {
 
 # crawl_of <user> <seconds>: queues the crawl of the user's config at their root as the admin and waits up to
 # the seconds for it to finish. A crawl already queued is the one it waits on. Sets crawl_skipped to why it
-# looked for no missing files (MissingFileSkip): empty when it read the whole library.
+# looked for no missing files (MissingFileSkip): empty when it read the whole library; and crawl_result to its
+# result (CrawlResult), as JSON.
 crawl_of() {
   local name="$1" limit="$2" admin config item id status deadline=$((SECONDS + $2))
   admin="$(need_admin)" || exit
@@ -499,6 +518,7 @@ crawl_of() {
     }
   done
   [ "$status" = Succeeded ] || die "crawl $id $status: $(jq -r '.error // "no error recorded"' <<<"$item")"
+  crawl_result="$(jq -c .result <<<"$item")"
   crawl_skipped="$(jq -r '.result.reconciliation.skippedBecause // empty' <<<"$item")"
   say "crawled: $status"
 }
@@ -945,12 +965,13 @@ misused() {
 }
 
 source "$root/scripts/testbed-nas.sh"
+source "$root/scripts/testbed-check.sh"
 
 if [ $# -eq 0 ]; then
   up
 elif [ "$1" = -h ] || [ "$1" = --help ]; then
   usage
-  for file in "$0" "$root/scripts/testbed-nas.sh"; do
+  for file in "$0" "$root/scripts/testbed-check.sh" "$root/scripts/testbed-nas.sh"; do
     echo
     sed -n '2,/^[^#]/{/^#/!d;s/^# \{0,1\}//;p;}' "$file"
   done

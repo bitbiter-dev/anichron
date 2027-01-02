@@ -7,7 +7,7 @@ A row is gated only when all three hold: a miss is expensive to fix after the me
 ## How it is checked
 
 1. **The author** writes `## Done` in the PR body: the rows the author thinks the PR triggers, each claimed `done`. No row needs a reason for not applying.
-2. **The `dod-reviewer`** (`.claude/agents/dod-reviewer.md`) runs once, last: after the code review's fixes and the mutation results, before `land.sh`. It gets only the PR number, gathers its context with `scripts/dod.sh context <pr>` and returns the `## Done` block, which replaces the author's verbatim.
+2. **The `dod-reviewer`** (`.claude/agents/dod-reviewer.md`) runs once, last: after the code review's fixes and the mutation results, before `land.sh`. It gets only the PR number, gathers its context with `scripts/dod.sh context <pr>` and returns the `## Done` block, which replaces the author's verbatim. A PR has no mutation results for a weekly-only project (ADR 0028).
 3. **After a fix commit or a hand-resolved merge** it runs again on the change since its `Reviewed at` sha, and carries the other verdicts (`Context` in `src/Anichron.Tools/Dod`). A clean merge needs no run.
 4. **`scripts/dod.sh apply <pr>`** applies a `## Ruling` or a `## Look` to the block, with no reviewer run.
 5. **`scripts/land.sh`** refuses the PR until the block is clean and was reviewed at a commit followed only by merges that match git's own (`Anichron.Tools.Land.Lander`).
@@ -98,7 +98,7 @@ Reviewed at 0123456789abcdef0123456789abcdef01234567.
 
 | Id | Trigger | Obligation | Rule | Kind |
 |---|---|---|---|---|
-| guard-weakened | Weakens a gate, or changes the Definition of Done, its trigger table, the `Dod` tool, the `dod-reviewer`'s definition or its hook | Who asked for the weaker gate, and what fails in its place | `.claude/docs/design-process.md`, "Weakening a gate" | judgement |
+| guard-weakened | Weakens a gate, takes a project out of the mutation of every PR, or changes the Definition of Done, its trigger table, the `Dod` tool, the `dod-reviewer`'s definition or its hook | Who asked for the weaker gate, and what fails in its place | `.claude/docs/design-process.md`, "Weakening a gate" | judgement |
 | equivalent-only | Adds any Stryker suppression | The suppressed mutant's proof | CLAUDE.md, "Surviving mutants: test first" | judgement |
 | no-rule-suppression | Adds a suppression of a compiler, analyzer or lint rule | The suppression and the code it hides | CLAUDE.md, "Conventions" | judgement |
 | file-exclusion | Adds a path to `mutate` in `src/stryker-config.json` | Whether the excluded path is pure wiring | ADR 0005, "The rule" and "Files" | judgement |

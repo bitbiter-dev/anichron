@@ -29,8 +29,16 @@ echo 'compose-guard.sh'
 out=$("$script" 2>&1); status=$?
 if [ "$status" -eq 0 ]; then pass 'the real compose files pass'; else fail 'the real compose files pass' 'exit 0' "$status: $out"; fi
 
-out=$(DEVICE_API_IMAGE=anichron-api:branch "$script" 2>&1); status=$?
-if [ "$status" -eq 0 ]; then pass 'a DEVICE_API_IMAGE in the environment changes nothing'; else fail 'a DEVICE_API_IMAGE in the environment changes nothing' 'exit 0' "$status: $out"; fi
+for setting in DEVICE_API_IMAGE=anichron-api:branch DEVICE_WORKER_IMAGE=anichron-worker:branch TESTBED_DIR=/elsewhere; do
+  out=$(env "$setting" "$script" 2>&1); status=$?
+  if [ "$status" -eq 0 ]; then pass "$setting in the environment changes nothing"; else fail "$setting in the environment changes nothing" 'exit 0' "$status: $out"; fi
+done
+
+fixture 's/\${DEVICE_WORKER_IMAGE:-\(.*\)}$/\1/'
+expect_fails 'a check that ignores its Worker image' 'a check runs another Worker image than the one given'
+
+fixture 's/source: \${TESTBED_DIR:-\(.*\)}$/source: \1/'
+expect_fails "a check that binds the testbed's own folder" 'a check binds another folder than its own on anichron-worker'
 
 fixture 's/^services:/services: [/'
 expect_fails 'a device file that does not parse' 'docker-compose.device.yml does not resolve'

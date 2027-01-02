@@ -465,11 +465,16 @@ jobs:
           fi
 
       - name: End-to-end tests
+        id: tests
         timeout-minutes: 15
         working-directory: src/Anichron.UI
         env:
           E2E_ENGINE: ${{ matrix.engine }}
         run: pnpm e2e
+
+      - name: Errors in the stack's logs
+        if: success() || steps.tests.outcome == 'failure'
+        run: scripts/stack-errors.sh e2e -f src/docker-compose.e2e.yml
 
       - name: Upload screenshots
         if: always()
@@ -541,12 +546,39 @@ jobs:
           path: ${{ runner.temp }}/upgrade/
           retention-days: 7
 
+  # The testbed's scenarios, each compared with what it declares, on the change's
+  # images (scripts/testbed-check.sh). The release wizard runs the same check on
+  # the published ones.
+  testbed:
+    name: Testbed
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/lfs
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: ./.github/actions/e2e-images
+        with:
+          registry-user: ${{ vars.DOCKERHUB_USERNAME }}
+
+      - name: Every scenario leaves what it declares
+        timeout-minutes: 15
+        run: scripts/testbed.sh check anichron-api:e2e anichron-worker:e2e
+
   # One Stryker run per project, a large one split into shards of whole files,
   # in parallel, each against its own unit tests (ADR 0010). A pull request
   # mutates the files it changed, and runs whole the projects a change a scoped
   # run cannot see reaches (MutationChanged); the target projects come from the
   # IsMutationTarget convention, so a new project is mutated without editing
-  # this file. Only a pull request mutates; the weekly full run sweeps master.
+  # this file. Only a pull request mutates; the weekly full run sweeps master,
+  # and it alone the weekly-only projects (ADR 0028).
   mutation-targets:
     name: Mutation targets
     needs: changes
@@ -671,7 +703,7 @@ jobs:
           PROJECTS: ${{ needs.mutation-targets.outputs.projects }}
         run: |
           if [ "$PROJECTS" = '[]' ]; then
-            echo '### Mutation: no changed backend file to mutate' >> "$GITHUB_STEP_SUMMARY"
+            echo '### Mutation: nothing to mutate; the plan step of Mutation targets says why' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           scripts/tools.sh mutation-report merge-parts "$PROJECTS" parts mutation/reports
@@ -783,7 +815,7 @@ jobs:
     name: ${{ github.event.pull_request.draft == true && 'Draft, no CI' || 'CI gate' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [changes, checks, format, scripts, lfs, docs, integration, mutation, ui, ui-mutation, e2e, upgrade, docker-api, docker-worker]
+    needs: [changes, checks, format, scripts, lfs, docs, integration, mutation, ui, ui-mutation, e2e, upgrade, testbed, docker-api, docker-worker]
     if: always()
     permissions:
       contents: read

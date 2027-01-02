@@ -1,6 +1,6 @@
 import { expectAccessible } from './accessibility';
 import { admin, createAccount, signInPage, webSignIn } from './accounts';
-import { edgesOf, floatingGap, tabPill } from './layout';
+import { boxOf, edgesOf, floatingGap, tabPill } from './layout';
 import { surface, surfaceHex } from './surfaces';
 import { homeHeading } from '../src/test/home';
 import { expect, test } from './test';
@@ -143,26 +143,19 @@ for (const { screen, width, place } of [
   });
 }
 
-test('the bottom bar leaves the screen when Home scrolls down, and is back after a little up', async ({
-  page,
-  request,
-}) => {
+test('the bottom bar stays where it is while Home scrolls', async ({ page, request }) => {
   await signInPage(page, await createAccount(request));
   await page.setViewportSize({ width: page.viewportSize()?.width ?? 0, height: 260 });
-  const bar = page.getByRole('navigation');
-  await expect(bar).toBeInViewport({ ratio: 1 });
-  const scrollBy = (distance: number) =>
-    page.evaluate((y) => {
-      window.scrollBy(0, y);
-      return window.scrollY;
-    }, distance);
+  const before = await boxOf(tabPill(page));
 
-  const down = await scrollBy(100);
-  expect(down).toBeGreaterThan(20);
-  await expect(bar).not.toBeInViewport();
+  const scrolled = await page.evaluate(() => {
+    window.scrollBy(0, 100);
+    return window.scrollY;
+  });
 
-  expect(await scrollBy(-10)).toBe(down - 10);
-  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(scrolled).toBeGreaterThan(20);
+  await expect(tabPill(page)).toBeInViewport({ ratio: 1 });
+  expect(await boxOf(tabPill(page))).toEqual(before);
 });
 
 test('the top bar runs flat across the full width from the top edge, in the page colour at rest', async ({
@@ -171,7 +164,8 @@ test('the top bar runs flat across the full width from the top edge, in the page
 }) => {
   await signInPage(page, await createAccount(request));
   await page.getByRole('link', { name: text('shell.settings') }).click();
-  await page.getByRole('link', { name: startingWith(text('library.hidden')) }).click();
+  await page.getByRole('button', { name: text('settings.account') }).click();
+  await page.getByRole('link', { name: text('settings.changePassword') }).click();
   const banner = page.getByRole('banner');
   const viewport = page.viewportSize() ?? { width: 0, height: 0 };
 
