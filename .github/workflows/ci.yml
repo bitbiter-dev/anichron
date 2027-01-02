@@ -330,7 +330,8 @@ jobs:
 
   # The only mutation on a master push: publishes the UI baseline describing it
   # (`scripts/tools.sh ui-mutation promote`), measuring only when it must. A full run
-  # goes to ui-baseline-sweep.
+  # goes to ui-baseline-sweep. A run from the red baseline that leaves a mutant
+  # undetected fails and becomes the next red baseline.
   ui-baseline:
     name: UI baseline
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -367,12 +368,31 @@ jobs:
           cache: true
 
       - name: Mutation test
+        id: measure
         if: steps.promote.outputs.measure == 'true'
         timeout-minutes: 240
         env:
           COMMIT: ${{ steps.promote.outputs.commit }}
+          RED: ${{ steps.promote.outputs.baseline == 'red' && '--red' || '' }}
           GH_TOKEN: ${{ github.token }}
-        run: scripts/tools.sh ui-mutation changed --base "$COMMIT"
+        run: scripts/tools.sh ui-mutation changed --base "$COMMIT" ${RED:+"$RED"}
+
+      - name: Judge a failed run from the red baseline
+        id: red
+        if: ${{ !cancelled() && steps.measure.outcome == 'failure' && steps.promote.outputs.baseline == 'red' }}
+        run: |
+          set -o pipefail
+          scripts/tools.sh ui-mutation red src/Anichron.UI/reports/stryker-incremental.json | tee -a "$GITHUB_OUTPUT"
+
+      - name: Keep the red baseline
+        if: ${{ !cancelled() && steps.red.outputs.red == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.red }}
+          path: src/Anichron.UI/reports/stryker-incremental.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
       - name: Publish the incremental baseline
         if: steps.promote.outputs.full == 'false'
@@ -385,7 +405,8 @@ jobs:
           retention-days: 30
 
   # The push changed the measurement setup, or master has no baseline: every
-  # mutant re-measured over shards, the merged file published as the baseline.
+  # mutant re-measured over shards, the merged file published as the baseline,
+  # or kept as the red baseline when it leaves a mutant undetected.
   ui-baseline-sweep:
     name: UI baseline sweep
     needs: ui-baseline
@@ -396,6 +417,7 @@ jobs:
     uses: ./.github/workflows/ui-mutation-split.yml
     with:
       publish: true
+      keep-red: true
 
   # The API and Worker images built from this PR, started with PostgreSQL and
   # the made-up media library, one job per browser engine; Chromium's includes

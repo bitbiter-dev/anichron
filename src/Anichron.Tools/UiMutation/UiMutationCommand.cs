@@ -23,7 +23,7 @@ internal sealed record UiMutationSeams(IRepository Repository, IActions Actions,
 internal static class UiMutationCommand
 {
     private const string usage =
-        "usage: ui-mutation artifacts|setup|fingerprint|changed|shard|plan|merge|gate|promote [<argument>...]";
+        "usage: ui-mutation artifacts|setup|fingerprint|changed|shard|plan|merge|gate|red|promote [<argument>...]";
 
     /// <summary>Runs the command <paramref name="arguments"/> names, and returns its exit code.</summary>
     /// <param name="arguments">The command, then its arguments.</param>
@@ -52,6 +52,7 @@ internal static class UiMutationCommand
                 Options.Parse(rest, ["--base", Options.PlanArgument]), new Planner(seams.Repository, seams.Scripts, seeder, measurement, paths, ct), output),
             ["merge", var plan, var shards, var into] => await MergeAsync(plan, shards, into, output),
             ["gate", var report] => await GateAsync(Path.GetFullPath(report), output, log),
+            ["red", var report] => await RedAsync(Path.GetFullPath(report), output),
             ["promote"] => await PromoteAsync(new Promoter(seams.Repository, seams.Actions, seeder, setup, paths, ct), output, log),
             _ => throw new ToolStopException(usage, 2),
         };
@@ -68,7 +69,7 @@ internal static class UiMutationCommand
         {
             var changed = await measurement.UiChangedSinceAsync(await measurement.MergeBaseAsync(options.Base));
             pass = stryker.Pass with { Files = [.. changed.Select(UiPaths.InCheckout)] };
-            if (changed.Count == 0)
+            if (changed.Count == 0 && !options.Red)
                 return await Lines.WriteAsync(log, $"nothing changed under {UiPaths.UiDirectory} since {options.Base}; nothing to mutate");
             await measurement.NoteDriftAsync(await measurement.SeedAsync(options.PullRequest, log), log);
             if (!measurement.Baseline.Exists)
@@ -89,17 +90,40 @@ internal static class UiMutationCommand
         var status = await stryker.MeasureAsync(arguments, _ => true, pass);
         if (!measurement.Baseline.WrittenSincePinned)
         {
-            if (options.PullRequest is not null)
+            if (options.PullRequest is not null || options.Red)
                 measurement.Baseline.Discard();
-            return status;
+            return status == 0 && options.Red ? 1 : status;
         }
 
         await stryker.TallyHintsAsync(_ => true);
         await measurement.RecordAsync(options.All);
-        if (WallClockTimeout.In(StrykerReport.Read(measurement.Baseline.Report)) is not [_, ..] remaining)
+        var report = StrykerReport.Read(measurement.Baseline.Report);
+        if (options.Red)
+            return await JudgeRedAsync(report, status, log);
+        if (WallClockTimeout.In(report) is not [_, ..] remaining)
             return status;
         await log.WriteLineAsync($"wall-clock timeouts remain, not detected: {WallClockTimeout.Names(remaining)}");
         return status != 0 ? status : 1;
+    }
+
+    /// <summary>
+    /// The exit code of a run from the red baseline: <paramref name="status"/> when nothing is left undetected, else a
+    /// failure, each undetected mutant named.
+    /// </summary>
+    /// <param name="report">The run's report.</param>
+    /// <param name="status">StrykerJS's exit code.</param>
+    /// <param name="log">Where it names them.</param>
+    /// <exception cref="ToolStopException">The run did not finish, or measured nothing.</exception>
+    private static async Task<int> JudgeRedAsync(StrykerReport report, int status, TextWriter log)
+    {
+        if (Undetected.In(report) is [_, ..] undetected)
+        {
+            await log.WriteLineAsync($"mutants left undetected:\n{Undetected.Names(undetected)}");
+            return status != 0 ? status : 1;
+        }
+
+        _ = Tally.Of(report);
+        return status;
     }
 
     private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter log, CancellationToken ct)
@@ -157,6 +181,9 @@ internal static class UiMutationCommand
         await log.WriteLineAsync($"below the break threshold, {floor.ToJsonString()}%");
         return 1;
     }
+
+    private static Task<int> RedAsync(string report, TextWriter output)
+        => Lines.WriteAsync(output, $"red={(File.Exists(report) && Undetected.IsRedBaseline(StrykerReport.Read(report)) ? "true" : "false")}");
 
     private static async Task<int> PromoteAsync(Promoter promoter, TextWriter output, TextWriter log)
     {
@@ -286,12 +313,13 @@ internal static class UiMutationCommand
     /// <param name="Full">Whether <c>--pr 0</c> asked for a full sweep.</param>
     /// <param name="All">Whether every mutant runs.</param>
     /// <param name="Print">Whether only the Stryker arguments are printed.</param>
+    /// <param name="Red">Whether the run starts from the red baseline <c>promote</c> placed: it always runs, and passes only with nothing undetected.</param>
     /// <param name="Plan">The one other argument, a plan's path.</param>
-    private sealed record Options(string Base, int? PullRequest, bool Full, bool All, bool Print, string? Plan)
+    private sealed record Options(string Base, int? PullRequest, bool Full, bool All, bool Print, bool Red, string? Plan)
     {
         public const string PlanArgument = "<plan>";
 
-        public static IReadOnlyList<string> Changed => ["--base", "--all", "--print"];
+        public static IReadOnlyList<string> Changed => ["--base", "--all", "--print", "--red"];
 
         /// <summary>Reads <paramref name="arguments"/>, refusing any but <paramref name="allowed"/>.</summary>
         /// <param name="arguments">The command's arguments.</param>
@@ -300,7 +328,7 @@ internal static class UiMutationCommand
         public static Options Parse(IReadOnlyList<string> arguments, IReadOnlyList<string> allowed)
         {
             var takesPlan = allowed.Contains(PlanArgument);
-            var options = new Options("origin/master", null, false, false, false, null);
+            var options = new Options("origin/master", null, false, false, false, false, null);
             var queue = new Queue<string>(arguments);
             while (queue.TryDequeue(out var argument))
             {
@@ -311,6 +339,7 @@ internal static class UiMutationCommand
                     "--pr" => WithPullRequest(options, Value(queue, "--pr needs a number")),
                     "--all" when known => options with { All = true },
                     "--print" when known => options with { Print = true },
+                    "--red" when known => options with { Red = true },
                     _ when argument.StartsWith('-') || !takesPlan => throw new ToolStopException($"unknown argument: {argument}", 2),
                     _ when options.Plan is not null => throw new ToolStopException($"one plan only: {argument}", 2),
                     _ => options with { Plan = argument },

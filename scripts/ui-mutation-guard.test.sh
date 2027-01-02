@@ -292,6 +292,25 @@ check 'a caller publishing a pull request'\''s run fails' 1 \
   '.github/workflows/ci.yml:7: publishes a pull request'\''s run as master'\''s baseline'
 
 tree
+split_called ci.yml 'publish: true' 'keep-red: true'
+check 'a master push'\''s sweep keeping its red baseline passes' 0 'matches its rules'
+
+tree
+split_called ci.yml 'pr: ${{ github.event.pull_request.number }}' 'keep-red: true'
+check 'a caller keeping a pull request'\''s run as the red baseline fails' 1 \
+  '.github/workflows/ci.yml:7: keeps a red baseline'
+
+tree
+split_called mutation-divergence.yml 'publish: true' 'keep-red: true'
+check 'a weekly run keeping a red baseline fails' 1 \
+  'mutation-divergence.yml:3: keeps a red baseline'
+
+tree
+printf '        with:\n          name: ui-mutation-red\n' >>"$work/repo/.github/workflows/ci.yml"
+check 'a workflow spelling the red artifact fails' 1 \
+  ".github/workflows/ci.yml: spells a UI mutation artifact's name"
+
+tree
 split_called ci.yml 'publish: true'
 printf '  pr:\n    steps:\n      - run: echo\n' >>"$work/repo/.github/workflows/ci.yml"
 check 'a job named pr after a publishing caller is no input' 0 'matches its rules'

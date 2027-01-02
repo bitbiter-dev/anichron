@@ -6,6 +6,9 @@ internal static class ArtifactNames
     /// <summary>Master's baseline.</summary>
     public const string Incremental = "ui-mutation-incremental";
 
+    /// <summary>Master's red baseline.</summary>
+    public const string Red = "ui-mutation-red";
+
     /// <summary>A split run's plan.</summary>
     public const string Plan = "ui-mutation-plan";
 
@@ -26,6 +29,7 @@ internal static class ArtifactNames
     public static IEnumerable<string> Lines(string tree, int? pr)
     {
         yield return $"incremental={Incremental}";
+        yield return $"red={Red}";
         yield return $"pr={PullRequest(tree)}";
         yield return $"plan={Plan}";
         yield return $"shard={Shard}";

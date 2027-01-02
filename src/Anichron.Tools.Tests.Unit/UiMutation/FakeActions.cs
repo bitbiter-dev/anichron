@@ -40,6 +40,14 @@ internal sealed class FakeActions : IActions
         return artifact;
     }
 
+    public Artifact Red(string sha, string? report, string branch = "master")
+    {
+        var artifact = Add(ArtifactNames.Red, new ArtifactRun(nextId + 1000, branch, sha), null);
+        if (report is not null)
+            Contents[artifact.Id] = (report, null, null);
+        return artifact;
+    }
+
     public Artifact PullRequestRun(
         int pr, long run, DateTimeOffset created, DateTimeOffset? started, string? report, string? commit, string? setup)
     {

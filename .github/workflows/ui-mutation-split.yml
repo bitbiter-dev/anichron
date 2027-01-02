@@ -5,8 +5,8 @@
 # every mutant. The tool reads `pr`; the steps branch on it only through the
 # artifact names: a full sweep has no `run` name, so it keeps no run.
 # Every artifact name comes from scripts/tools.sh ui-mutation artifacts.
-# With `publish`, a passing merge becomes master's baseline
-# (docs/mutation-testing.md, "The UI").
+# With `publish`, a passing merge becomes master's baseline; with `keep-red`, a
+# complete failing one its red baseline (docs/mutation-testing.md, "The UI").
 name: UI mutation split
 
 on:
@@ -22,6 +22,10 @@ on:
         default: ''
       publish:
         description: Publish a passing merge as master's incremental baseline.
+        type: boolean
+        default: false
+      keep-red:
+        description: Keep a complete failing merge as master's red baseline.
         type: boolean
         default: false
 
@@ -226,6 +230,23 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.names.outputs.incremental }}
+          path: src/Anichron.UI/reports/stryker-incremental.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+      - name: Judge a failed sweep
+        id: red
+        if: ${{ !cancelled() && steps.score.outcome == 'failure' && inputs.keep-red }}
+        run: |
+          set -o pipefail
+          scripts/tools.sh ui-mutation red src/Anichron.UI/reports/stryker-incremental.json | tee -a "$GITHUB_OUTPUT"
+
+      - name: Keep the red baseline
+        if: ${{ !cancelled() && steps.red.outputs.red == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.red }}
           path: src/Anichron.UI/reports/stryker-incremental.json
           if-no-files-found: error
           overwrite: true

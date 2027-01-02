@@ -24,6 +24,12 @@ internal enum SeedSource
 /// <param name="Commit">The commit.</param>
 internal sealed record Seed(SeedSource Source, string? Commit);
 
+/// <summary>A baseline a run on master published, green or red, at an ancestor of HEAD.</summary>
+/// <param name="Artifact">Its artifact.</param>
+/// <param name="Commit">The commit it was measured on.</param>
+/// <param name="Depth">How many commits that one has, itself included.</param>
+internal sealed record MasterBaseline(Artifact Artifact, string Commit, int Depth);
+
 /// <summary>Seeds the UI's incremental baseline from GitHub into <paramref name="paths"/>' reports.</summary>
 /// <param name="repository">The checkout.</param>
 /// <param name="actions">GitHub Actions.</param>
@@ -58,27 +64,29 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
 
     /// <summary>Seeds from master's newest ancestor of HEAD; its commit, or <c>null</c> when there is none to fetch.</summary>
     public async Task<string?> FromMasterAsync()
-    {
-        Artifact? best = null;
-        var bestDepth = -1;
-        foreach (var artifact in await ListAsync(ArtifactNames.Incremental))
-        {
-            var sha = artifact.WorkflowRun is { HeadBranch: "master" } run ? run.HeadSha : null;
-            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha, ct))
-                continue;
-            var depth = await repository.DepthAsync(sha, ct);
-            if (depth > bestDepth)
-                (best, bestDepth) = (artifact, depth);
-        }
+        => await NewestAsync(await ListAsync(ArtifactNames.Incremental)) is { } newest && await PlaceAsync(newest) ? newest.Commit : null;
 
-        if (best is null)
+    /// <summary>
+    /// Master's red baseline at the newest ancestor of HEAD, or <c>null</c> when there is none or a green one is at its
+    /// commit or a newer one.
+    /// </summary>
+    /// <exception cref="GitHubException">The red baselines cannot be listed.</exception>
+    public async Task<MasterBaseline?> RedAsync()
+    {
+        if (await NewestAsync(Unexpired(await actions.ArtifactsAsync(ArtifactNames.Red, ct))) is not { } red)
             return null;
-        using var fetched = await FetchAsync(best);
-        if (fetched is null)
-            return null;
-        var commit = best.WorkflowRun.HeadSha;
-        Reports.Place(fetched.Files, commit);
-        return commit;
+        var green = await NewestAsync(await ListAsync(ArtifactNames.Incremental));
+        return green is null || red.Depth > green.Depth ? red : null;
+    }
+
+    /// <summary>Seeds from <paramref name="red"/> without its undetected mutants; whether it could be fetched.</summary>
+    /// <param name="red">A red baseline.</param>
+    public async Task<bool> FromRedAsync(MasterBaseline red)
+    {
+        if (!await PlaceAsync(red))
+            return false;
+        Reports.DropUndetected();
+        return true;
     }
 
     /// <summary>Fetches <paramref name="artifact"/> into a temporary directory; <c>null</c> when it held no report.</summary>
@@ -91,6 +99,33 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
         fetched.Dispose();
         return null;
     }
+
+    private async Task<MasterBaseline?> NewestAsync(IReadOnlyList<Artifact> artifacts)
+    {
+        MasterBaseline? newest = null;
+        foreach (var artifact in artifacts)
+        {
+            var sha = artifact.WorkflowRun is { HeadBranch: "master" } run ? run.HeadSha : null;
+            if (sha is null || !await repository.IsAncestorOfHeadAsync(sha, ct))
+                continue;
+            var depth = await repository.DepthAsync(sha, ct);
+            if (newest is null || depth > newest.Depth)
+                newest = new MasterBaseline(artifact, sha, depth);
+        }
+
+        return newest;
+    }
+
+    private async Task<bool> PlaceAsync(MasterBaseline baseline)
+    {
+        using var fetched = await FetchAsync(baseline.Artifact);
+        if (fetched is null)
+            return false;
+        Reports.Place(fetched.Files, baseline.Commit);
+        return true;
+    }
+
+    private static IReadOnlyList<Artifact> Unexpired(IEnumerable<Artifact> artifacts) => [.. artifacts.Where(artifact => !artifact.Expired)];
 
     private async Task<(Seed? Seed, SeedSource PassedOver)> FromPullRequestAsync(int pr)
     {
@@ -156,7 +191,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     {
         try
         {
-            return [.. (await actions.ArtifactsAsync(name, ct)).Where(artifact => !artifact.Expired)];
+            return Unexpired(await actions.ArtifactsAsync(name, ct));
         }
         catch (GitHubException)
         {

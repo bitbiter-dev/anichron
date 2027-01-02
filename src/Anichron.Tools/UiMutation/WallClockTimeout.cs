@@ -36,7 +36,7 @@ internal sealed record WallClockTimeout(string File, JsonNode Location)
     /// <param name="owns">Whether a file's timeouts are wanted.</param>
     public static IReadOnlyList<WallClockTimeout> In(StrykerReport report, Func<string, bool> owns)
         => [.. report.Files.Where(file => owns(file.Key))
-            .SelectMany(file => StrykerReport.Mutants(file.Value).Where(IsWallClock).Select(mutant => new WallClockTimeout(file.Key, mutant["location"]!)))];
+            .SelectMany(file => StrykerReport.Mutants(file.Value).Where(Is).Select(mutant => new WallClockTimeout(file.Key, mutant["location"]!)))];
 
     /// <summary>The wall-clock timeouts of every file of <paramref name="report"/>.</summary>
     /// <param name="report">The report.</param>
@@ -46,7 +46,9 @@ internal sealed record WallClockTimeout(string File, JsonNode Location)
     /// <param name="timeouts">The timeouts.</param>
     public static string Names(IEnumerable<WallClockTimeout> timeouts) => string.Join(' ', timeouts.Select(timeout => timeout.Name));
 
-    private static bool IsWallClock(JsonNode mutant)
+    /// <summary>Whether <paramref name="mutant"/> is one.</summary>
+    /// <param name="mutant">A mutant's object.</param>
+    public static bool Is(JsonNode mutant)
         => StrykerReport.Status(mutant) == "Timeout" && mutant["statusReason"]?.GetValue<string>().StartsWith(hitLimit, StringComparison.Ordinal) != true;
 
     private string Position(string end, int shift) => $"{Location[end]!["line"]}:{Location[end]!["column"]!.GetValue<int>() - shift}";

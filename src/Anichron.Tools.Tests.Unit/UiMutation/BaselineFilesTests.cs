@@ -108,6 +108,25 @@ public sealed class BaselineFilesTests : IDisposable
     }
 
     [Fact]
+    public void DroppingTheUndetected_KeepsOnlyWhatATestDetectedOrNoneRanAgainst()
+    {
+        var files = In(".");
+        File.WriteAllText(files.Report, /*lang=json,strict*/ """
+            {
+              "files": {
+                "src/a.ts": { "mutants": [ { "id": "1", "status": "Killed" }, { "id": "2", "status": "Survived" }, { "id": "3", "status": "Timeout" } ] },
+                "src/b.ts": { "mutants": [ { "id": "4", "status": "NoCoverage" }, { "id": "5", "status": "RuntimeError" }, { "id": "6", "status": "Ignored" } ] }
+              }
+            }
+            """);
+
+        files.DropUndetected();
+
+        File.ReadAllText(files.Report).Should().Be(
+            /*lang=json,strict*/ """{"files":{"src/a.ts":{"mutants":[{"id":"1","status":"Killed"}]},"src/b.ts":{"mutants":[{"id":"6","status":"Ignored"}]}}}""");
+    }
+
+    [Fact]
     public void PlacingWithoutACommit_RemovesTheOldOne()
     {
         var fetched = In("fetched");
