@@ -79,7 +79,7 @@ internal sealed class Verification(VerifyRequest request, PlanTools tools) : IRu
     /// <param name="asked">The findings.</param>
     private List<Leg> LegsOf(List<SortedFinding> asked)
     {
-        var known = checklist.Areas.SelectMany(area => area.Checks).Select(check => check.Id).ToHashSet();
+        var known = checklist.Checks.Select(check => check.Id).ToHashSet();
         var gone = asked.Where(finding => !known.Contains(finding.Finding.Result.Id)).ToLookup(finding => finding.Finding.Result.Area!);
         var areas = checklist.Areas
             .Select(area => area with { Steps = [.. area.Steps.Select(step => Asking(step, asked)), .. gone[area.Id].Select(Recorded)] })

@@ -80,7 +80,7 @@
     {
       "do": "Open the `live-photo` case's day and press Live.",
       "devices": ["iphone-safari", "android-chrome", "laptop"],
-      "refs": ["#557"],
+      "refs": ["#557", "#1530"],
       "blocking": false,
       "checks": [
         { "id": "bad-network.live-ring", "see": "The pill's ring turns while the video loads, then it plays.", "needs": "slow-link" }

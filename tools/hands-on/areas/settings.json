@@ -13,11 +13,11 @@
       "do": "Look over Settings, Hidden's empty shelf included.",
       "setup": [["unhide", "mira"]],
       "checks": [
-        { "id": "settings.backdrop", "see": "In light, it sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.backdrop", "see": "In light, it sits on a faint diagonal backdrop of lagoon, blue and peach.", "devices": ["phones", "laptop"], "refs": ["#1007", "#1528"] },
         { "id": "settings.band", "see": "In light, Appearance sits on one glassy band, full width, with no lines inside and no scroll bar.", "devices": ["phones", "laptop"], "refs": ["#1007"] },
         { "id": "settings.empty-shelf", "see": "The empty shelf looks pressed into the page.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
         { "id": "settings.raised-knob", "see": "Theme's chosen word sits on a raised knob in a sunken track.", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false },
-        { "id": "settings.backdrop-dark", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007"] },
+        { "id": "settings.backdrop-dark", "see": "It sits on a faint diagonal backdrop of lagoon, blue and peach.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007", "#1528"] },
         { "id": "settings.band-dark", "see": "The bands are lighter than the page.", "needs": "dark", "devices": ["phones", "laptop"], "refs": ["#1007", "#1282"] },
         { "id": "settings.depth-dark", "see": "The empty shelf looks pressed in, and Theme's knob raised in a sunken track.", "needs": "dark", "devices": ["iphone-safari", "android-chrome", "laptop"], "refs": ["#1282"], "blocking": false }
       ]
@@ -41,7 +41,7 @@
     {
       "do": "Choose Deutsch under Language, walk every screen, then choose System again.",
       "devices": ["laptop"],
-      "refs": ["#774"],
+      "refs": ["#774", "#1525"],
       "checks": [
         { "id": "settings.german", "see": "The German reads naturally, always with du, and nothing is left in English." }
       ]
@@ -74,7 +74,7 @@
     },
     {
       "do": "In Animations, turn Year change off and on again.",
-      "refs": ["#972", "#973", "#974"],
+      "refs": ["#972", "#973", "#974", "#1525"],
       "checks": [
         { "id": "settings.animations-year-off", "see": "Turned off, the preview cuts to the other year." },
         { "id": "settings.animations-year-on", "see": "Turned on, the preview pushes the other year in, its label moving with it." }
@@ -82,7 +82,7 @@
     },
     {
       "do": "In Animations, turn both off, then turn them on again and tap each replay button.",
-      "refs": ["#972", "#973", "#974"],
+      "refs": ["#972", "#973", "#974", "#1525"],
       "checks": [
         { "id": "settings.animations-reactions-off", "see": "Turned off, a sample pill turns its star and heart on with no particles." },
         { "id": "settings.animations-reactions-on", "see": "Turned on, the sample stars, likes and hides with its flourishes." },
@@ -92,7 +92,7 @@
     {
       "do": "Open Settings, Animations, and tap each replay button.",
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#972", "#973", "#974"],
+      "refs": ["#972", "#973", "#974", "#1525"],
       "blocking": false,
       "checks": [
         { "id": "settings.animations-plain", "see": "The year change's replay cuts, and the flourishes' sample only changes colour.", "needs": "reduce-motion" }
@@ -101,14 +101,14 @@
     {
       "do": "Drag Glass's Blur and Opacity.",
       "devices": ["iphone-safari", "android-chrome", "laptop"],
-      "refs": ["#970", "#1007", "#1530"],
+      "refs": ["#970", "#1007", "#1529", "#1530", "#1554"],
       "checks": [
         { "id": "settings.glass-follows", "see": "The preview and the bottom bar follow while dragging, and Settings' bands stay as they are." }
       ]
     },
     {
       "do": "Scroll Settings up and down several times, each swipe starting on Glass's Blur or Opacity, on the thumb too.",
-      "refs": ["#1529"],
+      "refs": ["#1529", "#1554"],
       "checks": [
         { "id": "settings.glass-scrolls-past", "see": "The page scrolls each time, and neither slider moves." }
       ]
@@ -191,7 +191,7 @@
     {
       "do": "In Animations, go to each switch and replay button.",
       "devices": ["iphone-safari"],
-      "refs": ["#737", "#972", "#973", "#974"],
+      "refs": ["#737", "#972", "#973", "#974", "#1525"],
       "checks": [
         { "id": "settings.screen-reader-switches", "see": "Each switch reads as one, with its label and on or off.", "needs": "screen-reader" },
         { "id": "settings.screen-reader-replays", "see": "Each replay button reads by its effect.", "needs": "screen-reader" }

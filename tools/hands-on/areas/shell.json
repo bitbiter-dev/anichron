@@ -69,7 +69,7 @@
     {
       "do": "On Hidden and on Change password, tap the return button.",
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#756", "#1007", "#1048"],
+      "refs": ["#756", "#1007", "#1048", "#1528"],
       "checks": [
         { "id": "shell.return-button-right", "see": "It sits at the right edge of the screen and goes back to Settings, the tab pill staying where it is." }
       ]
@@ -102,7 +102,7 @@
     {
       "do": "Scroll Home so pictures pass under the bottom bar.",
       "devices": ["iphone-safari", "iphone-app", "android-chrome"],
-      "refs": ["#969", "#1006", "#1530"],
+      "refs": ["#969", "#1006", "#1528", "#1530"],
       "checks": [
         { "id": "shell.glass-blurs", "see": "In light, their shapes stay recognisable through the bar, its tint is white, and a thin crisp edge sets it off." },
         { "id": "shell.glass-blurs-dark", "see": "Their shapes stay recognisable through the bar, its tint is dark, and a thin crisp edge sets it off.", "needs": "dark" }
@@ -115,7 +115,7 @@
       "refs": ["#969", "#988"],
       "checks": [
         { "id": "shell.toast-undo", "see": "Undo is in the text colour, underlined." },
-        { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too." }
+        { "id": "shell.toast-dark-glass", "see": "The story's toast is dark glass in light theme too.", "refs": ["#969", "#988", "#1530"] }
       ]
     },
     {
@@ -158,7 +158,7 @@
     {
       "do": "Open Home in the installed app and scroll it.",
       "devices": ["iphone-app", "android-app"],
-      "refs": ["#500"],
+      "refs": ["#500", "#1528"],
       "checks": [
         { "id": "shell.safe-area-bottom", "see": "The bottom bar sits above the home indicator or Android's gesture bar." },
         { "id": "shell.home-strip", "see": "A plain strip stays behind the status bar, and no picture runs under the clock.", "refs": ["#1528"] }
@@ -193,7 +193,7 @@
     {
       "do": "Choose Light, then Dark, then System in Settings.",
       "devices": ["iphone-app", "android-app"],
-      "refs": ["#500"],
+      "refs": ["#500", "#1526"],
       "checks": [
         { "id": "shell.status-bar", "see": "The status bar's colour follows each, and System follows the device again." }
       ]

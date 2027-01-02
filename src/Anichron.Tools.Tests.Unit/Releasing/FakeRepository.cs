@@ -44,6 +44,9 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
 
     public List<FloorReport> Floor { get; } = [new(Sha(3), [], []), new(Sha(2), [], [])];
 
+    /// <summary>What is open of a commit's blocking hands-on checks; a commit not named has none.</summary>
+    public Dictionary<string, string> OpenChecks { get; } = [];
+
     public Dictionary<string, ReleaseView> Releases { get; } = [];
 
     public string? Published { get; set; } = "v1.0.0-alpha.1";
@@ -200,6 +203,8 @@ internal sealed class FakeRepository : IReleaseGitHub, IReleaseGit, IReleaseScri
     }
 
     public Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<FloorReport>>(Floor);
+
+    public Task<string?> OpenChecksAsync(string commit, CancellationToken ct) => Task.FromResult(OpenChecks.GetValueOrDefault(commit));
 
     public Task<bool> CheckScenariosAsync(PublishedImages images, CancellationToken ct)
     {

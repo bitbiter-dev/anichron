@@ -1,6 +1,6 @@
 namespace Anichron.Tools.HandsOn;
 
-/// <summary>The git calls the wizard makes to tell what the testbed's build holds and how far it is behind master.</summary>
+/// <summary>The git calls the wizard makes to tell what a build holds and how far it is behind master.</summary>
 internal interface IHandsOnGit
 {
     /// <summary>Fetches origin/master; whether it could.</summary>
@@ -17,4 +17,9 @@ internal interface IHandsOnGit
     /// <param name="commit">The commit looked for.</param>
     /// <param name="ct">A signal.</param>
     Task<bool> HasCommitAsync(string revision, string commit, CancellationToken ct);
+
+    /// <summary>The checks' files at <paramref name="revision"/>, or <c>null</c> when git doesn't have it.</summary>
+    /// <param name="revision">The commit, or what names it.</param>
+    /// <param name="ct">A signal.</param>
+    Task<CommittedChecks?> ChecksAtAsync(string revision, CancellationToken ct);
 }

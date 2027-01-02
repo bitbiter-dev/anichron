@@ -1,3 +1,4 @@
+using Anichron.Tools.HandsOn;
 using System.Text.Json.Nodes;
 
 namespace Anichron.Tools.Tests.Unit.HandsOn;
@@ -97,6 +98,11 @@ internal sealed record ChecklistFiles(JsonNode Index, Dictionary<string, JsonNod
     /// <param name="area">The area.</param>
     /// <param name="step">The step's index.</param>
     public JsonNode CheckOf(string area, int step) => StepsOf(area)[step]!["checks"]![0]!;
+
+    /// <summary>The files as <paramref name="commit"/> holds them.</summary>
+    /// <param name="commit">The commit.</param>
+    public CommittedChecks AtCommit(string commit)
+        => new(commit, Index.ToJsonString(), Areas.ToDictionary(area => area.Key, area => area.Value!.ToJsonString()));
 
     /// <summary>Writes the files and returns the index's path.</summary>
     /// <param name="folder">The folder they go in.</param>

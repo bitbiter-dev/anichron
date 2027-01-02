@@ -1,26 +1,86 @@
 namespace Anichron.Tools.HandsOn;
 
-/// <summary>The latest answer to each check in a device's finished reports.</summary>
+/// <summary>What a device's finished reports say of a check.</summary>
+internal enum CheckState
+{
+    /// <summary>It was answered ok, or its answer was dropped, and it is not outdated.</summary>
+    Passed = 0,
+
+    /// <summary>It was never answered, or skipped.</summary>
+    Unanswered = 1,
+
+    /// <summary>A finding that was not dropped.</summary>
+    Finding = 2,
+
+    /// <summary>It passed, but it or what it looks at changed since, or that can't be told.</summary>
+    Outdated = 3,
+}
+
+/// <summary>The latest answer to each check in a device's finished reports, and what it still says.</summary>
 internal sealed class History
 {
-    private readonly Dictionary<string, Result> latest = [];
+    private readonly Dictionary<string, Answered> latest;
+    private readonly Dictionary<string, Checklist?> builds;
+
+    private History(Dictionary<string, Answered> latest, Dictionary<string, Checklist?> builds) => (this.latest, this.builds) = (latest, builds);
 
     /// <summary>
     /// Takes the finished ones of <paramref name="reports"/>, the latest answer of each check by when it was given. A finding
-    /// skipped when it was asked again answers nothing.
+    /// skipped when it was asked again answers nothing, unless it was dropped there; one still there is settled once the finding
+    /// it verifies is dropped.
     /// </summary>
     /// <param name="reports">A device's reports, oldest first, which decides between answers given at one time.</param>
-    public History(IEnumerable<RunReport> reports)
+    /// <param name="archive">The checks each build had.</param>
+    /// <param name="ct">A signal.</param>
+    public static async Task<History> ReadAsync(IEnumerable<RunReport> reports, CheckArchive archive, CancellationToken ct)
     {
-        var answers = reports.Where(report => report.IsFinished)
-            .SelectMany(report => report.Results)
-            .Where(result => result.Verifies is null || result.Answer != AnswerKinds.Skip)
-            .OrderBy(result => result.AnsweredAt, StringComparer.Ordinal);
-        foreach (var result in answers)
-            latest[result.Id] = result;
+        var all = reports.ToList();
+        var dropped = all.SelectMany(report => report.Results)
+            .Where(result => result.Dropped is not null)
+            .Select(result => (result.Id, result.AnsweredAt))
+            .ToHashSet();
+        var latest = all.Where(report => report.IsFinished)
+            .SelectMany(report => report.Results.Select(result => new Answered(result, TestbedBuild.RevisionsOf(report.BuildOf(result)))
+            {
+                IsDropped = result.Dropped is not null || (result.Verifies is { } verified && dropped.Contains((result.Id, verified))),
+            }))
+            .Where(answer => answer.Result.Verifies is null || answer.Result.Answer != AnswerKinds.Skip || answer.Result.Dropped is not null)
+            .OrderBy(answer => answer.Result.AnsweredAt, StringComparer.Ordinal)
+            .GroupBy(answer => answer.Result.Id)
+            .ToDictionary(check => check.Key, check => check.Last());
+        var builds = new Dictionary<string, Checklist?>();
+        foreach (var revision in latest.Values.Where(answer => answer.IsSettled).SelectMany(answer => answer.Revisions).OfType<string>().Distinct())
+            builds[revision] = (await archive.AtAsync(revision, ct))?.Checklist;
+        return new History(latest, builds);
     }
 
-    public Result? Latest(string checkId) => latest.GetValueOrDefault(checkId);
+    /// <summary>What the latest answer to a check says of it.</summary>
+    /// <param name="check">The check as it is judged now.</param>
+    public CheckState StateOf(Check check) => latest.GetValueOrDefault(check.Id) switch
+    {
+        null => CheckState.Unanswered,
+        { IsSettled: true } last => IsOutdated(last, check) ? CheckState.Outdated : CheckState.Passed,
+        { Result.IsFinding: true } => CheckState.Finding,
+        _ => CheckState.Unanswered,
+    };
+
+    private bool IsOutdated(Answered last, Check check)
+        => last.Result.Do != check.Do
+            || last.Result.See != check.See
+            || last.Result.Needs != check.Needs
+            || last.Revisions.Any(revision => revision is null || builds[revision]?.Find(check.Id)?.Refs.ToHashSet().SetEquals(check.Refs) != true);
+
+    /// <summary>An answer and what it was given on.</summary>
+    /// <param name="Result">The answer.</param>
+    /// <param name="Revisions">The commits of the API and the Worker; <c>null</c> for one that is not known.</param>
+    private sealed record Answered(Result Result, IReadOnlyList<string?> Revisions)
+    {
+        /// <summary>Whether it, or the finding it verifies, was dropped.</summary>
+        public required bool IsDropped { get; init; }
+
+        /// <summary>Whether it leaves nothing to do, until its check or what that looks at changes.</summary>
+        public bool IsSettled => Result.Answer == AnswerKinds.Ok || IsDropped;
+    }
 }
 
 /// <summary>Which of a device's checks a run asks.</summary>
@@ -37,12 +97,8 @@ internal sealed record Scope(string Name, string Label, Func<Check, History, boo
         Every,
         new(
             "since-last",
-            "since the last report: findings, skips, new and rewritten checks",
-            (check, history) => history.Latest(check.Id) is not { } last
-                || last.Answer is AnswerKinds.Finding or AnswerKinds.Skip
-                || last.Do != check.Do
-                || last.See != check.See
-                || last.Needs != check.Needs),
+            "since the last report: findings, skips, new and outdated checks",
+            (check, history) => history.StateOf(check) != CheckState.Passed),
     ];
 
     public static Scope? Named(string? name) => All.FirstOrDefault(scope => scope.Name == name);
@@ -61,7 +117,7 @@ internal sealed record Selection(string DeviceId, Scope Scope, IEnumerable<strin
     public IReadOnlyList<Check> ChecksOf(Area area)
         => AreaIds?.Contains(area.Id) == false
             ? []
-            : [.. area.Checks.Where(check => !check.NotCovered && check.Devices.Contains(DeviceId) && CheckIds?.Contains(check.Id) != false && Scope.Asks(check, History))];
+            : [.. area.Checks.Where(check => check.IsAskedOn(DeviceId) && CheckIds?.Contains(check.Id) != false && Scope.Asks(check, History))];
 
     /// <summary>How much of the run is answered.</summary>
     /// <param name="areas">Every area.</param>

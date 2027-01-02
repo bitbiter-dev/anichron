@@ -38,4 +38,29 @@ public sealed class HandsOnGitPortTests : IAsyncLifetime
         (await git.HasCommitAsync($"{repositories.Head0}^", repositories.Head0, Ct)).Should().BeFalse();
         (await git.HasCommitAsync("0123456789abcdef0123456789abcdef01234567", $"{repositories.Head0}^", Ct)).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task ItReadsTheChecksFilesOfACommit_NotThoseOfTheCheckout()
+    {
+        repositories.Write("tools/hands-on/checks.json", "index\n");
+        repositories.Write("tools/hands-on/README.md", "readme\n");
+        repositories.Write("tools/hands-on/areas/home.json", "home\n");
+        repositories.Write("tools/hands-on/areas/story.json", "story\n");
+        repositories.Write("tools/hands-on/areas/notes.md", "notes\n");
+        var commit = await repositories.CommitAllAsync("checks");
+        repositories.Write("tools/hands-on/areas/home.json", "newer\n");
+
+        foreach (var revision in new[] { "HEAD", commit })
+        {
+            (await git.ChecksAtAsync(revision, Ct)).Should().BeEquivalentTo(
+                new CommittedChecks(commit, "index\n", new Dictionary<string, string> { ["home"] = "home\n", ["story"] = "story\n" }));
+        }
+    }
+
+    [Fact]
+    public async Task ACommitWithoutChecks_HasAnEmptyIndex_AndOneGitLacksIsNone()
+    {
+        (await git.ChecksAtAsync(repositories.Head0, Ct)).Should().BeEquivalentTo(new CommittedChecks(repositories.Head0, "", new Dictionary<string, string>()));
+        (await git.ChecksAtAsync("0123456789abcdef0123456789abcdef01234567", Ct)).Should().BeNull();
+    }
 }

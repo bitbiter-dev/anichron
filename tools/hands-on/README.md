@@ -63,7 +63,7 @@ This is the rule for how UI behaviour is covered; every other doc points here. I
 
 - `devices`: where it is asked.
 - `blocking`: whether it must pass before the beta.
-- `refs`: the PRs or issues behind it; none by default.
+- `refs`: the PRs or issues behind it; none by default. An answer counts only while they stay the same ("An outdated answer").
 
 **Rules:**
 
@@ -73,6 +73,16 @@ This is the rule for how UI behaviour is covered; every other doc points here. I
 - `setup`, `reset` and `command` are `scripts/testbed.sh` argument lists, limited to the commands `scripts/testbed.sh arities` lists (those marked `check` in its `commands`, and every scenario). `scripts/testbed.sh --help` says what each does.
 - No step relies on what an earlier one left. A state beyond the area's start comes from the step's `setup`, so a resumed run or a second device answers the same.
 - An instruction that holds for a whole area goes in its `summary`, and no step or check repeats it.
+
+## An outdated answer
+
+An `ok`, or a dropped answer, no longer counts once what its check looks at has changed since the build it was given on. `History` in `src/Anichron.Tools/HandsOn/` decides it from the check's text, its condition (`needs`) and its `refs`. An answer whose build is unknown, or whose build's checks can't be read, is outdated too. So:
+
+- **A PR that changes what a check looks at adds its issue's number to that check's `refs`**, also when the check's text stays the same. It adds its own number when it has no issue, or when the issue is already there.
+- An area's `refs` don't reach a step or a check with its own: add the number to each of those.
+- A side effect nobody noticed and a dependency bump expire nothing.
+
+`scripts/hands-on.sh status [<commit>]` prints, for each device, how many blocking checks passed and the ids of the others: an open finding, outdated or unanswered. It holds nothing else of a report, so it may be posted on #503: `scripts/hands-on.sh status | gh issue comment 503 --body-file -`. What it means for a release: `docs/releasing.md`, "Prerequisites". A run since the last report asks the same checks, and the ones that don't block.
 
 ## Reports
 
@@ -89,7 +99,7 @@ A report is `testbed/reports/<device>/<started>.json`; `RunReport` in `src/Anich
 - `reason`: why it was skipped.
 - `images`: the images attached to a finding.
 - `verifies`: the `answeredAt` of the finding it asks again, in a report that verifies another.
-- `issue`: the number of the issue the finding became or joined, carried over to an answer that verifies it, but not to a skip; `dropped`: why nothing is to be done about it. `scripts/hands-on.sh record` writes either, in place of the other, and a run that has the report open keeps it.
+- `issue`: the number of the issue the finding became or joined, carried over to an answer that verifies it, but not to a skip; `dropped`: why nothing is to be done about it, so its check counts as passed. `scripts/hands-on.sh record` writes either, in place of the other, and a run that has the report open keeps it.
 - `knobs`, `build`: the testbed's knobs and build when it was answered; `null` when its status could not be read. For a result with no `build` at all, a reader takes the report's own `build`, the one its run started on.
 
 A report with `verifies`, the file name of another in its folder, asks that one's findings again (`scripts/hands-on.sh verify`):

@@ -14,6 +14,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
     private readonly StringWriter output = new();
     private readonly IConsole console = Substitute.For<IConsole>();
     private readonly FakeHandsOnGitHub gitHub = new();
+    private readonly FakeHandsOnGit git = new();
     private IProcessRunner runner = new ScriptedRunner(call => throw new InvalidOperationException($"unexpected call: {call.Line}"));
 
     public async ValueTask DisposeAsync()
@@ -29,7 +30,7 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         => Dispatched.RunAsync(
             "hands-on",
             (seams, ct) => HandsOnTool.RunAsync(
-                arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, new FakeHandsOnGit(), gitHub, ct),
+                arguments, new ToolSeams(runner, root, timeline.Clock, environment, output, log) { Say = seams.Say }, console, git, gitHub, ct),
             log,
             new CancellationToken(signalled));
 
@@ -40,13 +41,14 @@ public sealed class HandsOnToolTests : IAsyncDisposable
     [InlineData("now")]
     [InlineData("ask")]
     [InlineData("verify", "report.json", "other.json")]
+    [InlineData("status", "abc", "def")]
     [InlineData("record", "report.json", "home.a", "2026-01-01T00:01:00Z")]
     [InlineData("record", "report.json", "home.a", "2026-01-01T00:01:00Z", "12", "13")]
     public async Task HandsOnWithAWrongArgument_IsAUsageError(params string[] arguments)
     {
         (await RunAsync(arguments)).Should().Be(2);
 
-        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check | floor | ask <check id>... | verify [<report>] [--all] | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]{Environment.NewLine}");
+        log.ToString().Should().Be($"hands-on: usage: scripts/hands-on.sh [check | floor | status [<commit>] | ask <check id>... | verify [<report>] [--all] | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]{Environment.NewLine}");
     }
 
     private ScriptedRunner Testbed(string arities)
@@ -138,6 +140,47 @@ public sealed class HandsOnToolTests : IAsyncDisposable
         {
             folder.Dispose();
         }
+    }
+
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 0)]
+    public async Task HandsOnStatus_JudgesTheFetchedMaster_AndExitsWith3WhileACheckIsOpen(bool passed, int code)
+    {
+        using var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
+        var files = HandsOnFixture.Files();
+        files.CheckOf("session", 0)["blocking"] = !passed;
+        files.CheckOf("session", 2)["blocking"] = false;
+        files.CheckOf("home", 1)["blocking"] = false;
+        git.Checks["origin/master"] = files.AtCommit("c1");
+
+        (await RunInAsync("/repo", HandsOnEnvironment("/none", folder.Path).GetValueOrDefault, false, "status")).Should().Be(code);
+
+        output.ToString().Should().StartWith("**Blocking hands-on checks at c1**\n\n### Phone\n\n0 of ").And.EndWith(passed ? "0 of 0 passed.\n" : "(1): `session.a`\n");
+        git.Calls.Should().Equal("fetch", "checks origin/master");
+        log.ToString().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task HandsOnStatus_OfANamedCommit_FetchesNothing()
+    {
+        using var folder = new ScratchDirectory(Path.GetTempPath(), "hands-on-command-");
+        git.Checks["c1"] = HandsOnFixture.Files().AtCommit("c1");
+
+        (await RunInAsync("/repo", HandsOnEnvironment("/none", folder.Path).GetValueOrDefault, false, "status", "c1")).Should().Be(3);
+
+        git.Calls.Should().Equal("checks c1");
+    }
+
+    [Fact]
+    public async Task HandsOnStatus_StopsWhenMasterCannotBeFetched()
+    {
+        git.FetchFails = true;
+
+        (await RunAsync("status")).Should().Be(1);
+
+        log.ToString().Should().Be($"hands-on: cannot fetch master{Environment.NewLine}");
+        output.ToString().Should().BeEmpty();
     }
 
     [Fact]

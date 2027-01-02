@@ -154,6 +154,12 @@ internal interface IReleaseScripts
     /// <exception cref="ToolStopException">It failed.</exception>
     Task<IReadOnlyList<FloorReport>> FloorAsync(CancellationToken ct);
 
+    /// <summary><c>hands-on.sh status</c>: what is open of the blocking checks on any device, or <c>null</c> when all passed.</summary>
+    /// <param name="commit">The commit whose checks count.</param>
+    /// <param name="ct">A signal.</param>
+    /// <exception cref="ToolStopException">It failed.</exception>
+    Task<string?> OpenChecksAsync(string commit, CancellationToken ct);
+
     /// <summary><c>testbed.sh check</c>, its output shown as it comes; whether every scenario left what it declares.</summary>
     /// <param name="images">The images it runs on.</param>
     /// <param name="ct">A signal; the script then removes what it made.</param>

@@ -34,7 +34,7 @@
     },
     {
       "do": "In Hidden's viewer, drag a memory with one finger and touch and swipe with a second one meanwhile.",
-      "refs": ["#613", "#1362"],
+      "refs": ["#613", "#1362", "#1527"],
       "checks": [
         { "id": "hidden-removed.viewer-second-finger", "see": "The second finger does nothing." }
       ]
@@ -128,7 +128,7 @@
       "do": "Open Hidden, select all, unhide them and confirm, then go forward with the browser's own forward and tap Cancel.",
       "setup": [["unhide", "mira"], ["hide", "mira", "3"]],
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#1427"],
+      "refs": ["#1427", "#1528"],
       "blocking": false,
       "checks": [
         { "id": "hidden-removed.emptied-cancel", "see": "After going forward, Cancel shows over the empty list, covering nothing, with no Select all." },

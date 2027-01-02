@@ -22,12 +22,14 @@ internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, s
     public bool IsAlpha => Label == alpha;
 
     /// <summary>The label no open issue may have, or <c>null</c>.</summary>
-    public string? GateLabel => Tag switch
+    public string? GateLabel => this switch
     {
-        "v1.0.0-beta.1" => alpha,
-        _ when IsFirstStable => beta,
+        { IsFirstBeta: true } => alpha,
+        { IsFirstStable: true } => beta,
         _ => null,
     };
+
+    public bool IsFirstBeta => Tag == "v1.0.0-beta.1";
 
     public bool IsFirstStable => Tag == "v1.0.0";
 

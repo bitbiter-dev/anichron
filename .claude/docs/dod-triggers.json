@@ -213,6 +213,10 @@
       "area": "ui",
       "paths": ["^src/Anichron\\.UI/src/(features|app|shared|api)/", "^tools/hands-on/"]
     },
+    "hands-on-outdated": {
+      "area": "ui",
+      "paths": ["^src/Anichron\\.UI/src/", "^src/Anichron\\.(API|Worker|Core|Infrastructure)/"]
+    },
     "testbed-case": {
       "area": "docs",
       "paths": ["^src/Anichron\\.Worker/(Ingestion|Crawling|Files|Bursts|CompactPreviews)/", "^tools/media/"]
