@@ -10,6 +10,7 @@
   "steps": [
     {
       "do": "Walk the feature days of testbed/CHECKLIST.md.",
+      "refs": ["#727", "#1240", "#1515", "#1516", "#1553"],
       "checks": [
         { "id": "library.feature-days", "see": "Every case shows as it says, and nothing fails." }
       ]
@@ -17,7 +18,7 @@
     {
       "do": "Open the days of the `aspect-ratios`, `orientation`, `heif-transforms`, `large-jpeg`, `rotated-video`, `iphone-heic`, `iphone-live` and `iphone-video` cases.",
       "devices": ["iphone-safari", "android-chrome"],
-      "refs": ["#727", "#965"],
+      "refs": ["#727", "#965", "#1515", "#1516"],
       "checks": [
         { "id": "library.phone-cases", "see": "Each story shows as listed for its case." }
       ]

@@ -26,13 +26,13 @@ internal static class Floor
     public static string Read(IReadOnlyList<Area> areas, ReportFolder reports)
     {
         var blocking = areas.SelectMany(area => area.Checks)
-            .Where(check => check.Blocking && !check.NotCovered && check.Devices.Contains(device))
+            .Where(check => check.IsBlockingOn(device))
             .Select(check => check.Id)
             .ToList();
         if (blocking.Count == 0)
             throw new ToolStopException($"no blocking check is asked on the device {device}");
         var finished = reports.Of(device).Where(report => report.IsFinished).ToList();
-        var answers = finished.SelectMany(report => report.Results.Select(result => (Commit: CommitOf(result, report), Result: result)))
+        var answers = finished.SelectMany(report => report.Results.Select(result => (Commit: CommitOf(report.BuildOf(result)), Result: result)))
             .Where(answer => answer.Commit is not null)
             .ToLookup(answer => answer.Commit!, answer => answer.Result);
         var results = finished.Select(report => CommitOf(report.Build)).OfType<string>()
@@ -50,12 +50,9 @@ internal static class Floor
             [.. blocking.Where(id => !latest.ContainsKey(id))]);
     }
 
-    private static string? CommitOf(Result result, RunReport report)
-        => CommitOf(result.Json.TryGetPropertyValue("build", out var own) ? own : report.Build);
-
     private static string? CommitOf(JsonNode? build)
     {
-        var revisions = TestbedBuild.Services.Select(service => TestbedBuild.RevisionOf(build, service.Key)).Distinct().ToList();
+        var revisions = TestbedBuild.RevisionsOf(build).Distinct().ToList();
         return revisions is [{ Length: > 0 } commit] ? commit : null;
     }
 }

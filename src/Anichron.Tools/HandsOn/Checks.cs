@@ -65,6 +65,17 @@ internal static partial class Checks
             ?? throw new ToolStopException($"cannot read the commands' arguments from {testbed.Path}");
         var cases = await testbed.CasesAsync(ct)
             ?? throw new ToolStopException($"cannot read the cases' ids from {testbed.Path}");
+        return Valid(index, areas, commands, cases);
+    }
+
+    /// <summary>Reads the checks of a commit, once they break no rule but the testbed's, which it leaves out.</summary>
+    /// <param name="files">The commit's files.</param>
+    /// <exception cref="ToolStopException">A file could not be read, or names each rule they break.</exception>
+    public static Checklist Read(CommittedChecks files)
+        => Valid(Parse("checks.json", files.Index), files.Areas.ToDictionary(area => area.Key, area => Parse($"areas/{area.Key}.json", area.Value)), null, null);
+
+    private static Checklist Valid(JsonNode? index, Dictionary<string, JsonNode?> areas, JsonObject? commands, JsonArray? cases)
+    {
         var errors = Validate(index, areas, commands, cases);
         return errors.Count > 0
             ? throw new ToolStopException(string.Join('\n', errors))
@@ -75,13 +86,27 @@ internal static partial class Checks
     {
         try
         {
-            return JsonNode.Parse(await File.ReadAllTextAsync(path, ct), documentOptions: new() { AllowDuplicateProperties = false });
+            return Parse(path, await File.ReadAllTextAsync(path, ct));
         }
-        catch (Exception e) when (e is JsonException or IOException)
+        catch (IOException e)
         {
-            throw new ToolStopException($"{path} cannot be read: {e.Message}");
+            throw Unreadable(path, e);
         }
     }
+
+    private static JsonNode? Parse(string path, string text)
+    {
+        try
+        {
+            return JsonNode.Parse(text, documentOptions: new() { AllowDuplicateProperties = false });
+        }
+        catch (JsonException e)
+        {
+            throw Unreadable(path, e);
+        }
+    }
+
+    private static ToolStopException Unreadable(string path, Exception e) => new($"{path} cannot be read: {e.Message}");
 
     private static Checklist ChecklistOf(JsonNode index, Dictionary<string, JsonNode?> areas)
     {
@@ -129,10 +154,10 @@ internal static partial class Checks
     /// <summary>Every rule the files break, one line each.</summary>
     /// <param name="index">The parsed index.</param>
     /// <param name="areas">The parsed area files, by their name without its extension.</param>
-    /// <param name="commands">The testbed commands a step may run, each with its number of arguments.</param>
-    /// <param name="cases">The ids of the checklist's cases, which a text names in backticks.</param>
+    /// <param name="commands">The testbed commands a step may run, each with its number of arguments; <c>null</c> to take any.</param>
+    /// <param name="cases">The ids of the checklist's cases, which a text names in backticks; <c>null</c> to take any.</param>
     public static IReadOnlyList<string> Validate(
-        JsonNode? index, IReadOnlyDictionary<string, JsonNode?> areas, JsonObject commands, JsonArray cases)
+        JsonNode? index, IReadOnlyDictionary<string, JsonNode?> areas, JsonObject? commands, JsonArray? cases)
     {
         var errors = IndexErrors(index).ToList();
         var listed = Items(Field(index, "areas")).Select(Text).OfType<string>().ToList();
@@ -142,7 +167,7 @@ internal static partial class Checks
             DeviceNames(index),
             [.. Items(Field(index, "conditions")).Select(condition => (Text(Field(condition, "id")), Text(Field(condition, "name"))))],
             commands,
-            cases.Select(Text).ToHashSet());
+            cases?.Select(Text).ToHashSet());
         var files = listed.Distinct().Where(areas.ContainsKey).Select(id => (Id: id, Area: areas[id])).ToList();
         errors.AddRange(files.SelectMany(file => AreaErrors(file.Id, file.Area, known)));
         errors.AddRange(Duplicates("area", listed));
@@ -271,7 +296,7 @@ internal static partial class Checks
             yield return $"{where}: {field} has {words} words, over {cap}";
         foreach (var (_, name) in known.Conditions.Where(condition => condition.Name is not null && sentence.Contains(condition.Name, StringComparison.OrdinalIgnoreCase)))
             yield return $"{where}: {field} names the condition {name}, which needs says";
-        foreach (var name in CasesIn(Field(item, field)).Where(name => !known.Cases.Contains(name)))
+        foreach (var name in CasesIn(Field(item, field)).Where(name => known.Cases?.Contains(name) == false))
             yield return $"{where}: unknown case {name}";
     }
 
@@ -334,11 +359,10 @@ internal static partial class Checks
     {
         var valid = command is JsonArray { Count: > 0 } words
             && words.All(word => Type(word) == stringType)
-            && known.Arities[(string)words[0]!] is JsonValue arity
-            && (int)arity == words.Count - 1;
+            && (known.Arities is null || (known.Arities[(string)words[0]!] is JsonValue arity && (int)arity == words.Count - 1));
         return valid
             ? []
-            : [$"{where}: {command?.ToJsonString() ?? "null"} is not a command a step may run ({string.Join(", ", known.Arities.Select(c => c.Key))})"];
+            : [$"{where}: {command?.ToJsonString() ?? "null"} is not a command a step may run ({string.Join(", ", (known.Arities ?? []).Select(c => c.Key))})"];
     }
 
     private static IEnumerable<string> Missing(string where, JsonNode? item, (string Name, string Type)[] fields)
@@ -388,8 +412,8 @@ internal static partial class Checks
     /// <summary>What the area files may name.</summary>
     /// <param name="Devices">What each device id and group name stands for.</param>
     /// <param name="Conditions">Each condition's id and name.</param>
-    /// <param name="Arities">Each testbed command's number of arguments.</param>
-    /// <param name="Cases">The testbed cases' ids.</param>
+    /// <param name="Arities">Each testbed command's number of arguments; <c>null</c> for any command.</param>
+    /// <param name="Cases">The testbed cases' ids; <c>null</c> for any case.</param>
     private sealed record Known(
-        Dictionary<string, IReadOnlyList<string>> Devices, IReadOnlyList<(string? Id, string? Name)> Conditions, JsonObject Arities, HashSet<string?> Cases);
+        Dictionary<string, IReadOnlyList<string>> Devices, IReadOnlyList<(string? Id, string? Name)> Conditions, JsonObject? Arities, HashSet<string?>? Cases);
 }

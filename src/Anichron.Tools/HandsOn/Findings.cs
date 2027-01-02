@@ -49,7 +49,7 @@ internal sealed record Finding(Result Result, Result? Verified, bool IsAskedAgai
                 answered[result.Id].Any(at => string.CompareOrdinal(at, result.AnsweredAt) > 0))
             {
                 Line = report.LineOf(result) ?? result.Reason ?? $"answered {result.Answer}",
-                Build = result.Json.ContainsKey("build") ? result.Build : report.Build,
+                Build = report.BuildOf(result),
                 Images = [.. result.Images.Select(image => Path.Combine(report.Folder, image))],
             }),
         ];
@@ -142,7 +142,7 @@ internal sealed class FindingSorter(IHandsOnGitHub gitHub, IHandsOnGit git, Json
 
     private async Task<bool> IsBuiltAsync(IReadOnlyList<string> fixes, CancellationToken ct)
     {
-        foreach (var revision in TestbedBuild.Services.Select(service => TestbedBuild.RevisionOf(build, service.Key)))
+        foreach (var revision in TestbedBuild.RevisionsOf(build))
         {
             foreach (var commit in fixes)
             {

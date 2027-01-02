@@ -27,11 +27,13 @@ internal sealed record HandsOnSeams(
 
 internal static class HandsOnCommand
 {
-    private const string usage = "usage: scripts/hands-on.sh [check | floor | ask <check id>... | verify [<report>] [--all] | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]";
+    private const int openChecks = 3;
+
+    private const string usage = "usage: scripts/hands-on.sh [check | floor | status [<commit>] | ask <check id>... | verify [<report>] [--all] | record <report> <id> <answeredAt> (<issue> | dropped <reason>)]";
 
     /// <summary>
     /// Runs the wizard, over the named checks alone with <c>ask</c> or a report's findings with <c>verify</c>; or validates
-    /// the checks with <c>check</c>, prints <see cref="Floor.Read"/> with <c>floor</c>, or writes a finding's issue on its
+    /// the checks with <c>check</c>, prints <see cref="Floor.Read"/> with <c>floor</c> or a <see cref="BlockingStatus"/> with <c>status</c>, or writes a finding's issue on its
     /// result with <c>record</c>. Returns the exit code.
     /// </summary>
     /// <param name="arguments">What <c>scripts/hands-on.sh</c> was given.</param>
@@ -50,6 +52,8 @@ internal static class HandsOnCommand
             ["verify", var report, "--all"] => WalkAsync(settings, seams, new VerifyRequest(report, All: true), ct),
             ["check"] => CheckAsync(settings.Checks, seams.Testbed, ct),
             ["floor"] => FloorAsync(settings, seams, ct),
+            ["status"] => MasterStatusAsync(settings, seams, ct),
+            ["status", var commit] => StatusAsync(commit, settings, seams, ct),
             ["record", var report, var id, var answeredAt, var issue] => RecordAsync(report, id, answeredAt, IssueNumber(issue), null),
             ["record", var report, var id, var answeredAt, "dropped", var reason] => RecordAsync(report, id, answeredAt, null, Reason(reason)),
             _ => throw new ToolStopException(usage, 2),
@@ -80,6 +84,18 @@ internal static class HandsOnCommand
         var checklist = await Checks.ReadAsync(settings.Checks, seams.Testbed, ct);
         await seams.Output.WriteLineAsync(Floor.Read(checklist.Areas, new ReportFolder(settings.Reports)).AsMemory(), ct);
         return 0;
+    }
+
+    private static async Task<int> MasterStatusAsync(HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
+        => await seams.Git.FetchMasterAsync(ct)
+            ? await StatusAsync(GitCli.OriginMaster, settings, seams, ct)
+            : throw new ToolStopException("cannot fetch master");
+
+    private static async Task<int> StatusAsync(string commit, HandsOnSettings settings, HandsOnSeams seams, CancellationToken ct)
+    {
+        var status = await BlockingStatus.ReadAsync(commit, new ReportFolder(settings.Reports), new CheckArchive(seams.Git), ct);
+        await seams.Output.WriteAsync(status.Text.AsMemory(), ct);
+        return status.HasPassed ? 0 : openChecks;
     }
 
     private static async Task<int> WalkAsync(HandsOnSettings settings, HandsOnSeams seams, IWizardRequest request, CancellationToken ct)

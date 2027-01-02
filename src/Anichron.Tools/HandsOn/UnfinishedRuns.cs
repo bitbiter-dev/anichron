@@ -8,8 +8,9 @@ namespace Anichron.Tools.HandsOn;
 /// <param name="prompts">What it asks.</param>
 /// <param name="reports">The reports.</param>
 /// <param name="areas">Every area, to count what a run has left.</param>
+/// <param name="archive">The checks each answer's build had.</param>
 /// <param name="clock">When a run was abandoned.</param>
-internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IReadOnlyList<Area> areas, TimeProvider clock)
+internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IReadOnlyList<Area> areas, CheckArchive archive, TimeProvider clock)
 {
     private static Choice Abandon => new('a', "abandon");
 
@@ -21,10 +22,10 @@ internal sealed class UnfinishedRuns(Prompts prompts, ReportFolder reports, IRea
         while (true)
         {
             var all = reports.Of(deviceId);
-            var history = new History(all);
             var unfinished = all.Where(report => !report.IsFinished && report.Verifies is null).Reverse().ToList();
             if (unfinished.Count == 0)
                 return null;
+            var history = await History.ReadAsync(all, archive, ct);
             await prompts.SayAsync("Unfinished runs:\n");
             var picked = await prompts.PickAsync(
                 "Which run?", [.. unfinished, null], report => report is null ? "start a new run" : Line(report, deviceId, history), ct);

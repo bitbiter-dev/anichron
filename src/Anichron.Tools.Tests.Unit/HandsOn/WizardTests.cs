@@ -10,6 +10,11 @@ namespace Anichron.Tools.Tests.Unit.HandsOn;
 
 public sealed class WizardTests : IAsyncDisposable
 {
+    private const string BuiltCommit = "b1";
+
+    /// <summary>A build whose checks are the fixture's.</summary>
+    private const string Built = $$$"""{"api":{"image":"api:edge","revision":"{{{BuiltCommit}}}"},"worker":{"image":"worker:edge","revision":"{{{BuiltCommit}}}"}}""";
+
     private readonly ScratchDirectory work = new(Path.GetTempPath(), "hands-on-");
     private readonly string root;
     private readonly FakeTestbed testbed = new();
@@ -26,6 +31,7 @@ public sealed class WizardTests : IAsyncDisposable
         timeline.Clock.SetUtcNow(new DateTimeOffset(2026, 3, 1, 10, 0, 0, TimeSpan.Zero));
         timeline.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
         checks = HandsOnFixture.Files().WriteTo(root);
+        git.Checks[BuiltCommit] = HandsOnFixture.Files().AtCommit(BuiltCommit);
     }
 
     public async ValueTask DisposeAsync()
@@ -64,7 +70,7 @@ public sealed class WizardTests : IAsyncDisposable
     private static JsonNode Report(string folder) => JsonNode.Parse(Read(ReportFile(folder)))!;
 
     private Task FinishedAsync(string name, string results, string day = "01")
-        => WriteReportAsync(name, $"202601{day}T000000Z", $$"""{"device":"phone","finished":"2026-01-{{day}}T00:10:00Z","results":[{{results}}]}""");
+        => WriteReportAsync(name, $"202601{day}T000000Z", $$"""{"device":"phone","build":{{Built}},"finished":"2026-01-{{day}}T00:10:00Z","results":[{{results}}]}""");
 
     private Task<string> UnfinishedAsync(string name, string scope = "all", string results = "", string day = "01", string build = "null", string? areas = null)
         => WriteReportAsync(name, $"202601{day}T000000Z", HandsOnFixture.Unfinished(scope, results, day, build, areas));
@@ -151,6 +157,7 @@ public sealed class WizardTests : IAsyncDisposable
     [Fact]
     public async Task ACheckRewrittenWhileItsRunIsStopped_IsAskedByTheNextRun_NotTheResumedOne()
     {
+        testbed.Build = Built;
         await FinishedAsync("rewritten-stopped", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"ok"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"ok"}""");
         await RunAsync(Reports("rewritten-stopped"), NewRun(scope: SinceLast, areas: "1") + "\n\nq");
         Variant(c => c.CheckOf("home", 0)["see"] = "Home A, rewritten.");
@@ -167,7 +174,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await RunAsync(Reports("scopes"), NewRun() + "q");
 
-        output.Should().Contain("\n  1 blocking checks only\n  2 all checks\n  3 since the last report: findings, skips, new and rewritten checks\nScope? ");
+        output.Should().Contain("\n  1 blocking checks only\n  2 all checks\n  3 since the last report: findings, skips, new and outdated checks\nScope? ");
     }
 
     [Fact]
@@ -341,7 +348,7 @@ public sealed class WizardTests : IAsyncDisposable
             "Device? Unfinished runs:\n"
             + "  1 started 2026-01-05T00:00:00Z, all checks: 2 of 4 answered, api 62ded76, worker 0123456\n"
             + "  2 started 2026-01-04T00:00:00Z, blocking checks only: 0 of 1 answered, api abc, worker 1234567\n"
-            + "  3 started 2026-01-03T00:00:00Z, since the last report: findings, skips, new and rewritten checks: 1 of 2 answered, api none, worker none\n"
+            + "  3 started 2026-01-03T00:00:00Z, since the last report: findings, skips, new and outdated checks: 1 of 2 answered, api none, worker none\n"
             + "  4 started 2026-01-02T00:00:00Z, every: unknown scope, api none, worker none\n"
             + "  5 start a new run\n"
             + "Which run? \nStopped.\n");
@@ -436,7 +443,7 @@ public sealed class WizardTests : IAsyncDisposable
     {
         await FinishedAsync("since-abandoned", """{"id":"session.a","do":"Do A.","see":"Check A.","answer":"finding","answeredAt":"2026-01-01T00:05:00Z"},{"id":"session.b","do":"Do B.","see":"Check B.","answer":"ok","answeredAt":"2026-01-01T00:05:00Z"},{"id":"home.a","do":"Do home A.","see":"Home A.","answer":"finding","answeredAt":"2026-01-01T00:05:00Z"}""");
         await UnfinishedAsync(
-            "since-abandoned", results: /*lang=json,strict*/ """{"id":"session.a","area":"session","do":"Do A.","see":"Check A.","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}""", day: "02");
+            "since-abandoned", results: /*lang=json,strict*/ """{"id":"session.a","area":"session","do":"Do A.","see":"Check A.","answer":"ok","answeredAt":"2026-01-02T00:05:00Z"}""", day: "02", build: Built);
 
         await RunAsync(Reports("since-abandoned"), NewRun(scope: SinceLast, menu: "1\na") + "\n\nq");
 

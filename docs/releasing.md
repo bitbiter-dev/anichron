@@ -15,9 +15,10 @@ After 1.0, the number says what an upgrade asks of a self-hoster. The wizard's v
 
 ## Prerequisites
 
-`scripts/release-wizard.sh` checks these (`Prerequisites` in `src/Anichron.Tools/Releasing/`). One is the maintainer's to do first:
+`scripts/release-wizard.sh` checks these (`Prerequisites` in `src/Anichron.Tools/Releasing/`). Two are the maintainer's to do first:
 
 - **The browser floor** ([ADR 0027](adr/0027-the-ui-supports-baseline-widely-available.md)): finished `ios-floor-simulator` reports on the commit being tagged, as `Floor` in `src/Anichron.Tools/HandsOn/` counts them. On a testbed running that commit, run `scripts/floor-simulator.sh`, then `scripts/hands-on.sh`, looking at every screen of its "Browser floor" area.
+- **The hands-on checks**, for the first beta only: `scripts/hands-on.sh status <commit>` lists no blocking check on any device ("An outdated answer" in `tools/hands-on/README.md`). Nothing overrides it.
 
 ## Release
 

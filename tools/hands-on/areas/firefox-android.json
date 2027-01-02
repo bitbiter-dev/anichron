@@ -9,7 +9,7 @@
   "steps": [
     {
       "do": "Choose Light, then Dark, then System in Settings.",
-      "refs": ["#500"],
+      "refs": ["#500", "#1526"],
       "checks": [
         { "id": "firefox-android.theme-colour", "see": "Firefox's toolbar colour follows each." }
       ]

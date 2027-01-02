@@ -73,6 +73,7 @@
     },
     {
       "do": "Open the hub, a person's screen, New user and Work queue.",
+      "refs": ["#1528"],
       "blocking": false,
       "checks": [
         { "id": "admin.layout", "see": "Each fits the screen, with nothing cut off, overlapping or scrolling sideways." }
