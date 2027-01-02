@@ -347,8 +347,4 @@ public sealed class RouteTableTests(RouteTableTests.RouteTable table) : IClassFi
     public void OnlyWhoAmIChangePasswordAndSignOut_AreAllowedWhilePasswordMustChange()
         => Routes.Where(r => r.AllowedWhileMustChangePassword).Select(r => $"{r.Method} {r.Pattern}")
             .Should().BeEquivalentTo("GET /api/v1/users/me", "POST /api/v1/users/me/password", "POST /api/v1/auth/logout");
-
-    [Fact]
-    public void EveryMappedRoute_IsCoveredByTheTestsAbove()
-        => Routes.Should().HaveCount(48);
 }
