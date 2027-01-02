@@ -20,9 +20,8 @@
 # lists those it doesn't ask with the reason; `--all` asks them whatever became
 # of their issues, and works without GitHub. Which are asked:
 # Anichron.Tools.HandsOn.FindingSorter. `record` writes on a finding's result,
-# named by its id and its
-# `answeredAt`, the issue it became or why it was dropped; /hands-on-report
-# calls it.
+# named by its id and its `answeredAt`, the issue it became or why it was
+# dropped; /hands-on-report calls it.
 #
 # Its HANDS_ON_* settings and their defaults are HandsOnTool's.
 #
