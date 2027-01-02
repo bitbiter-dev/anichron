@@ -15,6 +15,11 @@ internal sealed record GateOverride(IReadOnlyList<GateIssue> Open, string Reason
 /// <param name="Reason">Why it came anyway.</param>
 internal sealed record FloorOverride(FloorReport? Report, string Reason);
 
+/// <summary>That the testbed's scenarios passed on the images.</summary>
+/// <param name="At">When.</param>
+/// <param name="Digests">The <see cref="PublishedImages.Digests"/> they ran on.</param>
+internal sealed record ScenarioPass(DateTimeOffset At, string Digests);
+
 /// <summary>How the maintainer's look at the images went.</summary>
 /// <param name="At">When.</param>
 /// <param name="Problem">What was wrong, or <c>null</c> when it passed.</param>
@@ -46,6 +51,8 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
     public bool PromiseKept { get; init; }
 
     public FloorOverride? Floor { get; init; }
+
+    public ScenarioPass? Scenarios { get; init; }
 
     public StackResult? Stack { get; init; }
 
@@ -98,6 +105,7 @@ internal sealed partial record ReleaseRecord(string Tag, string Commit, string S
         if (Version().IsFirstStable)
             text.Append(CultureInfo.InvariantCulture, $"- **Every beta kept the data promise, and no data-loss or privacy bug is open:** {(PromiseKept ? "yes" : "not yet")}\n");
         text.Append(CultureInfo.InvariantCulture, $"- **Floor simulator:** {FloorText()}\n");
+        text.Append(CultureInfo.InvariantCulture, $"- **Testbed scenarios:** {(Scenarios is { } pass ? $"passed, {Time(pass.At)}" : "not yet")}\n");
         text.Append(CultureInfo.InvariantCulture, $"- **Stack check:** {StackText()}\n");
         text.Append(CultureInfo.InvariantCulture, $"- **Upgrade note:** {NoteText()}\n");
         return text.ToString();

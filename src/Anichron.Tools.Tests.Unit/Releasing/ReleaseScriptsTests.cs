@@ -27,9 +27,9 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
     [InlineData("1.0.0", "/repo/scripts/release-images.sh --version 1.0.0 abc")]
     public async Task Images_GiveTheirShaTagAndDigests(string? version, string call)
     {
-        answer = ScriptedRunner.Ok("api\tsha-abc\tsha256:1\nworker\tsha-abc\tsha256:2\n");
+        answer = ScriptedRunner.Ok("mira/api\tsha-abc\tsha256:1\nmira/worker\tsha-abc\tsha256:2\n");
 
-        (await scripts.ImagesAsync("abc", version, Ct)).Should().Be(new ImagesAnswer(new PublishedImages("sha-abc", "api@sha256:1, worker@sha256:2"), ""));
+        (await scripts.ImagesAsync("abc", version, Ct)).Should().Be(new ImagesAnswer(new PublishedImages("sha-abc", "mira/api@sha256:1, mira/worker@sha256:2"), ""));
 
         runner.Calls.Should().ContainSingle().Which.Line.Should().Be(call);
         runner.Calls[0].WorkingDirectory.Should().Be("/repo");
@@ -59,6 +59,29 @@ public sealed class ReleaseScriptsTests : IAsyncDisposable
 
         await FluentActions.Awaiting(() => scripts.FloorAsync(Ct))
             .Should().ThrowAsync<ToolStopException>().WithMessage("scripts/hands-on.sh floor failed: bad checks");
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task TheScenarios_RunOnExactlyTheseImages(int exitCode, bool passed)
+    {
+        answer = new ProcessResult(exitCode, "shown\n", "");
+
+        (await scripts.CheckScenariosAsync(new PublishedImages("sha-abc", "mira/anichron-worker@sha256:2, mira/anichron-api@sha256:1"), Ct)).Should().Be(passed);
+
+        runner.Calls.Should().ContainSingle().Which.Line.Should()
+            .Be("/repo/scripts/testbed.sh check mira/anichron-api@sha256:1 mira/anichron-worker@sha256:2");
+        output.ToString().Should().Be("shown\n");
+    }
+
+    [Fact]
+    public async Task TheScenarios_DoNotRunWithoutBothImages()
+    {
+        await FluentActions.Awaiting(() => scripts.CheckScenariosAsync(new PublishedImages("sha-abc", "mira/anichron-api@sha256:1"), Ct))
+            .Should().ThrowAsync<InvalidOperationException>();
+
+        runner.Calls.Should().BeEmpty();
     }
 
     [Theory]

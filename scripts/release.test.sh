@@ -343,7 +343,7 @@ images() { DOCKERHUB_USERNAME=mira FAKE_STATE="$state" PATH="$bin:$PATH" "$check
 out=$(images "$commit" "$work/ci.yml"); status=$?
 assert_ran 'the images of a commit are listed' 0 '' "$status" "$out"
 assert_eq 'each with its sha- tag and digest' \
-  "$(printf '%s\t%s\t%s\n' anichron-api "sha-$short" sha256:api anichron-worker "sha-$short" sha256:worker)" "$out"
+  "$(printf '%s\t%s\t%s\n' mira/anichron-api "sha-$short" sha256:api mira/anichron-worker "sha-$short" sha256:worker)" "$out"
 echo sha256:older >"$state/images/mira_anichron-api_1.0.0"
 out=$(images "$commit" "$work/ci.yml"); status=$?
 assert_ran 'without --version, no version is looked at' 0 'sha256:api' "$status" "$out"
