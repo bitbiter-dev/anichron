@@ -14,7 +14,7 @@
 # its blocking checks with a finding, and those with no answer (Floor, beside the
 # wizard). The release wizard reads it. `status` prints, as Markdown, each
 # device's blocking checks that have not passed, judged against the checks at
-# the commit, by default the fetched origin/master (GateStatus, beside the
+# the commit, by default the fetched origin/master (BlockingStatus, beside the
 # wizard). `ask` starts a run of the named checks alone. `verify` asks the
 # findings of a report again, by default of the picked device's latest run, and
 # lists those it doesn't ask with the reason; `--all` asks them whatever became
