@@ -21,6 +21,7 @@ internal sealed class E2EStack(ToolSeams seams)
     private const string docker = "docker";
     private const string composeFile = "src/docker-compose.e2e.yml";
     private const string logs = "src/Anichron.UI/test-results/stack.log";
+    private const string judge = "scripts/stack-errors.sh";
 
     private readonly string root = seams.WorkingDirectory;
     private readonly string name = NameOf(seams.WorkingDirectory);
@@ -43,8 +44,8 @@ internal sealed class E2EStack(ToolSeams seams)
         => $"anichron-e2e-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(checkout)))[..12]}";
 
     /// <summary>
-    /// Builds the images, starts the stack, runs <paramref name="command"/> and removes both, however it ends. Returns
-    /// the exit code of the first step that failed.
+    /// Builds the images, starts the stack, runs <paramref name="command"/>, judges the stack's logs and removes both,
+    /// however it ends. Returns the exit code of the first step that failed.
     /// </summary>
     /// <param name="command">Runs the check with the variables that lead it to the stack.</param>
     /// <param name="ct">A signal; the removal outlasts it.</param>
@@ -97,7 +98,9 @@ internal sealed class E2EStack(ToolSeams seams)
 
         var address = $"https://localhost:{published.StandardOutput.TrimEnd().Split(':')[^1]}";
         await SayAsync($"running on {address}");
-        return await command(new Dictionary<string, string>(Names) { ["E2E_BASE_URL"] = address }, ct);
+        var tested = await command(new Dictionary<string, string>(Names) { ["E2E_BASE_URL"] = address }, ct);
+        var judged = await StepAsync("looking for errors in the stack's logs", judge, ["e2e", "-f", composeFile], ct);
+        return tested == 0 ? judged : tested;
     }
 
     private async Task SaveLogsAsync(CancellationToken ct)
@@ -179,20 +182,25 @@ internal sealed class E2EStack(ToolSeams seams)
 
     private string[] Compose(params string[] arguments) => ["compose", "--project-name", name, "-f", composeFile, .. arguments];
 
-    private async Task<int> StepAsync(string what, IReadOnlyList<string> arguments, CancellationToken ct)
+    private Task<int> StepAsync(string what, IReadOnlyList<string> arguments, CancellationToken ct) => StepAsync(what, docker, arguments, ct);
+
+    private async Task<int> StepAsync(string what, string program, IReadOnlyList<string> arguments, CancellationToken ct)
     {
         await SayAsync(what);
         await using var output = new StringWriter();
-        var exitCode = await DockerAsync(arguments, output, ct);
+        var exitCode = await ProgramAsync(program, arguments, output, ct);
         return exitCode == 0 ? 0 : await FailedAsync(what, exitCode, output.ToString());
     }
 
-    /// <summary>Runs docker until it ends by itself, so that nothing is still being made once a removal starts.</summary>
+    private Task<int> DockerAsync(IReadOnlyList<string> arguments, TextWriter output, CancellationToken ct) => ProgramAsync(docker, arguments, output, ct);
+
+    /// <summary>Runs a program until it ends by itself, so that nothing is still being made once a removal starts.</summary>
+    /// <param name="program">The program.</param>
     /// <param name="arguments">Its arguments.</param>
     /// <param name="output">Where its output goes.</param>
     /// <param name="ct">Asks it to stop.</param>
-    private Task<int> DockerAsync(IReadOnlyList<string> arguments, TextWriter output, CancellationToken ct)
-        => CommandStart.RunAsync(docker, output, () => seams.Runner.RunUntilItStopsAsync(docker, arguments, root, Names, output, ct));
+    private Task<int> ProgramAsync(string program, IReadOnlyList<string> arguments, TextWriter output, CancellationToken ct)
+        => CommandStart.RunAsync(program, output, () => seams.Runner.RunUntilItStopsAsync(program, arguments, root, Names, output, ct));
 
     private async Task<int> FailedAsync(string what, int exitCode, string output)
     {

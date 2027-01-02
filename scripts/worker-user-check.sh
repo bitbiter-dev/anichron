@@ -17,6 +17,8 @@
 #      the folder, the uid and the doc's section.
 #   4. After it the same Worker crawls `own` with no file failed, and the API,
 #      as its own uid, serves a proxy that crawl made.
+#   5. The stack logged no error but the refused crawl's (scripts/stack-errors.sh,
+#      the run `worker-user`).
 #
 # Exit: 0 passed; 1 a check failed, or a step before it, the reason and the
 # stack's log on stderr; 2 usage.
@@ -153,5 +155,8 @@ asset=$(compose exec -T anichron-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRE
 [ -n "$asset" ] || die 'the crawl made no thumbnail'
 api GET "/proxies/$asset/thumbnail" "$token" >"$work/thumbnail" && [ -s "$work/thumbnail" ] \
   || die 'the API could not serve a proxy the Worker wrote'
+
+"$root/scripts/stack-errors.sh" worker-user -f "$stack" -f "$override" >&2 \
+  || die 'the stack logged an unexpected error, or its logs could not be read'
 
 say "passed: the Worker runs as $run_as"

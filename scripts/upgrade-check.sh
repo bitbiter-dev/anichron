@@ -37,6 +37,9 @@
 #      (anichron-upgrade-restored), loads the dump for the new images, and the
 #      checkout's read-back finds it.
 #      No restore may log a temporary password: anichron-migrate seeded no admin.
+#   8. Before each of those stacks is replaced or removed, its logs must hold no
+#      error scripts/stack-errors.json does not allow: in the run `upgrade`, and
+#      for the refusal of step 5 `roll-back` (scripts/stack-errors.sh).
 # The doc's commands are the bash blocks it marks <!-- upgrade-check: <name> -->,
 # run from --out with src/docker-compose.yml swapped for the E2E stack in use
 # and its database volume (scripts/doc-commands.sh); the proxy folder is the
@@ -49,7 +52,7 @@
 #
 # --out (default: a new temp dir) receives manifest.json, anichron.dump,
 # seed.log, migrate.log, read-back.log, roll-back.log, self-hosting.log,
-# read-back-{release,restored}.log, stack.log and
+# read-back-{release,restored}.log, stack.log, errors.log and
 # history-{before,after,roll-back}.txt. The summary goes to
 # $GITHUB_STEP_SUMMARY, or stderr.
 #
@@ -108,7 +111,7 @@ summary() {
     [ -z "$refusal" ] || printf '%s\n\n' "$refusal"
     if [ "$verdict" != passed ]; then
       local log
-      for log in migrate read-back roll-back self-hosting read-back-release read-back-restored seed; do
+      for log in errors migrate read-back roll-back self-hosting read-back-release read-back-restored seed; do
         [ -s "$out/$log.log" ] || continue
         printf '<details><summary>%s.log</summary>\n\n```text\n%s\n```\n\n</details>\n\n' "$log" "$(cat "$out/$log.log")"
       done
@@ -156,6 +159,7 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 say "writing to $out"
 : >"$out/stack.log"
+: >"$out/errors.log"
 : >"$out/self-hosting.log"
 work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/upgrade-check-from.XXXXXXXX")" && pwd)
 previous="$work/previous"
@@ -185,6 +189,21 @@ stack_log() {
   printf '== %s ==\n' "$COMPOSE_PROJECT_NAME" >>"$out/stack.log"
   compose logs --no-color >>"$out/stack.log" 2>&1 || true
 }
+
+# judge <whose> <run> <stack-errors.sh argument>...: the check fails later when
+# that log holds an unexpected error.
+judge() {
+  local whose="$1" judged=0
+  shift
+  printf '== %s ==\n' "$whose" >>"$out/errors.log"
+  "$root/scripts/stack-errors.sh" "$@" >>"$out/errors.log" 2>&1 || judged=$?
+  case "$judged" in
+    0) ;;
+    1) failures+=("$whose logged an unexpected error (errors.log)") ;;
+    *) broken "the logs of $whose could not be judged (errors.log)" ;;
+  esac
+}
+judge_stack() { judge "$1" upgrade -f "$compose_file" -f "$database_file"; }
 
 # remove_stacks: both projects, their volumes included.
 remove_stacks() {
@@ -246,6 +265,7 @@ restore() {
     *) broken "docker could not read the log of anichron-migrate restored for $what" ;;
   esac
   read_back "$ui" "$log" || failures+=("the read-back did not find everything the seed made in the database restored for $what ($log.log)")
+  judge_stack "$what, restored,"
 }
 
 yq '{"services": {"anichron-db": {"tmpfs": [], "volumes": .services["anichron-db"].volumes}}, "volumes": .volumes}
@@ -309,6 +329,7 @@ UPGRADE_BASE_URL="$base_url" UPGRADE_ADMIN_PASSWORD="$password" UPGRADE_MANIFEST
 doc_step dump
 
 compose stop anichron-api anichron-worker >&2 || broken "the API and Worker of $label did not stop"
+judge_stack "$label"
 migration_history >"$out/history-before.txt" || broken 'psql could not read the migration history'
 
 unknown=$(comm -23 <(sort "$out/history-before.txt") \
@@ -334,6 +355,7 @@ compose run --rm -T --no-deps anichron-migrate >"$out/migrate.log" 2>&1 || migra
 migration_history >"$out/history-after.txt" || broken 'psql could not read the migration history'
 added=$(comm -13 <(sort "$out/history-before.txt") <(sort "$out/history-after.txt"))
 [ "$migrated" -eq 0 ] || failed "anichron-migrate exited $migrated (migrate.log)"
+judge 'the new anichron-migrate' upgrade --file anichron-migrate "$out/migrate.log"
 
 case "${worker_user%%:*}" in
   '' | root | 0) doc_step own-proxies ;;
@@ -346,7 +368,10 @@ new_volume=$(database_volume) || broken "docker could not inspect the new stack'
 say 'reading back what the seed made'
 pnpm --dir "$root/src/Anichron.UI" install --frozen-lockfile >&2 \
   || broken "pnpm could not install this checkout's UI dependencies"
-read_back "$root/src/Anichron.UI" read-back \
+found=0
+read_back "$root/src/Anichron.UI" read-back || found=$?
+judge_stack 'the new stack'
+[ "$found" -eq 0 ] \
   || failed 'the read-back did not find everything the seed made (read-back.log)'
 
 if [ -n "$added" ]; then
@@ -357,6 +382,7 @@ if [ -n "$added" ]; then
   else
     compose logs --no-color --no-log-prefix anichron-migrate >"$out/roll-back.log" 2>&1 \
       || broken 'docker could not read the log of the refusing anichron-migrate'
+    judge "the refusal of $label" roll-back --file anichron-migrate "$out/roll-back.log"
     refusal="$label refused the upgraded database."
     running=$(compose ps --status running --services) || broken 'docker could not list the running services'
     if grep -qxE 'anichron-(api|worker)' <<<"$running"; then
@@ -372,6 +398,7 @@ if [ -n "$added" ]; then
   new_version
   doc_step start
   compose up --detach --wait --quiet-pull >&2 || failed 'the new images did not become healthy again after the roll back (stack.log)'
+  judge_stack 'the new stack after the roll back'
 else
   refusal="No migration was added, so $label had nothing to refuse."
 fi
