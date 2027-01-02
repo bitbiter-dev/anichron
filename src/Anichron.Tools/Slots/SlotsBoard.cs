@@ -9,6 +9,9 @@ namespace Anichron.Tools.Slots;
 /// <param name="Runs">Its runs, first to last.</param>
 internal sealed record LockState(MachineLock Lock, IReadOnlyList<QueuedRun> Runs)
 {
+    /// <summary>What else is known of the lock, in parts (<see cref="RunnerStatus"/>).</summary>
+    public IReadOnlyList<string> Status { get; init; } = [];
+
     /// <summary>
     /// The lock with its runs in the order they are served: those that hold a slot, then those that wait, in the order of
     /// <see cref="TurnOrder"/>, then those that say nothing about themselves. For the queue of the clone's own runner,
@@ -50,7 +53,8 @@ internal static partial class SlotsBoard
     {
         var held = state.Runs.Count(run => run.Holds);
         var kept = state.Runs.Count(run => run.Kept);
-        return $"{held} of {state.Lock.Slots} in use, {(kept == 0 ? "" : $"{kept} kept, ")}{state.Runs.Count - held - kept} waiting";
+        var counts = $"{held} of {state.Lock.Slots} in use, {(kept == 0 ? "" : $"{kept} kept, ")}{state.Runs.Count - held - kept} waiting";
+        return string.Join(", ", [counts, .. state.Status]);
     }
 
     private static string Mark(QueuedRun run, Ink ink) => run switch
