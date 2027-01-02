@@ -88,15 +88,15 @@ Stryker.NET (backend) and StrykerJS (UI), both gated at 100%, the tooling only w
   - One that remains fails a `changed` run, a master push's included, and counts as not detected at the gate.
 - **A master push** publishes, through `Promoter.cs`, the first that applies. The weekly full sweep resets what chained incremental runs carried forward.
   1. A full sweep (`UI baseline sweep`), when `HEAD^` has another measurement setup.
-  2. A run from the red baseline.
+  2. A run from the red baseline; a full sweep when it cannot be listed or fetched.
   3. Its PR's file (kept under its tree), when its fingerprint is `HEAD`'s.
   4. A full sweep, when master has no baseline or one under another setup.
   5. Master's baseline, when no UI file changed since; else an incremental run from it.
 - **The red baseline** (`GLOSSARY.md`) is the `red` artifact: a complete failing result of `UI baseline sweep`, or of a run that started from one (`Undetected.IsRedBaseline`). The weekly full run keeps none (the split's `keep-red`).
-  - It applies under `HEAD`'s measurement setup, from the newest ancestor, unless a green baseline is at its commit or a newer one (`Seeder.RedAsync`). No PR's file is promoted over it.
+  - It applies under `HEAD`'s measurement setup, from the newest ancestor, unless a green baseline is at its commit or a newer one (`Seeder.NewestRedAsync`). No PR's file is promoted over it.
   - The run drops its undetected mutants (`Undetected.cs`), so it always re-tests them and what changed since, even with no UI file changed (`changed --red`).
   - Nothing left undetected publishes the baseline. Otherwise the run fails naming each, and its result is the next red baseline.
-  - A run without a result keeps nothing, so the red baseline before it still applies. After a sweep without a complete result, the next push sweeps again.
+  - A run without a result keeps nothing, so the red baseline before it still applies. After a sweep without a complete result, the next push sweeps again, unless an older red baseline applies.
 - **What incremental cannot see:** a change to a view, a catalog or test support that turns a recorded kill into a survivor. The weekly full run catches it. A local baseline whose commit is unknown is discarded.
 - **The measurement setup** is what can change a mutant's result beyond the code and its tests: the StrykerJS and Vitest configuration, the patches and plugins, and the resolved versions of the test toolchain in the lockfile (`MeasurementSetup.cs`, listed by `ui-mutation setup`). Any other dependency bump is a code change: incremental, re-measured by the weekly full sweep.
   - A lockfile that resolves no version for a toolchain package stops the run.

@@ -352,13 +352,17 @@ jobs:
 
       - name: Artifact names
         id: names
-        run: scripts/tools.sh ui-mutation artifacts | tee -a "$GITHUB_OUTPUT"
+        run: |
+          set -o pipefail
+          scripts/tools.sh ui-mutation artifacts | tee -a "$GITHUB_OUTPUT"
 
       - name: Promote the pull request's baseline
         id: promote
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/tools.sh ui-mutation promote | tee -a "$GITHUB_OUTPUT"
+        run: |
+          set -o pipefail
+          scripts/tools.sh ui-mutation promote | tee -a "$GITHUB_OUTPUT"
 
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         if: steps.promote.outputs.measure == 'true'
@@ -404,9 +408,10 @@ jobs:
           overwrite: true
           retention-days: 30
 
-  # The push changed the measurement setup, or master has no baseline: every
-  # mutant re-measured over shards, the merged file published as the baseline,
-  # or kept as the red baseline when it leaves a mutant undetected.
+  # The push changed the measurement setup, master has no baseline, or its red
+  # one cannot be read: every mutant re-measured over shards, the merged file
+  # published as the baseline, or kept as the red baseline when it leaves a
+  # mutant undetected.
   ui-baseline-sweep:
     name: UI baseline sweep
     needs: ui-baseline

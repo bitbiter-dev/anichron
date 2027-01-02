@@ -3,7 +3,7 @@ namespace Anichron.Tools.UiMutation;
 /// <summary>What a master push publishes as the UI baseline, as CI's <c>ui-baseline</c> job reads it.</summary>
 internal enum Promotion
 {
-    /// <summary>The setup changed: a full run re-measures every mutant.</summary>
+    /// <summary>The setup changed, or a red baseline cannot be listed or fetched: a full run re-measures every mutant.</summary>
     Remeasure = 0,
 
     /// <summary>The pull request's file, measured on HEAD's tree under HEAD's setup.</summary>
@@ -53,7 +53,7 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
         if (await repository.HasParentAsync(ct) && await setup.DiffersAsync("HEAD^", "HEAD"))
             return (Promotion.Remeasure, "the push changed the measurement setup; a full run re-measures every mutant", null);
 
-        if (await RedAsync() is { } red)
+        if (await DecideRedAsync() is { } red)
             return red;
 
         var name = ArtifactNames.PullRequest(await repository.HeadTreeAsync(ct));
@@ -77,12 +77,12 @@ internal sealed class Promoter(IRepository repository, IActions actions, Seeder 
     /// What the red baseline decides, <c>null</c> when none applies under HEAD's setup. One that cannot be listed or
     /// fetched is re-measured, so that no pull request's file is promoted over it.
     /// </summary>
-    private async Task<(Promotion Promotion, string Reason, string? Commit)?> RedAsync()
+    private async Task<(Promotion Promotion, string Reason, string? Commit)?> DecideRedAsync()
     {
         MasterBaseline? red;
         try
         {
-            red = await seeder.RedAsync();
+            red = await seeder.NewestRedAsync();
         }
         catch (GitHubException)
         {

@@ -1226,20 +1226,32 @@ public sealed class UiMutationCommandTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("Survived", 1, 1)]
-    [InlineData("Survived", 2, 2)]
-    [InlineData("RuntimeError", 0, 1)]
-    [InlineData("NoCoverage", 0, 1)]
-    public async Task ARunFromTheRedBaselineThatLeavesAMutantUndetected_FailsNamingItAndKeepsItsResult(string status, int stryker, int exitCode)
+    [InlineData("Survived", 1)]
+    [InlineData("RuntimeError", 0)]
+    [InlineData("NoCoverage", 0)]
+    public async Task ARunFromTheRedBaselineThatLeavesAMutantUndetected_FailsNamingItAndKeepsItsResult(string status, int stryker)
     {
         PlacedRedBaseline();
         var red = UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 1), UiReports.Mutant("src/a.ts", status, 2));
         Passes((red, stryker));
 
-        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(exitCode);
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(1);
 
         Log.Should().Be($"mutants left undetected:\n  src/a.ts:2 BooleanLiteral: {status}\n");
         JsonNode.DeepEquals(Written, red).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ARunFromTheRedBaselineWhoseRerunDetectsWhatTheFirstPassDidNot_Passes()
+    {
+        PlacedRedBaseline();
+        Passes(
+            (UiReports.Of("src/**/*.ts", WallClock("src/a.ts", 2), UiReports.Mutant("src/a.ts", "Survived", 3)), 1),
+            (UiReports.Of("src/**/*.ts", UiReports.Mutant("src/a.ts", "Killed", 2), UiReports.Mutant("src/a.ts", "Killed", 3)), 0));
+
+        (await RunAsync("changed", "--base", "base", "--red")).Should().Be(0);
+
+        Log.Should().NotContain("undetected");
     }
 
     [Fact]

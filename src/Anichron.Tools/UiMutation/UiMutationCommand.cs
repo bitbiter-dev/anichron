@@ -99,7 +99,7 @@ internal static class UiMutationCommand
         await measurement.RecordAsync(options.All);
         var report = StrykerReport.Read(measurement.Baseline.Report);
         if (options.Red)
-            return await JudgeRedAsync(report, status, log);
+            return await JudgeRedAsync(report, log);
         if (WallClockTimeout.In(report) is not [_, ..] remaining)
             return status;
         await log.WriteLineAsync($"wall-clock timeouts remain, not detected: {WallClockTimeout.Names(remaining)}");
@@ -107,23 +107,22 @@ internal static class UiMutationCommand
     }
 
     /// <summary>
-    /// The exit code of a run from the red baseline: <paramref name="status"/> when nothing is left undetected, else a
-    /// failure, each undetected mutant named.
+    /// The exit code of a run from the red baseline, by its report alone, as the gate judges a sweep: 0 when nothing is
+    /// left undetected, else 1, each undetected mutant named.
     /// </summary>
     /// <param name="report">The run's report.</param>
-    /// <param name="status">StrykerJS's exit code.</param>
     /// <param name="log">Where it names them.</param>
     /// <exception cref="ToolStopException">The run did not finish, or measured nothing.</exception>
-    private static async Task<int> JudgeRedAsync(StrykerReport report, int status, TextWriter log)
+    private static async Task<int> JudgeRedAsync(StrykerReport report, TextWriter log)
     {
         if (Undetected.In(report) is [_, ..] undetected)
         {
             await log.WriteLineAsync($"mutants left undetected:\n{Undetected.Names(undetected)}");
-            return status != 0 ? status : 1;
+            return 1;
         }
 
         _ = Tally.Of(report);
-        return status;
+        return 0;
     }
 
     private static async Task<int> ShardAsync(string shard, string plan, Run stryker, TextWriter log, CancellationToken ct)

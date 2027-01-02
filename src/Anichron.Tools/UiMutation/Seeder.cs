@@ -71,7 +71,7 @@ internal sealed class Seeder(IRepository repository, IActions actions, Measureme
     /// commit or a newer one.
     /// </summary>
     /// <exception cref="GitHubException">The red baselines cannot be listed.</exception>
-    public async Task<MasterBaseline?> RedAsync()
+    public async Task<MasterBaseline?> NewestRedAsync()
     {
         if (await NewestAsync(Unexpired(await actions.ArtifactsAsync(ArtifactNames.Red, ct))) is not { } red)
             return null;
