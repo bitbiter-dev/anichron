@@ -210,8 +210,15 @@ public sealed class VideoMetadataTests
         get
         {
             var apple = Box("meta", Handler("mdta"), Keys(CreationDateKey), Box("ilst", Item(1, "2026-10-30T19:10:45+13:00")));
-            var listed = Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9day", Data("2026")))));
-            return new() { { "Apple's first", QuickTime(apple, listed) }, { "Apple's last", QuickTime(listed, apple) } };
+            static byte[] Listed(string date) => Box("udta", Box("meta", Handler("mdir"), Box("ilst", Box("\u00a9day", Data(date)))));
+            var year = Listed("2026");
+            var whole = Listed("2001-01-01T00:00:00+01:00");
+            return new()
+            {
+                { "Apple's first", QuickTime(apple, year) },
+                { "Apple's last", QuickTime(year, apple) },
+                { "Apple's last, after a whole date", QuickTime(whole, apple) },
+            };
         }
     }
 
@@ -219,6 +226,19 @@ public sealed class VideoMetadataTests
     [MemberData(nameof(VideosWithAnAppleDateAndAnotherDate))]
     public void Read_ItemListWithADateBesideApples_IsDatedByApples(string _, byte[] file)
         => Extracted(file).Recorded.Should().Be(new RecordedDate.ClockTime(new LocalDateTime(2026, 10, 30, 19, 10, 45), Offset.FromHours(13)));
+
+    [Theory]
+    [InlineData("2026-10-30T19:10:45+13:00", 0)]
+    [InlineData("yesterday", 1)]
+    public void Read_AppleDate_IsLoggedOnlyWhenItDoesNotParse(string date, int logged)
+    {
+        var logger = new FakeLogger<MetadataExtractionMiddleware>();
+        var file = QuickTime(Box("meta", Handler("mdta"), Keys(CreationDateKey), Box("ilst", Item(1, date))));
+
+        new MetadataExtractionMiddleware(logger).Extract(Read(file), HeifPrimaryItem.None, MediaType.Video);
+
+        logger.Collector.GetSnapshot().Where(record => record.Message == $"Failed to parse Apple date '{date}'.").Should().HaveCount(logged);
+    }
 
     public static TheoryData<string, byte[]> VideosWithADateThatDoesNotParse
     {
