@@ -35,12 +35,13 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
     [Theory]
     [InlineData]
     [InlineData("short")]
-    [InlineData("long", "true")]
+    [InlineData("short", "text")]
+    [InlineData("long", "text", "true")]
     public async Task AnythingButAKindAndACommand_IsAUsageError(params string[] arguments)
     {
         (await InProcessAsync(Ct, arguments)).Should().Be(2);
 
-        log.ToString().Should().Be("heavy-turn: usage: heavy-turn short|sweep <command> [<argument>...]\n");
+        log.ToString().Should().Be("heavy-turn: usage: heavy-turn short|sweep <text> <command> [<argument>...]\n");
         Directory.Exists(Queue).Should().BeFalse();
     }
 
@@ -49,11 +50,11 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
     [InlineData("sweep", 1)]
     public async Task ACommand_RunsInTheCallersDirectoryInItsTurn_AndGivesItsExitCode(string kind, int number)
     {
-        var code = await InProcessAsync(Ct, kind, "sh", "-c", "cp \"$1\"/*.turn \"$1\"/*.command . && mv *.turn turn && mv *.command command; exit \"$2\"", "sh", Queue, "7");
+        var code = await InProcessAsync(Ct, kind, "what it is", "sh", "-c", "cp \"$1\"/*.turn \"$1\"/*.command . && mv *.turn turn && mv *.command command; exit \"$2\"", "sh", Queue, "7");
 
         code.Should().Be(7);
         (await File.ReadAllTextAsync(Path.Combine(scratch.Path, "turn"), Ct)).Should().Contain($"\"Kind\":{number}").And.Contain("\"Labelled\":false");
-        (await File.ReadAllTextAsync(Path.Combine(scratch.Path, "command"), Ct)).Should().StartWith("sh -c cp ").And.EndWith($" sh {Queue} 7\n");
+        (await File.ReadAllTextAsync(Path.Combine(scratch.Path, "command"), Ct)).Should().Be("what it is\n");
         Directory.EnumerateFileSystemEntries(Queue).Should().BeEmpty();
         log.ToString().Should().BeEmpty();
     }
@@ -64,7 +65,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
         var result = await ShAsync(
             """
             mkfifo started
-            dotnet "$1" heavy-turn short sh -c 'echo $$ >started; exec sleep 1000' &
+            dotnet "$1" heavy-turn short text sh -c 'echo $$ >started; exec sleep 1000' &
             tool=$!
             read -r command <started
             kill -TERM "$tool"
@@ -83,13 +84,13 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
         var result = await ShAsync(
             """
             mkfifo started
-            dotnet "$1" heavy-turn short sh -c 'echo $$ >started; exec sleep 1000' &
+            dotnet "$1" heavy-turn short text sh -c 'echo $$ >started; exec sleep 1000' &
             tool=$!
             read -r command <started
             kill -KILL "$tool"
             wait "$tool" 2>/dev/null
             kill -KILL "$command"
-            dotnet "$1" heavy-turn sweep echo ran 2>&1
+            dotnet "$1" heavy-turn sweep text echo ran 2>&1
             ls .git/anichron-locks/heavy.queue
             """);
 
@@ -102,7 +103,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
         var result = await ShAsync(
             """
             mkfifo started release
-            dotnet "$1" heavy-turn short sh -c 'echo up >started; read -r _ <release; echo tool ends' &
+            dotnet "$1" heavy-turn short text sh -c 'echo up >started; read -r _ <release; echo tool ends' &
             tool=$!
             read -r _ <started
             mkfifo said
@@ -116,7 +117,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             wait "$script"
             """);
 
-        result.StandardOutput.Should().MatchRegex("^with-lock: waiting for the heavy lock, behind 1, held by process [0-9]+: sh -c echo up >started.*\ntool ends\nscript runs\n$");
+        result.StandardOutput.Should().MatchRegex("^with-lock: waiting for the heavy lock, behind 1, held by process [0-9]+: text\ntool ends\nscript runs\n$");
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             read -r _ <started
             ticket=$(ls .git/anichron-locks/heavy.queue | grep -v command)
             ln -s "$(readlink ".git/anichron-locks/heavy.queue/$ticket")" .git/anichron-locks/heavy.queue/0000000002
-            dotnet "$1" heavy-turn short echo tool runs 2>said &
+            dotnet "$1" heavy-turn short text echo tool runs 2>said &
             tool=$!
             exec 3<said
             read -r line <&3
@@ -152,10 +153,10 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             """
             git config anichron.heavySlots 1
             mkfifo started release said
-            dotnet "$1" heavy-turn short sh -c 'echo up >started; read -r _ <release' &
+            dotnet "$1" heavy-turn short text sh -c 'echo up >started; read -r _ <release' &
             first=$!
             read -r _ <started
-            dotnet "$1" heavy-turn short echo second runs 2>said &
+            dotnet "$1" heavy-turn short text echo second runs 2>said &
             second=$!
             exec 3<said
             read -r line <&3
@@ -167,7 +168,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             wait "$first"
             """);
 
-        result.StandardOutput.Should().MatchRegex("^heavy-turn: waiting for the heavy lock, behind 1, held by process [0-9]+: sh -c echo up >started.*\nexit 143\n$");
+        result.StandardOutput.Should().MatchRegex("^heavy-turn: waiting for the heavy lock, behind 1, held by process [0-9]+: text\nexit 143\n$");
     }
 
     [Fact]
@@ -187,7 +188,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             END
             chmod +x bin/git
             mkfifo said
-            PATH="$PWD/bin:$PATH" sh -c 'echo $$ >caller; dotnet "$1" heavy-turn sweep echo ran >said 2>&1; true' sh "$1" &
+            PATH="$PWD/bin:$PATH" sh -c 'echo $$ >caller; dotnet "$1" heavy-turn sweep text echo ran >said 2>&1; true' sh "$1" &
             cat said
             ls .git/anichron-locks/heavy.queue
             """);
@@ -200,7 +201,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
     {
         (await runner.RunAsync("git", ["config", "anichron.heavySlots", "0"], scratch.Path, Ct)).ExitCode.Should().Be(0);
 
-        (await InProcessAsync(Ct, "short", "true")).Should().Be(1);
+        (await InProcessAsync(Ct, "short", "text", "true")).Should().Be(1);
 
         log.ToString().Should().Be("heavy-turn: anichron.heavySlots in the git config is \"0\", not a whole number of at least 1\n");
         Directory.Exists(Queue).Should().BeFalse();
@@ -218,7 +219,7 @@ public sealed class HeavyTurnToolTests : IAsyncLifetime
             {
                 step = await new ProcessRunner().RunAsync(
                     "sh",
-                    ["-c", $"{BuiltTool.OutsideStryker}\nexec dotnet \"$1\" heavy-turn sweep sh -c 'cat \"$1\"/*.turn' sh \"$2\"", "sh", HeavyLockTests.Tools, Queue],
+                    ["-c", $"{BuiltTool.OutsideStryker}\nexec dotnet \"$1\" heavy-turn sweep text sh -c 'cat \"$1\"/*.turn' sh \"$2\"", "sh", HeavyLockTests.Tools, Queue],
                     scratch.Path,
                     token).WaitAsync(Timeline.DefaultSilenceLimit, token);
                 return 4;

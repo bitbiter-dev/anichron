@@ -465,11 +465,16 @@ jobs:
           fi
 
       - name: End-to-end tests
+        id: tests
         timeout-minutes: 15
         working-directory: src/Anichron.UI
         env:
           E2E_ENGINE: ${{ matrix.engine }}
         run: pnpm e2e
+
+      - name: Errors in the stack's logs
+        if: success() || steps.tests.outcome == 'failure'
+        run: scripts/stack-errors.sh e2e -f src/docker-compose.e2e.yml
 
       - name: Upload screenshots
         if: always()

@@ -76,7 +76,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await new Promise((resolve) => setTimeout(resolve, 0));
   Reflect.deleteProperty(document, 'visibilityState');
-  Reflect.deleteProperty(document.documentElement, 'scrollHeight');
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   failures.push(...[loop, forgetUnhandled()].filter((failure) => failure !== undefined));
 });

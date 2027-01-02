@@ -14,7 +14,7 @@ import { loadedMotion } from '../../../shared/ui/motion-classes';
 export function UserPage() {
   const screen = useUserDetail();
   return (
-    <main aria-busy={screen.loading} className="flex flex-col gap-8 p-4">
+    <main aria-busy={screen.loading} className="flex flex-col gap-8 p-4 pt-8">
       <Backdrop />
       {screen.loading && <HeaderSkeleton />}
       <Body screen={screen} />
