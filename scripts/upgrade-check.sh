@@ -37,9 +37,10 @@
 #      (anichron-upgrade-restored), loads the dump for the new images, and the
 #      checkout's read-back finds it.
 #      No restore may log a temporary password: anichron-migrate seeded no admin.
-#   8. Before each of those stacks is replaced or removed, its logs must hold no
-#      error scripts/stack-errors.json does not allow: in the run `upgrade`, and
-#      for the refusal of step 5 `roll-back` (scripts/stack-errors.sh).
+#   8. Unless the check already ended, each of those stacks is stopped before it
+#      is replaced or removed, and its logs must hold no error that
+#      scripts/stack-errors.json does not allow: in the run `upgrade`, and for the
+#      refusal of step 5 `roll-back` (scripts/stack-errors.sh).
 # The doc's commands are the bash blocks it marks <!-- upgrade-check: <name> -->,
 # run from --out with src/docker-compose.yml swapped for the E2E stack in use
 # and its database volume (scripts/doc-commands.sh); the proxy folder is the
@@ -203,6 +204,7 @@ judge() {
     *) broken "the logs of $whose could not be judged (errors.log)" ;;
   esac
 }
+# judge_stack <whose>: judge on the running stack, which this stops.
 judge_stack() { judge "$1" upgrade -f "$compose_file" -f "$database_file"; }
 
 # remove_stacks: both projects, their volumes included.
@@ -328,7 +330,6 @@ UPGRADE_BASE_URL="$base_url" UPGRADE_ADMIN_PASSWORD="$password" UPGRADE_MANIFEST
   || broken "the seed of $label failed (seed.log)"
 doc_step dump
 
-compose stop anichron-api anichron-worker >&2 || broken "the API and Worker of $label did not stop"
 judge_stack "$label"
 migration_history >"$out/history-before.txt" || broken 'psql could not read the migration history'
 

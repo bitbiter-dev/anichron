@@ -16,6 +16,10 @@ cat > "$work/bin/docker" <<FAKE
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >> "$work/args"
 echo 'level=warning msg="TZ is not set"' >&2
+case " \$* " in
+  *' ps '*) [ ! -e "$work/fail-ps" ] || { echo 'no daemon' >&2; exit 3; }; cat "$work/running"; exit ;;
+  *' stop '*) [ ! -e "$work/fail-stop" ] || { echo 'no daemon' >&2; exit 3; }; [ ! -e "$work/last" ] || cat "$work/last" >> "$work/anichron-worker"; exit ;;
+esac
 [ ! -e "$work/fail-\${!#}" ] || { echo 'no such project' >&2; exit 3; }
 cat "$work/\${!#}"
 FAKE
@@ -29,7 +33,8 @@ entry() {
 }
 
 reset() {
-  rm -f "$work"/anichron-* "$work"/fail-* "$work/args"
+  rm -f "$work"/anichron-* "$work"/fail-* "$work/args" "$work/last"
+  printf 'anichron-api\nanichron-db\nanichron-worker\n' > "$work/running"
   local service
   for service in anichron-migrate anichron-api anichron-worker; do
     entry info Microsoft.Hosting.Lifetime 'Application started.' > "$work/$service"
@@ -43,8 +48,10 @@ echo 'the logs'
 
 reset
 assert_output 'a stack that logs no error passes, printing nothing' 0 '' judge e2e "${stack[@]}"
-assert_eq "it reads the three services' logs of the stack it is given" \
-  'compose -f one.yml -f two.yml logs --no-color --no-log-prefix anichron-migrate
+assert_eq "it stops the stack it is given, then reads the three services' logs" \
+  'compose -f one.yml -f two.yml ps --status running --services
+compose -f one.yml -f two.yml stop anichron-api anichron-worker
+compose -f one.yml -f two.yml logs --no-color --no-log-prefix anichron-migrate
 compose -f one.yml -f two.yml logs --no-color --no-log-prefix anichron-api
 compose -f one.yml -f two.yml logs --no-color --no-log-prefix anichron-worker' "$(cat "$work/args")"
 
@@ -76,6 +83,16 @@ for death in 'Unhandled exception. System.InvalidOperationException: no' 'Proces
   printf '%s\n   at Program.Main()\n' "$death" >> "$work/anichron-worker"
   assert_exit "a process that dies fails the run: ${death%%.*}" 1 "anichron-worker: $death
    at Program.Main()" judge e2e "${stack[@]}"
+done
+
+reset
+entry fail Mira.Scheduler 'Stopping failed.' > "$work/last"
+assert_exit 'an error of the shutdown fails the run' 1 'Stopping failed.' judge e2e "${stack[@]}"
+
+for service in anichron-api anichron-worker; do
+  reset
+  sed -i.bak "/$service/d" "$work/running"
+  assert_exit "a dead $service fails the run, whatever it logged" 1 "$service: died before the run was over" judge e2e "${stack[@]}"
 done
 
 echo 'what a run provokes'
@@ -118,6 +135,12 @@ assert_eq 'every allowed error names its runs, services, category, message and r
   "$(jq -c '.[] | select((keys != ["category", "message", "reason", "runs", "services"]) or any(.[]; length == 0))' "$here/stack-errors.json")"
 
 echo 'logs that say nothing'
+
+for step in ps stop; do
+  reset
+  touch "$work/fail-$step"
+  assert_exit "a failed docker compose $step is not a pass, and says why" 2 'no daemon' judge e2e "${stack[@]}"
+done
 
 for service in anichron-migrate anichron-api anichron-worker; do
   reset

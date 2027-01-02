@@ -17,8 +17,8 @@
 #      the folder, the uid and the doc's section.
 #   4. After it the same Worker crawls `own` with no file failed, and the API,
 #      as its own uid, serves a proxy that crawl made.
-#   5. The stack logged no error but the refused crawl's (scripts/stack-errors.sh,
-#      the run `worker-user`).
+#   5. The stack logged no error that scripts/stack-errors.json does not allow in
+#      the run `worker-user` (scripts/stack-errors.sh).
 #
 # Exit: 0 passed; 1 a check failed, or a step before it, the reason and the
 # stack's log on stderr; 2 usage.

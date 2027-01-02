@@ -260,21 +260,25 @@ migrate new-api anichron-upgrade
 own the proxies new-api anichron-upgrade
 up new-api anichron-upgrade
 read-back anichron-upgrade
+stop
 start $old_api anichron-upgrade
 start new-api anichron-upgrade
 up new-api anichron-upgrade
+stop
 down -v anichron-upgrade
 start the database $old_api anichron-upgrade
 load anichron-upgrade
 start $old_api anichron-upgrade
 up $old_api anichron-upgrade
 release read-back anichron-upgrade
+stop
 down anichron-upgrade
 start the database new-api anichron-upgrade-restored
 load anichron-upgrade-restored
 start new-api anichron-upgrade-restored
 up new-api anichron-upgrade-restored
 read-back anichron-upgrade-restored
+stop
 down --volumes --remove-orphans anichron-upgrade
 down --volumes --remove-orphans anichron-upgrade-restored" "$(steps)"
 assert_contains_file 'the dump is kept in --out' 'the dump' "$work/out/anichron.dump"
@@ -496,7 +500,7 @@ out=$(check 2>&1); status=$?
 assert_ran 'no added migration passes' 0 '' "$status" "$out"
 assert_contains 'with no added migration the summary says there was nothing to refuse' 'had nothing to refuse' "$(summary)"
 assert_eq 'with no added migration the restores follow the read-back' 'down -v anichron-upgrade' \
-  "$(steps | sed -n '/^read-back anichron-upgrade$/{n;p;}')"
+  "$(steps | sed -n '/^read-back anichron-upgrade$/{n;n;p;}')"
 
 reset
 touch "$state/release-read-back-fails"
